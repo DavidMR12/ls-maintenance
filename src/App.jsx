@@ -1,0 +1,3049 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Wrench, AlertTriangle, Package, ShoppingCart, PackageOpen,
+  CheckCircle2, Clock, Hourglass, ChevronRight, Trash2, Filter,
+  Download, Search, ListChecks, BarChart3, User, Calendar,
+  Truck as TruckIcon, MapPin, Plus, Save, History as HistoryIcon,
+  Camera, WifiOff, Wifi, X, Loader2, Lock, AlertCircle, Timer,
+  Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck,
+  TrendingUp, TrendingDown, ArrowLeft, Layers,
+  CalendarCheck, Droplet, PackageX,
+} from "lucide-react";
+import {
+  subscribeEntries,
+  saveEntry as saveEntryFS,
+  deleteEntry as deleteEntryFS,
+  uploadPhoto,
+  newId,
+  subscribeStock,
+  createStockItem,
+  updateStockItem,
+  adjustStockQuantityById,
+  deleteStockItem,
+  queuePhoto,
+  flushPendingPhotos,
+  countPendingPhotos,
+} from "./firestore-service";
+
+// =====================================================================
+// LOGO COMPONENT (inline SVG)
+// =====================================================================
+function Logo({ size = 40, withText = false, light = false }) {
+  return (
+    <svg viewBox="0 0 400 480" width={size} height={withText ? size * 1.2 : size}>
+      {/* Orange chevron */}
+      <path d="M 105 110 L 205 110 L 245 170 L 215 195 L 155 195 L 105 270 L 105 110 Z" fill="#B85A1F"/>
+      <path d="M 105 110 L 205 110 L 240 165 L 145 165 L 105 215 L 105 110 Z" fill="#E97A28"/>
+      {/* Blue chevron */}
+      <path d="M 195 200 L 295 200 L 295 365 L 245 290 L 185 290 L 155 240 L 195 200 Z" fill={light ? "#1E4D8B" : "#1E4D8B"}/>
+      <path d="M 195 200 L 295 200 L 295 320 L 255 265 L 165 265 L 155 240 L 195 200 Z" fill="#2E78D0"/>
+      {withText && (
+        <>
+          <text x="200" y="410" fontFamily="Trebuchet MS, sans-serif"
+                fontSize="58" fontWeight="800"
+                fill={light ? "#FFFFFF" : "#2E78D0"}
+                textAnchor="middle">LOGISTIC</text>
+          <text x="200" y="460" fontFamily="Trebuchet MS, sans-serif"
+                fontSize="38" fontWeight="800" fill="#E97A28"
+                textAnchor="middle">&amp;TRANSPORT</text>
+        </>
+      )}
+    </svg>
+  );
+}
+
+// =====================================================================
+// CONFIG
+// =====================================================================
+const TRUCKS = [
+  { plate: "1745KE01", type: "SEMI-REMORQUE BENNE" },
+  { plate: "1746KE01", type: "SEMI-REMORQUE BENNE" },
+  { plate: "5494KV01", type: "SEMI-REMORQUE BENNE" },
+  { plate: "AA-696-EH01", type: "SEMI-REMORQUE BENNE" },
+  { plate: "20LB01", type: "CITERNE" },
+  { plate: "1112LC01", type: "CITERNE" },
+  { plate: "AA-025-BJ01", type: "PLATEAU GAZ" },
+  { plate: "AA-986-CF01", type: "PLATEAU GAZ" },
+  { plate: "AA-631-BJ01", type: "PLATEAU GAZ" },
+  { plate: "AA-820-AM01", type: "PLATEAU GAZ" },
+  { plate: "1791LR01", type: "12 ROUES BENNE" },
+  { plate: "1792LR01", type: "12 ROUES BENNE" },
+  { plate: "1793LR01", type: "12 ROUES BENNE" },
+  { plate: "1794LR01", type: "12 ROUES BENNE" },
+  { plate: "1795LR01", type: "12 ROUES BENNE" },
+  { plate: "AA-033-CK", type: "12 ROUES BENNE" },
+  { plate: "AA-034-CK", type: "12 ROUES BENNE" },
+  { plate: "5246WWCI01", type: "12 ROUES BENNE" },
+  { plate: "5247WWCI01", type: "12 ROUES BENNE" },
+  { plate: "5248WWCI01", type: "12 ROUES BENNE" },
+  { plate: "5249WWCI01", type: "12 ROUES BENNE" },
+  { plate: "5250WWCI01", type: "12 ROUES BENNE" },
+  { plate: "5251WWCI01", type: "12 ROUES BENNE" },
+  { plate: "AA-094-FY01", type: "12 ROUES BENNE" },
+  { plate: "AA-098-FY01", type: "12 ROUES BENNE" },
+  { plate: "AA-721-FZ01", type: "12 ROUES BENNE" },
+  { plate: "441WWCI01", type: "12 ROUES BENNE" },
+  { plate: "442WWCI01", type: "12 ROUES BENNE" },
+  { plate: "443WWCI01", type: "12 ROUES BENNE" },
+  { plate: "444WWCI01", type: "12 ROUES BENNE" },
+  { plate: "492WWCI01", type: "12 ROUES BENNE" },
+  { plate: "494WWCI01", type: "12 ROUES BENNE" },
+  { plate: "3990WWCI01", type: "12 ROUES BENNE" },
+  { plate: "6390WWCI01", type: "12 ROUES BENNE" },
+  { plate: "6391WWCI01", type: "12 ROUES BENNE" },
+  { plate: "6392WWCI01", type: "12 ROUES BENNE" },
+  { plate: "6393WWCI01", type: "12 ROUES BENNE" },
+  { plate: "AA-395JT01", type: "12 ROUES BENNE" },
+  { plate: "AA-410JT01", type: "12 ROUES BENNE" },
+  { plate: "AA-412JT01", type: "12 ROUES BENNE" },
+  { plate: "AA-052JV01", type: "12 ROUES BENNE" },
+  { plate: "AA-075JV01", type: "12 ROUES BENNE" },
+  { plate: "AA-078JV01", type: "12 ROUES BENNE" },
+  { plate: "AA-609JV01", type: "12 ROUES BENNE" },
+  { plate: "AA-618JV01", type: "12 ROUES BENNE" },
+  { plate: "AA-635-JV01", type: "12 ROUES BENNE" },
+  { plate: "AA-603JR01", type: "12 ROUES BENNE" },
+  { plate: "AA-615JR01", type: "12 ROUES BENNE" },
+  { plate: "AA-617JR01", type: "12 ROUES BENNE" },
+];
+
+const SITES = [
+  "CML (Mine Lauzoua)", "PFO Odienné", "Mine Tengrela", "Kasseré", "Tongon",
+  "Abidjan (atelier SOCIDA)", "ORYX Gaz", "Soubré", "Bouaké",
+  "En transit / Route", "Autre",
+];
+
+const MAINTENANCIERS = [
+  "Losseni (Mécanicien LS)",
+  "Daouda LS (Mécanicien)",
+  "Mickael Yao (Électromécanicien)",
+  "Anicet (Pneumaticien)",
+  "Yaya Coulibaly (Pneumaticien/Vulc.)",
+  "Nana Adama (Pneumaticien)",
+  "Sekou Vurga (Vulcanisateur)",
+  "Boris (Resp. Maintenance)",
+  "Autre maintenancier",
+];
+
+// Event types — only "panne" and "reparation" generate "open tasks"
+// that must be closed
+const EVENT_TYPES = [
+  { id: "panne", label: "Panne", icon: AlertTriangle,
+    bgGradient: "from-red-600 to-red-700", bg: "bg-red-600",
+    border: "border-red-700", text: "text-white",
+    hint: "Camion immobilisé ou défaillance détectée",
+    requiresClosure: true },
+  { id: "reparation", label: "Réparation", icon: Wrench,
+    bgGradient: "from-ls-blue-600 to-ls-blue-700", bg: "bg-ls-blue-600",
+    border: "border-ls-blue-700", text: "text-white",
+    hint: "Intervention de réparation effectuée",
+    requiresClosure: true },
+  { id: "maintenance_journaliere", label: "Maintenance journalière", icon: CalendarCheck,
+    bgGradient: "from-teal-600 to-teal-700", bg: "bg-teal-600",
+    border: "border-teal-700", text: "text-white",
+    hint: "Contrôle quotidien préventif du camion",
+    requiresClosure: false },
+  { id: "vidange", label: "Vidange", icon: Droplet,
+    bgGradient: "from-amber-500 to-amber-600", bg: "bg-amber-500",
+    border: "border-amber-600", text: "text-white",
+    hint: "Vidange effectuée (noter le kilométrage)",
+    requiresClosure: false },
+  { id: "attente_piece", label: "En attente de pièces", icon: PackageX,
+    bgGradient: "from-yellow-500 to-yellow-600", bg: "bg-yellow-500",
+    border: "border-yellow-600", text: "text-white",
+    hint: "Camion immobilisé en attendant des pièces (fermer à l'arrivée)",
+    requiresClosure: true },
+  { id: "piece_changee", label: "Pièce changée", icon: PackageOpen,
+    bgGradient: "from-ls-orange-500 to-ls-orange-600", bg: "bg-ls-orange-500",
+    border: "border-ls-orange-600", text: "text-white",
+    hint: "Pièce démontée et remplacée",
+    requiresClosure: false },
+  { id: "piece_recue", label: "Pièce reçue", icon: Package,
+    bgGradient: "from-emerald-600 to-emerald-700", bg: "bg-emerald-600",
+    border: "border-emerald-700", text: "text-white",
+    hint: "Pièce arrivée à l'atelier ou sur site",
+    requiresClosure: false },
+  { id: "achat", label: "Achat de pièce", icon: ShoppingCart,
+    bgGradient: "from-purple-700 to-purple-800", bg: "bg-purple-700",
+    border: "border-purple-800", text: "text-white",
+    hint: "Achat effectué avec montant en FCFA",
+    requiresClosure: false },
+];
+
+const STATUSES = [
+  { id: "en_cours", label: "En cours", icon: Hourglass, color: "bg-ls-orange-500 text-white" },
+  { id: "en_attente", label: "En attente", icon: Clock, color: "bg-slate-400 text-white" },
+  { id: "termine", label: "Terminé", icon: CheckCircle2, color: "bg-emerald-500 text-white" },
+];
+
+// ⚠️ CODE ADMIN — À CHANGER : c'est le code secret que Leonie utilise pour
+// valider les sorties de pièces, supprimer sans limite et faire les contrôles.
+const ADMIN_PIN = "1955";
+
+// Délai au-delà duquel un maintenancier ne peut plus supprimer (24 h, en ms)
+const DELETE_LOCK_MS = 24 * 60 * 60 * 1000;
+
+/** Un enregistrement est-il verrouillé pour la suppression par un maintenancier ? */
+const isDeleteLocked = (entry) => {
+  if (!entry?.ts) return false;
+  return Date.now() - new Date(entry.ts).getTime() > DELETE_LOCK_MS;
+};
+
+/** Une pièce changée est-elle en attente de validation ? */
+const isPendingValidation = (entry) =>
+  entry?.type === "piece_changee" && entry?.validation !== "validee" && entry?.validation !== "rejetee";
+
+const COMMON_PARTS = [
+  "Pneu", "Chambre à air", "Jante", "Filtre à air", "Filtre à huile",
+  "Filtre à gasoil", "Décanteur", "Bidon huile moteur", "Bidon huile vérin",
+  "Bidon huile frein", "Ferado", "Plaquette de frein", "Mâchoire",
+  "Tambour de frein", "Disque d'embrayage", "Plateau d'embrayage",
+  "Butée d'embrayage", "Ressort / Lame de ressort", "Axe de ressort",
+  "Silentbloc", "Rotule", "Tirant", "Vérin de direction", "Croix de cardan",
+  "Cardan", "Courroie", "Pompe à eau", "Radiateur", "Durite",
+  "Liquide de refroidissement", "Joint", "Joint spi", "Garniture",
+  "Batterie", "Alternateur", "Démarreur", "Ampoule", "Feu arrière",
+  "Feu stop", "Clignotant", "Phare", "Câble électrique", "Fusible",
+  "Klaxon", "Rétroviseur", "Pare-brise", "Bouchon de roue", "Clé de roue",
+  "Bip de recul", "Tuyau / Flexible", "Graisse", "Colle Bostik", "Autre pièce",
+];
+
+// Catégories / types de pièce ou matériel (pour le stock)
+const PART_CATEGORIES = [
+  "Pneumatique",
+  "Freinage",
+  "Embrayage",
+  "Suspension",
+  "Direction",
+  "Transmission / Pont",
+  "Refroidissement",
+  "Électrique / Batterie",
+  "Filtration",
+  "Huiles & lubrifiants",
+  "Carrosserie",
+  "Joints & garnitures",
+  "Outillage",
+  "Consommables",
+  "Autre",
+];
+
+// Check-list de la maintenance journalière (préventive)
+// Le maintenancier coche chaque étape qu'il a vérifiée/réalisée.
+const DAILY_CHECKLIST = [
+  { group: "Niveaux", items: [
+    { id: "niveau_huile", label: "Niveau d'huile moteur" },
+    { id: "niveau_eau", label: "Niveau eau / liquide de refroidissement" },
+    { id: "niveau_frein", label: "Niveau liquide de frein" },
+    { id: "niveau_direction", label: "Niveau direction assistée" },
+    { id: "niveau_gasoil", label: "Niveau gasoil" },
+    { id: "niveau_lave_glace", label: "Niveau lave-glace" },
+  ]},
+  { group: "Pneumatiques", items: [
+    { id: "pression_pneus", label: "Pression des pneus" },
+    { id: "usure_pneus", label: "État / usure des pneus" },
+    { id: "ecrous_roues", label: "Serrage des écrous de roue" },
+  ]},
+  { group: "Freinage & direction", items: [
+    { id: "frein_service", label: "Frein de service" },
+    { id: "frein_parking", label: "Frein de parking / à main" },
+    { id: "frein_moteur", label: "Frein moteur" },
+    { id: "direction", label: "Direction (jeu, fluidité)" },
+  ]},
+  { group: "Éclairage & signalisation", items: [
+    { id: "phares", label: "Phares (codes / route)" },
+    { id: "clignotants", label: "Clignotants" },
+    { id: "feux_stop", label: "Feux stop" },
+    { id: "feux_recul", label: "Feux de recul" },
+    { id: "gyrophare", label: "Gyrophare (si équipé)" },
+    { id: "klaxon", label: "Klaxon" },
+  ]},
+  { group: "Cabine & sécurité", items: [
+    { id: "essuie_glaces", label: "Essuie-glaces" },
+    { id: "retroviseurs", label: "Rétroviseurs" },
+    { id: "ceinture", label: "Ceinture de sécurité" },
+    { id: "extincteur", label: "Extincteur / triangle / gilet" },
+    { id: "docs_bord", label: "Documents de bord" },
+  ]},
+  { group: "Inspection visuelle", items: [
+    { id: "fuites", label: "Aucune fuite (huile, gasoil, liquides)" },
+    { id: "batterie", label: "Batterie (cosses, fixation)" },
+    { id: "carrosserie", label: "Carrosserie / benne / citerne" },
+    { id: "attelage", label: "Sellette d'attelage (si semi-remorque)" },
+    { id: "echappement", label: "Système d'échappement" },
+  ]},
+];
+
+// Check-list de la vidange (huiles + filtres + vérifications)
+const VIDANGE_CHECKLIST = [
+  { group: "Vidanges effectuées", items: [
+    { id: "v_huile_moteur", label: "Vidange huile moteur" },
+    { id: "v_boite", label: "Vidange boîte de vitesses" },
+    { id: "v_pont", label: "Vidange pont arrière / différentiel" },
+    { id: "v_direction", label: "Vidange direction assistée" },
+    { id: "v_refroidissement", label: "Vidange liquide de refroidissement" },
+  ]},
+  { group: "Filtres remplacés", items: [
+    { id: "f_huile", label: "Filtre à huile" },
+    { id: "f_gasoil", label: "Filtre à gasoil" },
+    { id: "f_air", label: "Filtre à air" },
+    { id: "f_habitacle", label: "Filtre habitacle / cabine" },
+    { id: "f_decanteur", label: "Décanteur / pré-filtre eau" },
+  ]},
+  { group: "Compléments & contrôles", items: [
+    { id: "graissage", label: "Graissage (cardans, axes, points de graissage)" },
+    { id: "bouchon_serre", label: "Bouchon de vidange serré + joint neuf" },
+    { id: "niveau_apres", label: "Niveau d'huile vérifié après remplissage" },
+    { id: "test_fuites", label: "Vérification d'absence de fuite après essai" },
+    { id: "test_moteur", label: "Essai moteur (pas de bruit ni fumée anormale)" },
+  ]},
+];
+
+// =====================================================================
+// HELPERS
+// =====================================================================
+const fmtFCFA = (n) =>
+  n == null ? "—" : new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
+
+const fmtDate = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return d.toLocaleDateString("fr-FR", {
+    day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  });
+};
+
+const fmtDateShort = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return d.toLocaleDateString("fr-FR", {
+    day: "2-digit", month: "2-digit", year: "2-digit",
+  });
+};
+
+const fmtDuration = (msOrMin, isMin = false) => {
+  if (msOrMin == null || msOrMin === "") return "—";
+  const min = isMin ? Number(msOrMin) : Math.floor(Number(msOrMin) / 60000);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h < 24) return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, "0")}`;
+  const d = Math.floor(h / 24);
+  const rh = h % 24;
+  return rh === 0 ? `${d}j` : `${d}j ${rh}h`;
+};
+
+const elapsedSince = (iso) => {
+  if (!iso) return null;
+  const diff = Date.now() - new Date(iso).getTime();
+  return Math.max(0, diff);
+};
+
+const isOpen = (entry) => {
+  if (!entry) return false;
+  const typeObj = EVENT_TYPES.find((t) => t.id === entry.type);
+  if (!typeObj?.requiresClosure) return false;
+  return entry.statut !== "termine";
+};
+
+// =====================================================================
+// MAIN COMPONENT
+// =====================================================================
+export default function App() {
+  const [view, setView] = useState("home");
+  const [entries, setEntries] = useState([]);
+  const [stock, setStock] = useState([]);
+  const [me, setMe] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState(null);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [closeTarget, setCloseTarget] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(
+    () => sessionStorage.getItem("ls-admin") === "1"
+  );
+  const [pinModal, setPinModal] = useState(false);
+  const [pendingPhotos, setPendingPhotos] = useState(0);
+
+  // Compte les photos en attente d'envoi
+  const refreshPending = async () => {
+    setPendingPhotos(await countPendingPhotos());
+  };
+
+  // Envoie les photos en attente (au démarrage si en ligne, et à chaque retour réseau)
+  const syncPendingPhotos = async () => {
+    if (!navigator.onLine) return;
+    const before = await countPendingPhotos();
+    if (before === 0) return;
+    showToast(`Envoi de ${before} photo${before > 1 ? "s" : ""} en attente…`, "info");
+    await flushPendingPhotos();
+    const after = await countPendingPhotos();
+    setPendingPhotos(after);
+    if (after === 0) showToast("Toutes les photos sont synchronisées ✓");
+  };
+
+  useEffect(() => {
+    refreshPending();
+    syncPendingPhotos();
+  }, []);
+
+  const enterAdmin = (pin) => {
+    if (pin === ADMIN_PIN) {
+      setIsAdmin(true);
+      sessionStorage.setItem("ls-admin", "1");
+      setPinModal(false);
+      showToast("Mode administrateur activé ✓");
+      return true;
+    }
+    showToast("Code incorrect", "err");
+    return false;
+  };
+
+  const exitAdmin = () => {
+    setIsAdmin(false);
+    sessionStorage.removeItem("ls-admin");
+    showToast("Mode administrateur désactivé");
+  };
+
+  useEffect(() => {
+    const saved = localStorage.getItem("ls-me");
+    if (saved) setMe(saved);
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeEntries((items) => {
+      setEntries(items);
+      setLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeStock((items) => setStock(items));
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const handleOnline = () => { setOnline(true); syncPendingPhotos(); };
+    const handleOffline = () => setOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
+  const showToast = (msg, type = "ok") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleSave = async (entry, photoFile) => {
+    const id = entry.id || newId();
+
+    // MODE EN LIGNE : vérification de la connexion avant toute écriture
+    if (!navigator.onLine) {
+      showToast("❌ Vous devez être connecté à Internet pour enregistrer.", "err");
+      throw new Error("Hors-ligne");
+    }
+
+    let photoURL = entry.photoURL || null;
+
+    // Photo : envoi direct — si ça échoue, on affiche l'erreur
+    if (photoFile) {
+      try {
+        photoURL = await uploadPhoto(photoFile, id);
+      } catch (e) {
+        showToast("❌ Échec envoi photo : " + (e?.message || "erreur inconnue"), "err");
+        throw e;
+      }
+    }
+
+    // Préparer l'enregistrement
+    const entryToSave = { ...entry, id, photoURL, photoPending: false };
+    if (entry.type === "piece_changee" && !entry.validation) {
+      entryToSave.validation = "en_attente";
+    }
+
+    // ✅ ÉCRITURE BLOQUANTE VERS FIREBASE : on ATTEND la confirmation.
+    // Si ça échoue, l'utilisateur voit un message d'erreur clair.
+    try {
+      await saveEntryFS(entryToSave);
+    } catch (e) {
+      const msg = "❌ Échec enregistrement Firebase : " + (e?.message || "erreur inconnue");
+      showToast(msg, "err");
+      alert(msg + "\n\nCode : " + (e?.code || "n/a"));
+      throw e;
+    }
+
+    // Mise à jour automatique du stock (pièce reçue = entrée immédiate)
+    if (entry.site && entry.piece && entry.quantite) {
+      const qte = Number(entry.quantite) || 0;
+      const match = stock.find((s) => s.site === entry.site && s.part === entry.piece);
+      if (entry.type === "piece_recue" && qte > 0) {
+        try {
+          if (match) {
+            await adjustStockQuantityById(match.id, +qte, me);
+          } else {
+            await createStockItem({
+              site: entry.site, part: entry.piece, kind: "Pièce",
+              category: null, serial: null, quantity: qte,
+              receivedAt: entry.ts, destination: "Stock",
+              camion: null, photoURL: null, updatedBy: me,
+            });
+          }
+        } catch (e) {
+          console.error("Erreur mise à jour stock :", e);
+        }
+      }
+      // Pièce changée : le stock sera décrémenté à la validation
+    }
+
+    // Succès confirmé par Firebase
+    const msg = entry.type === "piece_changee"
+      ? "✅ Enregistré — en attente de validation"
+      : "✅ Enregistré dans Firebase";
+    showToast(msg, "ok");
+    return id;
+  };
+
+  const handleDelete = async (id, photoURL) => {
+    const entry = entries.find((e) => e.id === id);
+    // Verrouillage 24 h pour les maintenanciers (l'admin peut toujours corriger)
+    if (!isAdmin && entry && isDeleteLocked(entry)) {
+      showToast("Verrouillé : suppression impossible après 24 h", "err");
+      return;
+    }
+    try {
+      await deleteEntryFS(id, photoURL);
+      showToast("Supprimé");
+    } catch (e) {
+      showToast("Erreur de suppression", "err");
+    }
+  };
+
+  // Valider une sortie de pièce (admin) → décrémente le stock
+  const handleValidateOutflow = async (entry) => {
+    try {
+      await saveEntryFS({
+        ...entry, validation: "validee",
+        validatedBy: "Admin", validatedAt: new Date().toISOString(),
+      });
+    } catch (e) {
+      showToast("❌ Échec validation : " + (e?.message || "erreur"), "err");
+      alert("Échec validation :\n" + (e?.message || "erreur inconnue"));
+      return;
+    }
+    const qte = Number(entry.quantite) || 0;
+    if (entry.site && entry.piece && qte > 0) {
+      const match = stock.find((s) => s.site === entry.site && s.part === entry.piece);
+      if (match) {
+        try { await adjustStockQuantityById(match.id, -qte, "Admin"); }
+        catch (e) { console.error("Erreur maj stock:", e); }
+      }
+    }
+    showToast("✅ Sortie validée — stock mis à jour");
+  };
+
+  // Refuser une sortie de pièce (admin) → pas de mouvement de stock
+  const handleRejectOutflow = async (entry) => {
+    try {
+      await saveEntryFS({
+        ...entry, validation: "rejetee",
+        validatedBy: "Admin", validatedAt: new Date().toISOString(),
+      });
+      showToast("Sortie refusée");
+    } catch (e) {
+      showToast("❌ Échec refus : " + (e?.message || "erreur"), "err");
+    }
+  };
+
+  // Cocher / décocher une pièce lors d'un contrôle
+  const handleToggleControlled = async (entry) => {
+    const now = !entry.controlled;
+    try {
+      await saveEntryFS({
+        ...entry, controlled: now,
+        controlledBy: now ? me : null,
+        controlledAt: now ? new Date().toISOString() : null,
+      });
+    } catch (e) {
+      showToast("❌ Échec contrôle : " + (e?.message || "erreur"), "err");
+    }
+  };
+
+  const handleClose = async (entry, closeData) => {
+    if (!navigator.onLine) {
+      showToast("❌ Vous devez être connecté à Internet pour fermer une tâche.", "err");
+      return;
+    }
+    const updated = {
+      ...entry,
+      statut: "termine",
+      closed_at: closeData.closed_at,
+      closed_by: closeData.closed_by,
+      resolution_note: closeData.resolution_note,
+      duration_ms: new Date(closeData.closed_at).getTime() - new Date(entry.ts).getTime(),
+    };
+    try {
+      await saveEntryFS(updated);
+      setCloseTarget(null);
+      showToast("✅ Tâche fermée");
+    } catch (e) {
+      showToast("❌ Échec fermeture : " + (e?.message || "erreur"), "err");
+      alert("Échec fermeture :\n" + (e?.message || "erreur inconnue"));
+    }
+  };
+
+  const saveMe = (name) => {
+    localStorage.setItem("ls-me", name);
+    setMe(name);
+  };
+
+  const handleStockAdd = async (data, photoFile) => {
+    const id = newId();
+    const isOnline = navigator.onLine;
+    let photoURL = null;
+    let photoPending = false;
+    if (photoFile) {
+      if (isOnline) {
+        try { photoURL = await uploadPhoto(photoFile, id); }
+        catch { try { await queuePhoto("stock", id, photoFile); photoPending = true; refreshPending(); } catch {} }
+      } else {
+        try { await queuePhoto("stock", id, photoFile); photoPending = true; refreshPending(); } catch {}
+      }
+    }
+    createStockItem({ ...data, id, photoURL, photoPending, updatedBy: me }).catch(() => {});
+    showToast(
+      photoPending ? "Ajouté hors-ligne — photo envoyée au retour du réseau"
+      : isOnline ? "Article ajouté au stock ✓" : "Ajouté hors-ligne — sera synchronisé"
+    );
+  };
+
+  const handleStockAdjust = async (id, delta) => {
+    adjustStockQuantityById(id, delta, me).catch(() => {});
+  };
+
+  const handleStockDelete = async (id, photoURL) => {
+    deleteStockItem(id, photoURL).catch(() => {});
+    showToast("Article retiré du stock");
+  };
+
+  if (!me) return <Onboarding onSelect={saveMe} />;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
+        <div className="text-center">
+          <Logo size={80} />
+          <Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin mx-auto mt-6" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <Header me={me} online={online} isAdmin={isAdmin} pendingPhotos={pendingPhotos}
+        onAdminClick={() => (isAdmin ? exitAdmin() : setPinModal(true))}
+        onChangeUser={() => {
+          localStorage.removeItem("ls-me");
+          setMe(null);
+        }} />
+
+      <main className="pb-24 max-w-5xl mx-auto">
+        {view === "home" && (
+          <Home entries={entries} me={me}
+            onNew={() => setView("new")}
+            onSeeAll={() => setView("history")}
+            onOpenTasks={() => setView("open")}
+            onSynthese={() => setView("synthese")}
+            onCloseTask={(entry) => setCloseTarget(entry)} />
+        )}
+        {view === "synthese" && (
+          <SyntheseView entries={entries} stock={stock} isAdmin={isAdmin}
+            onUnlock={() => setPinModal(true)}
+            onBack={() => setView("home")} />
+        )}
+        {view === "new" && (
+          <NewEntry me={me}
+            onSave={async (entry, photoFile) => {
+              await handleSave(entry, photoFile);
+              setView("home");
+            }}
+            onCancel={() => setView("home")} />
+        )}
+        {view === "open" && (
+          <OpenTasksView entries={entries}
+            onClose={(entry) => setCloseTarget(entry)}
+            onBack={() => setView("home")} />
+        )}
+        {view === "history" && (
+          <HistoryView entries={entries} onDelete={handleDelete}
+            isAdmin={isAdmin}
+            onCloseTask={(entry) => setCloseTarget(entry)} />
+        )}
+        {view === "stock" && (
+          <StockView stock={stock}
+            onAdd={handleStockAdd}
+            onAdjust={handleStockAdjust}
+            onDelete={handleStockDelete} />
+        )}
+        {view === "control" && (
+          <ControlView entries={entries} isAdmin={isAdmin}
+            onUnlock={() => setPinModal(true)}
+            onValidate={handleValidateOutflow}
+            onReject={handleRejectOutflow}
+            onToggleControlled={handleToggleControlled} />
+        )}
+        {view === "stats" && <Stats entries={entries} />}
+      </main>
+
+      <BottomNav view={view} setView={setView}
+        pendingCount={entries.filter(isPendingValidation).length} />
+
+      {/* PIN modal */}
+      {pinModal && (
+        <PinModal onSubmit={enterAdmin} onCancel={() => setPinModal(false)} />
+      )}
+
+      {/* Close task modal */}
+      {closeTarget && (
+        <CloseTaskModal entry={closeTarget} me={me}
+          onSave={(data) => handleClose(closeTarget, data)}
+          onCancel={() => setCloseTarget(null)} />
+      )}
+
+      {toast && (
+        <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl font-medium text-sm z-50 max-w-[90%] text-center ${
+          toast.type === "err" ? "bg-red-600 text-white"
+          : toast.type === "info" ? "bg-ls-blue-600 text-white"
+          : "bg-emerald-600 text-white"
+        }`}>
+          {toast.msg}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// =====================================================================
+// ONBOARDING
+// =====================================================================
+function Onboarding({ onSelect }) {
+  const [custom, setCustom] = useState("");
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-ls-blue-700 via-ls-blue-600 to-ls-blue-800 flex items-center justify-center p-4">
+      <div className="max-w-md w-full">
+        <div className="text-center mb-8 bg-white rounded-2xl p-6 shadow-2xl">
+          <Logo size={120} withText />
+          <p className="text-slate-500 text-sm italic mt-2">
+            We do it better than anyone
+          </p>
+          <div className="mt-3">
+            <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
+              VERSION 12 — {new Date().toISOString().slice(0, 10)}
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-6 shadow-2xl">
+          <h2 className="text-ls-blue-700 font-black mb-2 text-xl uppercase tracking-tight">
+            Carnet de bord
+          </h2>
+          <p className="text-slate-500 text-sm mb-4">Identifiez-vous pour commencer</p>
+          <div className="space-y-2 mb-4">
+            {MAINTENANCIERS.map((m) => (
+              <button key={m} onClick={() => onSelect(m)}
+                className="w-full text-left px-4 py-3 rounded-xl bg-slate-100 hover:bg-ls-orange-500 hover:text-white text-slate-800 font-medium transition-colors border border-slate-200 hover:border-ls-orange-600 flex items-center justify-between">
+                <span>{m}</span>
+                <ChevronRight className="w-4 h-4 opacity-50" />
+              </button>
+            ))}
+          </div>
+          <div className="border-t border-slate-200 pt-4">
+            <label className="text-slate-600 text-xs uppercase tracking-wider font-bold mb-1 block">
+              ou saisissez votre nom
+            </label>
+            <div className="flex gap-2">
+              <input type="text" value={custom} onChange={(e) => setCustom(e.target.value)}
+                placeholder="Votre nom"
+                className="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-ls-blue-500" />
+              <button onClick={() => custom.trim() && onSelect(custom.trim())}
+                disabled={!custom.trim()}
+                className="px-4 py-2 rounded-lg bg-ls-orange-500 text-white font-bold disabled:opacity-40 hover:bg-ls-orange-600">
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// =====================================================================
+// HEADER
+// =====================================================================
+function Header({ me, online, isAdmin, pendingPhotos = 0, onAdminClick, onChangeUser }) {
+  return (
+    <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
+      <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-12 h-12 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1">
+            <Logo size={36} />
+          </div>
+          <div className="min-w-0">
+            <div className="font-black text-base tracking-tight leading-tight">
+              LS <span className="text-ls-orange-400">LOGISTIC</span>
+            </div>
+            <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">
+              MAINTENANCE · FLOTTE
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {online ? (
+            <span className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-700/30 text-emerald-200 text-xs">
+              <Wifi className="w-3 h-3" /> En ligne
+            </span>
+          ) : (
+            <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-ls-orange-700/40 text-ls-orange-100 text-xs font-bold">
+              <WifiOff className="w-3 h-3" /> Hors-ligne
+            </span>
+          )}
+          {pendingPhotos > 0 && (
+            <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-ls-blue-900/60 text-ls-orange-200 text-xs font-bold"
+              title={`${pendingPhotos} photo(s) en attente d'envoi`}>
+              <Camera className="w-3 h-3" /> {pendingPhotos}
+            </span>
+          )}
+          <button onClick={onAdminClick}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm border transition-colors ${
+              isAdmin
+                ? "bg-ls-orange-500 border-ls-orange-400 text-white"
+                : "bg-ls-blue-800 hover:bg-ls-blue-900 border-ls-blue-500 text-ls-orange-300"
+            }`}
+            title={isAdmin ? "Mode admin actif — cliquer pour quitter" : "Mode administrateur"}>
+            <Lock className="w-4 h-4" />
+            <span className="hidden sm:inline font-bold">{isAdmin ? "Admin" : ""}</span>
+          </button>
+          <button onClick={onChangeUser}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500"
+            title="Changer d'utilisateur">
+            <User className="w-4 h-4 text-ls-orange-400" />
+            <span className="hidden sm:inline">{me.split(" (")[0]}</span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+// =====================================================================
+// PIN MODAL — saisie du code administrateur
+// =====================================================================
+function PinModal({ onSubmit, onCancel }) {
+  const [pin, setPin] = useState("");
+  const submit = () => onSubmit(pin);
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-11 h-11 rounded-xl bg-ls-blue-700 flex items-center justify-center">
+            <Lock className="w-5 h-5 text-ls-orange-400" />
+          </div>
+          <div>
+            <h3 className="font-black text-lg text-ls-blue-700">Code administrateur</h3>
+            <p className="text-xs text-slate-500">Réservé à la responsable</p>
+          </div>
+        </div>
+        <input type="password" inputMode="numeric" value={pin} autoFocus
+          onChange={(e) => setPin(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+          placeholder="Entrez le code"
+          className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 text-center text-2xl tracking-widest font-bold focus:outline-none focus:border-ls-blue-500" />
+        <div className="flex gap-2 mt-4">
+          <button onClick={onCancel}
+            className="flex-1 py-3 rounded-xl bg-white border-2 border-slate-200 font-bold text-slate-700">
+            Annuler
+          </button>
+          <button onClick={submit} disabled={!pin}
+            className="flex-[2] py-3 rounded-xl bg-ls-blue-700 hover:bg-ls-blue-800 disabled:bg-slate-300 text-white font-bold">
+            Valider
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// =====================================================================
+// HOME
+// =====================================================================
+function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthese }) {
+  const openTasks = entries.filter(isOpen);
+  const myOpenTasks = openTasks.filter((e) => e.maintenancier === me);
+  const today = new Date().toISOString().slice(0, 10);
+  const todayCount = entries.filter((e) => typeof e.ts === "string" && e.ts.slice(0, 10) === today).length;
+  const week = new Date(Date.now() - 7 * 86400000).toISOString();
+  const weekCount = entries.filter((e) => e.ts && e.ts >= week).length;
+
+  // Sort open tasks by oldest first (most urgent)
+  const openSorted = [...openTasks].sort((a, b) => (a.ts || "").localeCompare(b.ts || ""));
+
+  return (
+    <div className="p-4 space-y-4">
+      <div className="text-center">
+        <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
+          VERSION 12 — {new Date().toISOString().slice(0, 10)}
+        </span>
+      </div>
+
+      <button onClick={onNew}
+        className="w-full bg-gradient-to-br from-ls-orange-500 to-ls-orange-600 hover:from-ls-orange-400 hover:to-ls-orange-500 text-white font-black py-6 rounded-2xl shadow-xl shadow-ls-orange-500/30 flex items-center justify-center gap-3 transition-all active:scale-[0.98]">
+        <Plus className="w-7 h-7" strokeWidth={3} />
+        <span className="text-xl uppercase tracking-wide">Nouvelle entrée</span>
+      </button>
+
+      <button onClick={onSynthese}
+        className="w-full bg-gradient-to-br from-ls-blue-700 to-ls-blue-800 hover:from-ls-blue-600 hover:to-ls-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg flex items-center justify-center gap-3 transition-all active:scale-[0.98] border border-ls-blue-500">
+        <BarChart3 className="w-6 h-6 text-ls-orange-400" strokeWidth={2.5} />
+        <span className="text-lg uppercase tracking-wide">Synthèse</span>
+        <Lock className="w-4 h-4 text-ls-orange-300 ml-1" />
+      </button>
+
+      <div className="grid grid-cols-3 gap-2">
+        <StatCard label="Aujourd'hui" value={todayCount} icon={Calendar} color="bg-ls-blue-600" />
+        <StatCard label="Cette semaine" value={weekCount} icon={HistoryIcon} color="bg-emerald-600" />
+        <StatCard label="À fermer" value={openTasks.length} icon={Lock}
+          color={openTasks.length > 0 ? "bg-red-600 animate-pulse" : "bg-slate-400"}
+          onClick={openTasks.length > 0 ? onOpenTasks : null} />
+      </div>
+
+      {/* MES TÂCHES OUVERTES — section pinnée */}
+      {myOpenTasks.length > 0 && (
+        <section className="bg-gradient-to-br from-red-50 to-ls-orange-50 border-2 border-red-300 rounded-2xl p-3">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="font-black text-red-900 text-base uppercase tracking-tight flex items-center gap-2">
+              <AlertCircle className="w-5 h-5" />
+              Vos tâches à fermer ({myOpenTasks.length})
+            </h2>
+          </div>
+          <p className="text-xs text-red-800 mb-3 italic">
+            Vous devez clôturer ces tâches pour mesurer le temps d'intervention.
+          </p>
+          <div className="space-y-2">
+            {myOpenTasks.slice(0, 3).map((e) => (
+              <OpenTaskCard key={e.id} entry={e} onClose={() => onCloseTask(e)} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Other open tasks */}
+      {openTasks.length > myOpenTasks.length && (
+        <section className="bg-white rounded-xl p-3 border border-slate-200">
+          <h3 className="font-bold text-slate-700 text-sm uppercase tracking-wide mb-2">
+            Autres tâches ouvertes ({openTasks.length - myOpenTasks.length})
+          </h3>
+          <div className="space-y-2">
+            {openTasks
+              .filter((e) => e.maintenancier !== me)
+              .slice(0, 3)
+              .map((e) => (
+                <OpenTaskCard key={e.id} entry={e} onClose={() => onCloseTask(e)} dim />
+              ))}
+          </div>
+          {openTasks.length > 6 && (
+            <button onClick={onOpenTasks}
+              className="text-sm text-ls-blue-600 font-bold mt-3 hover:underline flex items-center gap-1">
+              Voir toutes les tâches ouvertes <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
+        </section>
+      )}
+
+      <section>
+        <div className="flex items-center justify-between mb-2 px-1">
+          <h2 className="font-bold text-slate-900 text-lg uppercase tracking-tight">Activité récente</h2>
+          <button onClick={onSeeAll}
+            className="text-sm text-ls-blue-600 font-bold hover:underline flex items-center gap-1">
+            Tout voir <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+        {entries.length === 0 ? <EmptyState /> : (
+          <div className="space-y-2">
+            {entries.slice(0, 5).map((e) => <EntryCard key={e.id} entry={e} compact />)}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function StatCard({ label, value, icon: Icon, color, onClick }) {
+  return (
+    <button onClick={onClick}
+      disabled={!onClick}
+      className={`bg-white rounded-xl p-3 shadow-sm border border-slate-200 text-left ${
+        onClick ? "hover:shadow-md transition-shadow cursor-pointer" : "cursor-default"
+      }`}>
+      <div className={`w-8 h-8 rounded-lg ${color} flex items-center justify-center mb-2`}>
+        <Icon className="w-4 h-4 text-white" strokeWidth={2.5} />
+      </div>
+      <div className="text-2xl font-black text-slate-900 leading-none">{value}</div>
+      <div className="text-xs text-slate-500 mt-1 font-medium">{label}</div>
+    </button>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
+      <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-slate-100 mb-3">
+        <ListChecks className="w-6 h-6 text-slate-400" />
+      </div>
+      <p className="text-slate-500 font-medium">Aucune entrée pour le moment.</p>
+      <p className="text-slate-400 text-sm mt-1">
+        Tapez sur <span className="font-bold">Nouvelle entrée</span> pour commencer.
+      </p>
+    </div>
+  );
+}
+
+// =====================================================================
+// OPEN TASK CARD — version compacte avec compteur de durée
+// =====================================================================
+function OpenTaskCard({ entry, onClose, dim }) {
+  const type = EVENT_TYPES.find((t) => t.id === entry.type);
+  const Icon = type?.icon || AlertTriangle;
+  const elapsed = elapsedSince(entry.ts);
+  const isUrgent = elapsed > 24 * 3600 * 1000; // 24h
+
+  return (
+    <div className={`bg-white rounded-lg p-3 border-2 flex items-center gap-3 ${
+      isUrgent ? "border-red-400" : "border-slate-200"
+    } ${dim ? "opacity-75" : ""}`}>
+      <div className={`shrink-0 w-9 h-9 rounded-lg ${type?.bg || "bg-slate-500"} flex items-center justify-center`}>
+        <Icon className="w-4 h-4 text-white" strokeWidth={2.5} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="font-bold text-slate-900 text-sm">{type?.label}</span>
+          {entry.camion && (
+            <span className="font-mono text-xs bg-ls-blue-700 text-ls-orange-400 px-1.5 py-0.5 rounded">
+              {entry.camion}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+          <span className={`text-xs flex items-center gap-1 font-bold ${
+            isUrgent ? "text-red-700" : "text-ls-orange-700"
+          }`}>
+            <Timer className="w-3 h-3" /> Ouvert depuis {fmtDuration(elapsed)}
+          </span>
+          {entry.maintenancier && (
+            <span className="text-xs text-slate-500">
+              · {entry.maintenancier.split(" (")[0]}
+            </span>
+          )}
+        </div>
+      </div>
+      <button onClick={onClose}
+        className="shrink-0 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-1.5 shadow">
+        <Lock className="w-4 h-4" />
+        Fermer
+      </button>
+    </div>
+  );
+}
+
+// =====================================================================
+// OPEN TASKS LIST VIEW
+// =====================================================================
+function OpenTasksView({ entries, onClose, onBack }) {
+  const openTasks = entries.filter(isOpen)
+    .sort((a, b) => (a.ts || "").localeCompare(b.ts || ""));
+
+  return (
+    <div className="p-4 space-y-4">
+      <div className="flex items-center gap-2">
+        <button onClick={onBack}
+          className="p-2 rounded-lg bg-white border border-slate-200">
+          <ChevronRight className="w-5 h-5 rotate-180" />
+        </button>
+        <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex-1">
+          Tâches ouvertes
+        </h2>
+      </div>
+      <p className="text-sm text-slate-600 italic">
+        Toutes les pannes et réparations non encore clôturées, triées de la plus ancienne à la plus récente.
+      </p>
+
+      {openTasks.length === 0 ? (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-8 text-center">
+          <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto mb-2" />
+          <p className="font-bold text-emerald-900">Toutes les tâches sont fermées 🎉</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {openTasks.map((e) => (
+            <OpenTaskCard key={e.id} entry={e} onClose={() => onClose(e)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// =====================================================================
+// CLOSE TASK MODAL
+// =====================================================================
+function CloseTaskModal({ entry, me, onSave, onCancel }) {
+  const now = new Date();
+  // Format for datetime-local input
+  const nowLocal = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+    .toISOString().slice(0, 16);
+
+  const [closedAt, setClosedAt] = useState(nowLocal);
+  const [resolutionNote, setResolutionNote] = useState("");
+
+  const type = EVENT_TYPES.find((t) => t.id === entry.type);
+
+  // Calculate live duration preview
+  const previewDuration = useMemo(() => {
+    if (!entry.ts || !closedAt) return null;
+    const startMs = new Date(entry.ts).getTime();
+    const endMs = new Date(closedAt).getTime();
+    return endMs - startMs;
+  }, [entry.ts, closedAt]);
+
+  const canSave = closedAt && (
+    previewDuration === null || previewDuration >= 0
+  );
+
+  const handleSave = () => {
+    onSave({
+      closed_at: new Date(closedAt).toISOString(),
+      closed_by: me,
+      resolution_note: resolutionNote.trim() || null,
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 bg-slate-900/80 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white p-4 rounded-t-3xl">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div className="flex-1">
+              <h3 className="font-black text-lg uppercase tracking-tight">Fermer la tâche</h3>
+              <p className="text-emerald-100 text-xs">Mesurer le temps d'intervention</p>
+            </div>
+            <button onClick={onCancel} className="p-1 rounded-lg hover:bg-white/20">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Recap */}
+        <div className="p-4 border-b border-slate-100 bg-slate-50">
+          <div className="flex items-start gap-3">
+            {type && (
+              <div className={`shrink-0 w-10 h-10 rounded-lg ${type.bg} flex items-center justify-center`}>
+                {(() => { const I = type.icon; return <I className="w-5 h-5 text-white" />; })()}
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-slate-900">{type?.label}</span>
+                {entry.camion && (
+                  <span className="font-mono text-xs bg-ls-blue-700 text-ls-orange-400 px-1.5 py-0.5 rounded">
+                    {entry.camion}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-600 mt-1">
+                Ouverte le {fmtDate(entry.ts)} par {entry.maintenancier?.split(" (")[0]}
+              </p>
+              {entry.description && (
+                <p className="text-sm text-slate-700 mt-2 italic">"{entry.description}"</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Form */}
+        <div className="p-4 space-y-4">
+          <div>
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1 block">
+              Date & heure de fermeture
+            </label>
+            <input type="datetime-local" value={closedAt}
+              onChange={(e) => setClosedAt(e.target.value)}
+              max={nowLocal}
+              className="w-full px-3 py-3 rounded-lg border-2 border-slate-200 bg-white font-medium" />
+            {previewDuration !== null && (
+              <div className={`mt-2 px-3 py-2 rounded-lg flex items-center gap-2 ${
+                previewDuration < 0
+                  ? "bg-red-50 text-red-800 border border-red-200"
+                  : "bg-ls-blue-50 text-ls-blue-800 border border-ls-blue-200"
+              }`}>
+                <Timer className="w-4 h-4" />
+                <span className="font-bold text-sm">
+                  {previewDuration < 0
+                    ? "Date invalide (avant l'ouverture)"
+                    : `Durée totale : ${fmtDuration(previewDuration)}`}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1 block">
+              Note de résolution (optionnel)
+            </label>
+            <textarea value={resolutionNote}
+              onChange={(e) => setResolutionNote(e.target.value)}
+              placeholder="Comment la panne a-t-elle été résolue ? Pièces remplacées, action menée…"
+              rows={3}
+              className="w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-white resize-none" />
+          </div>
+
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900">
+            <strong>Info :</strong> En fermant la tâche, vous validez qu'elle est terminée et le temps écoulé sera enregistré comme durée d'intervention.
+          </div>
+        </div>
+
+        <div className="p-4 border-t border-slate-100 flex gap-2 bg-slate-50">
+          <button onClick={onCancel}
+            className="flex-1 px-4 py-3 rounded-xl bg-white border-2 border-slate-200 font-bold text-slate-700">
+            Annuler
+          </button>
+          <button onClick={handleSave} disabled={!canSave}
+            className="flex-[2] px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-black uppercase tracking-wide shadow-lg flex items-center justify-center gap-2">
+            <Lock className="w-5 h-5" />
+            Fermer la tâche
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// =====================================================================
+// ENTRY CARD
+// =====================================================================
+function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin }) {
+  const type = EVENT_TYPES.find((t) => t.id === entry.type) || EVENT_TYPES[0];
+  const Icon = type.icon;
+  const status = STATUSES.find((s) => s.id === entry.statut);
+  const [showPhoto, setShowPhoto] = useState(false);
+  const open = isOpen(entry);
+  const elapsed = open ? elapsedSince(entry.ts) : null;
+  const locked = !isAdmin && isDeleteLocked(entry);
+
+  return (
+    <>
+    <div className={`bg-white rounded-xl shadow-sm border overflow-hidden ${
+      open ? "border-red-300" : "border-slate-200"
+    }`}>
+      <div className={`h-1 bg-gradient-to-r ${type.bgGradient}`} />
+      <div className="p-3">
+        <div className="flex items-start gap-3">
+          <div className={`shrink-0 w-10 h-10 rounded-lg ${type.bg} flex items-center justify-center shadow-sm`}>
+            <Icon className="w-5 h-5 text-white" strokeWidth={2.5} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <span className="font-bold text-slate-900">{type.label}</span>
+              {entry.camion && (
+                <span className="font-mono text-xs bg-ls-blue-700 text-ls-orange-400 px-2 py-0.5 rounded">
+                  {entry.camion}
+                </span>
+              )}
+              {status && (
+                <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${status.color}`}>
+                  {status.label}
+                </span>
+              )}
+              {open && (
+                <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-red-100 text-red-800 flex items-center gap-1">
+                  <Timer className="w-3 h-3" /> {fmtDuration(elapsed)}
+                </span>
+              )}
+            </div>
+            {entry.piece && (
+              <div className="text-sm text-slate-700 mt-1">
+                <span className="font-medium">{entry.piece}</span>
+                {entry.quantite > 1 && <span className="text-slate-500"> × {entry.quantite}</span>}
+              </div>
+            )}
+            {entry.description && (
+              <div className="text-sm text-slate-600 mt-1 line-clamp-2">{entry.description}</div>
+            )}
+            {entry.resolution_note && (
+              <div className="text-sm text-emerald-700 mt-1 line-clamp-2 italic">
+                ✓ {entry.resolution_note}
+              </div>
+            )}
+            {Array.isArray(entry.checklist) && entry.checklist.length > 0 && (
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 px-2 py-1 rounded-lg">
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                Check-list : {entry.checklist.length} étape{entry.checklist.length > 1 ? "s" : ""} vérifiée{entry.checklist.length > 1 ? "s" : ""}
+              </div>
+            )}
+            {entry.type === "attente_piece" && (entry.fournisseur || entry.date_prevue) && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {entry.fournisseur && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium bg-yellow-50 text-yellow-800 border border-yellow-300 px-2 py-1 rounded-lg">
+                    🏭 {entry.fournisseur}
+                  </span>
+                )}
+                {entry.date_prevue && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium bg-yellow-50 text-yellow-800 border border-yellow-300 px-2 py-1 rounded-lg">
+                    📅 Prévu : {entry.date_prevue.split("-").reverse().join("/")}
+                  </span>
+                )}
+              </div>
+            )}
+            <div className="flex items-center gap-3 mt-2 text-xs text-slate-500 flex-wrap">
+              <span className="flex items-center gap-1">
+                <Calendar className="w-3 h-3" />
+                {compact ? fmtDateShort(entry.ts) : fmtDate(entry.ts)}
+              </span>
+              {entry.site && (
+                <span className="flex items-center gap-1">
+                  <MapPin className="w-3 h-3" />{entry.site}
+                </span>
+              )}
+              {entry.maintenancier && (
+                <span className="flex items-center gap-1">
+                  <User className="w-3 h-3" />{entry.maintenancier.split(" (")[0]}
+                </span>
+              )}
+              {entry.duration_ms && (
+                <span className="flex items-center gap-1 font-bold text-emerald-700">
+                  <Timer className="w-3 h-3" />Durée: {fmtDuration(entry.duration_ms)}
+                </span>
+              )}
+              {entry.duree_min && !entry.duration_ms && (
+                <span className="flex items-center gap-1 font-medium text-slate-700">
+                  <Clock className="w-3 h-3" />{fmtDuration(entry.duree_min, true)}
+                </span>
+              )}
+              {entry.montant && (
+                <span className="flex items-center gap-1 font-bold text-purple-700">
+                  {fmtFCFA(entry.montant)}
+                </span>
+              )}
+              {entry.photoURL && (
+                <button onClick={() => setShowPhoto(true)}
+                  className="flex items-center gap-1 font-medium text-ls-blue-600 hover:underline">
+                  <Camera className="w-3 h-3" /> Voir photo
+                </button>
+              )}
+            </div>
+            {/* Badge validation pour les pièces changées */}
+            {entry.type === "piece_changee" && (
+              <div className="mt-2">
+                {entry.validation === "validee" ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold">
+                    <Check className="w-3 h-3" /> Sortie validée
+                  </span>
+                ) : entry.validation === "rejetee" ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs font-bold">
+                    <X className="w-3 h-3" /> Sortie refusée
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-ls-orange-100 text-ls-orange-700 text-xs font-bold">
+                    <Clock className="w-3 h-3" /> En attente de validation
+                  </span>
+                )}
+              </div>
+            )}
+            {/* Close button if open */}
+            {open && onCloseTask && (
+              <button onClick={() => onCloseTask(entry)}
+                className="mt-2 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+                <Lock className="w-3 h-3" /> Fermer la tâche
+              </button>
+            )}
+          </div>
+          {onDelete && (
+            locked ? (
+              <div className="shrink-0 p-2 text-slate-300" title="Verrouillé : suppression impossible après 24 h">
+                <Lock className="w-4 h-4" />
+              </div>
+            ) : (
+              <button onClick={(ev) => {
+                ev.stopPropagation();
+                if (confirm("Supprimer cette entrée ?")) onDelete(entry.id, entry.photoURL);
+              }}
+                className="shrink-0 p-2 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )
+          )}
+        </div>
+      </div>
+    </div>
+
+    {showPhoto && entry.photoURL && (
+      <div className="fixed inset-0 bg-black z-50 flex items-center justify-center p-4"
+        onClick={() => setShowPhoto(false)}>
+        <button className="absolute top-4 right-4 p-2 rounded-full bg-white/20 text-white">
+          <X className="w-6 h-6" />
+        </button>
+        <img src={entry.photoURL} alt="Pièce ou panne"
+          className="max-w-full max-h-full object-contain rounded-xl" />
+      </div>
+    )}
+    </>
+  );
+}
+
+// =====================================================================
+// NEW ENTRY FORM
+// =====================================================================
+function NewEntry({ me, onSave, onCancel }) {
+  const [type, setType] = useState("");
+  const [camion, setCamion] = useState("");
+  const [site, setSite] = useState("");
+  const [description, setDescription] = useState("");
+  const [piece, setPiece] = useState("");
+  const [pieceCustom, setPieceCustom] = useState("");
+  const [quantite, setQuantite] = useState(1);
+  const [montant, setMontant] = useState("");
+  const [duree, setDuree] = useState("");
+  const [statut, setStatut] = useState("en_cours");
+  const [km, setKm] = useState("");
+  const [fournisseur, setFournisseur] = useState("");
+  const [datePrevue, setDatePrevue] = useState("");
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [checklist, setChecklist] = useState([]);
+
+  const isDaily = type === "maintenance_journaliere";
+  const isVidange = type === "vidange";
+  const isAttente = type === "attente_piece";
+  const activeChecklistDef = isDaily ? DAILY_CHECKLIST : isVidange ? VIDANGE_CHECKLIST : null;
+  const hasChecklist = !!activeChecklistDef;
+  const allChecklistItems = activeChecklistDef ? activeChecklistDef.flatMap((g) => g.items.map((i) => i.id)) : [];
+  const checklistColor = isDaily ? "teal" : "amber";
+
+  const toggleCheck = (id) => {
+    setChecklist((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+  };
+  const checkAll = () => setChecklist(allChecklistItems);
+  const uncheckAll = () => setChecklist([]);
+
+  // Réinitialiser la check-list quand on change de type
+  useEffect(() => { setChecklist([]); }, [type]);
+
+  useEffect(() => {
+    if (type === "reparation") setStatut("en_cours");
+    else if (type === "panne") setStatut("en_cours");
+    else if (type === "piece_recue") setStatut("termine");
+    else if (type === "piece_changee") setStatut("termine");
+    else if (type === "achat") setStatut("termine");
+  }, [type]);
+
+  const typeObj = EVENT_TYPES.find((t) => t.id === type);
+  const needsPiece = type && type !== "panne" && type !== "reparation";
+  const needsMontant = type === "achat";
+  const needsDuree = type === "reparation";
+  const finalPiece = piece === "Autre pièce" ? pieceCustom : piece;
+  const requiresClosure = typeObj?.requiresClosure;
+  const canSubmit = type
+    && (type === "panne" ? camion : true)
+    && (needsPiece ? finalPiece : true)
+    && (needsMontant ? montant : true)
+    && (isDaily ? (description.trim().length > 0 && checklist.length > 0 && camion) : true)
+    && (isVidange ? (description.trim().length > 0 && checklist.length > 0 && camion && km) : true)
+    && (isAttente ? (finalPiece && fournisseur.trim().length > 0 && datePrevue && camion) : true)
+    && !saving;
+
+  const handlePhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoFile(file);
+    const reader = new FileReader();
+    reader.onload = (e) => setPhotoPreview(e.target.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = async () => {
+    if (saving) return;
+    setSaving(true);
+    const entry = {
+      ts: new Date().toISOString(),
+      type,
+      maintenancier: me,
+      camion: camion || null,
+      site: site || null,
+      description: description.trim() || null,
+      piece: needsPiece ? finalPiece : null,
+      quantite: needsPiece ? Number(quantite) || 1 : null,
+      montant: needsMontant ? Number(String(montant).replace(/\D/g, "")) || null : null,
+      duree_min: needsDuree && duree ? Number(duree) : null,
+      statut,
+      km: km ? Number(String(km).replace(/\D/g, "")) : null,
+      closed_at: null,
+      closed_by: null,
+      resolution_note: null,
+      duration_ms: null,
+      checklist: hasChecklist ? checklist : null,
+      fournisseur: isAttente ? fournisseur.trim() : null,
+      date_prevue: isAttente ? datePrevue : null,
+    };
+    await onSave(entry, photoFile);
+  };
+
+  return (
+    <div className="p-4 space-y-4">
+      {/* Type */}
+      <section>
+        <SectionLabel>1. Type de tâche</SectionLabel>
+        <div className="relative">
+          <select value={type} onChange={(e) => setType(e.target.value)}
+            className={`w-full px-4 py-4 rounded-xl border-2 font-bold appearance-none cursor-pointer ${
+              typeObj
+                ? `${typeObj.border} bg-gradient-to-br ${typeObj.bgGradient} ${typeObj.text}`
+                : "border-slate-200 text-slate-700 bg-white"
+            }`}>
+            <option value="" disabled className="text-slate-400 bg-white">
+              — Sélectionner une tâche —
+            </option>
+            {EVENT_TYPES.map((t) => (
+              <option key={t.id} value={t.id} className="bg-white text-slate-900 font-medium">
+                {t.label}
+              </option>
+            ))}
+          </select>
+          {typeObj && (
+            <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2">
+              {(() => { const Icon = typeObj.icon; return <Icon className="w-6 h-6" strokeWidth={2.5} />; })()}
+            </div>
+          )}
+        </div>
+        {typeObj && <p className="text-xs text-slate-500 mt-2 italic">{typeObj.hint}</p>}
+        {requiresClosure && (
+          <div className="mt-2 px-3 py-2 rounded-lg bg-ls-orange-50 border border-ls-orange-200 text-ls-orange-900 text-xs flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>Cette tâche devra être <strong>fermée</strong> ultérieurement pour mesurer la durée totale d'intervention.</span>
+          </div>
+        )}
+      </section>
+
+      {type && (
+        <>
+          {/* Camion */}
+          <section>
+            <SectionLabel>
+              2. Immatriculation {type === "achat" || type === "piece_recue" ? "(optionnel)" : ""}
+            </SectionLabel>
+            <div className="relative">
+              <select value={camion} onChange={(e) => setCamion(e.target.value)}
+                className="w-full px-4 py-4 pl-12 rounded-xl border-2 border-slate-200 bg-white font-mono font-bold text-slate-900 appearance-none cursor-pointer hover:border-slate-400 focus:border-ls-blue-500 focus:outline-none">
+                <option value="">— Sélectionner un camion —</option>
+                <optgroup label="Semi-remorques benne">
+                  {TRUCKS.filter(t => t.type === "SEMI-REMORQUE BENNE").map(t => (
+                    <option key={t.plate} value={t.plate}>{t.plate}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="Citernes">
+                  {TRUCKS.filter(t => t.type === "CITERNE").map(t => (
+                    <option key={t.plate} value={t.plate}>{t.plate}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="Plateaux gaz">
+                  {TRUCKS.filter(t => t.type === "PLATEAU GAZ").map(t => (
+                    <option key={t.plate} value={t.plate}>{t.plate}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="Camions 12 roues benne">
+                  {TRUCKS.filter(t => t.type === "12 ROUES BENNE").map(t => (
+                    <option key={t.plate} value={t.plate}>{t.plate}</option>
+                  ))}
+                </optgroup>
+              </select>
+              <TruckIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+            {camion && (
+              <p className="text-xs text-slate-500 mt-2 italic">
+                Type : {TRUCKS.find((t) => t.plate === camion)?.type}
+              </p>
+            )}
+          </section>
+
+          {/* Site */}
+          <section>
+            <SectionLabel>3. Site</SectionLabel>
+            <select value={site} onChange={(e) => setSite(e.target.value)}
+              className="w-full px-4 py-4 rounded-xl border-2 border-slate-200 bg-white font-medium">
+              <option value="">— Sélectionner un site —</option>
+              {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </section>
+
+          {/* Piece */}
+          {needsPiece && (
+            <section>
+              <SectionLabel>
+                {isAttente ? <>4. Pièce attendue <span className="text-red-600">*</span></> : "4. Pièce"}
+              </SectionLabel>
+              <select value={piece} onChange={(e) => setPiece(e.target.value)}
+                className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
+                  isAttente && !finalPiece ? "border-red-300" : "border-slate-200"
+                }`}>
+                <option value="">— Sélectionner une pièce —</option>
+                {COMMON_PARTS.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+              {piece === "Autre pièce" && (
+                <input type="text" value={pieceCustom} onChange={(e) => setPieceCustom(e.target.value)}
+                  placeholder="Préciser le nom de la pièce"
+                  className="w-full mt-2 px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+              )}
+              <div className="mt-2 flex items-center gap-2">
+                <label className="text-sm font-medium text-slate-700">Quantité :</label>
+                <button onClick={() => setQuantite(Math.max(1, Number(quantite) - 1))}
+                  className="w-10 h-10 rounded-lg bg-slate-200 font-bold text-xl">-</button>
+                <input type="number" value={quantite} min={1}
+                  onChange={(e) => setQuantite(e.target.value)}
+                  className="w-20 px-2 py-2 text-center rounded-lg border border-slate-200 font-bold text-lg" />
+                <button onClick={() => setQuantite(Number(quantite) + 1)}
+                  className="w-10 h-10 rounded-lg bg-slate-200 font-bold text-xl">+</button>
+              </div>
+            </section>
+          )}
+
+          {isAttente && (
+            <section className="rounded-xl border-2 border-yellow-300 bg-yellow-50 p-3 space-y-3">
+              <div className="text-xs font-bold uppercase text-yellow-800 tracking-wider">
+                Suivi de la commande
+              </div>
+              <div>
+                <SectionLabel>Fournisseur <span className="text-red-600">*</span></SectionLabel>
+                <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
+                  placeholder="Ex : SOCIDA, ORYX, fournisseur Abidjan…"
+                  className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
+                    !fournisseur.trim() ? "border-red-300" : "border-slate-200"
+                  }`} />
+              </div>
+              <div>
+                <SectionLabel>Date prévue de réception <span className="text-red-600">*</span></SectionLabel>
+                <input type="date" value={datePrevue} onChange={(e) => setDatePrevue(e.target.value)}
+                  className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
+                    !datePrevue ? "border-red-300" : "border-slate-200"
+                  }`} />
+              </div>
+              <p className="text-xs text-yellow-800 italic">
+                ⚠ Pensez à <b>fermer cette tâche</b> dès que les pièces arrivent — la durée d'immobilisation sera calculée automatiquement.
+              </p>
+            </section>
+          )}
+
+          {needsMontant && (
+            <section>
+              <SectionLabel>5. Montant (FCFA)</SectionLabel>
+              <div className="relative">
+                <input type="text" inputMode="numeric"
+                  value={montant ? new Intl.NumberFormat("fr-FR").format(Number(String(montant).replace(/\D/g, ""))) : ""}
+                  onChange={(e) => setMontant(e.target.value.replace(/\D/g, ""))}
+                  placeholder="0"
+                  className="w-full px-4 py-4 rounded-xl border-2 border-purple-300 bg-purple-50 text-2xl font-black text-purple-900 text-right" />
+                <span className="absolute right-4 bottom-2 text-purple-700 font-bold text-sm pointer-events-none">FCFA</span>
+              </div>
+            </section>
+          )}
+
+          {needsDuree && (
+            <section>
+              <SectionLabel>Durée estimée (minutes, optionnel)</SectionLabel>
+              <p className="text-xs text-slate-500 mb-2 italic">
+                Le temps réel sera mesuré à la fermeture de la tâche.
+              </p>
+              <div className="flex gap-2 mb-2 flex-wrap">
+                {[15, 30, 60, 120, 180, 240].map((m) => (
+                  <button key={m} onClick={() => setDuree(m)}
+                    className={`flex-1 min-w-[60px] py-2 rounded-lg text-sm font-bold ${
+                      Number(duree) === m ? "bg-ls-blue-600 text-white"
+                      : "bg-white border border-slate-200 text-slate-700 hover:border-slate-400"
+                    }`}>
+                    {fmtDuration(m, true)}
+                  </button>
+                ))}
+              </div>
+              <input type="number" value={duree} onChange={(e) => setDuree(e.target.value)}
+                placeholder="Autre (en minutes)"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white" />
+            </section>
+          )}
+
+          <section>
+            <SectionLabel>Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : "(optionnel)"}</SectionLabel>
+            <label className="flex flex-col items-center justify-center w-full px-4 py-6 rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-slate-400 cursor-pointer">
+              {photoPreview ? (
+                <div className="relative w-full">
+                  <img src={photoPreview} alt="Aperçu"
+                    className="max-h-48 mx-auto rounded-lg" />
+                  <button onClick={(e) => {
+                    e.preventDefault();
+                    setPhotoFile(null);
+                    setPhotoPreview(null);
+                  }}
+                    className="absolute top-2 right-2 p-1.5 rounded-full bg-red-600 text-white shadow-lg">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <Camera className="w-8 h-8 text-slate-400 mb-2" />
+                  <span className="text-sm text-slate-600 font-medium">Prendre / choisir une photo</span>
+                </>
+              )}
+              <input type="file" accept="image/*" capture="environment"
+                className="hidden" onChange={handlePhoto} />
+            </label>
+          </section>
+
+          {(type === "panne" || type === "reparation") && (
+            <section>
+              <SectionLabel>Kilométrage (optionnel)</SectionLabel>
+              <div className="relative">
+                <input type="text" inputMode="numeric"
+                  value={km ? new Intl.NumberFormat("fr-FR").format(Number(String(km).replace(/\D/g, ""))) : ""}
+                  onChange={(e) => setKm(e.target.value.replace(/\D/g, ""))}
+                  placeholder="0"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white pr-12" />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-mono">km</span>
+              </div>
+            </section>
+          )}
+
+          {hasChecklist && (
+            <section>
+              <div className="flex items-center justify-between mb-2">
+                <SectionLabel>
+                  {isDaily ? "Check-list de contrôle" : "Check-list de vidange"} <span className="text-red-600">*</span>
+                </SectionLabel>
+                <div className={`text-xs font-bold px-2 py-1 rounded-lg border ${
+                  isDaily ? "text-teal-700 bg-teal-50 border-teal-200" : "text-amber-800 bg-amber-50 border-amber-300"
+                }`}>
+                  {checklist.length} / {allChecklistItems.length} cochés
+                </div>
+              </div>
+              <div className="flex gap-2 mb-3">
+                <button type="button" onClick={checkAll}
+                  className={`flex-1 text-xs font-bold px-3 py-2 rounded-lg text-white ${
+                    isDaily ? "bg-teal-600 hover:bg-teal-700 active:bg-teal-800" : "bg-amber-600 hover:bg-amber-700 active:bg-amber-800"
+                  }`}>
+                  ✓ Tout cocher
+                </button>
+                <button type="button" onClick={uncheckAll}
+                  className="flex-1 text-xs font-bold px-3 py-2 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300">
+                  Tout décocher
+                </button>
+              </div>
+              <div className="space-y-3">
+                {activeChecklistDef.map((group) => (
+                  <div key={group.group} className="border-2 border-slate-200 rounded-xl overflow-hidden">
+                    <div className={`px-3 py-2 border-b border-slate-200 bg-gradient-to-r ${
+                      isDaily ? "from-teal-50 to-slate-50" : "from-amber-50 to-slate-50"
+                    }`}>
+                      <div className={`text-xs font-bold uppercase tracking-wider ${
+                        isDaily ? "text-teal-800" : "text-amber-800"
+                      }`}>{group.group}</div>
+                    </div>
+                    <div className="divide-y divide-slate-100">
+                      {group.items.map((item) => {
+                        const isChecked = checklist.includes(item.id);
+                        return (
+                          <button key={item.id} type="button" onClick={() => toggleCheck(item.id)}
+                            className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors ${
+                              isChecked ? "bg-emerald-50" : "bg-white hover:bg-slate-50"
+                            }`}>
+                            <div className={`w-6 h-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
+                              isChecked
+                                ? "bg-emerald-500 border-emerald-600"
+                                : "bg-white border-slate-300"
+                            }`}>
+                              {isChecked && <Check className="w-4 h-4 text-white" strokeWidth={3} />}
+                            </div>
+                            <span className={`text-sm ${isChecked ? "text-emerald-900 font-medium" : "text-slate-700"}`}>
+                              {item.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {checklist.length === 0 && (
+                <div className="mt-2 text-xs text-red-600 font-medium px-1">
+                  Veuillez cocher au moins une étape effectuée.
+                </div>
+              )}
+            </section>
+          )}
+
+          <section>
+            <SectionLabel>
+              {isDaily
+                ? <>Détail de ce que vous avez fait <span className="text-red-600">*</span></>
+                : isVidange
+                ? <>Détails (type d'huile, quantité, prochain entretien) <span className="text-red-600">*</span></>
+                : "Description / Détails"}
+            </SectionLabel>
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)}
+              placeholder={
+                type === "panne" ? "Décrivez la panne (ex: pneu position 8 crevé après le 3ème voyage)"
+                : type === "reparation" ? "Détails de l'intervention"
+                : isDaily ? "Ex : réservoir d'eau rempli, pression pneus AV 8 bars / AR 9 bars, anomalie : feu stop droit grillé à remplacer"
+                : isVidange ? "Ex : Total Rubia 15W40 — 25 L + filtre à huile + filtre gasoil ; prochaine vidange à 268 000 km"
+                : type === "attente_piece" ? "Pièces attendues + fournisseur + date prévue"
+                : "Notes complémentaires"
+              }
+              rows={hasChecklist ? 4 : 3}
+              className={`w-full px-3 py-2 rounded-xl border-2 bg-white resize-none ${
+                hasChecklist && !description.trim() ? "border-red-300" : "border-slate-200"
+              }`} />
+            {hasChecklist && !description.trim() && (
+              <div className="mt-1 text-xs text-red-600 font-medium px-1">
+                {isDaily
+                  ? "Le détail de l'intervention est obligatoire pour une maintenance journalière."
+                  : "Le détail de la vidange est obligatoire (type d'huile, quantité, prochain entretien)."}
+              </div>
+            )}
+            {isVidange && !km && (
+              <div className="mt-1 text-xs text-amber-700 font-medium px-1">
+                ⚠ Pensez à renseigner le <b>kilométrage actuel</b> du camion (étape suivante).
+              </div>
+            )}
+          </section>
+
+          <section>
+            <SectionLabel>Statut initial</SectionLabel>
+            <div className="grid grid-cols-3 gap-2">
+              {STATUSES.map((s) => {
+                const Icon = s.icon;
+                const active = statut === s.id;
+                // For required-closure types, don't allow "termine" at creation
+                const disabled = requiresClosure && s.id === "termine";
+                return (
+                  <button key={s.id} onClick={() => !disabled && setStatut(s.id)}
+                    disabled={disabled}
+                    className={`py-3 rounded-xl border-2 flex flex-col items-center gap-1 ${
+                      active ? `${s.color} border-current shadow-sm`
+                      : disabled ? "bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed"
+                      : "bg-white border-slate-200 text-slate-600"
+                    }`}>
+                    <Icon className="w-5 h-5" />
+                    <span className="text-xs font-bold">{s.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {requiresClosure && (
+              <p className="text-xs text-ls-orange-700 mt-2 italic">
+                ⚠ Le statut "Terminé" ne peut être défini qu'à la fermeture de la tâche.
+              </p>
+            )}
+          </section>
+        </>
+      )}
+
+      <div className="sticky bottom-20 pt-2 flex gap-2 bg-slate-50/90 backdrop-blur -mx-4 px-4 py-2">
+        <button onClick={onCancel}
+          className="flex-1 px-4 py-4 rounded-xl bg-white border-2 border-slate-200 font-bold text-slate-700">
+          Annuler
+        </button>
+        <button onClick={handleSubmit} disabled={!canSubmit}
+          className="flex-[2] px-4 py-4 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 disabled:bg-slate-300 text-white font-black uppercase tracking-wide shadow-lg flex items-center justify-center gap-2">
+          {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+          {saving ? "Enregistrement…" : "Enregistrer"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SectionLabel({ children }) {
+  return (
+    <label className="block text-xs font-bold uppercase tracking-wider text-ls-blue-700 mb-2 px-1">
+      {children}
+    </label>
+  );
+}
+
+// =====================================================================
+// HISTORY VIEW
+// =====================================================================
+function HistoryView({ entries, onDelete, onCloseTask, isAdmin }) {
+  const [filterType, setFilterType] = useState("all");
+  const [filterCamion, setFilterCamion] = useState("");
+  const [filterMaint, setFilterMaint] = useState("");
+  const [filterStatut, setFilterStatut] = useState("all");
+  const [search, setSearch] = useState("");
+
+  const filtered = useMemo(() => {
+    return entries.filter((e) => {
+      if (filterType !== "all" && e.type !== filterType) return false;
+      if (filterCamion && e.camion !== filterCamion) return false;
+      if (filterMaint && e.maintenancier !== filterMaint) return false;
+      if (filterStatut !== "all" && e.statut !== filterStatut) return false;
+      if (search) {
+        const s = search.toLowerCase();
+        const hay = [e.description, e.piece, e.camion, e.site, e.maintenancier, e.resolution_note]
+          .filter(Boolean).join(" ").toLowerCase();
+        if (!hay.includes(s)) return false;
+      }
+      return true;
+    });
+  }, [entries, filterType, filterCamion, filterMaint, filterStatut, search]);
+
+  const exportCSV = () => {
+    const headers = ["Date ouverture", "Date fermeture", "Durée totale", "Type", "Maintenancier",
+      "Fermée par", "Camion", "Site", "Pièce", "Quantité", "Montant FCFA",
+      "Durée estimée min", "Kilométrage", "Statut", "Description", "Résolution", "URL Photo"];
+    const rows = filtered.map((e) => [
+      fmtDate(e.ts), fmtDate(e.closed_at),
+      e.duration_ms ? fmtDuration(e.duration_ms) : "",
+      EVENT_TYPES.find((t) => t.id === e.type)?.label || e.type,
+      e.maintenancier || "", e.closed_by || "",
+      e.camion || "", e.site || "",
+      e.piece || "", e.quantite ?? "", e.montant ?? "",
+      e.duree_min ?? "", e.km ?? "",
+      STATUSES.find((s) => s.id === e.statut)?.label || e.statut,
+      (e.description || "").replace(/[\r\n]+/g, " | "),
+      (e.resolution_note || "").replace(/[\r\n]+/g, " | "),
+      e.photoURL || "",
+    ]);
+    const csv = [headers, ...rows]
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `LS_Maintenance_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="p-4 space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight">Historique</h2>
+        <button onClick={exportCSV} disabled={filtered.length === 0}
+          className="px-3 py-2 rounded-lg bg-ls-blue-700 hover:bg-ls-blue-800 text-ls-orange-400 font-bold text-sm flex items-center gap-2 disabled:opacity-50">
+          <Download className="w-4 h-4" /> Export CSV
+        </button>
+      </div>
+
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder="Recherche libre…"
+          className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 bg-white" />
+      </div>
+
+      <details className="bg-white rounded-xl p-3 border border-slate-200">
+        <summary className="font-bold text-sm cursor-pointer flex items-center gap-2 text-slate-700">
+          <Filter className="w-4 h-4" /> Filtres
+        </summary>
+        <div className="grid grid-cols-2 gap-2 mt-3">
+          <select value={filterType} onChange={(e) => setFilterType(e.target.value)}
+            className="px-2 py-2 rounded-lg border border-slate-200 text-sm">
+            <option value="all">Tous types</option>
+            {EVENT_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+          <select value={filterStatut} onChange={(e) => setFilterStatut(e.target.value)}
+            className="px-2 py-2 rounded-lg border border-slate-200 text-sm">
+            <option value="all">Tous statuts</option>
+            {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+          <select value={filterCamion} onChange={(e) => setFilterCamion(e.target.value)}
+            className="px-2 py-2 rounded-lg border border-slate-200 text-sm">
+            <option value="">Tous camions</option>
+            {TRUCKS.map((t) => <option key={t.plate} value={t.plate}>{t.plate}</option>)}
+          </select>
+          <select value={filterMaint} onChange={(e) => setFilterMaint(e.target.value)}
+            className="px-2 py-2 rounded-lg border border-slate-200 text-sm">
+            <option value="">Tous maintenanciers</option>
+            {MAINTENANCIERS.map((m) => <option key={m} value={m}>{m.split(" (")[0]}</option>)}
+          </select>
+        </div>
+      </details>
+
+      <div className="text-xs text-slate-500 font-mono uppercase tracking-wider">
+        {filtered.length} entrée{filtered.length > 1 ? "s" : ""}
+      </div>
+
+      {filtered.length === 0 ? <EmptyState /> : (
+        <div className="space-y-2">
+          {filtered.map((e) => (
+            <EntryCard key={e.id} entry={e} onDelete={onDelete} onCloseTask={onCloseTask} isAdmin={isAdmin} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// =====================================================================
+// STATS
+// =====================================================================
+function Stats({ entries }) {
+  const byType = useMemo(() => {
+    const m = {};
+    for (const e of entries) m[e.type] = (m[e.type] || 0) + 1;
+    return m;
+  }, [entries]);
+
+  const totalMontant = entries.filter((e) => e.type === "achat" && e.montant)
+    .reduce((s, e) => s + Number(e.montant), 0);
+
+  // Average closure time for pannes & reparations
+  const closedTasks = entries.filter((e) =>
+    (e.type === "panne" || e.type === "reparation") && e.duration_ms);
+  const avgDurationMs = closedTasks.length
+    ? closedTasks.reduce((s, e) => s + Number(e.duration_ms), 0) / closedTasks.length
+    : 0;
+
+  // Longest closed task
+  const longestTask = closedTasks.reduce((acc, e) =>
+    (!acc || Number(e.duration_ms) > Number(acc.duration_ms)) ? e : acc, null);
+
+  const openTasksCount = entries.filter(isOpen).length;
+
+  const byMaint = useMemo(() => {
+    const m = {};
+    for (const e of entries) {
+      if (!e.maintenancier) continue;
+      m[e.maintenancier] = (m[e.maintenancier] || 0) + 1;
+    }
+    return Object.entries(m).sort((a, b) => b[1] - a[1]);
+  }, [entries]);
+
+  const byCamion = useMemo(() => {
+    const m = {};
+    for (const e of entries) {
+      if (!e.camion) continue;
+      m[e.camion] = (m[e.camion] || 0) + 1;
+    }
+    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  }, [entries]);
+
+  return (
+    <div className="p-4 space-y-4">
+      <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight">Statistiques</h2>
+
+      {/* Key metrics on closure */}
+      <section className="bg-gradient-to-br from-ls-blue-700 to-ls-blue-800 rounded-xl p-4 text-white shadow-lg">
+        <h3 className="font-bold text-sm uppercase tracking-wider text-ls-orange-300 mb-3 flex items-center gap-2">
+          <Timer className="w-4 h-4" /> Temps d'intervention
+        </h3>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <div className="text-3xl font-black">{fmtDuration(avgDurationMs)}</div>
+            <div className="text-xs opacity-80 mt-1">Durée moyenne (sur {closedTasks.length} tâches fermées)</div>
+          </div>
+          <div>
+            <div className="text-3xl font-black">{openTasksCount}</div>
+            <div className="text-xs opacity-80 mt-1">Tâches encore ouvertes</div>
+          </div>
+        </div>
+        {longestTask && (
+          <div className="mt-3 pt-3 border-t border-ls-blue-500">
+            <div className="text-xs opacity-80">Plus longue tâche fermée :</div>
+            <div className="text-sm font-bold mt-1">
+              {longestTask.camion} · {fmtDuration(longestTask.duration_ms)}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <div className="grid grid-cols-2 gap-2">
+        <BigStat label="Total entrées" value={entries.length} color="bg-ls-blue-700" />
+        <BigStat label="Total achats" value={fmtFCFA(totalMontant)} color="bg-purple-700" small />
+        <BigStat label="Tâches fermées" value={closedTasks.length} color="bg-emerald-600" />
+        <BigStat label="En cours" value={openTasksCount} color="bg-red-600" />
+      </div>
+
+      <section className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <h3 className="font-bold text-ls-blue-700 mb-3 uppercase text-sm tracking-wider">Par type d'événement</h3>
+        <div className="space-y-2">
+          {EVENT_TYPES.map((t) => {
+            const Icon = t.icon;
+            const count = byType[t.id] || 0;
+            const max = Math.max(...Object.values(byType), 1);
+            const pct = (count / max) * 100;
+            return (
+              <div key={t.id} className="flex items-center gap-3">
+                <div className={`w-8 h-8 rounded-lg ${t.bg} flex items-center justify-center shrink-0`}>
+                  <Icon className="w-4 h-4 text-white" strokeWidth={2.5} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="font-medium text-slate-700">{t.label}</span>
+                    <span className="font-bold text-slate-900">{count}</span>
+                  </div>
+                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className={`h-full ${t.bg} transition-all`} style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {byMaint.length > 0 && (
+        <section className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+          <h3 className="font-bold text-ls-blue-700 mb-3 uppercase text-sm tracking-wider">Activité par maintenancier</h3>
+          <div className="space-y-2">
+            {byMaint.slice(0, 8).map(([m, c]) => (
+              <div key={m} className="flex justify-between items-center py-2 border-b border-slate-100 last:border-0">
+                <span className="text-sm font-medium text-slate-700 truncate pr-2">
+                  {m.split(" (")[0]}
+                </span>
+                <span className="bg-ls-blue-700 text-ls-orange-400 px-2 py-0.5 rounded font-mono text-xs font-bold">{c}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {byCamion.length > 0 && (
+        <section className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+          <h3 className="font-bold text-ls-blue-700 mb-3 uppercase text-sm tracking-wider">Top camions</h3>
+          <div className="space-y-2">
+            {byCamion.map(([p, c]) => (
+              <div key={p} className="flex justify-between items-center py-2 border-b border-slate-100 last:border-0">
+                <span className="font-mono font-bold text-slate-900">{p}</span>
+                <span className="bg-ls-orange-100 text-ls-orange-900 px-2 py-0.5 rounded font-mono text-xs font-bold">{c}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function BigStat({ label, value, color, small }) {
+  return (
+    <div className={`${color} rounded-xl p-4 text-white shadow-lg`}>
+      <div className={`font-black ${small ? "text-lg" : "text-3xl"} leading-tight`}>{value}</div>
+      <div className="text-xs uppercase tracking-wider opacity-80 mt-1 font-medium">{label}</div>
+    </div>
+  );
+}
+
+// =====================================================================
+// STOCK VIEW — inventaire des pièces / matériels par site
+// =====================================================================
+function StockView({ stock, onAdd, onAdjust, onDelete }) {
+  const [site, setSite] = useState(SITES[0]);
+  const [showAdd, setShowAdd] = useState(false);
+
+  // Champs du formulaire de réception
+  const today = new Date().toISOString().slice(0, 10);
+  const blank = {
+    kind: "Pièce",
+    category: "",
+    part: "",
+    partCustom: "",
+    serial: "",
+    quantity: 1,
+    receivedAt: today,
+    destination: "Stock",
+    camion: "",
+  };
+  const [form, setForm] = useState(blank);
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  const siteStock = useMemo(
+    () => stock
+      .filter((s) => s.site === site)
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))),
+    [stock, site]
+  );
+
+  const totalArticles = siteStock.length;
+  const totalUnites = siteStock.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+  const ruptures = siteStock.filter((it) => (Number(it.quantity) || 0) === 0).length;
+
+  const finalPart = form.part === "Autre pièce" ? form.partCustom.trim() : form.part;
+  const canSave = finalPart && (form.destination !== "Camion" || form.camion);
+
+  const onPhoto = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setPhotoFile(f);
+    setPhotoPreview(URL.createObjectURL(f));
+  };
+
+  const resetForm = () => {
+    setForm({ ...blank, receivedAt: new Date().toISOString().slice(0, 10) });
+    setPhotoFile(null);
+    setPhotoPreview(null);
+  };
+
+  const handleSubmit = () => {
+    if (!canSave) return;
+    onAdd(
+      {
+        site,
+        kind: form.kind,
+        category: form.category || null,
+        part: finalPart,
+        serial: form.serial.trim() || null,
+        quantity: Number(form.quantity) || 0,
+        receivedAt: form.receivedAt ? new Date(form.receivedAt).toISOString() : null,
+        destination: form.destination,
+        camion: form.destination === "Camion" ? form.camion : null,
+      },
+      photoFile
+    );
+    resetForm();
+    setShowAdd(false);
+  };
+
+  const exportCSV = () => {
+    const headers = ["Site", "Type", "Catégorie", "Désignation", "N° série",
+      "Quantité", "Date réception", "Destination", "Camion", "Par"];
+    const rows = stock
+      .sort((a, b) => (a.site || "").localeCompare(b.site || ""))
+      .map((it) => [
+        it.site || "", it.kind || "", it.category || "", it.part || "",
+        it.serial || "", it.quantity ?? 0,
+        it.receivedAt ? fmtDate(it.receivedAt).split(" ")[0] : "",
+        it.destination || "", it.camion || "",
+        (it.updatedBy || "").split(" (")[0],
+      ]);
+    const csv = [headers, ...rows]
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `LS_Stock_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const fieldCls =
+    "w-full px-3 py-3 rounded-lg border-2 border-slate-200 bg-white font-medium text-slate-900";
+
+  return (
+    <div className="p-4 space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
+          <Warehouse className="w-6 h-6" /> Stock
+        </h2>
+        <button onClick={exportCSV} disabled={stock.length === 0}
+          className="px-3 py-2 rounded-lg bg-ls-blue-700 hover:bg-ls-blue-800 text-ls-orange-400 font-bold text-sm flex items-center gap-2 disabled:opacity-50">
+          <Download className="w-4 h-4" /> Export
+        </button>
+      </div>
+
+      {/* Sélecteur de site */}
+      <div>
+        <label className="block text-xs font-bold uppercase tracking-wider text-ls-blue-700 mb-2">
+          Site
+        </label>
+        <div className="relative">
+          <select value={site} onChange={(e) => setSite(e.target.value)}
+            className="w-full px-4 py-3 pl-11 rounded-xl border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none cursor-pointer">
+            {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <MapPin className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        </div>
+      </div>
+
+      {/* Résumé du site */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="bg-ls-blue-700 rounded-xl p-3 text-white">
+          <div className="text-2xl font-black">{totalArticles}</div>
+          <div className="text-xs opacity-80 mt-1">Articles</div>
+        </div>
+        <div className="bg-emerald-600 rounded-xl p-3 text-white">
+          <div className="text-2xl font-black">{totalUnites}</div>
+          <div className="text-xs opacity-80 mt-1">Unités totales</div>
+        </div>
+        <div className={`rounded-xl p-3 text-white ${ruptures > 0 ? "bg-red-600" : "bg-slate-400"}`}>
+          <div className="text-2xl font-black">{ruptures}</div>
+          <div className="text-xs opacity-80 mt-1">En rupture</div>
+        </div>
+      </div>
+
+      {/* Bouton ajouter */}
+      <button onClick={() => { setShowAdd(!showAdd); if (!showAdd) resetForm(); }}
+        className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white font-bold flex items-center justify-center gap-2">
+        {showAdd ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+        {showAdd ? "Fermer le formulaire" : "Réceptionner une pièce / matériel"}
+      </button>
+
+      {/* Formulaire de réception détaillé */}
+      {showAdd && (
+        <div className="bg-white rounded-xl p-4 border-2 border-ls-orange-200 space-y-4">
+          {/* Pièce ou matériel */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Pièce ou matériel
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {["Pièce", "Matériel"].map((k) => (
+                <button key={k} onClick={() => set("kind", k)}
+                  className={`py-3 rounded-lg font-bold border-2 transition-colors ${
+                    form.kind === k
+                      ? "bg-ls-blue-700 text-white border-ls-blue-700"
+                      : "bg-white text-slate-600 border-slate-200"
+                  }`}>
+                  {k}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Type / catégorie */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Type / catégorie
+            </label>
+            <select value={form.category} onChange={(e) => set("category", e.target.value)}
+              className={fieldCls}>
+              <option value="">— Choisir le type —</option>
+              {PART_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+
+          {/* Désignation */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Désignation
+            </label>
+            <select value={form.part} onChange={(e) => set("part", e.target.value)}
+              className={fieldCls}>
+              <option value="">— Choisir la désignation —</option>
+              {COMMON_PARTS.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+            {form.part === "Autre pièce" && (
+              <input type="text" value={form.partCustom}
+                onChange={(e) => set("partCustom", e.target.value)}
+                placeholder="Préciser la désignation"
+                className={`${fieldCls} mt-2`} />
+            )}
+          </div>
+
+          {/* Numéro de série */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Numéro de série <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
+            </label>
+            <input type="text" value={form.serial}
+              onChange={(e) => set("serial", e.target.value)}
+              placeholder="Ex : SN-12345"
+              className={fieldCls} />
+          </div>
+
+          {/* Quantité */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Quantité
+            </label>
+            <div className="flex items-center gap-2">
+              <button onClick={() => set("quantity", Math.max(0, Number(form.quantity) - 1))}
+                className="w-11 h-11 rounded-lg bg-slate-200 font-bold flex items-center justify-center">
+                <Minus className="w-5 h-5" />
+              </button>
+              <input type="number" value={form.quantity} min={0}
+                onChange={(e) => set("quantity", e.target.value)}
+                className="w-24 px-2 py-2 text-center rounded-lg border-2 border-slate-200 font-bold text-lg" />
+              <button onClick={() => set("quantity", Number(form.quantity) + 1)}
+                className="w-11 h-11 rounded-lg bg-ls-blue-100 text-ls-blue-700 font-bold flex items-center justify-center">
+                <Plus className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Date de réception */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Date de réception
+            </label>
+            <div className="relative">
+              <input type="date" value={form.receivedAt}
+                onChange={(e) => set("receivedAt", e.target.value)}
+                className={`${fieldCls} pl-11`} />
+              <Calendar className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Photo */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Photo <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
+            </label>
+            {photoPreview ? (
+              <div className="relative inline-block">
+                <img src={photoPreview} alt="" className="h-28 rounded-lg border-2 border-slate-200 object-cover" />
+                <button onClick={() => { setPhotoFile(null); setPhotoPreview(null); }}
+                  className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <label className="flex items-center justify-center gap-2 py-4 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 font-medium cursor-pointer hover:bg-slate-50">
+                <Camera className="w-5 h-5" /> Prendre / choisir une photo
+                <input type="file" accept="image/*" capture="environment" onChange={onPhoto} className="hidden" />
+              </label>
+            )}
+          </div>
+
+          {/* Destination */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Destination
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {["Stock", "Camion"].map((d) => (
+                <button key={d} onClick={() => set("destination", d)}
+                  className={`py-3 rounded-lg font-bold border-2 flex items-center justify-center gap-2 transition-colors ${
+                    form.destination === d
+                      ? "bg-ls-blue-700 text-white border-ls-blue-700"
+                      : "bg-white text-slate-600 border-slate-200"
+                  }`}>
+                  {d === "Stock" ? <Warehouse className="w-4 h-4" /> : <TruckIcon className="w-4 h-4" />}
+                  {d}
+                </button>
+              ))}
+            </div>
+            {form.destination === "Camion" && (
+              <select value={form.camion} onChange={(e) => set("camion", e.target.value)}
+                className={`${fieldCls} mt-2`}>
+                <option value="">— Choisir l'immatriculation —</option>
+                {TRUCKS.map((t) => (
+                  <option key={t.plate} value={t.plate}>{t.plate} — {t.type}</option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Boutons */}
+          <div className="flex gap-2 pt-1">
+            <button onClick={() => { resetForm(); setShowAdd(false); }}
+              className="flex-1 py-3 rounded-lg bg-white border-2 border-slate-200 font-bold text-slate-700">
+              Annuler
+            </button>
+            <button onClick={handleSubmit} disabled={!canSave}
+              className="flex-[2] py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
+              <Save className="w-5 h-5" /> Enregistrer
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Liste du stock */}
+      {siteStock.length === 0 ? (
+        <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
+          <Boxes className="w-10 h-10 text-slate-400 mx-auto mb-2" />
+          <p className="text-slate-500 font-medium">Aucune pièce en stock sur ce site.</p>
+          <p className="text-slate-400 text-sm mt-1">
+            Réceptionnez une pièce, ou enregistrez une « Pièce reçue » pour ce site.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {siteStock.map((it) => {
+            const qty = Number(it.quantity) || 0;
+            const rupture = qty === 0;
+            return (
+              <div key={it.id}
+                className={`bg-white rounded-xl p-3 border-2 ${rupture ? "border-red-300" : "border-slate-200"}`}>
+                <div className="flex items-start gap-3">
+                  {it.photoURL ? (
+                    <img src={it.photoURL} alt="" className="shrink-0 w-12 h-12 rounded-lg object-cover border border-slate-200" />
+                  ) : (
+                    <div className={`shrink-0 w-12 h-12 rounded-lg flex items-center justify-center ${rupture ? "bg-red-100" : "bg-ls-blue-50"}`}>
+                      <Package className={`w-5 h-5 ${rupture ? "text-red-600" : "text-ls-blue-600"}`} />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-slate-900">{it.part}</div>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      {it.kind && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{it.kind}</span>}
+                      {it.category && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-ls-blue-50 text-ls-blue-700">{it.category}</span>}
+                      {it.destination === "Camion" && it.camion && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-ls-orange-100 text-ls-orange-700 flex items-center gap-1">
+                          <TruckIcon className="w-3 h-3" />{it.camion}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-1 space-y-0.5">
+                      {it.serial && <div>N° série : <span className="font-medium text-slate-700">{it.serial}</span></div>}
+                      {it.receivedAt && <div>Reçu le {fmtDate(it.receivedAt).split(" ")[0]}</div>}
+                    </div>
+                  </div>
+                  <button onClick={() => { if (confirm(`Retirer "${it.part}" du stock ?`)) onDelete(it.id, it.photoURL); }}
+                    className="w-9 h-9 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-100">
+                  <span className={`text-sm font-bold ${rupture ? "text-red-700" : "text-slate-600"}`}>
+                    {rupture ? "⚠ En rupture" : "Quantité en stock"}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => onAdjust(it.id, -1)}
+                      className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center">
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <span className="w-10 text-center font-black text-lg text-slate-900">{qty}</span>
+                    <button onClick={() => onAdjust(it.id, +1)}
+                      className="w-9 h-9 rounded-lg bg-ls-blue-100 hover:bg-ls-blue-200 text-ls-blue-700 flex items-center justify-center">
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <p className="text-xs text-slate-500 italic text-center pt-2">
+        💡 Le stock se met à jour aussi automatiquement : une « Pièce reçue » l'augmente, une « Pièce changée » le diminue.
+      </p>
+    </div>
+  );
+}
+
+// =====================================================================
+// SYNTHÈSE — tableau de bord consultable (lecture seule, protégé par code)
+// =====================================================================
+function SyntheseView({ entries, stock, isAdmin, onUnlock, onBack }) {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const [period, setPeriod] = useState("mois");
+  const [customFrom, setCustomFrom] = useState(todayStr);
+  const [customTo, setCustomTo] = useState(todayStr);
+  const [siteFilter, setSiteFilter] = useState("__all__");
+
+  // Calcul de la plage de dates [from, to] selon la période choisie
+  const { from, to } = useMemo(() => {
+    const now = new Date();
+    const d = (date) => date.toISOString().slice(0, 10);
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    switch (period) {
+      case "jour": return { from: d(now), to: d(now) };
+      case "semaine": return { from: d(new Date(Date.now() - 6 * 86400000)), to: d(now) };
+      case "mois": return { from: d(startOfMonth), to: d(now) };
+      case "mois_dernier": {
+        const s = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const e = new Date(now.getFullYear(), now.getMonth(), 0);
+        return { from: d(s), to: d(e) };
+      }
+      case "trimestre": return { from: d(new Date(Date.now() - 89 * 86400000)), to: d(now) };
+      case "annee": return { from: d(new Date(now.getFullYear(), 0, 1)), to: d(now) };
+      case "tout": return { from: "2000-01-01", to: d(now) };
+      case "perso": return { from: customFrom, to: customTo };
+      default: return { from: d(startOfMonth), to: d(now) };
+    }
+  }, [period, customFrom, customTo]);
+
+  // Période précédente de même durée (pour comparaison)
+  const prevRange = useMemo(() => {
+    const fromD = new Date(from), toD = new Date(to);
+    const days = Math.round((toD - fromD) / 86400000) + 1;
+    const prevTo = new Date(fromD.getTime() - 86400000);
+    const prevFrom = new Date(prevTo.getTime() - (days - 1) * 86400000);
+    return { from: prevFrom.toISOString().slice(0, 10), to: prevTo.toISOString().slice(0, 10) };
+  }, [from, to]);
+
+  const inRange = (e, a, b) => typeof e.ts === "string" && e.ts.slice(0, 10) >= a && e.ts.slice(0, 10) <= b;
+  const bySite = (list) => siteFilter === "__all__" ? list : list.filter((e) => e.site === siteFilter);
+
+  const periodList = useMemo(
+    () => bySite(entries.filter((e) => inRange(e, from, to))),
+    [entries, from, to, siteFilter]
+  );
+  const prevList = useMemo(
+    () => bySite(entries.filter((e) => inRange(e, prevRange.from, prevRange.to))),
+    [entries, prevRange, siteFilter]
+  );
+
+  const metrics = (list) => {
+    const m = { total: list.length, panne: 0, reparation: 0, piece_changee: 0,
+      piece_recue: 0, achat: 0, maintenance_journaliere: 0, vidange: 0,
+      attente_piece: 0, achatsFCFA: 0 };
+    list.forEach((e) => {
+      if (m[e.type] !== undefined) m[e.type] += 1;
+      if (e.type === "achat" && e.montant) m.achatsFCFA += Number(e.montant) || 0;
+    });
+    const durList = list.filter((e) => (e.type === "panne" || e.type === "reparation" || e.type === "attente_piece") && e.duration_ms);
+    m.avgDur = durList.length ? durList.reduce((s, e) => s + e.duration_ms, 0) / durList.length : 0;
+    m.open = list.filter(isOpen).length;
+    m.pending = list.filter(isPendingValidation).length;
+    return m;
+  };
+
+  const cur = useMemo(() => metrics(periodList), [periodList]);
+  const prev = useMemo(() => metrics(prevList), [prevList]);
+
+  const pct = (c, p) => {
+    if (!p) return c > 0 ? 100 : 0;
+    return Math.round(((c - p) / p) * 100);
+  };
+
+  // Données par site (sur la période)
+  const perSite = useMemo(() => {
+    const list = entries.filter((e) => inRange(e, from, to));
+    return SITES.map((s) => {
+      const l = list.filter((e) => e.site === s);
+      const mm = metrics(l);
+      const st = stock.filter((x) => x.site === s);
+      return {
+        site: s, total: mm.total, panne: mm.panne, reparation: mm.reparation,
+        piece_changee: mm.piece_changee, achatsFCFA: mm.achatsFCFA,
+        stockArticles: st.length,
+        stockUnites: st.reduce((a, x) => a + (Number(x.quantity) || 0), 0),
+      };
+    }).filter((r) => r.total > 0 || r.stockArticles > 0);
+  }, [entries, stock, from, to]);
+
+  const periodLabels = {
+    jour: "Aujourd'hui", semaine: "7 derniers jours", mois: "Ce mois-ci",
+    mois_dernier: "Mois dernier", trimestre: "3 derniers mois",
+    annee: "Cette année", tout: "Tout l'historique", perso: "Personnalisé",
+  };
+
+  // ---- Accès protégé par code ----
+  if (!isAdmin) {
+    return (
+      <div className="p-4">
+        <button onClick={onBack} className="flex items-center gap-1 text-ls-blue-700 font-bold mb-4">
+          <ArrowLeft className="w-4 h-4" /> Retour
+        </button>
+        <div className="bg-white rounded-2xl p-8 text-center border-2 border-slate-200 mt-2">
+          <div className="w-16 h-16 rounded-2xl bg-ls-blue-700 flex items-center justify-center mx-auto mb-4">
+            <BarChart3 className="w-8 h-8 text-ls-orange-400" />
+          </div>
+          <h2 className="font-black text-xl text-ls-blue-700 mb-2">Synthèse</h2>
+          <p className="text-slate-500 mb-4">
+            Tableau de bord réservé. L'accès est protégé par un code.
+          </p>
+          <button onClick={onUnlock}
+            className="px-6 py-3 rounded-xl bg-ls-blue-700 hover:bg-ls-blue-800 text-white font-bold inline-flex items-center gap-2">
+            <Lock className="w-5 h-5" /> Entrer le code
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const CompCard = ({ label, value, prevValue, fcfa }) => {
+    const p = pct(value, prevValue);
+    const up = p > 0, flat = p === 0;
+    return (
+      <div className="bg-white rounded-xl p-3 border-2 border-slate-200">
+        <div className="text-xs text-slate-500 font-medium">{label}</div>
+        <div className="text-xl font-black text-slate-900 mt-1">
+          {fcfa ? fmtFCFA(value) : value}
+        </div>
+        <div className={`flex items-center gap-1 text-xs font-bold mt-1 ${
+          flat ? "text-slate-400" : up ? "text-red-600" : "text-emerald-600"
+        }`}>
+          {flat ? <Minus className="w-3 h-3" /> : up ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+          {p > 0 ? "+" : ""}{p}% <span className="text-slate-400 font-normal">vs préc.</span>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="p-4 space-y-4">
+      <div className="flex items-center justify-between">
+        <button onClick={onBack} className="flex items-center gap-1 text-ls-blue-700 font-bold">
+          <ArrowLeft className="w-4 h-4" /> Accueil
+        </button>
+        <span className="text-xs px-2 py-1 rounded-md bg-slate-100 text-slate-500 font-bold flex items-center gap-1">
+          <Lock className="w-3 h-3" /> Lecture seule
+        </span>
+      </div>
+
+      <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
+        <BarChart3 className="w-6 h-6" /> Synthèse
+      </h2>
+
+      {/* Filtres période + site */}
+      <div className="bg-white rounded-xl p-4 border-2 border-slate-200 space-y-3">
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Période</label>
+          <div className="relative">
+            <select value={period} onChange={(e) => setPeriod(e.target.value)}
+              className="w-full px-3 py-2.5 pl-10 rounded-lg border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none">
+              {Object.entries(periodLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <Calendar className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          </div>
+        </div>
+        {period === "perso" && (
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Du</label>
+              <input type="date" value={customFrom} max={customTo}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="w-full px-2 py-2 rounded-lg border-2 border-slate-200 font-medium text-sm" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Au</label>
+              <input type="date" value={customTo} min={customFrom} max={todayStr}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="w-full px-2 py-2 rounded-lg border-2 border-slate-200 font-medium text-sm" />
+            </div>
+          </div>
+        )}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Site</label>
+          <div className="relative">
+            <select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}
+              className="w-full px-3 py-2.5 pl-10 rounded-lg border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none">
+              <option value="__all__">Tous les sites</option>
+              {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <MapPin className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          </div>
+        </div>
+        <p className="text-xs text-slate-500">
+          Du <b>{fmtDate(from).split(" ")[0]}</b> au <b>{fmtDate(to).split(" ")[0]}</b>
+          {siteFilter !== "__all__" ? <> · <b>{siteFilter}</b></> : <> · <b>tous les sites</b></>}
+        </p>
+      </div>
+
+      {/* Synthèse globale + comparaison */}
+      <div>
+        <h3 className="font-black text-ls-blue-700 mb-2 flex items-center gap-2">
+          <Layers className="w-5 h-5" /> Vue d'ensemble
+          <span className="text-xs font-normal text-slate-400">(vs période précédente)</span>
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          <CompCard label="Total entrées" value={cur.total} prevValue={prev.total} />
+          <CompCard label="Achats (FCFA)" value={cur.achatsFCFA} prevValue={prev.achatsFCFA} fcfa />
+          <CompCard label="Pannes" value={cur.panne} prevValue={prev.panne} />
+          <CompCard label="Réparations" value={cur.reparation} prevValue={prev.reparation} />
+          <CompCard label="Maintenance journ." value={cur.maintenance_journaliere} prevValue={prev.maintenance_journaliere} />
+          <CompCard label="Vidanges" value={cur.vidange} prevValue={prev.vidange} />
+          <CompCard label="En attente pièces" value={cur.attente_piece} prevValue={prev.attente_piece} />
+          <CompCard label="Pièces changées" value={cur.piece_changee} prevValue={prev.piece_changee} />
+          <CompCard label="Pièces reçues" value={cur.piece_recue} prevValue={prev.piece_recue} />
+        </div>
+      </div>
+
+      {/* Indicateurs complémentaires */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="bg-ls-blue-700 rounded-xl p-3 text-white">
+          <div className="text-lg font-black">{cur.open}</div>
+          <div className="text-[11px] opacity-80">Tâches ouvertes</div>
+        </div>
+        <div className="bg-ls-orange-500 rounded-xl p-3 text-white">
+          <div className="text-lg font-black">{cur.pending}</div>
+          <div className="text-[11px] opacity-80">Sorties à valider</div>
+        </div>
+        <div className="bg-emerald-600 rounded-xl p-3 text-white">
+          <div className="text-lg font-black">{cur.avgDur ? fmtDuration(cur.avgDur) : "—"}</div>
+          <div className="text-[11px] opacity-80">Durée moy. interv.</div>
+        </div>
+      </div>
+
+      {/* Détail par site (uniquement si "tous les sites") */}
+      {siteFilter === "__all__" && (
+        <div>
+          <h3 className="font-black text-ls-blue-700 mb-2 flex items-center gap-2">
+            <MapPin className="w-5 h-5" /> Comparaison par site
+          </h3>
+          {perSite.length === 0 ? (
+            <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500">
+              Aucune donnée sur cette période.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {perSite.sort((a, b) => b.total - a.total).map((r) => (
+                <div key={r.site} className="bg-white rounded-xl p-3 border-2 border-slate-200">
+                  <div className="font-bold text-slate-900 mb-2 flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-ls-blue-600" /> {r.site}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <SyntheseCell label="Entrées" value={r.total} />
+                    <SyntheseCell label="Pannes" value={r.panne} />
+                    <SyntheseCell label="Réparations" value={r.reparation} />
+                    <SyntheseCell label="Pièces chg." value={r.piece_changee} />
+                    <SyntheseCell label="Achats FCFA" value={fmtFCFA(r.achatsFCFA)} small />
+                    <SyntheseCell label="Stock (u.)" value={r.stockUnites} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Stock du site sélectionné */}
+      {siteFilter !== "__all__" && (
+        <div>
+          <h3 className="font-black text-ls-blue-700 mb-2 flex items-center gap-2">
+            <Warehouse className="w-5 h-5" /> Stock actuel — {siteFilter}
+          </h3>
+          {(() => {
+            const st = stock.filter((x) => x.site === siteFilter);
+            const units = st.reduce((a, x) => a + (Number(x.quantity) || 0), 0);
+            const rupt = st.filter((x) => (Number(x.quantity) || 0) === 0).length;
+            return (
+              <div className="grid grid-cols-3 gap-2">
+                <SyntheseCell label="Articles" value={st.length} box />
+                <SyntheseCell label="Unités" value={units} box />
+                <SyntheseCell label="Ruptures" value={rupt} box />
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      <p className="text-xs text-slate-400 italic text-center pt-2">
+        🔒 Cette synthèse est en lecture seule : aucune donnée ne peut être modifiée ici.
+      </p>
+    </div>
+  );
+}
+
+function SyntheseCell({ label, value, small, box }) {
+  return (
+    <div className={box ? "bg-white rounded-lg p-3 border-2 border-slate-200" : ""}>
+      <div className={`font-black text-slate-900 ${small ? "text-sm" : "text-lg"}`}>{value}</div>
+      <div className="text-[11px] text-slate-500">{label}</div>
+    </div>
+  );
+}
+
+// =====================================================================
+// CONTROL VIEW — validation des sorties + contrôle des pièces changées
+// =====================================================================
+function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggleControlled }) {
+  const [tab, setTab] = useState("valider");
+
+  const changedPieces = useMemo(
+    () => entries
+      .filter((e) => e.type === "piece_changee")
+      .sort((a, b) => (b.ts || "").localeCompare(a.ts || "")),
+    [entries]
+  );
+  const pending = changedPieces.filter(isPendingValidation);
+  const controlList = changedPieces.filter((e) => e.validation === "validee");
+  const controlledCount = controlList.filter((e) => e.controlled).length;
+
+  // Accès réservé à l'admin
+  if (!isAdmin) {
+    return (
+      <div className="p-4">
+        <div className="bg-white rounded-2xl p-8 text-center border-2 border-slate-200 mt-6">
+          <div className="w-16 h-16 rounded-2xl bg-ls-blue-700 flex items-center justify-center mx-auto mb-4">
+            <Lock className="w-8 h-8 text-ls-orange-400" />
+          </div>
+          <h2 className="font-black text-xl text-ls-blue-700 mb-2">Espace de contrôle</h2>
+          <p className="text-slate-500 mb-2">
+            Cet espace est réservé à la responsable.
+          </p>
+          {pending.length > 0 && (
+            <p className="text-ls-orange-600 font-bold mb-4">
+              {pending.length} sortie{pending.length > 1 ? "s" : ""} en attente de validation
+            </p>
+          )}
+          <button onClick={onUnlock}
+            className="px-6 py-3 rounded-xl bg-ls-blue-700 hover:bg-ls-blue-800 text-white font-bold inline-flex items-center gap-2">
+            <Lock className="w-5 h-5" /> Entrer le code admin
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 space-y-4">
+      <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
+        <ClipboardCheck className="w-6 h-6" /> Contrôle
+      </h2>
+
+      {/* Onglets internes */}
+      <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+        <button onClick={() => setTab("valider")}
+          className={`py-2.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
+            tab === "valider" ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"
+          }`}>
+          À valider
+          {pending.length > 0 && (
+            <span className="min-w-[20px] h-5 px-1 rounded-full bg-ls-orange-500 text-white text-xs font-black flex items-center justify-center">
+              {pending.length}
+            </span>
+          )}
+        </button>
+        <button onClick={() => setTab("verif")}
+          className={`py-2.5 rounded-lg font-bold text-sm transition-colors ${
+            tab === "verif" ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"
+          }`}>
+          Vérification
+        </button>
+      </div>
+
+      {/* ----- À VALIDER ----- */}
+      {tab === "valider" && (
+        pending.length === 0 ? (
+          <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
+            <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
+            <p className="text-slate-500 font-medium">Aucune sortie en attente.</p>
+            <p className="text-slate-400 text-sm mt-1">Toutes les pièces sorties ont été validées.</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-sm text-slate-500">
+              Validez chaque sortie de pièce. La validation décrémente le stock du site.
+            </p>
+            {pending.map((e) => (
+              <div key={e.id} className="bg-white rounded-xl p-4 border-2 border-ls-orange-200">
+                <div className="flex items-start gap-3">
+                  {e.photoURL && (
+                    <img src={e.photoURL} alt="" className="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-slate-900">{e.piece || "Pièce"}</div>
+                    <div className="text-sm text-slate-600">
+                      {e.quantite ? `Quantité : ${e.quantite}` : ""}
+                      {e.immatriculation ? ` · ${e.immatriculation}` : ""}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-1">
+                      {e.site || "—"} · {e.maintenancier?.split(" (")[0] || "—"} · {fmtDate(e.ts).split(" ")[0]}
+                    </div>
+                    {e.description && (
+                      <div className="text-xs text-slate-500 italic mt-1">« {e.description} »</div>
+                    )}
+                  </div>
+                </div>
+                <div className="flex gap-2 mt-3 pt-3 border-t border-slate-100">
+                  <button onClick={() => { if (confirm(`Refuser la sortie de "${e.piece}" ?`)) onReject(e); }}
+                    className="flex-1 py-2.5 rounded-lg bg-white border-2 border-red-200 text-red-600 font-bold flex items-center justify-center gap-2">
+                    <X className="w-4 h-4" /> Refuser
+                  </button>
+                  <button onClick={() => onValidate(e)}
+                    className="flex-[2] py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-2">
+                    <Check className="w-4 h-4" /> Valider la sortie
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      )}
+
+      {/* ----- VÉRIFICATION (contrôle physique) ----- */}
+      {tab === "verif" && (
+        <>
+          <div className="bg-ls-blue-700 rounded-xl p-4 text-white flex items-center justify-between">
+            <div>
+              <div className="text-sm opacity-80">Pièces vérifiées</div>
+              <div className="text-2xl font-black">{controlledCount} / {controlList.length}</div>
+            </div>
+            <ClipboardCheck className="w-8 h-8 text-ls-orange-400" />
+          </div>
+          {controlList.length === 0 ? (
+            <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
+              <PackageOpen className="w-10 h-10 text-slate-400 mx-auto mb-2" />
+              <p className="text-slate-500 font-medium">Aucune pièce changée validée à contrôler.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-sm text-slate-500">
+                Cochez chaque pièce au fur et à mesure du contrôle physique.
+              </p>
+              {controlList.map((e) => (
+                <button key={e.id} onClick={() => onToggleControlled(e)}
+                  className={`w-full text-left rounded-xl p-3 border-2 flex items-center gap-3 transition-colors ${
+                    e.controlled ? "bg-emerald-50 border-emerald-300" : "bg-white border-slate-200"
+                  }`}>
+                  <div className={`shrink-0 w-7 h-7 rounded-md border-2 flex items-center justify-center ${
+                    e.controlled ? "bg-emerald-500 border-emerald-500" : "border-slate-300"
+                  }`}>
+                    {e.controlled && <Check className="w-5 h-5 text-white" strokeWidth={3} />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-slate-900">{e.piece || "Pièce"}</div>
+                    <div className="text-xs text-slate-500">
+                      {e.immatriculation ? `${e.immatriculation} · ` : ""}{e.site || "—"} · {fmtDate(e.ts).split(" ")[0]}
+                    </div>
+                    {e.controlled && e.controlledBy && (
+                      <div className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                        Vérifié par {e.controlledBy.split(" (")[0]}
+                      </div>
+                    )}
+                  </div>
+                  {e.photoURL && (
+                    <img src={e.photoURL} alt="" className="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0" />
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// =====================================================================
+// BOTTOM NAV
+// =====================================================================
+function BottomNav({ view, setView, pendingCount = 0 }) {
+  const tabs = [
+    { id: "home", label: "Accueil", icon: ListChecks },
+    { id: "stock", label: "Stock", icon: Warehouse },
+    { id: "control", label: "Contrôle", icon: ClipboardCheck, badge: pendingCount },
+    { id: "history", label: "Histo.", icon: HistoryIcon },
+    { id: "stats", label: "Stats", icon: BarChart3 },
+  ];
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 bg-ls-blue-700 text-white border-t border-ls-blue-800 shadow-2xl z-40">
+      <div className="max-w-5xl mx-auto grid grid-cols-5">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          const active = view === t.id || (t.id === "home" && (view === "new" || view === "open"));
+          return (
+            <button key={t.id} onClick={() => setView(t.id)}
+              className={`relative py-3 flex flex-col items-center gap-1 transition-colors ${
+                active ? "text-ls-orange-400" : "text-ls-blue-200 hover:text-white"
+              }`}>
+              <div className="relative">
+                <Icon className={`w-5 h-5 ${active ? "" : "opacity-70"}`} strokeWidth={active ? 2.5 : 2} />
+                {t.badge > 0 && (
+                  <span className="absolute -top-2 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-ls-orange-500 text-white text-[10px] font-black flex items-center justify-center border border-ls-blue-700">
+                    {t.badge}
+                  </span>
+                )}
+              </div>
+              <span className="text-[11px] font-bold uppercase tracking-wide">{t.label}</span>
+              {active && <span className="absolute top-0 w-10 h-0.5 bg-ls-orange-400 rounded-b-full" />}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}

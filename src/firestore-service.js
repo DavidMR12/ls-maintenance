@@ -1,0 +1,289 @@
+// =============================================================
+// Service Firestore : encapsule toutes les interactions BDD
+// =============================================================
+import {
+  collection,
+  doc,
+  setDoc,
+  getDoc,
+  deleteDoc,
+  onSnapshot,
+  query,
+  orderBy,
+  serverTimestamp,
+  Timestamp,
+  runTransaction,
+} from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import { db, storage } from "./firebase";
+
+const ENTRIES = "entries";
+const STOCK = "stock";
+
+/** Génère un ID compact unique */
+export const newId = () =>
+  Date.now().toString(36) + Math.random().toString(36).substr(2, 6);
+
+/**
+ * Normalise un champ `ts` quelle que soit sa forme réelle en base :
+ * - vrai Timestamp Firestore (a .toDate()) → ISO string
+ * - déjà une chaîne ISO → inchangée
+ * - objet mal formé genre {seconds, nanoseconds} (ex: saisi à la main
+ *   dans la console Firebase) → reconstruit une date à partir de `seconds`
+ * - toute autre valeur invalide → null (au lieu de faire planter l'app)
+ */
+function normalizeTs(ts) {
+  if (!ts) return null;
+  if (typeof ts === "string") return ts;
+  if (typeof ts.toDate === "function") return ts.toDate().toISOString();
+  if (typeof ts.seconds === "number") {
+    return new Date(ts.seconds * 1000).toISOString();
+  }
+  console.warn("Champ ts inattendu, ignoré :", ts);
+  return null;
+}
+
+/** S'abonne en temps réel à toutes les entrées (récent → ancien) */
+export function subscribeEntries(callback) {
+  const q = query(collection(db, ENTRIES), orderBy("ts", "desc"));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = [];
+      snap.forEach((d) => {
+        const data = d.data();
+        items.push({ id: d.id, ...data, ts: normalizeTs(data.ts) });
+      });
+      callback(items);
+    },
+    (err) => {
+      console.error("Erreur subscribe:", err);
+      callback([]);
+    }
+  );
+}
+
+/** Enlève récursivement toutes les valeurs undefined (Firestore les refuse) */
+function cleanUndefined(obj) {
+  if (obj === null || typeof obj !== "object") return obj;
+  if (Array.isArray(obj)) {
+    return obj
+      .filter((v) => v !== undefined)
+      .map((v) => cleanUndefined(v));
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined) continue; // on ignore les champs undefined
+    out[k] = cleanUndefined(v);
+  }
+  return out;
+}
+
+/** Enregistre (création ou modification) */
+export async function saveEntry(entry) {
+  const id = entry.id || newId();
+  let data = { ...entry };
+  // Convert ISO string to Firestore Timestamp
+  if (typeof data.ts === "string") {
+    data.ts = Timestamp.fromDate(new Date(data.ts));
+  } else if (!data.ts) {
+    data.ts = serverTimestamp();
+  }
+  delete data.id;
+  // ⚠️ CRITIQUE : Firestore rejette toute écriture contenant `undefined`.
+  // On nettoie l'objet avant l'envoi pour éviter que le save reste bloqué.
+  data = cleanUndefined(data);
+  await setDoc(doc(db, ENTRIES, id), data);
+  return id;
+}
+
+/** Supprime une entrée et sa photo (le cas échéant) */
+export async function deleteEntry(id, photoURL) {
+  await deleteDoc(doc(db, ENTRIES, id));
+  if (photoURL && photoURL.startsWith("https://firebasestorage")) {
+    try {
+      const photoRef = ref(storage, photoURL);
+      await deleteObject(photoRef);
+    } catch (e) {
+      console.warn("Impossible de supprimer la photo:", e);
+    }
+  }
+}
+
+/** Upload d'une photo et retourne son URL publique */
+export async function uploadPhoto(file, entryId) {
+  if (!file) return null;
+  const ext = (file.name && file.name.split(".").pop()) || "jpg";
+  const path = `photos/${entryId}/${Date.now()}.${ext}`;
+  const photoRef = ref(storage, path);
+  await uploadBytes(photoRef, file);
+  return await getDownloadURL(photoRef);
+}
+
+// =============================================================
+// PHOTOS HORS-LIGNE — file d'attente locale (IndexedDB)
+// Les photos prises sans réseau sont stockées dans le téléphone,
+// puis envoyées automatiquement au retour de la connexion.
+// =============================================================
+const IDB_NAME = "ls-maintenance-photos";
+const IDB_STORE = "pending";
+
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains(IDB_STORE)) d.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/** Stocke une photo en attente. coll = "entries" ou "stock" */
+export async function queuePhoto(coll, id, blob) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put(blob, `${coll}:${id}`);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbAllKeys() {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const r = tx.objectStore(IDB_STORE).getAllKeys();
+    r.onsuccess = () => resolve(r.result || []);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const r = tx.objectStore(IDB_STORE).get(key);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+async function idbDel(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Nombre de photos en attente d'envoi */
+export async function countPendingPhotos() {
+  try { return (await idbAllKeys()).length; } catch { return 0; }
+}
+
+/** Envoie toutes les photos en attente (à appeler au retour du réseau) */
+export async function flushPendingPhotos(onProgress) {
+  let keys = [];
+  try { keys = await idbAllKeys(); } catch { return 0; }
+  let sent = 0;
+  for (const key of keys) {
+    const [coll, id] = String(key).split(":");
+    try {
+      const blob = await idbGet(key);
+      if (!blob) { await idbDel(key); continue; }
+      const url = await uploadPhoto(blob, id);
+      await setDoc(doc(db, coll, id), { photoURL: url, photoPending: false }, { merge: true });
+      await idbDel(key);
+      sent++;
+      if (onProgress) onProgress(sent, keys.length);
+    } catch (e) {
+      // Pas de réseau ou erreur : on garde la photo pour réessayer plus tard
+      console.warn("Photo en attente non envoyée:", key, e);
+    }
+  }
+  return sent;
+}
+
+// =============================================================
+// STOCK — réception / inventaire des pièces & matériels par site
+// =============================================================
+
+/** S'abonne en temps réel à tout le stock (tous sites) */
+export function subscribeStock(callback) {
+  return onSnapshot(
+    collection(db, STOCK),
+    (snap) => {
+      const items = [];
+      snap.forEach((d) => {
+        const data = d.data();
+        items.push({
+          id: d.id,
+          ...data,
+          receivedAt: normalizeTs(data.receivedAt),
+          createdAt: normalizeTs(data.createdAt),
+        });
+      });
+      callback(items);
+    },
+    (err) => {
+      console.error("Erreur subscribe stock:", err);
+      callback([]);
+    }
+  );
+}
+
+/** Crée un nouvel article de stock (réception détaillée) */
+export async function createStockItem(data) {
+  const id = data.id || newId();
+  let payload = { ...data };
+  if (typeof payload.receivedAt === "string" && payload.receivedAt) {
+    payload.receivedAt = Timestamp.fromDate(new Date(payload.receivedAt));
+  }
+  payload.createdAt = serverTimestamp();
+  delete payload.id;
+  payload = cleanUndefined(payload);
+  await setDoc(doc(db, STOCK, id), payload);
+  return id;
+}
+
+/** Met à jour des champs d'un article de stock */
+export async function updateStockItem(id, patch) {
+  await setDoc(doc(db, STOCK, id), cleanUndefined(patch), { merge: true });
+}
+
+/** Ajuste la quantité (+/-) d'un article identifié par son id (transaction sûre) */
+export async function adjustStockQuantityById(id, delta, who) {
+  const refDoc = doc(db, STOCK, id);
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(refDoc);
+      if (!snap.exists()) return;
+      const current = Number(snap.data().quantity) || 0;
+      const next = Math.max(0, current + Number(delta));
+      tx.update(refDoc, {
+        quantity: next,
+        updatedAt: serverTimestamp(),
+        updatedBy: who || null,
+      });
+    });
+  } catch (e) {
+    console.warn("Ajustement stock échoué:", e);
+  }
+}
+
+/** Supprime un article du stock (et sa photo si présente) */
+export async function deleteStockItem(id, photoURL) {
+  await deleteDoc(doc(db, STOCK, id));
+  if (photoURL && photoURL.startsWith("https://firebasestorage")) {
+    try {
+      await deleteObject(ref(storage, photoURL));
+    } catch (e) {
+      console.warn("Impossible de supprimer la photo stock:", e);
+    }
+  }
+}

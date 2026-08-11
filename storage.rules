@@ -1,0 +1,19 @@
+// Règles de sécurité Firebase Storage
+// À copier-coller dans Firebase Console → Storage → Rules
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Photos des entrées de maintenance
+    match /photos/{entryId}/{fileName} {
+      // Lecture libre, écriture limitée à 5 Mo et type image
+      allow read: if true;
+      allow write: if request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,33 @@
+// =============================================================
+// Firebase configuration — LS Logistic Maintenance
+// Projet : lst-maintenance
+// MODE : EN LIGNE UNIQUEMENT (pas de cache local Firestore)
+// =============================================================
+
+import { initializeApp } from "firebase/app";
+import { initializeFirestore } from "firebase/firestore";
+import { getStorage } from "firebase/storage";
+import { getAuth } from "firebase/auth";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBqCoih8nYW1Ttn1WT1a6DjvUocrGAd0Ck",
+  authDomain: "lst-maintenance.firebaseapp.com",
+  projectId: "lst-maintenance",
+  storageBucket: "lst-maintenance.firebasestorage.app",
+  messagingSenderId: "303282700556",
+  appId: "1:303282700556:web:c23c962fb543af21708929",
+  measurementId: "G-PQEYG4WKR5",
+};
+
+export const app = initializeApp(firebaseConfig);
+// ⚠️ On force le long-polling dès le départ.
+// Par défaut (getFirestore), le SDK essaie d'abord un WebSocket puis attend
+// son échec avant de basculer en long-polling — cette négociation peut
+// prendre plusieurs secondes sur un réseau qui bloque les WebSockets
+// (proxy d'entreprise, VPN, certaines extensions). En forçant le
+// long-polling directement, on saute cette phase de négociation ratée.
+export const db = initializeFirestore(app, {
+  experimentalForceLongPolling: true,
+});
+export const storage = getStorage(app);
+export const auth = getAuth(app);

@@ -1,0 +1,22 @@
+// Règles de sécurité Firestore
+// À copier-coller dans Firebase Console → Firestore Database → Rules
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Collection des entrées de maintenance
+    match /entries/{entryId} {
+      allow read, write: if true;
+    }
+
+    // Collection du stock par site
+    match /stock/{stockId} {
+      allow read, write: if true;
+    }
+
+    // Bloquer tout le reste par défaut
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

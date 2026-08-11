@@ -1,0 +1,56 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { VitePWA } from "vite-plugin-pwa";
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: "autoUpdate",
+      includeAssets: ["favicon.svg", "logo.svg"],
+      manifest: {
+        name: "LS Logistic Maintenance",
+        short_name: "LS Maint.",
+        description:
+          "Application de suivi maintenance flotte LS Logistic & Transport",
+        theme_color: "#1E4D8B",
+        background_color: "#FFFFFF",
+        display: "standalone",
+        orientation: "portrait",
+        lang: "fr-FR",
+        start_url: "/",
+        icons: [
+          { src: "icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "icon-512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "icon-512-maskable.png", sizes: "512x512", type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff,woff2}"],
+        navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/api/, /firestore\.googleapis\.com/, /firebase/],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+        // ⚠️ NE PAS intercepter Firestore : il a son propre système offline
+        // via persistentLocalCache dans firebase.js. L'intercepter avec workbox
+        // bloque les écritures vers le serveur (les écritures restent en cache local).
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              url.origin === "https://firebasestorage.googleapis.com",
+            handler: "CacheFirst",
+            options: {
+              cacheName: "firebase-storage-cache",
+              expiration: { maxEntries: 200, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
+      },
+    }),
+  ],
+});
