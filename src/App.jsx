@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Wrench, AlertTriangle, Package, ShoppingCart, PackageOpen,
   CheckCircle2, Clock, Hourglass, ChevronRight, Trash2, Filter,
@@ -113,17 +114,44 @@ const SITES = [
   "En transit / Route", "Autre",
 ];
 
-const MAINTENANCIERS = [
-  "Losseni (Mécanicien LS)",
-  "Daouda LS (Mécanicien)",
-  "Mickael Yao (Électromécanicien)",
-  "Anicet (Pneumaticien)",
-  "Yaya Coulibaly (Pneumaticien/Vulc.)",
-  "Nana Adama (Pneumaticien)",
-  "Sekou Vurga (Vulcanisateur)",
-  "Boris (Resp. Maintenance)",
-  "Autre maintenancier",
+const MAINTENANCIERS_GROUPES = [
+  {
+    categorie: "Superviseurs",
+    membres: [
+      "ASSEKE BOKA RAOUL",
+      "SEKA ASSOH YANNICK MAX",
+    ],
+  },
+  {
+    categorie: "Assistants superviseur",
+    membres: [
+      "KOITA SIDI",
+      "OUATTARA IBRAHIMA",
+      "CAMARA MAMADOU (Assistant superviseur à Kasséré)",
+      "GOTRE BI IRIE FABRICE (Assistant superviseur à Tongon)",
+    ],
+  },
+  {
+    categorie: "Service maintenance",
+    membres: [
+      "ANOMAN ASSEMIEN BORIS DIDIER (Responsable Maintenance et Parc)",
+      "BOUANDZI ISAAC LOIC KEVANE (Assistant Maintenance et Parc)",
+      "YAO KOUAME MICKAEL (Électro-mécanicien)",
+      "BAMBA LOSSENI (Mécanicien)",
+      "COULIBALY KATCHEGNININ DRISSA (Mécanicien)",
+      "DIANDA DAOUDA (Mécanicien)",
+      "KOSSOU ANICET (Pneumaticien)",
+      "NANAN ADAMA (Pneumaticien CML)",
+      "COULIBALY YAYA (Aide-pneumaticien CML)",
+      "N'CHO NESSERE YAVO (Graisseur)",
+      "TRAORE NAMORY (Coursier maintenancier)",
+    ],
+  },
 ];
+
+// Liste plate dérivée, utilisée pour les filtres et autres besoins
+// qui n'ont pas besoin du groupement par catégorie.
+const MAINTENANCIERS = MAINTENANCIERS_GROUPES.flatMap((g) => g.membres);
 
 // Event types — only "panne" and "reparation" generate "open tasks"
 // that must be closed
@@ -153,21 +181,47 @@ const EVENT_TYPES = [
     border: "border-yellow-600", text: "text-white",
     hint: "Camion immobilisé en attendant des pièces (fermer à l'arrivée)",
     requiresClosure: true },
-  { id: "piece_changee", label: "Pièce changée", icon: PackageOpen,
+  { id: "piece_changee", label: "Pièce changée (sortie)", icon: PackageOpen,
     bgGradient: "from-ls-orange-500 to-ls-orange-600", bg: "bg-ls-orange-500",
     border: "border-ls-orange-600", text: "text-white",
-    hint: "Pièce démontée et remplacée",
+    hint: "Pièce montée sur un camion : prise du stock ou achetée directement",
     requiresClosure: false },
-  { id: "piece_recue", label: "Pièce reçue", icon: Package,
+  { id: "rebut", label: "Mise au rebut", icon: Trash2,
+    bgGradient: "from-slate-600 to-slate-700", bg: "bg-slate-600",
+    border: "border-slate-700", text: "text-white",
+    hint: "Pièce du stock inutilisable, retirée définitivement (casse, usure, péremption)",
+    requiresClosure: false },
+  { id: "piece_recue", label: "Pièce reçue (entrée en stock)", icon: Package,
     bgGradient: "from-emerald-600 to-emerald-700", bg: "bg-emerald-600",
     border: "border-emerald-700", text: "text-white",
-    hint: "Pièce arrivée à l'atelier ou sur site",
+    hint: "Pièce achetée ou livrée qui entre dans un magasin",
     requiresClosure: false },
-  { id: "achat", label: "Achat de pièce", icon: ShoppingCart,
+  { id: "achat", label: "Achat hors stock", icon: ShoppingCart,
     bgGradient: "from-purple-700 to-purple-800", bg: "bg-purple-700",
     border: "border-purple-800", text: "text-white",
-    hint: "Achat effectué avec montant en FCFA",
+    hint: "Achat consommé directement, qui n'entre pas dans le stock (montant en FCFA)",
     requiresClosure: false },
+];
+
+// Types d'intervention qui reçoivent un ordre de travail (OT) numéroté
+const OT_TYPES = ["panne", "reparation", "vidange"];
+
+// Sorties de stock : doivent être validées par l'admin avant de décrémenter le stock
+const OUTFLOW_TYPES = ["piece_changee", "rebut"];
+
+// Types pour lesquels on relève les compteurs du camion (km / heures moteur)
+const COUNTER_TYPES = ["panne", "reparation", "maintenance_journaliere", "vidange", "attente_piece", "piece_changee"];
+
+const OT_NATURES = ["Correctif", "Préventif"];
+const OT_PRIORITES = ["Normale", "Urgente"];
+
+const DEPENSE_CATEGORIES = [
+  "Main d'œuvre externe",
+  "Achat de pièce",
+  "Lubrifiants / consommables",
+  "Dépannage / remorquage",
+  "Transport / déplacement",
+  "Autre",
 ];
 
 const STATUSES = [
@@ -189,9 +243,13 @@ const isDeleteLocked = (entry) => {
   return Date.now() - new Date(entry.ts).getTime() > DELETE_LOCK_MS;
 };
 
-/** Une pièce changée est-elle en attente de validation ? */
+/** Une sortie de pièce (pièce changée ou rebut) est-elle en attente de validation ? */
 const isPendingValidation = (entry) =>
-  entry?.type === "piece_changee" && entry?.validation !== "validee" && entry?.validation !== "rejetee";
+  OUTFLOW_TYPES.includes(entry?.type) && entry?.validation !== "validee" && entry?.validation !== "rejetee";
+
+/** Cette sortie fait-elle baisser le stock ? (pas le cas d'une pièce achetée directement) */
+const isStockOutflow = (entry) =>
+  entry?.type === "rebut" || (entry?.type === "piece_changee" && entry?.provenance !== "achat_direct");
 
 const COMMON_PARTS = [
   "Pneu", "Chambre à air", "Jante", "Filtre à air", "Filtre à huile",
@@ -346,6 +404,51 @@ const isOpen = (entry) => {
   return entry.statut !== "termine";
 };
 
+const fmtNum = (n) => new Intl.NumberFormat("fr-FR").format(n);
+
+/** Garde uniquement les chiffres d'une saisie ("245 300 km" → 245300), null si vide */
+const toNum = (v) => {
+  const digits = String(v ?? "").replace(/\D/g, "");
+  return digits === "" ? null : Number(digits);
+};
+
+/** Prochain numéro d'OT de l'année : OT-2026-0001, OT-2026-0002… */
+const nextOtNumber = (entries) => {
+  const prefix = `OT-${new Date().getFullYear()}-`;
+  const max = entries.reduce((m, e) => {
+    if (typeof e.ot_numero !== "string" || !e.ot_numero.startsWith(prefix)) return m;
+    return Math.max(m, Number(e.ot_numero.slice(prefix.length)) || 0);
+  }, 0);
+  return prefix + String(max + 1).padStart(4, "0");
+};
+
+/** Dernier relevé connu d'un compteur ("km" ou "heures") pour un camion */
+const lastCounter = (entries, camion, field) => {
+  if (!camion) return null;
+  let best = null;
+  for (const e of entries) {
+    if (e.camion !== camion || e[field] == null) continue;
+    if (!best || String(e.ts || "") > String(best.ts || "")) best = e;
+  }
+  return best ? { value: Number(best[field]), ts: best.ts } : null;
+};
+
+/** Montant d'achat d'une entrée (achat, entrée en stock, pièce achetée directement) */
+const achatMontant = (e) => {
+  if (e.type === "achat" || e.type === "piece_recue") return Number(e.montant) || 0;
+  if (e.type === "piece_changee" && e.provenance === "achat_direct") return Number(e.montant) || 0;
+  return 0;
+};
+
+const sumDepenses = (e) =>
+  (Array.isArray(e.ot_depenses) ? e.ot_depenses : []).reduce((s, d) => s + (Number(d.montant) || 0), 0);
+
+/** Pièces sorties rattachées à un OT (hors sorties refusées) */
+const otPieces = (entries, otNumero) =>
+  otNumero
+    ? entries.filter((e) => e.ot_numero === otNumero && e.type === "piece_changee" && e.validation !== "rejetee")
+    : [];
+
 // =====================================================================
 // MAIN COMPONENT
 // =====================================================================
@@ -358,6 +461,7 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [online, setOnline] = useState(navigator.onLine);
   const [closeTarget, setCloseTarget] = useState(null);
+  const [otTargetId, setOtTargetId] = useState(null);
   const [isAdmin, setIsAdmin] = useState(
     () => sessionStorage.getItem("ls-admin") === "1"
   );
@@ -461,8 +565,12 @@ export default function App() {
 
     // Préparer l'enregistrement
     const entryToSave = { ...entry, id, photoURL, photoPending: false };
-    if (entry.type === "piece_changee" && !entry.validation) {
+    if (OUTFLOW_TYPES.includes(entry.type) && !entry.validation) {
       entryToSave.validation = "en_attente";
+    }
+    // Numéro d'ordre de travail attribué au moment de l'enregistrement
+    if (OT_TYPES.includes(entry.type) && !entry.ot_numero) {
+      entryToSave.ot_numero = nextOtNumber(entries);
     }
 
     // ✅ ÉCRITURE BLOQUANTE VERS FIREBASE : on ATTEND la confirmation.
@@ -476,32 +584,35 @@ export default function App() {
       throw e;
     }
 
-    // Mise à jour automatique du stock (pièce reçue = entrée immédiate)
-    if (entry.site && entry.piece && entry.quantite) {
-      const qte = Number(entry.quantite) || 0;
-      const match = stock.find((s) => s.site === entry.site && s.part === entry.piece);
-      if (entry.type === "piece_recue" && qte > 0) {
-        try {
-          if (match) {
-            await adjustStockQuantityById(match.id, +qte, me);
-          } else {
-            await createStockItem({
-              site: entry.site, part: entry.piece, kind: "Pièce",
-              category: null, serial: null, quantity: qte,
-              receivedAt: entry.ts, destination: "Stock",
-              camion: null, photoURL: null, updatedBy: me,
-            });
-          }
-        } catch (e) {
-          console.error("Erreur mise à jour stock :", e);
+    // Mise à jour automatique du stock (pièce reçue = entrée immédiate dans le magasin)
+    const qte = Number(entry.quantite) || 0;
+    if (entry.type === "piece_recue" && entry.site && entry.piece && qte > 0) {
+      const emplacement = entry.emplacement || null;
+      const match = stock.find((s) => s.site === entry.site && s.part === entry.piece
+        && (!emplacement || (s.emplacement || null) === emplacement));
+      try {
+        if (match) {
+          await adjustStockQuantityById(match.id, +qte, me);
+          if (entry.prix_unitaire) await updateStockItem(match.id, { prix_unitaire: entry.prix_unitaire });
+        } else {
+          await createStockItem({
+            site: entry.site, part: entry.piece, kind: "Pièce",
+            category: null, serial: null, quantity: qte,
+            receivedAt: entry.ts, destination: "Stock",
+            emplacement, prix_unitaire: entry.prix_unitaire || null,
+            camion: null, photoURL: null, updatedBy: me,
+          });
         }
+      } catch (e) {
+        console.error("Erreur mise à jour stock :", e);
       }
-      // Pièce changée : le stock sera décrémenté à la validation
     }
+    // Pièce changée / rebut : le stock sera décrémenté à la validation
 
     // Succès confirmé par Firebase
-    const msg = entry.type === "piece_changee"
+    const msg = OUTFLOW_TYPES.includes(entry.type)
       ? "✅ Enregistré — en attente de validation"
+      : entryToSave.ot_numero ? `✅ Enregistré — ordre de travail ${entryToSave.ot_numero}`
       : "✅ Enregistré dans Firebase";
     showToast(msg, "ok");
     return id;
@@ -535,14 +646,27 @@ export default function App() {
       return;
     }
     const qte = Number(entry.quantite) || 0;
-    if (entry.site && entry.piece && qte > 0) {
-      const match = stock.find((s) => s.site === entry.site && s.part === entry.piece);
-      if (match) {
-        try { await adjustStockQuantityById(match.id, -qte, "Admin"); }
+    if (isStockOutflow(entry) && qte > 0) {
+      // Article choisi dans le stock (n'importe quel magasin), sinon ancienne correspondance site + nom
+      const stockId = entry.stockId
+        || stock.find((s) => s.site === entry.site && s.part === entry.piece)?.id;
+      if (stockId) {
+        try { await adjustStockQuantityById(stockId, -qte, "Admin"); }
         catch (e) { console.error("Erreur maj stock:", e); }
       }
     }
-    showToast("✅ Sortie validée — stock mis à jour");
+    showToast(isStockOutflow(entry) ? "✅ Sortie validée — stock mis à jour" : "✅ Sortie validée");
+  };
+
+  // Mise à jour d'une entrée existante (ex. ajout d'une dépense sur un OT)
+  const handleUpdateEntry = async (entry) => {
+    try {
+      await saveEntryFS(entry);
+      return true;
+    } catch (e) {
+      showToast("❌ Échec enregistrement : " + (e?.message || "erreur"), "err");
+      return false;
+    }
   };
 
   // Refuser une sortie de pièce (admin) → pas de mouvement de stock
@@ -614,6 +738,15 @@ export default function App() {
       }
     }
     createStockItem({ ...data, id, photoURL, photoPending, updatedBy: me }).catch(() => {});
+    // Trace de l'entrée en stock dans le journal des mouvements (le stock est déjà à jour)
+    saveEntryFS({
+      ts: data.receivedAt || new Date().toISOString(),
+      type: "piece_recue", maintenancier: me, statut: "termine",
+      site: data.site, piece: data.part, quantite: Number(data.quantity) || 0,
+      emplacement: data.emplacement || null, prix_unitaire: data.prix_unitaire || null,
+      montant: data.prix_unitaire ? data.prix_unitaire * (Number(data.quantity) || 0) : null,
+      camion: data.camion || null, stockId: id, origine: "reception_stock",
+    }).catch(() => {});
     showToast(
       photoPending ? "Ajouté hors-ligne — photo envoyée au retour du réseau"
       : isOnline ? "Article ajouté au stock ✓" : "Ajouté hors-ligne — sera synchronisé"
@@ -658,6 +791,7 @@ export default function App() {
             onSeeAll={() => setView("history")}
             onOpenTasks={() => setView("open")}
             onSynthese={() => setView("synthese")}
+            onOpenOt={(entry) => setOtTargetId(entry.id)}
             onCloseTask={(entry) => setCloseTarget(entry)} />
         )}
         {view === "synthese" && (
@@ -666,7 +800,7 @@ export default function App() {
             onBack={() => setView("home")} />
         )}
         {view === "new" && (
-          <NewEntry me={me}
+          <NewEntry me={me} entries={entries} stock={stock}
             onSave={async (entry, photoFile) => {
               await handleSave(entry, photoFile);
               setView("home");
@@ -681,10 +815,11 @@ export default function App() {
         {view === "history" && (
           <HistoryView entries={entries} onDelete={handleDelete}
             isAdmin={isAdmin}
+            onOpenOt={(entry) => setOtTargetId(entry.id)}
             onCloseTask={(entry) => setCloseTarget(entry)} />
         )}
         {view === "stock" && (
-          <StockView stock={stock}
+          <StockView stock={stock} entries={entries}
             onAdd={handleStockAdd}
             onAdjust={handleStockAdjust}
             onDelete={handleStockDelete} />
@@ -712,6 +847,13 @@ export default function App() {
         <CloseTaskModal entry={closeTarget} me={me}
           onSave={(data) => handleClose(closeTarget, data)}
           onCancel={() => setCloseTarget(null)} />
+      )}
+
+      {/* Ordre de travail (relu en direct depuis entries pour voir les mises à jour) */}
+      {otTargetId && entries.find((e) => e.id === otTargetId) && (
+        <OtModal entry={entries.find((e) => e.id === otTargetId)} entries={entries}
+          me={me} isAdmin={isAdmin} onUpdate={handleUpdateEntry}
+          onClose={() => setOtTargetId(null)} />
       )}
 
       {toast && (
@@ -742,7 +884,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 12 — {new Date().toISOString().slice(0, 10)}
+              VERSION 13 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -752,13 +894,22 @@ function Onboarding({ onSelect }) {
             Carnet de bord
           </h2>
           <p className="text-slate-500 text-sm mb-4">Identifiez-vous pour commencer</p>
-          <div className="space-y-2 mb-4">
-            {MAINTENANCIERS.map((m) => (
-              <button key={m} onClick={() => onSelect(m)}
-                className="w-full text-left px-4 py-3 rounded-xl bg-slate-100 hover:bg-ls-orange-500 hover:text-white text-slate-800 font-medium transition-colors border border-slate-200 hover:border-ls-orange-600 flex items-center justify-between">
-                <span>{m}</span>
-                <ChevronRight className="w-4 h-4 opacity-50" />
-              </button>
+          <div className="space-y-5 mb-4">
+            {MAINTENANCIERS_GROUPES.map((groupe) => (
+              <div key={groupe.categorie}>
+                <h3 className="text-slate-400 text-xs font-black uppercase tracking-wider mb-2">
+                  {groupe.categorie}
+                </h3>
+                <div className="space-y-2">
+                  {groupe.membres.map((m) => (
+                    <button key={m} onClick={() => onSelect(m)}
+                      className="w-full text-left px-4 py-3 rounded-xl bg-slate-100 hover:bg-ls-orange-500 hover:text-white text-slate-800 font-medium transition-colors border border-slate-200 hover:border-ls-orange-600 flex items-center justify-between">
+                      <span>{m}</span>
+                      <ChevronRight className="w-4 h-4 opacity-50" />
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
           <div className="border-t border-slate-200 pt-4">
@@ -881,7 +1032,7 @@ function PinModal({ onSubmit, onCancel }) {
 // =====================================================================
 // HOME
 // =====================================================================
-function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthese }) {
+function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthese, onOpenOt }) {
   const openTasks = entries.filter(isOpen);
   const myOpenTasks = openTasks.filter((e) => e.maintenancier === me);
   const today = new Date().toISOString().slice(0, 10);
@@ -896,7 +1047,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 12 — {new Date().toISOString().slice(0, 10)}
+          VERSION 13 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -974,7 +1125,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
         </div>
         {entries.length === 0 ? <EmptyState /> : (
           <div className="space-y-2">
-            {entries.slice(0, 5).map((e) => <EntryCard key={e.id} entry={e} compact />)}
+            {entries.slice(0, 5).map((e) => <EntryCard key={e.id} entry={e} compact onOpenOt={onOpenOt} />)}
           </div>
         )}
       </section>
@@ -1238,7 +1389,7 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
 // =====================================================================
 // ENTRY CARD
 // =====================================================================
-function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin }) {
+function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt }) {
   const type = EVENT_TYPES.find((t) => t.id === entry.type) || EVENT_TYPES[0];
   const Icon = type.icon;
   const status = STATUSES.find((s) => s.id === entry.statut);
@@ -1281,6 +1432,49 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin }) {
               <div className="text-sm text-slate-700 mt-1">
                 <span className="font-medium">{entry.piece}</span>
                 {entry.quantite > 1 && <span className="text-slate-500"> × {entry.quantite}</span>}
+              </div>
+            )}
+            {(OUTFLOW_TYPES.includes(entry.type) || entry.type === "piece_recue") && (entry.provenance || entry.stock_site || entry.emplacement || entry.ancienne_piece) && (
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {entry.type === "piece_changee" && entry.provenance === "achat_direct" && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">Achetée directement</span>
+                )}
+                {entry.type !== "piece_recue" && entry.provenance !== "achat_direct" && entry.stock_site && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-ls-blue-50 text-ls-blue-700 flex items-center gap-1">
+                    <Warehouse className="w-3 h-3" /> Du stock : {entry.stock_site}{entry.emplacement ? ` · ${entry.emplacement}` : ""}
+                  </span>
+                )}
+                {entry.type === "piece_recue" && entry.emplacement && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 flex items-center gap-1">
+                    <Warehouse className="w-3 h-3" /> {entry.emplacement}
+                  </span>
+                )}
+                {entry.ancienne_piece && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                    Ancienne pièce : {entry.ancienne_piece === "rebut" ? "mise au rebut" : "conservée (réparable)"}
+                  </span>
+                )}
+              </div>
+            )}
+            {(entry.ot_numero || entry.km != null || entry.heures != null) && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {entry.ot_numero && (
+                  onOpenOt ? (
+                    <button onClick={() => onOpenOt(entry)}
+                      className="text-xs font-bold px-2 py-1 rounded-lg bg-ls-blue-700 text-white flex items-center gap-1 hover:bg-ls-blue-800">
+                      <ClipboardCheck className="w-3.5 h-3.5" />
+                      {OT_TYPES.includes(entry.type) ? `Ordre de travail ${entry.ot_numero}` : `Lié à ${entry.ot_numero}`}
+                    </button>
+                  ) : (
+                    <span className="text-xs font-bold px-2 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-700">{entry.ot_numero}</span>
+                  )
+                )}
+                {entry.km != null && (
+                  <span className="text-xs font-mono font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-700">{fmtNum(entry.km)} km</span>
+                )}
+                {entry.heures != null && (
+                  <span className="text-xs font-mono font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-700">{fmtNum(entry.heures)} h</span>
+                )}
               </div>
             )}
             {entry.description && (
@@ -1348,8 +1542,8 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin }) {
                 </button>
               )}
             </div>
-            {/* Badge validation pour les pièces changées */}
-            {entry.type === "piece_changee" && (
+            {/* Badge validation pour les sorties de pièces (pièce changée, rebut) */}
+            {OUTFLOW_TYPES.includes(entry.type) && (
               <div className="mt-2">
                 {entry.validation === "validee" ? (
                   <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold">
@@ -1410,7 +1604,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin }) {
 // =====================================================================
 // NEW ENTRY FORM
 // =====================================================================
-function NewEntry({ me, onSave, onCancel }) {
+function NewEntry({ me, entries, stock, onSave, onCancel }) {
   const [type, setType] = useState("");
   const [camion, setCamion] = useState("");
   const [site, setSite] = useState("");
@@ -1428,6 +1622,20 @@ function NewEntry({ me, onSave, onCancel }) {
   const [photoPreview, setPhotoPreview] = useState(null);
   const [saving, setSaving] = useState(false);
   const [checklist, setChecklist] = useState([]);
+  // Compteurs
+  const [heures, setHeures] = useState("");
+  // Ordre de travail
+  const [otNature, setOtNature] = useState("Correctif");
+  const [otPriorite, setOtPriorite] = useState("Normale");
+  const [intervenants, setIntervenants] = useState([me]);
+  const [depenses, setDepenses] = useState([]);
+  // Mouvements de stock
+  const [provenance, setProvenance] = useState("stock");
+  const [stockId, setStockId] = useState("");
+  const [ancienne, setAncienne] = useState("");
+  const [otLink, setOtLink] = useState("");
+  const [emplacement, setEmplacement] = useState("");
+  const [prixUnitaire, setPrixUnitaire] = useState("");
 
   const isDaily = type === "maintenance_journaliere";
   const isVidange = type === "vidange";
@@ -1447,25 +1655,53 @@ function NewEntry({ me, onSave, onCancel }) {
   useEffect(() => { setChecklist([]); }, [type]);
 
   useEffect(() => {
+    setOtNature(type === "vidange" ? "Préventif" : "Correctif");
+    setStockId("");
+  }, [type]);
+
+  useEffect(() => {
     if (type === "reparation") setStatut("en_cours");
     else if (type === "panne") setStatut("en_cours");
     else if (type === "piece_recue") setStatut("termine");
     else if (type === "piece_changee") setStatut("termine");
     else if (type === "achat") setStatut("termine");
+    else if (type === "rebut") setStatut("termine");
   }, [type]);
 
   const typeObj = EVENT_TYPES.find((t) => t.id === type);
+  const isRebut = type === "rebut";
+  const isRecue = type === "piece_recue";
+  const isOt = OT_TYPES.includes(type);
+  // Pièce choisie dans le stock (n'importe quel magasin) : pièce changée « du stock » ou rebut
+  const pickFromStock = isRebut || (type === "piece_changee" && provenance === "stock");
+  const stockItem = pickFromStock ? stock.find((s) => s.id === stockId) : null;
   const needsPiece = type && type !== "panne" && type !== "reparation";
-  const needsMontant = type === "achat";
+  const needsMontant = type === "achat" || (type === "piece_changee" && provenance === "achat_direct");
   const needsDuree = type === "reparation";
-  const finalPiece = piece === "Autre pièce" ? pieceCustom : piece;
+  const finalPiece = pickFromStock ? (stockItem?.part || "") : piece === "Autre pièce" ? pieceCustom : piece;
   const requiresClosure = typeObj?.requiresClosure;
+  const showCounters = COUNTER_TYPES.includes(type);
+  const lastKm = lastCounter(entries, camion, "km");
+  const lastHeures = lastCounter(entries, camion, "heures");
+  const stockDispo = Number(stockItem?.quantity) || 0;
+  const qteTooHigh = pickFromStock && stockItem && Number(quantite) > stockDispo;
+  const depensesValides = depenses.filter((d) => d.libelle.trim() && toNum(d.montant));
+  // OT récents du camion, pour rattacher une pièce changée à une intervention
+  const otChoices = useMemo(
+    () => entries
+      .filter((e) => e.ot_numero && OT_TYPES.includes(e.type) && (!camion || e.camion === camion))
+      .slice(0, 15),
+    [entries, camion]
+  );
   const canSubmit = type
     && (type === "panne" ? camion : true)
     && (needsPiece ? finalPiece : true)
     && (needsMontant ? montant : true)
+    && (pickFromStock ? stockItem && !qteTooHigh : true)
+    && (isRebut ? description.trim().length > 0 : true)
+    && (isRecue ? site : true)
     && (isDaily ? (description.trim().length > 0 && checklist.length > 0 && camion) : true)
-    && (isVidange ? (description.trim().length > 0 && checklist.length > 0 && camion && km) : true)
+    && (isVidange ? (description.trim().length > 0 && checklist.length > 0 && camion && (km || heures)) : true)
     && (isAttente ? (finalPiece && fournisseur.trim().length > 0 && datePrevue && camion) : true)
     && !saving;
 
@@ -1481,6 +1717,9 @@ function NewEntry({ me, onSave, onCancel }) {
   const handleSubmit = async () => {
     if (saving) return;
     setSaving(true);
+    const qte = needsPiece ? Number(quantite) || 1 : null;
+    const pu = isRecue ? toNum(prixUnitaire)
+      : pickFromStock ? (Number(stockItem?.prix_unitaire) || null) : null;
     const entry = {
       ts: new Date().toISOString(),
       type,
@@ -1489,20 +1728,44 @@ function NewEntry({ me, onSave, onCancel }) {
       site: site || null,
       description: description.trim() || null,
       piece: needsPiece ? finalPiece : null,
-      quantite: needsPiece ? Number(quantite) || 1 : null,
-      montant: needsMontant ? Number(String(montant).replace(/\D/g, "")) || null : null,
+      quantite: qte,
+      // Montant : saisi (achat), ou calculé quantité × prix unitaire (stock)
+      montant: needsMontant ? toNum(montant) : pu ? pu * qte : null,
       duree_min: needsDuree && duree ? Number(duree) : null,
       statut,
-      km: km ? Number(String(km).replace(/\D/g, "")) : null,
+      km: showCounters ? toNum(km) : null,
+      heures: showCounters ? toNum(heures) : null,
       closed_at: null,
       closed_by: null,
       resolution_note: null,
       duration_ms: null,
       checklist: hasChecklist ? checklist : null,
-      fournisseur: isAttente ? fournisseur.trim() : null,
+      fournisseur: isAttente || isRecue || needsMontant ? fournisseur.trim() || null : null,
       date_prevue: isAttente ? datePrevue : null,
+      // Ordre de travail (le numéro est attribué à l'enregistrement)
+      ot_numero: type === "piece_changee" ? otLink || null : undefined,
+      ot_nature: isOt ? otNature : undefined,
+      ot_priorite: isOt ? otPriorite : undefined,
+      ot_intervenants: isOt ? intervenants : undefined,
+      ot_depenses: isOt && depensesValides.length
+        ? depensesValides.map((d) => ({
+            libelle: d.libelle.trim(), categorie: d.categorie, montant: toNum(d.montant),
+            par: me, date: new Date().toISOString(),
+          }))
+        : undefined,
+      // Mouvement de stock
+      provenance: type === "piece_changee" ? provenance : undefined,
+      stockId: pickFromStock ? stockId : undefined,
+      stock_site: pickFromStock ? stockItem?.site : undefined,
+      emplacement: pickFromStock ? stockItem?.emplacement || null : isRecue ? emplacement.trim() || null : undefined,
+      prix_unitaire: pu || undefined,
+      ancienne_piece: type === "piece_changee" ? ancienne || null : undefined,
     };
-    await onSave(entry, photoFile);
+    try {
+      await onSave(entry, photoFile);
+    } catch {
+      setSaving(false);
+    }
   };
 
   return (
@@ -1546,7 +1809,7 @@ function NewEntry({ me, onSave, onCancel }) {
           {/* Camion */}
           <section>
             <SectionLabel>
-              2. Immatriculation {type === "achat" || type === "piece_recue" ? "(optionnel)" : ""}
+              2. Immatriculation {type === "achat" || type === "piece_recue" || type === "rebut" ? "(optionnel)" : ""}
             </SectionLabel>
             <div className="relative">
               <select value={camion} onChange={(e) => setCamion(e.target.value)}
@@ -1584,31 +1847,92 @@ function NewEntry({ me, onSave, onCancel }) {
 
           {/* Site */}
           <section>
-            <SectionLabel>3. Site</SectionLabel>
+            <SectionLabel>
+              {isRecue ? <>3. Magasin (site) qui reçoit la pièce <span className="text-red-600">*</span></> : "3. Site"}
+            </SectionLabel>
             <select value={site} onChange={(e) => setSite(e.target.value)}
-              className="w-full px-4 py-4 rounded-xl border-2 border-slate-200 bg-white font-medium">
+              className={`w-full px-4 py-4 rounded-xl border-2 bg-white font-medium ${
+                isRecue && !site ? "border-red-300" : "border-slate-200"
+              }`}>
               <option value="">— Sélectionner un site —</option>
               {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </section>
 
+          {/* Compteurs : kilométrage + heures moteur */}
+          {showCounters && (
+            <section>
+              <SectionLabel>
+                Compteurs {isVidange
+                  ? <span className="text-red-600">* (au moins un)</span>
+                  : <span className="text-slate-400 normal-case font-normal">(optionnel)</span>}
+              </SectionLabel>
+              <div className="grid grid-cols-2 gap-2">
+                <CounterInput value={km} onChange={setKm} unit="km" label="Kilométrage" last={lastKm}
+                  required={isVidange && !km && !heures} />
+                <CounterInput value={heures} onChange={setHeures} unit="h" label="Heures moteur" last={lastHeures}
+                  required={isVidange && !km && !heures} />
+              </div>
+            </section>
+          )}
+
+          {/* Provenance de la pièce changée */}
+          {type === "piece_changee" && (
+            <section>
+              <SectionLabel>4. D'où vient la pièce ?</SectionLabel>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { id: "stock", label: "Prise du stock", icon: Warehouse },
+                  { id: "achat_direct", label: "Achetée directement", icon: ShoppingCart },
+                ].map((p) => {
+                  const I = p.icon;
+                  return (
+                    <button key={p.id} type="button" onClick={() => setProvenance(p.id)}
+                      className={`py-3 rounded-xl font-bold border-2 flex items-center justify-center gap-2 text-sm ${
+                        provenance === p.id
+                          ? "bg-ls-blue-700 text-white border-ls-blue-700"
+                          : "bg-white text-slate-600 border-slate-200"
+                      }`}>
+                      <I className="w-4 h-4" /> {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Choix de l'article dans le stock (tous magasins) */}
+          {pickFromStock && (
+            <section>
+              <SectionLabel>
+                {isRebut ? "4." : "5."} Article du stock <span className="text-red-600">*</span>
+              </SectionLabel>
+              <StockPicker stock={stock} value={stockId} onChange={setStockId} preferSite={site} />
+            </section>
+          )}
+
           {/* Piece */}
           {needsPiece && (
             <section>
-              <SectionLabel>
-                {isAttente ? <>4. Pièce attendue <span className="text-red-600">*</span></> : "4. Pièce"}
-              </SectionLabel>
-              <select value={piece} onChange={(e) => setPiece(e.target.value)}
-                className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
-                  isAttente && !finalPiece ? "border-red-300" : "border-slate-200"
-                }`}>
-                <option value="">— Sélectionner une pièce —</option>
-                {COMMON_PARTS.map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
-              {piece === "Autre pièce" && (
-                <input type="text" value={pieceCustom} onChange={(e) => setPieceCustom(e.target.value)}
-                  placeholder="Préciser le nom de la pièce"
-                  className="w-full mt-2 px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+              {!pickFromStock && (
+                <>
+                  <SectionLabel>
+                    {isAttente ? <>4. Pièce attendue <span className="text-red-600">*</span></>
+                      : type === "piece_changee" ? "5. Pièce" : "4. Pièce"}
+                  </SectionLabel>
+                  <select value={piece} onChange={(e) => setPiece(e.target.value)}
+                    className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
+                      isAttente && !finalPiece ? "border-red-300" : "border-slate-200"
+                    }`}>
+                    <option value="">— Sélectionner une pièce —</option>
+                    {COMMON_PARTS.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                  {piece === "Autre pièce" && (
+                    <input type="text" value={pieceCustom} onChange={(e) => setPieceCustom(e.target.value)}
+                      placeholder="Préciser le nom de la pièce"
+                      className="w-full mt-2 px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                  )}
+                </>
               )}
               <div className="mt-2 flex items-center gap-2">
                 <label className="text-sm font-medium text-slate-700">Quantité :</label>
@@ -1619,6 +1943,111 @@ function NewEntry({ me, onSave, onCancel }) {
                   className="w-20 px-2 py-2 text-center rounded-lg border border-slate-200 font-bold text-lg" />
                 <button onClick={() => setQuantite(Number(quantite) + 1)}
                   className="w-10 h-10 rounded-lg bg-slate-200 font-bold text-xl">+</button>
+              </div>
+              {qteTooHigh && (
+                <div className="mt-1 text-xs text-red-600 font-medium px-1">
+                  Quantité supérieure au stock disponible ({stockDispo}).
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Entrée en stock : emplacement + prix */}
+          {isRecue && (
+            <section className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3 space-y-3">
+              <div className="text-xs font-bold uppercase text-emerald-800 tracking-wider">Entrée en stock</div>
+              <div>
+                <SectionLabel>Emplacement dans le magasin <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
+                <EmplacementInput value={emplacement} onChange={setEmplacement} stock={stock} site={site} />
+              </div>
+              <div>
+                <SectionLabel>Prix unitaire (FCFA) <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
+                <MoneyInput value={prixUnitaire} onChange={setPrixUnitaire} />
+                {toNum(prixUnitaire) && Number(quantite) > 0 && (
+                  <p className="text-xs text-emerald-800 mt-1 font-medium">
+                    Total : {fmtFCFA(toNum(prixUnitaire) * Number(quantite))}
+                  </p>
+                )}
+              </div>
+              <div>
+                <SectionLabel>Fournisseur <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
+                <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
+                  placeholder="Ex : SOCIDA, fournisseur Abidjan…"
+                  className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+              </div>
+            </section>
+          )}
+
+          {/* Pièce changée : devenir de l'ancienne pièce + rattachement à un OT */}
+          {type === "piece_changee" && (
+            <section className="space-y-3">
+              <div>
+                <SectionLabel>Ancienne pièce démontée <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
+                <div className="grid grid-cols-2 gap-2">
+                  {[["rebut", "Mise au rebut"], ["conservee", "Conservée (réparable)"]].map(([id, label]) => (
+                    <button key={id} type="button" onClick={() => setAncienne(ancienne === id ? "" : id)}
+                      className={`py-2.5 rounded-xl font-bold border-2 text-sm ${
+                        ancienne === id ? "bg-slate-700 text-white border-slate-700" : "bg-white text-slate-600 border-slate-200"
+                      }`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <SectionLabel>Ordre de travail <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
+                <select value={otLink} onChange={(e) => setOtLink(e.target.value)}
+                  className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
+                  <option value="">— Aucun —</option>
+                  {otChoices.map((e) => (
+                    <option key={e.id} value={e.ot_numero}>
+                      {e.ot_numero} · {EVENT_TYPES.find((t) => t.id === e.type)?.label} · {e.camion || "—"} · {fmtDateShort(e.ts)}
+                    </option>
+                  ))}
+                </select>
+                {camion && otChoices.length === 0 && (
+                  <p className="text-xs text-slate-500 mt-1 italic">Aucun ordre de travail pour ce camion.</p>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Ordre de travail : nature, priorité, intervenants, dépenses */}
+          {isOt && (
+            <section className="rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-bold uppercase text-ls-blue-800 tracking-wider flex items-center gap-1.5">
+                  <ClipboardCheck className="w-4 h-4" /> Ordre de travail
+                </div>
+                <span className="text-xs font-mono font-bold text-ls-blue-700 bg-white px-2 py-1 rounded-lg border border-ls-blue-200">
+                  N° {nextOtNumber(entries)}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <SectionLabel>Nature</SectionLabel>
+                  <select value={otNature} onChange={(e) => setOtNature(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
+                    {OT_NATURES.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <SectionLabel>Priorité</SectionLabel>
+                  <select value={otPriorite} onChange={(e) => setOtPriorite(e.target.value)}
+                    className={`w-full px-3 py-2.5 rounded-lg border-2 bg-white font-medium ${
+                      otPriorite === "Urgente" ? "border-red-400 text-red-700" : "border-slate-200"
+                    }`}>
+                    {OT_PRIORITES.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <SectionLabel>Intervenants</SectionLabel>
+                <IntervenantsPicker value={intervenants} onChange={setIntervenants} />
+              </div>
+              <div>
+                <SectionLabel>Dépenses liées <span className="text-slate-400 normal-case font-normal">(optionnel, ajout possible plus tard)</span></SectionLabel>
+                <DepensesEditor lines={depenses} onChange={setDepenses} />
               </div>
             </section>
           )}
@@ -1660,6 +2089,9 @@ function NewEntry({ me, onSave, onCancel }) {
                   className="w-full px-4 py-4 rounded-xl border-2 border-purple-300 bg-purple-50 text-2xl font-black text-purple-900 text-right" />
                 <span className="absolute right-4 bottom-2 text-purple-700 font-bold text-sm pointer-events-none">FCFA</span>
               </div>
+              <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
+                placeholder="Fournisseur (optionnel)"
+                className="w-full mt-2 px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
             </section>
           )}
 
@@ -1712,20 +2144,6 @@ function NewEntry({ me, onSave, onCancel }) {
                 className="hidden" onChange={handlePhoto} />
             </label>
           </section>
-
-          {(type === "panne" || type === "reparation") && (
-            <section>
-              <SectionLabel>Kilométrage (optionnel)</SectionLabel>
-              <div className="relative">
-                <input type="text" inputMode="numeric"
-                  value={km ? new Intl.NumberFormat("fr-FR").format(Number(String(km).replace(/\D/g, ""))) : ""}
-                  onChange={(e) => setKm(e.target.value.replace(/\D/g, ""))}
-                  placeholder="0"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white pr-12" />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-mono">km</span>
-              </div>
-            </section>
-          )}
 
           {hasChecklist && (
             <section>
@@ -1800,6 +2218,10 @@ function NewEntry({ me, onSave, onCancel }) {
                 ? <>Détail de ce que vous avez fait <span className="text-red-600">*</span></>
                 : isVidange
                 ? <>Détails (type d'huile, quantité, prochain entretien) <span className="text-red-600">*</span></>
+                : isRebut
+                ? <>Motif de la mise au rebut <span className="text-red-600">*</span></>
+                : isOt
+                ? "Travaux demandés / constat"
                 : "Description / Détails"}
             </SectionLabel>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)}
@@ -1809,11 +2231,12 @@ function NewEntry({ me, onSave, onCancel }) {
                 : isDaily ? "Ex : réservoir d'eau rempli, pression pneus AV 8 bars / AR 9 bars, anomalie : feu stop droit grillé à remplacer"
                 : isVidange ? "Ex : Total Rubia 15W40 — 25 L + filtre à huile + filtre gasoil ; prochaine vidange à 268 000 km"
                 : type === "attente_piece" ? "Pièces attendues + fournisseur + date prévue"
+                : isRebut ? "Ex : pneu éclaté, filtre périmé, pièce cassée au déchargement"
                 : "Notes complémentaires"
               }
               rows={hasChecklist ? 4 : 3}
               className={`w-full px-3 py-2 rounded-xl border-2 bg-white resize-none ${
-                hasChecklist && !description.trim() ? "border-red-300" : "border-slate-200"
+                (hasChecklist || isRebut) && !description.trim() ? "border-red-300" : "border-slate-200"
               }`} />
             {hasChecklist && !description.trim() && (
               <div className="mt-1 text-xs text-red-600 font-medium px-1">
@@ -1822,9 +2245,14 @@ function NewEntry({ me, onSave, onCancel }) {
                   : "Le détail de la vidange est obligatoire (type d'huile, quantité, prochain entretien)."}
               </div>
             )}
-            {isVidange && !km && (
+            {isVidange && !km && !heures && (
               <div className="mt-1 text-xs text-amber-700 font-medium px-1">
-                ⚠ Pensez à renseigner le <b>kilométrage actuel</b> du camion (étape suivante).
+                ⚠ Renseignez le <b>kilométrage</b> ou les <b>heures moteur</b> du camion (rubrique « Compteurs » plus haut).
+              </div>
+            )}
+            {isRebut && !description.trim() && (
+              <div className="mt-1 text-xs text-red-600 font-medium px-1">
+                Le motif de la mise au rebut est obligatoire.
               </div>
             )}
           </section>
@@ -1884,9 +2312,426 @@ function SectionLabel({ children }) {
 }
 
 // =====================================================================
+// CHAMPS RÉUTILISABLES (compteurs, montants, stock, OT)
+// =====================================================================
+
+/** Saisie d'un compteur (km ou heures) avec rappel du dernier relevé du camion */
+function CounterInput({ value, onChange, unit, label, last, required }) {
+  const n = toNum(value);
+  const lower = n != null && last && n < last.value;
+  return (
+    <div>
+      <div className="text-[11px] font-bold text-slate-500 mb-1 px-1">{label}</div>
+      <div className="relative">
+        <input type="text" inputMode="numeric"
+          value={n != null ? fmtNum(n) : ""}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
+          placeholder={last ? fmtNum(last.value) : "0"}
+          className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-bold text-slate-900 pr-10 ${
+            required ? "border-red-300" : lower ? "border-amber-400" : "border-slate-200"
+          }`} />
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-mono pointer-events-none">{unit}</span>
+      </div>
+      {last && (
+        <div className={`text-[11px] mt-1 px-1 ${lower ? "text-amber-700 font-bold" : "text-slate-500"}`}>
+          {lower ? "⚠ Inférieur au " : ""}dernier relevé : {fmtNum(last.value)} {unit} ({fmtDateShort(last.ts)})
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Saisie d'un montant en FCFA (chiffres uniquement, affiché avec séparateurs) */
+function MoneyInput({ value, onChange, placeholder = "0", className = "" }) {
+  const n = toNum(value);
+  return (
+    <div className={`relative ${className}`}>
+      <input type="text" inputMode="numeric"
+        value={n != null ? fmtNum(n) : ""}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
+        placeholder={placeholder}
+        className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-bold text-slate-900 text-right pr-16" />
+      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs font-bold pointer-events-none">FCFA</span>
+    </div>
+  );
+}
+
+/** Emplacement dans le magasin, avec suggestions des emplacements déjà utilisés */
+function EmplacementInput({ value, onChange, stock, site }) {
+  const suggestions = useMemo(() => {
+    const set = new Set();
+    stock.forEach((s) => { if (s.emplacement && (!site || s.site === site)) set.add(s.emplacement); });
+    return [...set].sort();
+  }, [stock, site]);
+  return (
+    <>
+      <input type="text" value={value} onChange={(e) => onChange(e.target.value)}
+        list="ls-emplacements"
+        placeholder="Ex : Magasin principal — Étagère B3"
+        className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+      <datalist id="ls-emplacements">
+        {suggestions.map((s) => <option key={s} value={s} />)}
+      </datalist>
+    </>
+  );
+}
+
+/** Choix d'un article dans le stock de n'importe quel magasin (le site de l'intervention en premier) */
+function StockPicker({ stock, value, onChange, preferSite }) {
+  const [search, setSearch] = useState("");
+  const items = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return stock
+      .filter((it) => it.destination !== "Camion" && (Number(it.quantity) || 0) > 0)
+      .filter((it) => !s || [it.part, it.site, it.emplacement, it.category, it.serial]
+        .filter(Boolean).join(" ").toLowerCase().includes(s))
+      .sort((a, b) =>
+        (b.site === preferSite) - (a.site === preferSite)
+        || String(a.part).localeCompare(String(b.part))
+        || String(a.site).localeCompare(String(b.site)));
+  }, [stock, search, preferSite]);
+  const selected = stock.find((it) => it.id === value);
+
+  if (selected) {
+    return (
+      <div className="rounded-xl border-2 border-ls-blue-500 bg-ls-blue-50 p-3 flex items-start gap-3">
+        <Package className="w-5 h-5 text-ls-blue-700 shrink-0 mt-0.5" />
+        <div className="flex-1 min-w-0">
+          <div className="font-bold text-slate-900">{selected.part}</div>
+          <div className="text-xs text-slate-600 mt-0.5">
+            <MapPin className="w-3 h-3 inline -mt-0.5" /> {selected.site}
+            {selected.emplacement ? ` · ${selected.emplacement}` : ""}
+          </div>
+          <div className="text-xs font-bold text-ls-blue-700 mt-0.5">
+            Disponible : {Number(selected.quantity) || 0}
+            {selected.prix_unitaire ? ` · ${fmtFCFA(selected.prix_unitaire)} / unité` : ""}
+          </div>
+        </div>
+        <button type="button" onClick={() => onChange("")}
+          className="text-xs font-bold text-ls-blue-700 underline shrink-0">Changer</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-xl border-2 border-red-300 bg-white overflow-hidden">
+      <div className="relative border-b border-slate-200">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder="Chercher une pièce dans tous les magasins…"
+          className="w-full pl-9 pr-3 py-3 bg-white" />
+      </div>
+      <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+        {items.length === 0 ? (
+          <div className="p-4 text-sm text-slate-500 text-center">
+            Aucune pièce disponible{search ? " pour cette recherche" : " en stock"}.
+          </div>
+        ) : items.map((it) => (
+          <button key={it.id} type="button" onClick={() => onChange(it.id)}
+            className="w-full text-left px-3 py-2.5 hover:bg-ls-blue-50 flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <div className="font-bold text-sm text-slate-900 truncate">{it.part}</div>
+              <div className="text-[11px] text-slate-500 truncate">
+                {it.site}{it.emplacement ? ` · ${it.emplacement}` : ""}
+                {it.site === preferSite ? " · (ce site)" : ""}
+              </div>
+            </div>
+            <span className="text-xs font-black px-2 py-1 rounded-lg bg-emerald-100 text-emerald-800 shrink-0">
+              {Number(it.quantity) || 0} dispo
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Sélection des intervenants d'un OT (puces cliquables, par groupe) */
+function IntervenantsPicker({ value, onChange }) {
+  const toggle = (m) => onChange(value.includes(m) ? value.filter((x) => x !== m) : [...value, m]);
+  return (
+    <details className="bg-white rounded-xl border-2 border-slate-200">
+      <summary className="px-3 py-2.5 cursor-pointer text-sm font-medium text-slate-700">
+        {value.length === 0 ? "Choisir les intervenants"
+          : value.map((m) => m.split(" (")[0]).join(", ")}
+      </summary>
+      <div className="px-3 pb-3 space-y-3">
+        {MAINTENANCIERS_GROUPES.map((g) => (
+          <div key={g.categorie}>
+            <div className="text-[11px] font-black uppercase text-slate-400 mb-1.5">{g.categorie}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {g.membres.map((m) => (
+                <button key={m} type="button" onClick={() => toggle(m)}
+                  className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border ${
+                    value.includes(m) ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white text-slate-600 border-slate-200"
+                  }`}>
+                  {m.split(" (")[0]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** Lignes de dépenses d'un OT : libellé, catégorie, montant */
+function DepensesEditor({ lines, onChange }) {
+  const update = (i, k, v) => onChange(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
+  const add = () => onChange([...lines, { libelle: "", categorie: DEPENSE_CATEGORIES[0], montant: "" }]);
+  const remove = (i) => onChange(lines.filter((_, j) => j !== i));
+  const total = lines.reduce((s, l) => s + (toNum(l.montant) || 0), 0);
+  return (
+    <div className="space-y-2">
+      {lines.map((l, i) => (
+        <div key={i} className="bg-white rounded-xl border-2 border-slate-200 p-2 space-y-2">
+          <div className="flex gap-2">
+            <input type="text" value={l.libelle} onChange={(e) => update(i, "libelle", e.target.value)}
+              placeholder="Libellé (ex : soudure châssis)"
+              className={`flex-1 min-w-0 px-3 py-2.5 rounded-lg border-2 bg-white font-medium ${
+                !l.libelle.trim() ? "border-red-200" : "border-slate-200"
+              }`} />
+            <button type="button" onClick={() => remove(i)}
+              className="w-10 shrink-0 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center">
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <select value={l.categorie} onChange={(e) => update(i, "categorie", e.target.value)}
+              className="w-full px-2 py-2.5 rounded-lg border-2 border-slate-200 bg-white text-sm font-medium">
+              {DEPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <MoneyInput value={l.montant} onChange={(v) => update(i, "montant", v)} />
+          </div>
+        </div>
+      ))}
+      <button type="button" onClick={add}
+        className="w-full py-2.5 rounded-xl border-2 border-dashed border-ls-blue-300 text-ls-blue-700 font-bold text-sm flex items-center justify-center gap-2 bg-white">
+        <Plus className="w-4 h-4" /> Ajouter une dépense
+      </button>
+      {total > 0 && (
+        <div className="text-right text-sm font-black text-ls-blue-800 px-1">Total dépenses : {fmtFCFA(total)}</div>
+      )}
+    </div>
+  );
+}
+
+// =====================================================================
+// ORDRE DE TRAVAIL — fiche consultable, complétable et imprimable
+// =====================================================================
+function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
+  const [newLines, setNewLines] = useState([]);
+  const [saving, setSaving] = useState(false);
+
+  // Impression : on masque l'application pour n'imprimer que l'OT
+  useEffect(() => {
+    document.body.classList.add("ot-printing");
+    return () => document.body.classList.remove("ot-printing");
+  }, []);
+
+  // Une pièce rattachée ouvre la fiche de son OT
+  const ot = OT_TYPES.includes(entry.type)
+    ? entry
+    : entries.find((e) => e.ot_numero === entry.ot_numero && OT_TYPES.includes(e.type)) || entry;
+  const type = EVENT_TYPES.find((t) => t.id === ot.type);
+  const truck = TRUCKS.find((t) => t.plate === ot.camion);
+  const depenses = Array.isArray(ot.ot_depenses) ? ot.ot_depenses : [];
+  const pieces = otPieces(entries, ot.ot_numero);
+  const totalDepenses = sumDepenses(ot);
+  const totalPieces = pieces.reduce((s, p) => s + (Number(p.montant) || 0), 0);
+  const valid = newLines.filter((d) => d.libelle.trim() && toNum(d.montant));
+  const canEdit = OT_TYPES.includes(ot.type);
+
+  const saveLines = async () => {
+    if (!valid.length || saving) return;
+    setSaving(true);
+    const added = valid.map((d) => ({
+      libelle: d.libelle.trim(), categorie: d.categorie, montant: toNum(d.montant),
+      par: me, date: new Date().toISOString(),
+    }));
+    const ok = await onUpdate({ ...ot, ot_depenses: [...depenses, ...added] });
+    setSaving(false);
+    if (ok) setNewLines([]);
+  };
+
+  const removeLine = async (i) => {
+    if (!confirm("Supprimer cette dépense ?")) return;
+    await onUpdate({ ...ot, ot_depenses: depenses.filter((_, j) => j !== i) });
+  };
+
+  const Field = ({ label, children }) => (
+    <div>
+      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
+      <div className="text-sm font-bold text-slate-900">{children || "—"}</div>
+    </div>
+  );
+
+  return createPortal(
+    <div className="ot-portal fixed inset-0 bg-slate-900/80 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="ot-sheet bg-white w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
+        {/* Barre d'actions (non imprimée) */}
+        <div className="no-print sticky top-0 z-10 bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-2 rounded-t-3xl">
+          <ClipboardCheck className="w-5 h-5 text-ls-blue-700" />
+          <span className="font-black text-ls-blue-700 flex-1">Ordre de travail</span>
+          <button onClick={() => window.print()}
+            className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center gap-1.5">
+            <Download className="w-4 h-4" /> Imprimer / PDF
+          </button>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-4 sm:p-6 space-y-5">
+          {/* En-tête */}
+          <div className="flex items-center gap-3 border-b-2 border-ls-blue-700 pb-3">
+            <Logo size={44} />
+            <div className="flex-1">
+              <div className="text-xs font-bold text-slate-500 uppercase">LS Logistic & Transport — Service maintenance</div>
+              <div className="font-black text-xl text-ls-blue-700 uppercase">Ordre de travail</div>
+            </div>
+            <div className="text-right">
+              <div className="font-mono font-black text-lg text-ls-orange-600">{ot.ot_numero}</div>
+              <div className="text-xs text-slate-500">{fmtDate(ot.ts)}</div>
+            </div>
+          </div>
+
+          {/* Identification */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <Field label="Véhicule">{ot.camion}{truck ? <span className="block text-xs font-medium text-slate-500">{truck.type}</span> : null}</Field>
+            <Field label="Site">{ot.site}</Field>
+            <Field label="Type">{type?.label}</Field>
+            <Field label="Kilométrage">{ot.km != null ? `${fmtNum(ot.km)} km` : null}</Field>
+            <Field label="Heures moteur">{ot.heures != null ? `${fmtNum(ot.heures)} h` : null}</Field>
+            <Field label="Nature / priorité">
+              {[ot.ot_nature, ot.ot_priorite].filter(Boolean).join(" · ")}
+            </Field>
+            <Field label="Demandé par">{ot.maintenancier?.split(" (")[0]}</Field>
+            <Field label="Intervenants">
+              {Array.isArray(ot.ot_intervenants) && ot.ot_intervenants.length
+                ? ot.ot_intervenants.map((m) => m.split(" (")[0]).join(", ") : null}
+            </Field>
+            <Field label="Statut">
+              {STATUSES.find((s) => s.id === ot.statut)?.label}
+              {ot.closed_at ? <span className="block text-xs font-medium text-slate-500">
+                Fermé le {fmtDate(ot.closed_at)}{ot.duration_ms ? ` · ${fmtDuration(ot.duration_ms)}` : ""}
+              </span> : null}
+            </Field>
+          </div>
+
+          {/* Travaux */}
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div className="rounded-xl border-2 border-slate-200 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Travaux demandés / constat</div>
+              <div className="text-sm text-slate-800 whitespace-pre-wrap">{ot.description || "—"}</div>
+            </div>
+            <div className="rounded-xl border-2 border-slate-200 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Travaux réalisés</div>
+              <div className="text-sm text-slate-800 whitespace-pre-wrap">
+                {ot.resolution_note || (ot.type === "vidange" && Array.isArray(ot.checklist)
+                  ? VIDANGE_CHECKLIST.flatMap((g) => g.items).filter((i) => ot.checklist.includes(i.id)).map((i) => i.label).join(", ")
+                  : "—")}
+              </div>
+            </div>
+          </div>
+
+          {/* Pièces */}
+          <div>
+            <div className="font-black text-sm text-ls-blue-700 uppercase mb-2">Pièces utilisées</div>
+            {pieces.length === 0 ? (
+              <p className="text-sm text-slate-500 italic">
+                Aucune pièce rattachée. Enregistrez une « Pièce changée » en choisissant cet ordre de travail.
+              </p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[11px] uppercase text-slate-400 border-b border-slate-200">
+                    <th className="py-1.5">Pièce</th><th>Qté</th><th>Provenance</th><th className="text-right">Montant</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pieces.map((p) => (
+                    <tr key={p.id} className="border-b border-slate-100">
+                      <td className="py-1.5 font-medium">{p.piece}{p.validation !== "validee" ? <span className="text-[10px] text-ls-orange-600 font-bold"> (à valider)</span> : null}</td>
+                      <td>{p.quantite}</td>
+                      <td className="text-xs">{p.provenance === "achat_direct" ? "Achat direct" : `Stock ${p.stock_site || p.site || ""}`}</td>
+                      <td className="text-right font-bold">{p.montant ? fmtFCFA(p.montant) : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {/* Dépenses */}
+          <div>
+            <div className="font-black text-sm text-ls-blue-700 uppercase mb-2">Dépenses</div>
+            {depenses.length === 0 ? (
+              <p className="text-sm text-slate-500 italic">Aucune dépense enregistrée.</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[11px] uppercase text-slate-400 border-b border-slate-200">
+                    <th className="py-1.5">Libellé</th><th>Catégorie</th><th className="text-right">Montant</th><th className="no-print w-8"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {depenses.map((d, i) => (
+                    <tr key={i} className="border-b border-slate-100">
+                      <td className="py-1.5 font-medium">{d.libelle}</td>
+                      <td className="text-xs">{d.categorie}</td>
+                      <td className="text-right font-bold">{fmtFCFA(d.montant)}</td>
+                      <td className="no-print text-right">
+                        {isAdmin && (
+                          <button onClick={() => removeLine(i)} className="p-1 text-slate-400 hover:text-red-600">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {canEdit && (
+              <div className="no-print mt-3 space-y-2">
+                <DepensesEditor lines={newLines} onChange={setNewLines} />
+                {valid.length > 0 && (
+                  <button onClick={saveLines} disabled={saving}
+                    className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
+                    {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+                    Enregistrer {valid.length > 1 ? `les ${valid.length} dépenses` : "la dépense"}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Totaux */}
+          <div className="rounded-xl bg-ls-blue-700 text-white p-3 grid grid-cols-3 gap-2 text-center">
+            <div><div className="text-[11px] opacity-80">Pièces</div><div className="font-black">{fmtFCFA(totalPieces)}</div></div>
+            <div><div className="text-[11px] opacity-80">Dépenses</div><div className="font-black">{fmtFCFA(totalDepenses)}</div></div>
+            <div><div className="text-[11px] opacity-80">Coût total</div><div className="font-black text-ls-orange-300">{fmtFCFA(totalPieces + totalDepenses)}</div></div>
+          </div>
+
+          {/* Signatures (utile à l'impression) */}
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            {["Signature intervenant", "Visa responsable maintenance"].map((s) => (
+              <div key={s} className="rounded-xl border-2 border-dashed border-slate-300 h-20 p-2 text-[11px] font-bold uppercase text-slate-400">{s}</div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+// =====================================================================
 // HISTORY VIEW
 // =====================================================================
-function HistoryView({ entries, onDelete, onCloseTask, isAdmin }) {
+function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt }) {
   const [filterType, setFilterType] = useState("all");
   const [filterCamion, setFilterCamion] = useState("");
   const [filterMaint, setFilterMaint] = useState("");
@@ -1901,7 +2746,8 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin }) {
       if (filterStatut !== "all" && e.statut !== filterStatut) return false;
       if (search) {
         const s = search.toLowerCase();
-        const hay = [e.description, e.piece, e.camion, e.site, e.maintenancier, e.resolution_note]
+        const hay = [e.description, e.piece, e.camion, e.site, e.maintenancier, e.resolution_note,
+          e.ot_numero, e.stock_site, e.emplacement]
           .filter(Boolean).join(" ").toLowerCase();
         if (!hay.includes(s)) return false;
       }
@@ -1910,17 +2756,24 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin }) {
   }, [entries, filterType, filterCamion, filterMaint, filterStatut, search]);
 
   const exportCSV = () => {
-    const headers = ["Date ouverture", "Date fermeture", "Durée totale", "Type", "Maintenancier",
+    const headers = ["Date ouverture", "Date fermeture", "Durée totale", "Type", "N° OT", "Maintenancier",
       "Fermée par", "Camion", "Site", "Pièce", "Quantité", "Montant FCFA",
-      "Durée estimée min", "Kilométrage", "Statut", "Description", "Résolution", "URL Photo"];
+      "Provenance pièce", "Magasin pièce", "Emplacement", "Ancienne pièce",
+      "Durée estimée min", "Kilométrage", "Heures moteur", "Dépenses OT FCFA",
+      "Statut", "Description", "Résolution", "URL Photo"];
     const rows = filtered.map((e) => [
       fmtDate(e.ts), fmtDate(e.closed_at),
       e.duration_ms ? fmtDuration(e.duration_ms) : "",
       EVENT_TYPES.find((t) => t.id === e.type)?.label || e.type,
+      e.ot_numero || "",
       e.maintenancier || "", e.closed_by || "",
       e.camion || "", e.site || "",
       e.piece || "", e.quantite ?? "", e.montant ?? "",
-      e.duree_min ?? "", e.km ?? "",
+      e.type === "piece_changee" ? (e.provenance === "achat_direct" ? "Achat direct" : "Stock") : "",
+      e.stock_site || "", e.emplacement || "",
+      e.ancienne_piece === "rebut" ? "Mise au rebut" : e.ancienne_piece === "conservee" ? "Conservée" : "",
+      e.duree_min ?? "", e.km ?? "", e.heures ?? "",
+      sumDepenses(e) || "",
       STATUSES.find((s) => s.id === e.statut)?.label || e.statut,
       (e.description || "").replace(/[\r\n]+/g, " | "),
       (e.resolution_note || "").replace(/[\r\n]+/g, " | "),
@@ -1990,7 +2843,7 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin }) {
       {filtered.length === 0 ? <EmptyState /> : (
         <div className="space-y-2">
           {filtered.map((e) => (
-            <EntryCard key={e.id} entry={e} onDelete={onDelete} onCloseTask={onCloseTask} isAdmin={isAdmin} />
+            <EntryCard key={e.id} entry={e} onDelete={onDelete} onCloseTask={onCloseTask} isAdmin={isAdmin} onOpenOt={onOpenOt} />
           ))}
         </div>
       )}
@@ -2008,8 +2861,8 @@ function Stats({ entries }) {
     return m;
   }, [entries]);
 
-  const totalMontant = entries.filter((e) => e.type === "achat" && e.montant)
-    .reduce((s, e) => s + Number(e.montant), 0);
+  const totalMontant = entries.reduce((s, e) => s + achatMontant(e), 0);
+  const totalDepenses = entries.reduce((s, e) => s + sumDepenses(e), 0);
 
   // Average closure time for pannes & reparations
   const closedTasks = entries.filter((e) =>
@@ -2074,6 +2927,8 @@ function Stats({ entries }) {
       <div className="grid grid-cols-2 gap-2">
         <BigStat label="Total entrées" value={entries.length} color="bg-ls-blue-700" />
         <BigStat label="Total achats" value={fmtFCFA(totalMontant)} color="bg-purple-700" small />
+        <BigStat label="Dépenses OT" value={fmtFCFA(totalDepenses)} color="bg-ls-orange-500" small />
+        <BigStat label="Ordres de travail" value={entries.filter((e) => e.ot_numero && OT_TYPES.includes(e.type)).length} color="bg-ls-blue-600" />
         <BigStat label="Tâches fermées" value={closedTasks.length} color="bg-emerald-600" />
         <BigStat label="En cours" value={openTasksCount} color="bg-red-600" />
       </div>
@@ -2151,8 +3006,11 @@ function BigStat({ label, value, color, small }) {
 // =====================================================================
 // STOCK VIEW — inventaire des pièces / matériels par site
 // =====================================================================
-function StockView({ stock, onAdd, onAdjust, onDelete }) {
-  const [site, setSite] = useState(SITES[0]);
+function StockView({ stock, entries, onAdd, onAdjust, onDelete }) {
+  const [site, setSite] = useState("__all__");
+  const allSites = site === "__all__";
+  const [tab, setTab] = useState("articles");
+  const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
 
   // Champs du formulaire de réception
@@ -2167,25 +3025,67 @@ function StockView({ stock, onAdd, onAdjust, onDelete }) {
     receivedAt: today,
     destination: "Stock",
     camion: "",
+    magasin: allSites ? "" : site,
+    emplacement: "",
+    prixUnitaire: "",
   };
   const [form, setForm] = useState(blank);
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
-  const siteStock = useMemo(
-    () => stock
-      .filter((s) => s.site === site)
-      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))),
-    [stock, site]
-  );
+  const siteStock = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return stock
+      .filter((it) => allSites || it.site === site)
+      .filter((it) => !s || [it.part, it.site, it.emplacement, it.category, it.serial]
+        .filter(Boolean).join(" ").toLowerCase().includes(s))
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  }, [stock, site, allSites, search]);
+
+  // Journal des mouvements : entrées (+) et sorties (−) issues des enregistrements
+  const mouvements = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return entries
+      .filter((e) => e.type === "piece_recue" || e.type === "rebut"
+        || (e.type === "piece_changee" && e.provenance !== "achat_direct"))
+      .map((e) => ({ ...e, magasin: e.type === "piece_recue" ? e.site : e.stock_site || e.site }))
+      .filter((e) => allSites || e.magasin === site)
+      .filter((e) => !s || [e.piece, e.magasin, e.emplacement, e.camion, e.ot_numero]
+        .filter(Boolean).join(" ").toLowerCase().includes(s));
+  }, [entries, site, allSites, search]);
+
+  const exportMouvements = () => {
+    const headers = ["Date", "Sens", "Type", "Pièce", "Quantité", "Magasin", "Emplacement",
+      "Camion", "OT", "Montant FCFA", "Statut", "Par", "Motif / description"];
+    const rows = mouvements.map((e) => [
+      fmtDate(e.ts), e.type === "piece_recue" ? "Entrée" : "Sortie",
+      EVENT_TYPES.find((t) => t.id === e.type)?.label || e.type,
+      e.piece || "", e.quantite ?? "", e.magasin || "", e.emplacement || "",
+      e.camion || "", e.ot_numero || "", e.montant ?? "",
+      e.type === "piece_recue" ? "Entré en stock"
+        : e.validation === "validee" ? "Validée" : e.validation === "rejetee" ? "Refusée" : "À valider",
+      (e.maintenancier || "").split(" (")[0],
+      (e.description || "").replace(/[\r\n]+/g, " | "),
+    ]);
+    const csv = [headers, ...rows]
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `LS_Mouvements_stock_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const totalArticles = siteStock.length;
   const totalUnites = siteStock.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
   const ruptures = siteStock.filter((it) => (Number(it.quantity) || 0) === 0).length;
 
   const finalPart = form.part === "Autre pièce" ? form.partCustom.trim() : form.part;
-  const canSave = finalPart && (form.destination !== "Camion" || form.camion);
+  const canSave = finalPart && form.magasin && (form.destination !== "Camion" || form.camion);
 
   const onPhoto = (e) => {
     const f = e.target.files?.[0];
@@ -2195,7 +3095,7 @@ function StockView({ stock, onAdd, onAdjust, onDelete }) {
   };
 
   const resetForm = () => {
-    setForm({ ...blank, receivedAt: new Date().toISOString().slice(0, 10) });
+    setForm({ ...blank, magasin: allSites ? "" : site, receivedAt: new Date().toISOString().slice(0, 10) });
     setPhotoFile(null);
     setPhotoPreview(null);
   };
@@ -2204,7 +3104,9 @@ function StockView({ stock, onAdd, onAdjust, onDelete }) {
     if (!canSave) return;
     onAdd(
       {
-        site,
+        site: form.magasin,
+        emplacement: form.emplacement.trim() || null,
+        prix_unitaire: toNum(form.prixUnitaire),
         kind: form.kind,
         category: form.category || null,
         part: finalPart,
@@ -2221,13 +3123,14 @@ function StockView({ stock, onAdd, onAdjust, onDelete }) {
   };
 
   const exportCSV = () => {
-    const headers = ["Site", "Type", "Catégorie", "Désignation", "N° série",
-      "Quantité", "Date réception", "Destination", "Camion", "Par"];
-    const rows = stock
+    const headers = ["Magasin (site)", "Emplacement", "Type", "Catégorie", "Désignation", "N° série",
+      "Quantité", "Prix unitaire FCFA", "Valeur FCFA", "Date réception", "Destination", "Camion", "Par"];
+    const rows = [...stock]
       .sort((a, b) => (a.site || "").localeCompare(b.site || ""))
       .map((it) => [
-        it.site || "", it.kind || "", it.category || "", it.part || "",
-        it.serial || "", it.quantity ?? 0,
+        it.site || "", it.emplacement || "", it.kind || "", it.category || "", it.part || "",
+        it.serial || "", it.quantity ?? 0, it.prix_unitaire ?? "",
+        it.prix_unitaire ? it.prix_unitaire * (Number(it.quantity) || 0) : "",
         it.receivedAt ? fmtDate(it.receivedAt).split(" ")[0] : "",
         it.destination || "", it.camion || "",
         (it.updatedBy || "").split(" (")[0],
@@ -2262,16 +3165,89 @@ function StockView({ stock, onAdd, onAdjust, onDelete }) {
       {/* Sélecteur de site */}
       <div>
         <label className="block text-xs font-bold uppercase tracking-wider text-ls-blue-700 mb-2">
-          Site
+          Magasin (site)
         </label>
         <div className="relative">
           <select value={site} onChange={(e) => setSite(e.target.value)}
             className="w-full px-4 py-3 pl-11 rounded-xl border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none cursor-pointer">
+            <option value="__all__">Tous les magasins</option>
             {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           <MapPin className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
         </div>
       </div>
+
+      {/* Recherche (pièce, emplacement, magasin…) */}
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder="Où se trouve une pièce ? Rechercher…"
+          className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-white" />
+      </div>
+
+      {/* Onglets : articles / mouvements */}
+      <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+        {[["articles", "Articles en stock"], ["mouvements", "Entrées / sorties"]].map(([id, label]) => (
+          <button key={id} onClick={() => setTab(id)}
+            className={`py-2.5 rounded-lg font-bold text-sm transition-colors ${
+              tab === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"
+            }`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "mouvements" && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-slate-500 font-mono uppercase tracking-wider">
+              {mouvements.length} mouvement{mouvements.length > 1 ? "s" : ""}
+            </span>
+            <button onClick={exportMouvements} disabled={mouvements.length === 0}
+              className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-ls-orange-400 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50">
+              <Download className="w-3.5 h-3.5" /> Export
+            </button>
+          </div>
+          {mouvements.length === 0 ? (
+            <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200 text-slate-500">
+              Aucun mouvement enregistré.
+            </div>
+          ) : mouvements.map((e) => {
+            const entree = e.type === "piece_recue";
+            const statut = entree ? null
+              : e.validation === "validee" ? { t: "Validée", c: "bg-emerald-100 text-emerald-700" }
+              : e.validation === "rejetee" ? { t: "Refusée", c: "bg-red-100 text-red-700" }
+              : { t: "À valider", c: "bg-ls-orange-100 text-ls-orange-700" };
+            return (
+              <div key={e.id} className={`bg-white rounded-xl p-3 border-2 flex items-start gap-3 ${
+                e.validation === "rejetee" ? "border-slate-200 opacity-60" : "border-slate-200"
+              }`}>
+                <div className={`shrink-0 w-12 h-12 rounded-lg flex flex-col items-center justify-center font-black ${
+                  entree ? "bg-emerald-100 text-emerald-700" : e.type === "rebut" ? "bg-slate-200 text-slate-700" : "bg-ls-orange-100 text-ls-orange-700"
+                }`}>
+                  <span className="text-lg leading-none">{entree ? "+" : "−"}{e.quantite ?? ""}</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-bold text-slate-900">{e.piece || "Pièce"}</div>
+                  <div className="text-xs text-slate-600">
+                    {entree ? "Entrée" : e.type === "rebut" ? "Mise au rebut" : "Sortie pour camion"}
+                    {e.camion ? ` · ${e.camion}` : ""}{e.ot_numero ? ` · ${e.ot_numero}` : ""}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {e.magasin || "—"}{e.emplacement ? ` · ${e.emplacement}` : ""} · {fmtDateShort(e.ts)} · {(e.maintenancier || "").split(" (")[0]}
+                  </div>
+                </div>
+                <div className="text-right shrink-0 space-y-1">
+                  {statut && <span className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-full ${statut.c}`}>{statut.t}</span>}
+                  {e.montant ? <div className="text-xs font-bold text-slate-700">{fmtFCFA(e.montant)}</div> : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {tab === "articles" && (<>
 
       {/* Résumé du site */}
       <div className="grid grid-cols-3 gap-2">
@@ -2377,6 +3353,33 @@ function StockView({ stock, onAdd, onAdjust, onDelete }) {
                 <Plus className="w-5 h-5" />
               </button>
             </div>
+          </div>
+
+          {/* Magasin + emplacement */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Magasin (site) <span className="text-red-600">*</span>
+            </label>
+            <select value={form.magasin} onChange={(e) => set("magasin", e.target.value)}
+              className={`${fieldCls} ${!form.magasin ? "!border-red-300" : ""}`}>
+              <option value="">— Choisir le magasin —</option>
+              {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Emplacement <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
+            </label>
+            <EmplacementInput value={form.emplacement} onChange={(v) => set("emplacement", v)}
+              stock={stock} site={form.magasin} />
+          </div>
+
+          {/* Prix unitaire */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Prix unitaire <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
+            </label>
+            <MoneyInput value={form.prixUnitaire} onChange={(v) => set("prixUnitaire", v)} />
           </div>
 
           {/* Date de réception */}
@@ -2493,6 +3496,11 @@ function StockView({ stock, onAdd, onAdjust, onDelete }) {
                       )}
                     </div>
                     <div className="text-xs text-slate-500 mt-1 space-y-0.5">
+                      <div className="flex items-center gap-1 font-medium text-ls-blue-700">
+                        <Warehouse className="w-3 h-3 shrink-0" />
+                        {allSites ? it.site : ""}{allSites && it.emplacement ? " · " : ""}{it.emplacement || (allSites ? "" : "Emplacement non précisé")}
+                      </div>
+                      {it.prix_unitaire ? <div>Prix unitaire : <span className="font-medium text-slate-700">{fmtFCFA(it.prix_unitaire)}</span></div> : null}
                       {it.serial && <div>N° série : <span className="font-medium text-slate-700">{it.serial}</span></div>}
                       {it.receivedAt && <div>Reçu le {fmtDate(it.receivedAt).split(" ")[0]}</div>}
                     </div>
@@ -2524,8 +3532,10 @@ function StockView({ stock, onAdd, onAdjust, onDelete }) {
         </div>
       )}
 
+      </>)}
+
       <p className="text-xs text-slate-500 italic text-center pt-2">
-        💡 Le stock se met à jour aussi automatiquement : une « Pièce reçue » l'augmente, une « Pièce changée » le diminue.
+        💡 Le stock se met à jour automatiquement : une « Pièce reçue » l'augmente ; une « Pièce changée » prise du stock ou une « Mise au rebut » le diminue après validation.
       </p>
     </div>
   );
@@ -2587,10 +3597,11 @@ function SyntheseView({ entries, stock, isAdmin, onUnlock, onBack }) {
   const metrics = (list) => {
     const m = { total: list.length, panne: 0, reparation: 0, piece_changee: 0,
       piece_recue: 0, achat: 0, maintenance_journaliere: 0, vidange: 0,
-      attente_piece: 0, achatsFCFA: 0 };
+      attente_piece: 0, rebut: 0, achatsFCFA: 0, depensesFCFA: 0 };
     list.forEach((e) => {
       if (m[e.type] !== undefined) m[e.type] += 1;
-      if (e.type === "achat" && e.montant) m.achatsFCFA += Number(e.montant) || 0;
+      m.achatsFCFA += achatMontant(e);
+      m.depensesFCFA += sumDepenses(e);
     });
     const durList = list.filter((e) => (e.type === "panne" || e.type === "reparation" || e.type === "attente_piece") && e.duration_ms);
     m.avgDur = durList.length ? durList.reduce((s, e) => s + e.duration_ms, 0) / durList.length : 0;
@@ -2741,6 +3752,7 @@ function SyntheseView({ entries, stock, isAdmin, onUnlock, onBack }) {
         <div className="grid grid-cols-2 gap-2">
           <CompCard label="Total entrées" value={cur.total} prevValue={prev.total} />
           <CompCard label="Achats (FCFA)" value={cur.achatsFCFA} prevValue={prev.achatsFCFA} fcfa />
+          <CompCard label="Dépenses OT (FCFA)" value={cur.depensesFCFA} prevValue={prev.depensesFCFA} fcfa />
           <CompCard label="Pannes" value={cur.panne} prevValue={prev.panne} />
           <CompCard label="Réparations" value={cur.reparation} prevValue={prev.reparation} />
           <CompCard label="Maintenance journ." value={cur.maintenance_journaliere} prevValue={prev.maintenance_journaliere} />
@@ -2748,6 +3760,7 @@ function SyntheseView({ entries, stock, isAdmin, onUnlock, onBack }) {
           <CompCard label="En attente pièces" value={cur.attente_piece} prevValue={prev.attente_piece} />
           <CompCard label="Pièces changées" value={cur.piece_changee} prevValue={prev.piece_changee} />
           <CompCard label="Pièces reçues" value={cur.piece_recue} prevValue={prev.piece_recue} />
+          <CompCard label="Mises au rebut" value={cur.rebut} prevValue={prev.rebut} />
         </div>
       </div>
 
@@ -2844,7 +3857,7 @@ function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggl
 
   const changedPieces = useMemo(
     () => entries
-      .filter((e) => e.type === "piece_changee")
+      .filter((e) => OUTFLOW_TYPES.includes(e.type))
       .sort((a, b) => (b.ts || "").localeCompare(a.ts || "")),
     [entries]
   );
@@ -2916,7 +3929,7 @@ function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggl
         ) : (
           <div className="space-y-2">
             <p className="text-sm text-slate-500">
-              Validez chaque sortie de pièce. La validation décrémente le stock du site.
+              Validez chaque sortie de pièce. La validation décrémente le stock du magasin d'origine (sauf pièce achetée directement).
             </p>
             {pending.map((e) => (
               <div key={e.id} className="bg-white rounded-xl p-4 border-2 border-ls-orange-200">
@@ -2925,11 +3938,24 @@ function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggl
                     <img src={e.photoURL} alt="" className="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0" />
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="font-bold text-slate-900">{e.piece || "Pièce"}</div>
+                    <div className="font-bold text-slate-900 flex items-center gap-2 flex-wrap">
+                      {e.piece || "Pièce"}
+                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                        e.type === "rebut" ? "bg-slate-200 text-slate-700" : "bg-ls-orange-100 text-ls-orange-700"
+                      }`}>
+                        {e.type === "rebut" ? "Mise au rebut" : e.provenance === "achat_direct" ? "Achat direct" : "Sortie du stock"}
+                      </span>
+                    </div>
                     <div className="text-sm text-slate-600">
                       {e.quantite ? `Quantité : ${e.quantite}` : ""}
-                      {e.immatriculation ? ` · ${e.immatriculation}` : ""}
+                      {(e.camion || e.immatriculation) ? ` · ${e.camion || e.immatriculation}` : ""}
+                      {e.ot_numero ? ` · ${e.ot_numero}` : ""}
                     </div>
+                    {isStockOutflow(e) && e.stock_site && (
+                      <div className="text-xs text-ls-blue-700 font-medium mt-0.5">
+                        Magasin : {e.stock_site}{e.emplacement ? ` · ${e.emplacement}` : ""}
+                      </div>
+                    )}
                     <div className="text-xs text-slate-500 mt-1">
                       {e.site || "—"} · {e.maintenancier?.split(" (")[0] || "—"} · {fmtDate(e.ts).split(" ")[0]}
                     </div>
@@ -2987,7 +4013,7 @@ function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggl
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-slate-900">{e.piece || "Pièce"}</div>
                     <div className="text-xs text-slate-500">
-                      {e.immatriculation ? `${e.immatriculation} · ` : ""}{e.site || "—"} · {fmtDate(e.ts).split(" ")[0]}
+                      {e.type === "rebut" ? "Rebut · " : ""}{(e.camion || e.immatriculation) ? `${e.camion || e.immatriculation} · ` : ""}{e.site || e.stock_site || "—"} · {fmtDate(e.ts).split(" ")[0]}
                     </div>
                     {e.controlled && e.controlledBy && (
                       <div className="text-[11px] text-emerald-700 font-medium mt-0.5">

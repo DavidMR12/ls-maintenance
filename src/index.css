@@ -21,3 +21,22 @@ input, select, textarea {
     font-size: 14px !important;
   }
 }
+
+/* Impression d'un ordre de travail : seule la fiche OT est imprimée */
+@media print {
+  body.ot-printing #root { display: none !important; }
+  .ot-portal {
+    position: static !important;
+    background: white !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  .ot-sheet {
+    max-height: none !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    max-width: none !important;
+  }
+  .no-print { display: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

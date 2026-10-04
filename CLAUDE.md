@@ -1,0 +1,99 @@
+# CLAUDE.md — LS Maintenance (carnet de bord flotte)
+
+Application PWA de suivi de la maintenance de la flotte de **LS Logistique & Transport** (camions, sites miniers/industriels en Côte d'Ivoire). Utilisée sur téléphone par les maintenanciers. **Tout est en français, devise FCFA.**
+
+## Contexte projet
+
+- Propriétaire et développeuse de l'app : Léonie Soulama. David apporte le support technique. Garder les explications simples et concrètes.
+- URL de production : https://ls-maintenance-firebase.vercel.app
+- Dépôt GitHub : DavidMR12/ls-maintenance (privé)
+- Projet Firebase : `lst-maintenance` — Firestore `(default)`, région eur3, édition **Standard**
+
+## Stack
+
+React 18 + Vite 5, Tailwind CSS 3, `lucide-react` (icônes), Firebase v10 (Firestore, Storage, Auth importé), `vite-plugin-pwa` (Workbox), Cloud Functions (dossier `functions/`), hébergement Vercel.
+
+## Commandes
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # build de production dans dist/
+npm run preview
+```
+
+Il n'y a ni tests ni linter : valider en lançant `npm run build` puis en testant à la main dans le navigateur.
+
+**Déploiement** : `vercel --prod` depuis la **racine du projet** (jamais depuis `src/`). Pas d'intégration Git avec Vercel, donc aucun déploiement automatique au push. Cloud Functions : `firebase deploy --only functions`.
+
+## Structure
+
+```
+src/App.jsx              Toute l'UI et la logique métier (~3000 lignes, composants dans un seul fichier)
+src/firebase.js          Init Firebase (config, Firestore en long-polling forcé)
+src/firestore-service.js Tout l'accès aux données (entries, stock, photos)
+src/main.jsx, index.css  Point d'entrée, styles Tailwind
+functions/index.js       Cloud Function onPanneCreated (alerte panne)
+firestore.rules          Règles Firestore (à publier aussi dans la console)
+storage.rules            Règles Storage
+vite.config.js           Vite + PWA/Workbox
+vercel.json              Build + headers anti-cache
+```
+
+### Constantes de configuration en haut de `src/App.jsx`
+
+`TRUCKS`, `SITES`, `MAINTENANCIERS_GROUPES`, `EVENT_TYPES`, `STATUSES`, `COMMON_PARTS`, `PART_CATEGORIES`, `DAILY_CHECKLIST`, `VIDANGE_CHECKLIST`.
+
+- Le personnel est dans `MAINTENANCIERS_GROUPES` (3 catégories : Superviseurs, Assistants superviseur, Service maintenance). `MAINTENANCIERS` est une **liste plate dérivée** via `flatMap`, utilisée par les filtres. Ne pas la redéfinir à la main.
+- Le nom choisi à la connexion est stocké tel quel (chaîne complète, rôle entre parenthèses inclus) dans `localStorage["ls-me"]` et dans le champ `maintenancier` des entrées. **Renommer une personne casse la correspondance avec les anciennes entrées** dans les filtres et statistiques.
+
+## Modèle de données (Firestore)
+
+Collections : `entries` (enregistrements de maintenance) et `stock`. Les IDs viennent de `newId()`.
+
+Champs principaux d'une entrée : `ts` (ouverture), `type`, `maintenancier`, `camion`, `site`, `piece`, `quantite`, `montant`, `duree_min`, `km`, `statut` (`en_cours` / `en_attente` / `termine`), `description`, `photoURL`, `closed_at`, `closed_by`, `resolution_note`, `duration_ms`, `validation`.
+
+Champs ajoutés en v13 : `heures` (compteur horaire), `ot_numero`, `ot_nature`, `ot_priorite`, `ot_intervenants`, `ot_depenses` (`[{libelle, categorie, montant, par, date}]`), `provenance` (`stock` / `achat_direct`), `stockId`, `stock_site`, `emplacement`, `prix_unitaire`, `ancienne_piece` (`rebut` / `conservee`), `fournisseur`. Articles de `stock` : `emplacement`, `prix_unitaire`.
+
+Types (`EVENT_TYPES`) : `panne`, `reparation`, `maintenance_journaliere`, `vidange`, `attente_piece`, `piece_changee`, `rebut`, `piece_recue`, `achat`.
+
+- Les types avec `requiresClosure: true` (panne, réparation, attente de pièces) créent une **tâche ouverte** qu'il faut fermer avec une date. Durée = `closed_at − ts`.
+- **Ordres de travail** : `OT_TYPES` (panne, réparation, vidange) reçoivent un `ot_numero` `OT-AAAA-NNNN` calculé dans `handleSave` (max de l'année + 1, côté client). Une `piece_changee` peut être rattachée à un OT via le même `ot_numero`. Fiche OT imprimable : composant `OtModal` (portail + styles `@media print` dans `index.css`).
+- **Mouvements de stock** (`OUTFLOW_TYPES` = `piece_changee`, `rebut`) : doivent être validés par l'admin (`validation` : `validee` / `rejetee`). La validation décrémente l'article `stockId` (choisi dans n'importe quel magasin), sauf `provenance: "achat_direct"`. `piece_recue` incrémente le stock tout de suite (crée l'article si besoin). Une réception faite depuis l'onglet Stock écrit aussi une entrée `piece_recue` (`origine: "reception_stock"`) pour le journal des mouvements, sans re-modifier la quantité. L'onglet « Entrées / sorties » du Stock est calculé à partir de `entries`.
+- Les anciennes entrées sans `stockId` retombent sur la correspondance site + nom de pièce (fragile : une faute de frappe empêche la décrémentation).
+- Un maintenancier ne peut plus supprimer une entrée après 24 h (`DELETE_LOCK_MS`). L'admin n'a pas cette limite.
+- L'accès admin passe par un code PIN (`ADMIN_PIN` dans `App.jsx`) : validation des sorties de pièces, suppression sans limite, contrôles.
+
+## Pièges connus (à ne pas redécouvrir)
+
+- **Dates** : toujours passer par `normalizeTs()` (dans `firestore-service.js`) avant `.slice()` ou tout traitement de chaîne. Les champs créés à la main dans la console Firebase peuvent avoir un format inattendu (`{seconds, nanoseconds}`) et provoquaient un écran blanc (`e.ts.slice is not a function`).
+- **Édition Firestore** : la base doit être en **Standard**. En Enterprise, le SDK temps réel échoue silencieusement (404 + retries) et l'app met très longtemps à charger.
+- **Réseau** : `experimentalForceLongPolling: true` est volontaire dans `firebase.js` (réseaux qui bloquent les WebSockets). Ne pas le retirer sans test sur le terrain.
+- **Workbox** : ne jamais intercepter `firestore.googleapis.com` dans `runtimeCaching`, cela bloque les écritures.
+- **Cache** : `vercel.json` force le no-cache sur `/`, `index.html`, `sw.js`, `registerSW.js`. Le badge « VERSION N — date » sur l'écran de connexion sert à confirmer quelle version est servie. Penser à l'incrémenter à chaque déploiement important.
+- **Cloud Functions** : le déploiement exige des rôles IAM sur le compte de service de calcul (Cloud Build Service Account, Artifact Registry Writer, Logs Writer).
+
+## Notifications de panne (chantier ouvert)
+
+`functions/index.js` : `onPanneCreated` (trigger `onDocumentCreated` sur `entries/{entryId}`, région europe-west1) envoie une alerte WhatsApp via Twilio quand `type === "panne"`. La fonction se déploie, mais **Twilio Trial ne livre pas en Côte d'Ivoire**, donc la solution n'est pas exploitable.
+
+Pistes : e-mail, fournisseur SMS africain (ex. Africa's Talking), API WhatsApp Business de Meta directement. Les secrets Twilio sont des secrets Firebase (`defineSecret`), jamais en clair dans le code.
+
+## Sécurité — points d'attention
+
+- `firestore.rules` autorise actuellement lecture/écriture à tous sur `entries` et `stock` (pas d'authentification). À durcir si l'app sort du cadre interne.
+- Le code PIN admin et les numéros des destinataires d'alerte sont en clair dans le code source.
+- Ne jamais committer `.env*` ni coller de clés/tokens dans le code.
+
+## Conventions
+
+- Interface et messages en français ; garder le ton simple (utilisateurs sur téléphone, parfois peu à l'aise avec la technique).
+- Mobile first : tester en viewport étroit.
+- Styles : classes Tailwind, couleurs de marque `ls-orange` (#E97A28) et `ls-blue` (#2E78D0, foncé #1E4D8B) définies dans `tailwind.config.js`.
+- Le logo est un composant SVG inline (`Logo` dans `App.jsx`).
+- Les accès base passent uniquement par `firestore-service.js`, pas d'appel Firestore direct dans les composants.
+
+## Documentation existante (en partie périmée)
+
+- `README.md` : décrit la v2 et la procédure de déploiement initial (mentionne 9 maintenanciers et 5 types d'événements, c'est dépassé).
+- `NOTE_POUR_DEVELOPPEUR.md` : décrit un ancien blocage des écritures Firestore, **aujourd'hui résolu**. Garder uniquement comme historique.
