@@ -1127,7 +1127,7 @@ export default function App() {
             onCloseTask={(entry) => setCloseTarget(entry)} />
         )}
         {view === "synthese" && (
-          <SyntheseView entries={entries} stock={stock} isAdmin={isAdmin}
+          <SyntheseView entries={entries} stock={stock} journalPneus={journalPneus} me={me} isAdmin={isAdmin}
             onUnlock={() => setPinModal(true)}
             onBack={() => setView("home")} />
         )}
@@ -1250,7 +1250,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 22 — {new Date().toISOString().slice(0, 10)}
+              VERSION 23 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1428,7 +1428,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 22 — {new Date().toISOString().slice(0, 10)}
+          VERSION 23 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -5655,9 +5655,395 @@ function StockView({ stock, entries, onAdd, onAdjust, onDelete }) {
 }
 
 // =====================================================================
+// RAPPORT MENSUEL DE MAINTENANCE (audit G1 / C1) — imprimable / PDF
+// Pannes, immobilisations, disponibilité, coûts par engin et par site,
+// compteurs, vidanges, stock et pneus, échéances. Calculé depuis les données.
+// =====================================================================
+const IMMO_TYPES = ["panne", "attente_piece", "reparation"]; // tâches qui immobilisent l'engin
+const MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+/** Mois précédent (le rapport porte en général sur le mois écoulé) au format AAAA-MM */
+const moisPrecedent = () => {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+
+/** Coût d'une entrée imputable à un engin : achats directs, pièces du stock consommées, dépenses d'OT */
+function coutsEntree(e, debut, fin) {
+  const dansMois = (ts) => ts && new Date(ts) >= debut && new Date(ts) < fin;
+  const c = { achats: 0, piecesStock: 0, depenses: 0 };
+  if (dansMois(e.ts)) {
+    if (e.type === "achat" && e.validation_achat !== "rejetee") c.achats += Number(e.montant) || 0;
+    if (e.type === "piece_changee" && e.validation !== "rejetee") {
+      if (e.provenance === "achat_direct") c.achats += Number(e.montant) || 0;
+      else c.piecesStock += Number(e.montant) || 0;
+    }
+  }
+  (Array.isArray(e.ot_depenses) ? e.ot_depenses : []).forEach((d) => {
+    if (dansMois(d.date || e.ts)) c.depenses += Number(d.montant) || 0;
+  });
+  return c;
+}
+
+function calculerRapport({ entries, stock, journalPneus, mois, site }) {
+  const debut = new Date(`${mois}-01T00:00:00`);
+  const fin = new Date(debut.getFullYear(), debut.getMonth() + 1, 1);
+  const finEffective = new Date(Math.min(fin.getTime(), Date.now()));
+  const duSite = (e) => !site || e.site === site;
+  const dansMois = (ts) => ts && new Date(ts) >= debut && new Date(ts) < fin;
+  const liste = entries.filter((e) => duSite(e) && dansMois(e.ts));
+
+  // Activité
+  const parType = {};
+  liste.forEach((e) => { parType[e.type] = (parType[e.type] || 0) + 1; });
+  const fermees = entries.filter((e) => duSite(e) && IMMO_TYPES.includes(e.type) && dansMois(e.closed_at) && e.duration_ms);
+  const dureeMoy = fermees.length ? fermees.reduce((s, e) => s + Number(e.duration_ms), 0) / fermees.length : 0;
+  const ouvertesFin = entries.filter((e) => duSite(e) && isOpen(e) && new Date(e.ts) < fin).length;
+
+  // Immobilisations : tâches qui chevauchent le mois, fusionnées par engin pour ne pas compter deux fois
+  const intervalles = {};
+  entries.forEach((e) => {
+    if (!duSite(e) || !IMMO_TYPES.includes(e.type) || !e.ts || !e.camion) return;
+    const a = Math.max(new Date(e.ts).getTime(), debut.getTime());
+    const b = Math.min(e.closed_at ? new Date(e.closed_at).getTime() : Date.now(), finEffective.getTime());
+    if (b > a) (intervalles[enginId(e.camion)] ||= []).push([a, b]);
+  });
+  const immoParEngin = {};
+  Object.entries(intervalles).forEach(([id, liste2]) => {
+    liste2.sort((x, y) => x[0] - y[0]);
+    let total = 0;
+    let [ca, cb] = liste2[0];
+    for (const [a, b] of liste2.slice(1)) {
+      if (a <= cb) cb = Math.max(cb, b);
+      else { total += cb - ca; [ca, cb] = [a, b]; }
+    }
+    total += cb - ca;
+    immoParEngin[id] = total;
+  });
+  const parc = ENGINS.filter((e) => e.compteur).length;
+  const heuresMois = Math.max(0, finEffective.getTime() - debut.getTime());
+  const immoTotal = Object.values(immoParEngin).reduce((s, v) => s + v, 0);
+  const disponibilite = heuresMois > 0 ? Math.max(0, 1 - immoTotal / (parc * heuresMois)) : null;
+
+  // Coûts par engin et par site
+  const parEngin = {};
+  const parSite = {};
+  const totaux = { achats: 0, piecesStock: 0, depenses: 0 };
+  entries.forEach((e) => {
+    if (!duSite(e)) return;
+    const c = coutsEntree(e, debut, fin);
+    const t = c.achats + c.piecesStock + c.depenses;
+    if (!t) return;
+    totaux.achats += c.achats; totaux.piecesStock += c.piecesStock; totaux.depenses += c.depenses;
+    const id = e.camion ? enginId(e.camion) : e.achat_general ? "Achats généraux (atelier)" : "Sans engin";
+    const pe = (parEngin[id] ||= { achats: 0, piecesStock: 0, depenses: 0, total: 0 });
+    pe.achats += c.achats; pe.piecesStock += c.piecesStock; pe.depenses += c.depenses; pe.total += t;
+    const ps = (parSite[e.site || "Site non précisé"] ||= { total: 0 });
+    ps.total += t;
+  });
+  liste.forEach((e) => {
+    if (!e.camion) return;
+    const id = enginId(e.camion);
+    const pe = (parEngin[id] ||= { achats: 0, piecesStock: 0, depenses: 0, total: 0 });
+    pe.interventions = (pe.interventions || 0) + (["releve_compteur", "document_admin"].includes(e.type) ? 0 : 1);
+    if (e.type === "panne") pe.pannes = (pe.pannes || 0) + 1;
+  });
+  Object.entries(immoParEngin).forEach(([id, ms]) => {
+    (parEngin[id] ||= { achats: 0, piecesStock: 0, depenses: 0, total: 0 }).immo = ms;
+  });
+  const lignesEngins = Object.entries(parEngin)
+    .map(([id, v]) => ({ id, ...v }))
+    .sort((a, b) => b.total - a.total || (b.immo || 0) - (a.immo || 0));
+
+  // Achats du mois (y compris entrées en stock), validés ou non
+  const achatsMois = liste.filter(isAchat);
+  const achatsValides = achatsMois.filter((e) => e.validation_achat === "validee").reduce((s, e) => s + (Number(e.montant) || 0), 0);
+  const achatsAttente = achatsMois.filter(isAchatEnAttente).reduce((s, e) => s + (Number(e.montant) || 0), 0);
+  const entreesStock = liste.filter((e) => e.type === "piece_recue").reduce((s, e) => s + (Number(e.montant) || 0), 0);
+
+  // Compteurs et vidanges
+  const suivi = calculerSuiviParc(entries, journalPneus);
+  const relevesMois = new Set();
+  entries.forEach((e) => { if (dansMois(e.ts) && (e.km != null || e.heures != null) && e.camion) relevesMois.add(enginId(e.camion)); });
+  journalPneus.forEach((l) => { if (dansMois(l.ts) && l.km != null && l.immat) relevesMois.add(enginId(l.immat)); });
+
+  // Pneus et stock
+  const pneusMois = journalPneus.filter((l) => dansMois(l.ts) && (!site || l.site === site || !l.site));
+  const pneusParType = {};
+  pneusMois.forEach((l) => {
+    const t = l.type.startsWith("CHANGEMENT") ? "Changements" : l.type.startsWith("POSE") ? "Poses"
+      : l.type === "PERMUTATION" ? "Permutations" : l.type.startsWith("REPARATION") ? "Réparations"
+      : l.type === "RETRAIT SANS REMPLACEMENT" ? "Retraits" : null;
+    if (t) pneusParType[t] = (pneusParType[t] || 0) + 1;
+  });
+
+  // Échéances (situation à la date du rapport)
+  const echeances = { expirees: 0, bientot: 0 };
+  ENGINS.forEach((eng) => echeancesEngin(eng, entries).forEach((x) => {
+    if (x.statut === "expiree") echeances.expirees += 1;
+    if (x.statut === "bientot") echeances.bientot += 1;
+  }));
+
+  return {
+    debut, fin, liste, parType, dureeMoy, nbFermees: fermees.length, ouvertesFin,
+    immoTotal, parc, disponibilite, nbEnginsImmo: Object.keys(immoParEngin).length,
+    totaux, lignesEngins, parSite: Object.entries(parSite).sort((a, b) => b[1].total - a[1].total),
+    achatsValides, achatsAttente, entreesStock,
+    relevesMois: relevesMois.size, nbEnginsCompteur: suivi.length,
+    vidangesMois: liste.filter((e) => e.type === "vidange").length,
+    vidangesDepassees: suivi.filter((l) => l.vidangeStatut === "depassee").map((l) => l.eng.id),
+    sortiesStock: liste.filter((e) => e.type === "piece_changee" && e.provenance !== "achat_direct" && e.validation !== "rejetee").length,
+    rebuts: liste.filter((e) => e.type === "rebut" && e.validation !== "rejetee").length,
+    pneusParType, echeances,
+    pannes: liste.filter((e) => e.type === "panne").sort((a, b) => String(a.ts).localeCompare(String(b.ts))),
+  };
+}
+
+function exportCoutsEnginsCSV(r, mois) {
+  const headers = ["Engin", "Interventions", "Pannes", "Immobilisation (h)", "Achats FCFA", "Pièces du stock FCFA", "Dépenses OT FCFA", "Total FCFA"];
+  const rows = r.lignesEngins.map((l) => [
+    l.id, l.interventions || 0, l.pannes || 0, l.immo ? Math.round(l.immo / 3600000) : 0,
+    l.achats, l.piecesStock, l.depenses, l.total,
+  ]);
+  const csv = [headers, ...rows].map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `LS_Couts_par_engin_${mois}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
+  const [mois, setMois] = useState(moisPrecedent);
+  const [site, setSite] = useState("");
+  const r = useMemo(() => calculerRapport({ entries, stock, journalPneus, mois, site }), [entries, stock, journalPneus, mois, site]);
+  const [annee, m] = mois.split("-").map(Number);
+  const titreMois = `${MOIS_FR[m - 1].charAt(0).toUpperCase()}${MOIS_FR[m - 1].slice(1)} ${annee}`;
+  const totalCouts = r.totaux.achats + r.totaux.piecesStock + r.totaux.depenses;
+
+  useEffect(() => {
+    document.body.classList.add("ot-printing");
+    return () => document.body.classList.remove("ot-printing");
+  }, []);
+
+  const Bloc = ({ titre, children }) => (
+    <section className="space-y-2 break-inside-avoid">
+      <h3 className="font-black text-sm text-ls-blue-700 uppercase border-b-2 border-ls-blue-100 pb-1">{titre}</h3>
+      {children}
+    </section>
+  );
+  const Chiffre = ({ label, value, accent }) => (
+    <div className="rounded-lg border border-slate-200 p-2">
+      <div className={`text-lg font-black ${accent || "text-slate-900"}`}>{value}</div>
+      <div className="text-[11px] text-slate-500 leading-tight">{label}</div>
+    </div>
+  );
+  const typeLabel = (id) => EVENT_TYPES.find((t) => t.id === id)?.label || id;
+
+  return createPortal(
+    <div className="ot-portal fixed inset-0 bg-slate-900/80 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="ot-sheet bg-white w-full max-w-3xl max-h-[94vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
+        <div className="no-print sticky top-0 z-10 bg-white border-b border-slate-200 px-4 py-3 space-y-2 rounded-t-3xl">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-ls-blue-700" />
+            <span className="font-black text-ls-blue-700 flex-1">Rapport mensuel</span>
+            <button onClick={() => window.print()}
+              className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center gap-1.5">
+              <Download className="w-4 h-4" /> Imprimer / PDF
+            </button>
+            <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <input type="month" value={mois} max={new Date().toISOString().slice(0, 7)} onChange={(e) => e.target.value && setMois(e.target.value)}
+              className="px-2 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm" />
+            <select value={site} onChange={(e) => setSite(e.target.value)}
+              className="px-2 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm bg-white">
+              <option value="">Tous les sites</option>
+              {sitesAvecHistorique(entries).map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-6 space-y-5 text-sm">
+          {/* En-tête */}
+          <div className="flex items-center gap-3 border-b-2 border-ls-blue-700 pb-3">
+            <Logo size={44} />
+            <div className="flex-1">
+              <div className="text-xs font-bold text-slate-500 uppercase">LS Logistic & Transport — Service maintenance</div>
+              <div className="font-black text-xl text-ls-blue-700 uppercase">Rapport mensuel de maintenance</div>
+              <div className="font-bold text-slate-700">{titreMois}{site ? ` — ${site}` : " — tous les sites"}</div>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Établi le {fmtDate(new Date().toISOString())} par {(me || "").split(" (")[0]} à partir des saisies de l'application LS Maintenance.
+            {r.fin > new Date() ? " Mois en cours : chiffres provisoires." : ""}
+          </p>
+
+          <Bloc titre="1. Activité">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <Chiffre label="Pannes signalées" value={r.parType.panne || 0} accent="text-red-700" />
+              <Chiffre label="Réparations" value={r.parType.reparation || 0} />
+              <Chiffre label="Vidanges" value={r.parType.vidange || 0} />
+              <Chiffre label="Maintenances journalières" value={r.parType.maintenance_journaliere || 0} />
+              <Chiffre label="Tâches fermées dans le mois" value={r.nbFermees} />
+              <Chiffre label="Durée moyenne d'intervention" value={r.dureeMoy ? fmtDuration(r.dureeMoy) : "—"} />
+              <Chiffre label="Tâches encore ouvertes en fin de mois" value={r.ouvertesFin} accent={r.ouvertesFin ? "text-amber-700" : undefined} />
+              <Chiffre label="Total des saisies" value={r.liste.length} />
+            </div>
+          </Bloc>
+
+          <Bloc titre="2. Disponibilité de la flotte">
+            <div className="grid grid-cols-3 gap-2">
+              <Chiffre label={`Disponibilité estimée (${r.parc} engins à compteur)`}
+                value={r.disponibilite == null ? "—" : `${(r.disponibilite * 100).toFixed(1)} %`}
+                accent={r.disponibilite != null && r.disponibilite < 0.9 ? "text-red-700" : "text-emerald-700"} />
+              <Chiffre label="Immobilisation cumulée" value={r.immoTotal ? fmtDuration(r.immoTotal) : "0"} />
+              <Chiffre label="Engins immobilisés au moins une fois" value={r.nbEnginsImmo} />
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Immobilisation = durée des pannes, réparations et attentes de pièces sur le mois (tâches ouvertes comptées jusqu'à aujourd'hui), sans double compte par engin. Objectif de l'entreprise : 90 %.
+            </p>
+          </Bloc>
+
+          <Bloc titre="3. Coûts de maintenance">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <Chiffre label="Achats directs (hors stock)" value={fmtFCFA(r.totaux.achats)} />
+              <Chiffre label="Pièces prises dans le stock" value={fmtFCFA(r.totaux.piecesStock)} />
+              <Chiffre label="Dépenses des ordres de travail" value={fmtFCFA(r.totaux.depenses)} />
+              <Chiffre label="Total" value={fmtFCFA(totalCouts)} accent="text-ls-blue-700" />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <Chiffre label="Achats validés dans le mois" value={fmtFCFA(r.achatsValides)} />
+              <Chiffre label="Achats non validés" value={fmtFCFA(r.achatsAttente)} accent={r.achatsAttente ? "text-amber-700" : undefined} />
+              <Chiffre label="Entrées en stock (achats)" value={fmtFCFA(r.entreesStock)} />
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Les pièces prises dans le stock sont valorisées au prix unitaire de l'article quand il est connu. Les entrées en stock sont des achats mais ne sont pas imputées à un engin (elles le seront à leur sortie).
+            </p>
+          </Bloc>
+
+          <Bloc titre="4. Coût et immobilisation par engin">
+            {r.lignesEngins.length === 0 ? <p className="text-slate-500 italic">Aucune donnée sur le mois.</p> : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="text-left text-[10px] uppercase text-slate-400 border-b border-slate-200">
+                        <th className="py-1">Engin</th><th>Interv.</th><th>Pannes</th><th>Immob.</th><th className="text-right">Coût</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.lignesEngins.map((l) => (
+                        <tr key={l.id} className="border-b border-slate-100">
+                          <td className="py-1 font-mono font-bold">{l.id}</td>
+                          <td>{l.interventions || 0}</td>
+                          <td>{l.pannes || 0}</td>
+                          <td>{l.immo ? fmtDuration(l.immo) : "—"}</td>
+                          <td className="text-right font-bold">{l.total ? fmtFCFA(l.total) : "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <button onClick={() => exportCoutsEnginsCSV(r, mois)}
+                  className="no-print px-3 py-1.5 rounded-lg bg-ls-blue-700 text-ls-orange-400 font-bold text-xs flex items-center gap-1.5">
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </button>
+              </>
+            )}
+          </Bloc>
+
+          {!site && (
+            <Bloc titre="5. Coût par site">
+              {r.parSite.length === 0 ? <p className="text-slate-500 italic">Aucune donnée sur le mois.</p> : (
+                <table className="w-full text-xs">
+                  <tbody>
+                    {r.parSite.map(([nom, v]) => (
+                      <tr key={nom} className="border-b border-slate-100">
+                        <td className="py-1">{nom}</td>
+                        <td className="text-right font-bold">{fmtFCFA(v.total)}</td>
+                        <td className="text-right text-slate-500 w-14">{totalCouts ? `${Math.round((v.total / totalCouts) * 100)} %` : ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Bloc>
+          )}
+
+          <Bloc titre={`${site ? "5" : "6"}. Compteurs, vidanges, stock et pneus`}>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <Chiffre label="Engins relevés dans le mois" value={`${r.relevesMois} / ${r.nbEnginsCompteur}`}
+                accent={r.relevesMois < r.nbEnginsCompteur ? "text-amber-700" : "text-emerald-700"} />
+              <Chiffre label="Vidanges effectuées" value={r.vidangesMois} />
+              <Chiffre label="Vidanges dépassées (aujourd'hui)" value={r.vidangesDepassees.length}
+                accent={r.vidangesDepassees.length ? "text-red-700" : undefined} />
+              <Chiffre label="Sorties de pièces / rebuts" value={`${r.sortiesStock} / ${r.rebuts}`} />
+            </div>
+            {r.vidangesDepassees.length > 0 && (
+              <p className="text-xs text-red-700">Vidanges dépassées : {r.vidangesDepassees.join(", ")}</p>
+            )}
+            <p className="text-xs text-slate-700">
+              Pneus : {Object.keys(r.pneusParType).length
+                ? Object.entries(r.pneusParType).map(([t, n]) => `${t} ${n}`).join(" · ")
+                : "aucune opération enregistrée"}
+            </p>
+          </Bloc>
+
+          <Bloc titre={`${site ? "6" : "7"}. Échéances administratives (au ${fmtDate(new Date().toISOString()).split(" ")[0]})`}>
+            <p className="text-xs text-slate-700">
+              <b className={r.echeances.expirees ? "text-red-700" : ""}>{r.echeances.expirees}</b> document(s) expiré(s)
+              (visite technique, assurance, carte de transport) et <b>{r.echeances.bientot}</b> à échéance sous 30 jours.
+              Détail : Parc → Fiches & échéances.
+            </p>
+          </Bloc>
+
+          <Bloc titre={`${site ? "7" : "8"}. Pannes du mois`}>
+            {r.pannes.length === 0 ? <p className="text-slate-500 italic">Aucune panne signalée.</p> : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-[10px] uppercase text-slate-400 border-b border-slate-200">
+                      <th className="py-1">Date</th><th>Engin</th><th>Site</th><th>Description</th><th>Durée</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.pannes.map((e) => (
+                      <tr key={e.id} className="border-b border-slate-100 align-top">
+                        <td className="py-1 whitespace-nowrap">{fmtDateShort(e.ts)}</td>
+                        <td className="font-mono font-bold whitespace-nowrap">{enginId(e.camion) || "—"}</td>
+                        <td>{e.site || "—"}</td>
+                        <td>{e.description || "—"}{e.ot_numero ? <span className="text-slate-400"> ({e.ot_numero})</span> : null}</td>
+                        <td className="whitespace-nowrap">{e.duration_ms ? fmtDuration(e.duration_ms) : <span className="text-amber-700 font-bold">ouverte</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Bloc>
+
+          <div className="grid grid-cols-2 gap-3 pt-2 break-inside-avoid">
+            {["Responsable maintenance et parc", "Visa de la Direction générale"].map((x) => (
+              <div key={x} className="rounded-xl border-2 border-dashed border-slate-300 h-24 p-2 text-[11px] font-bold uppercase text-slate-400">{x}</div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+// =====================================================================
 // SYNTHÈSE — tableau de bord consultable (lecture seule, protégé par code)
 // =====================================================================
-function SyntheseView({ entries, stock, isAdmin, onUnlock, onBack }) {
+function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock, onBack }) {
+  const [rapportOuvert, setRapportOuvert] = useState(false);
   const todayStr = new Date().toISOString().slice(0, 10);
   const [period, setPeriod] = useState("mois");
   const [customFrom, setCustomFrom] = useState(todayStr);
@@ -5811,6 +6197,15 @@ function SyntheseView({ entries, stock, isAdmin, onUnlock, onBack }) {
       <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
         <BarChart3 className="w-6 h-6" /> Synthèse
       </h2>
+
+      <button onClick={() => setRapportOuvert(true)}
+        className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white font-black flex items-center justify-center gap-2">
+        <FileText className="w-5 h-5" /> Rapport mensuel (imprimable / PDF)
+      </button>
+      {rapportOuvert && (
+        <RapportMensuel entries={entries} stock={stock} journalPneus={journalPneus} me={me}
+          onClose={() => setRapportOuvert(false)} />
+      )}
 
       {/* Filtres période + site */}
       <div className="bg-white rounded-xl p-4 border-2 border-slate-200 space-y-3">
