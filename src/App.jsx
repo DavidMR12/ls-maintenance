@@ -9,7 +9,7 @@ import {
   Camera, WifiOff, Wifi, X, Loader2, Lock, AlertCircle, Timer,
   Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck,
   TrendingUp, TrendingDown, ArrowLeft, Layers,
-  CalendarCheck, Droplet, PackageX, Gauge, FileText,
+  CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell,
 } from "lucide-react";
 import {
   subscribeEntries,
@@ -594,6 +594,8 @@ export default function App() {
   const [pinModal, setPinModal] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState(0);
   const [majDisponible, setMajDisponible] = useState(() => !!window.__lsMajDisponible);
+  const [notifStatut, setNotifStatut] = useState(() =>
+    typeof Notification === "undefined" ? "unsupported" : Notification.permission);
 
   useEffect(() => {
     const onMaj = () => setMajDisponible(true);
@@ -954,6 +956,40 @@ export default function App() {
     }
   };
 
+  // Centre d'alertes (recalculé quand les données changent)
+  const alertes = useMemo(
+    () => calculerAlertes({ entries, stock, pneus, journalPneus, isAdmin }),
+    [entries, stock, pneus, journalPneus, isAdmin]
+  );
+
+  const activerNotifications = async () => {
+    if (typeof Notification === "undefined") return;
+    setNotifStatut(await Notification.requestPermission());
+  };
+
+  // Notification sur le téléphone à l'arrivée d'une nouvelle panne saisie par quelqu'un d'autre
+  // (fonctionne tant que l'application est ouverte ou en arrière-plan récent)
+  const pannesConnues = React.useRef(null);
+  useEffect(() => {
+    if (loading) return;
+    const pannes = entries.filter((e) => e.type === "panne");
+    if (pannesConnues.current === null) {
+      pannesConnues.current = new Set(pannes.map((e) => e.id));
+      return;
+    }
+    pannes.forEach((e) => {
+      if (pannesConnues.current.has(e.id)) return;
+      pannesConnues.current.add(e.id);
+      if (e.maintenancier === me || notifStatut !== "granted") return;
+      const titre = `🚨 Panne : ${enginId(e.camion) || "engin non précisé"}`;
+      const corps = [e.site, e.description, e.maintenancier && `Signalée par ${e.maintenancier.split(" (")[0]}`]
+        .filter(Boolean).join("\n");
+      navigator.serviceWorker?.ready
+        .then((reg) => reg.showNotification(titre, { body: corps, icon: "/icon-192.png", tag: `panne-${e.id}` }))
+        .catch(() => { try { new Notification(titre, { body: corps }); } catch {} });
+    });
+  }, [entries, loading, me, notifStatut]);
+
   const saveMe = (name) => {
     localStorage.setItem("ls-me", name);
     setMe(name);
@@ -1014,6 +1050,8 @@ export default function App() {
     <div className="min-h-screen bg-slate-50">
       <Header me={me} online={online} isAdmin={isAdmin} pendingPhotos={pendingPhotos}
         pendingWrites={entries.filter((e) => e._enAttente).length}
+        alertesRouges={alertes.filter((x) => x.niveau === "rouge").length}
+        onAlertes={() => setView("alertes")}
         onAdminClick={() => (isAdmin ? exitAdmin() : setPinModal(true))}
         onChangeUser={() => {
           localStorage.removeItem("ls-me");
@@ -1082,6 +1120,10 @@ export default function App() {
             onToggleControlled={handleToggleControlled} />
         )}
         {view === "stats" && <Stats entries={entries} />}
+        {view === "alertes" && (
+          <AlertesView alertes={alertes} notifStatut={notifStatut} onActiverNotif={activerNotifications}
+            onAction={(act) => { if (act?.parcTab) setParcTab(act.parcTab); setView(act?.view || "home"); }} />
+        )}
         {view === "parc" && (
           <div className="pt-4">
             <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl mx-4">
@@ -1159,7 +1201,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 20 — {new Date().toISOString().slice(0, 10)}
+              VERSION 21 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1211,7 +1253,7 @@ function Onboarding({ onSelect }) {
 // =====================================================================
 // HEADER
 // =====================================================================
-function Header({ me, online, isAdmin, pendingPhotos = 0, pendingWrites = 0, onAdminClick, onChangeUser }) {
+function Header({ me, online, isAdmin, pendingPhotos = 0, pendingWrites = 0, alertesRouges = 0, onAlertes, onAdminClick, onChangeUser }) {
   return (
     <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
       <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
@@ -1250,6 +1292,15 @@ function Header({ me, online, isAdmin, pendingPhotos = 0, pendingWrites = 0, onA
               <Camera className="w-3 h-3" /> {pendingPhotos}
             </span>
           )}
+          <button onClick={onAlertes} title="Alertes"
+            className="relative flex items-center px-2.5 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 border border-ls-blue-500">
+            <Bell className="w-4 h-4 text-ls-orange-300" />
+            {alertesRouges > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center border border-ls-blue-700">
+                {alertesRouges > 99 ? "99+" : alertesRouges}
+              </span>
+            )}
+          </button>
           <button onClick={onAdminClick}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm border transition-colors ${
               isAdmin
@@ -1328,7 +1379,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 20 — {new Date().toISOString().slice(0, 10)}
+          VERSION 21 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -4637,48 +4688,46 @@ function FicheEnginModal({ engin, entries, pneus, onMaj, onClose }) {
 const RELEVE_OK_JOURS = 7;      // relevé à jour
 const RELEVE_RETARD_JOURS = 30; // au-delà : en retard
 
+/** Pour chaque engin à compteur : dernier relevé, dernière vidange et statuts.
+ *  Les relevés viennent des entrées (tous types) et des opérations pneus. */
+function calculerSuiviParc(entries, journalPneus = []) {
+  const m = {};
+  for (const e of entries) {
+    const eng = getEngin(e.camion);
+    if (!eng || !eng.compteur) continue;
+    const val = e[eng.compteur === "h" ? "heures" : "km"];
+    const s = (m[eng.id] ||= { releve: null, vidange: null });
+    if (val != null && (!s.releve || String(e.ts) > String(s.releve.ts))) s.releve = { value: Number(val), ts: e.ts };
+    if (e.type === "vidange" && (!s.vidange || String(e.ts) > String(s.vidange.ts))) {
+      s.vidange = { value: val != null ? Number(val) : null, ts: e.ts };
+    }
+  }
+  for (const l of journalPneus) {
+    const eng = getEngin(l.immat);
+    if (!eng || eng.compteur !== "km" || l.km == null) continue;
+    const s = (m[eng.id] ||= { releve: null, vidange: null });
+    if (!s.releve || String(l.ts) > String(s.releve.ts)) s.releve = { value: Number(l.km), ts: l.ts };
+  }
+  const now = Date.now();
+  return ENGINS.filter((e) => e.compteur).map((eng) => {
+    const s = m[eng.id] || {};
+    const age = s.releve ? Math.floor((now - new Date(s.releve.ts).getTime()) / 86400000) : null;
+    const releveStatut = age == null ? "jamais" : age <= RELEVE_OK_JOURS ? "ok" : age <= RELEVE_RETARD_JOURS ? "bientot" : "retard";
+    const intervalle = INTERVALLE_VIDANGE[eng.compteur];
+    const depuis = s.vidange?.value != null && s.releve ? s.releve.value - s.vidange.value : null;
+    const vidangeStatut = !s.vidange ? "inconnue"
+      : depuis == null ? "inconnue"
+      : depuis >= intervalle ? "depassee" : depuis >= intervalle * 0.9 ? "bientot" : "ok";
+    return { eng, ...s, age, releveStatut, depuis, intervalle, vidangeStatut };
+  });
+}
+
 function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
   const [famille, setFamille] = useState("");
   const [filtre, setFiltre] = useState("tous");
   const [search, setSearch] = useState("");
 
-  // Dernier relevé et dernière vidange de chaque engin (une seule passe sur les entrées)
-  const suivi = useMemo(() => {
-    const m = {};
-    for (const e of entries) {
-      const eng = getEngin(e.camion);
-      if (!eng || !eng.compteur) continue;
-      const val = e[eng.compteur === "h" ? "heures" : "km"];
-      const s = (m[eng.id] ||= { releve: null, vidange: null });
-      if (val != null && (!s.releve || String(e.ts) > String(s.releve.ts))) s.releve = { value: Number(val), ts: e.ts };
-      if (e.type === "vidange" && (!s.vidange || String(e.ts) > String(s.vidange.ts))) {
-        s.vidange = { value: val != null ? Number(val) : null, ts: e.ts };
-      }
-    }
-    // Les opérations pneus relèvent aussi le kilométrage
-    for (const l of journalPneus) {
-      const eng = getEngin(l.immat);
-      if (!eng || eng.compteur !== "km" || l.km == null) continue;
-      const s = (m[eng.id] ||= { releve: null, vidange: null });
-      if (!s.releve || String(l.ts) > String(s.releve.ts)) s.releve = { value: Number(l.km), ts: l.ts };
-    }
-    return m;
-  }, [entries, journalPneus]);
-
-  const lignes = useMemo(() => {
-    const now = Date.now();
-    return ENGINS.filter((e) => e.compteur).map((eng) => {
-      const s = suivi[eng.id] || {};
-      const age = s.releve ? Math.floor((now - new Date(s.releve.ts).getTime()) / 86400000) : null;
-      const releveStatut = age == null ? "jamais" : age <= RELEVE_OK_JOURS ? "ok" : age <= RELEVE_RETARD_JOURS ? "bientot" : "retard";
-      const intervalle = INTERVALLE_VIDANGE[eng.compteur];
-      const depuis = s.vidange?.value != null && s.releve ? s.releve.value - s.vidange.value : null;
-      const vidangeStatut = !s.vidange ? "inconnue"
-        : depuis == null ? "inconnue"
-        : depuis >= intervalle ? "depassee" : depuis >= intervalle * 0.9 ? "bientot" : "ok";
-      return { eng, ...s, age, releveStatut, depuis, intervalle, vidangeStatut };
-    });
-  }, [suivi]);
+  const lignes = useMemo(() => calculerSuiviParc(entries, journalPneus), [entries, journalPneus]);
 
   const visibles = lignes.filter((l) => {
     if (famille && l.eng.famille !== famille) return false;
@@ -4842,6 +4891,167 @@ function ParcCard({ ligne: l, badge, onQuickReleve, onNewReleve }) {
           <Camera className="w-4 h-4" />
         </button>
       </div>
+    </div>
+  );
+}
+
+// =====================================================================
+// ALERTES — calculées à partir des données (aucun serveur nécessaire)
+// niveau : "rouge" (à traiter) ou "orange" (à surveiller)
+// action : { view, parcTab } pour ouvrir l'écran concerné
+// =====================================================================
+const TACHE_LONGUE_JOURS = 7;     // tâche ouverte depuis plus longtemps : immobilisation à suivre
+const PANNE_RECENTE_HEURES = 48;  // pannes récentes mises en avant
+
+function calculerAlertes({ entries, stock, pneus, journalPneus, isAdmin }) {
+  const a = [];
+  const now = Date.now();
+  const heures = (ts) => (now - new Date(ts).getTime()) / 3600000;
+  const engin = (c) => enginId(c) || "engin non précisé";
+
+  // Pannes récentes et tâches ouvertes depuis longtemps
+  entries.filter(isOpen).forEach((e) => {
+    const h = heures(e.ts);
+    const label = EVENT_TYPES.find((t) => t.id === e.type)?.label || e.type;
+    if (e.type === "panne" && h <= PANNE_RECENTE_HEURES) {
+      a.push({ id: `panne-${e.id}`, niveau: "rouge", groupe: "Pannes", ts: e.ts,
+        titre: `Panne : ${engin(e.camion)}`, detail: [e.site, e.description].filter(Boolean).join(" — "),
+        action: { view: "open" } });
+    } else if (h > TACHE_LONGUE_JOURS * 24) {
+      a.push({ id: `longue-${e.id}`, niveau: "orange", groupe: "Immobilisations", ts: e.ts,
+        titre: `${label} ouverte depuis ${fmtDuration(now - new Date(e.ts).getTime())} : ${engin(e.camion)}`,
+        detail: e.description || "", action: { view: "open" } });
+    }
+  });
+
+  // Validations (responsables)
+  if (isAdmin) {
+    const sorties = entries.filter(isPendingValidation).length;
+    const achats = entries.filter(isAchatEnAttente);
+    if (sorties) a.push({ id: "valid-sorties", niveau: "orange", groupe: "Validations",
+      titre: `${sorties} sortie${sorties > 1 ? "s" : ""} de pièces à valider`, action: { view: "control" } });
+    if (achats.length) a.push({ id: "valid-achats", niveau: "orange", groupe: "Validations",
+      titre: `${achats.length} achat${achats.length > 1 ? "s" : ""} à valider`,
+      detail: fmtFCFA(achats.reduce((s, e) => s + (Number(e.montant) || 0), 0)), action: { view: "control" } });
+  }
+  const sansJustif = entries.filter((e) => isAchatEnAttente(e) && !e.photoURL && !e.photoPending).length;
+  if (sansJustif) a.push({ id: "justif", niveau: "orange", groupe: "Validations",
+    titre: `${sansJustif} achat${sansJustif > 1 ? "s" : ""} sans justificatif (facture / reçu)`, action: { view: "history" } });
+
+  // Échéances administratives
+  ENGINS.forEach((eng) => {
+    echeancesEngin(eng, entries).forEach((ech) => {
+      if (ech.statut === "expiree" || ech.statut === "bientot") {
+        a.push({ id: `ech-${eng.id}-${ech.id}`, niveau: ech.statut === "expiree" ? "rouge" : "orange", groupe: "Échéances",
+          titre: `${ech.label} ${ech.statut === "expiree" ? "expirée" : "bientôt expirée"} : ${eng.id}`,
+          detail: `Échéance ${fmtJour(ech.date)}`, action: { view: "parc", parcTab: "fiches" } });
+      }
+    });
+  });
+
+  // Vidanges et relevés de compteur
+  const suivi = calculerSuiviParc(entries, journalPneus);
+  suivi.forEach((l) => {
+    if (l.vidangeStatut === "depassee" || l.vidangeStatut === "bientot") {
+      a.push({ id: `vid-${l.eng.id}`, niveau: l.vidangeStatut === "depassee" ? "rouge" : "orange", groupe: "Vidanges",
+        titre: `Vidange ${l.vidangeStatut === "depassee" ? "dépassée" : "bientôt"} : ${l.eng.id}`,
+        detail: `${fmtNum(l.depuis)} / ${fmtNum(l.intervalle)} ${l.eng.compteur} depuis la dernière vidange`,
+        action: { view: "parc", parcTab: "compteurs" } });
+    }
+  });
+  const sansReleve = suivi.filter((l) => l.releveStatut === "retard" || l.releveStatut === "jamais").length;
+  if (sansReleve) a.push({ id: "releves", niveau: "orange", groupe: "Compteurs",
+    titre: `${sansReleve} engin${sansReleve > 1 ? "s" : ""} sans relevé de compteur depuis plus de ${RELEVE_RETARD_JOURS} jours`,
+    action: { view: "parc", parcTab: "compteurs" } });
+
+  // Pneus usés
+  Object.values(pneus).forEach((t) => {
+    if (t.location === "CAMION" && t.sculpture != null && t.sculpture < PNEU_SCULPTURE_ALERTE) {
+      a.push({ id: `pneu-${t.serial}`, niveau: "rouge", groupe: "Pneus",
+        titre: `Pneu usé (${t.sculpture} mm) : ${enginId(t.immat)} ${t.position}`, detail: t.serial,
+        action: { view: "parc", parcTab: "pneus" } });
+    }
+  });
+
+  // Ruptures de stock
+  const ruptures = stock.filter((it) => it.destination !== "Camion" && (Number(it.quantity) || 0) <= 0).length;
+  if (ruptures) a.push({ id: "ruptures", niveau: "orange", groupe: "Stock",
+    titre: `${ruptures} article${ruptures > 1 ? "s" : ""} en rupture de stock`, action: { view: "stock" } });
+
+  const ordre = { rouge: 0, orange: 1 };
+  return a.sort((x, y) => ordre[x.niveau] - ordre[y.niveau] || String(y.ts || "").localeCompare(String(x.ts || "")));
+}
+
+const ALERTE_GROUPES = ["Pannes", "Validations", "Échéances", "Vidanges", "Pneus", "Immobilisations", "Compteurs", "Stock"];
+
+function AlertesView({ alertes, onAction, notifStatut, onActiverNotif }) {
+  const [groupe, setGroupe] = useState("");
+  const rouges = alertes.filter((x) => x.niveau === "rouge").length;
+  const visibles = groupe ? alertes.filter((x) => x.groupe === groupe) : alertes;
+  const parGroupe = (g) => alertes.filter((x) => x.groupe === g).length;
+
+  return (
+    <div className="p-4 space-y-4">
+      <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
+        <Bell className="w-6 h-6" /> Alertes
+      </h2>
+
+      <div className="grid grid-cols-2 gap-2">
+        <div className={`rounded-xl p-3 text-white ${rouges ? "bg-red-600" : "bg-slate-400"}`}>
+          <div className="text-2xl font-black">{rouges}</div>
+          <div className="text-xs opacity-90">À traiter</div>
+        </div>
+        <div className="rounded-xl p-3 text-white bg-amber-500">
+          <div className="text-2xl font-black">{alertes.length - rouges}</div>
+          <div className="text-xs opacity-90">À surveiller</div>
+        </div>
+      </div>
+
+      {notifStatut === "default" && (
+        <button onClick={onActiverNotif}
+          className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2">
+          <Bell className="w-5 h-5" /> Recevoir une notification à chaque nouvelle panne
+        </button>
+      )}
+      {notifStatut === "denied" && (
+        <p className="text-xs text-slate-500 -mt-2">Notifications bloquées : autorisez-les dans les réglages du navigateur pour ce site.</p>
+      )}
+
+      <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-4 px-4">
+        <button onClick={() => setGroupe("")}
+          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${!groupe ? "bg-ls-blue-700 text-white" : "bg-white border border-slate-200 text-slate-600"}`}>
+          Toutes ({alertes.length})
+        </button>
+        {ALERTE_GROUPES.filter(parGroupe).map((g) => (
+          <button key={g} onClick={() => setGroupe(g)}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${groupe === g ? "bg-ls-blue-700 text-white" : "bg-white border border-slate-200 text-slate-600"}`}>
+            {g} ({parGroupe(g)})
+          </button>
+        ))}
+      </div>
+
+      {visibles.length === 0 ? (
+        <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
+          <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
+          <p className="text-slate-500 font-medium">Aucune alerte.</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {visibles.map((x) => (
+            <button key={x.id} onClick={() => onAction(x.action)}
+              className={`w-full text-left bg-white rounded-xl p-3 border-2 border-l-8 flex items-start gap-2 ${
+                x.niveau === "rouge" ? "border-red-200 border-l-red-600" : "border-amber-200 border-l-amber-500"
+              }`}>
+              <div className="flex-1 min-w-0">
+                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">{x.groupe}</div>
+                <div className="font-bold text-slate-900 text-sm">{x.titre}</div>
+                {x.detail && <div className="text-xs text-slate-500 line-clamp-2">{x.detail}</div>}
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
