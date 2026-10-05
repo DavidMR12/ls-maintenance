@@ -111,3 +111,19 @@ Types (`EVENT_TYPES`) : `panne`, `reparation`, `maintenance_journaliere`, `vidan
 
 - `README.md` : décrit la v2 et la procédure de déploiement initial (mentionne 9 maintenanciers et 5 types d'événements, c'est dépassé).
 - `NOTE_POUR_DEVELOPPEUR.md` : décrit un ancien blocage des écritures Firestore, **aujourd'hui résolu**. Garder uniquement comme historique.
+
+## Module Caisse (en construction)
+
+Spécification : `Caisse_LS/CLAUDE.md` (règles métier, à respecter à la lettre), prototype de référence `Caisse_LS/caisse-ls-original.html`, configuration de départ `Caisse_LS/seed-config.json`.
+
+Décisions prises (octobre 2026) :
+- **Firebase** (pas Supabase) : même projet, même application, portail d'entrée selon le rôle.
+- **Connexion individuelle obligatoire** (nom + code personnel), rôles Caisse : DG, RAF, TECH, OPS, CAISSE, SUP. Liste du personnel et rôles à recevoir (tableur).
+- **Registre de pneus unique** (`pneus`, `journal_pneus`) : la Caisse crée les pneus (réception par lot : prix, lot, facture) et les envoie entre dépôt et sites ; la Maintenance monte, permute, répare, réforme. « Sur site » = `location: "STOCK"` avec `lieu` = le site ; dépôt = `lieu` = `depot` de la config.
+- Toute action sur une demande passe par une **Cloud Function** (règles Firestore : pas d'écriture directe des demandes) ; numéros LS-AAMM-NNN / PN-AAMM-NNN par compteur transactionnel côté serveur.
+- Pas de reprise de données (le prototype n'a jamais servi). Liste des sites à unifier (en attente).
+- Charte visuelle : celle de l'application Maintenance (bleu / orange LS, Tailwind), pas celle du prototype.
+
+Logique métier pure dans `functions/shared/caisse/` (aucune dépendance Firebase), importée par l'application et par les Cloud Functions : montants, circuit, permissions, contrôles de saisie, transitions, numérotation, pneus. Tests Vitest à côté (`npm test`, au moins un test par règle) ; exclus du déploiement des fonctions (`firebase.json`).
+
+À aligner : la clé des documents `pneus` est `cleSerie()` (caractères hors `A-Z0-9_.~:@+-` → « - ») alors que la Maintenance utilise encore `pneuDocId()` (seul « / » remplacé). Identiques pour les séries alphanumériques ; une seule série importée diffère (« PNEU DE SECOURS », donnée erronée de la source).

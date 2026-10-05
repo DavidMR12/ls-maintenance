@@ -1,0 +1,127 @@
+// Contrôles à la saisie d'une demande : « ok », « warn » (avertit) ou « ko » (bloque l'envoi).
+// Repris à l'identique du prototype (caisse-ls-original.html, checksFor).
+import { CONSTANTES } from "./config-defaut.js";
+import { circuitPour, plafondPrecedent } from "./circuit.js";
+import { estMobileMoney } from "./montants.js";
+import { norm, formatF, formatDate, aujourdhui } from "./outils.js";
+
+export const PHOTO_ANCIENNE_PIECE = CONSTANTES.libellePhotoAncienneePiece;
+
+/** Type de dépense (le dernier type, « Autre », sert de repli) */
+export const typeDe = (k, config) => config.types.find((t) => t.k === k) || config.types[config.types.length - 1];
+
+/** Types qui se saisissent pièce par pièce */
+export const estTypePieces = (k) => k === "pieces" || k === "pneu";
+
+/** Exigences de saisie selon la famille de pièce */
+export function exigencesFamille(fam) {
+  const n = norm(fam);
+  if (n.startsWith("filtr")) return { label: "Dimensions / type", ph: "ex. à visser, Ø 110 × H 260", req: false, pos: false, ref: true };
+  if (n.startsWith("lubrif")) return { label: "Grade et volume", ph: "ex. 15W-40 · 20 L", req: true, pos: false, ref: false };
+  if (n.startsWith("pneu")) return { label: "Dimension, marque, code pneu", ph: "ex. 315/80 R22.5 Westlake K56AC1299", req: true, pos: true, ref: false };
+  if (n.startsWith("frein") || n.startsWith("suspension") || n.startsWith("transmission")) {
+    return { label: "Précision (dimensions, nb de dents…)", ph: "détail utile au fournisseur", req: false, pos: true, ref: true };
+  }
+  if (n.startsWith("electric")) return { label: "Tension / puissance", ph: "ex. 24 V · 180 Ah", req: true, pos: false, ref: false };
+  if (n.startsWith("carrosserie") || n.startsWith("autre") || !n) return { label: "Précision", ph: "dimensions, couleur, détail utile", req: false, pos: false, ref: false };
+  return { label: "Précision (n° moteur, dimensions…)", ph: "détail utile au fournisseur", req: false, pos: false, ref: true };
+}
+
+/**
+ * Contrôles d'une demande en cours de saisie.
+ * @param v        valeurs du formulaire (type, service, site, date, objet, camion, lignes, montant,
+ *                 frais, total, mode, benef, wave, executant, executantNom, demandeurNom,
+ *                 modele, fournisseur, cause, devis)
+ * @param ctx      { config, photos: [{label}], autres: demandes existantes (hors celle modifiée), aujourdhui }
+ * @returns {{ checks: Array<{s: "ok"|"warn"|"ko", m: string}>, bloquant: boolean, circuit }}
+ */
+export function controlerDemande(v, ctx) {
+  const { config } = ctx;
+  const photos = ctx.photos || [];
+  const jour = ctx.aujourdhui || aujourdhui();
+  const autres = (ctx.autres || []).filter((d) => d.statut !== "annule" && d.statut !== "refuse");
+  const out = [];
+  const ok = (m) => out.push({ s: "ok", m });
+  const ko = (m) => out.push({ s: "ko", m });
+  const warn = (m) => out.push({ s: "warn", m });
+  const t = typeDe(v.type, config);
+  const circ = circuitPour(v.service, v.total, config);
+  const pieces = estTypePieces(v.type);
+  const lignes = v.lignes || [];
+
+  v.site ? ok(`Site renseigné : ${v.site}`) : ko("Choisir le site concerné");
+  (v.objet || "").length >= 8 ? ok("Objet clair") : ko("Décrire l’objet / le motif (8 caractères minimum)");
+  lignes.length && v.montant > 0 ? ok(`${lignes.length} ligne(s) · total ${formatF(v.total)}`) : ko("Saisir au moins une ligne avec un montant");
+  if (lignes.some((l) => l.mt > 0 && !l.lib)) ko("Chaque montant doit avoir un libellé");
+  (v.benef || "").length >= 3 ? ok(`Bénéficiaire nommé : ${v.benef}`) : ko("Indiquer le nom de la personne autorisée à recevoir les fonds");
+  if (estMobileMoney(v.mode)) {
+    const ch = String(v.wave || "").replace(/\D/g, "");
+    ch.length === 10 || (ch.length === 13 && ch.startsWith("225"))
+      ? ok(`Numéro mobile money : ${v.wave}`)
+      : ko("Numéro Wave à 10 chiffres obligatoire pour un paiement mobile money");
+  }
+  v.executant ? ok(`Exécutant du paiement : ${v.executantNom}`) : ko("Désigner l’exécutant du paiement");
+  (v.demandeurNom || "").length >= 3 ? ok(`Demande formulée par ${v.demandeurNom}`) : ko("Indiquer qui formule la demande");
+  if (!v.date) ko("Date manquante");
+  else if (v.date > jour) warn("Date dans le futur : vérifiez");
+
+  const photoExigee = circ.palier.photo || t.photo;
+  if (photoExigee) {
+    photos.length > 0
+      ? ok(`Justificatif joint (${photos.length})`)
+      : ko(`Photo du devis / de la facture obligatoire (${circ.palier.photo
+        ? `${circ.palier.nom} : au-delà de ${formatF(plafondPrecedent(circ.palier, config.seuils))}`
+        : t.nom})`);
+  } else if (!photos.length) warn("Aucune photo jointe — recommandé pour la caisse");
+
+  if (t.camion && !pieces && !v.camion) warn("Immatriculation du camion recommandée pour ce type de dépense");
+  if (v.type === "ration" && lignes.some((l) => l.mt > 10000)) {
+    warn("Ration supérieure à 10 000 F sur une ligne : vérifiez le barème (5 000 / 2 500 / 1 000 F)");
+  }
+
+  if (pieces) {
+    v.camion ? ok(`Camion / engin : ${v.camion}`) : ko("Immatriculation du camion ou de l’engin obligatoire pour une pièce");
+    v.modele ? ok(`Véhicule : ${v.modele}`) : ko("Indiquer la marque et le modèle du véhicule (ex. HOWO A7 420)");
+    v.fournisseur ? ok(`Fournisseur : ${v.fournisseur}`) : ko("Indiquer le fournisseur / prestataire");
+    if (!v.cause) ko("Indiquer la cause du remplacement");
+    const photoPiece = photos.some((p) => p.label === PHOTO_ANCIENNE_PIECE);
+    const recentes = [...autres].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    lignes.forEach((l, i) => {
+      const p = l.piece || {};
+      const n = `Pièce ${i + 1}${p.nom ? ` (${p.nom})` : ""}`;
+      if (!p.fam || !p.nom) { ko(`${n} : choisir la famille et la pièce exacte`); return; }
+      const ex = exigencesFamille(p.fam);
+      let bad = false;
+      if (!(p.qte > 0) || !(p.pu > 0)) { ko(`${n} : quantité et prix unitaire obligatoires`); bad = true; }
+      if (ex.req && !p.spec) { ko(`${n} : « ${ex.label} » obligatoire`); bad = true; }
+      if (ex.pos && (!p.pos || p.pos === "Sans objet")) { ko(`${n} : préciser la position / le côté`); bad = true; }
+      if (ex.ref && !p.ref) {
+        if (photoPiece) warn(`${n} : référence non saisie, identification par la photo seulement`);
+        else { ko(`${n} : référence de la pièce ou photo de l’ancienne pièce obligatoire`); bad = true; }
+      }
+      if (!bad) ok(`${n} : ${p.qte} × ${formatF(p.pu)}${p.ref ? ` · réf. ${p.ref}` : ""}`);
+      if (p.qual === "Occasion") warn(`${n} : pièce d’occasion, vérifier l’état avant paiement`);
+      const meme = (d) => (d.lignes || []).find((x) => x.piece && norm(x.piece.nom) === norm(p.nom));
+      const deja = v.camion && recentes.find((d) => norm(d.camion) === norm(v.camion) && meme(d));
+      if (deja) warn(`${n} : déjà demandée pour ${v.camion} — ${deja.num} du ${formatDate(deja.date)}`);
+      const ref = recentes
+        .map((d) => ({ d, x: (d.lignes || []).find((x) => x.piece && norm(x.piece.nom) === norm(p.nom)
+          && norm(x.piece.spec) === norm(p.spec) && x.piece.pu > 0) }))
+        .find((o) => o.x);
+      if (ref && p.pu > ref.x.piece.pu * 1.25) {
+        warn(`${n} : prix unitaire +${Math.round((p.pu / ref.x.piece.pu - 1) * 100)} % par rapport à ${ref.d.num} (${formatF(ref.x.piece.pu)})`);
+      }
+    });
+    if (v.devis === "1" && circ.palier !== config.seuils[0]) warn("Un seul devis pour ce montant : comparer au moins 2 fournisseurs");
+    if (!photoPiece) warn("Photo de l’ancienne pièce ou de sa plaque recommandée");
+  }
+
+  // Doublon possible : même bénéficiaire, même total, à ±3 jours
+  const nb = norm(v.benef);
+  const doublon = nb && v.total > 0 && autres.find((d) => norm(d.benef) === nb
+    && Math.round(d.total) === Math.round(v.total)
+    && Math.abs((new Date(d.date) - new Date(v.date)) / 86400000) <= 3);
+  if (doublon) warn(`Doublon possible : ${doublon.num} du ${formatDate(doublon.date)} (${formatF(doublon.total)}, même bénéficiaire)`);
+
+  return { checks: out, bloquant: out.some((c) => c.s === "ko"), circuit: circ };
+}

@@ -1,0 +1,11 @@
+// Logique métier du module Caisse — partagée entre l'application (écrans)
+// et les Cloud Functions (contrôle côté serveur). Aucune dépendance à Firebase ici.
+export * from "./config-defaut.js";
+export * from "./outils.js";
+export * from "./montants.js";
+export * from "./circuit.js";
+export * from "./permissions.js";
+export * from "./controles.js";
+export * from "./transitions.js";
+export * from "./numerotation.js";
+export * from "./pneus.js";

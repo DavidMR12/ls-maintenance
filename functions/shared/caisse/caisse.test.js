@@ -1,0 +1,294 @@
+import { describe, it, expect } from "vitest";
+import {
+  CONFIG_DEFAUT, calculerTotaux, lignePiece, estMobileMoney, formatF,
+  palierPour, circuitPour, etapesDuPalier,
+  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler,
+  controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
+  creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
+  formaterNumero, cleCompteur, decalerMois,
+} from "./index.js";
+
+const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
+const NOW = 1_790_000_000_000;
+const user = (uid, roles) => ({ uid, nom: `Nom ${uid}`, roles });
+const DG = user("dg", ["DG"]);
+const RAF = user("raf", ["RAF"]);
+const TECH = user("tech", ["TECH"]);
+const CAISSE = user("caisse", ["CAISSE"]);
+const SUP = user("sup", ["SUP"]);
+const AUTRE = user("autre", ["SUP"]);
+
+/** Formulaire valide minimal (ration payée en espèces) */
+const form = (o = {}) => ({
+  type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05",
+  objet: "Ration chauffeurs convoi Tongon", camion: "", lignes: [{ lib: "Ration", mt: 5000 }],
+  mode: "Espèces", benef: "Koné Ali", wave: "", executant: "m1", executantNom: "Caissier",
+  demandeurNom: "Nom sup", obs: "", ...o,
+});
+const avecTotaux = (v) => ({ ...v, ...calculerTotaux(v.lignes, v.mode, config.fraisPct) });
+const nouvelle = (o = {}, photos = []) => creerDemande(form(o), SUP, config, { now: NOW, num: "LS-2610-001", photos });
+
+describe("Montants", () => {
+  it("additionne les lignes et applique 1 % de frais en mobile money", () => {
+    expect(calculerTotaux([{ mt: 100000 }, { mt: 50000 }], "Mobile money (Wave)", 1)).toEqual({ montant: 150000, frais: 1500, total: 151500 });
+  });
+  it("pas de frais en espèces ou par virement", () => {
+    expect(calculerTotaux([{ mt: 100000 }], "Espèces", 1).frais).toBe(0);
+    expect(calculerTotaux([{ mt: 100000 }], "Virement bancaire", 1).frais).toBe(0);
+  });
+  it("reconnaît Wave, Orange, MTN, Moov comme mobile money", () => {
+    ["Wave", "Orange Money", "MTN MoMo", "Moov Money", "mobile"].forEach((m) => expect(estMobileMoney(m)).toBe(true));
+    expect(estMobileMoney("Espèces")).toBe(false);
+  });
+  it("arrondit les frais à l'entier", () => {
+    expect(calculerTotaux([{ mt: 12345 }], "Wave", 1).frais).toBe(123);
+  });
+  it("ligne pièce : montant = arrondi(quantité × prix unitaire)", () => {
+    const l = lignePiece({ fam: "Filtration", nom: "Filtre à huile", qte: 3, pu: 12500.4, qual: "Adaptable", ref: "jx0818" });
+    expect(l.mt).toBe(37501);
+    expect(l.piece.ref).toBe("JX0818");
+    expect(l.lib).toContain("3 × Filtre à huile");
+  });
+  it("affiche les montants « 150 000 F »", () => {
+    expect(formatF(150000)).toBe("150 000 F");
+  });
+});
+
+describe("Circuit de validation", () => {
+  it("palier selon le total (≤ 50 000, ≤ 300 000, au-delà)", () => {
+    expect(palierPour(50000, config.seuils).nom).toBe("Palier 1");
+    expect(palierPour(50001, config.seuils).nom).toBe("Palier 2");
+    expect(palierPour(300000, config.seuils).nom).toBe("Palier 2");
+    expect(palierPour(300001, config.seuils).nom).toBe("Palier 3");
+  });
+  it("mode « un » : une seule étape « Validation financière » RAF ou DG", () => {
+    expect(etapesDuPalier(config.seuils[0])).toEqual([{ label: "Validation financière", roles: ["RAF", "DG"] }]);
+  });
+  it("mode « tous » : une étape par rôle, dans l'ordre", () => {
+    expect(etapesDuPalier(config.seuils[1]).map((e) => e.label)).toEqual(["Validation RAF", "Validation DG"]);
+  });
+  it("accord préalable du responsable technique pour la Maintenance", () => {
+    const c = circuitPour("Maintenance", 20000, config);
+    expect(c.etapes.map((e) => e.label)).toEqual(["Accord Resp. technique (maintenance)", "Validation financière"]);
+    expect(c.etapes[0].roles).toEqual(["TECH"]);
+  });
+  it("pas d'accord préalable pour l'Opération", () => {
+    expect(circuitPour("Opération", 20000, config).etapes).toHaveLength(1);
+  });
+  it("palier sans rôle valide : repli sur la DG", () => {
+    expect(etapesDuPalier({ mode: "tous", roles: ["XXX"] })).toEqual([{ label: "Validation", roles: ["DG"] }]);
+  });
+  it("le circuit est figé dans la demande à la création", () => {
+    const d = nouvelle();
+    expect(d.circuit.every((e) => e.fait === null)).toBe(true);
+    expect(d.palier).toBe("Palier 1");
+    expect(d.etape).toBe(0);
+    expect(d.statut).toBe("attente");
+  });
+});
+
+describe("Permissions", () => {
+  const d = () => nouvelle();
+  it("valider : un des rôles de l'étape, ou la DG partout", () => {
+    expect(peutValider(d(), RAF, config)).toBe(true);
+    expect(peutValider(d(), DG, config)).toBe(true);
+    expect(peutValider(d(), SUP, config)).toBe(false);
+    const m = creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 5000 }] }), SUP, config, { now: NOW, num: "x" });
+    expect(peutValider(m, TECH, config)).toBe(true);
+    expect(peutValider(m, RAF, config)).toBe(false);
+    expect(peutValider(m, DG, { ...config, dgPartout: false })).toBe(false);
+  });
+  it("refuser : en attente, et peut valider ou DG ou RAF", () => {
+    const m = creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 5000 }] }), SUP, config, { now: NOW, num: "x" });
+    expect(peutRefuser(m, RAF, config)).toBe(true);
+    expect(peutRefuser(m, TECH, config)).toBe(true);
+    expect(peutRefuser(m, SUP, config)).toBe(false);
+  });
+  it("payer : validée non payée, rôle Caisse, RAF ou DG", () => {
+    const v = { ...d(), statut: "valide" };
+    expect(peutPayer(v, CAISSE)).toBe(true);
+    expect(peutPayer(v, SUP)).toBe(false);
+    expect(peutPayer({ ...v, paiement: { at: 1 } }, CAISSE)).toBe(false);
+    expect(peutPayer(d(), CAISSE)).toBe(false);
+  });
+  it("joindre le reçu : validée et payée sans reçu, Caisse/RAF/DG ou le demandeur", () => {
+    const p = { ...d(), statut: "valide", paiement: { at: 1 } };
+    expect(peutJoindreRecu(p, CAISSE)).toBe(true);
+    expect(peutJoindreRecu(p, SUP)).toBe(true);
+    expect(peutJoindreRecu(p, AUTRE)).toBe(false);
+    expect(peutJoindreRecu({ ...p, recu: { at: 1 } }, CAISSE)).toBe(false);
+  });
+  it("modifier : en attente à l'étape 0 ou refusée, par le demandeur ou la DG", () => {
+    expect(peutModifier(d(), SUP)).toBe(true);
+    expect(peutModifier(d(), DG)).toBe(true);
+    expect(peutModifier(d(), AUTRE)).toBe(false);
+    expect(peutModifier({ ...d(), etape: 1 }, SUP)).toBe(false);
+    expect(peutModifier({ ...d(), statut: "refuse", etape: 1 }, SUP)).toBe(true);
+    expect(peutModifier({ ...d(), statut: "valide" }, DG)).toBe(false);
+  });
+  it("annuler : en attente (demandeur, DG, RAF) ou validée non payée (DG)", () => {
+    expect(peutAnnuler(d(), SUP)).toBe(true);
+    expect(peutAnnuler(d(), RAF)).toBe(true);
+    expect(peutAnnuler(d(), AUTRE)).toBe(false);
+    const v = { ...d(), statut: "valide" };
+    expect(peutAnnuler(v, DG)).toBe(true);
+    expect(peutAnnuler(v, RAF)).toBe(false);
+    expect(peutAnnuler({ ...v, paiement: { at: 1 } }, DG)).toBe(false);
+    expect(peutAnnuler({ ...d(), statut: "annule" }, DG)).toBe(false);
+  });
+});
+
+describe("Contrôles à la saisie", () => {
+  const ctl = (o, ctx = {}) => controlerDemande(avecTotaux(form(o)), { config, photos: [], autres: [], aujourdhui: "2026-10-05", ...ctx });
+  const ko = (r) => r.checks.filter((c) => c.s === "ko").map((c) => c.m);
+  const warn = (r) => r.checks.filter((c) => c.s === "warn").map((c) => c.m);
+
+  it("formulaire valide : rien de bloquant", () => {
+    expect(ctl({}).bloquant).toBe(false);
+  });
+  it("bloquants de base : site, objet, ligne, libellé, bénéficiaire, exécutant, demandeur, date", () => {
+    expect(ko(ctl({ site: "" }))).toContain("Choisir le site concerné");
+    expect(ctl({ objet: "court" }).bloquant).toBe(true);
+    expect(ctl({ lignes: [] }).bloquant).toBe(true);
+    expect(ko(ctl({ lignes: [{ lib: "", mt: 500 }] }))).toContain("Chaque montant doit avoir un libellé");
+    expect(ctl({ benef: "Al" }).bloquant).toBe(true);
+    expect(ko(ctl({ executant: "" }))).toContain("Désigner l’exécutant du paiement");
+    expect(ctl({ demandeurNom: "" }).bloquant).toBe(true);
+    expect(ko(ctl({ date: "" }))).toContain("Date manquante");
+  });
+  it("mobile money : numéro à 10 chiffres, ou 13 chiffres commençant par 225", () => {
+    expect(ctl({ mode: "Mobile money (Wave)", wave: "07 00 00 00 0" }).bloquant).toBe(true);
+    expect(ctl({ mode: "Mobile money (Wave)", wave: "07 00 00 00 00" }).bloquant).toBe(false);
+    expect(ctl({ mode: "Mobile money (Wave)", wave: "+225 07 00 00 00 00" }).bloquant).toBe(false);
+  });
+  it("photo obligatoire selon le type (carburant) ou le palier 3", () => {
+    expect(ctl({ type: "carburant" }).bloquant).toBe(true);
+    expect(ctl({ type: "carburant" }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
+    expect(ctl({ lignes: [{ lib: "Gros achat", mt: 400000 }] }).bloquant).toBe(true);
+    expect(ctl({ lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
+  });
+  it("avertissements : date future, pas de photo, immatriculation, ration > 10 000 F", () => {
+    expect(warn(ctl({ date: "2026-12-01" }))).toContain("Date dans le futur : vérifiez");
+    expect(warn(ctl({}))).toContain("Aucune photo jointe — recommandé pour la caisse");
+    expect(warn(ctl({ type: "route" }))).toContain("Immatriculation du camion recommandée pour ce type de dépense");
+    expect(warn(ctl({ lignes: [{ lib: "Ration", mt: 15000 }] })).some((m) => m.startsWith("Ration supérieure"))).toBe(true);
+  });
+  it("doublon possible : même bénéficiaire et total à ±3 jours (hors annulées / refusées)", () => {
+    const autre = { num: "LS-2610-009", benef: "KONÉ ali", total: 5000, date: "2026-10-03", statut: "valide" };
+    expect(warn(ctl({}, { autres: [autre] })).some((m) => m.startsWith("Doublon possible : LS-2610-009"))).toBe(true);
+    expect(warn(ctl({}, { autres: [{ ...autre, statut: "annule" }] })).some((m) => m.startsWith("Doublon"))).toBe(false);
+    expect(warn(ctl({}, { autres: [{ ...autre, date: "2026-09-20" }] })).some((m) => m.startsWith("Doublon"))).toBe(false);
+  });
+
+  describe("pièces", () => {
+    const piece = (p) => lignePiece({ fam: "Filtration", nom: "Filtre à huile", qte: 2, pu: 8000, qual: "Adaptable", pos: "Sans objet", ref: "JX0818", ...p });
+    const pf = (o = {}, ctx = {}) => ctl({
+      type: "pieces", service: "Maintenance", camion: "1791LR01", modele: "HOWO 371",
+      fournisseur: "RIMCO", cause: "Usure normale", devis: "2", lignes: [piece()], ...o,
+    }, { photos: [{ label: "Justificatif" }], ...ctx });
+    it("une demande de pièces complète passe", () => {
+      expect(pf().bloquant).toBe(false);
+    });
+    it("camion, modèle, fournisseur et cause obligatoires", () => {
+      expect(pf({ camion: "" }).bloquant).toBe(true);
+      expect(pf({ modele: "" }).bloquant).toBe(true);
+      expect(pf({ fournisseur: "" }).bloquant).toBe(true);
+      expect(pf({ cause: "" }).bloquant).toBe(true);
+    });
+    it("famille, pièce exacte, quantité et prix unitaire obligatoires", () => {
+      expect(pf({ lignes: [piece({ nom: "" })] }).bloquant).toBe(true);
+      expect(pf({ lignes: [piece({ pu: 0 })] }).bloquant).toBe(true);
+    });
+    it("exigences par famille : précision, position, référence ou photo de l'ancienne pièce", () => {
+      expect(exigencesFamille("Lubrifiants et fluides").req).toBe(true);
+      expect(pf({ lignes: [piece({ fam: "Lubrifiants et fluides", nom: "Huile moteur", ref: "" })] }).bloquant).toBe(true);
+      expect(pf({ lignes: [piece({ fam: "Freinage", nom: "Tambour", pos: "Sans objet" })] }).bloquant).toBe(true);
+      expect(pf({ lignes: [piece({ ref: "" })] }).bloquant).toBe(true);
+      const avecPhoto = pf({ lignes: [piece({ ref: "" })] }, { photos: [{ label: PHOTO_ANCIENNE_PIECE }] });
+      expect(avecPhoto.bloquant).toBe(false);
+      expect(warn(avecPhoto).some((m) => m.includes("identification par la photo seulement"))).toBe(true);
+    });
+    it("avertit : occasion, même pièce déjà demandée, prix +25 %, devis unique hors palier 1", () => {
+      expect(warn(pf({ lignes: [piece({ qual: "Occasion" })] })).some((m) => m.includes("pièce d’occasion"))).toBe(true);
+      const prec = { num: "LS-2609-004", date: "2026-09-10", camion: "1791LR01", statut: "valide", createdAt: 1,
+        lignes: [piece({ pu: 6000 })] };
+      const w = warn(pf({}, { autres: [prec] }));
+      expect(w.some((m) => m.includes("déjà demandée pour 1791LR01 — LS-2609-004"))).toBe(true);
+      expect(w.some((m) => m.includes("prix unitaire +33 %"))).toBe(true);
+      expect(warn(pf({ devis: "1", lignes: [piece({ qte: 10, pu: 8000 })] })).some((m) => m.startsWith("Un seul devis"))).toBe(true);
+    });
+  });
+});
+
+describe("Transitions", () => {
+  const maint = () => creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 100000 }] }),
+    SUP, config, { now: NOW, num: "LS-2610-002" });
+
+  it("création : recalcule les totaux côté serveur et refuse un formulaire incomplet", () => {
+    const d = creerDemande({ ...form({ mode: "Wave", wave: "0700000000" }), montant: 1, total: 1 }, SUP, config, { now: NOW, num: "n" });
+    expect(d.total).toBe(5050);
+    expect(d.histo[0].action).toBe("Demande créée");
+    expect(() => creerDemande(form({ site: "" }), SUP, config, { now: NOW, num: "n" })).toThrow(ErreurMetier);
+  });
+  it("validation étape par étape, puis statut « validée » à la dernière", () => {
+    let d = maint(); // accord TECH, puis RAF, puis DG
+    expect(d.circuit).toHaveLength(3);
+    expect(() => valider(d, RAF, config, { now: NOW })).toThrow(/valider/);
+    d = valider(d, TECH, config, { now: NOW, note: "ok" });
+    expect(d.etape).toBe(1);
+    expect(d.circuit[0].fait.by.uid).toBe("tech");
+    d = valider(d, RAF, config, { now: NOW });
+    d = valider(d, DG, config, { now: NOW });
+    expect(d.statut).toBe("valide");
+    expect(d.histo.at(-1).action).toBe("Demande validée — à payer");
+  });
+  it("refus : motif de 4 caractères minimum", () => {
+    expect(() => refuser(maint(), RAF, config, { now: NOW, motif: "non" })).toThrow(/motif/);
+    const r = refuser(maint(), RAF, config, { now: NOW, motif: "Devis manquant" });
+    expect(r.statut).toBe("refuse");
+    expect(r.refus.motif).toBe("Devis manquant");
+  });
+  it("paiement puis reçu (photo obligatoire)", () => {
+    let d = { ...nouvelle(), statut: "valide" };
+    expect(() => joindreRecu(d, CAISSE, config, { now: NOW, photo: { id: "p" } })).toThrow();
+    d = payer(d, CAISSE, config, { now: NOW, mode: "Espèces", ref: "C-12" });
+    expect(d.paiement.ref).toBe("C-12");
+    expect(() => joindreRecu(d, CAISSE, config, { now: NOW, photo: null })).toThrow(/photo/);
+    d = joindreRecu(d, SUP, config, { now: NOW, photo: { id: "r" }, note: "Facture 0245" });
+    expect(d.recu.photo.id).toBe("r");
+  });
+  it("modification : retour en attente à l'étape 0, circuit recalculé, paiement et reçu effacés, photos ajoutées", () => {
+    const r = refuser(maint(), RAF, config, { now: NOW, motif: "Montant trop élevé" });
+    const m = modifier({ ...r, photos: [{ id: "a" }] }, form({ lignes: [{ lib: "Ration", mt: 3000 }] }), SUP, config,
+      { now: NOW + 1, nouvellesPhotos: [{ id: "b" }] });
+    expect(m.statut).toBe("attente");
+    expect(m.etape).toBe(0);
+    expect(m.circuit).toHaveLength(1);
+    expect(m.photos.map((p) => p.id)).toEqual(["a", "b"]);
+    expect(m.paiement).toBeNull();
+    expect(m.histo.at(-1).action).toBe("Modifiée et renvoyée en validation");
+    expect(m.num).toBe(r.num);
+  });
+  it("annulation : motif facultatif, refusée si non autorisé", () => {
+    expect(annuler(nouvelle(), SUP, config, { now: NOW }).statut).toBe("annule");
+    expect(() => annuler(nouvelle(), AUTRE, config, { now: NOW })).toThrow();
+  });
+  it("l'historique ne fait que s'allonger", () => {
+    const d = maint();
+    const v = valider(d, TECH, config, { now: NOW });
+    expect(v.histo.slice(0, d.histo.length)).toEqual(d.histo);
+    expect(v.histo.length).toBe(d.histo.length + 1);
+  });
+});
+
+describe("Numérotation", () => {
+  it("LS-AAMM-NNN sur 3 chiffres, mois de la dépense", () => {
+    expect(formaterNumero("LS", "2026-10", 14)).toBe("LS-2610-014");
+    expect(formaterNumero("PN", "2026-03", 3)).toBe("PN-2603-003");
+    expect(cleCompteur("LS", "2026-10")).toBe("LS-2610");
+  });
+  it("décalage de mois", () => {
+    expect(decalerMois("2026-01", -1)).toBe("2025-12");
+    expect(decalerMois("2026-12", 1)).toBe("2027-01");
+  });
+});

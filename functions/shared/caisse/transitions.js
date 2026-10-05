@@ -1,0 +1,136 @@
+// Transitions d'une demande. Fonctions pures : elles reçoivent la demande et
+// renvoient la nouvelle version, ou lèvent une erreur (message en français)
+// si l'action n'est pas permise. Les Cloud Functions les appliquent côté serveur.
+//
+// utilisateur = { uid, nom, roles: [...] } ; horodatage `now` en millisecondes.
+import { circuitPour } from "./circuit.js";
+import { calculerTotaux } from "./montants.js";
+import { controlerDemande, typeDe } from "./controles.js";
+import { moisDe } from "./outils.js";
+import {
+  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler,
+} from "./permissions.js";
+
+export class ErreurMetier extends Error {}
+const refus = (m) => { throw new ErreurMetier(m); };
+
+const signature = (u) => ({ uid: u.uid || null, nom: u.nom || "" });
+const histo = (u, now, action, note = "") => ({ at: now, by: signature(u), action, note });
+const copie = (d) => JSON.parse(JSON.stringify(d));
+
+/** Champs saisis, recalculés côté serveur (on ne fait pas confiance aux totaux envoyés) */
+function champsSaisis(v, config) {
+  const t = typeDe(v.type, config);
+  const lignes = (v.lignes || []).map((l) => ({
+    lib: String(l.lib || "").trim(),
+    mt: Math.round(Number(l.mt) || 0),
+    ...(l.piece ? { piece: l.piece } : {}),
+  }));
+  const { montant, frais, total } = calculerTotaux(lignes, v.mode, config.fraisPct);
+  const circ = circuitPour(v.service, total, config);
+  return {
+    champs: {
+      type: v.type, typeNom: t.nom, poste: t.poste, service: v.service, site: v.site, date: v.date,
+      mois: moisDe(v.date), objet: String(v.objet || "").trim(), camion: String(v.camion || "").toUpperCase(),
+      lignes, montant, frais, total, mode: v.mode, benef: String(v.benef || "").trim(),
+      wave: String(v.wave || "").replace(/[^\d+]/g, ""), executant: v.executant || "",
+      executantNom: v.executantNom || "", obs: v.obs || "", modele: v.modele || "",
+      fournisseur: v.fournisseur || "", cause: v.cause || "", devis: v.devis || "",
+      palier: circ.palier.nom, circuit: circ.etapes, etape: 0, statut: "attente", refus: null,
+    },
+    valeurs: { ...v, lignes, montant, frais, total },
+  };
+}
+
+/**
+ * Nouvelle demande. `num` est attribué par le serveur (compteur du mois).
+ * @param v       valeurs du formulaire
+ * @param photos  [{id, label, at}] déjà envoyées dans Storage
+ */
+export function creerDemande(v, u, config, { now, num, photos = [], autres = [] }) {
+  const { champs, valeurs } = champsSaisis(v, config);
+  const ctl = controlerDemande(valeurs, { config, photos, autres });
+  if (ctl.bloquant) refus(ctl.checks.find((c) => c.s === "ko").m);
+  return {
+    ...champs, num, photos,
+    demandeur: { uid: u.uid || null, nom: String(v.demandeurNom || u.nom || "").trim() },
+    paiement: null, recu: null, annulation: null,
+    createdAt: now, updatedAt: now,
+    histo: [histo(u, now, "Demande créée")],
+  };
+}
+
+export function valider(d, u, config, { now, note = "" }) {
+  if (!peutValider(d, u, config)) refus("Vous ne pouvez pas valider cette étape.");
+  const c = copie(d);
+  const etape = c.circuit[c.etape];
+  etape.fait = { at: now, by: signature(u), note };
+  c.histo.push(histo(u, now, `Validé : ${etape.label}`, note));
+  if (c.etape >= c.circuit.length - 1) {
+    c.statut = "valide";
+    c.histo.push(histo(u, now, "Demande validée — à payer"));
+  } else {
+    c.etape += 1;
+  }
+  c.updatedAt = now;
+  return c;
+}
+
+export function refuser(d, u, config, { now, motif }) {
+  if (!peutRefuser(d, u, config)) refus("Vous ne pouvez pas refuser cette demande.");
+  const m = String(motif || "").trim();
+  if (m.length < 4) refus("Indiquez le motif du refus.");
+  const c = copie(d);
+  c.statut = "refuse";
+  c.refus = { at: now, by: signature(u), motif: m };
+  c.histo.push(histo(u, now, "Refusée", m));
+  c.updatedAt = now;
+  return c;
+}
+
+export function payer(d, u, config, { now, mode, ref = "", photo = null }) {
+  if (!peutPayer(d, u)) refus("Vous ne pouvez pas enregistrer le paiement de cette demande.");
+  const c = copie(d);
+  c.paiement = { at: now, by: signature(u), mode: mode || c.mode, ref: String(ref).trim(), photo };
+  c.mode = mode || c.mode;
+  c.histo.push(histo(u, now, "Paiement effectué", c.paiement.ref));
+  c.updatedAt = now;
+  return c;
+}
+
+export function joindreRecu(d, u, config, { now, photo, note = "" }) {
+  if (!peutJoindreRecu(d, u)) refus("Vous ne pouvez pas joindre le reçu de cette demande.");
+  if (!photo) refus("La photo du reçu est obligatoire.");
+  const c = copie(d);
+  c.recu = { at: now, by: signature(u), photo, note: String(note).trim() };
+  c.histo.push(histo(u, now, "Reçu joint", c.recu.note));
+  c.updatedAt = now;
+  return c;
+}
+
+/** Modification : la demande repart en attente à l'étape 0, circuit recalculé, paiement et reçu effacés */
+export function modifier(d, v, u, config, { now, nouvellesPhotos = [], autres = [] }) {
+  if (!peutModifier(d, u)) refus("Vous ne pouvez pas modifier cette demande.");
+  const photos = (d.photos || []).concat(nouvellesPhotos);
+  const { champs, valeurs } = champsSaisis(v, config);
+  const ctl = controlerDemande(valeurs, { config, photos, autres });
+  if (ctl.bloquant) refus(ctl.checks.find((c) => c.s === "ko").m);
+  const nomDemandeur = String(v.demandeurNom || "").trim();
+  const c = {
+    ...copie(d), ...champs, photos,
+    demandeur: d.demandeur && d.demandeur.nom === nomDemandeur ? d.demandeur : { uid: u.uid || null, nom: nomDemandeur },
+    paiement: null, recu: null, updatedAt: now,
+  };
+  c.histo = (d.histo || []).concat([histo(u, now, "Modifiée et renvoyée en validation")]);
+  return c;
+}
+
+export function annuler(d, u, config, { now, motif = "" }) {
+  if (!peutAnnuler(d, u)) refus("Vous ne pouvez pas annuler cette demande.");
+  const c = copie(d);
+  c.statut = "annule";
+  c.annulation = { at: now, by: signature(u), motif: String(motif).trim() };
+  c.histo.push(histo(u, now, "Annulée", c.annulation.motif));
+  c.updatedAt = now;
+  return c;
+}

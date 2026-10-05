@@ -1,0 +1,52 @@
+// Permissions sur une demande. Utilisées par l'écran (boutons affichés)
+// ET par les Cloud Functions (refus côté serveur) : une seule source de vérité.
+//
+// utilisateur = { uid, nom, roles: ["DG", "RAF", …] } (rôles Caisse de la personne connectée)
+
+const a = (u, role) => Array.isArray(u?.roles) && u.roles.includes(role);
+
+/** Étape en cours (seulement pour une demande en attente) */
+export const etapeCourante = (d) => (d.statut === "attente" ? d.circuit?.[d.etape] || null : null);
+
+/** La demande a-t-elle été formulée par cet utilisateur ? */
+export const estDemandeur = (d, u) => !!(u?.uid && d.demandeur?.uid && d.demandeur.uid === u.uid);
+
+export function peutValider(d, u, config) {
+  const e = etapeCourante(d);
+  if (!e) return false;
+  return e.roles.some((r) => a(u, r)) || (!!config.dgPartout && a(u, "DG"));
+}
+
+export function peutRefuser(d, u, config) {
+  if (d.statut !== "attente") return false;
+  return peutValider(d, u, config) || a(u, "DG") || a(u, "RAF");
+}
+
+export function peutPayer(d, u) {
+  if (d.statut !== "valide" || d.paiement) return false;
+  return a(u, "CAISSE") || a(u, "RAF") || a(u, "DG");
+}
+
+export function peutJoindreRecu(d, u) {
+  if (d.statut !== "valide" || !d.paiement || d.recu) return false;
+  return a(u, "CAISSE") || a(u, "RAF") || a(u, "DG") || estDemandeur(d, u);
+}
+
+export function peutModifier(d, u) {
+  if (d.statut === "attente" && d.etape === 0 && (estDemandeur(d, u) || a(u, "DG"))) return true;
+  if (d.statut === "refuse" && (estDemandeur(d, u) || a(u, "DG"))) return true;
+  return false;
+}
+
+export function peutAnnuler(d, u) {
+  if (d.statut === "annule") return false;
+  if (d.statut === "attente" && (estDemandeur(d, u) || a(u, "DG") || a(u, "RAF"))) return true;
+  if (d.statut === "valide" && !d.paiement && a(u, "DG")) return true;
+  return false;
+}
+
+/** Paramètres de la caisse : réservés à la DG */
+export const peutParametrer = (u) => a(u, "DG");
+
+/** Exécutants possibles du paiement : membres Caisse ou RAF */
+export const ROLES_EXECUTANTS = ["CAISSE", "RAF"];
