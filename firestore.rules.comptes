@@ -1,0 +1,105 @@
+// =============================================================
+// Règles Firestore VERROUILLÉES — à publier au moment de la bascule vers la
+// connexion individuelle (tous les comptes créés et les codes distribués).
+// Elles remplacent firestore.rules : renommer ce fichier en firestore.rules,
+// puis `firebase deploy --only firestore:rules --project lst-maintenance`.
+//
+// Rôles lus dans le jeton de connexion (custom claims posés par functions/comptes.js) :
+//   m = rôle Maintenance (responsable | saisie | consultation)
+//   c = rôle Caisse (DG | RAF | TECH | OPS | CAISSE | SUP)
+//   actif = compte actif
+//   name = nom de la personne (identique au champ `maintenancier` des saisies)
+// =============================================================
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function connecte() { return request.auth != null && request.auth.token.get('actif', false) == true; }
+    function roleM() { return request.auth.token.get('m', ''); }
+    function roleC() { return request.auth.token.get('c', ''); }
+    function nom() { return request.auth.token.get('name', ''); }
+    function lecteurMaintenance() { return connecte() && roleM() in ['responsable', 'saisie', 'consultation']; }
+    function saisieMaintenance() { return connecte() && roleM() in ['responsable', 'saisie']; }
+    function responsable() { return connecte() && roleM() == 'responsable'; }
+    function membreCaisse() { return connecte() && roleC() in ['DG', 'RAF', 'TECH', 'OPS', 'CAISSE', 'SUP']; }
+
+    // Champs de validation / contrôle : réservés aux responsables, jamais sur leur propre saisie
+    function champsValidation() {
+      return ['validation', 'validatedBy', 'validatedAt', 'validation_achat', 'achat_valide_par',
+              'achat_valide_le', 'achat_motif_refus', 'controlled', 'controlledBy', 'controlledAt'];
+    }
+    function toucheValidation() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(champsValidation());
+    }
+    function peutValiderCetteSaisie() {
+      return responsable()
+        && resource.data.get('maintenancier', '') != nom()
+        && resource.data.get('paye_par', '') != nom();
+    }
+
+    // ---------- Comptes (écrits par les Cloud Functions uniquement) ----------
+    match /annuaire/{uid} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /utilisateurs/{uid} {
+      allow read: if connecte();
+      allow write: if false;
+    }
+
+    // ---------- Maintenance ----------
+    match /entries/{entryId} {
+      allow read: if lecteurMaintenance();
+      // À la création, une saisie ne peut pas arriver déjà validée
+      allow create: if saisieMaintenance()
+        && request.resource.data.get('validation', 'en_attente') == 'en_attente'
+        && request.resource.data.get('validation_achat', 'en_attente') == 'en_attente';
+      allow update: if saisieMaintenance() && (!toucheValidation() || peutValiderCetteSaisie());
+      // Suppression : responsable, ou l'auteur dans les 24 h
+      allow delete: if responsable()
+        || (saisieMaintenance() && resource.data.get('maintenancier', '') == nom()
+            && request.time < resource.data.ts + duration.value(24, 'h'));
+    }
+
+    match /stock/{stockId} {
+      allow read: if lecteurMaintenance() || membreCaisse();
+      allow write: if saisieMaintenance();
+    }
+
+    // Registre de pneus partagé Maintenance / Caisse (la Caisse écrit via ses Cloud Functions)
+    match /pneus/{serial} {
+      allow read: if lecteurMaintenance() || membreCaisse();
+      allow write: if saisieMaintenance();
+    }
+    match /journal_pneus/{id} {
+      allow read: if lecteurMaintenance() || membreCaisse();
+      allow create: if saisieMaintenance();
+      allow update, delete: if false;
+    }
+
+    // Notifications push : chacun gère le jeton de son téléphone
+    match /push_tokens/{token} {
+      allow create, update, delete: if connecte();
+      allow read: if false;
+    }
+
+    // ---------- Caisse : lecture par ses membres, écriture par les Cloud Functions ----------
+    match /demandes/{id} {
+      allow read: if membreCaisse();
+      allow write: if false;
+    }
+    match /lots_pneus/{id} {
+      allow read: if membreCaisse();
+      allow write: if false;
+    }
+    match /caisse_config/{doc} {
+      allow read: if membreCaisse();
+      allow write: if false;
+    }
+
+    // Tout le reste (compteurs, config…) : interdit
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

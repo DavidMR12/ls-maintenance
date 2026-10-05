@@ -20,6 +20,11 @@ import { getMessaging } from "firebase-admin/messaging";
 initializeApp();
 const db = getFirestore();
 
+// Comptes et rôles (connexion individuelle) : voir comptes.js
+export {
+  initialiserComptes, creerComptesInitiaux, creerCompte, modifierCompte, reinitialiserCode,
+} from "./comptes.js";
+
 const REGION = "europe-west1";
 const JETON_INVALIDE = new Set([
   "messaging/registration-token-not-registered",

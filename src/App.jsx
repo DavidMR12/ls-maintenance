@@ -1,6 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
+import Logo from "./Logo";
+import Connexion from "./Connexion";
+import Comptes from "./Comptes";
+import {
+  suivreSession, suivreAnnuaire, seDeconnecter, changerMonCode, messageErreur,
+  LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
+} from "./session";
 import { app as firebaseApp, VAPID_PUBLIC_KEY } from "./firebase";
 import {
   Wrench, AlertTriangle, Package, ShoppingCart, PackageOpen,
@@ -10,7 +17,7 @@ import {
   Camera, WifiOff, Wifi, X, Loader2, Lock, AlertCircle, Timer,
   Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck,
   TrendingUp, TrendingDown, ArrowLeft, Layers,
-  CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell,
+  CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell, LogOut, KeyRound, Users, Wallet, LayoutGrid,
 } from "lucide-react";
 import {
   subscribeEntries,
@@ -34,33 +41,6 @@ import {
   flushPendingPhotos,
   countPendingPhotos,
 } from "./firestore-service";
-
-// =====================================================================
-// LOGO COMPONENT (inline SVG)
-// =====================================================================
-function Logo({ size = 40, withText = false, light = false }) {
-  return (
-    <svg viewBox="0 0 400 480" width={size} height={withText ? size * 1.2 : size}>
-      {/* Orange chevron */}
-      <path d="M 105 110 L 205 110 L 245 170 L 215 195 L 155 195 L 105 270 L 105 110 Z" fill="#B85A1F"/>
-      <path d="M 105 110 L 205 110 L 240 165 L 145 165 L 105 215 L 105 110 Z" fill="#E97A28"/>
-      {/* Blue chevron */}
-      <path d="M 195 200 L 295 200 L 295 365 L 245 290 L 185 290 L 155 240 L 195 200 Z" fill={light ? "#1E4D8B" : "#1E4D8B"}/>
-      <path d="M 195 200 L 295 200 L 295 320 L 255 265 L 165 265 L 155 240 L 195 200 Z" fill="#2E78D0"/>
-      {withText && (
-        <>
-          <text x="200" y="410" fontFamily="Trebuchet MS, sans-serif"
-                fontSize="58" fontWeight="800"
-                fill={light ? "#FFFFFF" : "#2E78D0"}
-                textAnchor="middle">LOGISTIC</text>
-          <text x="200" y="460" fontFamily="Trebuchet MS, sans-serif"
-                fontSize="38" fontWeight="800" fill="#E97A28"
-                textAnchor="middle">&amp;TRANSPORT</text>
-        </>
-      )}
-    </svg>
-  );
-}
 
 // =====================================================================
 // CONFIG
@@ -225,7 +205,7 @@ const sitesAvecHistorique = (...listes) => {
   return [...SITES, ...[...anciens].sort()];
 };
 
-const MAINTENANCIERS_GROUPES = [
+let MAINTENANCIERS_GROUPES = [
   {
     categorie: "Direction",
     membres: [
@@ -268,7 +248,22 @@ const MAINTENANCIERS_GROUPES = [
 
 // Liste plate dérivée, utilisée pour les filtres et autres besoins
 // qui n'ont pas besoin du groupement par catégorie.
-const MAINTENANCIERS = MAINTENANCIERS_GROUPES.flatMap((g) => g.membres);
+let MAINTENANCIERS = MAINTENANCIERS_GROUPES.flatMap((g) => g.membres);
+
+/** Avec les comptes : le personnel proposé dans les listes vient de l'annuaire (par catégorie) */
+let personnelSignature = "";
+function definirPersonnel(annuaire) {
+  const actifs = (annuaire || []).filter((p) => p.actif !== false);
+  const sig = actifs.map((p) => `${p.nom}|${p.categorie}`).join(";");
+  if (!actifs.length || sig === personnelSignature) return;
+  personnelSignature = sig;
+  const g = {};
+  actifs.forEach((p) => { (g[p.categorie || "AUTRES"] ||= []).push(p.nom); });
+  MAINTENANCIERS_GROUPES = Object.entries(g).map(([categorie, membres]) => ({
+    categorie: categorie.charAt(0) + categorie.slice(1).toLowerCase(), membres,
+  }));
+  MAINTENANCIERS = MAINTENANCIERS_GROUPES.flatMap((x) => x.membres);
+}
 
 // Event types — only "panne" and "reparation" generate "open tasks"
 // that must be closed
@@ -589,7 +584,7 @@ export default function App() {
   const [view, setView] = useState("home");
   const [entries, setEntries] = useState([]);
   const [stock, setStock] = useState([]);
-  const [me, setMe] = useState(null);
+  const [meChoisi, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
   const [online, setOnline] = useState(navigator.onLine);
@@ -599,10 +594,18 @@ export default function App() {
   const [parcTab, setParcTab] = useState("compteurs");
   const [pneus, setPneus] = useState({});
   const [journalPneus, setJournalPneus] = useState([]);
-  const [isAdmin, setIsAdmin] = useState(
+  const [adminPin, setIsAdmin] = useState(
     () => sessionStorage.getItem("ls-admin") === "1"
   );
   const [pinModal, setPinModal] = useState(false);
+  // Connexion individuelle : session (undefined = en cours), annuaire public (undefined = en cours)
+  const [session, setSession] = useState(undefined);
+  const [annuaire, setAnnuaire] = useState(undefined);
+  const [activation, setActivation] = useState(false);
+  const [module, setModule] = useState(() => {
+    try { return sessionStorage.getItem("ls-module"); } catch { return null; }
+  });
+  const [menuOuvert, setMenuOuvert] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState(0);
   const [majDisponible, setMajDisponible] = useState(() => !!window.__lsMajDisponible);
   const [notifStatut, setNotifStatut] = useState(() =>
@@ -610,6 +613,17 @@ export default function App() {
   const [pushToken, setPushToken] = useState(() => {
     try { return localStorage.getItem("ls-push-token"); } catch { return null; }
   });
+
+  // Mode « comptes » dès qu'au moins un compte existe : identité et droits viennent de la session.
+  // Sinon (avant la bascule) : ancien fonctionnement, nom choisi dans la liste + code admin.
+  const modeComptes = Array.isArray(annuaire) && annuaire.length > 0;
+  if (modeComptes) definirPersonnel(annuaire);
+  const me = modeComptes ? (session ? nomActuel(session.nom) : null) : meChoisi;
+  const isAdmin = modeComptes ? session?.roleMaintenance === "responsable" : adminPin;
+  const choisirModule = (m) => {
+    setModule(m);
+    try { m ? sessionStorage.setItem("ls-module", m) : sessionStorage.removeItem("ls-module"); } catch {}
+  };
 
   useEffect(() => {
     const onMaj = () => setMajDisponible(true);
@@ -651,6 +665,11 @@ export default function App() {
     return false;
   };
 
+  const demanderDroits = () => {
+    if (modeComptes) showToast("Réservé aux responsables (rôle attribué par la Direction)", "err");
+    else setPinModal(true);
+  };
+
   const exitAdmin = () => {
     setIsAdmin(false);
     sessionStorage.removeItem("ls-admin");
@@ -661,6 +680,9 @@ export default function App() {
     const saved = localStorage.getItem("ls-me");
     if (saved) setMe(nomActuel(saved));
   }, []);
+
+  useEffect(() => suivreSession(setSession), []);
+  useEffect(() => suivreAnnuaire(setAnnuaire), []);
 
   useEffect(() => {
     const unsub = subscribeEntries((items) => {
@@ -1123,7 +1145,43 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  if (!me) return <Onboarding onSelect={saveMe} />;
+  const VERSION = `VERSION 26 — ${new Date().toISOString().slice(0, 10)}`;
+  const chargement = (
+    <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
+      <div className="text-center">
+        <Logo size={80} />
+        <Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin mx-auto mt-6" />
+      </div>
+    </div>
+  );
+
+  // Activation de la connexion par compte (Direction, premier lancement)
+  if (activation && !modeComptes) return <Connexion annuaire={[]} version={VERSION} />;
+  if (annuaire === undefined || (modeComptes && session === undefined)) return chargement;
+  if (modeComptes && !session) return <Connexion annuaire={annuaire} version={VERSION} />;
+  if (modeComptes && session && !session.actif) {
+    return (
+      <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl p-6 max-w-sm text-center space-y-3">
+          <p className="font-bold text-slate-800">Ce compte est désactivé.</p>
+          <button onClick={seDeconnecter} className="px-4 py-2 rounded-lg bg-ls-blue-700 text-white font-bold">Se déconnecter</button>
+        </div>
+      </div>
+    );
+  }
+  if (!me) return <Onboarding onSelect={saveMe} onActiverComptes={() => setActivation(true)} />;
+
+  // Portail : choix du module quand la personne a accès à la Maintenance et à la Caisse
+  const modules = modeComptes
+    ? [session.roleMaintenance && "maintenance", session.roleCaisse && "caisse"].filter(Boolean)
+    : ["maintenance"];
+  const moduleActif = modules.includes(module) ? module : modules.length === 1 ? modules[0] : null;
+  if (modeComptes && !moduleActif) {
+    return <Portail session={session} modules={modules} onChoisir={choisirModule} onDeconnexion={seDeconnecter} version={VERSION} />;
+  }
+  if (moduleActif === "caisse") {
+    return <CaisseBientot session={session} onPortail={modules.length > 1 ? () => choisirModule(null) : null} onDeconnexion={seDeconnecter} />;
+  }
 
   if (loading) {
     return (
@@ -1142,11 +1200,22 @@ export default function App() {
         pendingWrites={entries.filter((e) => e._enAttente).length}
         alertesRouges={alertes.filter((x) => x.niveau === "rouge").length}
         onAlertes={() => setView("alertes")}
+        modeComptes={modeComptes}
         onAdminClick={() => (isAdmin ? exitAdmin() : setPinModal(true))}
         onChangeUser={() => {
+          if (modeComptes) { setMenuOuvert(true); return; }
           localStorage.removeItem("ls-me");
           setMe(null);
         }} />
+
+      {menuOuvert && (
+        <MenuUtilisateur session={session}
+          onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
+          onComptes={session?.roleCaisse === "DG" ? () => { setMenuOuvert(false); setView("comptes"); } : null}
+          onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
+          onToast={showToast}
+          onClose={() => setMenuOuvert(false)} />
+      )}
 
       {majDisponible && (
         <div className="sticky top-0 z-40 bg-fuchsia-600 text-white px-4 py-2.5 flex items-center gap-3 shadow-lg">
@@ -1170,7 +1239,7 @@ export default function App() {
         )}
         {view === "synthese" && (
           <SyntheseView entries={entries} stock={stock} journalPneus={journalPneus} me={me} isAdmin={isAdmin}
-            onUnlock={() => setPinModal(true)}
+            onUnlock={demanderDroits}
             onBack={() => setView("home")} />
         )}
         {view === "new" && (
@@ -1204,12 +1273,13 @@ export default function App() {
             onValidateAchat={handleValidateAchat}
             onRejectAchat={handleRejectAchat}
             onAddJustificatif={handleAddJustificatif}
-            onUnlock={() => setPinModal(true)}
+            onUnlock={demanderDroits}
             onValidate={handleValidateOutflow}
             onReject={handleRejectOutflow}
             onToggleControlled={handleToggleControlled} />
         )}
         {view === "stats" && <Stats entries={entries} />}
+        {view === "comptes" && modeComptes && <Comptes session={session} />}
         {view === "alertes" && (
           <AlertesView alertes={alertes} notifStatut={notifStatut} onActiverNotif={activerNotifications}
             pushActif={!!pushToken} pushDispo={!!VAPID_PUBLIC_KEY} onActiverPush={activerPush} onDesactiverPush={desactiverPush}
@@ -1280,7 +1350,7 @@ export default function App() {
 // =====================================================================
 // ONBOARDING
 // =====================================================================
-function Onboarding({ onSelect }) {
+function Onboarding({ onSelect, onActiverComptes }) {
   const [custom, setCustom] = useState("");
   return (
     <div className="min-h-screen bg-gradient-to-br from-ls-blue-700 via-ls-blue-600 to-ls-blue-800 flex items-center justify-center p-4">
@@ -1292,7 +1362,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 25 — {new Date().toISOString().slice(0, 10)}
+              VERSION 26 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1335,16 +1405,142 @@ function Onboarding({ onSelect }) {
               </button>
             </div>
           </div>
+          <button onClick={onActiverComptes}
+            className="mt-4 w-full text-xs text-slate-400 underline">
+            Direction : activer la connexion par compte
+          </button>
         </div>
       </div>
     </div>
   );
 }
 
+
+// =====================================================================
+// PORTAIL — choix du module selon les rôles
+// =====================================================================
+function Portail({ session, modules, onChoisir, onDeconnexion, version }) {
+  const tuiles = {
+    maintenance: { titre: "Maintenance", sous: "Pannes, interventions, parc, pneus, stock", icon: Wrench, couleur: "from-ls-blue-700 to-ls-blue-800" },
+    caisse: { titre: "Caisse", sous: "Demandes de dépenses, validations, paiements", icon: Wallet, couleur: "from-ls-orange-500 to-ls-orange-600" },
+  };
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-ls-blue-700 via-ls-blue-600 to-ls-blue-800 flex items-center justify-center p-4">
+      <div className="max-w-md w-full space-y-4">
+        <div className="bg-white rounded-2xl p-5 shadow-2xl flex items-center gap-3">
+          <Logo size={48} />
+          <div className="flex-1 min-w-0">
+            <div className="text-xs text-slate-400 font-bold uppercase">Bonjour</div>
+            <div className="font-black text-ls-blue-700 truncate">{session.nom}</div>
+          </div>
+          <button onClick={onDeconnexion} title="Se déconnecter" className="p-2 rounded-lg hover:bg-slate-100 text-slate-500">
+            <LogOut className="w-5 h-5" />
+          </button>
+        </div>
+        {modules.length === 0 && (
+          <div className="bg-white rounded-2xl p-5 text-sm text-slate-600">
+            Aucun module ne vous est encore attribué. Voyez avec la Direction générale.
+          </div>
+        )}
+        {modules.map((m) => {
+          const t = tuiles[m];
+          const I = t.icon;
+          return (
+            <button key={m} onClick={() => onChoisir(m)}
+              className={`w-full text-left rounded-2xl p-5 shadow-2xl text-white bg-gradient-to-br ${t.couleur} flex items-center gap-4 active:scale-[0.98] transition-transform`}>
+              <div className="w-14 h-14 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><I className="w-8 h-8" /></div>
+              <div className="flex-1">
+                <div className="font-black text-xl uppercase tracking-tight">{t.titre}</div>
+                <div className="text-sm opacity-90">{t.sous}</div>
+              </div>
+              <ChevronRight className="w-6 h-6 opacity-70" />
+            </button>
+          );
+        })}
+        <p className="text-center text-xs text-ls-blue-200">{version}</p>
+      </div>
+    </div>
+  );
+}
+
+function CaisseBientot({ session, onPortail, onDeconnexion }) {
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-center space-y-3 border-2 border-slate-200">
+        <Wallet className="w-12 h-12 text-ls-orange-500 mx-auto" />
+        <h2 className="font-black text-xl text-ls-blue-700">Caisse</h2>
+        <p className="text-sm text-slate-600">Le module Caisse est en cours de construction. Il apparaîtra ici dans une prochaine version.</p>
+        <p className="text-xs text-slate-400">Votre rôle : {LIBELLES_ROLE_CAISSE[session.roleCaisse] || "—"}</p>
+        <div className="flex gap-2">
+          {onPortail && <button onClick={onPortail} className="flex-1 py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">Retour</button>}
+          <button onClick={onDeconnexion} className="flex-1 py-2.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">Se déconnecter</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Menu du compte : rôles, changement de module, comptes (Direction), code, déconnexion */
+function MenuUtilisateur({ session, onPortail, onComptes, onDeconnexion, onToast, onClose }) {
+  const [codeOuvert, setCodeOuvert] = useState(false);
+  const [ancien, setAncien] = useState("");
+  const [nouveau, setNouveau] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [enCours, setEnCours] = useState(false);
+  const chiffres = (v) => v.replace(/\D/g, "").slice(0, 6);
+  const okCode = ancien.length === 6 && nouveau.length === 6 && nouveau === confirmation && nouveau !== ancien;
+  const changer = async () => {
+    setEnCours(true);
+    try {
+      await changerMonCode(ancien, nouveau);
+      onToast("✅ Code modifié");
+      onClose();
+    } catch (e) {
+      onToast("❌ " + messageErreur(e), "err");
+    } finally {
+      setEnCours(false);
+    }
+  };
+  const ligne = "w-full text-left px-4 py-3 rounded-xl bg-slate-50 hover:bg-slate-100 font-bold text-slate-800 flex items-center gap-3";
+  const champCode = "w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 text-center text-xl tracking-[0.4em] font-black";
+  return createPortal(
+    <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
+        <div className="flex items-start gap-2">
+          <div className="flex-1">
+            <div className="font-black text-ls-blue-700">{session?.nom}</div>
+            <div className="text-xs text-slate-500">
+              {[session?.roleMaintenance && `Maintenance : ${LIBELLES_ROLE_MAINTENANCE[session.roleMaintenance]}`,
+                session?.roleCaisse && `Caisse : ${LIBELLES_ROLE_CAISSE[session.roleCaisse]}`].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+        </div>
+        {onPortail && <button onClick={onPortail} className={ligne}><LayoutGrid className="w-5 h-5 text-ls-blue-700" /> Changer de module</button>}
+        {onComptes && <button onClick={onComptes} className={ligne}><Users className="w-5 h-5 text-ls-blue-700" /> Comptes du personnel</button>}
+        {codeOuvert ? (
+          <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
+            <input type="password" inputMode="numeric" value={ancien} onChange={(e) => setAncien(chiffres(e.target.value))} placeholder="Code actuel" className={champCode} />
+            <input type="password" inputMode="numeric" value={nouveau} onChange={(e) => setNouveau(chiffres(e.target.value))} placeholder="Nouveau code" className={champCode} />
+            <input type="password" inputMode="numeric" value={confirmation} onChange={(e) => setConfirmation(chiffres(e.target.value))} placeholder="Confirmer" className={champCode} />
+            <button onClick={changer} disabled={!okCode || enCours}
+              className="w-full py-2.5 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
+              {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Enregistrer le nouveau code
+            </button>
+          </div>
+        ) : (
+          <button onClick={() => setCodeOuvert(true)} className={ligne}><KeyRound className="w-5 h-5 text-ls-blue-700" /> Changer mon code</button>
+        )}
+        <button onClick={onDeconnexion} className={`${ligne} text-red-700`}><LogOut className="w-5 h-5" /> Se déconnecter</button>
+      </div>
+    </div>,
+    document.body
+  );
+}
 // =====================================================================
 // HEADER
 // =====================================================================
-function Header({ me, online, isAdmin, pendingPhotos = 0, pendingWrites = 0, alertesRouges = 0, onAlertes, onAdminClick, onChangeUser }) {
+function Header({ me, online, isAdmin, modeComptes, pendingPhotos = 0, pendingWrites = 0, alertesRouges = 0, onAlertes, onAdminClick, onChangeUser }) {
   return (
     <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
       <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
@@ -1392,7 +1588,7 @@ function Header({ me, online, isAdmin, pendingPhotos = 0, pendingWrites = 0, ale
               </span>
             )}
           </button>
-          <button onClick={onAdminClick}
+          {!modeComptes && <button onClick={onAdminClick}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm border transition-colors ${
               isAdmin
                 ? "bg-ls-orange-500 border-ls-orange-400 text-white"
@@ -1401,10 +1597,10 @@ function Header({ me, online, isAdmin, pendingPhotos = 0, pendingWrites = 0, ale
             title={isAdmin ? "Mode admin actif — cliquer pour quitter" : "Mode administrateur"}>
             <Lock className="w-4 h-4" />
             <span className="hidden sm:inline font-bold">{isAdmin ? "Admin" : ""}</span>
-          </button>
+          </button>}
           <button onClick={onChangeUser}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500"
-            title="Changer d'utilisateur">
+            title={modeComptes ? "Mon compte" : "Changer d'utilisateur"}>
             <User className="w-4 h-4 text-ls-orange-400" />
             <span className="hidden sm:inline">{me.split(" (")[0]}</span>
           </button>
@@ -1470,7 +1666,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 25 — {new Date().toISOString().slice(0, 10)}
+          VERSION 26 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 

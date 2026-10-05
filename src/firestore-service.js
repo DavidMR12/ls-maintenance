@@ -70,10 +70,15 @@ export const NOMS_ANCIENS = {
   "Losseni (Mécanicien LS)": "BAMBA LOSSENI (Mécanicien)",
   "Yaya Coulibaly (Pneumaticien/Vulc.)": "COULIBALY YAYA (Aide-pneumaticien CML)",
   "Nana Adama (Pneumaticien)": "NANAN ADAMA (Pneumaticien CML)",
+  "SOULAMA LÉONIE (Directrice Générale)": "SOULAMA LEONIE",
 };
 
-/** Nom actuel d'une personne (inchangé s'il n'a pas d'ancienne écriture connue) */
-export const nomActuel = (n) => (n && NOMS_ANCIENS[n]) || n;
+/** Nom actuel d'une personne : ancienne écriture remplacée, rôle entre parenthèses retiré
+ *  (« BAMBA LOSSENI (Mécanicien) » → « BAMBA LOSSENI », comme dans les comptes) */
+export const nomActuel = (n) => {
+  if (!n || typeof n !== "string") return n;
+  return ((NOMS_ANCIENS[n] || n).split(" (")[0]).trim();
+};
 
 const CHAMPS_PERSONNE = [
   "maintenancier", "closed_by", "controlledBy", "validatedBy", "paye_par",

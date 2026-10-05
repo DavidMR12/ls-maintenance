@@ -1,0 +1,293 @@
+{
+ "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026",
+ "comptes": [
+  {
+   "nom": "SOULAMA LEONIE",
+   "poste": "GERANTE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": "responsable",
+   "roleCaisse": "DG"
+  },
+  {
+   "nom": "OUATTARA MAGA KOFFI PATRICK",
+   "poste": "ASSISTANT COMPTABLE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": null,
+   "roleCaisse": "CAISSE"
+  },
+  {
+   "nom": "ZIGRE SAHIE MARC EMMANUEL OKOU",
+   "poste": "ASSISTANT COMPTABLE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": null,
+   "roleCaisse": "CAISSE"
+  },
+  {
+   "nom": "TRAORE IBRAHIMA",
+   "poste": "COORDINATEUR DES OPERATIONS",
+   "categorie": "ADMINISTRATION",
+   "site": "",
+   "roleMaintenance": "consultation",
+   "roleCaisse": "OPS"
+  },
+  {
+   "nom": "ANKRA KOMET YVES EMMANUEL",
+   "poste": "RHSE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": null,
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "TANO AXELLE MARIE-ANDREE",
+   "poste": "RESPONSABLE ADMINISTRATIVE ET FINANCIERE (RAF)",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": "responsable",
+   "roleCaisse": "RAF"
+  },
+  {
+   "nom": "NOMEL AKPESS ANDRE",
+   "poste": "ASSISTANT LOGISTIQUE ET ADMINISTRATIF",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": null,
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "KONE TILOKENI",
+   "poste": "ASSISTANTE COMPTABLE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": null,
+   "roleCaisse": "CAISSE"
+  },
+  {
+   "nom": "KAMARA JAMES IBRAHIM",
+   "poste": "RESPONSABLE EXPLOITATION ET OPERATIONS TERRAIN",
+   "categorie": "ADMINISTRATION",
+   "site": "",
+   "roleMaintenance": "consultation",
+   "roleCaisse": "OPS"
+  },
+  {
+   "nom": "ASSEKE BOKA RAOUL",
+   "poste": "SUPERVISEUR SITE",
+   "categorie": "DIRECTION DE SITE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "SEKA ASSOH YANNICK MAX",
+   "poste": "SUPERVISEUR SITE",
+   "categorie": "DIRECTION DE SITE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "KOITA SIDI",
+   "poste": "ASSISTANT SUPERVISEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "OUATTARA IBRAHIMA",
+   "poste": "ASSISTANT SUPERVISEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "GOTRE BI IRIE FABRICE",
+   "poste": "ASSISTANT SUPERVISEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "CAMARA MAMADOU",
+   "poste": "ASSISTANT SUPERVISEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "KASSERE",
+   "roleMaintenance": "saisie",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "BADJI OMAR",
+   "poste": "SUPERVISEUR HSE",
+   "categorie": "DIRECTION DE SITE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "ONDZIE PANA SERGE JAELY STONE",
+   "poste": "ASSISTANT SUPERVISEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "N'DRI KONAN ERIC-LANDRY",
+   "poste": "ASSISTANT SUPERVISEUR SUPPLEANT",
+   "categorie": "DIRECTION DE SITE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "KANATE LASSANA",
+   "poste": "CHEF CHAUFFEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "BOUANDZI ISAAC LOIC KEVANE",
+   "poste": "ASSISTANT MAINTENANCE ET PARC",
+   "categorie": "MAINTENANCE",
+   "site": "",
+   "roleMaintenance": "responsable",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "ANOMAN ASSEMIEN BORIS DIDIER",
+   "poste": "RESPONSABLE MAINTENANCE ET PARC",
+   "categorie": "MAINTENANCE",
+   "site": "",
+   "roleMaintenance": "responsable",
+   "roleCaisse": "TECH"
+  },
+  {
+   "nom": "YAO KOUAME MICKAEL",
+   "poste": "ELECTROMECANICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "BAMBA LOSSENI",
+   "poste": "MECANICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "COULIBALY KATCHEGNININ DRISSA",
+   "poste": "MECANICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "TRAORE NAMORY",
+   "poste": "COURSIER MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "GNINION BONNAILLET AIMEE STEPHANIE",
+   "poste": "SUPERVISEUR MAINTENANCE",
+   "categorie": "MAINTENANCE",
+   "site": "",
+   "roleMaintenance": "responsable",
+   "roleCaisse": "SUP"
+  },
+  {
+   "nom": "DIANDA DAOUDA",
+   "poste": "MECANICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "KOSSOU ANICET",
+   "poste": "PNEUMATICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "KASSERE",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "NANAN ADAMA",
+   "poste": "PNEUMATICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "CML",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "COULIBALY YAYA",
+   "poste": "AIDE-PNEUMATICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "CML",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "N'CHO NESSERE YAVO",
+   "poste": "GRAISSEUR",
+   "categorie": "MAINTENANCE",
+   "site": "",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "COULIBALY DJAKARIDJA",
+   "poste": "AIDE MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "MOJ",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "COULIBALY SALIF",
+   "poste": "AIDE MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "MOJ",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "COULIBALY FOUDANHAN",
+   "poste": "AIDE MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "MOJ",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "DEMBELE KALILOU",
+   "poste": "AIDE MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "MOJ",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  },
+  {
+   "nom": "OUATTARA ALASSANE",
+   "poste": "AIDE MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "MOJ",
+   "roleMaintenance": "saisie",
+   "roleCaisse": null
+  }
+ ]
+}
