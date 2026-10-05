@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "lst-maintenance",
+    "production": "lst-maintenance",
+    "test": "lst-maintenance-test"
+  }
+}

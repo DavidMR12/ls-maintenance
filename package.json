@@ -6,7 +6,9 @@
   "description": "Application de suivi maintenance flotte LS Logistic",
   "scripts": {
     "dev": "vite",
+    "dev:test": "vite --mode test --host",
     "build": "vite build",
+    "build:test": "vite build --mode test",
     "preview": "vite preview",
     "test": "vitest run"
   },
