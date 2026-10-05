@@ -1,11 +1,17 @@
 // =============================================================
 // Firebase configuration — LS Logistic Maintenance
 // Projet : lst-maintenance
-// MODE : EN LIGNE UNIQUEMENT (pas de cache local Firestore)
+// MODE : HORS-LIGNE POSSIBLE — cache local Firestore persistant (IndexedDB) :
+// les saisies faites sans réseau sont gardées sur le téléphone et envoyées
+// automatiquement au retour de la connexion.
 // =============================================================
 
 import { initializeApp } from "firebase/app";
-import { initializeFirestore } from "firebase/firestore";
+import {
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { getAuth } from "firebase/auth";
 
@@ -28,6 +34,7 @@ export const app = initializeApp(firebaseConfig);
 // long-polling directement, on saute cette phase de négociation ratée.
 export const db = initializeFirestore(app, {
   experimentalForceLongPolling: true,
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
 export const storage = getStorage(app);
 export const auth = getAuth(app);

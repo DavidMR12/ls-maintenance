@@ -12,14 +12,44 @@ import {
   orderBy,
   serverTimestamp,
   Timestamp,
-  runTransaction,
   writeBatch,
+  updateDoc,
+  increment,
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { db, storage } from "./firebase";
 
 const ENTRIES = "entries";
 const STOCK = "stock";
+
+// =============================================================
+// ÉCRITURES COMPATIBLES HORS-LIGNE
+// Avec le cache local, une écriture est appliquée tout de suite sur le
+// téléphone, mais la promesse du SDK ne se termine qu'à la confirmation du
+// serveur (donc jamais tant qu'il n'y a pas de réseau). On attend au plus
+// quelques secondes : au-delà, l'écriture est « en attente d'envoi » et
+// partira toute seule. Une erreur qui arrive plus tard (refus du serveur)
+// est signalée à l'application par l'événement « ls-erreur-ecriture ».
+// =============================================================
+const DELAI_CONFIRMATION_MS = 2500;
+
+/** Renvoie "envoye" (confirmé par le serveur) ou "en_attente" (gardé sur le téléphone) */
+async function ecrire(promesse, libelle) {
+  let repondu = false;
+  promesse.catch((err) => {
+    if (!repondu) return; // l'appelant reçoit l'erreur directement
+    console.error("Écriture refusée après coup :", libelle, err);
+    window.dispatchEvent(new CustomEvent("ls-erreur-ecriture", {
+      detail: { libelle, code: err?.code, message: err?.message },
+    }));
+  });
+  const statut = await Promise.race([
+    promesse.then(() => "envoye"),
+    new Promise((res) => setTimeout(() => res("en_attente"), DELAI_CONFIRMATION_MS)),
+  ]);
+  repondu = true;
+  return statut;
+}
 
 /** Génère un ID compact unique */
 export const newId = () =>
@@ -49,11 +79,15 @@ export function subscribeEntries(callback) {
   const q = query(collection(db, ENTRIES), orderBy("ts", "desc"));
   return onSnapshot(
     q,
+    { includeMetadataChanges: true },
     (snap) => {
       const items = [];
       snap.forEach((d) => {
         const data = d.data();
-        items.push({ id: d.id, ...data, ts: normalizeTs(data.ts) });
+        items.push({
+          id: d.id, ...data, ts: normalizeTs(data.ts),
+          _enAttente: d.metadata.hasPendingWrites, // saisie pas encore arrivée sur le serveur
+        });
       });
       // Tri côté client : les anciens ts sont stockés en {seconds, nanoseconds}
       // (non triables correctement par Firestore), les nouveaux en vrais Timestamp.
@@ -87,7 +121,8 @@ function cleanUndefined(obj) {
   return out;
 }
 
-/** Enregistre (création ou modification) */
+/** Enregistre (création ou modification).
+ *  Renvoie "envoye" ou "en_attente" (pas de réseau : envoi automatique plus tard). */
 export async function saveEntry(entry) {
   const id = entry.id || newId();
   let data = { ...entry };
@@ -98,16 +133,16 @@ export async function saveEntry(entry) {
     data.ts = serverTimestamp();
   }
   delete data.id;
+  delete data._enAttente;
   // ⚠️ CRITIQUE : Firestore rejette toute écriture contenant `undefined`.
   // On nettoie l'objet avant l'envoi pour éviter que le save reste bloqué.
   data = cleanUndefined(data);
-  await setDoc(doc(db, ENTRIES, id), data);
-  return id;
+  return ecrire(setDoc(doc(db, ENTRIES, id), data), "enregistrement");
 }
 
 /** Supprime une entrée et sa photo (le cas échéant) */
 export async function deleteEntry(id, photoURL) {
-  await deleteDoc(doc(db, ENTRIES, id));
+  await ecrire(deleteDoc(doc(db, ENTRIES, id)), "suppression");
   if (photoURL && photoURL.startsWith("https://firebasestorage")) {
     try {
       const photoRef = ref(storage, photoURL);
@@ -255,30 +290,25 @@ export async function createStockItem(data) {
   payload.createdAt = serverTimestamp();
   delete payload.id;
   payload = cleanUndefined(payload);
-  await setDoc(doc(db, STOCK, id), payload);
+  await ecrire(setDoc(doc(db, STOCK, id), payload), "article de stock");
   return id;
 }
 
 /** Met à jour des champs d'un article de stock */
 export async function updateStockItem(id, patch) {
-  await setDoc(doc(db, STOCK, id), cleanUndefined(patch), { merge: true });
+  await ecrire(setDoc(doc(db, STOCK, id), cleanUndefined(patch), { merge: true }), "article de stock");
 }
 
-/** Ajuste la quantité (+/-) d'un article identifié par son id (transaction sûre) */
+/** Ajuste la quantité (+/-) d'un article. `increment` est appliqué côté serveur :
+ *  il fonctionne hors-ligne et reste juste si deux téléphones modifient en même temps
+ *  (contrairement à une transaction, impossible sans réseau). */
 export async function adjustStockQuantityById(id, delta, who) {
-  const refDoc = doc(db, STOCK, id);
   try {
-    await runTransaction(db, async (tx) => {
-      const snap = await tx.get(refDoc);
-      if (!snap.exists()) return;
-      const current = Number(snap.data().quantity) || 0;
-      const next = Math.max(0, current + Number(delta));
-      tx.update(refDoc, {
-        quantity: next,
-        updatedAt: serverTimestamp(),
-        updatedBy: who || null,
-      });
-    });
+    await ecrire(updateDoc(doc(db, STOCK, id), {
+      quantity: increment(Number(delta) || 0),
+      updatedAt: serverTimestamp(),
+      updatedBy: who || null,
+    }), "quantité de stock");
   } catch (e) {
     console.warn("Ajustement stock échoué:", e);
   }
@@ -286,7 +316,7 @@ export async function adjustStockQuantityById(id, delta, who) {
 
 /** Supprime un article du stock (et sa photo si présente) */
 export async function deleteStockItem(id, photoURL) {
-  await deleteDoc(doc(db, STOCK, id));
+  await ecrire(deleteDoc(doc(db, STOCK, id)), "suppression d'article");
   if (photoURL && photoURL.startsWith("https://firebasestorage")) {
     try {
       await deleteObject(ref(storage, photoURL));
@@ -354,5 +384,5 @@ export async function commitPneus({ set = [], remove = [], journal = [] }) {
   for (const l of journal) {
     batch.set(doc(db, JOURNAL_PNEUS, newId()), { ...cleanUndefined(l), createdAt: serverTimestamp() });
   }
-  await batch.commit();
+  return ecrire(batch.commit(), "opération pneu");
 }

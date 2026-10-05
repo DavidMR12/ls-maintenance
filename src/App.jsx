@@ -681,29 +681,51 @@ export default function App() {
     setTimeout(() => setToast(null), 3000);
   };
 
+  /** Envoie une photo si possible ; sinon la met en file d'attente (renvoie null) */
+  const envoyerOuMettreEnAttente = async (file, id) => {
+    if (navigator.onLine) {
+      try {
+        return await uploadPhoto(file, id);
+      } catch (e) {
+        console.warn("Envoi photo impossible, mise en attente :", e);
+      }
+    }
+    try {
+      await queuePhoto("entries", id, file);
+      refreshPending();
+    } catch (e) {
+      showToast("❌ Photo non enregistrée : " + (e?.message || "erreur"), "err");
+    }
+    return null;
+  };
+
+  // Écriture refusée par le serveur après coup (ex. saisie faite hors-ligne)
+  useEffect(() => {
+    const onErreur = (ev) => {
+      const { libelle, code, message } = ev.detail || {};
+      const msg = `❌ Une saisie faite sans réseau a été refusée par le serveur (${libelle}) : ${code || message || "erreur inconnue"}`;
+      showToast(msg, "err");
+      alert(msg);
+    };
+    window.addEventListener("ls-erreur-ecriture", onErreur);
+    return () => window.removeEventListener("ls-erreur-ecriture", onErreur);
+  }, []);
+
   const handleSave = async (entry, photoFile) => {
     const id = entry.id || newId();
 
-    // MODE EN LIGNE : vérification de la connexion avant toute écriture
-    if (!navigator.onLine) {
-      showToast("❌ Vous devez être connecté à Internet pour enregistrer.", "err");
-      throw new Error("Hors-ligne");
-    }
-
     let photoURL = entry.photoURL || null;
+    let photoPending = false;
 
-    // Photo : envoi direct — si ça échoue, on affiche l'erreur
+    // Photo : envoi direct si réseau ; sinon (ou en cas d'échec) elle est gardée
+    // sur le téléphone et envoyée automatiquement au retour de la connexion.
     if (photoFile) {
-      try {
-        photoURL = await uploadPhoto(photoFile, id);
-      } catch (e) {
-        showToast("❌ Échec envoi photo : " + (e?.message || "erreur inconnue"), "err");
-        throw e;
-      }
+      photoURL = await envoyerOuMettreEnAttente(photoFile, id);
+      photoPending = !photoURL;
     }
 
     // Préparer l'enregistrement
-    const entryToSave = { ...entry, id, photoURL, photoPending: false };
+    const entryToSave = { ...entry, id, photoURL, photoPending };
     if (OUTFLOW_TYPES.includes(entry.type) && !entry.validation) {
       entryToSave.validation = "en_attente";
     }
@@ -715,10 +737,10 @@ export default function App() {
       entryToSave.ot_numero = nextOtNumber(entries);
     }
 
-    // ✅ ÉCRITURE BLOQUANTE VERS FIREBASE : on ATTEND la confirmation.
-    // Si ça échoue, l'utilisateur voit un message d'erreur clair.
+    // Écriture : confirmée par le serveur, ou gardée sur le téléphone sans réseau
+    let statut;
     try {
-      await saveEntryFS(entryToSave);
+      statut = await saveEntryFS(entryToSave);
     } catch (e) {
       const msg = "❌ Échec enregistrement Firebase : " + (e?.message || "erreur inconnue");
       showToast(msg, "err");
@@ -752,11 +774,13 @@ export default function App() {
     // Pièce changée / rebut : le stock sera décrémenté à la validation
 
     // Succès confirmé par Firebase
-    const msg = OUTFLOW_TYPES.includes(entry.type) || isAchat(entry)
+    const msg = statut === "en_attente"
+      ? "📱 Enregistré sur le téléphone — envoi automatique au retour du réseau"
+      : OUTFLOW_TYPES.includes(entry.type) || isAchat(entry)
       ? "✅ Enregistré — en attente de validation"
       : entryToSave.ot_numero ? `✅ Enregistré — ordre de travail ${entryToSave.ot_numero}`
       : "✅ Enregistré dans Firebase";
-    showToast(msg, "ok");
+    showToast(msg, statut === "en_attente" ? "info" : "ok");
     return id;
   };
 
@@ -823,13 +847,11 @@ export default function App() {
 
   // Opération du module pneus (écriture atomique pneus + journal)
   const handleCommitPneus = async (op) => {
-    if (!navigator.onLine) {
-      showToast("❌ Vous devez être connecté à Internet pour enregistrer.", "err");
-      return false;
-    }
     try {
-      await commitPneus(op);
-      showToast("✅ Opération pneu enregistrée");
+      const statut = await commitPneus(op);
+      showToast(statut === "en_attente"
+        ? "📱 Opération pneu gardée sur le téléphone — envoi au retour du réseau"
+        : "✅ Opération pneu enregistrée", statut === "en_attente" ? "info" : "ok");
       return true;
     } catch (e) {
       const msg = e?.code === "permission-denied"
@@ -862,17 +884,15 @@ export default function App() {
 
   // Ajout (ou remplacement) de la photo du justificatif sur une entrée existante
   const handleAddJustificatif = async (entry, file) => {
-    if (!navigator.onLine) {
-      showToast("❌ Vous devez être connecté à Internet pour envoyer la photo.", "err");
+    const photoURL = await envoyerOuMettreEnAttente(file, entry.id);
+    if (!photoURL) {
+      // Sans réseau : la photo partira toute seule et sera rattachée à l'entrée
+      await handleUpdateEntry({ ...entry, photoPending: true, justificatif_ajoute_par: me });
+      showToast("📱 Justificatif gardé sur le téléphone — envoi au retour du réseau", "info");
       return;
     }
-    try {
-      const photoURL = await uploadPhoto(file, entry.id);
-      if (await handleUpdateEntry({ ...entry, photoURL, justificatif_ajoute_par: me })) {
-        showToast("✅ Justificatif ajouté");
-      }
-    } catch (e) {
-      showToast("❌ Échec envoi photo : " + (e?.message || "erreur"), "err");
+    if (await handleUpdateEntry({ ...entry, photoURL, photoPending: false, justificatif_ajoute_par: me })) {
+      showToast("✅ Justificatif ajouté");
     }
   };
 
@@ -915,10 +935,6 @@ export default function App() {
   };
 
   const handleClose = async (entry, closeData) => {
-    if (!navigator.onLine) {
-      showToast("❌ Vous devez être connecté à Internet pour fermer une tâche.", "err");
-      return;
-    }
     const updated = {
       ...entry,
       statut: "termine",
@@ -928,9 +944,10 @@ export default function App() {
       duration_ms: new Date(closeData.closed_at).getTime() - new Date(entry.ts).getTime(),
     };
     try {
-      await saveEntryFS(updated);
+      const statut = await saveEntryFS(updated);
       setCloseTarget(null);
-      showToast("✅ Tâche fermée");
+      showToast(statut === "en_attente" ? "📱 Tâche fermée sur le téléphone — envoi au retour du réseau" : "✅ Tâche fermée",
+        statut === "en_attente" ? "info" : "ok");
     } catch (e) {
       showToast("❌ Échec fermeture : " + (e?.message || "erreur"), "err");
       alert("Échec fermeture :\n" + (e?.message || "erreur inconnue"));
@@ -996,6 +1013,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Header me={me} online={online} isAdmin={isAdmin} pendingPhotos={pendingPhotos}
+        pendingWrites={entries.filter((e) => e._enAttente).length}
         onAdminClick={() => (isAdmin ? exitAdmin() : setPinModal(true))}
         onChangeUser={() => {
           localStorage.removeItem("ls-me");
@@ -1141,7 +1159,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 19 — {new Date().toISOString().slice(0, 10)}
+              VERSION 20 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1193,7 +1211,7 @@ function Onboarding({ onSelect }) {
 // =====================================================================
 // HEADER
 // =====================================================================
-function Header({ me, online, isAdmin, pendingPhotos = 0, onAdminClick, onChangeUser }) {
+function Header({ me, online, isAdmin, pendingPhotos = 0, pendingWrites = 0, onAdminClick, onChangeUser }) {
   return (
     <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
       <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
@@ -1218,6 +1236,12 @@ function Header({ me, online, isAdmin, pendingPhotos = 0, onAdminClick, onChange
           ) : (
             <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-ls-orange-700/40 text-ls-orange-100 text-xs font-bold">
               <WifiOff className="w-3 h-3" /> Hors-ligne
+            </span>
+          )}
+          {pendingWrites > 0 && (
+            <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-ls-blue-900/60 text-ls-orange-200 text-xs font-bold"
+              title={`${pendingWrites} saisie(s) en attente d'envoi`}>
+              <Loader2 className="w-3 h-3" /> {pendingWrites}
             </span>
           )}
           {pendingPhotos > 0 && (
@@ -1304,7 +1328,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 19 — {new Date().toISOString().slice(0, 10)}
+          VERSION 20 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -1815,6 +1839,11 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
                     <Clock className="w-3 h-3" /> En attente de validation
                   </span>
                 )}
+              </div>
+            )}
+            {entry._enAttente && (
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 px-2 py-1 rounded-lg">
+                <Loader2 className="w-3.5 h-3.5" /> Pas encore envoyé — partira au retour du réseau
               </div>
             )}
             {/* Validation des achats */}
