@@ -75,6 +75,7 @@ async function profil(user) {
     nom: user.displayName || "",
     roleMaintenance: t.m || null,
     roleCaisse: t.c || null,
+    testeur: t.t === true,
     actif: t.actif !== false,
   };
 }

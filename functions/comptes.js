@@ -8,6 +8,8 @@
 //   m : rôle Maintenance — "responsable" | "saisie" | "consultation" | absent
 //   c : rôle Caisse      — "DG" | "RAF" | "TECH" | "OPS" | "CAISSE" | "SUP" | absent
 //   actif : true | false
+//   t : true pour un compte « testeur » (support technique) : responsable en
+//       Maintenance et libre de changer son propre rôle Caisse, sauf DG
 //
 // Collections :
 //   annuaire/{uid}     { nom, categorie, email, actif } — lisible sans connexion (écran de connexion)
@@ -61,11 +63,23 @@ function rolesValides(roleMaintenance, roleCaisse) {
 const claims = (p) => ({
   ...(p.roleMaintenance ? { m: p.roleMaintenance } : {}),
   ...(p.roleCaisse ? { c: p.roleCaisse } : {}),
+  ...(p.testeur ? { t: true } : {}),
   actif: p.actif !== false,
 });
 
+/** Rôles Caisse qu'un testeur peut prendre lui-même (jamais DG : gestion des comptes) */
+const ROLES_C_TESTEUR = ROLES_C.filter((r) => r !== "DG");
+
+/** Un testeur est responsable en Maintenance et ne peut pas être DG */
+function rolesTesteur(p) {
+  if (!p.testeur) return p;
+  if (p.roleCaisse === "DG") throw new HttpsError("invalid-argument", "Un compte testeur ne peut pas avoir le rôle DG.");
+  return { ...p, roleMaintenance: "responsable" };
+}
+
 /** Crée un compte (Auth + annuaire + profil) et renvoie son code */
 async function creer(p, parUid, code = nouveauCode()) {
+  p = rolesTesteur(p);
   rolesValides(p.roleMaintenance, p.roleCaisse);
   const nom = String(p.nom || "").trim().toUpperCase();
   if (nom.length < 3) throw new HttpsError("invalid-argument", "Nom manquant.");
@@ -74,6 +88,7 @@ async function creer(p, parUid, code = nouveauCode()) {
   const profil = {
     nom, poste: p.poste || "", categorie: p.categorie || "", site: p.site || "",
     roleMaintenance: p.roleMaintenance || null, roleCaisse: p.roleCaisse || null, actif: true,
+    testeur: !!p.testeur,
   };
   await getAuth().setCustomUserClaims(user.uid, claims(profil));
   const batch = db().batch();
@@ -126,13 +141,15 @@ async function creerCompte(request) {
 /** Modifie les rôles, ou active / désactive un compte */
 async function modifierCompte(request) {
   exigerDG(request);
-  const { uid, roleMaintenance = null, roleCaisse = null, actif = true } = request.data || {};
+  const { uid, actif = true, testeur = false } = request.data || {};
+  let { roleMaintenance = null, roleCaisse = null } = request.data || {};
+  ({ roleMaintenance, roleCaisse } = rolesTesteur({ roleMaintenance, roleCaisse, testeur }));
   if (!uid) throw new HttpsError("invalid-argument", "Compte manquant.");
   if (uid === request.auth.uid && (roleCaisse !== "DG" || actif === false)) {
     throw new HttpsError("failed-precondition", "Vous ne pouvez pas retirer vos propres droits de Direction.");
   }
   rolesValides(roleMaintenance, roleCaisse);
-  const profil = { roleMaintenance, roleCaisse, actif: actif !== false };
+  const profil = { roleMaintenance, roleCaisse, actif: actif !== false, testeur: !!testeur };
   await getAuth().setCustomUserClaims(uid, claims(profil));
   await getAuth().updateUser(uid, { disabled: !profil.actif });
   if (!profil.actif) await getAuth().revokeRefreshTokens(uid);
@@ -155,7 +172,22 @@ async function reinitialiserCode(request) {
   return { code };
 }
 
-const COMMANDES = { initialiserComptes, creerComptesInitiaux, creerCompte, modifierCompte, reinitialiserCode };
+/** Compte testeur : change lui-même son rôle Caisse (pour essayer chaque étape du circuit) */
+async function changerRoleTest(request) {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Connexion requise.");
+  const t = request.auth.token;
+  if (t.actif !== true || t.t !== true) throw new HttpsError("permission-denied", "Réservé aux comptes testeurs.");
+  const roleCaisse = request.data?.roleCaisse || null;
+  if (roleCaisse && !ROLES_C_TESTEUR.includes(roleCaisse)) throw new HttpsError("invalid-argument", "Rôle non disponible pour un testeur.");
+  const profil = { roleMaintenance: "responsable", roleCaisse, actif: true, testeur: true };
+  await getAuth().setCustomUserClaims(request.auth.uid, claims(profil));
+  await db().doc(`utilisateurs/${request.auth.uid}`).set({ roleCaisse, roleMaintenance: "responsable", modifieLe: FieldValue.serverTimestamp() }, { merge: true });
+  return { roleCaisse };
+}
+
+const COMMANDES = {
+  initialiserComptes, creerComptesInitiaux, creerCompte, modifierCompte, reinitialiserCode, changerRoleTest,
+};
 
 /** Exécute une commande déposée par l'application et y écrit la réponse */
 export const traiterCommande = onDocumentCreated(

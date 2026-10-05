@@ -5,7 +5,7 @@ import Logo from "./Logo";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import {
-  suivreSession, suivreAnnuaire, seDeconnecter, changerMonCode, messageErreur,
+  suivreSession, suivreAnnuaire, seDeconnecter, changerMonCode, messageErreur, appeler, rafraichirSession,
   LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
 } from "./session";
 import { app as firebaseApp, VAPID_PUBLIC_KEY } from "./firebase";
@@ -1214,6 +1214,7 @@ export default function App() {
           onComptes={session?.roleCaisse === "DG" ? () => { setMenuOuvert(false); setView("comptes"); } : null}
           onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
           onToast={showToast}
+          onSession={setSession}
           onClose={() => setMenuOuvert(false)} />
       )}
 
@@ -1481,8 +1482,25 @@ function CaisseBientot({ session, onPortail, onDeconnexion }) {
 }
 
 /** Menu du compte : rôles, changement de module, comptes (Direction), code, déconnexion */
-function MenuUtilisateur({ session, onPortail, onComptes, onDeconnexion, onToast, onClose }) {
+function MenuUtilisateur({ session, onPortail, onComptes, onDeconnexion, onToast, onClose, onSession }) {
   const [codeOuvert, setCodeOuvert] = useState(false);
+  const [roleTest, setRoleTest] = useState(session?.roleCaisse || "");
+  const [roleEnCours, setRoleEnCours] = useState(false);
+  const changerRoleTest = async (role) => {
+    setRoleTest(role);
+    setRoleEnCours(true);
+    try {
+      await appeler("changerRoleTest", { roleCaisse: role || null });
+      const s = await rafraichirSession();
+      if (s) onSession(s);
+      onToast(`Rôle Caisse de test : ${LIBELLES_ROLE_CAISSE[role] || "aucun"}`);
+    } catch (e) {
+      onToast("❌ " + messageErreur(e), "err");
+      setRoleTest(session?.roleCaisse || "");
+    } finally {
+      setRoleEnCours(false);
+    }
+  };
   const [ancien, setAncien] = useState("");
   const [nouveau, setNouveau] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -1516,6 +1534,17 @@ function MenuUtilisateur({ session, onPortail, onComptes, onDeconnexion, onToast
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
         </div>
+        {session?.testeur && (
+          <div className="rounded-xl bg-purple-50 border-2 border-purple-200 p-3 space-y-1.5">
+            <div className="text-xs font-black uppercase text-purple-800">Testeur : rôle Caisse</div>
+            <select value={roleTest} disabled={roleEnCours} onChange={(e) => changerRoleTest(e.target.value)}
+              className="w-full px-2 py-2 rounded-lg border-2 border-purple-200 bg-white text-sm font-medium">
+              <option value="">Aucun</option>
+              {Object.entries(LIBELLES_ROLE_CAISSE).filter(([k]) => k !== "DG").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+            <p className="text-[11px] text-purple-900">Vos essais sont visibles de tous : pensez à annuler ou supprimer vos saisies de test.</p>
+          </div>
+        )}
         {onPortail && <button onClick={onPortail} className={ligne}><LayoutGrid className="w-5 h-5 text-ls-blue-700" /> Changer de module</button>}
         {onComptes && <button onClick={onComptes} className={ligne}><Users className="w-5 h-5 text-ls-blue-700" /> Comptes du personnel</button>}
         {codeOuvert ? (

@@ -61,17 +61,31 @@ function SelectRole({ value, onChange, libelles, vide }) {
   );
 }
 
+/** Compte testeur : responsable Maintenance, change lui-même son rôle Caisse (sauf DG) */
+function CaseTesteur({ value, onChange }) {
+  return (
+    <label className="flex items-start gap-2 mt-2 text-xs text-slate-700">
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="w-4 h-4 mt-0.5" />
+      <span>
+        <b>Testeur</b> (support technique) : responsable en Maintenance, peut changer lui-même son rôle Caisse
+        pour tester chaque étape, jamais DG. Ses essais sont visibles de tous.
+      </span>
+    </label>
+  );
+}
+
 function LigneCompte({ u, moi, onCodes, onErreur }) {
   const [m, setM] = useState(u.roleMaintenance);
   const [c, setC] = useState(u.roleCaisse);
   const [actif, setActif] = useState(u.actif !== false);
+  const [testeur, setTesteur] = useState(!!u.testeur);
   const [enCours, setEnCours] = useState(false);
-  useEffect(() => { setM(u.roleMaintenance); setC(u.roleCaisse); setActif(u.actif !== false); }, [u]);
-  const modifie = m !== u.roleMaintenance || c !== u.roleCaisse || actif !== (u.actif !== false);
+  useEffect(() => { setM(u.roleMaintenance); setC(u.roleCaisse); setActif(u.actif !== false); setTesteur(!!u.testeur); }, [u]);
+  const modifie = m !== u.roleMaintenance || c !== u.roleCaisse || actif !== (u.actif !== false) || testeur !== !!u.testeur;
 
   const enregistrer = async () => {
     setEnCours(true);
-    try { await appeler("modifierCompte", { uid: u.uid, roleMaintenance: m, roleCaisse: c, actif }); }
+    try { await appeler("modifierCompte", { uid: u.uid, roleMaintenance: m, roleCaisse: c, actif, testeur }); }
     catch (e) { onErreur(messageErreur(e)); }
     finally { setEnCours(false); }
   };
@@ -87,7 +101,10 @@ function LigneCompte({ u, moi, onCodes, onErreur }) {
     <div className={`bg-white rounded-xl p-3 border-2 ${actif ? "border-slate-200" : "border-slate-200 opacity-60"}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-bold text-slate-900">{u.nom}{u.uid === moi ? <span className="text-xs text-emerald-700"> (vous)</span> : null}</div>
+          <div className="font-bold text-slate-900">
+            {u.nom}{u.uid === moi ? <span className="text-xs text-emerald-700"> (vous)</span> : null}
+            {u.testeur && <span className="ml-1.5 text-[10px] font-black px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">TESTEUR</span>}
+          </div>
           <div className="text-xs text-slate-500">{[u.poste, u.categorie, u.site].filter(Boolean).join(" · ")}</div>
         </div>
         <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600 shrink-0">
@@ -96,9 +113,10 @@ function LigneCompte({ u, moi, onCodes, onErreur }) {
         </label>
       </div>
       <div className="grid grid-cols-2 gap-2 mt-2">
-        <SelectRole value={m} onChange={setM} libelles={LIBELLES_ROLE_MAINTENANCE} vide="Maintenance : aucun" />
+        <SelectRole value={testeur ? "responsable" : m} onChange={setM} libelles={LIBELLES_ROLE_MAINTENANCE} vide="Maintenance : aucun" />
         <SelectRole value={c} onChange={setC} libelles={LIBELLES_ROLE_CAISSE} vide="Caisse : aucun" />
       </div>
+      {u.uid !== moi && <CaseTesteur value={testeur} onChange={setTesteur} />}
       <div className="flex gap-2 mt-2">
         {modifie && (
           <button onClick={enregistrer} disabled={enCours}
@@ -116,7 +134,7 @@ function LigneCompte({ u, moi, onCodes, onErreur }) {
 }
 
 function NouveauCompte({ onCodes, onErreur, onClose }) {
-  const [f, setF] = useState({ nom: "", poste: "", categorie: "", roleMaintenance: "saisie", roleCaisse: null });
+  const [f, setF] = useState({ nom: "", poste: "", categorie: "", roleMaintenance: "saisie", roleCaisse: null, testeur: false });
   const [enCours, setEnCours] = useState(false);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const creer = async () => {
@@ -134,6 +152,7 @@ function NouveauCompte({ onCodes, onErreur, onClose }) {
         <SelectRole value={f.roleMaintenance} onChange={(v) => set("roleMaintenance", v)} libelles={LIBELLES_ROLE_MAINTENANCE} vide="Maintenance : aucun" />
         <SelectRole value={f.roleCaisse} onChange={(v) => set("roleCaisse", v)} libelles={LIBELLES_ROLE_CAISSE} vide="Caisse : aucun" />
       </div>
+      <CaseTesteur value={f.testeur} onChange={(v) => set("testeur", v)} />
       <div className="flex gap-2">
         <button onClick={onClose} className="flex-1 py-2 rounded-lg bg-white border-2 border-slate-200 font-bold text-sm">Annuler</button>
         <button onClick={creer} disabled={enCours || f.nom.trim().length < 3 || (!f.roleMaintenance && !f.roleCaisse)}
