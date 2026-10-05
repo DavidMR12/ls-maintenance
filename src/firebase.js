@@ -37,4 +37,8 @@ export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
 export const storage = getStorage(app);
+
+// Clé publique « Web Push » (console Firebase → Paramètres du projet →
+// Cloud Messaging → Certificats Web Push). Vide = notifications push désactivées.
+export const VAPID_PUBLIC_KEY = "";
 export const auth = getAuth(app);

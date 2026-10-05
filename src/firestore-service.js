@@ -327,6 +327,21 @@ export async function deleteStockItem(id, photoURL) {
 }
 
 // =============================================================
+// NOTIFICATIONS PUSH — un document par téléphone abonné
+// push_tokens/{token} : { token, nom, sujets: ["pannes", "validations"], ... }
+// Lu uniquement par les Cloud Functions (functions/index.js).
+// =============================================================
+export async function savePushToken(token, data) {
+  return ecrire(setDoc(doc(db, "push_tokens", token), cleanUndefined({
+    ...data, token, majLe: serverTimestamp(),
+  })), "activation des notifications");
+}
+
+export async function deletePushToken(token) {
+  return ecrire(deleteDoc(doc(db, "push_tokens", token)), "désactivation des notifications");
+}
+
+// =============================================================
 // PNEUS — suivi par position (module LS PneuSuivi)
 // pneus/{serial}        : un document par pneu (emplacement, position, état…)
 // journal_pneus/{id}    : une ligne par opération, en ajout seul

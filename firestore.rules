@@ -25,6 +25,12 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Téléphones abonnés aux notifications push : lus seulement par les Cloud Functions
+    match /push_tokens/{token} {
+      allow create, update, delete: if true;
+      allow read: if false;
+    }
+
     // Bloquer tout le reste par défaut
     match /{document=**} {
       allow read, write: if false;

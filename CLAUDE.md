@@ -83,11 +83,11 @@ Types (`EVENT_TYPES`) : `panne`, `reparation`, `maintenance_journaliere`, `vidan
 - **Cache** : `vercel.json` force le no-cache sur `/`, `index.html`, `sw.js`, `registerSW.js`. Le badge « VERSION N — date » sur l'écran de connexion sert à confirmer quelle version est servie. Penser à l'incrémenter à chaque déploiement important.
 - **Cloud Functions** : le déploiement exige des rôles IAM sur le compte de service de calcul (Cloud Build Service Account, Artifact Registry Writer, Logs Writer).
 
-## Notifications de panne (chantier ouvert)
+## Notifications push
 
-`functions/index.js` : `onPanneCreated` (trigger `onDocumentCreated` sur `entries/{entryId}`, région europe-west1) envoie une alerte WhatsApp via Twilio quand `type === "panne"`. La fonction se déploie, mais **Twilio Trial ne livre pas en Côte d'Ivoire**, donc la solution n'est pas exploitable.
+`functions/index.js` : `onPanneCreated` (nouvelle panne → abonnés « pannes ») et `onValidationDemandee` (achat / sortie `en_attente` → abonnés « validations »), région europe-west1, envoi FCM en messages « data » à partir de la collection `push_tokens`. L'affichage est fait par `public/push-handler.js`, importé dans le service worker (`workbox.importScripts`). Le téléphone s'abonne depuis l'écran Alertes (`activerPush` dans App.jsx). Prérequis : offre Firebase **Blaze**, clé publique Web Push dans `VAPID_PUBLIC_KEY` (`src/firebase.js`), règles `push_tokens` publiées. Les jetons invalides sont supprimés à l'envoi.
 
-Pistes : e-mail, fournisseur SMS africain (ex. Africa's Talking), API WhatsApp Business de Meta directement. Les secrets Twilio sont des secrets Firebase (`defineSecret`), jamais en clair dans le code.
+L'ancienne alerte WhatsApp via Twilio (secrets `TWILIO_*`) a été retirée en v22 : voir l'historique Git si on y revient.
 
 ## Sécurité — points d'attention
 

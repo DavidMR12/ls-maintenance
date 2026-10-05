@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
+import { app as firebaseApp, VAPID_PUBLIC_KEY } from "./firebase";
 import {
   Wrench, AlertTriangle, Package, ShoppingCart, PackageOpen,
   CheckCircle2, Clock, Hourglass, ChevronRight, Trash2, Filter,
@@ -26,6 +27,8 @@ import {
   adjustStockQuantityById,
   deleteStockItem,
   queuePhoto,
+  savePushToken,
+  deletePushToken,
   flushPendingPhotos,
   countPendingPhotos,
 } from "./firestore-service";
@@ -596,6 +599,9 @@ export default function App() {
   const [majDisponible, setMajDisponible] = useState(() => !!window.__lsMajDisponible);
   const [notifStatut, setNotifStatut] = useState(() =>
     typeof Notification === "undefined" ? "unsupported" : Notification.permission);
+  const [pushToken, setPushToken] = useState(() => {
+    try { return localStorage.getItem("ls-push-token"); } catch { return null; }
+  });
 
   useEffect(() => {
     const onMaj = () => setMajDisponible(true);
@@ -967,6 +973,48 @@ export default function App() {
     setNotifStatut(await Notification.requestPermission());
   };
 
+  // Notifications « push » : reçues même application fermée (Cloud Functions)
+  const activerPush = async () => {
+    try {
+      if (!VAPID_PUBLIC_KEY) throw new Error("La clé Web Push n'est pas encore configurée (src/firebase.js).");
+      const { isSupported, getMessaging, getToken } = await import("firebase/messaging");
+      if (!(await isSupported()) || !("serviceWorker" in navigator)) {
+        throw new Error("Ce téléphone ou ce navigateur ne permet pas les notifications push. Sur iPhone, installez d'abord l'application sur l'écran d'accueil.");
+      }
+      const permission = await Notification.requestPermission();
+      setNotifStatut(permission);
+      if (permission !== "granted") throw new Error("Notifications refusées : autorisez-les dans les réglages du téléphone pour ce site.");
+      const registration = await navigator.serviceWorker.ready;
+      const token = await getToken(getMessaging(firebaseApp), { vapidKey: VAPID_PUBLIC_KEY, serviceWorkerRegistration: registration });
+      if (!token) throw new Error("Aucun jeton reçu de Firebase.");
+      await savePushToken(token, {
+        nom: me,
+        sujets: isAdmin ? ["pannes", "validations"] : ["pannes"],
+        appareil: navigator.userAgent.slice(0, 200),
+        creeLe: new Date().toISOString(),
+      });
+      try { localStorage.setItem("ls-push-token", token); } catch {}
+      setPushToken(token);
+      showToast("✅ Notifications activées sur ce téléphone");
+    } catch (e) {
+      showToast("❌ " + (e?.message || "Activation impossible"), "err");
+    }
+  };
+
+  const desactiverPush = async () => {
+    if (!pushToken) return;
+    try {
+      await deletePushToken(pushToken);
+      const { getMessaging, deleteToken } = await import("firebase/messaging");
+      await deleteToken(getMessaging(firebaseApp)).catch(() => {});
+    } catch (e) {
+      console.warn("Désactivation push :", e);
+    }
+    try { localStorage.removeItem("ls-push-token"); } catch {}
+    setPushToken(null);
+    showToast("Notifications désactivées sur ce téléphone");
+  };
+
   // Notification sur le téléphone à l'arrivée d'une nouvelle panne saisie par quelqu'un d'autre
   // (fonctionne tant que l'application est ouverte ou en arrière-plan récent)
   const pannesConnues = React.useRef(null);
@@ -1122,6 +1170,7 @@ export default function App() {
         {view === "stats" && <Stats entries={entries} />}
         {view === "alertes" && (
           <AlertesView alertes={alertes} notifStatut={notifStatut} onActiverNotif={activerNotifications}
+            pushActif={!!pushToken} pushDispo={!!VAPID_PUBLIC_KEY} onActiverPush={activerPush} onDesactiverPush={desactiverPush}
             onAction={(act) => { if (act?.parcTab) setParcTab(act.parcTab); setView(act?.view || "home"); }} />
         )}
         {view === "parc" && (
@@ -1201,7 +1250,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 21 — {new Date().toISOString().slice(0, 10)}
+              VERSION 22 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1379,7 +1428,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 21 — {new Date().toISOString().slice(0, 10)}
+          VERSION 22 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -4984,7 +5033,7 @@ function calculerAlertes({ entries, stock, pneus, journalPneus, isAdmin }) {
 
 const ALERTE_GROUPES = ["Pannes", "Validations", "Échéances", "Vidanges", "Pneus", "Immobilisations", "Compteurs", "Stock"];
 
-function AlertesView({ alertes, onAction, notifStatut, onActiverNotif }) {
+function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif, pushDispo, onActiverPush, onDesactiverPush }) {
   const [groupe, setGroupe] = useState("");
   const rouges = alertes.filter((x) => x.niveau === "rouge").length;
   const visibles = groupe ? alertes.filter((x) => x.groupe === groupe) : alertes;
@@ -5007,7 +5056,22 @@ function AlertesView({ alertes, onAction, notifStatut, onActiverNotif }) {
         </div>
       </div>
 
-      {notifStatut === "default" && (
+      {pushDispo ? (
+        pushActif ? (
+          <div className="rounded-xl bg-emerald-50 border-2 border-emerald-200 p-3 flex items-center gap-3">
+            <Bell className="w-5 h-5 text-emerald-700 shrink-0" />
+            <div className="flex-1 text-sm text-emerald-900">
+              <b>Notifications activées</b> sur ce téléphone, même application fermée.
+            </div>
+            <button onClick={onDesactiverPush} className="text-xs font-bold text-emerald-800 underline shrink-0">Désactiver</button>
+          </div>
+        ) : (
+          <button onClick={onActiverPush}
+            className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2">
+            <Bell className="w-5 h-5" /> Recevoir les notifications sur ce téléphone
+          </button>
+        )
+      ) : notifStatut === "default" && (
         <button onClick={onActiverNotif}
           className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2">
           <Bell className="w-5 h-5" /> Recevoir une notification à chaque nouvelle panne
