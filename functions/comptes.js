@@ -13,8 +13,16 @@
 //   annuaire/{uid}     { nom, categorie, email, actif } — lisible sans connexion (écran de connexion)
 //   utilisateurs/{uid} { nom, poste, categorie, site, roleMaintenance, roleCaisse, actif, … }
 // Seules ces fonctions écrivent dans ces collections (Admin SDK).
+//
+// Appel depuis l'application : par « commandes » Firestore plutôt que par fonctions
+// « callables ». Ces dernières doivent être invocables par allUsers, ce que la
+// politique de l'organisation Google du projet interdit. L'application crée
+// commandes/{id} = { type, data, par: uid | null, statut: "en_attente" } (les règles
+// imposent par == uid connecté) ; traiterCommande exécute et écrit
+// { statut: "ok", resultat } ou { statut: "erreur", code, message } ; l'application
+// lit la réponse puis supprime la commande.
 // =============================================================
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomInt } from "node:crypto";
@@ -31,6 +39,11 @@ const codeValide = (c) => /^\d{6}$/.test(String(c || ""));
 
 const slug = (nom) => String(nom).normalize("NFD").replace(/[̀-ͯ]/g, "")
   .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "compte";
+
+/** Erreur renvoyée à l'application (code + message en français) */
+class HttpsError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
 
 /** Seule la Directrice générale (rôle Caisse DG) gère les comptes */
 function exigerDG(request) {
@@ -76,7 +89,7 @@ async function creer(p, parUid, code = nouveauCode()) {
  * Premier lancement : crée le compte de la Directrice générale avec le code qu'elle choisit.
  * Possible une seule fois (refusé dès qu'un compte existe).
  */
-export const initialiserComptes = onCall({ region: REGION }, async (request) => {
+async function initialiserComptes(request) {
   const code = request.data?.code;
   if (!codeValide(code)) throw new HttpsError("invalid-argument", "Le code doit faire 6 chiffres.");
   const ref = db().doc("config/comptes");
@@ -88,10 +101,10 @@ export const initialiserComptes = onCall({ region: REGION }, async (request) => 
   const dg = comptesInitiaux.comptes.find((c) => c.roleCaisse === "DG");
   const cree = await creer(dg, null, code);
   return { uid: cree.uid, nom: cree.nom };
-});
+}
 
 /** Crée les comptes de la liste validée qui n'existent pas encore ; renvoie les codes à distribuer */
-export const creerComptesInitiaux = onCall({ region: REGION, timeoutSeconds: 300 }, async (request) => {
+async function creerComptesInitiaux(request) {
   exigerDG(request);
   const existants = new Set((await db().collection("annuaire").get()).docs.map((d) => d.data().nom));
   const codes = [];
@@ -100,18 +113,18 @@ export const creerComptesInitiaux = onCall({ region: REGION, timeoutSeconds: 300
     codes.push(await creer(p, request.auth.uid));
   }
   return { crees: codes };
-});
+}
 
 /** Crée un compte individuel (nouvel arrivant) */
-export const creerCompte = onCall({ region: REGION }, async (request) => {
+async function creerCompte(request) {
   exigerDG(request);
   const existe = await db().collection("annuaire").where("nom", "==", String(request.data?.nom || "").trim().toUpperCase()).limit(1).get();
   if (!existe.empty) throw new HttpsError("already-exists", "Un compte existe déjà à ce nom.");
   return creer(request.data || {}, request.auth.uid);
-});
+}
 
 /** Modifie les rôles, ou active / désactive un compte */
-export const modifierCompte = onCall({ region: REGION }, async (request) => {
+async function modifierCompte(request) {
   exigerDG(request);
   const { uid, roleMaintenance = null, roleCaisse = null, actif = true } = request.data || {};
   if (!uid) throw new HttpsError("invalid-argument", "Compte manquant.");
@@ -128,10 +141,10 @@ export const modifierCompte = onCall({ region: REGION }, async (request) => {
   batch.set(db().doc(`annuaire/${uid}`), { actif: profil.actif }, { merge: true });
   await batch.commit();
   return { ok: true };
-});
+}
 
 /** Nouveau code pour une personne qui a oublié le sien */
-export const reinitialiserCode = onCall({ region: REGION }, async (request) => {
+async function reinitialiserCode(request) {
   exigerDG(request);
   const uid = request.data?.uid;
   if (!uid) throw new HttpsError("invalid-argument", "Compte manquant.");
@@ -140,4 +153,36 @@ export const reinitialiserCode = onCall({ region: REGION }, async (request) => {
   await getAuth().revokeRefreshTokens(uid);
   await db().doc(`utilisateurs/${uid}`).set({ codeReinitialiseLe: FieldValue.serverTimestamp() }, { merge: true });
   return { code };
-});
+}
+
+const COMMANDES = { initialiserComptes, creerComptesInitiaux, creerCompte, modifierCompte, reinitialiserCode };
+
+/** Exécute une commande déposée par l'application et y écrit la réponse */
+export const traiterCommande = onDocumentCreated(
+  { document: "commandes/{id}", region: REGION, timeoutSeconds: 300 },
+  async (event) => {
+    const snap = event.data;
+    const cmd = snap?.data();
+    if (!cmd || cmd.statut !== "en_attente") return;
+    try {
+      const traiter = COMMANDES[cmd.type];
+      if (!traiter) throw new HttpsError("invalid-argument", "Commande inconnue.");
+      // Identité : les règles Firestore garantissent que `par` est l'auteur connecté ;
+      // ses rôles sont relus côté serveur (jamais pris dans la commande).
+      let auth = null;
+      if (cmd.par) {
+        const user = await getAuth().getUser(cmd.par);
+        if (user.disabled) throw new HttpsError("permission-denied", "Compte désactivé.");
+        auth = { uid: user.uid, token: user.customClaims || {} };
+      }
+      const resultat = await traiter({ data: cmd.data || {}, auth });
+      await snap.ref.update({ statut: "ok", resultat: resultat || {}, traiteLe: FieldValue.serverTimestamp() });
+    } catch (e) {
+      console.error(`Commande ${cmd.type} refusée :`, e);
+      await snap.ref.update({
+        statut: "erreur", code: e.code || "internal", message: e.message || "Erreur inconnue.",
+        traiteLe: FieldValue.serverTimestamp(),
+      });
+    }
+  }
+);

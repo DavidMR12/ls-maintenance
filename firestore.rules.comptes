@@ -97,6 +97,20 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Commandes vers le serveur (functions/comptes.js, traiterCommande) :
+    // chacun ne dépose et ne lit que ses propres commandes ; seule l'initialisation
+    // (création du compte de la Direction) se fait sans connexion, une seule fois.
+    match /commandes/{id} {
+      allow create: if (request.auth != null && request.resource.data.par == request.auth.uid
+                         && request.resource.data.statut == 'en_attente')
+        || (request.resource.data.type == 'initialiserComptes' && request.resource.data.par == null
+            && request.resource.data.statut == 'en_attente'
+            && !exists(/databases/$(database)/documents/config/comptes));
+      allow read, delete: if (request.auth != null && resource.data.par == request.auth.uid)
+        || (resource.data.par == null && resource.data.type == 'initialiserComptes');
+      allow update: if false;
+    }
+
     // Tout le reste (compteurs, config…) : interdit
     match /{document=**} {
       allow read, write: if false;

@@ -21,9 +21,7 @@ initializeApp();
 const db = getFirestore();
 
 // Comptes et rôles (connexion individuelle) : voir comptes.js
-export {
-  initialiserComptes, creerComptesInitiaux, creerCompte, modifierCompte, reinitialiserCode,
-} from "./comptes.js";
+export { traiterCommande } from "./comptes.js";
 
 const REGION = "europe-west1";
 const JETON_INVALIDE = new Set([

@@ -9,16 +9,46 @@ import {
   onAuthStateChanged, signInWithEmailAndPassword, signOut,
   updatePassword, reauthenticateWithCredential, EmailAuthProvider,
 } from "firebase/auth";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import { collection, onSnapshot } from "firebase/firestore";
-import { app, auth, db } from "./firebase";
+import {
+  collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp,
+} from "firebase/firestore";
+import { auth, db } from "./firebase";
 
-const fonctions = getFunctions(app, "europe-west1");
+const DELAI_REPONSE_MS = 90000;
 
-/** Appelle une Cloud Function « callable » et renvoie son résultat */
-export async function appeler(nom, data = {}) {
-  const res = await httpsCallable(fonctions, nom)(data);
-  return res.data;
+/**
+ * Demande une action au serveur (Cloud Function `traiterCommande`).
+ * Pas de fonctions « callables » : la politique de l'organisation Google du projet
+ * interdit de les ouvrir à tous. L'application dépose une commande dans Firestore,
+ * attend la réponse écrite par la fonction, puis supprime la commande.
+ */
+export async function appeler(type, data = {}) {
+  if (!navigator.onLine) throw Object.assign(new Error("Connexion Internet requise pour cette action."), { code: "unavailable" });
+  const ref = doc(collection(db, "commandes"));
+  // La commande doit exister avant l'écoute de la réponse (les règles refusent la
+  // lecture d'un document absent, ce qui arrêterait l'écoute).
+  await setDoc(ref, {
+    type, data, par: auth.currentUser?.uid || null, statut: "en_attente", at: serverTimestamp(),
+  });
+  return new Promise((resolve, reject) => {
+    let unsub = () => {};
+    const minuterie = setTimeout(() => {
+      unsub();
+      reject(Object.assign(new Error("Le serveur ne répond pas. Réessayez dans un instant."), { code: "deadline-exceeded" }));
+    }, DELAI_REPONSE_MS);
+    unsub = onSnapshot(ref, (snap) => {
+      const d = snap.data();
+      if (!d || d.statut === "en_attente") return;
+      clearTimeout(minuterie);
+      unsub();
+      deleteDoc(ref).catch(() => {});
+      if (d.statut === "ok") resolve(d.resultat || {});
+      else reject(Object.assign(new Error(d.message || "Action refusée."), { code: d.code }));
+    }, (err) => {
+      clearTimeout(minuterie);
+      reject(err);
+    });
+  });
 }
 
 /** Message d'erreur lisible (Firebase Auth / Functions) */
@@ -29,6 +59,7 @@ export function messageErreur(e) {
   if (code.includes("user-disabled")) return "Ce compte est désactivé. Voyez avec la Direction.";
   if (code.includes("network-request-failed") || code.includes("unavailable")) return "Pas de connexion Internet.";
   if (code.includes("requires-recent-login")) return "Reconnectez-vous puis recommencez.";
+  if (code.includes("permission-denied") && !e?.message) return "Action non autorisée.";
   return e?.message || "Erreur inconnue.";
 }
 
