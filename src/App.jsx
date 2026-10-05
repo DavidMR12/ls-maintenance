@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import fichesInitiales from "./data/fiches-engins-initial.json";
 import {
   Wrench, AlertTriangle, Package, ShoppingCart, PackageOpen,
   CheckCircle2, Clock, Hourglass, ChevronRight, Trash2, Filter,
@@ -8,7 +9,7 @@ import {
   Camera, WifiOff, Wifi, X, Loader2, Lock, AlertCircle, Timer,
   Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck,
   TrendingUp, TrendingDown, ArrowLeft, Layers,
-  CalendarCheck, Droplet, PackageX, Gauge,
+  CalendarCheck, Droplet, PackageX, Gauge, FileText,
 } from "lucide-react";
 import {
   subscribeEntries,
@@ -192,6 +193,9 @@ const getEngin = (plate) => (plate ? ENGIN_BY_KEY[plateKey(plate)] || null : nul
 /** Identifiant unique d'un engin (ramène plaques provisoires et anciennes écritures) */
 const enginId = (plate) => getEngin(plate)?.id || plate || null;
 
+// Fiche de chaque engin (VIN, échéances de départ, documents Drive) : voir FICHES ENGINS
+const FICHES_ENGINS = fichesInitiales.fiches;
+
 const enginLabel = (e) => `${e.id}${e.aImmatriculer ? " (immat. à compléter)" : ""} — ${e.marque}`;
 
 // Intervalle de vidange par type de compteur — valeurs par défaut À CONFIRMER
@@ -270,6 +274,11 @@ const EVENT_TYPES = [
     bgGradient: "from-cyan-600 to-cyan-700", bg: "bg-cyan-600",
     border: "border-cyan-700", text: "text-white",
     hint: "Relevé hebdomadaire du kilométrage ou des heures moteur (photo du tableau de bord conseillée)",
+    requiresClosure: false },
+  { id: "document_admin", label: "Visite technique / assurance", icon: FileText,
+    bgGradient: "from-indigo-600 to-indigo-700", bg: "bg-indigo-600",
+    border: "border-indigo-700", text: "text-white",
+    hint: "Renouvellement d'une visite technique, d'une assurance ou d'une carte de transport (photo du justificatif)",
     requiresClosure: false },
   { id: "attente_piece", label: "En attente de pièces", icon: PackageX,
     bgGradient: "from-yellow-500 to-yellow-600", bg: "bg-yellow-500",
@@ -974,15 +983,18 @@ export default function App() {
         {view === "stats" && <Stats entries={entries} />}
         {view === "parc" && (
           <div className="pt-4">
-            <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl mx-4">
-              {[["compteurs", "Compteurs & vidanges"], ["pneus", "Pneus"]].map(([id, label]) => (
+            <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl mx-4">
+              {[["compteurs", "Compteurs"], ["pneus", "Pneus"], ["fiches", "Fiches & échéances"]].map(([id, label]) => (
                 <button key={id} onClick={() => setParcTab(id)}
-                  className={`py-2.5 rounded-lg font-bold text-sm ${parcTab === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+                  className={`py-2.5 rounded-lg font-bold text-xs ${parcTab === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
                   {label}
                 </button>
               ))}
             </div>
-            {parcTab === "compteurs" ? (
+            {parcTab === "fiches" ? (
+              <FichesView entries={entries} pneus={pneus}
+                onMaj={(camion, doc_type) => { setNewPreset({ type: "document_admin", camion, doc_type }); setView("new"); }} />
+            ) : parcTab === "compteurs" ? (
               <ParcView entries={entries} journalPneus={journalPneus}
                 onQuickReleve={handleQuickReleve}
                 onNewReleve={(camion) => { setNewPreset({ type: "releve_compteur", camion }); setView("new"); }} />
@@ -1046,7 +1058,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 16 — {new Date().toISOString().slice(0, 10)}
+              VERSION 17 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1209,7 +1221,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 16 — {new Date().toISOString().slice(0, 10)}
+          VERSION 17 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -1798,6 +1810,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const [otLink, setOtLink] = useState("");
   const [emplacement, setEmplacement] = useState("");
   const [prixUnitaire, setPrixUnitaire] = useState("");
+  // Document administratif
+  const [docType, setDocType] = useState(preset?.doc_type || "vt");
+  const [dateEffet, setDateEffet] = useState("");
+  const [dateExpiration, setDateExpiration] = useState("");
 
   const isDaily = type === "maintenance_journaliere";
   const isVidange = type === "vidange";
@@ -1829,6 +1845,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     else if (type === "achat") setStatut("termine");
     else if (type === "rebut") setStatut("termine");
     else if (type === "releve_compteur") setStatut("termine");
+    else if (type === "document_admin") setStatut("termine");
   }, [type]);
 
   const typeObj = EVENT_TYPES.find((t) => t.id === type);
@@ -1838,7 +1855,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   // Pièce choisie dans le stock (n'importe quel magasin) : pièce changée « du stock » ou rebut
   const pickFromStock = isRebut || (type === "piece_changee" && provenance === "stock");
   const stockItem = pickFromStock ? stock.find((s) => s.id === stockId) : null;
-  const needsPiece = type && type !== "panne" && type !== "reparation" && type !== "releve_compteur";
+  const isDocAdmin = type === "document_admin";
+  const needsPiece = type && type !== "panne" && type !== "reparation" && type !== "releve_compteur" && !isDocAdmin;
   const needsMontant = type === "achat" || (type === "piece_changee" && provenance === "achat_direct");
   const needsDuree = type === "reparation";
   const finalPiece = pickFromStock ? (stockItem?.part || "") : piece === "Autre pièce" ? pieceCustom : piece;
@@ -1872,6 +1890,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     && (isDaily ? (description.trim().length > 0 && checklist.length > 0 && camion) : true)
     && (isVidange ? (description.trim().length > 0 && checklist.length > 0 && camion && (km || heures)) : true)
     && (isReleve ? (camion && (km || heures)) : true)
+    && (isDocAdmin ? (camion && dateExpiration) : true)
     && (isAttente ? (finalPiece && fournisseur.trim().length > 0 && datePrevue && camion) : true)
     && !saving;
 
@@ -1930,6 +1949,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
       emplacement: pickFromStock ? stockItem?.emplacement || null : isRecue ? emplacement.trim() || null : undefined,
       prix_unitaire: pu || undefined,
       ancienne_piece: type === "piece_changee" ? ancienne || null : undefined,
+      // Document administratif (VT, assurance, carte de transport)
+      doc_type: isDocAdmin ? docType : undefined,
+      date_effet: isDocAdmin ? dateEffet || null : undefined,
+      date_expiration: isDocAdmin ? dateExpiration : undefined,
     };
     try {
       await onSave(entry, photoFile);
@@ -2022,6 +2045,48 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
                     required={counterRequired && !km && !heures} />
                 )}
               </div>
+            </section>
+          )}
+
+          {/* Document administratif */}
+          {isDocAdmin && (
+            <section className="rounded-xl border-2 border-indigo-200 bg-indigo-50 p-3 space-y-3">
+              <div>
+                <SectionLabel>Document</SectionLabel>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {DOC_ADMIN_TYPES.map((d) => (
+                    <button key={d.id} type="button" onClick={() => setDocType(d.id)}
+                      className={`py-2.5 rounded-lg text-xs font-bold border-2 ${
+                        docType === d.id ? "bg-indigo-700 text-white border-indigo-700" : "bg-white text-slate-600 border-slate-200"
+                      }`}>
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <SectionLabel>Date d'effet</SectionLabel>
+                  <input type="date" value={dateEffet} onChange={(e) => setDateEffet(e.target.value)}
+                    className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                </div>
+                <div>
+                  <SectionLabel>Expiration <span className="text-red-600">*</span></SectionLabel>
+                  <input type="date" value={dateExpiration} onChange={(e) => setDateExpiration(e.target.value)}
+                    className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!dateExpiration ? "border-red-300" : "border-slate-200"}`} />
+                </div>
+              </div>
+              {camion && (() => {
+                const eng = getEngin(camion);
+                const actuelle = eng && echeancesEngin(eng, entries).find((e) => e.id === docType);
+                return actuelle ? (
+                  <p className="text-xs text-indigo-900">
+                    Échéance actuelle : <b>{actuelle.date ? fmtJour(actuelle.date) : "non renseignée"}</b>
+                    {actuelle.source ? ` (${actuelle.source})` : ""}
+                  </p>
+                ) : null;
+              })()}
+              <p className="text-xs text-indigo-900 italic">📷 Joignez la photo du procès-verbal ou de l'attestation (rubrique Photo plus bas).</p>
             </section>
           )}
 
@@ -2268,7 +2333,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
           )}
 
           <section>
-            <SectionLabel>Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : type === "releve_compteur" ? "du tableau de bord (recommandé)" : "(optionnel)"}</SectionLabel>
+            <SectionLabel>Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : type === "releve_compteur" ? "du tableau de bord (recommandé)" : isDocAdmin ? "du justificatif (recommandé)" : "(optionnel)"}</SectionLabel>
             <label className="flex flex-col items-center justify-center w-full px-4 py-6 rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-slate-400 cursor-pointer">
               {photoPreview ? (
                 <div className="relative w-full">
@@ -4103,6 +4168,261 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
             {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
             {kind === "permuter" ? "Confirmer la permutation" : "Enregistrer"}
           </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+// =====================================================================
+// FICHES ENGINS — identité et échéances administratives
+// Valeurs de départ : src/data/fiches-engins-initial.json (fiche parc du 05/10/2026).
+// Une entrée « document_admin » plus récente (avec photo du justificatif)
+// remplace la valeur de départ : l'historique et la preuve restent dans `entries`.
+// =====================================================================
+const DOC_ADMIN_TYPES = [
+  { id: "vt", label: "Visite technique", champ: "vt_expiration" },
+  { id: "assurance", label: "Assurance", champ: "assurance_echeance" },
+  { id: "carte_transport", label: "Carte de transport", champ: "carte_transport_echeance" },
+];
+const ECHEANCE_ALERTE_JOURS = 30;
+const FAMILLES_TRANSPORT = ["SEMI-REMORQUES", "BENNES", "CITERNES", "PLATEAUX", "PORTE-CHAR", "TRACTEURS"];
+
+/** Le document concerne-t-il cet engin ? (pas de VT pour un engin de chantier, carte de transport : camions) */
+const docApplicable = (engin, docId) => {
+  if (!engin) return false;
+  if (docId === "vt") return engin.famille !== "CHANTIER";
+  if (docId === "carte_transport") return FAMILLES_TRANSPORT.includes(engin.famille);
+  return true;
+};
+
+const statutEcheance = (date) => {
+  if (!date) return "absente";
+  const jours = Math.floor((new Date(date).getTime() - Date.now()) / 86400000);
+  if (jours < 0) return "expiree";
+  if (jours <= ECHEANCE_ALERTE_JOURS) return "bientot";
+  return "ok";
+};
+const ECHEANCE_STYLE = {
+  expiree: { c: "bg-red-100 text-red-700 border-red-300", t: "Expirée" },
+  bientot: { c: "bg-amber-100 text-amber-800 border-amber-300", t: "Bientôt" },
+  ok: { c: "bg-emerald-100 text-emerald-800 border-emerald-300", t: "Valide" },
+  absente: { c: "bg-slate-100 text-slate-500 border-slate-300", t: "Non renseignée" },
+};
+const fmtJour = (iso) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+
+/** Échéances d'un engin : dernière saisie dans l'application, sinon valeur de la fiche parc */
+function echeancesEngin(engin, entries) {
+  const fiche = FICHES_ENGINS[engin.id] || {};
+  return DOC_ADMIN_TYPES.filter((d) => docApplicable(engin, d.id)).map((d) => {
+    const saisie = entries.find((e) => e.type === "document_admin" && e.doc_type === d.id
+      && e.date_expiration && enginId(e.camion) === engin.id);
+    const date = saisie ? saisie.date_expiration : fiche[d.champ] || null;
+    return {
+      ...d, date, statut: statutEcheance(date), saisie,
+      source: saisie ? `Saisie du ${fmtDateShort(saisie.ts)} par ${(saisie.maintenancier || "").split(" (")[0]}` : date ? "Fiche parc du 05/10/2026" : null,
+    };
+  });
+}
+
+/** VIN partagés par plusieurs engins (erreur de saisie à corriger, cf. audit A4) */
+const VIN_EN_DOUBLE = (() => {
+  const m = {};
+  Object.entries(FICHES_ENGINS).forEach(([id, f]) => { if (f.vin) (m[f.vin] ||= []).push(id); });
+  return Object.fromEntries(Object.entries(m).filter(([, ids]) => ids.length > 1));
+})();
+
+function FichesView({ entries, pneus, onMaj }) {
+  const [filtre, setFiltre] = useState("a_traiter");
+  const [famille, setFamille] = useState("");
+  const [search, setSearch] = useState("");
+  const [ouvert, setOuvert] = useState(null);
+
+  const lignes = useMemo(
+    () => ENGINS.map((engin) => ({ engin, echeances: echeancesEngin(engin, entries) })),
+    [entries]
+  );
+  const compte = (doc, statut) => lignes.filter((l) => l.echeances.find((e) => e.id === doc)?.statut === statut).length;
+
+  const visibles = lignes.filter((l) => {
+    if (famille && l.engin.famille !== famille) return false;
+    if (filtre === "a_traiter" && !l.echeances.some((e) => e.statut !== "ok")) return false;
+    const q = search.trim().toLowerCase();
+    if (q && !`${l.engin.id} ${l.engin.marque} ${(l.engin.alias || []).join(" ")} ${FICHES_ENGINS[l.engin.id]?.vin || ""}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  return (
+    <div className="p-4 space-y-4">
+      <div className="grid grid-cols-3 gap-2">
+        {DOC_ADMIN_TYPES.map((d) => {
+          const exp = compte(d.id, "expiree");
+          const bientot = compte(d.id, "bientot");
+          const abs = compte(d.id, "absente");
+          return (
+            <div key={d.id} className={`rounded-xl p-2.5 border-2 ${exp ? "bg-red-50 border-red-300" : "bg-white border-slate-200"}`}>
+              <div className="text-[11px] font-bold text-slate-600 leading-tight">{d.label}</div>
+              <div className={`text-xl font-black ${exp ? "text-red-700" : "text-slate-900"}`}>{exp}</div>
+              <div className="text-[10px] text-slate-500 leading-tight">expirée{exp > 1 ? "s" : ""} · {bientot} bientôt · {abs} non renseignée{abs > 1 ? "s" : ""}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+        {[["a_traiter", "À traiter"], ["tous", "Tous les engins"]].map(([id, label]) => (
+          <button key={id} onClick={() => setFiltre(id)}
+            className={`py-2 rounded-lg font-bold text-xs ${filtre === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <select value={famille} onChange={(e) => setFamille(e.target.value)}
+          className="px-2 py-2.5 rounded-lg border border-slate-200 bg-white text-sm">
+          <option value="">Toutes familles</option>
+          {FAMILLES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+        </select>
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Immat., marque, VIN…"
+            className="w-full pl-8 pr-2 py-2.5 rounded-lg border border-slate-200 bg-white text-sm" />
+        </div>
+      </div>
+
+      <div className="text-xs text-slate-500 font-mono uppercase tracking-wider">
+        {visibles.length} engin{visibles.length > 1 ? "s" : ""}
+      </div>
+
+      <div className="space-y-2">
+        {visibles.map(({ engin, echeances }) => (
+          <button key={engin.id} onClick={() => setOuvert(engin.id)}
+            className="w-full text-left bg-white rounded-xl p-3 border-2 border-slate-200 hover:border-ls-blue-300">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono font-black text-slate-900">{engin.id}</span>
+              <span className="text-xs text-slate-500 truncate">{engin.marque}</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {echeances.map((e) => (
+                <span key={e.id} className={`text-[11px] font-bold px-2 py-1 rounded-lg border ${ECHEANCE_STYLE[e.statut].c}`}>
+                  {e.label} : {e.date ? fmtJour(e.date) : ECHEANCE_STYLE[e.statut].t}
+                </span>
+              ))}
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {ouvert && (
+        <FicheEnginModal engin={getEngin(ouvert)} entries={entries} pneus={pneus}
+          onMaj={(docId) => { setOuvert(null); onMaj(ouvert, docId); }}
+          onClose={() => setOuvert(null)} />
+      )}
+    </div>
+  );
+}
+
+function FicheEnginModal({ engin, entries, pneus, onMaj, onClose }) {
+  const fiche = FICHES_ENGINS[engin.id] || {};
+  const echeances = echeancesEngin(engin, entries);
+  const releve = engin.compteur ? lastCounter(entries, engin.id, engin.compteur === "h" ? "heures" : "km") : null;
+  const nbPneus = Object.values(pneus).filter((t) => t.location === "CAMION" && enginId(t.immat) === engin.id).length;
+  const ouvertes = entries.filter((e) => isOpen(e) && enginId(e.camion) === engin.id).length;
+  const doublon = fiche.vin && VIN_EN_DOUBLE[fiche.vin]?.filter((id) => id !== engin.id);
+  const historique = entries.filter((e) => e.type === "document_admin" && enginId(e.camion) === engin.id);
+
+  const Ligne = ({ label, children }) => (
+    <div className="flex justify-between gap-3 py-1.5 border-b border-slate-100 text-sm">
+      <span className="text-slate-500 shrink-0">{label}</span>
+      <span className="font-medium text-slate-900 text-right break-all">{children || "—"}</span>
+    </div>
+  );
+
+  return createPortal(
+    <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center" role="dialog">
+      <div className="bg-white w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
+        <div className="sticky top-0 bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-2 rounded-t-3xl z-10">
+          <div className="flex-1 min-w-0">
+            <div className="font-mono font-black text-ls-blue-700">{engin.id}</div>
+            <div className="text-xs text-slate-500 truncate">{engin.marque}</div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+        </div>
+
+        <div className="p-4 space-y-4">
+          <div className="space-y-2">
+            <div className="text-xs font-black uppercase text-ls-blue-700">Échéances</div>
+            {echeances.map((e) => (
+              <div key={e.id} className={`rounded-xl border-2 p-3 ${ECHEANCE_STYLE[e.statut].c}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold">{e.label}</span>
+                  <span className="text-xs font-black uppercase">{ECHEANCE_STYLE[e.statut].t}</span>
+                </div>
+                <div className="text-lg font-black">{e.date ? fmtJour(e.date) : "—"}</div>
+                <div className="flex items-center justify-between gap-2 mt-1">
+                  <span className="text-[11px] opacity-80">{e.source || "Aucune information"}</span>
+                  <button onClick={() => onMaj(e.id)}
+                    className="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-white/80 border border-current shrink-0">
+                    Mettre à jour
+                  </button>
+                </div>
+                {e.saisie?.photoURL && (
+                  <a href={e.saisie.photoURL} target="_blank" rel="noreferrer" className="text-[11px] font-bold underline">Voir le justificatif</a>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <div className="text-xs font-black uppercase text-ls-blue-700 mb-1">Identification</div>
+            <Ligne label="Famille">{FAMILLES.find((f) => f.id === engin.famille)?.label}</Ligne>
+            <Ligne label="Autres écritures">{(engin.alias || []).join(", ")}</Ligne>
+            <Ligne label="VIN / châssis">
+              {fiche.vin}
+              {doublon?.length ? <span className="block text-xs font-bold text-red-600">⚠ même VIN que {doublon.join(", ")}</span> : null}
+            </Ligne>
+            <Ligne label="Attelage">{engin.attelage}</Ligne>
+            <Ligne label="1ʳᵉ mise en circulation">{fiche.mise_circulation ? fmtJour(fiche.mise_circulation) : null}</Ligne>
+            <Ligne label="Site (GMAO)">{fiche.site}</Ligne>
+            <Ligne label="Criticité">{fiche.criticite}</Ligne>
+            <Ligne label="Dashcam">{fiche.dashcam}</Ligne>
+          </div>
+
+          <div>
+            <div className="text-xs font-black uppercase text-ls-blue-700 mb-1">Suivi</div>
+            <Ligne label="Dernier relevé">
+              {releve ? `${fmtNum(releve.value)} ${engin.compteur} (${fmtDateShort(releve.ts)})` : null}
+            </Ligne>
+            <Ligne label="Pneus montés">{nbPneus ? String(nbPneus) : null}</Ligne>
+            <Ligne label="Tâches ouvertes">{String(ouvertes)}</Ligne>
+          </div>
+
+          {fiche.docs?.length > 0 && (
+            <div>
+              <div className="text-xs font-black uppercase text-ls-blue-700 mb-1">Documents sur le Drive</div>
+              {fiche.docs.map((d, i) => (
+                <a key={i} href={d.lien} target="_blank" rel="noreferrer"
+                  className="block py-1.5 border-b border-slate-100 text-sm text-ls-blue-700 underline">
+                  {d.type}
+                </a>
+              ))}
+            </div>
+          )}
+
+          {historique.length > 0 && (
+            <div>
+              <div className="text-xs font-black uppercase text-ls-blue-700 mb-1">Historique des mises à jour</div>
+              {historique.map((e) => (
+                <div key={e.id} className="py-1.5 border-b border-slate-100 text-xs text-slate-700">
+                  {DOC_ADMIN_TYPES.find((d) => d.id === e.doc_type)?.label} → {fmtJour(e.date_expiration)}
+                  <span className="text-slate-400"> · saisi le {fmtDateShort(e.ts)} par {(e.maintenancier || "").split(" (")[0]}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>,
