@@ -24,7 +24,7 @@ npm run preview
 
 Il n'y a ni tests ni linter : valider en lançant `npm run build` puis en testant à la main dans le navigateur.
 
-**Déploiement** : `vercel --prod` depuis la **racine du projet** (jamais depuis `src/`). Pas d'intégration Git avec Vercel, donc aucun déploiement automatique au push. Cloud Functions : `firebase deploy --only functions`.
+**Déploiement** : `vercel --prod` depuis la **racine du projet** (jamais depuis `src/`). Pas d'intégration Git avec Vercel, donc aucun déploiement automatique au push. Vercel bloque le déploiement si l'e-mail de l'auteur du dernier commit n'est pas reconnu : les commits de ce dépôt doivent être signés `leonie.makosso@yahoo.fr` (réglé dans le `git config` local du dépôt). Cloud Functions : `firebase deploy --only functions`.
 
 ## Structure
 
@@ -42,8 +42,10 @@ vercel.json              Build + headers anti-cache
 
 ### Constantes de configuration en haut de `src/App.jsx`
 
-`TRUCKS`, `SITES`, `MAINTENANCIERS_GROUPES`, `EVENT_TYPES`, `STATUSES`, `COMMON_PARTS`, `PART_CATEGORIES`, `DAILY_CHECKLIST`, `VIDANGE_CHECKLIST`.
+`FAMILLES`, `ENGINS`, `SITES`, `MAINTENANCIERS_GROUPES`, `EVENT_TYPES`, `STATUSES`, `COMMON_PARTS`, `PART_CATEGORIES`, `DAILY_CHECKLIST`, `VIDANGE_CHECKLIST`.
 
+- **Parc** : `ENGINS` reprend le registre du parc (79 engins + attelages). `id` est la valeur stockée dans le champ `camion` ; `alias` regroupe plaques provisoires WW-CI et anciennes écritures. Toujours comparer les engins via `enginId()` / `getEngin()` (normalisation sans tirets ni espaces), jamais avec `===` sur `camion`. `compteur` vaut `km`, `h` ou `null` (attelage). Les engins sans plaque ont un code provisoire `LS-0NN` : à leur immatriculation, mettre la plaque en `id` et garder `LS-0NN` en `alias`.
+- Écran **Parc** (`ParcView`) : dernier relevé et dernière vidange par engin, calculés depuis `entries` (type `releve_compteur` et compteurs des autres types). `INTERVALLE_VIDANGE` (10 000 km / 250 h) est une valeur par défaut à confirmer.
 - Le personnel est dans `MAINTENANCIERS_GROUPES` (3 catégories : Superviseurs, Assistants superviseur, Service maintenance). `MAINTENANCIERS` est une **liste plate dérivée** via `flatMap`, utilisée par les filtres. Ne pas la redéfinir à la main.
 - Le nom choisi à la connexion est stocké tel quel (chaîne complète, rôle entre parenthèses inclus) dans `localStorage["ls-me"]` et dans le champ `maintenancier` des entrées. **Renommer une personne casse la correspondance avec les anciennes entrées** dans les filtres et statistiques.
 

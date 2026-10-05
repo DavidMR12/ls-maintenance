@@ -8,7 +8,7 @@ import {
   Camera, WifiOff, Wifi, X, Loader2, Lock, AlertCircle, Timer,
   Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck,
   TrendingUp, TrendingDown, ArrowLeft, Layers,
-  CalendarCheck, Droplet, PackageX,
+  CalendarCheck, Droplet, PackageX, Gauge,
 } from "lucide-react";
 import {
   subscribeEntries,
@@ -56,57 +56,141 @@ function Logo({ size = 40, withText = false, light = false }) {
 // =====================================================================
 // CONFIG
 // =====================================================================
-const TRUCKS = [
-  { plate: "1745KE01", type: "SEMI-REMORQUE BENNE" },
-  { plate: "1746KE01", type: "SEMI-REMORQUE BENNE" },
-  { plate: "5494KV01", type: "SEMI-REMORQUE BENNE" },
-  { plate: "AA-696-EH01", type: "SEMI-REMORQUE BENNE" },
-  { plate: "20LB01", type: "CITERNE" },
-  { plate: "1112LC01", type: "CITERNE" },
-  { plate: "AA-025-BJ01", type: "PLATEAU GAZ" },
-  { plate: "AA-986-CF01", type: "PLATEAU GAZ" },
-  { plate: "AA-631-BJ01", type: "PLATEAU GAZ" },
-  { plate: "AA-820-AM01", type: "PLATEAU GAZ" },
-  { plate: "1791LR01", type: "12 ROUES BENNE" },
-  { plate: "1792LR01", type: "12 ROUES BENNE" },
-  { plate: "1793LR01", type: "12 ROUES BENNE" },
-  { plate: "1794LR01", type: "12 ROUES BENNE" },
-  { plate: "1795LR01", type: "12 ROUES BENNE" },
-  { plate: "AA-033-CK", type: "12 ROUES BENNE" },
-  { plate: "AA-034-CK", type: "12 ROUES BENNE" },
-  { plate: "5246WWCI01", type: "12 ROUES BENNE" },
-  { plate: "5247WWCI01", type: "12 ROUES BENNE" },
-  { plate: "5248WWCI01", type: "12 ROUES BENNE" },
-  { plate: "5249WWCI01", type: "12 ROUES BENNE" },
-  { plate: "5250WWCI01", type: "12 ROUES BENNE" },
-  { plate: "5251WWCI01", type: "12 ROUES BENNE" },
-  { plate: "AA-094-FY01", type: "12 ROUES BENNE" },
-  { plate: "AA-098-FY01", type: "12 ROUES BENNE" },
-  { plate: "AA-721-FZ01", type: "12 ROUES BENNE" },
-  { plate: "441WWCI01", type: "12 ROUES BENNE" },
-  { plate: "442WWCI01", type: "12 ROUES BENNE" },
-  { plate: "443WWCI01", type: "12 ROUES BENNE" },
-  { plate: "444WWCI01", type: "12 ROUES BENNE" },
-  { plate: "492WWCI01", type: "12 ROUES BENNE" },
-  { plate: "494WWCI01", type: "12 ROUES BENNE" },
-  { plate: "3990WWCI01", type: "12 ROUES BENNE" },
-  { plate: "6390WWCI01", type: "12 ROUES BENNE" },
-  { plate: "6391WWCI01", type: "12 ROUES BENNE" },
-  { plate: "6392WWCI01", type: "12 ROUES BENNE" },
-  { plate: "6393WWCI01", type: "12 ROUES BENNE" },
-  { plate: "AA-395JT01", type: "12 ROUES BENNE" },
-  { plate: "AA-410JT01", type: "12 ROUES BENNE" },
-  { plate: "AA-412JT01", type: "12 ROUES BENNE" },
-  { plate: "AA-052JV01", type: "12 ROUES BENNE" },
-  { plate: "AA-075JV01", type: "12 ROUES BENNE" },
-  { plate: "AA-078JV01", type: "12 ROUES BENNE" },
-  { plate: "AA-609JV01", type: "12 ROUES BENNE" },
-  { plate: "AA-618JV01", type: "12 ROUES BENNE" },
-  { plate: "AA-635-JV01", type: "12 ROUES BENNE" },
-  { plate: "AA-603JR01", type: "12 ROUES BENNE" },
-  { plate: "AA-615JR01", type: "12 ROUES BENNE" },
-  { plate: "AA-617JR01", type: "12 ROUES BENNE" },
+// Parc : repris du registre « REGISTRE_PARC_LS 2026-10-05 » (79 engins) + attelages.
+// `id` = identifiant unique enregistré dans les entrées (champ `camion`).
+// `alias` = autres écritures rencontrées (plaques provisoires WW-CI, anciennes
+// orthographes de l'application) : elles sont ramenées automatiquement vers `id`.
+// `compteur` = "km", "h" (heures moteur) ou null (attelage sans compteur).
+// Les engins sans immatriculation ont un code provisoire LS-0NN (n° du registre).
+const FAMILLES = [
+  { id: "SEMI-REMORQUES", label: "Semi-remorques (tracteur + attelage)" },
+  { id: "BENNES", label: "Bennes 12 roues" },
+  { id: "CITERNES", label: "Citernes" },
+  { id: "PLATEAUX", label: "Plateaux" },
+  { id: "PORTE-CHAR", label: "Porte-chars" },
+  { id: "TRACTEURS", label: "Tracteurs seuls" },
+  { id: "CHANTIER", label: "Engins de chantier" },
+  { id: "VL", label: "Véhicules légers" },
+  { id: "MOTOS", label: "Motos / tricycles" },
+  { id: "ATTELAGES", label: "Attelages / remorques" },
 ];
+
+const HOWO = "SINOTRUCK HOWO 8X4";
+const HOWO_NX = "SINOTRUCK HOWO 8X4 371 HP NX";
+const HOHAN = "HOHAN 8X4 25 m³";
+const ENGINS = [
+  { n: 1, id: "1745KE01", famille: "SEMI-REMORQUES", marque: "RENAULT", compteur: "km", attelage: "853KG01" },
+  { n: 2, id: "1746KE01", famille: "SEMI-REMORQUES", marque: "RENAULT", compteur: "km", attelage: "854KG01" },
+  { n: 3, id: "5494KV01", famille: "SEMI-REMORQUES", marque: "MERCEDES", compteur: "km", attelage: "4393KV01" },
+  { n: 4, id: "AA-696-EH01", famille: "SEMI-REMORQUES", marque: "FOTON", compteur: "km", attelage: "4391KV01", alias: ["8525WWCI01"] },
+  { n: 7, id: "1792LR01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  { n: 8, id: "1791LR01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  { n: 9, id: "1794LR01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  { n: 10, id: "1795LR01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  { n: 11, id: "1793LR01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  { n: 12, id: "AA-034-CK", famille: "BENNES", marque: HOWO, compteur: "km", alias: ["36967WWCI01", "AA-034-CK01"] },
+  { n: 13, id: "AA-033-CK", famille: "BENNES", marque: HOWO, compteur: "km", alias: ["36968WWCI01", "AA-033-CK01"] },
+  { n: 14, id: "AA-107-FY01", famille: "BENNES", marque: HOWO, compteur: "km", alias: ["5246WWCI01"] },
+  { n: 15, id: "AA-619-FZ01", famille: "BENNES", marque: HOWO, compteur: "km", alias: ["5247WWCI01"] },
+  { n: 16, id: "AA-721-FZ01", famille: "BENNES", marque: HOWO, compteur: "km", alias: ["5248WWCI01"] },
+  { n: 17, id: "AA-570-FY01", famille: "BENNES", marque: HOWO, compteur: "km", alias: ["5249WWCI01"] },
+  { n: 18, id: "AA-098-FY01", famille: "BENNES", marque: HOWO, compteur: "km", alias: ["5250WWCI01"] },
+  { n: 19, id: "AA-094-FY01", famille: "BENNES", marque: HOWO, compteur: "km", alias: ["5251WWCI01"] },
+  { n: 20, id: "441WWCI01", famille: "BENNES", marque: HOHAN, compteur: "km" },
+  { n: 21, id: "442WWCI01", famille: "BENNES", marque: HOHAN, compteur: "km" },
+  { n: 22, id: "443WWCI01", famille: "BENNES", marque: HOHAN, compteur: "km" },
+  { n: 23, id: "444WWCI01", famille: "BENNES", marque: HOHAN, compteur: "km" },
+  { n: 24, id: "AA-052-JV01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 25, id: "AA-603-JR01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 26, id: "AA-615-JR01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 27, id: "AA-618-JV01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 28, id: "AA-617-JR01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 29, id: "AA-395-JT01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 30, id: "AA-078-JV01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 31, id: "AA-075-JV01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 32, id: "AA-635-JV01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 33, id: "AA-609-JV01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 34, id: "AA-412-JT01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 35, id: "AA-410-JT01", famille: "BENNES", marque: "FAW", compteur: "km" },
+  { n: 36, id: "3990WWCI01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  { n: 37, id: "0492WWCI01", famille: "BENNES", marque: HOWO, compteur: "km", alias: ["492WWCI01"] },
+  { n: 38, id: "0494WWCI01", famille: "BENNES", marque: HOWO, compteur: "km", alias: ["494WWCI01"] },
+  { n: 39, id: "6390WWCI01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  { n: 40, id: "6391WWCI01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  { n: 41, id: "6392WWCI01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  { n: 42, id: "6393WWCI01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  { n: 43, id: "22824WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
+  { n: 44, id: "22825WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
+  { n: 45, id: "22826WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
+  { n: 46, id: "22827WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
+  { n: 47, id: "22828WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
+  { n: 48, id: "22858WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
+  { n: 49, id: "22857WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
+  { n: 50, id: "22856WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
+  { n: 51, id: "22855WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
+  { n: 52, id: "22854WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
+  { n: 53, id: "20LB01", famille: "CITERNES", marque: "DAF — huile de palme", compteur: "km", attelage: "2605WWC01" },
+  { n: 54, id: "1112LC01", famille: "CITERNES", marque: "DAF — huile de palme", compteur: "km", attelage: "2604WWCI01" },
+  { n: 55, id: "LS-055", famille: "CITERNES", marque: "SINOTRUCK HOWO-TX 25 — carburant", compteur: "km", aImmatriculer: true },
+  { n: 56, id: "AA-025-BJ01", famille: "PLATEAUX", marque: "FORCE PLUS GARAGE", compteur: "km", attelage: "AA-986-CF01" },
+  { n: 57, id: "AA-631-BJ01", famille: "PLATEAUX", marque: "FORCE PLUS GARAGE", compteur: "km", attelage: "AA-820-AM01" },
+  { n: 58, id: "1106WWCI01", famille: "PORTE-CHAR", marque: "XCMG", compteur: "km" },
+  { n: 59, id: "1103WWCI01", famille: "PORTE-CHAR", marque: "XCMG", compteur: "km", alias: ["20261103WWCI01"] },
+  { n: 60, id: "3138LU01", famille: "TRACTEURS", marque: "VOLVO FM 430", compteur: "km" },
+  { n: 61, id: "3147LU01", famille: "TRACTEURS", marque: "VOLVO FM 430", compteur: "km" },
+  { n: 62, id: "3194LU01", famille: "TRACTEURS", marque: "VOLVO FM 430", compteur: "km" },
+  { n: 63, id: "E7A53311", famille: "CHANTIER", marque: "CAT 330GC — pelle à chenilles", compteur: "h", alias: ["FEK40280"] },
+  { n: 64, id: "LPY330330", famille: "CHANTIER", marque: "KOMATSU PC300-8M0 — pelle", compteur: "h" },
+  { n: 65, id: "TJT30168", famille: "CHANTIER", marque: "CAT 333 — pelle hydraulique", compteur: "h" },
+  { n: 66, id: "TJT30325", famille: "CHANTIER", marque: "CAT 333 — pelle hydraulique", compteur: "h" },
+  { n: 67, id: "W9F00894", famille: "CHANTIER", marque: "CAT 140GC — niveleuse", compteur: "h" },
+  { n: 68, id: "HXA10349", famille: "CHANTIER", marque: "CAT D7 — bulldozer", compteur: "h" },
+  { n: 69, id: "57N00168", famille: "CHANTIER", marque: "CAT CS16 — compacteur", compteur: "h" },
+  { n: 70, id: "4833HB01", famille: "VL", marque: "KIA K2700", compteur: "km" },
+  { n: 71, id: "19847WWCI01", famille: "VL", marque: "MAZDA TF587-P", compteur: "km" },
+  { n: 72, id: "AA-410-RF01", famille: "VL", marque: "MITSUBISHI L200", compteur: "km" },
+  { n: 73, id: "LS-073", famille: "VL", marque: "JAC pick-up", compteur: "km", aImmatriculer: true },
+  { n: 74, id: "LS-074", famille: "VL", marque: "JAC pick-up", compteur: "km", aImmatriculer: true },
+  { n: 75, id: "R1614737", famille: "MOTOS", marque: "APSONIC", compteur: "km" },
+  { n: 76, id: "H42179", famille: "MOTOS", marque: "VIFA X1 (3 roues)", compteur: "km" },
+  { n: 77, id: "H4224", famille: "MOTOS", marque: "VIFA X1 (3 roues)", compteur: "km" },
+  { n: 78, id: "H42299", famille: "MOTOS", marque: "VIFA X1 (3 roues)", compteur: "km" },
+  { n: 79, id: "H42301", famille: "MOTOS", marque: "VIFA X1 (3 roues)", compteur: "km" },
+  // Attelages (sans compteur) : lignes ajoutées pour suivre pneus et réparations
+  { id: "853KG01", famille: "ATTELAGES", marque: "COMET — attelé à 1745KE01", compteur: null },
+  { id: "854KG01", famille: "ATTELAGES", marque: "COMET — attelé à 1746KE01", compteur: null },
+  { id: "4393KV01", famille: "ATTELAGES", marque: "COMET — attelé à 5494KV01", compteur: null },
+  { id: "4391KV01", famille: "ATTELAGES", marque: "COMET — attelé à AA-696-EH01", compteur: null },
+  { id: "2605WWC01", famille: "ATTELAGES", marque: "COMET — attelé à 20LB01", compteur: null },
+  { id: "2604WWCI01", famille: "ATTELAGES", marque: "COMET — attelé à 1112LC01", compteur: null },
+  { id: "AA-986-CF01", famille: "ATTELAGES", marque: "COMET — attelé à AA-025-BJ01", compteur: null },
+  { id: "AA-820-AM01", famille: "ATTELAGES", marque: "COMET — attelé à AA-631-BJ01", compteur: null },
+  { n: 5, id: "LS-005", famille: "ATTELAGES", marque: "Semi-remorque SALIF", compteur: null, aImmatriculer: true },
+  { n: 6, id: "LS-006", famille: "ATTELAGES", marque: "Semi-remorque SALIF", compteur: null, aImmatriculer: true },
+];
+
+/** Clé de comparaison d'une immatriculation : majuscules, sans espaces ni tirets */
+const plateKey = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const ENGIN_BY_KEY = (() => {
+  const m = {};
+  for (const e of ENGINS) {
+    m[plateKey(e.id)] = e;
+    (e.alias || []).forEach((a) => { m[plateKey(a)] = e; });
+  }
+  return m;
+})();
+
+/** Engin du registre correspondant à une immatriculation (quelle que soit son écriture) */
+const getEngin = (plate) => (plate ? ENGIN_BY_KEY[plateKey(plate)] || null : null);
+
+/** Identifiant unique d'un engin (ramène plaques provisoires et anciennes écritures) */
+const enginId = (plate) => getEngin(plate)?.id || plate || null;
+
+const enginLabel = (e) => `${e.id}${e.aImmatriculer ? " (immat. à compléter)" : ""} — ${e.marque}`;
+
+// Intervalle de vidange par type de compteur — valeurs par défaut À CONFIRMER
+// avec le responsable maintenance (cadences constructeur par modèle).
+const INTERVALLE_VIDANGE = { km: 10000, h: 250 };
 
 const SITES = [
   "CML (Mine Lauzoua)", "PFO Odienné", "Mine Tengrela", "Kasseré", "Tongon",
@@ -176,6 +260,11 @@ const EVENT_TYPES = [
     border: "border-amber-600", text: "text-white",
     hint: "Vidange effectuée (noter le kilométrage)",
     requiresClosure: false },
+  { id: "releve_compteur", label: "Relevé de compteur", icon: Gauge,
+    bgGradient: "from-cyan-600 to-cyan-700", bg: "bg-cyan-600",
+    border: "border-cyan-700", text: "text-white",
+    hint: "Relevé hebdomadaire du kilométrage ou des heures moteur (photo du tableau de bord conseillée)",
+    requiresClosure: false },
   { id: "attente_piece", label: "En attente de pièces", icon: PackageX,
     bgGradient: "from-yellow-500 to-yellow-600", bg: "bg-yellow-500",
     border: "border-yellow-600", text: "text-white",
@@ -210,7 +299,7 @@ const OT_TYPES = ["panne", "reparation", "vidange"];
 const OUTFLOW_TYPES = ["piece_changee", "rebut"];
 
 // Types pour lesquels on relève les compteurs du camion (km / heures moteur)
-const COUNTER_TYPES = ["panne", "reparation", "maintenance_journaliere", "vidange", "attente_piece", "piece_changee"];
+const COUNTER_TYPES = ["releve_compteur", "panne", "reparation", "maintenance_journaliere", "vidange", "attente_piece", "piece_changee"];
 
 const OT_NATURES = ["Correctif", "Préventif"];
 const OT_PRIORITES = ["Normale", "Urgente"];
@@ -427,7 +516,7 @@ const lastCounter = (entries, camion, field) => {
   if (!camion) return null;
   let best = null;
   for (const e of entries) {
-    if (e.camion !== camion || e[field] == null) continue;
+    if (e[field] == null || enginId(e.camion) !== enginId(camion)) continue;
     if (!best || String(e.ts || "") > String(best.ts || "")) best = e;
   }
   return best ? { value: Number(best[field]), ts: best.ts } : null;
@@ -462,6 +551,7 @@ export default function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const [closeTarget, setCloseTarget] = useState(null);
   const [otTargetId, setOtTargetId] = useState(null);
+  const [newPreset, setNewPreset] = useState(null);
   const [isAdmin, setIsAdmin] = useState(
     () => sessionStorage.getItem("ls-admin") === "1"
   );
@@ -658,6 +748,21 @@ export default function App() {
     showToast(isStockOutflow(entry) ? "✅ Sortie validée — stock mis à jour" : "✅ Sortie validée");
   };
 
+  // Relevé rapide depuis l'écran Parc (sans photo)
+  const handleQuickReleve = async (engin, value) => {
+    try {
+      await handleSave({
+        ts: new Date().toISOString(), type: "releve_compteur", maintenancier: me,
+        camion: engin.id, site: null, description: null, statut: "termine",
+        km: engin.compteur === "km" ? value : null,
+        heures: engin.compteur === "h" ? value : null,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   // Mise à jour d'une entrée existante (ex. ajout d'une dépense sur un OT)
   const handleUpdateEntry = async (entry) => {
     try {
@@ -787,7 +892,7 @@ export default function App() {
       <main className="pb-24 max-w-5xl mx-auto">
         {view === "home" && (
           <Home entries={entries} me={me}
-            onNew={() => setView("new")}
+            onNew={() => { setNewPreset(null); setView("new"); }}
             onSeeAll={() => setView("history")}
             onOpenTasks={() => setView("open")}
             onSynthese={() => setView("synthese")}
@@ -800,7 +905,7 @@ export default function App() {
             onBack={() => setView("home")} />
         )}
         {view === "new" && (
-          <NewEntry me={me} entries={entries} stock={stock}
+          <NewEntry me={me} entries={entries} stock={stock} preset={newPreset}
             onSave={async (entry, photoFile) => {
               await handleSave(entry, photoFile);
               setView("home");
@@ -832,6 +937,11 @@ export default function App() {
             onToggleControlled={handleToggleControlled} />
         )}
         {view === "stats" && <Stats entries={entries} />}
+        {view === "parc" && (
+          <ParcView entries={entries}
+            onQuickReleve={handleQuickReleve}
+            onNewReleve={(camion) => { setNewPreset({ type: "releve_compteur", camion }); setView("new"); }} />
+        )}
       </main>
 
       <BottomNav view={view} setView={setView}
@@ -884,7 +994,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 13 — {new Date().toISOString().slice(0, 10)}
+              VERSION 14 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1047,7 +1157,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 13 — {new Date().toISOString().slice(0, 10)}
+          VERSION 14 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -1184,7 +1294,7 @@ function OpenTaskCard({ entry, onClose, dim }) {
           <span className="font-bold text-slate-900 text-sm">{type?.label}</span>
           {entry.camion && (
             <span className="font-mono text-xs bg-ls-blue-700 text-ls-orange-400 px-1.5 py-0.5 rounded">
-              {entry.camion}
+              {enginId(entry.camion)}
             </span>
           )}
         </div>
@@ -1314,7 +1424,7 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
                 <span className="font-bold text-slate-900">{type?.label}</span>
                 {entry.camion && (
                   <span className="font-mono text-xs bg-ls-blue-700 text-ls-orange-400 px-1.5 py-0.5 rounded">
-                    {entry.camion}
+                    {enginId(entry.camion)}
                   </span>
                 )}
               </div>
@@ -1414,7 +1524,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt })
               <span className="font-bold text-slate-900">{type.label}</span>
               {entry.camion && (
                 <span className="font-mono text-xs bg-ls-blue-700 text-ls-orange-400 px-2 py-0.5 rounded">
-                  {entry.camion}
+                  {enginId(entry.camion)}
                 </span>
               )}
               {status && (
@@ -1604,9 +1714,9 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt })
 // =====================================================================
 // NEW ENTRY FORM
 // =====================================================================
-function NewEntry({ me, entries, stock, onSave, onCancel }) {
-  const [type, setType] = useState("");
-  const [camion, setCamion] = useState("");
+function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
+  const [type, setType] = useState(preset?.type || "");
+  const [camion, setCamion] = useState(preset?.camion || "");
   const [site, setSite] = useState("");
   const [description, setDescription] = useState("");
   const [piece, setPiece] = useState("");
@@ -1666,6 +1776,7 @@ function NewEntry({ me, entries, stock, onSave, onCancel }) {
     else if (type === "piece_changee") setStatut("termine");
     else if (type === "achat") setStatut("termine");
     else if (type === "rebut") setStatut("termine");
+    else if (type === "releve_compteur") setStatut("termine");
   }, [type]);
 
   const typeObj = EVENT_TYPES.find((t) => t.id === type);
@@ -1675,12 +1786,18 @@ function NewEntry({ me, entries, stock, onSave, onCancel }) {
   // Pièce choisie dans le stock (n'importe quel magasin) : pièce changée « du stock » ou rebut
   const pickFromStock = isRebut || (type === "piece_changee" && provenance === "stock");
   const stockItem = pickFromStock ? stock.find((s) => s.id === stockId) : null;
-  const needsPiece = type && type !== "panne" && type !== "reparation";
+  const needsPiece = type && type !== "panne" && type !== "reparation" && type !== "releve_compteur";
   const needsMontant = type === "achat" || (type === "piece_changee" && provenance === "achat_direct");
   const needsDuree = type === "reparation";
   const finalPiece = pickFromStock ? (stockItem?.part || "") : piece === "Autre pièce" ? pieceCustom : piece;
   const requiresClosure = typeObj?.requiresClosure;
-  const showCounters = COUNTER_TYPES.includes(type);
+  const engin = getEngin(camion);
+  // Un attelage n'a pas de compteur ; sinon on n'affiche que le compteur de l'engin (km ou heures)
+  const showCounters = COUNTER_TYPES.includes(type) && !(engin && !engin.compteur);
+  const showKm = !engin || engin.compteur === "km";
+  const showHeures = !engin || engin.compteur === "h";
+  const isReleve = type === "releve_compteur";
+  const counterRequired = isVidange || isReleve;
   const lastKm = lastCounter(entries, camion, "km");
   const lastHeures = lastCounter(entries, camion, "heures");
   const stockDispo = Number(stockItem?.quantity) || 0;
@@ -1689,7 +1806,7 @@ function NewEntry({ me, entries, stock, onSave, onCancel }) {
   // OT récents du camion, pour rattacher une pièce changée à une intervention
   const otChoices = useMemo(
     () => entries
-      .filter((e) => e.ot_numero && OT_TYPES.includes(e.type) && (!camion || e.camion === camion))
+      .filter((e) => e.ot_numero && OT_TYPES.includes(e.type) && (!camion || enginId(e.camion) === enginId(camion)))
       .slice(0, 15),
     [entries, camion]
   );
@@ -1702,6 +1819,7 @@ function NewEntry({ me, entries, stock, onSave, onCancel }) {
     && (isRecue ? site : true)
     && (isDaily ? (description.trim().length > 0 && checklist.length > 0 && camion) : true)
     && (isVidange ? (description.trim().length > 0 && checklist.length > 0 && camion && (km || heures)) : true)
+    && (isReleve ? (camion && (km || heures)) : true)
     && (isAttente ? (finalPiece && fournisseur.trim().length > 0 && datePrevue && camion) : true)
     && !saving;
 
@@ -1811,36 +1929,11 @@ function NewEntry({ me, entries, stock, onSave, onCancel }) {
             <SectionLabel>
               2. Immatriculation {type === "achat" || type === "piece_recue" || type === "rebut" ? "(optionnel)" : ""}
             </SectionLabel>
-            <div className="relative">
-              <select value={camion} onChange={(e) => setCamion(e.target.value)}
-                className="w-full px-4 py-4 pl-12 rounded-xl border-2 border-slate-200 bg-white font-mono font-bold text-slate-900 appearance-none cursor-pointer hover:border-slate-400 focus:border-ls-blue-500 focus:outline-none">
-                <option value="">— Sélectionner un camion —</option>
-                <optgroup label="Semi-remorques benne">
-                  {TRUCKS.filter(t => t.type === "SEMI-REMORQUE BENNE").map(t => (
-                    <option key={t.plate} value={t.plate}>{t.plate}</option>
-                  ))}
-                </optgroup>
-                <optgroup label="Citernes">
-                  {TRUCKS.filter(t => t.type === "CITERNE").map(t => (
-                    <option key={t.plate} value={t.plate}>{t.plate}</option>
-                  ))}
-                </optgroup>
-                <optgroup label="Plateaux gaz">
-                  {TRUCKS.filter(t => t.type === "PLATEAU GAZ").map(t => (
-                    <option key={t.plate} value={t.plate}>{t.plate}</option>
-                  ))}
-                </optgroup>
-                <optgroup label="Camions 12 roues benne">
-                  {TRUCKS.filter(t => t.type === "12 ROUES BENNE").map(t => (
-                    <option key={t.plate} value={t.plate}>{t.plate}</option>
-                  ))}
-                </optgroup>
-              </select>
-              <TruckIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            </div>
-            {camion && (
+            <EnginSelect value={camion} onChange={setCamion} />
+            {engin && (
               <p className="text-xs text-slate-500 mt-2 italic">
-                Type : {TRUCKS.find((t) => t.plate === camion)?.type}
+                {FAMILLES.find((f) => f.id === engin.famille)?.label} · {engin.marque}
+                {engin.attelage ? ` · attelage ${engin.attelage}` : ""}
               </p>
             )}
           </section>
@@ -1863,15 +1956,19 @@ function NewEntry({ me, entries, stock, onSave, onCancel }) {
           {showCounters && (
             <section>
               <SectionLabel>
-                Compteurs {isVidange
-                  ? <span className="text-red-600">* (au moins un)</span>
+                Compteurs {counterRequired
+                  ? <span className="text-red-600">*</span>
                   : <span className="text-slate-400 normal-case font-normal">(optionnel)</span>}
               </SectionLabel>
-              <div className="grid grid-cols-2 gap-2">
-                <CounterInput value={km} onChange={setKm} unit="km" label="Kilométrage" last={lastKm}
-                  required={isVidange && !km && !heures} />
-                <CounterInput value={heures} onChange={setHeures} unit="h" label="Heures moteur" last={lastHeures}
-                  required={isVidange && !km && !heures} />
+              <div className={`grid gap-2 ${showKm && showHeures ? "grid-cols-2" : "grid-cols-1"}`}>
+                {showKm && (
+                  <CounterInput value={km} onChange={setKm} unit="km" label="Kilométrage" last={lastKm}
+                    required={counterRequired && !km && !heures} />
+                )}
+                {showHeures && (
+                  <CounterInput value={heures} onChange={setHeures} unit="h" label="Heures moteur" last={lastHeures}
+                    required={counterRequired && !km && !heures} />
+                )}
               </div>
             </section>
           )}
@@ -2119,7 +2216,7 @@ function NewEntry({ me, entries, stock, onSave, onCancel }) {
           )}
 
           <section>
-            <SectionLabel>Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : "(optionnel)"}</SectionLabel>
+            <SectionLabel>Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : type === "releve_compteur" ? "du tableau de bord (recommandé)" : "(optionnel)"}</SectionLabel>
             <label className="flex flex-col items-center justify-center w-full px-4 py-6 rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-slate-400 cursor-pointer">
               {photoPreview ? (
                 <div className="relative w-full">
@@ -2312,8 +2409,30 @@ function SectionLabel({ children }) {
 }
 
 // =====================================================================
-// CHAMPS RÉUTILISABLES (compteurs, montants, stock, OT)
+// CHAMPS RÉUTILISABLES (engins, compteurs, montants, stock, OT)
 // =====================================================================
+
+/** Liste déroulante des engins du registre, groupés par famille */
+function EnginSelect({ value, onChange, compact, emptyLabel = "— Sélectionner un engin —" }) {
+  return (
+    <div className="relative">
+      <select value={enginId(value) || ""} onChange={(e) => onChange(e.target.value)}
+        className={compact
+          ? "w-full px-2 py-2 rounded-lg border border-slate-200 text-sm bg-white"
+          : "w-full px-4 py-4 pl-12 rounded-xl border-2 border-slate-200 bg-white font-mono font-bold text-slate-900 appearance-none cursor-pointer hover:border-slate-400 focus:border-ls-blue-500 focus:outline-none"}>
+        <option value="">{emptyLabel}</option>
+        {FAMILLES.map((f) => (
+          <optgroup key={f.id} label={f.label}>
+            {ENGINS.filter((e) => e.famille === f.id).map((e) => (
+              <option key={e.id} value={e.id}>{compact ? e.id : enginLabel(e)}</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      {!compact && <TruckIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />}
+    </div>
+  );
+}
 
 /** Saisie d'un compteur (km ou heures) avec rappel du dernier relevé du camion */
 function CounterInput({ value, onChange, unit, label, last, required }) {
@@ -2535,7 +2654,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
     ? entry
     : entries.find((e) => e.ot_numero === entry.ot_numero && OT_TYPES.includes(e.type)) || entry;
   const type = EVENT_TYPES.find((t) => t.id === ot.type);
-  const truck = TRUCKS.find((t) => t.plate === ot.camion);
+  const truck = getEngin(ot.camion);
   const depenses = Array.isArray(ot.ot_depenses) ? ot.ot_depenses : [];
   const pieces = otPieces(entries, ot.ot_numero);
   const totalDepenses = sumDepenses(ot);
@@ -2599,7 +2718,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 
           {/* Identification */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <Field label="Véhicule">{ot.camion}{truck ? <span className="block text-xs font-medium text-slate-500">{truck.type}</span> : null}</Field>
+            <Field label="Véhicule">{enginId(ot.camion)}{truck ? <span className="block text-xs font-medium text-slate-500">{truck.marque}</span> : null}</Field>
             <Field label="Site">{ot.site}</Field>
             <Field label="Type">{type?.label}</Field>
             <Field label="Kilométrage">{ot.km != null ? `${fmtNum(ot.km)} km` : null}</Field>
@@ -2741,7 +2860,7 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt }) {
   const filtered = useMemo(() => {
     return entries.filter((e) => {
       if (filterType !== "all" && e.type !== filterType) return false;
-      if (filterCamion && e.camion !== filterCamion) return false;
+      if (filterCamion && enginId(e.camion) !== filterCamion) return false;
       if (filterMaint && e.maintenancier !== filterMaint) return false;
       if (filterStatut !== "all" && e.statut !== filterStatut) return false;
       if (search) {
@@ -2767,7 +2886,7 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt }) {
       EVENT_TYPES.find((t) => t.id === e.type)?.label || e.type,
       e.ot_numero || "",
       e.maintenancier || "", e.closed_by || "",
-      e.camion || "", e.site || "",
+      enginId(e.camion) || "", e.site || "",
       e.piece || "", e.quantite ?? "", e.montant ?? "",
       e.type === "piece_changee" ? (e.provenance === "achat_direct" ? "Achat direct" : "Stock") : "",
       e.stock_site || "", e.emplacement || "",
@@ -2823,11 +2942,7 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt }) {
             <option value="all">Tous statuts</option>
             {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
-          <select value={filterCamion} onChange={(e) => setFilterCamion(e.target.value)}
-            className="px-2 py-2 rounded-lg border border-slate-200 text-sm">
-            <option value="">Tous camions</option>
-            {TRUCKS.map((t) => <option key={t.plate} value={t.plate}>{t.plate}</option>)}
-          </select>
+          <EnginSelect value={filterCamion} onChange={setFilterCamion} compact emptyLabel="Tous les engins" />
           <select value={filterMaint} onChange={(e) => setFilterMaint(e.target.value)}
             className="px-2 py-2 rounded-lg border border-slate-200 text-sm">
             <option value="">Tous maintenanciers</option>
@@ -2890,7 +3005,8 @@ function Stats({ entries }) {
     const m = {};
     for (const e of entries) {
       if (!e.camion) continue;
-      m[e.camion] = (m[e.camion] || 0) + 1;
+      const id = enginId(e.camion);
+      m[id] = (m[id] || 0) + 1;
     }
     return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10);
   }, [entries]);
@@ -2999,6 +3115,214 @@ function BigStat({ label, value, color, small }) {
     <div className={`${color} rounded-xl p-4 text-white shadow-lg`}>
       <div className={`font-black ${small ? "text-lg" : "text-3xl"} leading-tight`}>{value}</div>
       <div className="text-xs uppercase tracking-wider opacity-80 mt-1 font-medium">{label}</div>
+    </div>
+  );
+}
+
+// =====================================================================
+// PARC — compteurs et vidanges par engin (relevé hebdomadaire)
+// =====================================================================
+const RELEVE_OK_JOURS = 7;      // relevé à jour
+const RELEVE_RETARD_JOURS = 30; // au-delà : en retard
+
+function ParcView({ entries, onQuickReleve, onNewReleve }) {
+  const [famille, setFamille] = useState("");
+  const [filtre, setFiltre] = useState("tous");
+  const [search, setSearch] = useState("");
+
+  // Dernier relevé et dernière vidange de chaque engin (une seule passe sur les entrées)
+  const suivi = useMemo(() => {
+    const m = {};
+    for (const e of entries) {
+      const eng = getEngin(e.camion);
+      if (!eng || !eng.compteur) continue;
+      const val = e[eng.compteur === "h" ? "heures" : "km"];
+      const s = (m[eng.id] ||= { releve: null, vidange: null });
+      if (val != null && (!s.releve || String(e.ts) > String(s.releve.ts))) s.releve = { value: Number(val), ts: e.ts };
+      if (e.type === "vidange" && (!s.vidange || String(e.ts) > String(s.vidange.ts))) {
+        s.vidange = { value: val != null ? Number(val) : null, ts: e.ts };
+      }
+    }
+    return m;
+  }, [entries]);
+
+  const lignes = useMemo(() => {
+    const now = Date.now();
+    return ENGINS.filter((e) => e.compteur).map((eng) => {
+      const s = suivi[eng.id] || {};
+      const age = s.releve ? Math.floor((now - new Date(s.releve.ts).getTime()) / 86400000) : null;
+      const releveStatut = age == null ? "jamais" : age <= RELEVE_OK_JOURS ? "ok" : age <= RELEVE_RETARD_JOURS ? "bientot" : "retard";
+      const intervalle = INTERVALLE_VIDANGE[eng.compteur];
+      const depuis = s.vidange?.value != null && s.releve ? s.releve.value - s.vidange.value : null;
+      const vidangeStatut = !s.vidange ? "inconnue"
+        : depuis == null ? "inconnue"
+        : depuis >= intervalle ? "depassee" : depuis >= intervalle * 0.9 ? "bientot" : "ok";
+      return { eng, ...s, age, releveStatut, depuis, intervalle, vidangeStatut };
+    });
+  }, [suivi]);
+
+  const visibles = lignes.filter((l) => {
+    if (famille && l.eng.famille !== famille) return false;
+    if (filtre === "a_relever" && l.releveStatut === "ok") return false;
+    if (filtre === "vidange" && l.vidangeStatut !== "depassee" && l.vidangeStatut !== "bientot") return false;
+    const q = search.trim().toLowerCase();
+    if (q && !`${l.eng.id} ${l.eng.marque} ${(l.eng.alias || []).join(" ")}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const nbOk = lignes.filter((l) => l.releveStatut === "ok").length;
+  const nbRetard = lignes.filter((l) => l.releveStatut === "retard" || l.releveStatut === "jamais").length;
+  const nbVidange = lignes.filter((l) => l.vidangeStatut === "depassee").length;
+
+  const badge = {
+    ok: "bg-emerald-100 text-emerald-800",
+    bientot: "bg-amber-100 text-amber-800",
+    retard: "bg-red-100 text-red-700",
+    jamais: "bg-red-100 text-red-700",
+  };
+
+  return (
+    <div className="p-4 space-y-4">
+      <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
+        <Gauge className="w-6 h-6" /> Parc & compteurs
+      </h2>
+
+      <div className="grid grid-cols-3 gap-2">
+        <button onClick={() => setFiltre("tous")} className="bg-emerald-600 rounded-xl p-3 text-white text-left">
+          <div className="text-2xl font-black">{nbOk}<span className="text-sm opacity-80">/{lignes.length}</span></div>
+          <div className="text-[11px] opacity-90 mt-1">Relevés &lt; {RELEVE_OK_JOURS} j</div>
+        </button>
+        <button onClick={() => setFiltre("a_relever")} className={`rounded-xl p-3 text-white text-left ${nbRetard ? "bg-red-600" : "bg-slate-400"}`}>
+          <div className="text-2xl font-black">{nbRetard}</div>
+          <div className="text-[11px] opacity-90 mt-1">Sans relevé &gt; {RELEVE_RETARD_JOURS} j</div>
+        </button>
+        <button onClick={() => setFiltre("vidange")} className={`rounded-xl p-3 text-white text-left ${nbVidange ? "bg-amber-500" : "bg-slate-400"}`}>
+          <div className="text-2xl font-black">{nbVidange}</div>
+          <div className="text-[11px] opacity-90 mt-1">Vidanges dépassées</div>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+        {[["tous", "Tous"], ["a_relever", "À relever"], ["vidange", "Vidange à faire"]].map(([id, label]) => (
+          <button key={id} onClick={() => setFiltre(id)}
+            className={`py-2 rounded-lg font-bold text-xs ${filtre === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <select value={famille} onChange={(e) => setFamille(e.target.value)}
+          className="px-2 py-2.5 rounded-lg border border-slate-200 bg-white text-sm">
+          <option value="">Toutes familles</option>
+          {FAMILLES.filter((f) => f.id !== "ATTELAGES").map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+        </select>
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Immat., marque…"
+            className="w-full pl-8 pr-2 py-2.5 rounded-lg border border-slate-200 bg-white text-sm" />
+        </div>
+      </div>
+
+      <div className="text-xs text-slate-500 font-mono uppercase tracking-wider">
+        {visibles.length} engin{visibles.length > 1 ? "s" : ""}
+      </div>
+
+      <div className="space-y-2">
+        {visibles.map((l) => (
+          <ParcCard key={l.eng.id} ligne={l} badge={badge}
+            onQuickReleve={onQuickReleve} onNewReleve={onNewReleve} />
+        ))}
+      </div>
+
+      <p className="text-xs text-slate-500 italic text-center pt-2">
+        💡 Relevé conseillé chaque semaine. Intervalle de vidange utilisé : {fmtNum(INTERVALLE_VIDANGE.km)} km
+        ou {INTERVALLE_VIDANGE.h} h (à confirmer par le responsable maintenance).
+      </p>
+    </div>
+  );
+}
+
+function ParcCard({ ligne: l, badge, onQuickReleve, onNewReleve }) {
+  const [val, setVal] = useState("");
+  const [saving, setSaving] = useState(false);
+  const unit = l.eng.compteur;
+
+  const save = async () => {
+    const n = toNum(val);
+    if (n == null || saving) return;
+    if (l.releve && n < l.releve.value
+      && !confirm(`${fmtNum(n)} ${unit} est inférieur au dernier relevé (${fmtNum(l.releve.value)} ${unit}). Enregistrer quand même ?`)) return;
+    setSaving(true);
+    const ok = await onQuickReleve(l.eng, n);
+    setSaving(false);
+    if (ok) setVal("");
+  };
+
+  const vid = {
+    ok: { c: "text-emerald-700", t: "Vidange OK" },
+    bientot: { c: "text-amber-700 font-bold", t: "Vidange bientôt" },
+    depassee: { c: "text-red-700 font-bold", t: "Vidange dépassée" },
+    inconnue: { c: "text-slate-500", t: "Vidange : aucune donnée exploitable" },
+  }[l.vidangeStatut];
+
+  return (
+    <div className="bg-white rounded-xl p-3 border-2 border-slate-200">
+      <div className="flex items-start gap-2">
+        <div className="flex-1 min-w-0">
+          <div className="font-mono font-black text-slate-900">
+            {l.eng.id}{l.eng.aImmatriculer && <span className="font-sans text-[11px] font-bold text-amber-700"> (immat. à compléter)</span>}
+          </div>
+          <div className="text-xs text-slate-500 truncate">{l.eng.marque}</div>
+        </div>
+        <span className={`shrink-0 text-[11px] font-bold px-2 py-1 rounded-full ${badge[l.releveStatut]}`}>
+          {l.releveStatut === "jamais" ? "Jamais relevé" : l.age === 0 ? "Relevé aujourd'hui" : `Relevé il y a ${l.age} j`}
+        </span>
+      </div>
+
+      <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <div className="text-slate-400 font-bold uppercase text-[10px]">Compteur</div>
+          <div className="font-black text-slate-900 text-sm">
+            {l.releve ? `${fmtNum(l.releve.value)} ${unit}` : "—"}
+          </div>
+          {l.releve && <div className="text-slate-500">{fmtDateShort(l.releve.ts)}</div>}
+        </div>
+        <div>
+          <div className="text-slate-400 font-bold uppercase text-[10px]">Dernière vidange</div>
+          {l.vidange ? (
+            <>
+              <div className="font-bold text-slate-900">
+                {fmtDateShort(l.vidange.ts)}{l.vidange.value != null ? ` · ${fmtNum(l.vidange.value)} ${unit}` : ""}
+              </div>
+              <div className={vid.c}>
+                {vid.t}{l.depuis != null ? ` · ${fmtNum(l.depuis)} / ${fmtNum(l.intervalle)} ${unit}` : ""}
+              </div>
+            </>
+          ) : <div className="text-slate-500">Aucune enregistrée</div>}
+        </div>
+      </div>
+
+      <div className="mt-3 pt-3 border-t border-slate-100 flex gap-2">
+        <div className="relative flex-1">
+          <input type="text" inputMode="numeric"
+            value={toNum(val) != null ? fmtNum(toNum(val)) : ""}
+            onChange={(e) => setVal(e.target.value.replace(/\D/g, ""))}
+            onKeyDown={(e) => { if (e.key === "Enter") save(); }}
+            placeholder={l.releve ? `Nouveau relevé (> ${fmtNum(l.releve.value)})` : "Nouveau relevé"}
+            className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-bold pr-9" />
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs font-mono pointer-events-none">{unit}</span>
+        </div>
+        <button onClick={save} disabled={toNum(val) == null || saving}
+          className="px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-300 text-white font-bold text-sm flex items-center gap-1">
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} OK
+        </button>
+        <button onClick={() => onNewReleve(l.eng.id)} title="Relevé avec photo"
+          className="px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600">
+          <Camera className="w-4 h-4" />
+        </button>
+      </div>
     </div>
   );
 }
@@ -3435,13 +3759,9 @@ function StockView({ stock, entries, onAdd, onAdjust, onDelete }) {
               ))}
             </div>
             {form.destination === "Camion" && (
-              <select value={form.camion} onChange={(e) => set("camion", e.target.value)}
-                className={`${fieldCls} mt-2`}>
-                <option value="">— Choisir l'immatriculation —</option>
-                {TRUCKS.map((t) => (
-                  <option key={t.plate} value={t.plate}>{t.plate} — {t.type}</option>
-                ))}
-              </select>
+              <div className="mt-2">
+                <EnginSelect value={form.camion} onChange={(v) => set("camion", v)} />
+              </div>
             )}
           </div>
 
@@ -4040,6 +4360,7 @@ function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggl
 function BottomNav({ view, setView, pendingCount = 0 }) {
   const tabs = [
     { id: "home", label: "Accueil", icon: ListChecks },
+    { id: "parc", label: "Parc", icon: Gauge },
     { id: "stock", label: "Stock", icon: Warehouse },
     { id: "control", label: "Contrôle", icon: ClipboardCheck, badge: pendingCount },
     { id: "history", label: "Histo.", icon: HistoryIcon },
@@ -4047,7 +4368,7 @@ function BottomNav({ view, setView, pendingCount = 0 }) {
   ];
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-ls-blue-700 text-white border-t border-ls-blue-800 shadow-2xl z-40">
-      <div className="max-w-5xl mx-auto grid grid-cols-5">
+      <div className="max-w-5xl mx-auto grid grid-cols-6">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = view === t.id || (t.id === "home" && (view === "new" || view === "open"));
@@ -4064,7 +4385,7 @@ function BottomNav({ view, setView, pendingCount = 0 }) {
                   </span>
                 )}
               </div>
-              <span className="text-[11px] font-bold uppercase tracking-wide">{t.label}</span>
+              <span className="text-[10px] font-bold uppercase tracking-tight">{t.label}</span>
               {active && <span className="absolute top-0 w-10 h-0.5 bg-ls-orange-400 rounded-b-full" />}
             </button>
           );
