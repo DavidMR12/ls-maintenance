@@ -210,6 +210,12 @@ const SITES = [
 
 const MAINTENANCIERS_GROUPES = [
   {
+    categorie: "Direction",
+    membres: [
+      "SOULAMA LÉONIE (Directrice Générale)",
+    ],
+  },
+  {
     categorie: "Superviseurs",
     membres: [
       "ASSEKE BOKA RAOUL",
@@ -682,6 +688,9 @@ export default function App() {
     if (OUTFLOW_TYPES.includes(entry.type) && !entry.validation) {
       entryToSave.validation = "en_attente";
     }
+    if (isAchat(entry) && !entry.validation_achat) {
+      entryToSave.validation_achat = "en_attente";
+    }
     // Numéro d'ordre de travail attribué au moment de l'enregistrement
     if (OT_TYPES.includes(entry.type) && !entry.ot_numero) {
       entryToSave.ot_numero = nextOtNumber(entries);
@@ -724,7 +733,7 @@ export default function App() {
     // Pièce changée / rebut : le stock sera décrémenté à la validation
 
     // Succès confirmé par Firebase
-    const msg = OUTFLOW_TYPES.includes(entry.type)
+    const msg = OUTFLOW_TYPES.includes(entry.type) || isAchat(entry)
       ? "✅ Enregistré — en attente de validation"
       : entryToSave.ot_numero ? `✅ Enregistré — ordre de travail ${entryToSave.ot_numero}`
       : "✅ Enregistré dans Firebase";
@@ -749,10 +758,16 @@ export default function App() {
 
   // Valider une sortie de pièce (admin) → décrémente le stock
   const handleValidateOutflow = async (entry) => {
+    // Pièce achetée directement = achat : justificatif exigé. Sortie du stock : pas de facture.
+    const raison = raisonRefusValidation(entry, me, { justificatif: entry.provenance === "achat_direct" });
+    if (raison) {
+      alert(raison);
+      return;
+    }
     try {
       await saveEntryFS({
         ...entry, validation: "validee",
-        validatedBy: "Admin", validatedAt: new Date().toISOString(),
+        validatedBy: me, validatedAt: new Date().toISOString(),
       });
     } catch (e) {
       showToast("❌ Échec validation : " + (e?.message || "erreur"), "err");
@@ -765,7 +780,7 @@ export default function App() {
       const stockId = entry.stockId
         || stock.find((s) => s.site === entry.site && s.part === entry.piece)?.id;
       if (stockId) {
-        try { await adjustStockQuantityById(stockId, -qte, "Admin"); }
+        try { await adjustStockQuantityById(stockId, -qte, me); }
         catch (e) { console.error("Erreur maj stock:", e); }
       }
     }
@@ -807,6 +822,41 @@ export default function App() {
     }
   };
 
+  // Validation / refus d'un achat par une personne nommée
+  const handleValidateAchat = async (entry) => {
+    const raison = raisonRefusValidation(entry, me);
+    if (raison) {
+      alert(raison);
+      return;
+    }
+    if (await handleUpdateEntry({
+      ...entry, validation_achat: "validee", achat_valide_par: me, achat_valide_le: new Date().toISOString(),
+    })) showToast("✅ Achat validé");
+  };
+
+  const handleRejectAchat = async (entry, motif) => {
+    if (await handleUpdateEntry({
+      ...entry, validation_achat: "rejetee", achat_valide_par: me,
+      achat_valide_le: new Date().toISOString(), achat_motif_refus: motif || null,
+    })) showToast("Achat refusé");
+  };
+
+  // Ajout (ou remplacement) de la photo du justificatif sur une entrée existante
+  const handleAddJustificatif = async (entry, file) => {
+    if (!navigator.onLine) {
+      showToast("❌ Vous devez être connecté à Internet pour envoyer la photo.", "err");
+      return;
+    }
+    try {
+      const photoURL = await uploadPhoto(file, entry.id);
+      if (await handleUpdateEntry({ ...entry, photoURL, justificatif_ajoute_par: me })) {
+        showToast("✅ Justificatif ajouté");
+      }
+    } catch (e) {
+      showToast("❌ Échec envoi photo : " + (e?.message || "erreur"), "err");
+    }
+  };
+
   // Mise à jour d'une entrée existante (ex. ajout d'une dépense sur un OT)
   const handleUpdateEntry = async (entry) => {
     try {
@@ -823,7 +873,7 @@ export default function App() {
     try {
       await saveEntryFS({
         ...entry, validation: "rejetee",
-        validatedBy: "Admin", validatedAt: new Date().toISOString(),
+        validatedBy: me, validatedAt: new Date().toISOString(),
       });
       showToast("Sortie refusée");
     } catch (e) {
@@ -965,6 +1015,7 @@ export default function App() {
           <HistoryView entries={entries} onDelete={handleDelete}
             isAdmin={isAdmin}
             onOpenOt={(entry) => setOtTargetId(entry.id)}
+            onAddJustificatif={handleAddJustificatif}
             onCloseTask={(entry) => setCloseTarget(entry)} />
         )}
         {view === "stock" && (
@@ -974,7 +1025,10 @@ export default function App() {
             onDelete={handleStockDelete} />
         )}
         {view === "control" && (
-          <ControlView entries={entries} isAdmin={isAdmin}
+          <ControlView entries={entries} me={me} isAdmin={isAdmin}
+            onValidateAchat={handleValidateAchat}
+            onRejectAchat={handleRejectAchat}
+            onAddJustificatif={handleAddJustificatif}
             onUnlock={() => setPinModal(true)}
             onValidate={handleValidateOutflow}
             onReject={handleRejectOutflow}
@@ -1009,7 +1063,7 @@ export default function App() {
       </main>
 
       <BottomNav view={view} setView={setView}
-        pendingCount={entries.filter(isPendingValidation).length} />
+        pendingCount={entries.filter((e) => isPendingValidation(e) || isAchatEnAttente(e)).length} />
 
       {/* PIN modal */}
       {pinModal && (
@@ -1058,7 +1112,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 17 — {new Date().toISOString().slice(0, 10)}
+              VERSION 18 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1221,7 +1275,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 17 — {new Date().toISOString().slice(0, 10)}
+          VERSION 18 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -1563,7 +1617,7 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
 // =====================================================================
 // ENTRY CARD
 // =====================================================================
-function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt }) {
+function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJustificatif }) {
   const type = EVENT_TYPES.find((t) => t.id === entry.type) || EVENT_TYPES[0];
   const Icon = type.icon;
   const status = STATUSES.find((s) => s.id === entry.statut);
@@ -1721,7 +1775,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt })
               <div className="mt-2">
                 {entry.validation === "validee" ? (
                   <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold">
-                    <Check className="w-3 h-3" /> Sortie validée
+                    <Check className="w-3 h-3" /> Sortie validée{entry.validatedBy && entry.validatedBy !== "Admin" ? ` par ${entry.validatedBy.split(" (")[0]}` : ""}
                   </span>
                 ) : entry.validation === "rejetee" ? (
                   <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs font-bold">
@@ -1731,6 +1785,30 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt })
                   <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-ls-orange-100 text-ls-orange-700 text-xs font-bold">
                     <Clock className="w-3 h-3" /> En attente de validation
                   </span>
+                )}
+              </div>
+            )}
+            {/* Validation des achats */}
+            {isAchat(entry) && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {entry.validation_achat === "validee" ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold">
+                    <Check className="w-3 h-3" /> Achat validé par {(entry.achat_valide_par || "").split(" (")[0]}
+                  </span>
+                ) : entry.validation_achat === "rejetee" ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs font-bold">
+                    <X className="w-3 h-3" /> Achat refusé{entry.achat_motif_refus ? ` : ${entry.achat_motif_refus}` : ""}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-purple-100 text-purple-800 text-xs font-bold">
+                    <Clock className="w-3 h-3" /> Achat à valider
+                  </span>
+                )}
+                {!entry.photoURL && (
+                  <span className="px-2 py-1 rounded-md bg-amber-100 text-amber-800 text-xs font-bold">Justificatif manquant</span>
+                )}
+                {!entry.photoURL && onAddJustificatif && entry.validation_achat !== "rejetee" && (
+                  <JustificatifButton entry={entry} onAdd={onAddJustificatif} small />
                 )}
               </div>
             )}
@@ -1778,6 +1856,10 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt })
 // =====================================================================
 // NEW ENTRY FORM
 // =====================================================================
+/** Types où un montant d'achat est saisi : achat hors stock, pièce changée achetée directement */
+const needsMontantAchat = (type, provenance) =>
+  type === "achat" || (type === "piece_changee" && provenance === "achat_direct");
+
 function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const [type, setType] = useState(preset?.type || "");
   const [camion, setCamion] = useState(preset?.camion || "");
@@ -1811,6 +1893,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const [emplacement, setEmplacement] = useState("");
   const [prixUnitaire, setPrixUnitaire] = useState("");
   // Document administratif
+  // Achat : paiement et rattachement
+  const [modePaiement, setModePaiement] = useState("");
+  const [payePar, setPayePar] = useState("");
+  const [achatGeneral, setAchatGeneral] = useState(false);
   const [docType, setDocType] = useState(preset?.doc_type || "vt");
   const [dateEffet, setDateEffet] = useState("");
   const [dateExpiration, setDateExpiration] = useState("");
@@ -1856,6 +1942,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const pickFromStock = isRebut || (type === "piece_changee" && provenance === "stock");
   const stockItem = pickFromStock ? stock.find((s) => s.id === stockId) : null;
   const isDocAdmin = type === "document_admin";
+  // Achat soumis à validation : achat hors stock, pièce achetée directement, entrée en stock avec prix
+  const estAchat = needsMontantAchat(type, provenance) || (type === "piece_recue" && toNum(prixUnitaire) > 0);
   const needsPiece = type && type !== "panne" && type !== "reparation" && type !== "releve_compteur" && !isDocAdmin;
   const needsMontant = type === "achat" || (type === "piece_changee" && provenance === "achat_direct");
   const needsDuree = type === "reparation";
@@ -1891,6 +1979,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     && (isVidange ? (description.trim().length > 0 && checklist.length > 0 && camion && (km || heures)) : true)
     && (isReleve ? (camion && (km || heures)) : true)
     && (isDocAdmin ? (camion && dateExpiration) : true)
+    && (estAchat ? fournisseur.trim().length > 0 : true)
+    && (type === "achat" ? ((camion || achatGeneral) && site) : true)
     && (isAttente ? (finalPiece && fournisseur.trim().length > 0 && datePrevue && camion) : true)
     && !saving;
 
@@ -1930,6 +2020,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
       duration_ms: null,
       checklist: hasChecklist ? checklist : null,
       fournisseur: isAttente || isRecue || needsMontant ? fournisseur.trim() || null : null,
+      // Paiement (séparation demandeur / payeur / validateur)
+      mode_paiement: estAchat ? modePaiement || null : undefined,
+      paye_par: estAchat ? payePar || null : undefined,
+      achat_general: type === "achat" ? achatGeneral && !camion : undefined,
       date_prevue: isAttente ? datePrevue : null,
       // Ordre de travail (le numéro est attribué à l'enregistrement)
       ot_numero: type === "piece_changee" ? otLink || null : undefined,
@@ -2002,9 +2096,16 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
           {/* Camion */}
           <section>
             <SectionLabel>
-              2. Immatriculation {type === "achat" || type === "piece_recue" || type === "rebut" ? "(optionnel)" : ""}
+              2. Immatriculation {type === "piece_recue" || type === "rebut" ? "(optionnel)" : ""}
             </SectionLabel>
-            <EnginSelect value={camion} onChange={setCamion} />
+            <EnginSelect value={camion} onChange={(v) => { setCamion(v); if (v) setAchatGeneral(false); }} />
+            {type === "achat" && !camion && (
+              <label className="mt-2 flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={achatGeneral} onChange={(e) => setAchatGeneral(e.target.checked)}
+                  className="w-5 h-5" />
+                Achat général (atelier, sans engin précis)
+              </label>
+            )}
             {engin && (
               <p className="text-xs text-slate-500 mt-2 italic">
                 {FAMILLES.find((f) => f.id === engin.famille)?.label} · {engin.marque}
@@ -2184,7 +2285,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
                 )}
               </div>
               <div>
-                <SectionLabel>Fournisseur <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
+                <SectionLabel>Fournisseur {toNum(prixUnitaire) > 0
+                  ? <span className="text-red-600">*</span>
+                  : <span className="text-slate-400 normal-case font-normal">(optionnel)</span>}</SectionLabel>
                 <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
                   placeholder="Ex : SOCIDA, fournisseur Abidjan…"
                   className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
@@ -2304,8 +2407,42 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
                 <span className="absolute right-4 bottom-2 text-purple-700 font-bold text-sm pointer-events-none">FCFA</span>
               </div>
               <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
-                placeholder="Fournisseur (optionnel)"
-                className="w-full mt-2 px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                placeholder="Fournisseur *"
+                className={`w-full mt-2 px-3 py-3 rounded-xl border-2 bg-white font-medium ${
+                  !fournisseur.trim() ? "border-red-300" : "border-slate-200"
+                }`} />
+            </section>
+          )}
+
+          {estAchat && (
+            <section className="rounded-xl border-2 border-purple-200 bg-purple-50 p-3 space-y-3">
+              <div className="text-xs font-bold uppercase text-purple-800 tracking-wider">Paiement</div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <SectionLabel>Mode</SectionLabel>
+                  <select value={modePaiement} onChange={(e) => setModePaiement(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
+                    <option value="">—</option>
+                    {MODES_PAIEMENT.map((m) => <option key={m}>{m}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <SectionLabel>Payé par</SectionLabel>
+                  <select value={payePar} onChange={(e) => setPayePar(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
+                    <option value="">—</option>
+                    {MAINTENANCIERS_GROUPES.map((g) => (
+                      <optgroup key={g.categorie} label={g.categorie}>
+                        {g.membres.map((m) => <option key={m} value={m}>{m.split(" (")[0]}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <p className="text-xs text-purple-900">
+                L'achat sera validé par un responsable <b>autre que vous et que la personne qui a payé</b>.
+                Sans photo de la facture, du reçu ou du devis, il ne pourra pas être validé.
+              </p>
             </section>
           )}
 
@@ -2333,7 +2470,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
           )}
 
           <section>
-            <SectionLabel>Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : type === "releve_compteur" ? "du tableau de bord (recommandé)" : isDocAdmin ? "du justificatif (recommandé)" : "(optionnel)"}</SectionLabel>
+            <SectionLabel>Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : type === "releve_compteur" ? "du tableau de bord (recommandé)" : isDocAdmin ? "du justificatif (recommandé)" : estAchat ? "de la facture / du reçu (exigée pour la validation)" : "(optionnel)"}</SectionLabel>
             <label className="flex flex-col items-center justify-center w-full px-4 py-6 rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-slate-400 cursor-pointer">
               {photoPreview ? (
                 <div className="relative w-full">
@@ -2967,7 +3104,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 // =====================================================================
 // HISTORY VIEW
 // =====================================================================
-function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt }) {
+function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJustificatif }) {
   const [filterType, setFilterType] = useState("all");
   const [filterCamion, setFilterCamion] = useState("");
   const [filterMaint, setFilterMaint] = useState("");
@@ -2996,7 +3133,8 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt }) {
       "Fermée par", "Camion", "Site", "Pièce", "Quantité", "Montant FCFA",
       "Provenance pièce", "Magasin pièce", "Emplacement", "Ancienne pièce",
       "Durée estimée min", "Kilométrage", "Heures moteur", "Dépenses OT FCFA",
-      "Statut", "Description", "Résolution", "URL Photo"];
+      "Statut", "Description", "Résolution", "URL Photo",
+      "Fournisseur", "Mode de paiement", "Payé par", "Validation achat", "Validé par"];
     const rows = filtered.map((e) => [
       fmtDate(e.ts), fmtDate(e.closed_at),
       e.duration_ms ? fmtDuration(e.duration_ms) : "",
@@ -3014,6 +3152,9 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt }) {
       (e.description || "").replace(/[\r\n]+/g, " | "),
       (e.resolution_note || "").replace(/[\r\n]+/g, " | "),
       e.photoURL || "",
+      e.fournisseur || "", e.mode_paiement || "", (e.paye_par || "").split(" (")[0],
+      isAchat(e) ? (e.validation_achat === "validee" ? "Validé" : e.validation_achat === "rejetee" ? "Refusé" : "À valider") : "",
+      (e.achat_valide_par || (e.validatedBy !== "Admin" ? e.validatedBy : "") || "").split(" (")[0],
     ]);
     const csv = [headers, ...rows]
       .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
@@ -3075,7 +3216,8 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt }) {
       {filtered.length === 0 ? <EmptyState /> : (
         <div className="space-y-2">
           {filtered.map((e) => (
-            <EntryCard key={e.id} entry={e} onDelete={onDelete} onCloseTask={onCloseTask} isAdmin={isAdmin} onOpenOt={onOpenOt} />
+            <EntryCard key={e.id} entry={e} onDelete={onDelete} onCloseTask={onCloseTask} isAdmin={isAdmin} onOpenOt={onOpenOt}
+              onAddJustificatif={onAddJustificatif} />
           ))}
         </div>
       )}
@@ -5235,11 +5377,12 @@ function SyntheseView({ entries, stock, isAdmin, onUnlock, onBack }) {
   const metrics = (list) => {
     const m = { total: list.length, panne: 0, reparation: 0, piece_changee: 0,
       piece_recue: 0, achat: 0, maintenance_journaliere: 0, vidange: 0,
-      attente_piece: 0, rebut: 0, achatsFCFA: 0, depensesFCFA: 0 };
+      attente_piece: 0, rebut: 0, achatsFCFA: 0, depensesFCFA: 0, achatsAttenteFCFA: 0 };
     list.forEach((e) => {
       if (m[e.type] !== undefined) m[e.type] += 1;
       m.achatsFCFA += achatMontant(e);
       m.depensesFCFA += sumDepenses(e);
+      if (isAchatEnAttente(e)) m.achatsAttenteFCFA += Number(e.montant) || 0;
     });
     const durList = list.filter((e) => (e.type === "panne" || e.type === "reparation" || e.type === "attente_piece") && e.duration_ms);
     m.avgDur = durList.length ? durList.reduce((s, e) => s + e.duration_ms, 0) / durList.length : 0;
@@ -5391,6 +5534,7 @@ function SyntheseView({ entries, stock, isAdmin, onUnlock, onBack }) {
           <CompCard label="Total entrées" value={cur.total} prevValue={prev.total} />
           <CompCard label="Achats (FCFA)" value={cur.achatsFCFA} prevValue={prev.achatsFCFA} fcfa />
           <CompCard label="Dépenses OT (FCFA)" value={cur.depensesFCFA} prevValue={prev.depensesFCFA} fcfa />
+          <CompCard label="Achats non validés (FCFA)" value={cur.achatsAttenteFCFA} prevValue={prev.achatsAttenteFCFA} fcfa />
           <CompCard label="Pannes" value={cur.panne} prevValue={prev.panne} />
           <CompCard label="Réparations" value={cur.reparation} prevValue={prev.reparation} />
           <CompCard label="Maintenance journ." value={cur.maintenance_journaliere} prevValue={prev.maintenance_journaliere} />
@@ -5487,10 +5631,154 @@ function SyntheseCell({ label, value, small, box }) {
   );
 }
 
+
+// =====================================================================
+// VALIDATION DES ACHATS (audit D1 / D4)
+// Un achat doit avoir un fournisseur et un justificatif (photo de la facture,
+// du reçu ou du devis). Il est validé par une personne nommée, qui ne peut
+// être ni le demandeur ni la personne qui a payé.
+// =====================================================================
+const MODES_PAIEMENT = ["Espèces", "Wave", "Orange Money", "MTN MoMo", "Moov Money", "Virement", "Chèque"];
+
+/** Achats soumis à validation (la pièce achetée directement passe par la validation des sorties) */
+const isAchat = (e) => e?.type === "achat" || (e?.type === "piece_recue" && Number(e.montant) > 0);
+const isAchatEnAttente = (e) => isAchat(e) && e.validation_achat !== "validee" && e.validation_achat !== "rejetee";
+
+/** Raison pour laquelle `me` ne peut pas valider cet achat / cette sortie (null si possible) */
+const raisonRefusValidation = (e, me, { justificatif = true } = {}) => {
+  if (e.maintenancier && e.maintenancier === me) return "Vous avez saisi cet achat : un autre responsable doit le valider.";
+  if (e.paye_par && e.paye_par === me) return "Vous avez payé cet achat : un autre responsable doit le valider.";
+  if (justificatif && !e.photoURL) return "Justificatif manquant : ajoutez la photo de la facture, du reçu ou du devis.";
+  return null;
+};
+
+/** Bouton « Ajouter le justificatif » (photo) pour une entrée existante */
+function JustificatifButton({ entry, onAdd, small }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <label className={`inline-flex items-center gap-1.5 font-bold rounded-lg cursor-pointer ${
+      small ? "text-xs px-2 py-1.5" : "text-sm px-3 py-2"
+    } ${busy ? "bg-slate-200 text-slate-500" : "bg-amber-100 text-amber-900 hover:bg-amber-200"}`}>
+      {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
+      {entry.photoURL ? "Remplacer le justificatif" : "Ajouter le justificatif"}
+      <input type="file" accept="image/*" capture="environment" className="hidden" disabled={busy}
+        onChange={async (ev) => {
+          const f = ev.target.files?.[0];
+          ev.target.value = "";
+          if (!f) return;
+          setBusy(true);
+          await onAdd(entry, f);
+          setBusy(false);
+        }} />
+    </label>
+  );
+}
+
+function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }) {
+  const [vue, setVue] = useState("attente");
+  const attente = entries.filter(isAchatEnAttente);
+  const traites = entries.filter((e) => isAchat(e) && !isAchatEnAttente(e)).slice(0, 30);
+  const liste = vue === "attente" ? attente : traites;
+  const total = attente.reduce((s, e) => s + (Number(e.montant) || 0), 0);
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+        {[["attente", `En attente (${attente.length})`], ["traites", "Déjà traités"]].map(([id, label]) => (
+          <button key={id} onClick={() => setVue(id)}
+            className={`py-2 rounded-lg font-bold text-xs ${vue === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {vue === "attente" && attente.length > 0 && (
+        <p className="text-sm text-slate-500">
+          {attente.length} achat{attente.length > 1 ? "s" : ""} à valider · <b className="text-slate-800">{fmtFCFA(total)}</b>.
+          Vous validez en tant que <b className="text-slate-800">{me.split(" (")[0]}</b>.
+        </p>
+      )}
+      {liste.length === 0 ? (
+        <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
+          <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
+          <p className="text-slate-500 font-medium">{vue === "attente" ? "Aucun achat en attente." : "Aucun achat traité."}</p>
+        </div>
+      ) : liste.map((e) => {
+        const raison = raisonRefusValidation(e, me);
+        const type = EVENT_TYPES.find((t) => t.id === e.type);
+        return (
+          <div key={e.id} className={`bg-white rounded-xl p-4 border-2 ${
+            e.validation_achat === "validee" ? "border-emerald-200" : e.validation_achat === "rejetee" ? "border-red-200" : "border-purple-200"
+          }`}>
+            <div className="flex items-start gap-3">
+              {e.photoURL ? (
+                <a href={e.photoURL} target="_blank" rel="noreferrer" className="shrink-0">
+                  <img src={e.photoURL} alt="Justificatif" className="w-14 h-14 rounded-lg object-cover border border-slate-200" />
+                </a>
+              ) : (
+                <div className="shrink-0 w-14 h-14 rounded-lg bg-amber-50 border-2 border-dashed border-amber-300 flex items-center justify-center text-amber-700 text-[10px] font-bold text-center leading-tight p-1">
+                  Pas de justificatif
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-bold text-slate-900 truncate">{e.piece || e.description || type?.label}</span>
+                  <span className="font-black text-purple-800 shrink-0">{fmtFCFA(e.montant)}</span>
+                </div>
+                <div className="text-xs text-slate-600 mt-0.5">
+                  {type?.label}{e.quantite > 1 ? ` · × ${e.quantite}` : ""}
+                  {" · "}{e.camion ? enginId(e.camion) : e.achat_general ? "Achat général (atelier)" : <span className="text-red-600 font-bold">engin non renseigné</span>}
+                  {e.site ? ` · ${e.site}` : ""}
+                </div>
+                <div className="text-xs text-slate-600">
+                  Fournisseur : {e.fournisseur ? <b>{e.fournisseur}</b> : <span className="text-red-600 font-bold">non renseigné</span>}
+                </div>
+                <div className="text-xs text-slate-500">
+                  Demandé par {(e.maintenancier || "—").split(" (")[0]} le {fmtDateShort(e.ts)}
+                  {e.paye_par ? ` · payé par ${e.paye_par.split(" (")[0]}` : ""}
+                  {e.mode_paiement ? ` (${e.mode_paiement})` : ""}
+                </div>
+                {e.validation_achat === "validee" && (
+                  <div className="text-xs font-bold text-emerald-700 mt-1">✓ Validé par {(e.achat_valide_par || "").split(" (")[0]} le {fmtDateShort(e.achat_valide_le)}</div>
+                )}
+                {e.validation_achat === "rejetee" && (
+                  <div className="text-xs font-bold text-red-700 mt-1">
+                    ✗ Refusé par {(e.achat_valide_par || "").split(" (")[0]} le {fmtDateShort(e.achat_valide_le)}
+                    {e.achat_motif_refus ? ` : ${e.achat_motif_refus}` : ""}
+                  </div>
+                )}
+              </div>
+            </div>
+            {vue === "attente" && (
+              <>
+                {raison && <p className="text-xs font-bold text-amber-800 bg-amber-50 rounded-lg px-2 py-1.5 mt-3">{raison}</p>}
+                <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-slate-100">
+                  {!e.photoURL && <JustificatifButton entry={e} onAdd={onAddJustificatif} />}
+                  <button onClick={() => {
+                    const motif = prompt(`Motif du refus de l'achat « ${e.piece || e.description || "achat"} » :`);
+                    if (motif !== null) onReject(e, motif.trim());
+                  }}
+                    className="flex-1 py-2.5 rounded-lg bg-white border-2 border-red-200 text-red-600 font-bold flex items-center justify-center gap-2">
+                    <X className="w-4 h-4" /> Refuser
+                  </button>
+                  <button onClick={() => onValidate(e)} disabled={!!raison}
+                    className="flex-[2] py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
+                    <Check className="w-4 h-4" /> Valider l'achat
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // =====================================================================
 // CONTROL VIEW — validation des sorties + contrôle des pièces changées
 // =====================================================================
-function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggleControlled }) {
+function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onToggleControlled,
+  onValidateAchat, onRejectAchat, onAddJustificatif }) {
   const [tab, setTab] = useState("valider");
 
   const changedPieces = useMemo(
@@ -5502,6 +5790,7 @@ function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggl
   const pending = changedPieces.filter(isPendingValidation);
   const controlList = changedPieces.filter((e) => e.validation === "validee");
   const controlledCount = controlList.filter((e) => e.controlled).length;
+  const achatsAttente = entries.filter(isAchatEnAttente).length;
 
   // Accès réservé à l'admin
   if (!isAdmin) {
@@ -5515,9 +5804,9 @@ function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggl
           <p className="text-slate-500 mb-2">
             Cet espace est réservé à la responsable.
           </p>
-          {pending.length > 0 && (
+          {pending.length + achatsAttente > 0 && (
             <p className="text-ls-orange-600 font-bold mb-4">
-              {pending.length} sortie{pending.length > 1 ? "s" : ""} en attente de validation
+              {pending.length} sortie{pending.length > 1 ? "s" : ""} et {achatsAttente} achat{achatsAttente > 1 ? "s" : ""} en attente de validation
             </p>
           )}
           <button onClick={onUnlock}
@@ -5536,15 +5825,26 @@ function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggl
       </h2>
 
       {/* Onglets internes */}
-      <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
         <button onClick={() => setTab("valider")}
           className={`py-2.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
             tab === "valider" ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"
           }`}>
-          À valider
+          Sorties
           {pending.length > 0 && (
             <span className="min-w-[20px] h-5 px-1 rounded-full bg-ls-orange-500 text-white text-xs font-black flex items-center justify-center">
               {pending.length}
+            </span>
+          )}
+        </button>
+        <button onClick={() => setTab("achats")}
+          className={`py-2.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
+            tab === "achats" ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"
+          }`}>
+          Achats
+          {achatsAttente > 0 && (
+            <span className="min-w-[20px] h-5 px-1 rounded-full bg-purple-600 text-white text-xs font-black flex items-center justify-center">
+              {achatsAttente}
             </span>
           )}
         </button>
@@ -5555,6 +5855,11 @@ function ControlView({ entries, isAdmin, onUnlock, onValidate, onReject, onToggl
           Vérification
         </button>
       </div>
+
+      {tab === "achats" && (
+        <AchatsAValider entries={entries} me={me}
+          onValidate={onValidateAchat} onReject={onRejectAchat} onAddJustificatif={onAddJustificatif} />
+      )}
 
       {/* ----- À VALIDER ----- */}
       {tab === "valider" && (
