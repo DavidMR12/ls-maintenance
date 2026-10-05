@@ -7,6 +7,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      // Enregistrement fait à la main dans src/main.jsx (vérification régulière + bandeau de mise à jour)
+      injectRegister: false,
       includeAssets: ["favicon.svg", "logo.svg"],
       manifest: {
         name: "LS Logistic Maintenance",

@@ -73,7 +73,7 @@ const FAMILLES = [
   { id: "PLATEAUX", label: "Plateaux" },
   { id: "PORTE-CHAR", label: "Porte-chars" },
   { id: "TRACTEURS", label: "Tracteurs seuls" },
-  { id: "CHANTIER", label: "Engins de chantier" },
+  { id: "CHANTIER", label: "Engins BTP (pelles, niveleuse, bull, compacteur)" },
   { id: "VL", label: "Véhicules légers" },
   { id: "MOTOS", label: "Motos / tricycles" },
   { id: "ATTELAGES", label: "Attelages / remorques" },
@@ -139,8 +139,8 @@ const ENGINS = [
   { n: 53, id: "20LB01", famille: "CITERNES", marque: "DAF — huile de palme", compteur: "km", attelage: "2605WWC01" },
   { n: 54, id: "1112LC01", famille: "CITERNES", marque: "DAF — huile de palme", compteur: "km", attelage: "2604WWCI01" },
   { n: 55, id: "AB901KT01", famille: "CITERNES", marque: "SINOTRUCK HOWO-TX 25 — carburant", compteur: "km", alias: ["LS-055"] },
-  { n: 56, id: "AA-025-BJ01", famille: "PLATEAUX", marque: "FORCE PLUS GARAGE", compteur: "km", attelage: "AA-986-CF01" },
-  { n: 57, id: "AA-631-BJ01", famille: "PLATEAUX", marque: "FORCE PLUS GARAGE", compteur: "km", attelage: "AA-820-AM01" },
+  { n: 56, id: "AA-025-BJ01", famille: "PLATEAUX", marque: "Porteur plateau (FORCE PLUS GARAGE)", compteur: "km", attelage: "AA-986-CF01" },
+  { n: 57, id: "AA-631-BJ01", famille: "PLATEAUX", marque: "Porteur plateau (FORCE PLUS GARAGE)", compteur: "km", attelage: "AA-820-AM01" },
   { n: 58, id: "1106WWCI01", famille: "PORTE-CHAR", marque: "XCMG", compteur: "km" },
   { n: 59, id: "1103WWCI01", famille: "PORTE-CHAR", marque: "XCMG", compteur: "km", alias: ["20261103WWCI01"] },
   { n: 60, id: "3138LU01", famille: "TRACTEURS", marque: "VOLVO FM 430", compteur: "km" },
@@ -170,8 +170,8 @@ const ENGINS = [
   { id: "4391KV01", famille: "ATTELAGES", marque: "COMET — attelé à AA-696-EH01", compteur: null },
   { id: "2605WWC01", famille: "ATTELAGES", marque: "COMET — attelé à 20LB01", compteur: null },
   { id: "2604WWCI01", famille: "ATTELAGES", marque: "COMET — attelé à 1112LC01", compteur: null },
-  { id: "AA-986-CF01", famille: "ATTELAGES", marque: "COMET — attelé à AA-025-BJ01", compteur: null },
-  { id: "AA-820-AM01", famille: "ATTELAGES", marque: "COMET — attelé à AA-631-BJ01", compteur: null },
+  { id: "AA-986-CF01", famille: "PLATEAUX", marque: "Plateau COMET — tiré par AA-025-BJ01", compteur: null, alias: ["AA-986-CF"] },
+  { id: "AA-820-AM01", famille: "PLATEAUX", marque: "Plateau COMET — tiré par AA-631-BJ01", compteur: null, alias: ["AA-820-AM"] },
   { n: 5, id: "LS-005", famille: "ATTELAGES", marque: "Semi-remorque SALIF", compteur: null, aImmatriculer: true },
   { n: 6, id: "LS-006", famille: "ATTELAGES", marque: "Semi-remorque SALIF", compteur: null, aImmatriculer: true },
 ];
@@ -196,17 +196,29 @@ const enginId = (plate) => getEngin(plate)?.id || plate || null;
 // Fiche de chaque engin (VIN, échéances de départ, documents Drive) : voir FICHES ENGINS
 const FICHES_ENGINS = fichesInitiales.fiches;
 
+/** Libellé d'une famille avec son nombre d'engins : « Citernes (3) » */
+const familleLabel = (f) => `${f.label} (${ENGINS.filter((e) => e.famille === f.id).length})`;
+
 const enginLabel = (e) => `${e.id}${e.aImmatriculer ? " (immat. à compléter)" : ""} — ${e.marque}`;
 
 // Intervalle de vidange par type de compteur — valeurs par défaut À CONFIRMER
 // avec le responsable maintenance (cadences constructeur par modèle).
 const INTERVALLE_VIDANGE = { km: 10000, h: 250 };
 
+// Sites actifs (proposés à la saisie). CML, PFO Odienné et ORYX Gaz ne sont plus
+// des partenaires : retirés de la saisie, mais toujours affichés là où ils ont des données.
 const SITES = [
-  "CML (Mine Lauzoua)", "PFO Odienné", "Mine Tengrela", "Kasseré", "Tongon",
-  "Abidjan (atelier SOCIDA)", "ORYX Gaz", "Soubré", "Bouaké",
+  "Mine Tengrela", "Kasseré", "Tongon",
+  "Abidjan (atelier SOCIDA)", "Soubré", "Bouaké",
   "En transit / Route", "Autre",
 ];
+
+/** Sites actifs + anciens sites encore présents dans les données (consultation, synthèse) */
+const sitesAvecHistorique = (...listes) => {
+  const anciens = new Set();
+  listes.flat().forEach((x) => { if (x?.site && !SITES.includes(x.site)) anciens.add(x.site); });
+  return [...SITES, ...[...anciens].sort()];
+};
 
 const MAINTENANCIERS_GROUPES = [
   {
@@ -581,6 +593,13 @@ export default function App() {
   );
   const [pinModal, setPinModal] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState(0);
+  const [majDisponible, setMajDisponible] = useState(() => !!window.__lsMajDisponible);
+
+  useEffect(() => {
+    const onMaj = () => setMajDisponible(true);
+    window.addEventListener("ls-maj-disponible", onMaj);
+    return () => window.removeEventListener("ls-maj-disponible", onMaj);
+  }, []);
 
   // Compte les photos en attente d'envoi
   const refreshPending = async () => {
@@ -983,6 +1002,16 @@ export default function App() {
           setMe(null);
         }} />
 
+      {majDisponible && (
+        <div className="sticky top-0 z-40 bg-fuchsia-600 text-white px-4 py-2.5 flex items-center gap-3 shadow-lg">
+          <span className="flex-1 text-sm font-bold">Nouvelle version de l'application disponible.</span>
+          <button onClick={() => window.location.reload()}
+            className="px-3 py-1.5 rounded-lg bg-white text-fuchsia-700 font-black text-sm">
+            Mettre à jour
+          </button>
+        </div>
+      )}
+
       <main className="pb-24 max-w-5xl mx-auto">
         {view === "home" && (
           <Home entries={entries} me={me}
@@ -1112,7 +1141,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 18 — {new Date().toISOString().slice(0, 10)}
+              VERSION 19 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1275,7 +1304,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 18 — {new Date().toISOString().slice(0, 10)}
+          VERSION 19 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -2676,7 +2705,7 @@ function EnginSelect({ value, onChange, compact, emptyLabel = "— Sélectionner
           : "w-full px-4 py-4 pl-12 rounded-xl border-2 border-slate-200 bg-white font-mono font-bold text-slate-900 appearance-none cursor-pointer hover:border-slate-400 focus:border-ls-blue-500 focus:outline-none"}>
         <option value="">{emptyLabel}</option>
         {FAMILLES.map((f) => (
-          <optgroup key={f.id} label={f.label}>
+          <optgroup key={f.id} label={familleLabel(f)}>
             {ENGINS.filter((e) => e.famille === f.id).map((e) => (
               <option key={e.id} value={e.id}>{compact ? e.id : enginLabel(e)}</option>
             ))}
@@ -3409,7 +3438,8 @@ const PNEU_CONFIG_PAR_FAMILLE = {
   BENNES: ["8x4"], "SEMI-REMORQUES": ["6x4", "R3"], CITERNES: ["6x4"], PLATEAUX: ["6x4"],
   "PORTE-CHAR": ["6x4", "R3"], TRACTEURS: ["6x4"], VL: ["4x2"],
 };
-const pneuConfigs = (engin) => (engin && PNEU_CONFIG_PAR_FAMILLE[engin.famille]) || [];
+// Un attelage (sans compteur) n'a pas de schéma propre : ses pneus sont sur celui du porteur
+const pneuConfigs = (engin) => (engin && engin.compteur && PNEU_CONFIG_PAR_FAMILLE[engin.famille]) || [];
 
 const TIRE_W = 38;
 const TIRE_H = 50;
@@ -3756,7 +3786,7 @@ function PneusSchemaTab({ entries, pneus, journalPneus, openSheet }) {
         </div>
       ) : configs.length === 0 ? (
         <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500 text-sm">
-          Pas de schéma pneus pour cet engin ({engin?.famille === "CHANTIER" ? "engin de chantier" : engin?.famille === "ATTELAGES" ? "attelage : ses pneus sont sur le schéma du tracteur" : "configuration à définir"}).
+          Pas de schéma pneus pour cet engin ({engin?.famille === "CHANTIER" ? "engin de chantier" : !engin?.compteur ? "attelage : ses pneus sont sur le schéma du tracteur" : "configuration à définir"}).
         </div>
       ) : (
         <>
@@ -4425,7 +4455,7 @@ function FichesView({ entries, pneus, onMaj }) {
         <select value={famille} onChange={(e) => setFamille(e.target.value)}
           className="px-2 py-2.5 rounded-lg border border-slate-200 bg-white text-sm">
           <option value="">Toutes familles</option>
-          {FAMILLES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          {FAMILLES.map((f) => <option key={f.id} value={f.id}>{familleLabel(f)}</option>)}
         </select>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -4675,7 +4705,7 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
         <select value={famille} onChange={(e) => setFamille(e.target.value)}
           className="px-2 py-2.5 rounded-lg border border-slate-200 bg-white text-sm">
           <option value="">Toutes familles</option>
-          {FAMILLES.filter((f) => f.id !== "ATTELAGES").map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          {FAMILLES.filter((f) => f.id !== "ATTELAGES").map((f) => <option key={f.id} value={f.id}>{familleLabel(f)}</option>)}
         </select>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -4955,7 +4985,7 @@ function StockView({ stock, entries, onAdd, onAdjust, onDelete }) {
           <select value={site} onChange={(e) => setSite(e.target.value)}
             className="w-full px-4 py-3 pl-11 rounded-xl border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none cursor-pointer">
             <option value="__all__">Tous les magasins</option>
-            {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
+            {sitesAvecHistorique(stock).map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           <MapPin className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
         </div>
@@ -5402,7 +5432,7 @@ function SyntheseView({ entries, stock, isAdmin, onUnlock, onBack }) {
   // Données par site (sur la période)
   const perSite = useMemo(() => {
     const list = entries.filter((e) => inRange(e, from, to));
-    return SITES.map((s) => {
+    return sitesAvecHistorique(entries, stock).map((s) => {
       const l = list.filter((e) => e.site === s);
       const mm = metrics(l);
       const st = stock.filter((x) => x.site === s);
@@ -5513,7 +5543,7 @@ function SyntheseView({ entries, stock, isAdmin, onUnlock, onBack }) {
             <select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}
               className="w-full px-3 py-2.5 pl-10 rounded-lg border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none">
               <option value="__all__">Tous les sites</option>
-              {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
+              {sitesAvecHistorique(entries, stock).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
             <MapPin className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
