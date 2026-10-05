@@ -988,7 +988,7 @@ export default function App() {
                 onNewReleve={(camion) => { setNewPreset({ type: "releve_compteur", camion }); setView("new"); }} />
             ) : (
               <div className="p-4">
-                <PneusView entries={entries} pneus={pneus} journalPneus={journalPneus} me={me}
+                <PneusView entries={entries} pneus={pneus} journalPneus={journalPneus} me={me} isAdmin={isAdmin}
                   onCommit={handleCommitPneus} />
               </div>
             )}
@@ -1046,7 +1046,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 15 — {new Date().toISOString().slice(0, 10)}
+              VERSION 16 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1209,7 +1209,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 15 — {new Date().toISOString().slice(0, 10)}
+          VERSION 16 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -3440,8 +3440,39 @@ function exportJournalPneusCSV(lignes) {
   URL.revokeObjectURL(url);
 }
 
+/** Import de l'inventaire initial (pneus en place au 04/08/2026), par lots.
+ *  Les n° déjà présents dans la base sont ignorés : l'import peut être relancé. */
+async function importerInventaireInitial(pneus, me, onCommit) {
+  const { default: data } = await import("./data/pneus-inventaire-initial.json");
+  const aImporter = data.pneus.filter((t) => !pneus[t.serial]);
+  if (aImporter.length === 0) {
+    alert("Tous les pneus de l'inventaire initial sont déjà dans la base.");
+    return;
+  }
+  if (!confirm(`Importer ${aImporter.length} pneus montés (source : ${data.meta.source}) ?`)) return;
+  const heure = nowHHMM();
+  for (let i = 0; i < aImporter.length; i += 200) {
+    const lot = aImporter.slice(i, i + 200);
+    const ok = await onCommit({
+      set: lot.map((t) => ({
+        serial: t.serial, etat: t.etat, dimension: t.dimension, marque: t.marque, sculpture: null,
+        location: "CAMION", immat: enginId(t.immat), position: t.position, lieu: "",
+        dateEntree: t.datePose || "", datePose: t.datePose || "", kmPose: t.kmPose ?? null,
+        note: ["Inventaire initial", t.note].filter(Boolean).join(" — "),
+      })),
+      journal: lot.map((t) => ({
+        ...pneuJournalBase({ date: todayISO(), heure, site: t.site, immat: enginId(t.immat), km: t.kmPose ?? null, saisiPar: me }),
+        type: "MISE A JOUR INITIALE", position: t.position, seriePose: t.serial, etatPose: t.etat,
+        dimension: [t.marque, t.dimension].filter(Boolean).join(" / "),
+        obs: `Import ${data.meta.source}${t.note ? ` — ${t.note}` : ""}`,
+      })),
+    });
+    if (!ok) return;
+  }
+}
+
 // ---------- Écran ----------
-function PneusView({ entries, pneus, journalPneus, me, onCommit }) {
+function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit }) {
   const [tab, setTab] = useState("schema");
   const [sheet, setSheet] = useState(null); // { kind, ...contexte }
 
@@ -3460,6 +3491,12 @@ function PneusView({ entries, pneus, journalPneus, me, onCommit }) {
         <PneusSchemaTab entries={entries} pneus={pneus} journalPneus={journalPneus} openSheet={setSheet} />
       )}
       {tab === "stock" && <PneusStockTab pneus={pneus} openSheet={setSheet} />}
+      {isAdmin && tab === "stock" && (
+        <button onClick={() => importerInventaireInitial(pneus, me, onCommit)}
+          className="w-full py-2.5 rounded-xl border-2 border-dashed border-ls-blue-300 text-ls-blue-700 font-bold text-sm bg-white">
+          Admin : importer l'inventaire initial (pneus en place)
+        </button>
+      )}
       {tab === "journal" && <PneusJournalTab journalPneus={journalPneus} />}
 
       {sheet && (
