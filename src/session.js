@@ -57,6 +57,9 @@ export function messageErreur(e) {
   if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("invalid-login")) return "Code incorrect.";
   if (code.includes("too-many-requests")) return "Trop d'essais : patientez quelques minutes avant de réessayer.";
   if (code.includes("user-disabled")) return "Ce compte est désactivé. Voyez avec la Direction.";
+  if (code.includes("operation-not-allowed")) {
+    return "Connexion par compte non activée dans Firebase (Authentication → Mode de connexion → Adresse e-mail/Mot de passe).";
+  }
   if (code.includes("network-request-failed") || code.includes("unavailable")) return "Pas de connexion Internet.";
   if (code.includes("requires-recent-login")) return "Reconnectez-vous puis recommencez.";
   if (code.includes("permission-denied") && !e?.message) return "Action non autorisée.";
