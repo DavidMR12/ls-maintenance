@@ -88,7 +88,7 @@ Types (`EVENT_TYPES`) : `panne`, `reparation`, `maintenance_journaliere`, `vidan
 
 `functions/index.js` : `onPanneCreated` (nouvelle panne → abonnés « pannes ») et `onValidationDemandee` (achat / sortie `en_attente` → abonnés « validations »), région europe-west1, envoi FCM en messages « data » à partir de la collection `push_tokens`. L'affichage est fait par `public/push-handler.js`, importé dans le service worker (`workbox.importScripts`). Le téléphone s'abonne depuis l'écran Alertes (`activerPush` dans App.jsx). Prérequis : offre Firebase **Blaze**, clé publique Web Push dans `VAPID_PUBLIC_KEY` (`src/firebase.js`), règles `push_tokens` publiées. Les jetons invalides sont supprimés à l'envoi.
 
-L'ancienne alerte WhatsApp via Twilio (secrets `TWILIO_*`) a été retirée en v22 : voir l'historique Git si on y revient.
+**WhatsApp** : `onPanneWhatsApp` envoie le modèle approuvé `alerte_panne` (API Cloud de Meta, 4 paramètres : engin, site, description, auteur) aux numéros de `WHATSAPP_DESTINATAIRES`. Configuration dans `functions/.env` (non versionné : `WHATSAPP_PHONE_ID`, `WHATSAPP_DESTINATAIRES`, `WHATSAPP_MODELE`, `WHATSAPP_LANGUE`, `WHATSAPP_API_VERSION`) et jeton dans le secret Firebase `WHATSAPP_TOKEN` (doit exister avant tout `firebase deploy --only functions`). Sans `WHATSAPP_PHONE_ID`, la fonction n'envoie rien. L'ancienne version Twilio est dans l'historique Git (avant v22).
 
 ## Sécurité — points d'attention
 

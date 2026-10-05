@@ -5,12 +5,14 @@
 // l'application) enregistrent leur jeton dans la collection `push_tokens` :
 //   { token, nom, sujets: ["pannes", "validations"], creeLe, ... }
 //
-// - onPanneCreated      : nouvelle panne → tous les abonnés « pannes »
+// - onPanneCreated       : nouvelle panne → tous les abonnés « pannes »
 // - onValidationDemandee : achat ou sortie de pièce à valider → abonnés « validations »
+// - onPanneWhatsApp      : nouvelle panne → message WhatsApp (API Cloud de Meta)
 //
-// L'ancienne alerte WhatsApp (Twilio) est dans l'historique Git.
+// L'ancienne alerte WhatsApp via Twilio est dans l'historique Git.
 // =============================================================
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { defineSecret } from "firebase-functions/params";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
@@ -86,6 +88,80 @@ export const onValidationDemandee = onDocumentCreated(
         .filter(Boolean).join(" · "),
       url: "/",
       tag: `validation-${event.params.entryId}`,
+    });
+  }
+);
+
+// =============================================================
+// WhatsApp — API Cloud de Meta (messages « modèle » approuvés)
+//
+// Configuration (functions/.env, non versionné) :
+//   WHATSAPP_PHONE_ID      identifiant du numéro expéditeur (WhatsApp Manager)
+//   WHATSAPP_DESTINATAIRES numéros au format international sans « + », séparés par des virgules
+//   WHATSAPP_MODELE        nom du modèle approuvé (défaut : alerte_panne)
+//   WHATSAPP_LANGUE        langue du modèle (défaut : fr)
+//   WHATSAPP_API_VERSION   version de l'API Graph (défaut : v23.0)
+// Jeton d'accès : secret Firebase WHATSAPP_TOKEN
+//   firebase functions:secrets:set WHATSAPP_TOKEN
+// Tant que WHATSAPP_PHONE_ID ou les destinataires sont vides, la fonction ne fait rien.
+//
+// Modèle « alerte_panne » (catégorie Utilité, français) à faire approuver :
+//   🚨 Nouvelle panne signalée
+//   Engin : {{1}}
+//   Site : {{2}}
+//   Description : {{3}}
+//   Signalée par : {{4}}
+//   Détails dans l'application LS Maintenance.
+// =============================================================
+const WHATSAPP_TOKEN = defineSecret("WHATSAPP_TOKEN");
+
+/** Paramètre de modèle : Meta refuse retours à la ligne, tabulations et longues suites d'espaces */
+const paramTexte = (v, max = 250) => {
+  const t = String(v || "").replace(/[\r\n\t]+/g, " ").replace(/ {2,}/g, " ").trim();
+  return (t || "—").slice(0, max);
+};
+
+export const onPanneWhatsApp = onDocumentCreated(
+  { document: "entries/{entryId}", region: REGION, secrets: [WHATSAPP_TOKEN] },
+  async (event) => {
+    const data = event.data?.data();
+    if (!data || data.type !== "panne") return;
+
+    const phoneId = process.env.WHATSAPP_PHONE_ID;
+    const destinataires = String(process.env.WHATSAPP_DESTINATAIRES || "")
+      .split(",").map((n) => n.replace(/\D/g, "")).filter(Boolean);
+    if (!phoneId || destinataires.length === 0) {
+      console.log("WhatsApp non configuré (WHATSAPP_PHONE_ID / WHATSAPP_DESTINATAIRES) : aucun envoi.");
+      return;
+    }
+    const version = process.env.WHATSAPP_API_VERSION || "v23.0";
+    const url = `https://graph.facebook.com/${version}/${phoneId}/messages`;
+    const parametres = [
+      engin(data), data.site, data.description, prenom(data.maintenancier),
+    ].map((v) => ({ type: "text", text: paramTexte(v) }));
+
+    const resultats = await Promise.allSettled(destinataires.map(async (to) => {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${WHATSAPP_TOKEN.value()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to,
+          type: "template",
+          template: {
+            name: process.env.WHATSAPP_MODELE || "alerte_panne",
+            language: { code: process.env.WHATSAPP_LANGUE || "fr" },
+            components: [{ type: "body", parameters: parametres }],
+          },
+        }),
+      });
+      if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+      return to;
+    }));
+
+    resultats.forEach((r, i) => {
+      if (r.status === "rejected") console.error(`WhatsApp : échec vers ${destinataires[i]} :`, r.reason?.message);
+      else console.log(`WhatsApp : alerte envoyée à ${destinataires[i]}`);
     });
   }
 );
