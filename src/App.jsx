@@ -22,11 +22,13 @@ import {
   subscribePneus,
   subscribeJournalPneus,
   commitPneus,
+  pneuDocId,
   createStockItem,
   updateStockItem,
   adjustStockQuantityById,
   deleteStockItem,
   queuePhoto,
+  nomActuel,
   savePushToken,
   deletePushToken,
   flushPendingPhotos,
@@ -320,6 +322,12 @@ const EVENT_TYPES = [
     bgGradient: "from-emerald-600 to-emerald-700", bg: "bg-emerald-600",
     border: "border-emerald-700", text: "text-white",
     hint: "Pièce achetée ou livrée qui entre dans un magasin",
+    requiresClosure: false },
+  // Non proposé à la saisie : créé par l'onglet Stock (responsables)
+  { id: "ajustement_stock", label: "Ajustement d'inventaire", icon: Boxes, cache: true,
+    bgGradient: "from-slate-500 to-slate-600", bg: "bg-slate-500",
+    border: "border-slate-600", text: "text-white",
+    hint: "Correction de quantité après inventaire physique, avec motif",
     requiresClosure: false },
   { id: "achat", label: "Achat hors stock", icon: ShoppingCart,
     bgGradient: "from-purple-700 to-purple-800", bg: "bg-purple-700",
@@ -651,7 +659,7 @@ export default function App() {
 
   useEffect(() => {
     const saved = localStorage.getItem("ls-me");
-    if (saved) setMe(saved);
+    if (saved) setMe(nomActuel(saved));
   }, []);
 
   useEffect(() => {
@@ -854,8 +862,25 @@ export default function App() {
   };
 
   // Opération du module pneus (écriture atomique pneus + journal)
-  const handleCommitPneus = async (op) => {
+  const handleCommitPneus = async (op, photo) => {
     try {
+      // Photo (pneu, DOT ou avarie) : rattachée au pneu concerné et à la ligne de journal.
+      // Sans réseau, elle est mise en attente et rattachée au pneu à l'envoi.
+      if (photo?.file && photo.serial) {
+        const id = pneuDocId(photo.serial);
+        let url = null;
+        if (navigator.onLine) {
+          try { url = await uploadPhoto(photo.file, `pneu-${id}`); } catch (e) { console.warn("Photo pneu :", e); }
+        }
+        if (!url) {
+          try { await queuePhoto("pneus", id, photo.file); refreshPending(); } catch {}
+        }
+        op = {
+          ...op,
+          set: (op.set || []).map((t) => (t.serial === photo.serial ? { ...t, photoURL: url || t.photoURL || null, photoPending: !url } : t)),
+          journal: (op.journal || []).map((l) => (url ? { ...l, photoURL: url } : l)),
+        };
+      }
       const statut = await commitPneus(op);
       showToast(statut === "en_attente"
         ? "📱 Opération pneu gardée sur le téléphone — envoi au retour du réseau"
@@ -1072,12 +1097,29 @@ export default function App() {
     );
   };
 
-  const handleStockAdjust = async (id, delta) => {
-    adjustStockQuantityById(id, delta, me).catch(() => {});
+  // Ajustement d'inventaire (responsables) : nouvelle quantité + motif, tracé dans le journal
+  const handleStockAdjust = async (item, nouvelleQte, motif) => {
+    const avant = Number(item.quantity) || 0;
+    const delta = nouvelleQte - avant;
+    if (!delta) return;
+    adjustStockQuantityById(item.id, delta, me).catch(() => {});
+    saveEntryFS({
+      ts: new Date().toISOString(), type: "ajustement_stock", maintenancier: me, statut: "termine",
+      site: item.site, stock_site: item.site, stockId: item.id, emplacement: item.emplacement || null,
+      piece: item.part, quantite: delta, quantite_avant: avant, quantite_apres: nouvelleQte,
+      description: motif,
+    }).catch(() => {});
+    showToast(`Stock ajusté : ${avant} → ${nouvelleQte}`);
   };
 
-  const handleStockDelete = async (id, photoURL) => {
-    deleteStockItem(id, photoURL).catch(() => {});
+  const handleStockDelete = async (item) => {
+    deleteStockItem(item.id, item.photoURL).catch(() => {});
+    saveEntryFS({
+      ts: new Date().toISOString(), type: "ajustement_stock", maintenancier: me, statut: "termine",
+      site: item.site, stock_site: item.site, stockId: item.id, emplacement: item.emplacement || null,
+      piece: item.part, quantite: -(Number(item.quantity) || 0), quantite_avant: Number(item.quantity) || 0,
+      quantite_apres: 0, description: "Article retiré du stock (suppression de la fiche)",
+    }).catch(() => {});
     showToast("Article retiré du stock");
   };
 
@@ -1152,7 +1194,7 @@ export default function App() {
             onCloseTask={(entry) => setCloseTarget(entry)} />
         )}
         {view === "stock" && (
-          <StockView stock={stock} entries={entries}
+          <StockView stock={stock} entries={entries} isAdmin={isAdmin}
             onAdd={handleStockAdd}
             onAdjust={handleStockAdjust}
             onDelete={handleStockDelete} />
@@ -1250,7 +1292,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 24 — {new Date().toISOString().slice(0, 10)}
+              VERSION 25 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1428,7 +1470,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 24 — {new Date().toISOString().slice(0, 10)}
+          VERSION 25 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -2228,7 +2270,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
             <option value="" disabled className="text-slate-400 bg-white">
               — Sélectionner une tâche —
             </option>
-            {EVENT_TYPES.map((t) => (
+            {EVENT_TYPES.filter((t) => !t.cache).map((t) => (
               <option key={t.id} value={t.id} className="bg-white text-slate-900 font-medium">
                 {t.label}
               </option>
@@ -4001,6 +4043,9 @@ function PneusSchemaTab({ entries, pneus, journalPneus, openSheet }) {
                         {selTire.kmPose != null ? ` à ${fmtNum(selTire.kmPose)} km` : ""}
                         {selTire.kmPose != null && km ? ` · ${fmtNum(Math.max(0, km.value - selTire.kmPose))} km parcourus` : ""}
                       </div>
+                      {selTire.photoURL && (
+                        <a href={selTire.photoURL} target="_blank" rel="noreferrer" className="text-xs font-bold text-ls-blue-700 underline">📷 Voir la photo</a>
+                      )}
                     </>
                   ) : <div className="text-sm text-slate-500 italic">Position vide</div>}
                 </div>
@@ -4078,6 +4123,11 @@ function PneusStockTab({ pneus, openSheet }) {
               <div className="text-[11px] text-slate-500">
                 {t.location === "CAMION" ? `Sur ${enginId(t.immat)} (${t.position})` : t.lieu || "Lieu non précisé"}
                 {t.dateEntree ? ` · entré le ${t.dateEntree.split("-").reverse().join("/")}` : ""}
+                {t.kmPose != null && t.kmRetrait != null ? ` · ${fmtNum(Math.max(0, t.kmRetrait - t.kmPose))} km parcourus` : ""}
+              </div>
+              <div className="text-[11px]">
+                {t.photoURL && <a href={t.photoURL} target="_blank" rel="noreferrer" className="font-bold text-ls-blue-700 underline">📷 Photo</a>}
+                {t.photoPending && <span className="text-slate-400"> · photo en attente d'envoi</span>}
               </div>
             </div>
           </div>
@@ -4140,6 +4190,7 @@ function PneusJournalTab({ journalPneus }) {
           {l.serieRetire && <div>Retiré / déplacé : <b className="font-mono">{l.serieRetire}</b>{l.motif ? ` (${l.motif})` : ""}{l.destination ? ` → ${l.destination}` : ""}</div>}
           {l.seriePose && <div>Posé / concerné : <b className="font-mono">{l.seriePose}</b>{l.etatPose ? ` (${l.etatPose})` : ""}</div>}
           {l.obs && <div className="italic text-slate-500">{l.obs}</div>}
+          {l.photoURL && <a href={l.photoURL} target="_blank" rel="noreferrer" className="font-bold text-ls-blue-700 underline">📷 Photo</a>}
           <div className="text-slate-400">
             {[l.pneumaticien && `Pneumaticien : ${l.pneumaticien.split(" (")[0]}`, l.superviseur && `Superviseur : ${l.superviseur.split(" (")[0]}`, l.bon && `Bon : ${l.bon}`].filter(Boolean).join(" · ")}
           </div>
@@ -4165,6 +4216,8 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
     serial: t?.serial || "", dateEntree: t?.dateEntree || todayISO(), lieu: t?.lieu || "", note: t?.note || "",
   });
   const [saving, setSaving] = useState(false);
+  const [photo, setPhoto] = useState(null);
+  const avecPhoto = !["permuter", "mouvement"].includes(kind);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const num = (v) => (v === "" || v == null ? null : Number(String(v).replace(",", ".")));
 
@@ -4215,8 +4268,10 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
       alert(e.message);
       return;
     }
+    // Pneu auquel rattacher la photo : le pneu retiré lors d'un changement (avarie), sinon le pneu concerné
+    const cible = kind === "changer" ? t?.serial : op.set?.[0]?.serial;
     setSaving(true);
-    const ok = await onCommit(op);
+    const ok = await onCommit(op, photo && cible ? { file: photo, serial: cible } : null);
     setSaving(false);
     if (ok) {
       sheet.onDone?.();
@@ -4419,6 +4474,22 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
               {sheet.vers === "STOCK" && t.location === "REPARATION" ? " Son état passera à REPARE." : ""}
               {sheet.vers === "STOCK" && t.location === "RECHAPAGE" ? " Son état passera à RECHAPE." : ""}
             </p>
+          )}
+
+          {avecPhoto && (
+            <label className="flex items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 p-3 cursor-pointer">
+              <Camera className="w-5 h-5 text-slate-500 shrink-0" />
+              <span className="flex-1 text-sm text-slate-700">
+                {photo ? <b>Photo prête : {photo.name || "image"}</b>
+                  : kind === "changer" ? "Photo de l'avarie du pneu retiré (optionnel)"
+                  : "Photo du pneu / du DOT / de l'avarie (optionnel)"}
+              </span>
+              {photo && (
+                <button type="button" onClick={(e) => { e.preventDefault(); setPhoto(null); }} className="text-xs font-bold text-red-600">Retirer</button>
+              )}
+              <input type="file" accept="image/*" capture="environment" className="hidden"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) setPhoto(f); e.target.value = ""; }} />
+            </label>
           )}
 
           {/* Contexte de l'opération */}
@@ -5123,7 +5194,47 @@ function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif
 // =====================================================================
 // STOCK VIEW — inventaire des pièces / matériels par site
 // =====================================================================
-function StockView({ stock, entries, onAdd, onAdjust, onDelete }) {
+const MOTIFS_AJUSTEMENT = ["Inventaire physique", "Erreur de saisie", "Perte / vol", "Casse", "Autre"];
+
+/** Ajustement d'une quantité de stock : nouvelle quantité + motif obligatoire */
+function AjustementStock({ item, onAdjust, onClose }) {
+  const [qte, setQte] = useState(String(Number(item.quantity) || 0));
+  const [motif, setMotif] = useState(MOTIFS_AJUSTEMENT[0]);
+  const [precision, setPrecision] = useState("");
+  const n = qte === "" ? null : Math.max(0, Math.round(Number(qte)));
+  const ok = n != null && !Number.isNaN(n) && n !== (Number(item.quantity) || 0) && (motif !== "Autre" || precision.trim());
+  return (
+    <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Quantité comptée</div>
+          <input type="number" min={0} value={qte} onChange={(e) => setQte(e.target.value)}
+            className="w-full px-3 py-2 rounded-lg border-2 border-slate-200 font-black text-lg" />
+        </div>
+        <div>
+          <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Motif</div>
+          <select value={motif} onChange={(e) => setMotif(e.target.value)}
+            className="w-full px-2 py-2.5 rounded-lg border-2 border-slate-200 bg-white text-sm font-medium">
+            {MOTIFS_AJUSTEMENT.map((m) => <option key={m}>{m}</option>)}
+          </select>
+        </div>
+      </div>
+      <input type="text" value={precision} onChange={(e) => setPrecision(e.target.value)}
+        placeholder={motif === "Autre" ? "Préciser le motif *" : "Précision (optionnel)"}
+        className="w-full px-3 py-2 rounded-lg border-2 border-slate-200 text-sm" />
+      <div className="flex gap-2">
+        <button onClick={onClose} className="flex-1 py-2 rounded-lg bg-white border-2 border-slate-200 font-bold text-sm text-slate-700">Annuler</button>
+        <button disabled={!ok} onClick={() => { onAdjust(item, n, [motif, precision.trim()].filter(Boolean).join(" — ")); onClose(); }}
+          className="flex-[2] py-2 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
+          Enregistrer l'ajustement
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
+  const [ajuste, setAjuste] = useState(null); // id de l'article en cours d'ajustement
   const [site, setSite] = useState("__all__");
   const allSites = site === "__all__";
   const [tab, setTab] = useState("articles");
@@ -5164,7 +5275,7 @@ function StockView({ stock, entries, onAdd, onAdjust, onDelete }) {
   const mouvements = useMemo(() => {
     const s = search.trim().toLowerCase();
     return entries
-      .filter((e) => e.type === "piece_recue" || e.type === "rebut"
+      .filter((e) => e.type === "piece_recue" || e.type === "rebut" || e.type === "ajustement_stock"
         || (e.type === "piece_changee" && e.provenance !== "achat_direct"))
       .map((e) => ({ ...e, magasin: e.type === "piece_recue" ? e.site : e.stock_site || e.site }))
       .filter((e) => allSites || e.magasin === site)
@@ -5176,11 +5287,13 @@ function StockView({ stock, entries, onAdd, onAdjust, onDelete }) {
     const headers = ["Date", "Sens", "Type", "Pièce", "Quantité", "Magasin", "Emplacement",
       "Camion", "OT", "Montant FCFA", "Statut", "Par", "Motif / description"];
     const rows = mouvements.map((e) => [
-      fmtDate(e.ts), e.type === "piece_recue" ? "Entrée" : "Sortie",
+      fmtDate(e.ts),
+      e.type === "ajustement_stock" ? (e.quantite >= 0 ? "Ajustement +" : "Ajustement −") : e.type === "piece_recue" ? "Entrée" : "Sortie",
       EVENT_TYPES.find((t) => t.id === e.type)?.label || e.type,
-      e.piece || "", e.quantite ?? "", e.magasin || "", e.emplacement || "",
+      e.piece || "", e.quantite != null ? Math.abs(e.quantite) : "", e.magasin || "", e.emplacement || "",
       e.camion || "", e.ot_numero || "", e.montant ?? "",
       e.type === "piece_recue" ? "Entré en stock"
+        : e.type === "ajustement_stock" ? `Ajusté (${e.quantite_avant ?? "?"} → ${e.quantite_apres ?? "?"})`
         : e.validation === "validee" ? "Validée" : e.validation === "rejetee" ? "Refusée" : "À valider",
       (e.maintenancier || "").split(" (")[0],
       (e.description || "").replace(/[\r\n]+/g, " | "),
@@ -5330,8 +5443,9 @@ function StockView({ stock, entries, onAdd, onAdjust, onDelete }) {
               Aucun mouvement enregistré.
             </div>
           ) : mouvements.map((e) => {
-            const entree = e.type === "piece_recue";
-            const statut = entree ? null
+            const ajustement = e.type === "ajustement_stock";
+            const entree = e.type === "piece_recue" || (ajustement && e.quantite > 0);
+            const statut = e.type === "piece_recue" || ajustement ? null
               : e.validation === "validee" ? { t: "Validée", c: "bg-emerald-100 text-emerald-700" }
               : e.validation === "rejetee" ? { t: "Refusée", c: "bg-red-100 text-red-700" }
               : { t: "À valider", c: "bg-ls-orange-100 text-ls-orange-700" };
@@ -5342,12 +5456,13 @@ function StockView({ stock, entries, onAdd, onAdjust, onDelete }) {
                 <div className={`shrink-0 w-12 h-12 rounded-lg flex flex-col items-center justify-center font-black ${
                   entree ? "bg-emerald-100 text-emerald-700" : e.type === "rebut" ? "bg-slate-200 text-slate-700" : "bg-ls-orange-100 text-ls-orange-700"
                 }`}>
-                  <span className="text-lg leading-none">{entree ? "+" : "−"}{e.quantite ?? ""}</span>
+                  <span className="text-lg leading-none">{entree ? "+" : "−"}{e.quantite != null ? Math.abs(e.quantite) : ""}</span>
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-slate-900">{e.piece || "Pièce"}</div>
                   <div className="text-xs text-slate-600">
-                    {entree ? "Entrée" : e.type === "rebut" ? "Mise au rebut" : "Sortie pour camion"}
+                    {ajustement ? `Ajustement d'inventaire (${e.quantite_avant ?? "?"} → ${e.quantite_apres ?? "?"}) : ${e.description || "—"}`
+                      : entree ? "Entrée" : e.type === "rebut" ? "Mise au rebut" : "Sortie pour camion"}
                     {e.camion ? ` · ${e.camion}` : ""}{e.ot_numero ? ` · ${e.ot_numero}` : ""}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
@@ -5618,27 +5733,30 @@ function StockView({ stock, entries, onAdd, onAdjust, onDelete }) {
                       {it.receivedAt && <div>Reçu le {fmtDate(it.receivedAt).split(" ")[0]}</div>}
                     </div>
                   </div>
-                  <button onClick={() => { if (confirm(`Retirer "${it.part}" du stock ?`)) onDelete(it.id, it.photoURL); }}
-                    className="w-9 h-9 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center shrink-0">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {isAdmin && (
+                    <button onClick={() => { if (confirm(`Retirer "${it.part}" du stock ? La suppression sera tracée dans les entrées / sorties.`)) onDelete(it); }}
+                      className="w-9 h-9 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center shrink-0">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
                 <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-100">
                   <span className={`text-sm font-bold ${rupture ? "text-red-700" : "text-slate-600"}`}>
                     {rupture ? "⚠ En rupture" : "Quantité en stock"}
                   </span>
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => onAdjust(it.id, -1)}
-                      className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center">
-                      <Minus className="w-4 h-4" />
-                    </button>
-                    <span className="w-10 text-center font-black text-lg text-slate-900">{qty}</span>
-                    <button onClick={() => onAdjust(it.id, +1)}
-                      className="w-9 h-9 rounded-lg bg-ls-blue-100 hover:bg-ls-blue-200 text-ls-blue-700 flex items-center justify-center">
-                      <Plus className="w-4 h-4" />
-                    </button>
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-[2.5rem] text-center font-black text-lg text-slate-900">{qty}</span>
+                    {isAdmin && ajuste !== it.id && (
+                      <button onClick={() => setAjuste(it.id)}
+                        className="px-3 py-1.5 rounded-lg bg-ls-blue-100 hover:bg-ls-blue-200 text-ls-blue-700 text-xs font-bold">
+                        Ajuster
+                      </button>
+                    )}
                   </div>
                 </div>
+                {ajuste === it.id && (
+                  <AjustementStock item={it} onAdjust={onAdjust} onClose={() => setAjuste(null)} />
+                )}
               </div>
             );
           })}

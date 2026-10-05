@@ -51,6 +51,43 @@ async function ecrire(promesse, libelle) {
   return statut;
 }
 
+// =============================================================
+// NOMS DU PERSONNEL — anciennes écritures → nom actuel (liste MAINTENANCIERS_GROUPES d'App.jsx)
+// Appliqué à la lecture : statistiques, filtres et exports regroupent la même
+// personne ; une entrée réenregistrée prend le nom actuel. Rien n'est réécrit en base.
+// =============================================================
+export const NOMS_ANCIENS = {
+  "Ouattara Ibrahima": "OUATTARA IBRAHIMA",
+  "Camara Mamadou": "CAMARA MAMADOU (Assistant superviseur à Kasséré)",
+  "Koita sidi": "KOITA SIDI",
+  "Koita Sidi": "KOITA SIDI",
+  "Coulibaly ( mecanicien LS )": "COULIBALY KATCHEGNININ DRISSA (Mécanicien)",
+  "Boris (Resp. Maintenance)": "ANOMAN ASSEMIEN BORIS DIDIER (Responsable Maintenance et Parc)",
+  "Anicet (Pneumaticien)": "KOSSOU ANICET (Pneumaticien)",
+  "Namory": "TRAORE NAMORY (Coursier maintenancier)",
+  "Mickael Yao (Électromécanicien)": "YAO KOUAME MICKAEL (Électro-mécanicien)",
+  "Daouda LS (Mécanicien)": "DIANDA DAOUDA (Mécanicien)",
+  "Losseni (Mécanicien LS)": "BAMBA LOSSENI (Mécanicien)",
+  "Yaya Coulibaly (Pneumaticien/Vulc.)": "COULIBALY YAYA (Aide-pneumaticien CML)",
+  "Nana Adama (Pneumaticien)": "NANAN ADAMA (Pneumaticien CML)",
+};
+
+/** Nom actuel d'une personne (inchangé s'il n'a pas d'ancienne écriture connue) */
+export const nomActuel = (n) => (n && NOMS_ANCIENS[n]) || n;
+
+const CHAMPS_PERSONNE = [
+  "maintenancier", "closed_by", "controlledBy", "validatedBy", "paye_par",
+  "achat_valide_par", "justificatif_ajoute_par", "updatedBy",
+];
+
+function normaliserNoms(data) {
+  const out = { ...data };
+  CHAMPS_PERSONNE.forEach((k) => { if (typeof out[k] === "string") out[k] = nomActuel(out[k]); });
+  if (Array.isArray(out.ot_intervenants)) out.ot_intervenants = out.ot_intervenants.map(nomActuel);
+  if (Array.isArray(out.ot_depenses)) out.ot_depenses = out.ot_depenses.map((d) => ({ ...d, par: nomActuel(d.par) }));
+  return out;
+}
+
 /** Génère un ID compact unique */
 export const newId = () =>
   Date.now().toString(36) + Math.random().toString(36).substr(2, 6);
@@ -83,7 +120,7 @@ export function subscribeEntries(callback) {
     (snap) => {
       const items = [];
       snap.forEach((d) => {
-        const data = d.data();
+        const data = normaliserNoms(d.data());
         items.push({
           id: d.id, ...data, ts: normalizeTs(data.ts),
           _enAttente: d.metadata.hasPendingWrites, // saisie pas encore arrivée sur le serveur
@@ -263,7 +300,7 @@ export function subscribeStock(callback) {
     (snap) => {
       const items = [];
       snap.forEach((d) => {
-        const data = d.data();
+        const data = normaliserNoms(d.data());
         items.push({
           id: d.id,
           ...data,
