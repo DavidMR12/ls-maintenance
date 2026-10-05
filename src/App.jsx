@@ -17,6 +17,9 @@ import {
   uploadPhoto,
   newId,
   subscribeStock,
+  subscribePneus,
+  subscribeJournalPneus,
+  commitPneus,
   createStockItem,
   updateStockItem,
   adjustStockQuantityById,
@@ -119,6 +122,9 @@ const ENGINS = [
   { n: 40, id: "6391WWCI01", famille: "BENNES", marque: HOWO, compteur: "km" },
   { n: 41, id: "6392WWCI01", famille: "BENNES", marque: HOWO, compteur: "km" },
   { n: 42, id: "6393WWCI01", famille: "BENNES", marque: HOWO, compteur: "km" },
+  // Bennes LS du tableau de bord de septembre, absentes du registre : à rapprocher
+  { id: "AA254TG01", famille: "BENNES", marque: "Benne (à rapprocher du registre)", compteur: "km" },
+  { id: "AA698NA", famille: "BENNES", marque: "Benne (à rapprocher du registre)", compteur: "km" },
   { n: 43, id: "22824WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
   { n: 44, id: "22825WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
   { n: 45, id: "22826WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
@@ -131,7 +137,7 @@ const ENGINS = [
   { n: 52, id: "22854WWCI01", famille: "BENNES", marque: HOWO_NX, compteur: "km" },
   { n: 53, id: "20LB01", famille: "CITERNES", marque: "DAF — huile de palme", compteur: "km", attelage: "2605WWC01" },
   { n: 54, id: "1112LC01", famille: "CITERNES", marque: "DAF — huile de palme", compteur: "km", attelage: "2604WWCI01" },
-  { n: 55, id: "LS-055", famille: "CITERNES", marque: "SINOTRUCK HOWO-TX 25 — carburant", compteur: "km", aImmatriculer: true },
+  { n: 55, id: "AB901KT01", famille: "CITERNES", marque: "SINOTRUCK HOWO-TX 25 — carburant", compteur: "km", alias: ["LS-055"] },
   { n: 56, id: "AA-025-BJ01", famille: "PLATEAUX", marque: "FORCE PLUS GARAGE", compteur: "km", attelage: "AA-986-CF01" },
   { n: 57, id: "AA-631-BJ01", famille: "PLATEAUX", marque: "FORCE PLUS GARAGE", compteur: "km", attelage: "AA-820-AM01" },
   { n: 58, id: "1106WWCI01", famille: "PORTE-CHAR", marque: "XCMG", compteur: "km" },
@@ -552,6 +558,9 @@ export default function App() {
   const [closeTarget, setCloseTarget] = useState(null);
   const [otTargetId, setOtTargetId] = useState(null);
   const [newPreset, setNewPreset] = useState(null);
+  const [parcTab, setParcTab] = useState("compteurs");
+  const [pneus, setPneus] = useState({});
+  const [journalPneus, setJournalPneus] = useState([]);
   const [isAdmin, setIsAdmin] = useState(
     () => sessionStorage.getItem("ls-admin") === "1"
   );
@@ -614,6 +623,12 @@ export default function App() {
   useEffect(() => {
     const unsub = subscribeStock((items) => setStock(items));
     return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const u1 = subscribePneus(setPneus);
+    const u2 = subscribeJournalPneus(setJournalPneus);
+    return () => { u1(); u2(); };
   }, []);
 
   useEffect(() => {
@@ -759,6 +774,26 @@ export default function App() {
       });
       return true;
     } catch {
+      return false;
+    }
+  };
+
+  // Opération du module pneus (écriture atomique pneus + journal)
+  const handleCommitPneus = async (op) => {
+    if (!navigator.onLine) {
+      showToast("❌ Vous devez être connecté à Internet pour enregistrer.", "err");
+      return false;
+    }
+    try {
+      await commitPneus(op);
+      showToast("✅ Opération pneu enregistrée");
+      return true;
+    } catch (e) {
+      const msg = e?.code === "permission-denied"
+        ? "Accès refusé par Firebase : les règles Firestore du module pneus doivent être publiées."
+        : "Échec enregistrement : " + (e?.message || "erreur inconnue");
+      showToast("❌ " + msg, "err");
+      alert(msg);
       return false;
     }
   };
@@ -938,9 +973,26 @@ export default function App() {
         )}
         {view === "stats" && <Stats entries={entries} />}
         {view === "parc" && (
-          <ParcView entries={entries}
-            onQuickReleve={handleQuickReleve}
-            onNewReleve={(camion) => { setNewPreset({ type: "releve_compteur", camion }); setView("new"); }} />
+          <div className="pt-4">
+            <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl mx-4">
+              {[["compteurs", "Compteurs & vidanges"], ["pneus", "Pneus"]].map(([id, label]) => (
+                <button key={id} onClick={() => setParcTab(id)}
+                  className={`py-2.5 rounded-lg font-bold text-sm ${parcTab === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {parcTab === "compteurs" ? (
+              <ParcView entries={entries} journalPneus={journalPneus}
+                onQuickReleve={handleQuickReleve}
+                onNewReleve={(camion) => { setNewPreset({ type: "releve_compteur", camion }); setView("new"); }} />
+            ) : (
+              <div className="p-4">
+                <PneusView entries={entries} pneus={pneus} journalPneus={journalPneus} me={me}
+                  onCommit={handleCommitPneus} />
+              </div>
+            )}
+          </div>
         )}
       </main>
 
@@ -994,7 +1046,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 14 — {new Date().toISOString().slice(0, 10)}
+              VERSION 15 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1157,7 +1209,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 14 — {new Date().toISOString().slice(0, 10)}
+          VERSION 15 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -3120,12 +3172,914 @@ function BigStat({ label, value, color, small }) {
 }
 
 // =====================================================================
+// PNEUS — suivi par position (dossier technique « LS PneuSuivi · Positions » v1.0)
+// Un pneu = un document `pneus/{serial}` ; les positions d'un camion se déduisent
+// des pneus dont location = CAMION. Chaque opération écrit aussi des lignes dans
+// `journal_pneus` (ajout seul).
+// =====================================================================
+const PNEU_ETATS = ["NEUF", "RECHAPE", "OCCASION", "REPARE"];
+const PNEU_ETAT_COULEUR = { NEUF: "#10b981", RECHAPE: "#3b82f6", OCCASION: "#f59e0b", REPARE: "#8b5cf6" };
+const PNEU_DESTINATIONS = ["STOCK", "REPARATION", "RECHAPAGE", "REBUT", "FOURNISSEUR"];
+const PNEU_LIEU_LABEL = {
+  CAMION: "Monté", STOCK: "En stock", REPARATION: "En réparation",
+  RECHAPAGE: "En rechapage", REBUT: "Rebut", FOURNISSEUR: "Fournisseur (garantie)",
+};
+const PNEU_MOTIFS = [
+  "CREVAISON", "ECLATEMENT", "USURE", "COUPURE / ENTAILLE", "HERNIE / DEFORMATION",
+  "USURE IRREGULIERE", "PERMUTATION PREVENTIVE", "AUTRE",
+];
+const PNEU_SCULPTURE_ALERTE = 3; // mm : en dessous, le pneu est signalé
+
+// Configurations : essieux [code, 1 = roues simples | 2 = jumelées] + roue de secours
+const PNEU_CONFIGS = {
+  "8x4": { essieux: [["E1", 1], ["E2", 1], ["E3", 2], ["E4", 2]], secours: "RS" },
+  "6x4": { essieux: [["E1", 1], ["E2", 2], ["E3", 2]], secours: "RS" },
+  "R3": { essieux: [["R1", 2], ["R2", 2], ["R3", 2]], secours: "RSR", remorque: true },
+  "4x2": { essieux: [["E1", 1], ["E2", 1]], secours: "RS" },
+};
+// Engins de chantier et motos : pas de schéma (chenilles / à définir)
+const PNEU_CONFIG_PAR_FAMILLE = {
+  BENNES: ["8x4"], "SEMI-REMORQUES": ["6x4", "R3"], CITERNES: ["6x4"], PLATEAUX: ["6x4"],
+  "PORTE-CHAR": ["6x4", "R3"], TRACTEURS: ["6x4"], VL: ["4x2"],
+};
+const pneuConfigs = (engin) => (engin && PNEU_CONFIG_PAR_FAMILLE[engin.famille]) || [];
+
+const TIRE_W = 38;
+const TIRE_H = 50;
+const X_SIMPLE = { G: 105, D: 255 };
+const X_JUMELE = { GE: 78, GI: 124, DI: 236, DE: 282 };
+
+/** Géométrie du schéma vue de dessus (viewBox 360 de large) */
+function schemaPneus(configs) {
+  const tires = [];
+  const blocks = [];
+  const axles = [];
+  let y = 12;
+  configs.forEach((c) => {
+    const cfg = PNEU_CONFIGS[c];
+    const top = y;
+    y += cfg.remorque ? 22 : 40;
+    cfg.essieux.forEach(([code, n]) => {
+      const cy = y + TIRE_H / 2;
+      const xs = n === 1 ? X_SIMPLE : X_JUMELE;
+      Object.entries(xs).forEach(([side, x]) => tires.push({ code: code + side, x, y: cy }));
+      axles.push(cy);
+      y += TIRE_H + 14;
+    });
+    tires.push({ code: cfg.secours, x: 180, y: y + TIRE_H / 2, secours: true });
+    y += TIRE_H + 10;
+    blocks.push({ top, bottom: y, remorque: !!cfg.remorque });
+    y += 14;
+  });
+  return { tires, blocks, axles, height: y };
+}
+
+const todayISO = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+const nowHHMM = () => new Date().toTimeString().slice(0, 5);
+const normSerial = (s) => String(s || "").trim().toUpperCase();
+
+/** Ligne de journal commune à toutes les opérations */
+const pneuJournalBase = (ctx) => ({
+  ts: new Date(`${ctx.date}T${ctx.heure}:00`).toISOString(),
+  date: ctx.date, heure: ctx.heure,
+  site: ctx.site || "", immat: ctx.immat || "", km: ctx.km ?? null,
+  pneumaticien: ctx.pneumaticien || "", superviseur: ctx.superviseur || "",
+  bon: ctx.bon || "", obs: ctx.obs || "", saisiPar: ctx.saisiPar || "",
+});
+
+// ---------- Règles métier : chaque fonction renvoie { set, remove, journal } ou lève une Error ----------
+
+/** Pneu posé : pris en stock ou nouveau n° (créé automatiquement) */
+function pneuAPoser(pneus, pose, ctx, position) {
+  const serial = normSerial(pose.serial);
+  if (!serial) throw new Error("Indiquez le n° de série du pneu posé.");
+  const existant = pneus[serial];
+  if (existant && existant.location === "CAMION") {
+    throw new Error(`Le pneu ${serial} est déjà monté sur ${existant.immat} (${existant.position}).`);
+  }
+  if (existant && existant.location !== "STOCK") {
+    throw new Error(`Le pneu ${serial} est « ${PNEU_LIEU_LABEL[existant.location]} » : remettez-le d'abord en stock.`);
+  }
+  return {
+    ...(existant || { serial, dateEntree: ctx.date, note: "" }),
+    etat: pose.etat || existant?.etat || "NEUF",
+    dimension: pose.dimension ?? existant?.dimension ?? "",
+    marque: normSerial(pose.marque ?? existant?.marque ?? ""),
+    sculpture: pose.sculpture ?? existant?.sculpture ?? null,
+    location: "CAMION", immat: ctx.immat, position, lieu: "",
+    datePose: ctx.date, kmPose: ctx.km ?? null,
+  };
+}
+
+/** Pneu démonté : part vers sa destination */
+const pneuRetire = (tire, info, ctx) => ({
+  ...tire,
+  location: info.destination, immat: "", position: "",
+  sculpture: info.sculpture ?? tire.sculpture ?? null,
+  lieu: info.destination === "STOCK" ? (ctx.site || tire.lieu || "") : tire.lieu || "",
+  dateRetrait: ctx.date, kmRetrait: ctx.km ?? null,
+});
+
+function opChanger(pneus, ctx, position, retire, retireInfo, pose) {
+  if (retire && !retireInfo.destination) throw new Error("Choisissez la destination du pneu retiré.");
+  const nouveau = pneuAPoser(pneus, pose, ctx, position);
+  if (retire && nouveau.serial === retire.serial) throw new Error("Le pneu posé est le même que le pneu retiré.");
+  const set = [nouveau];
+  if (retire) set.push(pneuRetire(retire, retireInfo, ctx));
+  return {
+    set,
+    journal: [{
+      ...pneuJournalBase(ctx),
+      type: `${retire ? "CHANGEMENT" : "POSE"} - PNEU ${nouveau.etat}`,
+      position,
+      serieRetire: retire?.serial || "", motif: retireInfo.motif || "",
+      sculptRetire: retire ? retireInfo.sculpture ?? null : null,
+      destination: retire ? retireInfo.destination : "",
+      seriePose: nouveau.serial, etatPose: nouveau.etat,
+      dimension: [nouveau.marque, nouveau.dimension].filter(Boolean).join(" / "),
+      sculptPose: nouveau.sculpture ?? null,
+    }],
+  };
+}
+
+function opPermuter(ctx, a, b, tA, tB, motif) {
+  if (!tA && !tB) throw new Error("Les deux positions sont vides.");
+  const set = [];
+  const journal = [];
+  for (const [t, from, to] of [[tA, a, b], [tB, b, a]]) {
+    if (!t) continue;
+    set.push({ ...t, position: to });
+    journal.push({
+      ...pneuJournalBase(ctx), type: "PERMUTATION", position: from, positionDest: to,
+      serieRetire: t.serial, motif: motif || "", sculptRetire: t.sculpture ?? null,
+    });
+  }
+  return { set, journal };
+}
+
+function opReparer(ctx, position, tire, mode, motif) {
+  if (mode === "place") {
+    return {
+      set: [{ ...tire, etat: "REPARE" }],
+      journal: [{ ...pneuJournalBase(ctx), type: "REPARATION / CREVAISON", position, serieRetire: tire.serial, motif: motif || "" }],
+    };
+  }
+  return opRetirer(ctx, position, tire, { motif, destination: "REPARATION", sculpture: tire.sculpture ?? null });
+}
+
+function opRetirer(ctx, position, tire, info) {
+  if (!info.destination) throw new Error("Choisissez la destination du pneu retiré.");
+  return {
+    set: [pneuRetire(tire, info, ctx)],
+    journal: [{
+      ...pneuJournalBase(ctx), type: "RETRAIT SANS REMPLACEMENT", position,
+      serieRetire: tire.serial, motif: info.motif || "", sculptRetire: info.sculpture ?? null,
+      destination: info.destination,
+    }],
+  };
+}
+
+function opModifier(pneus, ctx, tire, changes) {
+  const serial = normSerial(changes.serial);
+  if (!serial) throw new Error("Le n° de série est obligatoire.");
+  if (serial !== tire.serial && pneus[serial]) throw new Error(`Le n° ${serial} existe déjà.`);
+  const next = { ...tire, ...changes, serial, marque: normSerial(changes.marque) };
+  const champs = ["serial", "etat", "dimension", "marque", "sculpture", "dateEntree", "lieu", "note"];
+  const diff = champs
+    .filter((k) => String(tire[k] ?? "") !== String(next[k] ?? ""))
+    .map((k) => `${k} : ${tire[k] ?? "—"} → ${next[k] ?? "—"}`);
+  if (diff.length === 0) throw new Error("Aucune modification.");
+  return {
+    set: [next],
+    remove: serial !== tire.serial ? [tire.serial] : [],
+    journal: [{
+      ...pneuJournalBase({ ...ctx, immat: tire.immat || "" }), type: "MODIFICATION",
+      position: tire.position || "", seriePose: serial, obs: [diff.join(" ; "), ctx.obs].filter(Boolean).join(" — "),
+    }],
+  };
+}
+
+function opEntreeStock(pneus, ctx, data) {
+  const serial = normSerial(data.serial);
+  if (!serial) throw new Error("Le n° de série est obligatoire.");
+  const existant = pneus[serial];
+  if (existant) {
+    throw new Error(`Le pneu ${serial} existe déjà (${PNEU_LIEU_LABEL[existant.location]}${existant.immat ? ` sur ${existant.immat}` : ""}).`);
+  }
+  const tire = {
+    serial, etat: data.etat || "NEUF", dimension: data.dimension || "", marque: normSerial(data.marque),
+    sculpture: data.sculpture ?? null, location: "STOCK", immat: "", position: "",
+    dateEntree: data.dateEntree || ctx.date, lieu: data.lieu || ctx.site || "", note: data.note || "",
+  };
+  return {
+    set: [tire],
+    journal: [{
+      ...pneuJournalBase({ ...ctx, immat: "", km: null }), type: "STOCK - ENTREE",
+      seriePose: serial, etatPose: tire.etat,
+      dimension: [tire.marque, tire.dimension].filter(Boolean).join(" / "), sculptPose: tire.sculpture,
+    }],
+  };
+}
+
+function opMouvementStock(ctx, tire, vers) {
+  if (tire.location === "CAMION") throw new Error("Pneu monté : utilisez le schéma du camion.");
+  if (tire.location === vers) throw new Error("Le pneu est déjà à cet emplacement.");
+  let etat = tire.etat;
+  if (vers === "STOCK" && tire.location === "REPARATION") etat = "REPARE";
+  if (vers === "STOCK" && tire.location === "RECHAPAGE") etat = "RECHAPE";
+  return {
+    set: [{ ...tire, location: vers, etat, lieu: vers === "STOCK" ? (ctx.site || tire.lieu || "") : tire.lieu || "" }],
+    journal: [{
+      ...pneuJournalBase({ ...ctx, immat: "", km: null }), type: `STOCK - ${tire.location} → ${vers}`,
+      seriePose: tire.serial, etatPose: etat,
+    }],
+  };
+}
+
+/** Dernier kilométrage connu d'un engin (relevés, interventions et opérations pneus) */
+function kmConnu(entries, journalPneus, immat) {
+  const a = lastCounter(entries, immat, "km");
+  const l = journalPneus.find((j) => j.km != null && enginId(j.immat) === enginId(immat));
+  const b = l ? { value: Number(l.km), ts: l.ts } : null;
+  if (!a) return b;
+  if (!b) return a;
+  return String(b.ts) > String(a.ts) ? b : a;
+}
+
+// ---------- Export CSV au format de l'onglet SAISIE du classeur SUIVI_PNEUS ----------
+const PNEU_CSV_COLONNES = [
+  ["DATE", (l) => (l.date ? l.date.split("-").reverse().join("/") : "")],
+  ["HEURE", (l) => l.heure], ["SITE", (l) => l.site], ["CAMION", (l) => l.immat],
+  ["KM COMPTEUR", (l) => l.km], ["TYPE D'INTERVENTION", (l) => l.type],
+  ["POSITION (ORIGINE)", (l) => l.position], ["POSITION DESTINATION", (l) => l.positionDest],
+  ["N° SERIE PNEU RETIRE / DEPLACE", (l) => l.serieRetire], ["MOTIF", (l) => l.motif],
+  ["SCULPTURE RETIRE (mm)", (l) => l.sculptRetire], ["DESTINATION PNEU RETIRE", (l) => l.destination],
+  ["N° SERIE PNEU POSE", (l) => l.seriePose], ["ETAT PNEU POSE", (l) => l.etatPose],
+  ["MARQUE / DIMENSION", (l) => l.dimension], ["SCULPTURE POSE (mm)", (l) => l.sculptPose],
+  ["PNEUMATICIEN", (l) => l.pneumaticien], ["SUPERVISEUR", (l) => l.superviseur],
+  ["N° BON / FACTURE", (l) => l.bon], ["OBSERVATIONS", (l) => l.obs],
+];
+
+function exportJournalPneusCSV(lignes) {
+  const cell = (v) => {
+    const s = v == null ? "" : String(v);
+    return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const rows = [...lignes].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+  const csv = [PNEU_CSV_COLONNES.map(([h]) => h).join(";"),
+    ...rows.map((l) => PNEU_CSV_COLONNES.map(([, f]) => cell(f(l))).join(";"))].join("\n");
+  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `LS_Journal_pneus_${todayISO()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ---------- Écran ----------
+function PneusView({ entries, pneus, journalPneus, me, onCommit }) {
+  const [tab, setTab] = useState("schema");
+  const [sheet, setSheet] = useState(null); // { kind, ...contexte }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+        {[["schema", "Camion"], ["stock", "Stock pneus"], ["journal", "Journal"]].map(([id, label]) => (
+          <button key={id} onClick={() => setTab(id)}
+            className={`py-2 rounded-lg font-bold text-xs ${tab === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "schema" && (
+        <PneusSchemaTab entries={entries} pneus={pneus} journalPneus={journalPneus} openSheet={setSheet} />
+      )}
+      {tab === "stock" && <PneusStockTab pneus={pneus} openSheet={setSheet} />}
+      {tab === "journal" && <PneusJournalTab journalPneus={journalPneus} />}
+
+      {sheet && (
+        <PneuSheet sheet={sheet} pneus={pneus} entries={entries} journalPneus={journalPneus} me={me}
+          onCommit={onCommit} onClose={() => setSheet(null)} />
+      )}
+    </div>
+  );
+}
+
+function PneusSchemaTab({ entries, pneus, journalPneus, openSheet }) {
+  const [immat, setImmat] = useState("");
+  const [sel, setSel] = useState([]);
+  const engin = getEngin(immat);
+  const configs = pneuConfigs(engin);
+  const schema = useMemo(() => schemaPneus(configs), [configs.join("+")]);
+
+  const montes = useMemo(() => {
+    const m = {};
+    Object.values(pneus).forEach((t) => {
+      if (t.location === "CAMION" && immat && enginId(t.immat) === enginId(immat)) m[t.position] = t;
+    });
+    return m;
+  }, [pneus, immat]);
+
+  useEffect(() => { setSel([]); }, [immat]);
+
+  const km = kmConnu(entries, journalPneus, immat);
+  const nbPositions = schema.tires.length;
+  const nbEquipes = schema.tires.filter((t) => montes[t.code]).length;
+  const nbUses = schema.tires.filter((t) => montes[t.code]?.sculpture != null && montes[t.code].sculpture < PNEU_SCULPTURE_ALERTE).length;
+
+  const tap = (code) => {
+    if (sel.length === 0) return setSel([code]);
+    if (sel[0] === code) return setSel([]);
+    setSel([sel[0], code]);
+    openSheet({ kind: "permuter", immat, a: sel[0], b: code, onDone: () => setSel([]) });
+  };
+
+  const selTire = sel.length === 1 ? montes[sel[0]] : null;
+  const open = (kind) => openSheet({ kind, immat, position: sel[0], tire: selTire, onDone: () => setSel([]) });
+
+  return (
+    <div className="space-y-3">
+      <EnginSelect value={immat} onChange={setImmat} />
+
+      {!immat ? (
+        <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500 text-sm">
+          Choisissez un engin pour afficher ses pneus.
+        </div>
+      ) : configs.length === 0 ? (
+        <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500 text-sm">
+          Pas de schéma pneus pour cet engin ({engin?.famille === "CHANTIER" ? "engin de chantier" : engin?.famille === "ATTELAGES" ? "attelage : ses pneus sont sur le schéma du tracteur" : "configuration à définir"}).
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="bg-white rounded-xl p-2 border-2 border-slate-200">
+              <div className="font-black text-lg text-slate-900">{nbEquipes}/{nbPositions}</div>
+              <div className="text-[11px] text-slate-500">Positions équipées</div>
+            </div>
+            <div className={`rounded-xl p-2 border-2 ${nbUses ? "bg-red-50 border-red-300" : "bg-white border-slate-200"}`}>
+              <div className={`font-black text-lg ${nbUses ? "text-red-700" : "text-slate-900"}`}>{nbUses}</div>
+              <div className="text-[11px] text-slate-500">Sculpture &lt; {PNEU_SCULPTURE_ALERTE} mm</div>
+            </div>
+            <div className="bg-white rounded-xl p-2 border-2 border-slate-200">
+              <div className="font-black text-sm text-slate-900 mt-1">{km ? `${fmtNum(km.value)} km` : "—"}</div>
+              <div className="text-[11px] text-slate-500">Dernier km</div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border-2 border-slate-200 p-2">
+            <svg viewBox={`0 0 360 ${schema.height}`} className="w-full max-w-sm mx-auto block select-none">
+              {schema.blocks.map((b, i) => (
+                <g key={i}>
+                  <rect x={150} y={b.top + (b.remorque ? 0 : 30)} width={60} height={b.bottom - b.top - (b.remorque ? 0 : 30)}
+                    rx={6} fill="#e2e8f0" />
+                  {!b.remorque && (
+                    <>
+                      <rect x={100} y={b.top} width={160} height={30} rx={8} fill="#cbd5e1" />
+                      <text x={180} y={b.top + 19} textAnchor="middle" fontSize="11" fontWeight="700" fill="#475569">AVANT</text>
+                    </>
+                  )}
+                  {b.remorque && (
+                    <text x={180} y={b.top + 14} textAnchor="middle" fontSize="10" fontWeight="700" fill="#64748b">REMORQUE</text>
+                  )}
+                </g>
+              ))}
+              {schema.axles.map((y, i) => (
+                <line key={i} x1={78} x2={282} y1={y} y2={y} stroke="#94a3b8" strokeWidth="4" />
+              ))}
+              {schema.tires.map((p) => {
+                const t = montes[p.code];
+                const selected = sel.includes(p.code);
+                const use = t?.sculpture != null && t.sculpture < PNEU_SCULPTURE_ALERTE;
+                return (
+                  <g key={p.code} role="button" tabIndex={0} aria-label={`Position ${p.code}${t ? ` — pneu ${t.serial}` : " — vide"}`}
+                    onClick={() => tap(p.code)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(p.code); } }}
+                    className="cursor-pointer outline-none">
+                    <rect x={p.x - TIRE_W / 2} y={p.y - TIRE_H / 2} width={TIRE_W} height={TIRE_H} rx={8}
+                      fill={t ? PNEU_ETAT_COULEUR[t.etat] || "#64748b" : "#ffffff"}
+                      stroke={selected ? "#eab308" : use ? "#dc2626" : t ? "#1e293b" : "#94a3b8"}
+                      strokeWidth={selected ? 5 : use ? 3 : t ? 1.5 : 2}
+                      strokeDasharray={t ? undefined : "5 4"} />
+                    <text x={p.x} y={p.y + 3} textAnchor="middle" fontSize="9" fontWeight="800"
+                      fill={t ? "#ffffff" : "#64748b"} pointerEvents="none">{p.code}</text>
+                  </g>
+                );
+              })}
+            </svg>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 justify-center text-[11px] text-slate-600 mt-2">
+              {PNEU_ETATS.map((e) => (
+                <span key={e} className="flex items-center gap-1">
+                  <span className="w-3 h-3 rounded-sm inline-block" style={{ background: PNEU_ETAT_COULEUR[e] }} />{e}
+                </span>
+              ))}
+              <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm inline-block border-2 border-dashed border-slate-400" />Vide</span>
+            </div>
+          </div>
+
+          {sel.length === 1 && (
+            <div className="bg-white rounded-xl border-2 border-yellow-400 p-3 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-slate-500 uppercase">Position {sel[0]}</div>
+                  {selTire ? (
+                    <>
+                      <div className="font-mono font-black text-slate-900">{selTire.serial}</div>
+                      <div className="text-xs text-slate-600">
+                        {selTire.etat} · {[selTire.marque, selTire.dimension].filter(Boolean).join(" ") || "—"}
+                        {selTire.sculpture != null ? ` · ${selTire.sculpture} mm` : ""}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        Posé le {selTire.datePose ? selTire.datePose.split("-").reverse().join("/") : "—"}
+                        {selTire.kmPose != null ? ` à ${fmtNum(selTire.kmPose)} km` : ""}
+                        {selTire.kmPose != null && km ? ` · ${fmtNum(Math.max(0, km.value - selTire.kmPose))} km parcourus` : ""}
+                      </div>
+                    </>
+                  ) : <div className="text-sm text-slate-500 italic">Position vide</div>}
+                </div>
+                <button onClick={() => setSel([])} className="p-1 text-slate-400"><X className="w-5 h-5" /></button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {selTire ? (
+                  <>
+                    <button onClick={() => open("changer")} className="py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">Changer le pneu</button>
+                    <button onClick={() => open("reparer")} className="py-2.5 rounded-lg bg-purple-600 text-white font-bold text-sm">Réparer / crevaison</button>
+                    <button onClick={() => open("modifier")} className="py-2.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">Modifier les infos</button>
+                    <button onClick={() => open("retirer")} className="py-2.5 rounded-lg bg-slate-100 text-red-700 font-bold text-sm">Retirer sans remplacer</button>
+                  </>
+                ) : (
+                  <button onClick={() => open("poser")} className="col-span-2 py-2.5 rounded-lg bg-emerald-600 text-white font-bold text-sm">Poser un pneu</button>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-500 italic">Touchez un 2ᵉ pneu pour les permuter.</p>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function PneusStockTab({ pneus, openSheet }) {
+  const [lieu, setLieu] = useState("STOCK");
+  const [search, setSearch] = useState("");
+  const tous = Object.values(pneus);
+  const compte = (l) => tous.filter((t) => t.location === l).length;
+  const liste = tous
+    .filter((t) => t.location === lieu)
+    .filter((t) => {
+      const q = search.trim().toLowerCase();
+      return !q || [t.serial, t.marque, t.dimension, t.lieu, t.immat].filter(Boolean).join(" ").toLowerCase().includes(q);
+    })
+    .sort((a, b) => String(a.serial).localeCompare(String(b.serial)));
+
+  return (
+    <div className="space-y-3">
+      <button onClick={() => openSheet({ kind: "entree" })}
+        className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white font-bold flex items-center justify-center gap-2">
+        <Plus className="w-5 h-5" /> Entrée en stock
+      </button>
+      <div className="grid grid-cols-3 gap-1.5">
+        {["STOCK", "REPARATION", "RECHAPAGE", "REBUT", "FOURNISSEUR", "CAMION"].map((l) => (
+          <button key={l} onClick={() => setLieu(l)}
+            className={`rounded-lg p-2 text-left border-2 ${lieu === l ? "border-ls-blue-700 bg-ls-blue-50" : "border-slate-200 bg-white"}`}>
+            <div className="font-black text-slate-900">{compte(l)}</div>
+            <div className="text-[10px] text-slate-500 font-bold uppercase leading-tight">{PNEU_LIEU_LABEL[l]}</div>
+          </button>
+        ))}
+      </div>
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder="N° de série, marque, dimension, lieu…"
+          className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-white" />
+      </div>
+      {liste.length === 0 ? (
+        <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500 text-sm">
+          Aucun pneu « {PNEU_LIEU_LABEL[lieu]} ».
+        </div>
+      ) : liste.map((t) => (
+        <div key={t.serial} className="bg-white rounded-xl p-3 border-2 border-slate-200">
+          <div className="flex items-start gap-2">
+            <span className="w-3 h-10 rounded shrink-0" style={{ background: PNEU_ETAT_COULEUR[t.etat] || "#64748b" }} />
+            <div className="flex-1 min-w-0">
+              <div className="font-mono font-black text-slate-900">{t.serial}</div>
+              <div className="text-xs text-slate-600">
+                {t.etat} · {[t.marque, t.dimension].filter(Boolean).join(" ") || "—"}
+                {t.sculpture != null ? ` · ${t.sculpture} mm` : ""}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                {t.location === "CAMION" ? `Sur ${enginId(t.immat)} (${t.position})` : t.lieu || "Lieu non précisé"}
+                {t.dateEntree ? ` · entré le ${t.dateEntree.split("-").reverse().join("/")}` : ""}
+              </div>
+            </div>
+          </div>
+          {t.location !== "CAMION" && (
+            <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-slate-100">
+              {PNEU_DESTINATIONS.filter((d) => d !== t.location).map((d) => (
+                <button key={d} onClick={() => openSheet({ kind: "mouvement", tire: t, vers: d })}
+                  className="text-[11px] font-bold px-2 py-1.5 rounded-lg bg-slate-100 text-slate-700">
+                  → {d === "STOCK" ? "Retour en stock" : PNEU_LIEU_LABEL[d]}
+                </button>
+              ))}
+              <button onClick={() => openSheet({ kind: "modifier", tire: t })}
+                className="text-[11px] font-bold px-2 py-1.5 rounded-lg bg-ls-blue-50 text-ls-blue-700">Modifier</button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PneusJournalTab({ journalPneus }) {
+  const [immat, setImmat] = useState("");
+  const [search, setSearch] = useState("");
+  const lignes = journalPneus.filter((l) => {
+    if (immat && enginId(l.immat) !== immat) return false;
+    const q = search.trim().toLowerCase();
+    return !q || [l.type, l.serieRetire, l.seriePose, l.motif, l.pneumaticien, l.site, l.immat]
+      .filter(Boolean).join(" ").toLowerCase().includes(q);
+  });
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        <EnginSelect value={immat} onChange={setImmat} compact emptyLabel="Tous les engins" />
+        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder="Rechercher…" className="px-2 py-2 rounded-lg border border-slate-200 text-sm bg-white" />
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-slate-500 font-mono uppercase">{lignes.length} ligne{lignes.length > 1 ? "s" : ""}</span>
+        <button onClick={() => exportJournalPneusCSV(lignes)} disabled={!lignes.length}
+          className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-ls-orange-400 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50">
+          <Download className="w-3.5 h-3.5" /> Export CSV
+        </button>
+      </div>
+      {lignes.length === 0 ? (
+        <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500 text-sm">
+          Aucune opération enregistrée.
+        </div>
+      ) : lignes.map((l) => (
+        <div key={l.id} className="bg-white rounded-xl p-3 border-2 border-slate-200 text-xs space-y-0.5">
+          <div className="flex justify-between gap-2">
+            <span className="font-black text-slate-900">{l.type}</span>
+            <span className="text-slate-500 shrink-0">{l.date ? l.date.split("-").reverse().join("/") : ""} {l.heure}</span>
+          </div>
+          <div className="text-slate-700">
+            {l.immat ? <b className="font-mono">{enginId(l.immat)}</b> : "Stock"}
+            {l.position ? ` · ${l.position}${l.positionDest ? ` → ${l.positionDest}` : ""}` : ""}
+            {l.km != null ? ` · ${fmtNum(l.km)} km` : ""}{l.site ? ` · ${l.site}` : ""}
+          </div>
+          {l.serieRetire && <div>Retiré / déplacé : <b className="font-mono">{l.serieRetire}</b>{l.motif ? ` (${l.motif})` : ""}{l.destination ? ` → ${l.destination}` : ""}</div>}
+          {l.seriePose && <div>Posé / concerné : <b className="font-mono">{l.seriePose}</b>{l.etatPose ? ` (${l.etatPose})` : ""}</div>}
+          {l.obs && <div className="italic text-slate-500">{l.obs}</div>}
+          <div className="text-slate-400">
+            {[l.pneumaticien && `Pneumaticien : ${l.pneumaticien.split(" (")[0]}`, l.superviseur && `Superviseur : ${l.superviseur.split(" (")[0]}`, l.bon && `Bon : ${l.bon}`].filter(Boolean).join(" · ")}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Feuille d'action (monte du bas) : un formulaire par type d'opération */
+function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose }) {
+  const { kind } = sheet;
+  const surCamion = ["changer", "poser", "reparer", "retirer", "permuter"].includes(kind);
+  const last = surCamion ? kmConnu(entries, journalPneus, sheet.immat) : null;
+  const t = sheet.tire;
+  const [f, setF] = useState({
+    date: todayISO(), heure: nowHHMM(), km: last ? String(last.value) : "", site: "",
+    pneumaticien: /neumaticien/i.test(me) ? me : "", superviseur: "", bon: "", obs: "",
+    motif: kind === "permuter" ? "PERMUTATION PREVENTIVE" : "", sculptRetire: "", destination: "",
+    mode: "place", poseSource: "stock", poseSerial: "",
+    etat: t?.etat || "NEUF", dimension: t?.dimension || "", marque: t?.marque || "",
+    sculpture: t?.sculpture != null ? String(t.sculpture) : "",
+    serial: t?.serial || "", dateEntree: t?.dateEntree || todayISO(), lieu: t?.lieu || "", note: t?.note || "",
+  });
+  const [saving, setSaving] = useState(false);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const num = (v) => (v === "" || v == null ? null : Number(String(v).replace(",", ".")));
+
+  const stockDispo = Object.values(pneus).filter((p) => p.location === "STOCK")
+    .sort((a, b) => String(a.serial).localeCompare(String(b.serial)));
+  const dimensions = [...new Set(["12.00R20", ...Object.values(pneus).map((p) => p.dimension).filter(Boolean)])];
+  const marques = [...new Set(Object.values(pneus).map((p) => p.marque).filter(Boolean))];
+  const kmBas = surCamion && last && toNum(f.km) != null && toNum(f.km) < last.value;
+
+  const titre = {
+    changer: `Changer le pneu ${sheet.position}`, poser: `Poser un pneu en ${sheet.position}`,
+    reparer: `Réparer ${sheet.position}`, retirer: `Retirer ${sheet.position}`,
+    permuter: `Permuter ${sheet.a} ↔ ${sheet.b}`, modifier: `Modifier ${t?.serial}`,
+    entree: "Entrée en stock", mouvement: `${t?.serial} → ${PNEU_LIEU_LABEL[sheet.vers]}`,
+  }[kind];
+
+  const submit = async () => {
+    const ctx = {
+      date: f.date, heure: f.heure, site: f.site, immat: sheet.immat || "", km: toNum(f.km),
+      pneumaticien: f.pneumaticien, superviseur: f.superviseur, bon: f.bon.trim(), obs: f.obs.trim(), saisiPar: me,
+    };
+    let op;
+    try {
+      if (surCamion && ctx.km == null) throw new Error("Le kilométrage est obligatoire.");
+      const pose = f.poseSource === "stock"
+        ? { serial: f.poseSerial }
+        : { serial: f.poseSerial, etat: f.etat, dimension: f.dimension.trim(), marque: f.marque, sculpture: num(f.sculpture) };
+      const retireInfo = { motif: f.motif, sculpture: num(f.sculptRetire), destination: f.destination };
+      const montes = {};
+      Object.values(pneus).forEach((p) => {
+        if (p.location === "CAMION" && enginId(p.immat) === enginId(sheet.immat)) montes[p.position] = p;
+      });
+      if (kind === "changer") op = opChanger(pneus, ctx, sheet.position, t, retireInfo, pose);
+      else if (kind === "poser") op = opChanger(pneus, ctx, sheet.position, null, {}, pose);
+      else if (kind === "reparer") op = opReparer(ctx, sheet.position, t, f.mode, f.motif);
+      else if (kind === "retirer") op = opRetirer(ctx, sheet.position, t, retireInfo);
+      else if (kind === "permuter") op = opPermuter(ctx, sheet.a, sheet.b, montes[sheet.a], montes[sheet.b], f.motif);
+      else if (kind === "modifier") op = opModifier(pneus, ctx, t, {
+        serial: f.serial, etat: f.etat, dimension: f.dimension.trim(), marque: f.marque,
+        sculpture: num(f.sculpture), dateEntree: f.dateEntree, lieu: f.lieu.trim(), note: f.note.trim(),
+      });
+      else if (kind === "entree") op = opEntreeStock(pneus, ctx, {
+        serial: f.serial, etat: f.etat, dimension: f.dimension.trim(), marque: f.marque,
+        sculpture: num(f.sculpture), dateEntree: f.dateEntree, lieu: f.lieu.trim(), note: f.note.trim(),
+      });
+      else if (kind === "mouvement") op = opMouvementStock(ctx, t, sheet.vers);
+    } catch (e) {
+      alert(e.message);
+      return;
+    }
+    setSaving(true);
+    const ok = await onCommit(op);
+    setSaving(false);
+    if (ok) {
+      sheet.onDone?.();
+      onClose();
+    }
+  };
+
+  const fieldCls = "w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium text-sm";
+  const Lbl = ({ children }) => <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">{children}</div>;
+  const PersonSelect = ({ k, label }) => (
+    <div>
+      <Lbl>{label}</Lbl>
+      <select value={f[k]} onChange={(e) => set(k, e.target.value)} className={fieldCls}>
+        <option value="">—</option>
+        {MAINTENANCIERS_GROUPES.map((g) => (
+          <optgroup key={g.categorie} label={g.categorie}>
+            {g.membres.map((m) => <option key={m} value={m}>{m.split(" (")[0]}</option>)}
+          </optgroup>
+        ))}
+      </select>
+    </div>
+  );
+  const TireFields = ({ withSerial }) => (
+    <div className="space-y-2">
+      {withSerial && (
+        <div>
+          <Lbl>N° de série / DOT *</Lbl>
+          <input type="text" value={f.serial} onChange={(e) => set("serial", e.target.value.toUpperCase())}
+            className={`${fieldCls} font-mono`} placeholder="Ex : DOT2526-201" />
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <Lbl>État</Lbl>
+          <select value={f.etat} onChange={(e) => set("etat", e.target.value)} className={fieldCls}>
+            {PNEU_ETATS.map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </div>
+        <div>
+          <Lbl>Sculpture (mm)</Lbl>
+          <input type="text" inputMode="decimal" value={f.sculpture} onChange={(e) => set("sculpture", e.target.value)} className={fieldCls} />
+        </div>
+        <div>
+          <Lbl>Dimension</Lbl>
+          <input type="text" list="ls-pneu-dim" value={f.dimension} onChange={(e) => set("dimension", e.target.value)} className={fieldCls} placeholder="12.00R20" />
+        </div>
+        <div>
+          <Lbl>Marque</Lbl>
+          <input type="text" list="ls-pneu-marques" value={f.marque} onChange={(e) => set("marque", e.target.value.toUpperCase())} className={fieldCls} />
+        </div>
+      </div>
+      <datalist id="ls-pneu-dim">{dimensions.map((d) => <option key={d} value={d} />)}</datalist>
+      <datalist id="ls-pneu-marques">{marques.map((d) => <option key={d} value={d} />)}</datalist>
+    </div>
+  );
+
+  return createPortal(
+    <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center" role="dialog"
+      onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+      <div className="bg-white w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
+        <div className="sticky top-0 bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-2 rounded-t-3xl z-10">
+          <span className="font-black text-ls-blue-700 flex-1">{titre}</span>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+        </div>
+
+        <div className="p-4 space-y-4">
+          {surCamion && <div className="text-xs text-slate-500">Engin : <b className="font-mono text-slate-800">{enginId(sheet.immat)}</b></div>}
+
+          {/* Pneu retiré */}
+          {(kind === "changer" || kind === "retirer") && (
+            <div className="rounded-xl border-2 border-red-200 bg-red-50 p-3 space-y-2">
+              <div className="text-xs font-black uppercase text-red-800">Pneu retiré : <span className="font-mono">{t.serial}</span></div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Lbl>Motif</Lbl>
+                  <select value={f.motif} onChange={(e) => set("motif", e.target.value)} className={fieldCls}>
+                    <option value="">—</option>{PNEU_MOTIFS.map((m) => <option key={m}>{m}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <Lbl>Sculpture (mm)</Lbl>
+                  <input type="text" inputMode="decimal" value={f.sculptRetire} onChange={(e) => set("sculptRetire", e.target.value)} className={fieldCls} />
+                </div>
+              </div>
+              <div>
+                <Lbl>Destination *</Lbl>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {PNEU_DESTINATIONS.map((d) => (
+                    <button key={d} type="button" onClick={() => set("destination", d)}
+                      className={`py-2 rounded-lg text-[11px] font-bold border-2 ${f.destination === d ? "bg-red-700 text-white border-red-700" : "bg-white text-slate-600 border-slate-200"}`}>
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Pneu posé */}
+          {(kind === "changer" || kind === "poser") && (
+            <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50 p-3 space-y-2">
+              <div className="text-xs font-black uppercase text-emerald-800">Pneu posé</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[["stock", `Du stock (${stockDispo.length})`], ["nouveau", "Nouveau n°"]].map(([id, label]) => (
+                  <button key={id} type="button" onClick={() => set("poseSource", id)}
+                    className={`py-2 rounded-lg text-xs font-bold border-2 ${f.poseSource === id ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-600 border-slate-200"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {f.poseSource === "stock" ? (
+                <select value={f.poseSerial} onChange={(e) => set("poseSerial", e.target.value)} className={`${fieldCls} font-mono`}>
+                  <option value="">— Choisir un pneu en stock —</option>
+                  {stockDispo.map((p) => (
+                    <option key={p.serial} value={p.serial}>
+                      {p.serial} · {p.etat} · {p.dimension || "?"}{p.sculpture != null ? ` · ${p.sculpture} mm` : ""}{p.lieu ? ` · ${p.lieu}` : ""}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <>
+                  <div>
+                    <Lbl>N° de série / DOT *</Lbl>
+                    <input type="text" value={f.poseSerial} onChange={(e) => set("poseSerial", e.target.value.toUpperCase())}
+                      className={`${fieldCls} font-mono`} placeholder="Ex : DOT2526-201" />
+                  </div>
+                  {TireFields({ withSerial: false })}
+                </>
+              )}
+            </div>
+          )}
+
+          {kind === "reparer" && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-1.5">
+                {[["place", "Réparé sur place"], ["envoye", "Envoyé en réparation"]].map(([id, label]) => (
+                  <button key={id} type="button" onClick={() => set("mode", id)}
+                    className={`py-2.5 rounded-lg text-xs font-bold border-2 ${f.mode === id ? "bg-purple-700 text-white border-purple-700" : "bg-white text-slate-600 border-slate-200"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500">
+                {f.mode === "place" ? "Le pneu reste monté, son état passe à REPARE." : "La position est libérée, le pneu part en réparation (onglet Stock pneus)."}
+              </p>
+              <div>
+                <Lbl>Motif</Lbl>
+                <select value={f.motif} onChange={(e) => set("motif", e.target.value)} className={fieldCls}>
+                  <option value="">—</option>{PNEU_MOTIFS.map((m) => <option key={m}>{m}</option>)}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {kind === "permuter" && (() => {
+            const montes = {};
+            Object.values(pneus).forEach((p) => {
+              if (p.location === "CAMION" && enginId(p.immat) === enginId(sheet.immat)) montes[p.position] = p;
+            });
+            return (
+              <div className="space-y-2">
+                <div className="rounded-xl bg-slate-50 border-2 border-slate-200 p-3 text-sm space-y-1">
+                  <div><b>{sheet.a}</b> : <span className="font-mono">{montes[sheet.a]?.serial || "vide"}</span> → {sheet.b}</div>
+                  <div><b>{sheet.b}</b> : <span className="font-mono">{montes[sheet.b]?.serial || "vide"}</span> → {sheet.a}</div>
+                </div>
+                <div>
+                  <Lbl>Motif</Lbl>
+                  <select value={f.motif} onChange={(e) => set("motif", e.target.value)} className={fieldCls}>
+                    {PNEU_MOTIFS.map((m) => <option key={m}>{m}</option>)}
+                  </select>
+                </div>
+              </div>
+            );
+          })()}
+
+          {(kind === "modifier" || kind === "entree") && (
+            <div className="space-y-2">
+              {TireFields({ withSerial: true })}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Lbl>Date d'entrée</Lbl>
+                  <input type="date" value={f.dateEntree} onChange={(e) => set("dateEntree", e.target.value)} className={fieldCls} />
+                </div>
+                <div>
+                  <Lbl>Lieu de stockage</Lbl>
+                  <input type="text" list="ls-pneu-lieux" value={f.lieu} onChange={(e) => set("lieu", e.target.value)} className={fieldCls} />
+                  <datalist id="ls-pneu-lieux">{SITES.map((s) => <option key={s} value={s} />)}</datalist>
+                </div>
+              </div>
+              <div>
+                <Lbl>Note</Lbl>
+                <input type="text" value={f.note} onChange={(e) => set("note", e.target.value)} className={fieldCls} />
+              </div>
+            </div>
+          )}
+
+          {kind === "mouvement" && (
+            <p className="text-sm text-slate-700">
+              Le pneu <b className="font-mono">{t.serial}</b> passe de « {PNEU_LIEU_LABEL[t.location]} » à « {PNEU_LIEU_LABEL[sheet.vers]} ».
+              {sheet.vers === "STOCK" && t.location === "REPARATION" ? " Son état passera à REPARE." : ""}
+              {sheet.vers === "STOCK" && t.location === "RECHAPAGE" ? " Son état passera à RECHAPE." : ""}
+            </p>
+          )}
+
+          {/* Contexte de l'opération */}
+          <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Lbl>Date</Lbl>
+                <input type="date" value={f.date} max={todayISO()} onChange={(e) => set("date", e.target.value)} className={fieldCls} />
+              </div>
+              <div>
+                <Lbl>Heure</Lbl>
+                <input type="time" value={f.heure} onChange={(e) => set("heure", e.target.value)} className={fieldCls} />
+              </div>
+              {surCamion && (
+                <div>
+                  <Lbl>Km compteur *</Lbl>
+                  <input type="text" inputMode="numeric" value={toNum(f.km) != null ? fmtNum(toNum(f.km)) : ""}
+                    onChange={(e) => set("km", e.target.value.replace(/\D/g, ""))}
+                    className={`${fieldCls} ${kmBas ? "!border-amber-400" : toNum(f.km) == null ? "!border-red-300" : ""}`} />
+                  {last && <div className={`text-[10px] mt-0.5 ${kmBas ? "text-amber-700 font-bold" : "text-slate-500"}`}>
+                    {kmBas ? "⚠ inférieur au " : ""}dernier : {fmtNum(last.value)} km</div>}
+                </div>
+              )}
+              <div className={surCamion ? "" : "col-span-2"}>
+                <Lbl>Site</Lbl>
+                <select value={f.site} onChange={(e) => set("site", e.target.value)} className={fieldCls}>
+                  <option value="">—</option>{SITES.map((s) => <option key={s}>{s}</option>)}
+                </select>
+              </div>
+              <PersonSelect k="pneumaticien" label="Pneumaticien" />
+              <PersonSelect k="superviseur" label="Superviseur" />
+              <div>
+                <Lbl>N° bon / facture</Lbl>
+                <input type="text" value={f.bon} onChange={(e) => set("bon", e.target.value)} className={fieldCls} />
+              </div>
+              <div>
+                <Lbl>Observations</Lbl>
+                <input type="text" value={f.obs} onChange={(e) => set("obs", e.target.value)} className={fieldCls} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="sticky bottom-0 p-4 border-t border-slate-100 flex gap-2 bg-slate-50">
+          <button onClick={onClose} className="flex-1 py-3 rounded-xl bg-white border-2 border-slate-200 font-bold text-slate-700">Annuler</button>
+          <button onClick={submit} disabled={saving}
+            className="flex-[2] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-black flex items-center justify-center gap-2">
+            {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+            {kind === "permuter" ? "Confirmer la permutation" : "Enregistrer"}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+// =====================================================================
 // PARC — compteurs et vidanges par engin (relevé hebdomadaire)
 // =====================================================================
 const RELEVE_OK_JOURS = 7;      // relevé à jour
 const RELEVE_RETARD_JOURS = 30; // au-delà : en retard
 
-function ParcView({ entries, onQuickReleve, onNewReleve }) {
+function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
   const [famille, setFamille] = useState("");
   const [filtre, setFiltre] = useState("tous");
   const [search, setSearch] = useState("");
@@ -3143,8 +4097,15 @@ function ParcView({ entries, onQuickReleve, onNewReleve }) {
         s.vidange = { value: val != null ? Number(val) : null, ts: e.ts };
       }
     }
+    // Les opérations pneus relèvent aussi le kilométrage
+    for (const l of journalPneus) {
+      const eng = getEngin(l.immat);
+      if (!eng || eng.compteur !== "km" || l.km == null) continue;
+      const s = (m[eng.id] ||= { releve: null, vidange: null });
+      if (!s.releve || String(l.ts) > String(s.releve.ts)) s.releve = { value: Number(l.km), ts: l.ts };
+    }
     return m;
-  }, [entries]);
+  }, [entries, journalPneus]);
 
   const lignes = useMemo(() => {
     const now = Date.now();

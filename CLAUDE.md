@@ -46,6 +46,7 @@ vercel.json              Build + headers anti-cache
 
 - **Parc** : `ENGINS` reprend le registre du parc (79 engins + attelages). `id` est la valeur stockée dans le champ `camion` ; `alias` regroupe plaques provisoires WW-CI et anciennes écritures. Toujours comparer les engins via `enginId()` / `getEngin()` (normalisation sans tirets ni espaces), jamais avec `===` sur `camion`. `compteur` vaut `km`, `h` ou `null` (attelage). Les engins sans plaque ont un code provisoire `LS-0NN` : à leur immatriculation, mettre la plaque en `id` et garder `LS-0NN` en `alias`.
 - Écran **Parc** (`ParcView`) : dernier relevé et dernière vidange par engin, calculés depuis `entries` (type `releve_compteur` et compteurs des autres types). `INTERVALLE_VIDANGE` (10 000 km / 250 h) est une valeur par défaut à confirmer.
+- **Pneus** (sous-onglet de Parc, `PneusView`) : suit le dossier technique « LS PneuSuivi · Positions » v1.0. Collections `pneus/{serial}` (un doc par pneu, `/` remplacé par `_` dans l'id) et `journal_pneus` (ajout seul). Les positions d'un engin se déduisent des pneus `location: "CAMION"` (pas de doc camion). Codes E1G… / R1GE… / RS / RSR ; configurations par famille dans `PNEU_CONFIG_PAR_FAMILLE`. Règles métier dans les fonctions `op*` (lèvent une Error), écriture atomique par `commitPneus` (writeBatch). Sous-traitants volontairement exclus.
 - Le personnel est dans `MAINTENANCIERS_GROUPES` (3 catégories : Superviseurs, Assistants superviseur, Service maintenance). `MAINTENANCIERS` est une **liste plate dérivée** via `flatMap`, utilisée par les filtres. Ne pas la redéfinir à la main.
 - Le nom choisi à la connexion est stocké tel quel (chaîne complète, rôle entre parenthèses inclus) dans `localStorage["ls-me"]` et dans le champ `maintenancier` des entrées. **Renommer une personne casse la correspondance avec les anciennes entrées** dans les filtres et statistiques.
 
@@ -67,6 +68,9 @@ Types (`EVENT_TYPES`) : `panne`, `reparation`, `maintenance_journaliere`, `vidan
 - L'accès admin passe par un code PIN (`ADMIN_PIN` dans `App.jsx`) : validation des sorties de pièces, suppression sans limite, contrôles.
 
 ## Pièges connus (à ne pas redécouvrir)
+
+- **cleanUndefined** ne doit descendre que dans les objets simples : avant la v15 il transformait les Timestamp en maps `{seconds, nanoseconds}` et `serverTimestamp()` en `{_methodName}`. Les anciennes entrées ont donc un `ts` en map, d'où le tri des entrées côté client dans `subscribeEntries`.
+- **Nouvelles collections** : `firestore.rules` bloque tout ce qui n'est pas listé ; toute nouvelle collection exige de republier les règles (console Firebase ou `firebase deploy --only firestore:rules`).
 
 - **Dates** : toujours passer par `normalizeTs()` (dans `firestore-service.js`) avant `.slice()` ou tout traitement de chaîne. Les champs créés à la main dans la console Firebase peuvent avoir un format inattendu (`{seconds, nanoseconds}`) et provoquaient un écran blanc (`e.ts.slice is not a function`).
 - **Édition Firestore** : la base doit être en **Standard**. En Enterprise, le SDK temps réel échoue silencieusement (404 + retries) et l'app met très longtemps à charger.

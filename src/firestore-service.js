@@ -13,6 +13,7 @@ import {
   serverTimestamp,
   Timestamp,
   runTransaction,
+  writeBatch,
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { db, storage } from "./firebase";
@@ -54,6 +55,9 @@ export function subscribeEntries(callback) {
         const data = d.data();
         items.push({ id: d.id, ...data, ts: normalizeTs(data.ts) });
       });
+      // Tri côté client : les anciens ts sont stockés en {seconds, nanoseconds}
+      // (non triables correctement par Firestore), les nouveaux en vrais Timestamp.
+      items.sort((a, b) => String(b.ts || "").localeCompare(String(a.ts || "")));
       callback(items);
     },
     (err) => {
@@ -63,9 +67,13 @@ export function subscribeEntries(callback) {
   );
 }
 
-/** Enlève récursivement toutes les valeurs undefined (Firestore les refuse) */
+/** Enlève récursivement toutes les valeurs undefined (Firestore les refuse).
+ *  Ne descend que dans les tableaux et objets simples : un Timestamp ou un
+ *  serverTimestamp() doit être transmis tel quel, sinon il est enregistré
+ *  comme une simple map ({seconds, nanoseconds} / {_methodName}). */
 function cleanUndefined(obj) {
   if (obj === null || typeof obj !== "object") return obj;
+  if (!Array.isArray(obj) && Object.getPrototypeOf(obj) !== Object.prototype) return obj;
   if (Array.isArray(obj)) {
     return obj
       .filter((v) => v !== undefined)
@@ -286,4 +294,65 @@ export async function deleteStockItem(id, photoURL) {
       console.warn("Impossible de supprimer la photo stock:", e);
     }
   }
+}
+
+// =============================================================
+// PNEUS — suivi par position (module LS PneuSuivi)
+// pneus/{serial}        : un document par pneu (emplacement, position, état…)
+// journal_pneus/{id}    : une ligne par opération, en ajout seul
+// =============================================================
+const PNEUS = "pneus";
+const JOURNAL_PNEUS = "journal_pneus";
+
+/** Id de document Firestore pour un n° de série (le "/" est interdit dans un id) */
+export const pneuDocId = (serial) => String(serial).replace(/\//g, "_");
+
+/** S'abonne à tous les pneus : callback({ [serial]: pneu }) */
+export function subscribePneus(callback) {
+  return onSnapshot(
+    collection(db, PNEUS),
+    (snap) => {
+      const items = {};
+      snap.forEach((d) => {
+        const t = d.data();
+        if (t.serial) items[t.serial] = t;
+      });
+      callback(items);
+    },
+    (err) => {
+      console.error("Erreur subscribe pneus:", err);
+      callback({});
+    }
+  );
+}
+
+/** S'abonne au journal des pneus (récent → ancien) */
+export function subscribeJournalPneus(callback) {
+  return onSnapshot(
+    collection(db, JOURNAL_PNEUS),
+    (snap) => {
+      const items = [];
+      snap.forEach((d) => items.push({ id: d.id, ...d.data(), createdAt: undefined }));
+      items.sort((a, b) => String(b.ts || "").localeCompare(String(a.ts || "")));
+      callback(items);
+    },
+    (err) => {
+      console.error("Erreur subscribe journal pneus:", err);
+      callback([]);
+    }
+  );
+}
+
+/** Applique une opération pneus en une seule écriture atomique :
+ *  pneus à créer / mettre à jour, pneus à supprimer (renommage), lignes de journal. */
+export async function commitPneus({ set = [], remove = [], journal = [] }) {
+  const batch = writeBatch(db);
+  for (const t of set) {
+    batch.set(doc(db, PNEUS, pneuDocId(t.serial)), { ...cleanUndefined(t), updatedAt: serverTimestamp() });
+  }
+  for (const serial of remove) batch.delete(doc(db, PNEUS, pneuDocId(serial)));
+  for (const l of journal) {
+    batch.set(doc(db, JOURNAL_PNEUS, newId()), { ...cleanUndefined(l), createdAt: serverTimestamp() });
+  }
+  await batch.commit();
 }
