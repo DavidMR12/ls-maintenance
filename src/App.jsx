@@ -1250,7 +1250,7 @@ function Onboarding({ onSelect }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 23 — {new Date().toISOString().slice(0, 10)}
+              VERSION 24 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1428,7 +1428,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 23 — {new Date().toISOString().slice(0, 10)}
+          VERSION 24 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 

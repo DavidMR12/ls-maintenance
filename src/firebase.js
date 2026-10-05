@@ -40,5 +40,5 @@ export const storage = getStorage(app);
 
 // Clé publique « Web Push » (console Firebase → Paramètres du projet →
 // Cloud Messaging → Certificats Web Push). Vide = notifications push désactivées.
-export const VAPID_PUBLIC_KEY = "";
+export const VAPID_PUBLIC_KEY = "BBMO4BROlnQ4XwSfS6KaGYnhWHemt64HU45cMUOUx8RfRJgdfnqUkgStq7eofanqnRel771xD-F5rJR3XAYNSxg";
 export const auth = getAuth(app);
