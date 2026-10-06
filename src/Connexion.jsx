@@ -1,13 +1,13 @@
 // =====================================================================
-// CONNEXION — choix du nom puis mot de passe personnel.
-// Première connexion (compte « à activer ») : la personne choisit son mot de passe.
+// CONNEXION — choix du nom. Maintenanciers : rien d'autre à saisir.
+// Caisse : mot de passe commun ; Direction générale : mot de passe personnel.
 // Premier lancement (aucun compte) : la Direction générale crée son compte, ce qui
 // crée aussi ceux du personnel. Accès support : 5 appuis sur le logo.
 // =====================================================================
 import React, { useMemo, useRef, useState } from "react";
 import { ChevronRight, ArrowLeft, Loader2, Lock, Search, ShieldCheck, Eye, EyeOff, KeyRound } from "lucide-react";
 import Logo from "./Logo";
-import { seConnecter, definirMotDePasse, connexionSupport, appeler, messageErreur, LONGUEUR_MIN_MDP } from "./session";
+import { seConnecter, connexionSansMotDePasse, connexionSupport, appeler, messageErreur, LONGUEUR_MIN_MDP } from "./session";
 
 const ORDRE_CATEGORIES = ["ADMINISTRATION", "DIRECTION DE SITE", "MAINTENANCE"];
 
@@ -125,6 +125,13 @@ export default function Connexion({ annuaire, version }) {
     }
   };
   const entrer = () => mdp && executer(() => seConnecter(choisi.email, mdp));
+  // Maintenancier : connexion dès qu'il touche son nom
+  const choisir = (p) => {
+    setErreur("");
+    setMdp("");
+    setChoisi(p);
+    if (!p.motDePasse) executer(() => connexionSansMotDePasse(p));
+  };
 
   if (choisi) {
     // La fiche choisie est relue dans l'annuaire (mis à jour en direct)
@@ -135,26 +142,25 @@ export default function Connexion({ annuaire, version }) {
           className="flex items-center gap-1 text-ls-blue-700 font-bold text-sm mb-4">
           <ArrowLeft className="w-4 h-4" /> Changer de nom
         </button>
-        <div className="text-slate-400 text-xs font-black uppercase tracking-wider">{p.aActiver ? "Première connexion" : "Connexion"}</div>
+        <div className="text-slate-400 text-xs font-black uppercase tracking-wider">Connexion</div>
         <div className="font-black text-lg text-ls-blue-700 mb-4">{p.nom}</div>
-        {p.aActiver ? (
-          <>
-            <p className="text-sm text-slate-600 mb-3">
-              Bienvenue ! Choisissez votre mot de passe. Il vous sera demandé à chaque connexion.
-              <b> Si ce n’est pas votre nom, revenez en arrière.</b>
-            </p>
-            <NouveauMotDePasse libelle="Créer mon mot de passe" enCours={enCours}
-              onValider={(m) => executer(() => definirMotDePasse(p, m))} />
-          </>
+        {!p.motDePasse ? (
+          <div className="text-center py-4 text-slate-600 text-sm">
+            {enCours ? <><Loader2 className="w-6 h-6 animate-spin text-ls-orange-500 mx-auto mb-2" />Connexion…</> : erreur ? (
+              <button onClick={() => executer(() => connexionSansMotDePasse(p))} className="px-4 py-2 rounded-lg bg-ls-orange-500 text-white font-bold">Réessayer</button>
+            ) : null}
+          </div>
         ) : (
           <>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Votre mot de passe</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              {p.motDePasse === "commun" ? "Mot de passe de la caisse" : "Votre mot de passe"}
+            </label>
             <ChampMotDePasse value={mdp} onChange={setMdp} autoFocus onEnter={entrer} />
             <button onClick={entrer} disabled={!mdp || enCours}
               className="w-full mt-4 py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 disabled:bg-slate-300 text-white font-black flex items-center justify-center gap-2">
               {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Lock className="w-5 h-5" />} Se connecter
             </button>
-            <p className="text-xs text-slate-500 mt-3">Mot de passe oublié ? La Direction générale peut le réinitialiser : vous en choisirez un nouveau.</p>
+            {p.motDePasse === "commun" && <p className="text-xs text-slate-500 mt-3">Le mot de passe commun de la caisse vous est communiqué par la Direction.</p>}
           </>
         )}
         {erreur && <p className="text-sm font-bold text-red-600 mt-2">{erreur}</p>}
@@ -178,7 +184,7 @@ export default function Connexion({ annuaire, version }) {
             <h3 className="text-slate-400 text-xs font-black uppercase tracking-wider mb-2">{cat}</h3>
             <div className="space-y-2">
               {membres.map((p) => (
-                <button key={p.uid} onClick={() => setChoisi(p)}
+                <button key={p.uid} onClick={() => choisir(p)}
                   className="w-full text-left px-4 py-3 rounded-xl bg-slate-100 hover:bg-ls-orange-500 hover:text-white text-slate-800 font-medium transition-colors border border-slate-200 hover:border-ls-orange-600 flex items-center justify-between">
                   <span>{p.nom}</span>
                   <ChevronRight className="w-4 h-4 opacity-50" />

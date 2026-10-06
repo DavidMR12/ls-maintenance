@@ -1,6 +1,7 @@
 // =============================================================
-// Session : connexion individuelle (nom + mot de passe personnel) et rôles.
-// Première connexion : la personne choisit son mot de passe (compte « à activer »).
+// Session : connexion individuelle par le nom, et rôles.
+// Maintenanciers (sans rôle Caisse) : le nom suffit. Caisse : mot de passe commun.
+// Direction générale : mot de passe personnel.
 // Les comptes sont gérés par les Cloud Functions (functions/comptes.js) ;
 // les rôles arrivent dans le jeton de connexion (« custom claims ») :
 //   m = rôle Maintenance (responsable | saisie | consultation)
@@ -143,10 +144,10 @@ export async function rafraichirSession() {
 
 export const seConnecter = (email, motDePasse) => signInWithEmailAndPassword(auth, email, motDePasse);
 
-/** Première connexion : la personne choisit son mot de passe, puis se connecte avec */
-export async function definirMotDePasse(personne, motDePasse) {
-  await appeler("definirMotDePasse", { uid: personne.uid, motDePasse });
-  await seConnecter(personne.email, motDePasse);
+/** Maintenancier (compte sans rôle Caisse) : connexion sans mot de passe à saisir */
+export async function connexionSansMotDePasse(personne) {
+  const r = await appeler("connexionSansMotDePasse", { uid: personne.uid });
+  await seConnecter(r.email, r.mdp);
 }
 
 /** Accès du support technique (compte absent de la liste des noms) */
@@ -198,6 +199,12 @@ export function suivreUtilisateurs(callback) {
       callback([]);
     }
   );
+}
+
+/** Date de définition du mot de passe commun de la caisse (jamais le mot de passe lui-même) */
+export function suivreEtatMotDePasseCaisse(callback) {
+  return onSnapshot(doc(db, "caisse_config", "motDePasse"),
+    (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
 }
 
 export const LIBELLES_ROLE_MAINTENANCE = {

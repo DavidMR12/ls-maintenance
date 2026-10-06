@@ -1,22 +1,80 @@
 // =====================================================================
 // COMPTES — réservé à la Direction générale (rôle Caisse « DG ») et au support.
-// Création des comptes « à activer » (liste validée ou individuellement), rôles,
-// activation / désactivation, réinitialisation du mot de passe.
-// Tout passe par les Cloud Functions.
+// Création des comptes (liste validée ou individuellement), rôles, activation /
+// désactivation, mot de passe commun de la caisse. Tout passe par les Cloud Functions.
+// Sans rôle Caisse : pas de mot de passe ; rôle Caisse : mot de passe commun ;
+// DG : mot de passe personnel.
 // =====================================================================
 import React, { useEffect, useState } from "react";
-import { Users, Loader2, Plus, KeyRound, Search, Check, AlertTriangle } from "lucide-react";
+import { Users, Loader2, Plus, KeyRound, Search, Check, Eye, EyeOff } from "lucide-react";
 import {
-  appeler, messageErreur, suivreUtilisateurs, LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
+  appeler, messageErreur, suivreUtilisateurs, suivreEtatMotDePasseCaisse, LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
 } from "./session";
 import comptesInitiaux from "../functions/shared/comptes-initiaux.json";
 
 const champ = "w-full px-2 py-2 rounded-lg border-2 border-slate-200 bg-white text-sm font-medium";
 
-/** « LE 06/10 » à partir du Timestamp d'activation */
-function dateActivation(u) {
-  const d = u.activeLe?.toDate?.();
-  return d ? ` LE ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` : "";
+const BADGES_MDP = {
+  aucun: ["SANS MOT DE PASSE", "bg-slate-100 text-slate-600"],
+  commun: ["MOT DE PASSE CAISSE", "bg-ls-blue-100 text-ls-blue-800"],
+  personnel: ["MOT DE PASSE PERSONNEL", "bg-purple-100 text-purple-800"],
+};
+const sorte = (roleCaisse) => (!roleCaisse ? "aucun" : roleCaisse === "DG" ? "personnel" : "commun");
+
+/** Mot de passe commun de la caisse (8 caractères minimum, lettres et chiffres) */
+function MotDePasseCaisse({ onInfo, onErreur }) {
+  const [etat, setEtat] = useState(undefined);
+  const [ouvert, setOuvert] = useState(false);
+  const [mdp, setMdp] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [enCours, setEnCours] = useState(false);
+  useEffect(() => suivreEtatMotDePasseCaisse(setEtat), []);
+  const valide = mdp.length >= 8 && /[A-Za-z]/.test(mdp) && /\d/.test(mdp);
+  const date = etat?.definiLe?.toDate?.();
+
+  const enregistrer = async () => {
+    if (!valide || enCours) return;
+    if (!confirm("Appliquer ce mot de passe à tous les comptes de la caisse ? L'ancien ne fonctionnera plus.")) return;
+    setEnCours(true);
+    try {
+      const r = await appeler("definirMotDePasseCaisse", { motDePasse: mdp });
+      onInfo(`Mot de passe de la caisse appliqué à ${r.comptes} compte(s). Communiquez-le en privé, jamais dans un groupe.`);
+      setMdp("");
+      setOuvert(false);
+    } catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
+  };
+
+  return (
+    <div className={`rounded-xl border-2 p-3 space-y-2 ${date ? "bg-white border-slate-200" : "bg-orange-50 border-orange-300"}`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-sm">
+          <div className="font-black text-ls-blue-700 flex items-center gap-1.5"><KeyRound className="w-4 h-4" /> Mot de passe de la caisse</div>
+          <div className="text-xs text-slate-600">
+            {etat === undefined ? "…" : date ? `Défini le ${date.toLocaleDateString("fr-FR")}` : "Pas encore défini : les comptes de la caisse ne peuvent pas se connecter."}
+          </div>
+        </div>
+        {!ouvert && <button onClick={() => setOuvert(true)} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm shrink-0">{date ? "Changer" : "Définir"}</button>}
+      </div>
+      {ouvert && (
+        <div className="space-y-2">
+          <div className="relative">
+            <input type={visible ? "text" : "password"} autoComplete="new-password" value={mdp} onChange={(e) => setMdp(e.target.value)}
+              placeholder="Nouveau mot de passe commun" className={`${champ} pr-10`} />
+            <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? "Masquer" : "Afficher"}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500">{visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
+          </div>
+          <p className={`text-xs ${mdp && !valide ? "text-red-600 font-bold" : "text-slate-500"}`}>8 caractères minimum, avec au moins une lettre et un chiffre.</p>
+          <div className="flex gap-2">
+            <button onClick={() => { setOuvert(false); setMdp(""); }} className="flex-1 py-2 rounded-lg bg-white border-2 border-slate-200 font-bold text-sm">Annuler</button>
+            <button onClick={enregistrer} disabled={!valide || enCours}
+              className="flex-[2] py-2 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5">
+              {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Appliquer
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function SelectRole({ value, onChange, libelles, vide }) {
@@ -28,7 +86,7 @@ function SelectRole({ value, onChange, libelles, vide }) {
   );
 }
 
-function LigneCompte({ u, moi, onInfo, onErreur }) {
+function LigneCompte({ u, moi, onErreur }) {
   const [m, setM] = useState(u.roleMaintenance);
   const [c, setC] = useState(u.roleCaisse);
   const [actif, setActif] = useState(u.actif !== false);
@@ -42,13 +100,6 @@ function LigneCompte({ u, moi, onInfo, onErreur }) {
     catch (e) { onErreur(messageErreur(e)); }
     finally { setEnCours(false); }
   };
-  const reinitialiser = async () => {
-    if (!confirm(`Réinitialiser le mot de passe de ${u.nom} ? L'ancien ne fonctionnera plus : la personne choisira un nouveau mot de passe en sélectionnant son nom.`)) return;
-    setEnCours(true);
-    try { await appeler("reinitialiserMotDePasse", { uid: u.uid }); onInfo(`${u.nom} choisira un nouveau mot de passe à sa prochaine connexion.`); }
-    catch (e) { onErreur(messageErreur(e)); }
-    finally { setEnCours(false); }
-  };
 
   return (
     <div className={`bg-white rounded-xl p-3 border-2 ${actif ? "border-slate-200" : "border-slate-200 opacity-60"}`}>
@@ -56,9 +107,7 @@ function LigneCompte({ u, moi, onInfo, onErreur }) {
         <div className="min-w-0">
           <div className="font-bold text-slate-900">
             {u.nom}{u.uid === moi ? <span className="text-xs text-emerald-700"> (vous)</span> : null}
-            {u.aActiver
-              ? <span className="ml-1.5 text-[10px] font-black px-1.5 py-0.5 rounded bg-orange-100 text-orange-800">À ACTIVER</span>
-              : <span className="ml-1.5 text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">ACTIVÉ{dateActivation(u)}</span>}
+            <span className={`ml-1.5 text-[10px] font-black px-1.5 py-0.5 rounded ${BADGES_MDP[sorte(u.roleCaisse)][1]}`}>{BADGES_MDP[sorte(u.roleCaisse)][0]}</span>
           </div>
           <div className="text-xs text-slate-500">{[u.poste, u.categorie, u.site].filter(Boolean).join(" · ")}</div>
         </div>
@@ -71,20 +120,18 @@ function LigneCompte({ u, moi, onInfo, onErreur }) {
         <SelectRole value={m} onChange={setM} libelles={LIBELLES_ROLE_MAINTENANCE} vide="Maintenance : aucun" />
         <SelectRole value={c} onChange={setC} libelles={LIBELLES_ROLE_CAISSE} vide="Caisse : aucun" />
       </div>
-      <div className="flex gap-2 mt-2">
-        {modifie && (
-          <button onClick={enregistrer} disabled={enCours}
-            className="flex-1 py-2 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-1.5">
-            {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Enregistrer
-          </button>
-        )}
-        {u.uid !== moi && !u.aActiver && (
-          <button onClick={reinitialiser} disabled={enCours}
-            className="flex-1 py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center gap-1.5">
-            <KeyRound className="w-4 h-4" /> Réinitialiser le mot de passe
-          </button>
-        )}
-      </div>
+      {modifie && sorte(c) !== sorte(u.roleCaisse) && (
+        <p className="text-xs text-ls-blue-800 mt-2">
+          {sorte(c) === "aucun" ? "Sans rôle Caisse : cette personne se connectera sans mot de passe."
+            : "Avec un rôle Caisse : cette personne devra saisir le mot de passe de la caisse."}
+        </p>
+      )}
+      {modifie && (
+        <button onClick={enregistrer} disabled={enCours}
+          className="w-full mt-2 py-2 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-1.5">
+          {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Enregistrer
+        </button>
+      )}
     </div>
   );
 }
@@ -95,7 +142,11 @@ function NouveauCompte({ onInfo, onErreur, onClose }) {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const creer = async () => {
     setEnCours(true);
-    try { const r = await appeler("creerCompte", f); onInfo(`Compte de ${r.nom} créé : la personne choisira son mot de passe en sélectionnant son nom.`); onClose(); }
+    try {
+      const r = await appeler("creerCompte", f);
+      onInfo(`Compte de ${r.nom} créé.${f.roleCaisse ? " Connexion avec le mot de passe de la caisse." : " Connexion sans mot de passe."}`);
+      onClose();
+    }
     catch (e) { onErreur(messageErreur(e)); }
     finally { setEnCours(false); }
   };
@@ -135,11 +186,10 @@ export default function Comptes({ session }) {
 
   const existants = new Set((utilisateurs || []).map((u) => u.nom));
   const restants = comptesInitiaux.comptes.filter((c) => !existants.has(c.nom.toUpperCase()));
-  const aActiver = (utilisateurs || []).filter((u) => u.aActiver && u.actif !== false).length;
   const visibles = (utilisateurs || []).filter((u) => !recherche || u.nom.toLowerCase().includes(recherche.toLowerCase()));
 
   const creerListe = async () => {
-    if (!confirm(`Créer ${restants.length} compte(s) de la liste validée ? Chacun choisira son mot de passe en sélectionnant son nom.`)) return;
+    if (!confirm(`Créer ${restants.length} compte(s) de la liste validée ?`)) return;
     setEnCours(true);
     setErreur("");
     try { const r = await appeler("creerComptesInitiaux"); setInfo(`${r.crees} compte(s) créé(s).`); }
@@ -156,16 +206,7 @@ export default function Comptes({ session }) {
       {erreur && <p className="text-sm font-bold text-red-700 bg-red-50 rounded-lg p-3">{erreur}</p>}
       {info && <p className="text-sm font-bold text-emerald-800 bg-emerald-50 rounded-lg p-3">{info}</p>}
 
-      {aActiver > 0 && (
-        <div className="flex items-start gap-2 rounded-xl bg-orange-50 border-2 border-orange-200 p-3 text-sm text-orange-900">
-          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
-          <p>
-            <b>{aActiver} compte(s) à activer.</b> Tant qu’un compte n’est pas activé, la première personne qui choisit ce nom
-            définit son mot de passe. Demandez à chacun de se connecter rapidement. Si quelqu’un a pris le compte d’un autre,
-            réinitialisez le mot de passe (ou désactivez le compte).
-          </p>
-        </div>
-      )}
+      <MotDePasseCaisse onInfo={setInfo} onErreur={setErreur} />
 
       {restants.length > 0 && (
         <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 p-3 space-y-2">
@@ -200,7 +241,7 @@ export default function Comptes({ session }) {
         <div className="space-y-2">
           <div className="text-xs text-slate-500 font-mono uppercase">{utilisateurs.length} compte(s)</div>
           {visibles.map((u) => (
-            <LigneCompte key={u.uid} u={u} moi={session.uid} onInfo={setInfo} onErreur={setErreur} />
+            <LigneCompte key={u.uid} u={u} moi={session.uid} onErreur={setErreur} />
           ))}
         </div>
       )}

@@ -1146,7 +1146,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 28 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 29 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1385,7 +1385,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 28 — {new Date().toISOString().slice(0, 10)}
+              VERSION 29 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1562,7 +1562,9 @@ function MenuUtilisateur({ session, onPortail, onComptes, onDeconnexion, onToast
             </button>
           </div>
         ) : (
-          <button onClick={() => setCodeOuvert(true)} className={ligne}><KeyRound className="w-5 h-5 text-ls-blue-700" /> Changer mon mot de passe</button>
+          (session?.roleCaisse === "DG" || session?.support) && (
+            <button onClick={() => setCodeOuvert(true)} className={ligne}><KeyRound className="w-5 h-5 text-ls-blue-700" /> Changer mon mot de passe</button>
+          )
         )}
         <button onClick={onDeconnexion} className={`${ligne} text-red-700`}><LogOut className="w-5 h-5" /> Se déconnecter</button>
       </div>
@@ -1699,7 +1701,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 28 — {new Date().toISOString().slice(0, 10)}
+          VERSION 29 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 

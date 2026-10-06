@@ -63,16 +63,16 @@ service cloud.firestore {
 
     // Commandes vers le serveur (functions/comptes.js, traiterCommande) :
     // chacun ne dépose et ne lit que ses propres commandes. Sans connexion : seulement
-    // l'initialisation (une fois) et le choix du mot de passe d'un compte « à activer ».
-    // Ces commandes-là se lisent une par une (get), jamais en liste : leur contenu
-    // (mot de passe, effacé par le serveur dès le traitement) ne peut pas être parcouru.
+    // l'initialisation (une fois) et la connexion d'un maintenancier (compte sans rôle
+    // Caisse, sans mot de passe à saisir). Ces commandes-là se lisent une par une (get),
+    // jamais en liste : leur contenu ne peut pas être parcouru.
     match /commandes/{id} {
       function sansConnexion(d) {
-        return d.par == null && d.type in ['initialiserComptes', 'definirMotDePasse'];
+        return d.par == null && d.type in ['initialiserComptes', 'connexionSansMotDePasse'];
       }
       allow create: if request.resource.data.statut == 'en_attente' && (
           (request.auth != null && request.resource.data.par == request.auth.uid)
-          || (request.resource.data.par == null && request.resource.data.type == 'definirMotDePasse')
+          || (request.resource.data.par == null && request.resource.data.type == 'connexionSansMotDePasse')
           || (request.resource.data.par == null && request.resource.data.type == 'initialiserComptes'
               && !exists(/databases/$(database)/documents/config/comptes)));
       allow get, delete: if (request.auth != null && resource.data.par == request.auth.uid) || sansConnexion(resource.data);
