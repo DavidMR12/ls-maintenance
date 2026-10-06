@@ -1,12 +1,14 @@
 // =============================================================
-// Session : connexion individuelle (nom + code à 6 chiffres) et rôles.
+// Session : connexion individuelle (nom + mot de passe personnel) et rôles.
+// Première connexion : la personne choisit son mot de passe (compte « à activer »).
 // Les comptes sont gérés par les Cloud Functions (functions/comptes.js) ;
 // les rôles arrivent dans le jeton de connexion (« custom claims ») :
 //   m = rôle Maintenance (responsable | saisie | consultation)
 //   c = rôle Caisse (DG | RAF | TECH | OPS | CAISSE | SUP)
+//   t = support technique (accès complet, absent des listes du personnel)
 // =============================================================
 import {
-  onAuthStateChanged, signInWithEmailAndPassword, signOut,
+  onIdTokenChanged, signInWithEmailAndPassword, signOut,
   updatePassword, reauthenticateWithCredential, EmailAuthProvider,
 } from "firebase/auth";
 import {
@@ -15,6 +17,9 @@ import {
 import { auth, db } from "./firebase";
 
 const DELAI_REPONSE_MS = 90000;
+const DOMAINE_COMPTES = "comptes.lslogistic-transport.com";
+export const LONGUEUR_MIN_MDP = 6;
+const CLE_SUPPORT = "ls-connexion-support";
 
 /**
  * Demande une action au serveur (Cloud Function `traiterCommande`).
@@ -54,7 +59,8 @@ export async function appeler(type, data = {}) {
 /** Message d'erreur lisible (Firebase Auth / Functions) */
 export function messageErreur(e) {
   const code = e?.code || "";
-  if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("invalid-login")) return "Code incorrect.";
+  if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("invalid-login") || code.includes("user-not-found")) return "Mot de passe incorrect.";
+  if (code.includes("weak-password")) return `Mot de passe trop court (${LONGUEUR_MIN_MDP} caractères minimum).`;
   if (code.includes("too-many-requests")) return "Trop d'essais : patientez quelques minutes avant de réessayer.";
   if (code.includes("user-disabled")) return "Ce compte est désactivé. Voyez avec la Direction.";
   if (code.includes("operation-not-allowed")) {
@@ -67,15 +73,15 @@ export function messageErreur(e) {
 }
 
 /** Profil de session à partir de l'utilisateur Firebase (rôles lus dans le jeton) */
-async function profil(user) {
-  const res = await user.getIdTokenResult(navigator.onLine);
+async function profil(user, rafraichir = navigator.onLine) {
+  const res = await user.getIdTokenResult(rafraichir);
   const t = res.claims || {};
   return {
     uid: user.uid,
     nom: user.displayName || "",
     roleMaintenance: t.m || null,
     roleCaisse: t.c || null,
-    testeur: t.t === true,
+    support: t.t === true,
     actif: t.actif !== false,
   };
 }
@@ -91,12 +97,35 @@ const profilMemorise = (uid) => {
   } catch { return null; }
 };
 
-/** Suit la session : callback(null) si déconnecté, sinon callback(profil) */
+let rolesRelus = false;
+
+/** Suit la session : callback(null) si déconnecté, sinon callback(profil).
+ *  Réagit aussi au renouvellement du jeton (nouveaux rôles). */
 export function suivreSession(callback) {
-  return onAuthStateChanged(auth, async (user) => {
+  return onIdTokenChanged(auth, async (user) => {
     if (!user) return callback(null);
+    // Connexion support : les droits sont posés par le serveur, puis le jeton est
+    // renouvelé (ce qui relance cette fonction avec les bons rôles)
+    let support = null;
+    try { support = sessionStorage.getItem(CLE_SUPPORT); sessionStorage.removeItem(CLE_SUPPORT); } catch { /* indisponible */ }
+    if (support) {
+      try {
+        await appeler("activerSupport");
+        await user.reload(); // nom posé par le serveur
+        await user.getIdToken(true);
+      } catch (e) {
+        console.error("Accès support refusé :", e);
+        await signOut(auth);
+      }
+      return;
+    }
+    // Au démarrage, relire les rôles sur le serveur (modifiés par la Direction depuis)
+    if (!rolesRelus && navigator.onLine) {
+      rolesRelus = true;
+      try { await user.getIdToken(true); } catch { /* hors-ligne : jeton en cache */ }
+    }
     try {
-      const p = await profil(user);
+      const p = await profil(user, false);
       memoriser(p);
       callback(p);
     } catch (e) {
@@ -112,13 +141,32 @@ export async function rafraichirSession() {
   return auth.currentUser ? profil(auth.currentUser) : null;
 }
 
-export const seConnecter = (email, code) => signInWithEmailAndPassword(auth, email, code);
+export const seConnecter = (email, motDePasse) => signInWithEmailAndPassword(auth, email, motDePasse);
+
+/** Première connexion : la personne choisit son mot de passe, puis se connecte avec */
+export async function definirMotDePasse(personne, motDePasse) {
+  await appeler("definirMotDePasse", { uid: personne.uid, motDePasse });
+  await seConnecter(personne.email, motDePasse);
+}
+
+/** Accès du support technique (compte absent de la liste des noms) */
+export async function connexionSupport(identifiant, motDePasse) {
+  const id = identifiant.trim().toLowerCase();
+  const email = id.includes("@") ? id : `${id}@${DOMAINE_COMPTES}`;
+  try { sessionStorage.setItem(CLE_SUPPORT, "1"); } catch { /* indisponible */ }
+  try {
+    await signInWithEmailAndPassword(auth, email, motDePasse);
+  } catch (e) {
+    try { sessionStorage.removeItem(CLE_SUPPORT); } catch { /* indisponible */ }
+    throw e;
+  }
+}
 export const seDeconnecter = () => {
   try { localStorage.removeItem(CLE_PROFIL); } catch {}
   return signOut(auth);
 };
 
-/** Change son propre code : vérifie l'ancien, puis enregistre le nouveau */
+/** Change son propre mot de passe : vérifie l'ancien, puis enregistre le nouveau */
 export async function changerMonCode(ancien, nouveau) {
   const user = auth.currentUser;
   if (!user) throw new Error("Non connecté.");

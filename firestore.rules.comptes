@@ -98,16 +98,21 @@ service cloud.firestore {
     }
 
     // Commandes vers le serveur (functions/comptes.js, traiterCommande) :
-    // chacun ne dépose et ne lit que ses propres commandes ; seule l'initialisation
-    // (création du compte de la Direction) se fait sans connexion, une seule fois.
+    // chacun ne dépose et ne lit que ses propres commandes. Sans connexion : seulement
+    // l'initialisation (une fois) et le choix du mot de passe d'un compte « à activer ».
+    // Ces commandes-là se lisent une par une (get), jamais en liste : leur contenu
+    // (mot de passe, effacé par le serveur dès le traitement) ne peut pas être parcouru.
     match /commandes/{id} {
-      allow create: if (request.auth != null && request.resource.data.par == request.auth.uid
-                         && request.resource.data.statut == 'en_attente')
-        || (request.resource.data.type == 'initialiserComptes' && request.resource.data.par == null
-            && request.resource.data.statut == 'en_attente'
-            && !exists(/databases/$(database)/documents/config/comptes));
-      allow read, delete: if (request.auth != null && resource.data.par == request.auth.uid)
-        || (resource.data.par == null && resource.data.type == 'initialiserComptes');
+      function sansConnexion(d) {
+        return d.par == null && d.type in ['initialiserComptes', 'definirMotDePasse'];
+      }
+      allow create: if request.resource.data.statut == 'en_attente' && (
+          (request.auth != null && request.resource.data.par == request.auth.uid)
+          || (request.resource.data.par == null && request.resource.data.type == 'definirMotDePasse')
+          || (request.resource.data.par == null && request.resource.data.type == 'initialiserComptes'
+              && !exists(/databases/$(database)/documents/config/comptes)));
+      allow get, delete: if (request.auth != null && resource.data.par == request.auth.uid) || sansConnexion(resource.data);
+      allow list: if request.auth != null && resource.data.par == request.auth.uid;
       allow update: if false;
     }
 

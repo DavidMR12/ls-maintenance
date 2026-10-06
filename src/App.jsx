@@ -6,7 +6,7 @@ import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
 import {
-  suivreSession, suivreAnnuaire, seDeconnecter, changerMonCode, messageErreur, appeler, rafraichirSession,
+  suivreSession, suivreAnnuaire, seDeconnecter, changerMonCode, messageErreur, appeler, rafraichirSession, LONGUEUR_MIN_MDP,
   LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
 } from "./session";
 import { app as firebaseApp, VAPID_PUBLIC_KEY } from "./firebase";
@@ -1146,7 +1146,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 27 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 28 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1187,7 +1187,7 @@ export default function App() {
         {menuOuvert && (
           <MenuUtilisateur session={session}
             onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
-            onComptes={session?.roleCaisse === "DG" && session?.roleMaintenance
+            onComptes={(session?.roleCaisse === "DG" || session?.support) && session?.roleMaintenance
               ? () => { setMenuOuvert(false); choisirModule("maintenance"); setView("comptes"); } : null}
             onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
             onToast={showToast}
@@ -1233,7 +1233,7 @@ export default function App() {
       {menuOuvert && (
         <MenuUtilisateur session={session}
           onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
-          onComptes={session?.roleCaisse === "DG" ? () => { setMenuOuvert(false); setView("comptes"); } : null}
+          onComptes={session?.roleCaisse === "DG" || session?.support ? () => { setMenuOuvert(false); setView("comptes"); } : null}
           onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
           onToast={showToast}
           onSession={setSession}
@@ -1385,7 +1385,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 27 — {new Date().toISOString().slice(0, 10)}
+              VERSION 28 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1510,13 +1510,12 @@ function MenuUtilisateur({ session, onPortail, onComptes, onDeconnexion, onToast
   const [nouveau, setNouveau] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [enCours, setEnCours] = useState(false);
-  const chiffres = (v) => v.replace(/\D/g, "").slice(0, 6);
-  const okCode = ancien.length === 6 && nouveau.length === 6 && nouveau === confirmation && nouveau !== ancien;
+  const okCode = ancien.length > 0 && nouveau.length >= LONGUEUR_MIN_MDP && nouveau === confirmation && nouveau !== ancien;
   const changer = async () => {
     setEnCours(true);
     try {
       await changerMonCode(ancien, nouveau);
-      onToast("✅ Code modifié");
+      onToast("✅ Mot de passe modifié");
       onClose();
     } catch (e) {
       onToast("❌ " + messageErreur(e), "err");
@@ -1525,7 +1524,7 @@ function MenuUtilisateur({ session, onPortail, onComptes, onDeconnexion, onToast
     }
   };
   const ligne = "w-full text-left px-4 py-3 rounded-xl bg-slate-50 hover:bg-slate-100 font-bold text-slate-800 flex items-center gap-3";
-  const champCode = "w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 text-center text-xl tracking-[0.4em] font-black";
+  const champCode = "w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 text-base font-bold";
   return createPortal(
     <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
@@ -1539,31 +1538,31 @@ function MenuUtilisateur({ session, onPortail, onComptes, onDeconnexion, onToast
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
         </div>
-        {session?.testeur && (
+        {session?.support && (
           <div className="rounded-xl bg-purple-50 border-2 border-purple-200 p-3 space-y-1.5">
-            <div className="text-xs font-black uppercase text-purple-800">Testeur : rôle Caisse</div>
+            <div className="text-xs font-black uppercase text-purple-800">Support : rôle Caisse</div>
             <select value={roleTest} disabled={roleEnCours} onChange={(e) => changerRoleTest(e.target.value)}
               className="w-full px-2 py-2 rounded-lg border-2 border-purple-200 bg-white text-sm font-medium">
               <option value="">Aucun</option>
-              {Object.entries(LIBELLES_ROLE_CAISSE).filter(([k]) => k !== "DG").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              {Object.entries(LIBELLES_ROLE_CAISSE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
-            <p className="text-[11px] text-purple-900">Vos essais sont visibles de tous : pensez à annuler ou supprimer vos saisies de test.</p>
+            <p className="text-[11px] text-purple-900">Compte invisible dans les listes, mais vos saisies et validations portent le nom « SUPPORT TECHNIQUE » : annulez vos essais.</p>
           </div>
         )}
         {onPortail && <button onClick={onPortail} className={ligne}><LayoutGrid className="w-5 h-5 text-ls-blue-700" /> Changer de module</button>}
         {onComptes && <button onClick={onComptes} className={ligne}><Users className="w-5 h-5 text-ls-blue-700" /> Comptes du personnel</button>}
         {codeOuvert ? (
           <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
-            <input type="password" inputMode="numeric" value={ancien} onChange={(e) => setAncien(chiffres(e.target.value))} placeholder="Code actuel" className={champCode} />
-            <input type="password" inputMode="numeric" value={nouveau} onChange={(e) => setNouveau(chiffres(e.target.value))} placeholder="Nouveau code" className={champCode} />
-            <input type="password" inputMode="numeric" value={confirmation} onChange={(e) => setConfirmation(chiffres(e.target.value))} placeholder="Confirmer" className={champCode} />
+            <input type="password" autoComplete="current-password" value={ancien} onChange={(e) => setAncien(e.target.value)} placeholder="Mot de passe actuel" className={champCode} />
+            <input type="password" autoComplete="new-password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} placeholder={`Nouveau (${LONGUEUR_MIN_MDP} caractères minimum)`} className={champCode} />
+            <input type="password" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} placeholder="Retapez le nouveau" className={champCode} />
             <button onClick={changer} disabled={!okCode || enCours}
               className="w-full py-2.5 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
-              {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Enregistrer le nouveau code
+              {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Enregistrer le nouveau mot de passe
             </button>
           </div>
         ) : (
-          <button onClick={() => setCodeOuvert(true)} className={ligne}><KeyRound className="w-5 h-5 text-ls-blue-700" /> Changer mon code</button>
+          <button onClick={() => setCodeOuvert(true)} className={ligne}><KeyRound className="w-5 h-5 text-ls-blue-700" /> Changer mon mot de passe</button>
         )}
         <button onClick={onDeconnexion} className={`${ligne} text-red-700`}><LogOut className="w-5 h-5" /> Se déconnecter</button>
       </div>
@@ -1700,7 +1699,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 27 — {new Date().toISOString().slice(0, 10)}
+          VERSION 28 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
