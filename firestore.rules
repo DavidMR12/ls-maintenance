@@ -42,6 +42,25 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Caisse : lecture par ses membres (compte actif avec un rôle Caisse),
+    // écriture uniquement par les Cloud Functions (functions/caisse.js)
+    function membreCaisse() {
+      return request.auth != null && request.auth.token.get('actif', false) == true
+        && request.auth.token.get('c', '') in ['DG', 'RAF', 'TECH', 'OPS', 'CAISSE', 'SUP'];
+    }
+    match /demandes/{id} {
+      allow read: if membreCaisse();
+      allow write: if false;
+    }
+    match /lots_pneus/{id} {
+      allow read: if membreCaisse();
+      allow write: if false;
+    }
+    match /caisse_config/{doc} {
+      allow read: if membreCaisse();
+      allow write: if false;
+    }
+
     // Commandes vers le serveur (functions/comptes.js, traiterCommande) :
     // chacun ne dépose et ne lit que ses propres commandes ; seule l'initialisation
     // (création du compte de la Direction) se fait sans connexion, une seule fois.

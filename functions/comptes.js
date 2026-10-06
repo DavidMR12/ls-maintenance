@@ -29,6 +29,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomInt } from "node:crypto";
 import comptesInitiaux from "./shared/comptes-initiaux.json" with { type: "json" };
+import { COMMANDES_CAISSE } from "./caisse.js";
 
 const REGION = "europe-west1";
 const DOMAINE = "comptes.lslogistic-transport.com";
@@ -187,6 +188,7 @@ async function changerRoleTest(request) {
 
 const COMMANDES = {
   initialiserComptes, creerComptesInitiaux, creerCompte, modifierCompte, reinitialiserCode, changerRoleTest,
+  ...COMMANDES_CAISSE,
 };
 
 /** Exécute une commande déposée par l'application et y écrit la réponse */
@@ -205,7 +207,7 @@ export const traiterCommande = onDocumentCreated(
       if (cmd.par) {
         const user = await getAuth().getUser(cmd.par);
         if (user.disabled) throw new HttpsError("permission-denied", "Compte désactivé.");
-        auth = { uid: user.uid, token: user.customClaims || {} };
+        auth = { uid: user.uid, nom: user.displayName || "", token: user.customClaims || {} };
       }
       const resultat = await traiter({ data: cmd.data || {}, auth });
       await snap.ref.update({ statut: "ok", resultat: resultat || {}, traiteLe: FieldValue.serverTimestamp() });

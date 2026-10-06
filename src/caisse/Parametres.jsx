@@ -1,0 +1,223 @@
+// Paramètres de la caisse : modifiables par la DG, consultables par les autres.
+import React, { useEffect, useState } from "react";
+import { Plus, Trash2, Save, Loader2, Lock } from "lucide-react";
+import { ROLES, ROLE_COURT, validerConfig, norm } from "../../functions/shared/caisse/index.js";
+import { messageErreur } from "../session";
+import { commandeCaisse } from "./caisse-service";
+import { Carte, Champ, classeChamp } from "./ui";
+
+const ROLES_VALIDATEURS = Object.keys(ROLES).filter((r) => r !== "SUP" && r !== "CAISSE");
+const copie = (c) => JSON.parse(JSON.stringify(c));
+const lignes = (l) => (l || []).join("\n");
+const versListe = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+
+export default function Parametres({ config, utilisateurs, onToast, lectureSeule }) {
+  const [c, setC] = useState(() => copie(config));
+  const [modifie, setModifie] = useState(false);
+  const [enCours, setEnCours] = useState(false);
+  useEffect(() => { if (!modifie) setC(copie(config)); }, [config, modifie]);
+
+  const maj = (fn) => { setC((x) => { const y = copie(x); fn(y); return y; }); setModifie(true); };
+  const { erreurs } = validerConfig(c);
+  const ro = lectureSeule;
+
+  const enregistrer = async () => {
+    if (erreurs.length) { onToast(erreurs[0], "err"); return; }
+    setEnCours(true);
+    try {
+      await commandeCaisse("enregistrerConfigCaisse", { config: c });
+      setModifie(false);
+      onToast("Paramètres enregistrés");
+    } catch (e) {
+      onToast("❌ " + messageErreur(e), "err");
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  const equipe = utilisateurs.filter((u) => u.roleCaisse && u.actif !== false);
+
+  return (
+    <fieldset disabled={ro || enCours} className="space-y-4 min-w-0">
+      <h2 className="text-xl font-black text-ls-blue-700">Paramètres de la caisse</h2>
+      {ro && (
+        <div className="flex items-start gap-2 rounded-xl bg-slate-100 border-2 border-slate-200 p-3 text-sm text-slate-700">
+          <Lock className="w-4 h-4 mt-0.5 shrink-0" /> Consultation seulement : les paramètres sont modifiés par la Direction générale.
+        </div>
+      )}
+
+      <Carte titre="Général">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Champ label="Frais de transfert mobile money (%)">
+            <input type="number" min="0" max="10" step="0.1" value={c.fraisPct} onChange={(e) => maj((y) => { y.fraisPct = e.target.value === "" ? "" : Number(e.target.value); })} className={classeChamp} />
+          </Champ>
+          <Champ label="Nom du dépôt (stock pneus)">
+            <input value={c.depot} onChange={(e) => maj((y) => { y.depot = e.target.value; })} className={classeChamp} />
+          </Champ>
+        </div>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={!!c.dgPartout} onChange={(e) => maj((y) => { y.dgPartout = e.target.checked; })} className="w-4 h-4 mt-0.5" />
+          <span>La DG peut valider n’importe quelle étape du circuit</span>
+        </label>
+      </Carte>
+
+      <Carte titre="Paliers de validation (selon le total)">
+        {c.seuils.map((s, i) => {
+          const dernier = i === c.seuils.length - 1;
+          return (
+            <div key={i} className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <Champ label="Nom"><input value={s.nom} onChange={(e) => maj((y) => { y.seuils[i].nom = e.target.value; })} className={classeChamp} /></Champ>
+                <Champ label={dernier ? "Plafond (aucun : dernier palier)" : "Plafond (F)"}>
+                  <input type="number" inputMode="numeric" value={s.max ?? ""} disabled={dernier}
+                    onChange={(e) => maj((y) => { y.seuils[i].max = e.target.value === "" ? null : Number(e.target.value); })} className={classeChamp} />
+                </Champ>
+              </div>
+              <Champ label="Validation">
+                <select value={s.mode} onChange={(e) => maj((y) => { y.seuils[i].mode = e.target.value; })} className={classeChamp}>
+                  <option value="un">Un seul des rôles cochés suffit</option>
+                  <option value="tous">Tous les rôles cochés, dans l’ordre</option>
+                </select>
+              </Champ>
+              <div className="flex flex-wrap gap-3 text-sm">
+                {ROLES_VALIDATEURS.map((r) => (
+                  <label key={r} className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={s.roles.includes(r)} className="w-4 h-4"
+                      onChange={(e) => maj((y) => { const l = y.seuils[i].roles.filter((x) => x !== r); if (e.target.checked) l.push(r); y.seuils[i].roles = ROLES_VALIDATEURS.filter((x) => l.includes(x)); })} />
+                    {ROLE_COURT[r]}
+                  </label>
+                ))}
+              </div>
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-1.5 text-sm">
+                  <input type="checkbox" checked={!!s.photo} onChange={(e) => maj((y) => { y.seuils[i].photo = e.target.checked; })} className="w-4 h-4" /> Photo du justificatif obligatoire
+                </label>
+                {c.seuils.length > 1 && !ro && (
+                  <button type="button" onClick={() => maj((y) => { y.seuils.splice(i, 1); y.seuils[y.seuils.length - 1].max = null; })} aria-label="Supprimer le palier" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><Trash2 className="w-4 h-4" /></button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        {!ro && (
+          <button type="button" onClick={() => maj((y) => {
+            const n = y.seuils.length;
+            const precedent = n > 1 ? y.seuils[n - 2].max || 0 : 0;
+            y.seuils[n - 1].max = precedent ? precedent * 2 : 100000;
+            y.seuils.push({ nom: `Palier ${n + 1}`, max: null, mode: "tous", roles: ["RAF", "DG"], photo: true });
+          })} className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter un palier</button>
+        )}
+      </Carte>
+
+      <Carte titre="Services">
+        {c.services.map((s, i) => (
+          <div key={i} className="grid grid-cols-[1fr_auto] gap-2 items-end">
+            <div className="grid grid-cols-2 gap-2">
+              <Champ label="Service"><input value={s.nom} onChange={(e) => maj((y) => { y.services[i].nom = e.target.value; })} className={classeChamp} /></Champ>
+              <Champ label="Responsable">
+                <select value={s.role} onChange={(e) => maj((y) => { y.services[i].role = e.target.value; })} className={classeChamp}>
+                  {ROLES_VALIDATEURS.map((r) => <option key={r} value={r}>{ROLE_COURT[r]}</option>)}
+                </select>
+              </Champ>
+              <label className="col-span-2 flex items-center gap-1.5 text-sm">
+                <input type="checkbox" checked={!!s.prealable} onChange={(e) => maj((y) => { y.services[i].prealable = e.target.checked; })} className="w-4 h-4" />
+                Accord préalable du responsable avant la validation financière
+              </label>
+            </div>
+            {!ro && <button type="button" onClick={() => maj((y) => { y.services.splice(i, 1); })} aria-label="Supprimer le service" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><Trash2 className="w-4 h-4" /></button>}
+          </div>
+        ))}
+        {!ro && <button type="button" onClick={() => maj((y) => { y.services.push({ nom: "", prealable: false, role: "RAF" }); })} className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter un service</button>}
+      </Carte>
+
+      <Carte titre="Types de dépense">
+        {c.types.map((t, i) => (
+          <div key={t.k || i} className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <Champ label="Nom"><input value={t.nom} onChange={(e) => maj((y) => { y.types[i].nom = e.target.value; if (!y.types[i].k) y.types[i].k = codeType(e.target.value, y.types); })} className={classeChamp} /></Champ>
+              <Champ label="Service">
+                <select value={t.service} onChange={(e) => maj((y) => { y.types[i].service = e.target.value; })} className={classeChamp}>
+                  {c.services.map((s) => <option key={s.nom}>{s.nom}</option>)}
+                </select>
+              </Champ>
+              <Champ label="Poste (tableau de bord)" className="col-span-2"><input value={t.poste} onChange={(e) => maj((y) => { y.types[i].poste = e.target.value; })} className={classeChamp} /></Champ>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!t.photo} onChange={(e) => maj((y) => { y.types[i].photo = e.target.checked; })} className="w-4 h-4" /> Photo obligatoire</label>
+              <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!t.camion} onChange={(e) => maj((y) => { y.types[i].camion = e.target.checked; })} className="w-4 h-4" /> Camion recommandé</label>
+              {!ro && !["pieces", "pneu"].includes(t.k) && i !== c.types.length - 1 && (
+                <button type="button" onClick={() => maj((y) => { y.types.splice(i, 1); })} aria-label="Supprimer le type" className="ml-auto p-2 rounded-lg text-slate-500 hover:bg-slate-100"><Trash2 className="w-4 h-4" /></button>
+              )}
+            </div>
+          </div>
+        ))}
+        {!ro && (
+          <button type="button" onClick={() => maj((y) => { y.types.splice(y.types.length - 1, 0, { k: "", nom: "", icon: "dots", service: y.services[0]?.nom || "", poste: "", photo: false, camion: false }); })}
+            className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter un type</button>
+        )}
+        <p className="text-xs text-slate-500">Le dernier type (« {c.types[c.types.length - 1]?.nom} ») sert de repli et ne peut pas être supprimé.</p>
+      </Carte>
+
+      <Carte titre="Listes (une valeur par ligne)">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {[["sites", "Sites"], ["modes", "Modes de paiement"], ["modeles", "Modèles de véhicules"], ["pneuMarques", "Marques de pneus"], ["pneuDims", "Dimensions de pneus"]].map(([k, l]) => (
+            <Champ key={k} label={l}>
+              <textarea rows={6} value={lignes(c[k])} onChange={(e) => maj((y) => { y[k] = e.target.value.split("\n"); })}
+                onBlur={() => maj((y) => { y[k] = versListe(lignes(y[k])); })} className={`${classeChamp} font-mono text-xs`} />
+            </Champ>
+          ))}
+        </div>
+      </Carte>
+
+      <Carte titre="Catalogue des pièces">
+        {c.catalogue.map((f, i) => (
+          <details key={i} className="rounded-xl border-2 border-slate-200 p-3">
+            <summary className="font-bold text-sm cursor-pointer">{f.fam || "Nouvelle famille"} <span className="text-slate-500 font-normal">({f.pieces.filter(Boolean).length})</span></summary>
+            <div className="space-y-2 pt-2">
+              <Champ label="Famille"><input value={f.fam} onChange={(e) => maj((y) => { y.catalogue[i].fam = e.target.value; })} className={classeChamp} /></Champ>
+              <Champ label="Pièces (une par ligne)">
+                <textarea rows={8} value={lignes(f.pieces)} onChange={(e) => maj((y) => { y.catalogue[i].pieces = e.target.value.split("\n"); })}
+                  onBlur={() => maj((y) => { y.catalogue[i].pieces = versListe(lignes(y.catalogue[i].pieces)); })} className={`${classeChamp} text-xs`} />
+              </Champ>
+              {!ro && <button type="button" onClick={() => maj((y) => { y.catalogue.splice(i, 1); })} className="flex items-center gap-1 text-xs font-bold text-red-700"><Trash2 className="w-3.5 h-3.5" /> Supprimer la famille</button>}
+            </div>
+          </details>
+        ))}
+        {!ro && <button type="button" onClick={() => maj((y) => { y.catalogue.push({ fam: "", pieces: [] }); })} className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une famille</button>}
+      </Carte>
+
+      <Carte titre="Équipe">
+        <p className="text-xs text-slate-500">L’équipe de la caisse, ce sont les comptes avec un rôle Caisse (écran Comptes de la Direction).</p>
+        <ul className="divide-y divide-slate-100">
+          {equipe.map((u) => (
+            <li key={u.uid} className="py-1.5 flex justify-between gap-2 text-sm"><span>{u.nom}</span><span className="text-slate-500 shrink-0">{ROLE_COURT[u.roleCaisse]}</span></li>
+          ))}
+        </ul>
+      </Carte>
+
+      {!ro && (
+        <div className="sticky bottom-20 space-y-2">
+          {modifie && erreurs.length > 0 && (
+            <div className="rounded-xl border-2 border-red-300 bg-red-50 p-2 text-xs text-red-800">{erreurs.join(" ")}</div>
+          )}
+          <div className="flex gap-2">
+            <button type="button" onClick={enregistrer} disabled={!modifie || enCours}
+              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black shadow-lg disabled:opacity-40">
+              {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />} Enregistrer les paramètres
+            </button>
+            {modifie && <button type="button" onClick={() => { setModifie(false); setC(copie(config)); }} className="px-4 py-3 rounded-lg border-2 border-slate-300 bg-white font-bold text-slate-700">Annuler</button>}
+          </div>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+/** Code technique d'un nouveau type, unique */
+function codeType(nom, types) {
+  const base = norm(nom).replace(/[^a-z0-9]+/g, "").slice(0, 12) || "type";
+  let k = base;
+  let n = 2;
+  while (types.some((t) => t.k === k)) k = `${base}${n++}`;
+  return k;
+}

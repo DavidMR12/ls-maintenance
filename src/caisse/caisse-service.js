@@ -1,0 +1,77 @@
+// =============================================================
+// Caisse — accès aux données depuis l'application.
+// Lecture : abonnements Firestore (demandes du mois + toutes les demandes en attente,
+// configuration). Écriture : jamais directe, toujours par une commande serveur
+// (appeler → traiterCommande → functions/caisse.js).
+// =============================================================
+import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { db, storage } from "../firebase";
+import { appeler } from "../session";
+import { fusionnerConfig } from "../../functions/shared/caisse/index.js";
+
+export function suivreConfigCaisse(callback) {
+  return onSnapshot(
+    doc(db, "caisse_config", "config"),
+    (snap) => callback(fusionnerConfig(snap.exists() ? snap.data() : null)),
+    (err) => {
+      console.error("Configuration caisse :", err);
+      callback(fusionnerConfig(null));
+    }
+  );
+}
+
+const versListe = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+/** Demandes d'un mois (AAAA-MM) */
+export function suivreDemandesDuMois(mois, callback, onErreur) {
+  return onSnapshot(query(collection(db, "demandes"), where("mois", "==", mois)),
+    (snap) => callback(versListe(snap)), (err) => { console.error("Demandes du mois :", err); onErreur?.(err); });
+}
+
+/** Demandes en attente de validation, tous mois confondus */
+export function suivreDemandesEnAttente(callback, onErreur) {
+  return onSnapshot(query(collection(db, "demandes"), where("statut", "==", "attente")),
+    (snap) => callback(versListe(snap)), (err) => { console.error("Demandes en attente :", err); onErreur?.(err); });
+}
+
+/** Une demande précise (ouverte depuis un autre mois) */
+export function suivreDemande(id, callback) {
+  return onSnapshot(doc(db, "demandes", id),
+    (snap) => callback(snap.exists() ? { id: snap.id, ...snap.data() } : null),
+    () => callback(null));
+}
+
+/** Réduit une photo : côté max 1400 px, JPEG qualité 0,78 */
+export async function compresserImage(file, maxDim = 1400, qualite = 0.78) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = url;
+    });
+    const r = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.width * r);
+    canvas.height = Math.round(img.height * r);
+    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Photo illisible"))), "image/jpeg", qualite));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Envoie une photo réduite dans Storage ; renvoie la référence à joindre à la demande */
+export async function envoyerPhotoCaisse(blob, label) {
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const path = `photos/caisse/${id}.jpg`;
+  const r = ref(storage, path);
+  await uploadBytes(r, blob, { contentType: "image/jpeg" });
+  return { id, label, at: Date.now(), path, url: await getDownloadURL(r) };
+}
+
+/** Action serveur sur la caisse (voir COMMANDES_CAISSE dans functions/caisse.js) */
+export const commandeCaisse = (type, data) => appeler(type, data);

@@ -1,0 +1,258 @@
+// Détail d'une demande : statut, actions permises, circuit, lignes, informations, photos, historique.
+import React, { useEffect, useState } from "react";
+import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2 } from "lucide-react";
+import {
+  STATUTS, formatF, formatDate, typeDe, etapeCourante,
+  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler,
+} from "../../functions/shared/caisse/index.js";
+import { messageErreur } from "../session";
+import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
+import { COULEURS_STATUT, PointStatut, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure } from "./ui";
+
+export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier }) {
+  const chargee = toutes.find((d) => d.id === id);
+  const [seule, setSeule] = useState(undefined);
+  const [action, setAction] = useState(null);
+  const [zoom, setZoom] = useState(null);
+  // Demande hors des listes chargées (autre mois) : lecture directe
+  useEffect(() => (chargee ? undefined : suivreDemande(id, setSeule)), [id, !!chargee]);
+  const d = chargee || seule;
+
+  const retour = <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>;
+  if (d === undefined) return <div className="space-y-4">{retour}<div className="text-center py-10"><Loader2 className="w-6 h-6 animate-spin mx-auto text-slate-400" /></div></div>;
+  if (!d) return <div className="space-y-4">{retour}<p className="text-center text-slate-500 py-10">Demande introuvable.</p></div>;
+
+  const t = typeDe(d.type, config);
+  const e = etapeCourante(d);
+  const couleurs = COULEURS_STATUT[d.statut] || COULEURS_STATUT.annule;
+  const boutons = [
+    peutValider(d, utilisateur, config) && { k: "valider", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-emerald-600 text-white" },
+    peutRefuser(d, utilisateur, config) && { k: "refuser", label: "Refuser", icone: X, cls: "bg-red-600 text-white" },
+    peutPayer(d, utilisateur) && { k: "payer", label: "Marquer payé", icone: Banknote, cls: "bg-ls-blue-700 text-white" },
+    peutJoindreRecu(d, utilisateur) && { k: "recu", label: "Joindre le reçu", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
+    peutModifier(d, utilisateur) && { k: "modifier", label: d.statut === "refuse" ? "Corriger et renvoyer" : "Modifier", icone: Pencil, cls: "bg-white border-2 border-slate-300 text-slate-700" },
+    peutAnnuler(d, utilisateur) && { k: "annuler", label: "Annuler la demande", icone: Trash2, cls: "bg-white border-2 border-slate-300 text-slate-700" },
+  ].filter(Boolean);
+
+  const toutesPhotos = [
+    ...(d.photos || []),
+    ...(d.paiement?.photo ? [{ ...d.paiement.photo, label: "Preuve de paiement" }] : []),
+    ...(d.recu?.photo ? [{ ...d.recu.photo, label: "Reçu" }] : []),
+  ];
+  const info = [
+    ["Bénéficiaire", d.benef], ["Numéro Wave", d.wave || "—"], ["Exécutant du paiement", d.executantNom || "—"], ["Mode", d.mode || "—"],
+    ["Demande formulée par", d.demandeur?.nom || "—"], ["Service · poste", `${d.service} · ${d.poste || t.poste}`],
+    ["Camion / engin", d.camion || "—"], ["Palier", d.palier || ""],
+    d.modele && ["Véhicule", d.modele], d.fournisseur && ["Fournisseur", d.fournisseur], d.cause && ["Cause", d.cause], d.devis && ["Devis comparés", d.devis],
+  ].filter(Boolean);
+
+  return (
+    <div className="space-y-4">
+      {retour}
+      <div className={`rounded-2xl border-2 p-4 space-y-2 ${couleurs.bandeau}`}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-black"><PointStatut statut={d.statut} /> {STATUTS[d.statut]}</div>
+          <span className="font-mono text-xs font-bold">{d.num}</span>
+        </div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="font-black text-slate-900">{d.objet}</div>
+            <div className="text-xs opacity-80">{d.typeNom || t.nom} · {d.site} · {formatDate(d.date)}</div>
+          </div>
+          <div className="text-xl font-black whitespace-nowrap">{formatF(d.total)}</div>
+        </div>
+        {e && <div className="text-sm flex items-start gap-1"><Clock className="w-4 h-4 mt-0.5 shrink-0" /><span>En attente de : <b>{e.label}</b> — {nomsDesRoles(e.roles, utilisateurs)}</span></div>}
+        {d.statut === "refuse" && d.refus && <div className="text-sm"><b>Motif du refus :</b> {d.refus.motif}</div>}
+        {d.statut === "annule" && d.annulation && <div className="text-sm">Annulée par {d.annulation.by?.nom}{d.annulation.motif ? ` · ${d.annulation.motif}` : ""}</div>}
+        {d.statut === "valide" && (
+          <div className="flex flex-wrap gap-3 text-sm font-bold">
+            {d.paiement ? <span className="flex items-center gap-1"><Check className="w-4 h-4" /> Payé le {formatDateHeure(d.paiement.at)}</span>
+              : <span className="flex items-center gap-1"><Banknote className="w-4 h-4" /> À payer par {d.executantNom}</span>}
+            {d.recu && <span className="flex items-center gap-1"><Receipt className="w-4 h-4" /> Reçu joint</span>}
+          </div>
+        )}
+      </div>
+
+      {boutons.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {boutons.map((b) => (
+            <button key={b.k} disabled={!online} onClick={() => (b.k === "modifier" ? onModifier(d) : setAction(b.k))}
+              className={`flex items-center justify-center gap-2 py-3 px-3 rounded-lg font-bold text-sm disabled:opacity-40 ${b.cls}`}>
+              <b.icone className="w-4 h-4 shrink-0" /> <span className="truncate">{b.label}</span>
+            </button>
+          ))}
+          {!online && <p className="text-xs text-ls-orange-700 font-bold sm:col-span-2">Connexion Internet requise pour agir sur une demande.</p>}
+        </div>
+      )}
+
+      <Carte titre="Circuit">
+        <ol className="space-y-3">
+          {(d.circuit || []).map((s, i) => {
+            const etat = s.fait ? "fait" : d.statut === "attente" && i === d.etape ? "encours" : d.statut === "refuse" && i === d.etape ? "refuse" : "";
+            return (
+              <Etape key={i} n={i + 1} etat={etat} titre={s.label} qui={nomsDesRoles(s.roles, utilisateurs)}
+                detail={s.fait ? `Validé par ${s.fait.by?.nom || "—"} · ${formatDateHeure(s.fait.at)}${s.fait.note ? ` · « ${s.fait.note} »` : ""}`
+                  : etat === "refuse" && d.refus ? `Refusé par ${d.refus.by?.nom || "—"} · ${formatDateHeure(d.refus.at)}` : ""} />
+            );
+          })}
+          <Etape n={(d.circuit || []).length + 1} etat={d.paiement ? "fait" : d.statut === "valide" ? "encours" : ""} titre="Paiement"
+            qui={`${d.executantNom || ""} · ${d.mode || ""}`}
+            detail={d.paiement ? `Payé par ${d.paiement.by?.nom || "—"} · ${formatDateHeure(d.paiement.at)}${d.paiement.ref ? ` · réf. ${d.paiement.ref}` : ""}` : ""} />
+          <Etape n={(d.circuit || []).length + 2} etat={d.recu ? "fait" : d.paiement && d.statut === "valide" ? "encours" : ""} titre="Reçu / justificatif de dépense"
+            qui={d.recu ? "" : "photo du reçu, de la facture ou du bon"}
+            detail={d.recu ? `Joint par ${d.recu.by?.nom || "—"} · ${formatDateHeure(d.recu.at)}${d.recu.note ? ` · ${d.recu.note}` : ""}` : ""} />
+        </ol>
+      </Carte>
+
+      <Carte titre="Détail">
+        <table className="w-full text-sm">
+          <tbody>
+            {(d.lignes || []).map((l, i) => (
+              <tr key={i} className="border-b border-slate-100"><td className="py-1.5 pr-2">{l.lib}</td><td className="py-1.5 text-right whitespace-nowrap">{formatF(l.mt)}</td></tr>
+            ))}
+            <tr className="border-b border-slate-100 text-slate-500"><td className="py-1.5">Frais de transfert</td><td className="py-1.5 text-right whitespace-nowrap">{formatF(d.frais)}</td></tr>
+            <tr className="font-black text-ls-blue-700"><td className="pt-2">Total à décaisser</td><td className="pt-2 text-right whitespace-nowrap">{formatF(d.total)}</td></tr>
+          </tbody>
+        </table>
+      </Carte>
+
+      <Carte>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+          {info.map(([k, v]) => (
+            <div key={k} className="min-w-0"><dt className="text-[11px] font-bold text-slate-500">{k}</dt><dd className="text-sm font-medium text-slate-900 break-words">{v}</dd></div>
+          ))}
+          {d.obs && <div className="col-span-2"><dt className="text-[11px] font-bold text-slate-500">Observations</dt><dd className="text-sm text-slate-900 whitespace-pre-wrap">{d.obs}</dd></div>}
+        </dl>
+      </Carte>
+
+      <Carte titre={`Photos (${toutesPhotos.length})`}>
+        {toutesPhotos.length ? (
+          <div className="grid grid-cols-3 gap-2">
+            {toutesPhotos.map((p, i) => (
+              <button key={`${p.id}-${i}`} onClick={() => setZoom(p.url)} className="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
+                <img src={p.url} alt="" loading="lazy" className="w-full h-full object-cover" />
+                <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate">{p.label || "Photo"}</span>
+              </button>
+            ))}
+          </div>
+        ) : <p className="text-xs text-slate-500">Aucune photo.</p>}
+      </Carte>
+
+      <Carte titre="Historique">
+        <ul className="space-y-1.5">
+          {[...(d.histo || [])].reverse().map((h, i) => (
+            <li key={i} className="text-sm flex gap-2">
+              <span className="text-[11px] font-mono text-slate-500 shrink-0 pt-0.5">{formatDateHeure(h.at)}</span>
+              <span><b>{h.action}</b> — {h.by?.nom || "—"}{h.note ? ` · ${h.note}` : ""}</span>
+            </li>
+          ))}
+        </ul>
+      </Carte>
+
+      {action && <FenetreAction action={action} d={d} config={config} onToast={onToast} onClose={() => setAction(null)} />}
+      {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
+    </div>
+  );
+}
+
+function Etape({ n, etat, titre, qui, detail }) {
+  const pastille = etat === "fait" ? "bg-emerald-600 text-white" : etat === "encours" ? "bg-orange-500 text-white" : etat === "refuse" ? "bg-red-600 text-white" : "bg-slate-200 text-slate-600";
+  return (
+    <li className="flex gap-2 items-start">
+      <span className={`w-6 h-6 rounded-full text-xs font-black flex items-center justify-center shrink-0 ${pastille}`}>
+        {etat === "fait" ? <Check className="w-3.5 h-3.5" /> : etat === "refuse" ? <X className="w-3.5 h-3.5" /> : n}
+      </span>
+      <div className="min-w-0">
+        <div className={`text-sm font-bold ${etat === "encours" ? "text-orange-700" : ""}`}>{titre}</div>
+        {qui && <div className="text-xs text-slate-500">{qui}</div>}
+        {detail && <div className="text-xs text-slate-700">{detail}</div>}
+      </div>
+    </li>
+  );
+}
+
+/** Fenêtres d'action : valider, refuser, payer, reçu, annuler */
+function FenetreAction({ action, d, config, onToast, onClose }) {
+  const e = etapeCourante(d);
+  const [note, setNote] = useState("");
+  const [mode, setMode] = useState(d.mode);
+  const [ref, setRef] = useState("");
+  const [photo, setPhoto] = useState(null);
+  const [enCours, setEnCours] = useState("");
+
+  const titres = {
+    valider: `Valider — ${e?.label || ""}`, refuser: `Refuser la demande ${d.num}`, payer: `Marquer payé — ${d.num}`,
+    recu: `Joindre le reçu — ${d.num}`, annuler: `Annuler la demande ${d.num}`,
+  };
+
+  const confirmer = async () => {
+    if (action === "refuser" && note.trim().length < 4) { onToast("Indiquez le motif du refus", "err"); return; }
+    if (action === "recu" && !photo) { onToast("Choisissez une photo du reçu", "err"); return; }
+    try {
+      let refPhoto = null;
+      if (photo) {
+        setEnCours("Envoi de la photo…");
+        refPhoto = await envoyerPhotoCaisse(await compresserImage(photo), action === "recu" ? "Reçu" : "Preuve de paiement");
+      }
+      setEnCours("Enregistrement…");
+      if (action === "valider") await commandeCaisse("validerDemande", { id: d.id, note });
+      if (action === "refuser") await commandeCaisse("refuserDemande", { id: d.id, motif: note });
+      if (action === "payer") await commandeCaisse("payerDemande", { id: d.id, mode, ref, photo: refPhoto });
+      if (action === "recu") await commandeCaisse("joindreRecuDemande", { id: d.id, photo: refPhoto, note });
+      if (action === "annuler") await commandeCaisse("annulerDemande", { id: d.id, motif: note });
+      onToast({ valider: "Validation enregistrée", refuser: "Demande refusée", payer: "Paiement enregistré", recu: "Reçu enregistré", annuler: "Demande annulée" }[action]);
+      onClose();
+    } catch (err) {
+      onToast("❌ " + messageErreur(err), "err");
+    } finally {
+      setEnCours("");
+    }
+  };
+
+  const fichierPhoto = (label, requis) => (
+    <Champ label={label} requis={requis}>
+      <input type="file" accept="image/*" onChange={(ev) => setPhoto(ev.target.files?.[0] || null)} className="block w-full text-sm" />
+    </Champ>
+  );
+
+  return (
+    <Fenetre titre={titres[action]} onClose={() => !enCours && onClose()}>
+      <p className="text-sm text-slate-600">{d.num} · {d.objet} · <b>{formatF(d.total)}</b> pour {d.benef}{d.wave ? ` · ${d.wave}` : ""}</p>
+      {action === "valider" && (
+        <Champ label="Commentaire (facultatif)"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. OK, à déduire du salaire" className={classeChamp} /></Champ>
+      )}
+      {action === "refuser" && (
+        <Champ label="Motif du refus" requis>
+          <textarea value={note} onChange={(ev) => setNote(ev.target.value)} rows={3} placeholder="ex. Devis comparatif manquant / doublon / montant hors barème" className={classeChamp} />
+        </Champ>
+      )}
+      {action === "payer" && (
+        <>
+          <Champ label="Mode">
+            <select value={mode} onChange={(ev) => setMode(ev.target.value)} className={classeChamp}>{config.modes.map((m) => <option key={m}>{m}</option>)}</select>
+          </Champ>
+          <Champ label="Référence / n° de transaction"><input value={ref} onChange={(ev) => setRef(ev.target.value)} placeholder="ex. Wave TXN… ou n° chèque" className={classeChamp} /></Champ>
+          {fichierPhoto("Capture / photo de la preuve de paiement", false)}
+        </>
+      )}
+      {action === "recu" && (
+        <>
+          {fichierPhoto("Photo du reçu / facture / bon", true)}
+          <Champ label="Note"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Facture n° 0245 ETS SENE" className={classeChamp} /></Champ>
+        </>
+      )}
+      {action === "annuler" && (
+        <Champ label="Motif"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Saisie en double" className={classeChamp} /></Champ>
+      )}
+      <div className="flex gap-2 pt-1">
+        <button onClick={confirmer} disabled={!!enCours}
+          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-black text-white disabled:opacity-50 ${action === "refuser" || action === "annuler" ? "bg-red-600" : "bg-emerald-600"}`}>
+          {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
+          {{ valider: "Valider", refuser: "Refuser", payer: "Confirmer le paiement", recu: "Enregistrer", annuler: "Annuler la demande" }[action]}
+        </button>
+        <button onClick={onClose} disabled={!!enCours} className="px-4 py-3 rounded-lg border-2 border-slate-300 font-bold text-slate-700">Fermer</button>
+      </div>
+      {enCours && <p className="text-xs text-slate-600">{enCours}</p>}
+    </Fenetre>
+  );
+}

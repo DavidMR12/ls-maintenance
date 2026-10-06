@@ -4,6 +4,7 @@ import fichesInitiales from "./data/fiches-engins-initial.json";
 import Logo from "./Logo";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
+import CaisseApp from "./caisse/CaisseApp";
 import {
   suivreSession, suivreAnnuaire, seDeconnecter, changerMonCode, messageErreur, appeler, rafraichirSession,
   LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
@@ -1145,7 +1146,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 26 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 27 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1180,7 +1181,28 @@ export default function App() {
     return <Portail session={session} modules={modules} onChoisir={choisirModule} onDeconnexion={seDeconnecter} version={VERSION} />;
   }
   if (moduleActif === "caisse") {
-    return <CaisseBientot session={session} onPortail={modules.length > 1 ? () => choisirModule(null) : null} onDeconnexion={seDeconnecter} />;
+    return (
+      <>
+        <CaisseApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
+        {menuOuvert && (
+          <MenuUtilisateur session={session}
+            onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
+            onComptes={session?.roleCaisse === "DG" && session?.roleMaintenance
+              ? () => { setMenuOuvert(false); choisirModule("maintenance"); setView("comptes"); } : null}
+            onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
+            onToast={showToast}
+            onSession={setSession}
+            onClose={() => setMenuOuvert(false)} />
+        )}
+        {toast && (
+          <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl font-medium text-sm z-[70] max-w-[90%] text-center ${
+            toast.type === "err" ? "bg-red-600 text-white" : "bg-emerald-600 text-white"
+          }`}>
+            {toast.msg}
+          </div>
+        )}
+      </>
+    );
   }
 
   if (loading) {
@@ -1363,7 +1385,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 26 — {new Date().toISOString().slice(0, 10)}
+              VERSION 27 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1459,23 +1481,6 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version }) {
           );
         })}
         <p className="text-center text-xs text-ls-blue-200">{version}</p>
-      </div>
-    </div>
-  );
-}
-
-function CaisseBientot({ session, onPortail, onDeconnexion }) {
-  return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-center space-y-3 border-2 border-slate-200">
-        <Wallet className="w-12 h-12 text-ls-orange-500 mx-auto" />
-        <h2 className="font-black text-xl text-ls-blue-700">Caisse</h2>
-        <p className="text-sm text-slate-600">Le module Caisse est en cours de construction. Il apparaîtra ici dans une prochaine version.</p>
-        <p className="text-xs text-slate-400">Votre rôle : {LIBELLES_ROLE_CAISSE[session.roleCaisse] || "—"}</p>
-        <div className="flex gap-2">
-          {onPortail && <button onClick={onPortail} className="flex-1 py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">Retour</button>}
-          <button onClick={onDeconnexion} className="flex-1 py-2.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">Se déconnecter</button>
-        </div>
       </div>
     </div>
   );
@@ -1695,7 +1700,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 26 — {new Date().toISOString().slice(0, 10)}
+          VERSION 27 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 

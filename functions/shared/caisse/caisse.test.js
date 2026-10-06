@@ -5,7 +5,7 @@ import {
   peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler,
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
-  formaterNumero, cleCompteur, decalerMois,
+  formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig,
 } from "./index.js";
 
 const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
@@ -290,5 +290,33 @@ describe("Numérotation", () => {
   it("décalage de mois", () => {
     expect(decalerMois("2026-01", -1)).toBe("2025-12");
     expect(decalerMois("2026-12", 1)).toBe("2027-01");
+  });
+});
+
+describe("configuration", () => {
+  it("complète une configuration partielle avec les valeurs par défaut", () => {
+    const c = fusionnerConfig({ fraisPct: 2, sites: [] });
+    expect(c.fraisPct).toBe(2);
+    expect(c.sites).toEqual(CONFIG_DEFAUT.sites);
+    expect(c.depot).toBe(CONFIG_DEFAUT.depot);
+  });
+  it("accepte la configuration par défaut", () => {
+    expect(validerConfig(CONFIG_DEFAUT).erreurs).toEqual([]);
+  });
+  it("refuse un dernier palier plafonné et des plafonds non croissants", () => {
+    const seuils = [
+      { nom: "P1", max: 50000, mode: "un", roles: ["RAF"] },
+      { nom: "P2", max: 40000, mode: "tous", roles: ["DG"] },
+      { nom: "P3", max: 900000, mode: "tous", roles: ["DG"] },
+    ];
+    const { erreurs } = validerConfig({ ...CONFIG_DEFAUT, seuils });
+    expect(erreurs.some((e) => e.includes("sans plafond"))).toBe(true);
+    expect(erreurs.some((e) => e.includes("dépasser"))).toBe(true);
+  });
+  it("refuse des frais hors limites et un palier sans validateur", () => {
+    const seuils = [{ nom: "P1", max: null, mode: "un", roles: ["XX"] }];
+    const { erreurs } = validerConfig({ ...CONFIG_DEFAUT, fraisPct: 50, seuils });
+    expect(erreurs).toContain("Frais de transfert : entre 0 et 10 %.");
+    expect(erreurs.some((e) => e.includes("au moins un rôle"))).toBe(true);
   });
 });

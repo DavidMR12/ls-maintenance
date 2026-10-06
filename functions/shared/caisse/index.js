@@ -9,3 +9,4 @@ export * from "./controles.js";
 export * from "./transitions.js";
 export * from "./numerotation.js";
 export * from "./pneus.js";
+export * from "./config.js";

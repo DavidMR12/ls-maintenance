@@ -1,0 +1,141 @@
+// =============================================================
+// Caisse — actions sur les demandes de dépenses, exécutées côté serveur.
+//
+// Appelées par traiterCommande (comptes.js) : l'application ne peut jamais écrire
+// une demande directement (règles Firestore). Chaque action relit la demande dans
+// une transaction et applique la transition partagée (shared/caisse/transitions.js),
+// qui vérifie les permissions avec les rôles du jeton de connexion.
+//
+// Collections :
+//   demandes/{id}          une demande (montants en entiers FCFA, dates en millisecondes)
+//   compteurs/LS-AAMM      { n } compteur du mois (numéros LS-AAMM-NNN)
+//   caisse_config/config   paramètres (DG) ; à défaut, CONFIG_DEFAUT
+// Photos : Storage photos/caisse/… (envoyées par l'application avant l'action).
+// =============================================================
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import {
+  ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
+  creerDemande as transitionCreer, valider, refuser, payer, joindreRecu, modifier, annuler,
+} from "./shared/caisse/index.js";
+
+const db = () => getFirestore();
+
+class ErreurCaisse extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+
+/** Utilisateur Caisse à partir de l'appelant : { uid, nom, roles } */
+function utilisateurCaisse(request) {
+  if (!request.auth) throw new ErreurCaisse("unauthenticated", "Connexion requise.");
+  const t = request.auth.token;
+  if (t.actif !== true || !ROLES[t.c]) throw new ErreurCaisse("permission-denied", "Accès à la Caisse requis.");
+  return { uid: request.auth.uid, nom: request.auth.nom || "", roles: [t.c] };
+}
+
+async function lireConfig() {
+  const snap = await db().doc("caisse_config/config").get();
+  return fusionnerConfig(snap.exists ? snap.data() : null);
+}
+
+/** Erreurs métier (règle non respectée) → message lisible pour l'application */
+function metier(fn) {
+  try { return fn(); } catch (e) {
+    if (e instanceof ErreurMetier) throw new ErreurCaisse("failed-precondition", e.message);
+    throw e;
+  }
+}
+
+const PREFIXE_STOCKAGE = "photos/caisse/";
+const PREFIXE_URL = "https://firebasestorage.googleapis.com/";
+
+/** Référence de photo envoyée par l'application (seuls les fichiers de la caisse sont acceptés) */
+function photoPropre(p, now) {
+  if (!p || typeof p.path !== "string" || !p.path.startsWith(PREFIXE_STOCKAGE)) return null;
+  const url = String(p.url || "");
+  if (!url.startsWith(PREFIXE_URL)) return null;
+  return {
+    id: String(p.id || p.path.slice(PREFIXE_STOCKAGE.length)).slice(0, 80),
+    label: String(p.label || "Photo").slice(0, 60),
+    at: Number(p.at) || now, path: p.path, url,
+  };
+}
+const photosPropres = (l, now) => (Array.isArray(l) ? l : []).slice(0, 20).map((p) => photoPropre(p, now)).filter(Boolean);
+
+/** Nouvelle demande : numéro LS-AAMM-NNN attribué dans la même transaction que l'écriture */
+async function creerDemande(request) {
+  const u = utilisateurCaisse(request);
+  const v = request.data?.v || {};
+  const config = await lireConfig();
+  const now = Date.now();
+  const photos = photosPropres(request.data?.photos, now);
+  // Contrôles avant de consommer un numéro (lève une erreur si un contrôle bloque)
+  metier(() => transitionCreer(v, u, config, { now, num: "", photos }));
+  const mois = moisDe(v.date);
+  if (!/^\d{4}-\d{2}$/.test(mois)) throw new ErreurCaisse("invalid-argument", "Date invalide.");
+  const refCompteur = db().doc(`compteurs/${cleCompteur("LS", mois)}`);
+  const refDemande = db().collection("demandes").doc();
+  return db().runTransaction(async (tx) => {
+    const c = await tx.get(refCompteur);
+    const n = ((c.exists && c.data().n) || 0) + 1;
+    const num = formaterNumero("LS", mois, n);
+    const d = metier(() => transitionCreer(v, u, config, { now, num, photos }));
+    tx.set(refCompteur, { n, at: FieldValue.serverTimestamp() });
+    tx.set(refDemande, d);
+    return { id: refDemande.id, num, etape: d.circuit[0]?.label || "" };
+  });
+}
+
+/** Applique une transition à une demande existante, dans une transaction */
+async function agir(request, appliquer) {
+  const u = utilisateurCaisse(request);
+  const id = String(request.data?.id || "");
+  if (!id) throw new ErreurCaisse("invalid-argument", "Demande manquante.");
+  const config = await lireConfig();
+  const ref = db().doc(`demandes/${id}`);
+  return db().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new ErreurCaisse("not-found", "Demande introuvable.");
+    const d = metier(() => appliquer(snap.data(), u, config, Date.now()));
+    tx.set(ref, d);
+    return { id, num: d.num, statut: d.statut };
+  });
+}
+
+const texte = (s, max = 300) => String(s || "").trim().slice(0, max);
+
+const validerDemande = (request) => agir(request, (d, u, config, now) =>
+  valider(d, u, config, { now, note: texte(request.data?.note) }));
+
+const refuserDemande = (request) => agir(request, (d, u, config, now) =>
+  refuser(d, u, config, { now, motif: texte(request.data?.motif) }));
+
+const payerDemande = (request) => agir(request, (d, u, config, now) => {
+  const mode = config.modes.includes(request.data?.mode) ? request.data.mode : d.mode;
+  return payer(d, u, config, { now, mode, ref: texte(request.data?.ref, 120), photo: photoPropre(request.data?.photo, now) });
+});
+
+const joindreRecuDemande = (request) => agir(request, (d, u, config, now) =>
+  joindreRecu(d, u, config, { now, photo: photoPropre(request.data?.photo, now), note: texte(request.data?.note) }));
+
+const modifierDemande = (request) => agir(request, (d, u, config, now) =>
+  modifier(d, request.data?.v || {}, u, config, { now, nouvellesPhotos: photosPropres(request.data?.photos, now) }));
+
+const annulerDemande = (request) => agir(request, (d, u, config, now) =>
+  annuler(d, u, config, { now, motif: texte(request.data?.motif) }));
+
+/** Paramètres de la caisse : réservés à la DG */
+async function enregistrerConfigCaisse(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.includes("DG")) throw new ErreurCaisse("permission-denied", "Paramètres réservés à la Direction générale.");
+  const { config, erreurs } = validerConfig(request.data?.config);
+  if (erreurs.length) throw new ErreurCaisse("invalid-argument", erreurs.join(" "));
+  await db().doc("caisse_config/config").set({
+    ...config, modifieLe: FieldValue.serverTimestamp(), modifiePar: { uid: u.uid, nom: u.nom },
+  });
+  return { ok: true };
+}
+
+export const COMMANDES_CAISSE = {
+  creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuDemande,
+  modifierDemande, annulerDemande, enregistrerConfigCaisse,
+};

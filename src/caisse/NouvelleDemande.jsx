@@ -1,0 +1,428 @@
+// Formulaire de demande (création ou modification). Contrôles en direct avec les
+// mêmes règles que le serveur ; brouillon gardé sur le téléphone (caisse-draft).
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2 } from "lucide-react";
+import {
+  CONSTANTES, ROLE_COURT, ROLES_EXECUTANTS, PHOTO_ANCIENNE_PIECE,
+  aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
+  controlerDemande, plafondPrecedent, peutModifier,
+} from "../../functions/shared/caisse/index.js";
+import { messageErreur } from "../session";
+import { compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
+import { IconeType, Champ, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
+
+const CLE_BROUILLON = "caisse-draft";
+const lireBrouillon = () => { try { return JSON.parse(localStorage.getItem(CLE_BROUILLON) || "null"); } catch { return null; } };
+const ecrireBrouillon = (f) => { try { if (f) localStorage.setItem(CLE_BROUILLON, JSON.stringify(f)); else localStorage.removeItem(CLE_BROUILLON); } catch { /* stockage indisponible */ } };
+
+function ligneVide(k, config) {
+  if (!estTypePieces(k)) return { lib: "", mt: "" };
+  const famPneu = config.catalogue.find((c) => norm(c.fam).startsWith("pneu"));
+  return {
+    lib: "", mt: "",
+    piece: { fam: k === "pneu" && famPneu ? famPneu.fam : "", choix: "", libre: "", pos: "Sans objet", spec: "", ref: "", qual: CONSTANTES.qualites[0], qte: 1, pu: "" },
+  };
+}
+
+function formulaireVide(config, nom) {
+  const t = config.types[0];
+  return {
+    type: t.k, service: t.service, site: "", date: aujourdhui(), objet: "", camion: "", lignes: [ligneVide(t.k, config)],
+    benef: "", wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
+    modele: "", fournisseur: "", cause: "", devis: "1",
+  };
+}
+
+/** Formulaire prérempli à partir d'une demande existante (modification) */
+function formulaireDe(d, config, executants) {
+  const connu = executants.some((u) => u.uid === d.executant);
+  const pieces = estTypePieces(d.type);
+  return {
+    type: d.type, service: d.service, site: d.site, date: d.date, objet: d.objet, camion: d.camion || "",
+    lignes: (d.lignes || []).map((l) => {
+      if (!pieces) return { lib: l.lib, mt: String(l.mt) };
+      const p = l.piece || {};
+      const fam = config.catalogue.find((c) => c.fam === p.fam);
+      const dansListe = fam && fam.pieces.includes(p.nom);
+      return { lib: "", mt: "", piece: { ...p, choix: dansListe ? p.nom : p.nom ? "__autre" : "", libre: dansListe ? "" : p.nom || "", pu: String(p.pu || "") } };
+    }),
+    benef: d.benef, wave: d.wave || "", executant: connu ? d.executant : d.executant ? "__autre" : "",
+    executantAutre: connu ? "" : d.executantNom || "", mode: d.mode, demandeurNom: d.demandeur?.nom || "",
+    obs: d.obs || "", modele: d.modele || "", fournisseur: d.fournisseur || "", cause: d.cause || "", devis: d.devis || "1",
+  };
+}
+
+/** Valeurs envoyées au serveur (même forme que le prototype : readForm) */
+function valeurs(f, config, executants) {
+  const pieces = estTypePieces(f.type);
+  const lignes = f.lignes
+    .map((l) => (pieces
+      ? lignePiece({ ...l.piece, nom: l.piece.choix === "__autre" ? l.piece.libre.trim() : l.piece.choix })
+      : { lib: l.lib.trim(), mt: Math.round(Number(l.mt)) || 0 }))
+    .filter((l) => (l.piece ? l.piece.fam || l.piece.nom || l.piece.pu : l.lib || l.mt));
+  const { montant, frais, total } = calculerTotaux(lignes, f.mode, config.fraisPct);
+  let executant = f.executant;
+  let executantNom = "";
+  if (executant === "__autre") { executant = f.executantAutre.trim(); executantNom = executant; } else executantNom = executants.find((u) => u.uid === executant)?.nom || "";
+  return {
+    type: f.type, service: f.service, site: f.site, date: f.date, objet: f.objet.trim(), camion: f.camion.trim().toUpperCase(),
+    lignes, montant, frais, total, mode: f.mode, benef: f.benef.trim(), wave: f.wave.replace(/[^\d+]/g, ""),
+    executant, executantNom, demandeurNom: f.demandeurNom.trim(), obs: f.obs.trim(),
+    modele: pieces ? f.modele.trim() : "", fournisseur: pieces ? f.fournisseur.trim() : "", cause: pieces ? f.cause : "", devis: pieces ? f.devis : "",
+  };
+}
+
+export default function NouvelleDemande({ config, utilisateur, utilisateurs, toutes, onToast, modif, online, onAnnuler, onEnvoyee }) {
+  const executants = useMemo(
+    () => utilisateurs.filter((u) => u.actif !== false && ROLES_EXECUTANTS.includes(u.roleCaisse)),
+    [utilisateurs]
+  );
+  const [f, setF] = useState(() => (modif ? formulaireDe(modif, config, executants) : { ...formulaireVide(config, utilisateur.nom), ...(lireBrouillon() || {}) }));
+  const [photos, setPhotos] = useState([]);
+  const [envoi, setEnvoi] = useState("");
+  const [zoom, setZoom] = useState(null);
+  const fichier = useRef(null);
+  const camera = useRef(null);
+  const libellePhoto = useRef("Justificatif");
+
+  // Les exécutants arrivent après le premier rendu : recaler une modification
+  useEffect(() => {
+    if (modif && executants.length) setF((x) => (x.executant === "__autre" && executants.some((u) => u.uid === modif.executant) ? { ...x, executant: modif.executant, executantAutre: "" } : x));
+  }, [executants, modif]);
+  useEffect(() => { if (!modif) ecrireBrouillon(f); }, [f, modif]);
+
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const pieces = estTypePieces(f.type);
+  const v = valeurs(f, config, executants);
+  const t = typeDe(f.type, config);
+  const anciennesPhotos = modif?.photos || [];
+  const ctl = controlerDemande(v, {
+    config, photos: [...photos, ...anciennesPhotos], autres: toutes.filter((d) => d.id !== modif?.id),
+  });
+  const palier = ctl.circuit.palier;
+
+  if (modif && !peutModifier(modif, utilisateur)) {
+    return <Carte><p className="text-sm text-slate-700">Cette demande ne peut plus être modifiée.</p></Carte>;
+  }
+
+  const choisirType = (k) => setF((x) => {
+    const nt = typeDe(k, config);
+    const memeForme = estTypePieces(k) === estTypePieces(x.type);
+    return { ...x, type: k, service: nt.service || x.service, lignes: memeForme ? x.lignes : [ligneVide(k, config)] };
+  });
+  const majLigne = (i, l) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? l : y)) }));
+  const majPiece = (i, champs) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? { ...y, piece: { ...y.piece, ...champs } } : y)) }));
+  const retirerLigne = (i) => setF((x) => ({ ...x, lignes: x.lignes.length > 1 ? x.lignes.filter((_, j) => j !== i) : [ligneVide(x.type, config)] }));
+
+  const ajouterPhotos = async (files) => {
+    for (const file of Array.from(files || [])) {
+      if (!file.type.startsWith("image/")) { onToast("Seules les images sont acceptées", "err"); continue; }
+      try {
+        const blob = await compresserImage(file);
+        setPhotos((p) => [...p, { blob, url: URL.createObjectURL(blob), label: libellePhoto.current }]);
+      } catch { onToast("Photo illisible", "err"); }
+    }
+  };
+  const choisirPhoto = (label, entree) => { libellePhoto.current = label; entree.current?.click(); };
+
+  const effacer = () => {
+    if (!window.confirm("Effacer le formulaire ?")) return;
+    setF(formulaireVide(config, utilisateur.nom));
+    setPhotos([]);
+    ecrireBrouillon(null);
+  };
+
+  const envoyer = async () => {
+    if (ctl.bloquant || envoi) return;
+    try {
+      const refs = [];
+      for (let i = 0; i < photos.length; i++) {
+        setEnvoi(`Envoi de la photo ${i + 1}/${photos.length}…`);
+        refs.push(await envoyerPhotoCaisse(photos[i].blob, photos[i].label));
+      }
+      setEnvoi("Enregistrement…");
+      if (modif) {
+        await commandeCaisse("modifierDemande", { id: modif.id, v, photos: refs });
+        onToast(`Demande ${modif.num} renvoyée en validation`);
+        onEnvoyee(modif.id);
+      } else {
+        const r = await commandeCaisse("creerDemande", { v, photos: refs });
+        ecrireBrouillon(null);
+        onToast(`Demande ${r.num} envoyée — ${r.etape}`);
+        onEnvoyee(r.id);
+      }
+    } catch (e) {
+      onToast("❌ Échec de l'envoi : " + messageErreur(e), "err");
+    } finally {
+      setEnvoi("");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <button onClick={onAnnuler} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> {modif ? "Retour à la demande" : "Demandes"}</button>
+      <h2 className="text-xl font-black text-ls-blue-700">{modif ? `Modifier la demande ${modif.num}` : "Nouvelle demande de paiement"}</h2>
+      {modif?.statut === "refuse" && (
+        <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-800">
+          Demande refusée — motif : {modif.refus?.motif}. Corrigez puis renvoyez : elle repartira au début du circuit.
+        </div>
+      )}
+
+      <Carte titre="1 · Nature de la dépense">
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+          {config.types.map((ty) => (
+            <button key={ty.k} type="button" onClick={() => choisirType(ty.k)}
+              className={`flex flex-col items-center gap-1 p-2 rounded-xl border-2 text-[11px] font-bold text-center leading-tight min-h-[64px] ${f.type === ty.k ? "border-ls-orange-500 bg-ls-orange-50 text-ls-orange-800" : "border-slate-200 text-slate-600"}`}>
+              <IconeType nom={ty.icon} /> {ty.nom}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Champ label="Service" requis>
+            <select value={f.service} onChange={(e) => set("service", e.target.value)} className={classeChamp}>
+              {config.services.map((s) => <option key={s.nom}>{s.nom}</option>)}
+            </select>
+          </Champ>
+          <Champ label="Site" requis>
+            <select value={f.site} onChange={(e) => set("site", e.target.value)} className={classeChamp}>
+              <option value="">— choisir —</option>
+              {config.sites.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </Champ>
+          <Champ label="Date" requis><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
+          <Champ label="Camion / engin" requis={pieces}>
+            <input value={f.camion} onChange={(e) => set("camion", e.target.value)} placeholder="ex. 443WWCI01" autoCapitalize="characters" className={classeChamp} />
+          </Champ>
+          <Champ label="Objet / motif" requis className="sm:col-span-2">
+            <input value={f.objet} onChange={(e) => set("objet", e.target.value)} placeholder="ex. Ration chauffeurs convoi Tongon du 05/10" className={classeChamp} />
+          </Champ>
+        </div>
+      </Carte>
+
+      <Carte titre="2 · Détail des montants">
+        {pieces && (
+          <>
+            <div className="rounded-lg bg-ls-blue-50 border border-ls-blue-200 p-2.5 text-xs text-ls-blue-900">
+              Décrivez chaque pièce précisément : famille, pièce exacte, référence gravée, position, qualité. Joignez la photo de l’ancienne pièce ou de sa plaque.
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Champ label="Marque et modèle du véhicule" requis>
+                <input value={f.modele} onChange={(e) => set("modele", e.target.value)} list="caisse-modeles" placeholder="ex. HOWO A7 420" className={classeChamp} />
+                <datalist id="caisse-modeles">{(config.modeles || []).map((m) => <option key={m} value={m} />)}</datalist>
+              </Champ>
+              <Champ label="Fournisseur / prestataire" requis>
+                <input value={f.fournisseur} onChange={(e) => set("fournisseur", e.target.value)} placeholder="ex. RIMCO-SETACI" className={classeChamp} />
+              </Champ>
+              <Champ label="Cause du remplacement" requis>
+                <select value={f.cause} onChange={(e) => set("cause", e.target.value)} className={classeChamp}>
+                  <option value="">— choisir —</option>
+                  {CONSTANTES.causesRemplacement.map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </Champ>
+              <Champ label="Devis comparés">
+                <select value={f.devis} onChange={(e) => set("devis", e.target.value)} className={classeChamp}>
+                  {["1", "2", "3 ou plus"].map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </Champ>
+            </div>
+          </>
+        )}
+
+        <div className="space-y-2">
+          {f.lignes.map((l, i) => (pieces
+            ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />
+            : (
+              <div key={i} className="flex gap-2">
+                <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Péage Yakro…)" className={`${classeSaisie} flex-1 min-w-0`} />
+                <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
+                  placeholder="Montant" className={`${classeSaisie} w-28 shrink-0`} />
+                <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 shrink-0"><X className="w-4 h-4" /></button>
+              </div>
+            )))}
+        </div>
+        <button type="button" onClick={() => set("lignes", [...f.lignes, ligneVide(f.type, config)])}
+          className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
+
+        <Champ label="Mode de paiement">
+          <select value={f.mode} onChange={(e) => set("mode", e.target.value)} className={classeChamp}>
+            {config.modes.map((m) => <option key={m}>{m}</option>)}
+          </select>
+        </Champ>
+        <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm bg-slate-50 rounded-lg p-3">
+          <span className="text-slate-600">Montant</span><span className="text-right font-bold">{formatF(v.montant)}</span>
+          <span className="text-slate-600">Frais de transfert ({config.fraisPct} %)</span><span className="text-right font-bold">{formatF(v.frais)}</span>
+          <span className="font-black text-ls-blue-700">Total à décaisser</span><span className="text-right font-black text-lg text-ls-blue-700">{formatF(v.total)}</span>
+        </div>
+      </Carte>
+
+      <Carte titre="3 · Qui reçoit, qui paie, qui demande">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Champ label="Bénéficiaire (personne qui reçoit les fonds)" requis>
+            <input value={f.benef} onChange={(e) => set("benef", e.target.value)} placeholder="Nom et prénom" className={classeChamp} />
+          </Champ>
+          <Champ label="Numéro Wave / mobile money">
+            <input type="tel" inputMode="numeric" value={f.wave} onChange={(e) => set("wave", e.target.value)} placeholder="07 00 00 00 00" className={classeChamp} />
+          </Champ>
+          <Champ label="Exécutant du paiement" requis>
+            <select value={f.executant} onChange={(e) => set("executant", e.target.value)} className={classeChamp}>
+              <option value="">— choisir —</option>
+              {executants.map((u) => <option key={u.uid} value={u.uid}>{u.nom} — {ROLE_COURT[u.roleCaisse]}</option>)}
+              <option value="__autre">Autre (préciser)</option>
+            </select>
+          </Champ>
+          {f.executant === "__autre" && (
+            <Champ label="Préciser l’exécutant" requis>
+              <input value={f.executantAutre} onChange={(e) => set("executantAutre", e.target.value)} className={classeChamp} />
+            </Champ>
+          )}
+          <Champ label="Demande formulée par" requis>
+            <input value={f.demandeurNom} onChange={(e) => set("demandeurNom", e.target.value)} className={classeChamp} />
+          </Champ>
+          <Champ label="Observations" className="sm:col-span-2">
+            <textarea value={f.obs} onChange={(e) => set("obs", e.target.value)} rows={2}
+              placeholder="Précisions utiles pour la validation (devis comparés, urgence, référence facture…)" className={classeChamp} />
+          </Champ>
+        </div>
+      </Carte>
+
+      <Carte titre="4 · Photos justificatives">
+        <p className="text-xs text-slate-500">Devis, facture pro forma, bon de livraison, capture d’écran… Les photos sont réduites automatiquement.</p>
+        <div className="grid grid-cols-3 gap-2">
+          {anciennesPhotos.map((p) => (
+            <button key={p.id} type="button" onClick={() => setZoom(p.url)} className="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
+              <img src={p.url} alt="" className="w-full h-full object-cover" />
+              <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate">{p.label}</span>
+            </button>
+          ))}
+          {photos.map((p, i) => (
+            <div key={p.url} className="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
+              <img src={p.url} alt="" className="w-full h-full object-cover" onClick={() => setZoom(p.url)} />
+              <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate">{p.label}</span>
+              <button type="button" onClick={() => setPhotos((x) => x.filter((_, j) => j !== i))} aria-label="Retirer"
+                className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center"><X className="w-3.5 h-3.5" /></button>
+            </div>
+          ))}
+          {pieces && (
+            <BoutonPhoto icone={Wrench} label="Ancienne pièce / plaque" onClick={() => choisirPhoto(PHOTO_ANCIENNE_PIECE, camera)} />
+          )}
+          <BoutonPhoto icone={Camera} label="Prendre une photo" onClick={() => choisirPhoto("Justificatif", camera)} />
+          <BoutonPhoto icone={ImagePlus} label="Depuis la galerie" onClick={() => choisirPhoto("Justificatif", fichier)} />
+        </div>
+        <input ref={fichier} type="file" accept="image/*" multiple hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
+        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
+      </Carte>
+
+      <Carte titre="5 · Circuit de validation prévu">
+        <p className="text-xs text-slate-600">
+          <b>{palier.nom}</b> — {palier.max == null ? `au-delà de ${formatF(plafondPrecedent(palier, config.seuils))}` : `jusqu’à ${formatF(palier.max)}`} · poste : {t.poste}
+        </p>
+        <ol className="space-y-2">
+          {ctl.circuit.etapes.map((e, i) => (
+            <li key={i} className="flex gap-2 items-start">
+              <span className="w-6 h-6 rounded-full bg-ls-blue-100 text-ls-blue-700 text-xs font-black flex items-center justify-center shrink-0">{i + 1}</span>
+              <div><div className="text-sm font-bold">{e.label}</div><div className="text-xs text-slate-500">{nomsDesRoles(e.roles, utilisateurs)}</div></div>
+            </li>
+          ))}
+          <li className="flex gap-2 items-start">
+            <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-black flex items-center justify-center shrink-0">{ctl.circuit.etapes.length + 1}</span>
+            <div><div className="text-sm font-bold">Paiement par {v.executantNom || "l’exécutant"}</div><div className="text-xs text-slate-500">puis photo du reçu</div></div>
+          </li>
+        </ol>
+
+        <h3 className="text-xs font-black uppercase tracking-wide text-ls-blue-700 pt-2">Contrôles avant envoi</h3>
+        <ul className="space-y-1">
+          {ctl.checks.map((c, i) => (
+            <li key={i} className={`flex gap-2 items-start text-sm ${c.s === "ok" ? "text-emerald-700" : c.s === "ko" ? "text-red-700 font-bold" : "text-orange-700"}`}>
+              {c.s === "ok" ? <Check className="w-4 h-4 mt-0.5 shrink-0" /> : c.s === "ko" ? <X className="w-4 h-4 mt-0.5 shrink-0" /> : <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />}
+              <span>{c.m}</span>
+            </li>
+          ))}
+        </ul>
+
+        {!online && <p className="text-xs font-bold text-ls-orange-700">Hors-ligne : le brouillon est gardé sur le téléphone, l’envoi se fera avec du réseau.</p>}
+        <div className="flex gap-2 pt-1">
+          <button onClick={envoyer} disabled={ctl.bloquant || !!envoi || !online}
+            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
+            {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
+            {modif ? "Renvoyer la demande" : "Envoyer la demande"}
+          </button>
+          {!modif && (
+            <button onClick={effacer} disabled={!!envoi} className="px-4 py-3 rounded-lg border-2 border-slate-300 text-slate-700 font-bold" aria-label="Effacer le formulaire">
+              <Trash2 className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+        {envoi && <p className="text-xs text-slate-600">{envoi}</p>}
+      </Carte>
+      {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
+    </div>
+  );
+}
+
+function BoutonPhoto({ icone: I, label, onClick }) {
+  return (
+    <button type="button" onClick={onClick}
+      className="aspect-square rounded-lg border-2 border-dashed border-slate-300 text-slate-500 flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-center p-1">
+      <I className="w-6 h-6" /> {label}
+    </button>
+  );
+}
+
+/** Une pièce : famille, pièce exacte, référence, précision, position, qualité, quantité, prix */
+function LignePiece({ l, config, onChange, onRetirer }) {
+  const p = l.piece;
+  const fam = config.catalogue.find((c) => c.fam === p.fam);
+  const noms = fam ? fam.pieces : [];
+  const ex = exigencesFamille(p.fam);
+  const autre = p.choix === "__autre" || (p.fam && !noms.length);
+  return (
+    <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2 bg-slate-50">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <Champ label="Famille" requis>
+          <select value={p.fam} onChange={(e) => onChange({ fam: e.target.value, choix: "", libre: "" })} className={classeChamp}>
+            <option value="">— choisir —</option>
+            {config.catalogue.map((c) => <option key={c.fam}>{c.fam}</option>)}
+          </select>
+        </Champ>
+        <Champ label="Pièce exacte" requis>
+          <select value={autre ? "__autre" : p.choix} onChange={(e) => onChange({ choix: e.target.value })} className={classeChamp}>
+            <option value="">— choisir —</option>
+            {noms.map((n) => <option key={n}>{n}</option>)}
+            <option value="__autre">Autre (préciser)</option>
+          </select>
+        </Champ>
+        {autre && (
+          <Champ label="Nom exact de la pièce" requis className="sm:col-span-2">
+            <input value={p.libre} onChange={(e) => onChange({ choix: "__autre", libre: e.target.value })} className={classeChamp} />
+          </Champ>
+        )}
+        <Champ label="Référence / n° gravé sur la pièce" requis={ex.ref}>
+          <input value={p.ref} onChange={(e) => onChange({ ref: e.target.value })} placeholder="ex. VG1540080311" autoCapitalize="characters" className={classeChamp} />
+        </Champ>
+        <Champ label={ex.label} requis={ex.req}>
+          <input value={p.spec} onChange={(e) => onChange({ spec: e.target.value })} placeholder={ex.ph} className={classeChamp} />
+        </Champ>
+        <Champ label="Position / côté" requis={ex.pos}>
+          <select value={p.pos} onChange={(e) => onChange({ pos: e.target.value })} className={classeChamp}>
+            {CONSTANTES.positionsPiece.map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </Champ>
+        <Champ label="Qualité">
+          <select value={p.qual} onChange={(e) => onChange({ qual: e.target.value })} className={classeChamp}>
+            {CONSTANTES.qualites.map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </Champ>
+        <Champ label="Quantité" requis>
+          <input type="number" inputMode="numeric" min="1" step="1" value={p.qte} onChange={(e) => onChange({ qte: e.target.value })} className={classeChamp} />
+        </Champ>
+        <Champ label="Prix unitaire (F)" requis>
+          <input type="number" inputMode="numeric" min="0" step="1" value={p.pu} onChange={(e) => onChange({ pu: e.target.value })} className={classeChamp} />
+        </Champ>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-slate-600">Sous-total : <b>{formatF((Number(p.qte) || 0) * (Number(p.pu) || 0))}</b></span>
+        <button type="button" onClick={onRetirer} className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-white"><Trash2 className="w-3.5 h-3.5" /> Retirer</button>
+      </div>
+    </div>
+  );
+}
