@@ -8,7 +8,7 @@ import {
 
 // Premier motif trouvé (texte sans accents, minuscules) → icône
 const REGLES = [
-  [/cle/, Key], // avant « roue » : une clé de roue est un outil
+  [/\bcle\b/, Key], // avant « roue » : une clé de roue est un outil
   [/pneu|chambre a air|jante|bouchon de roue|pneumatique|roue/, CircleDot],
   [/filtr|decanteur/, Filter],
   [/graisse|lubrif|huile|bidon/, Droplet],
@@ -33,7 +33,6 @@ const REGLES = [
   [/tuyau|flexible|durite/, Link],
   [/joint|garniture|spi/, Shield],
   [/capteur|compteur|jauge|manometre/, Gauge],
-  [/cle\b|cle de roue/, Key],
   [/outil|moteur|culasse|piston|injecteur|turbo/, Wrench],
 ];
 
