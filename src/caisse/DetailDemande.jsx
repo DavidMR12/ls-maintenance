@@ -7,6 +7,7 @@ import {
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
+import { iconeArticle } from "../IconeArticle";
 import { COULEURS_STATUT, PointStatut, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure } from "./ui";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier }) {
@@ -108,7 +109,12 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         <table className="w-full text-sm">
           <tbody>
             {(d.lignes || []).map((l, i) => (
-              <tr key={i} className="border-b border-slate-100"><td className="py-1.5 pr-2">{l.lib}</td><td className="py-1.5 text-right whitespace-nowrap">{formatF(l.mt)}</td></tr>
+              <tr key={i} className="border-b border-slate-100">
+                <td className="py-1.5 pr-2">
+                  {l.piece ? <LibellePiece l={l} /> : l.lib}
+                </td>
+                <td className="py-1.5 text-right whitespace-nowrap align-top">{formatF(l.mt)}</td>
+              </tr>
             ))}
             <tr className="border-b border-slate-100 text-slate-500"><td className="py-1.5">Frais de transfert</td><td className="py-1.5 text-right whitespace-nowrap">{formatF(d.frais)}</td></tr>
             <tr className="font-black text-ls-blue-700"><td className="pt-2">Total à décaisser</td><td className="pt-2 text-right whitespace-nowrap">{formatF(d.total)}</td></tr>
@@ -152,6 +158,17 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       {action && <FenetreAction action={action} d={d} config={config} onToast={onToast} onClose={() => setAction(null)} />}
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
     </div>
+  );
+}
+
+/** Ligne « pièce » : icône de la pièce (pas de photo par ligne) et libellé */
+function LibellePiece({ l }) {
+  const I = iconeArticle(l.piece.nom, l.piece.fam);
+  return (
+    <span className="flex items-start gap-2">
+      <span className="w-7 h-7 rounded-md bg-ls-blue-50 flex items-center justify-center shrink-0"><I className="w-4 h-4 text-ls-blue-600" /></span>
+      <span>{l.lib}</span>
+    </span>
   );
 }
 

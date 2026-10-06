@@ -5,6 +5,7 @@ import Logo from "./Logo";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
+import VignetteArticle from "./IconeArticle";
 import {
   suivreSession, suivreAnnuaire, seDeconnecter, changerMonCode, messageErreur, appeler, rafraichirSession, LONGUEUR_MIN_MDP,
   LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
@@ -1146,7 +1147,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 29 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 30 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1385,7 +1386,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 29 — {new Date().toISOString().slice(0, 10)}
+              VERSION 30 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1701,7 +1702,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 29 — {new Date().toISOString().slice(0, 10)}
+          VERSION 30 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -3199,7 +3200,7 @@ function StockPicker({ stock, value, onChange, preferSite }) {
   if (selected) {
     return (
       <div className="rounded-xl border-2 border-ls-blue-500 bg-ls-blue-50 p-3 flex items-start gap-3">
-        <Package className="w-5 h-5 text-ls-blue-700 shrink-0 mt-0.5" />
+        <VignetteArticle photoURL={selected.photoURL} nom={selected.part} categorie={selected.category} />
         <div className="flex-1 min-w-0">
           <div className="font-bold text-slate-900">{selected.part}</div>
           <div className="text-xs text-slate-600 mt-0.5">
@@ -3233,6 +3234,7 @@ function StockPicker({ stock, value, onChange, preferSite }) {
         ) : items.map((it) => (
           <button key={it.id} type="button" onClick={() => onChange(it.id)}
             className="w-full text-left px-3 py-2.5 hover:bg-ls-blue-50 flex items-center gap-2">
+            <VignetteArticle photoURL={it.photoURL} nom={it.part} categorie={it.category} taille="sm" />
             <div className="flex-1 min-w-0">
               <div className="font-bold text-sm text-slate-900 truncate">{it.part}</div>
               <div className="text-[11px] text-slate-500 truncate">
@@ -5936,13 +5938,7 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
               <div key={it.id}
                 className={`bg-white rounded-xl p-3 border-2 ${rupture ? "border-red-300" : "border-slate-200"}`}>
                 <div className="flex items-start gap-3">
-                  {it.photoURL ? (
-                    <img src={it.photoURL} alt="" className="shrink-0 w-12 h-12 rounded-lg object-cover border border-slate-200" />
-                  ) : (
-                    <div className={`shrink-0 w-12 h-12 rounded-lg flex items-center justify-center ${rupture ? "bg-red-100" : "bg-ls-blue-50"}`}>
-                      <Package className={`w-5 h-5 ${rupture ? "text-red-600" : "text-ls-blue-600"}`} />
-                    </div>
-                  )}
+                  <VignetteArticle photoURL={it.photoURL} nom={it.part} categorie={it.category} alerte={rupture} />
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-slate-900">{it.part}</div>
                     <div className="flex flex-wrap gap-1.5 mt-1">
@@ -6954,9 +6950,7 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
             {pending.map((e) => (
               <div key={e.id} className="bg-white rounded-xl p-4 border-2 border-ls-orange-200">
                 <div className="flex items-start gap-3">
-                  {e.photoURL && (
-                    <img src={e.photoURL} alt="" className="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0" />
-                  )}
+                  <VignetteArticle photoURL={e.photoURL} nom={e.piece} taille="lg" />
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-slate-900 flex items-center gap-2 flex-wrap">
                       {e.piece || "Pièce"}
@@ -7041,9 +7035,7 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
                       </div>
                     )}
                   </div>
-                  {e.photoURL && (
-                    <img src={e.photoURL} alt="" className="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0" />
-                  )}
+                  <VignetteArticle photoURL={e.photoURL} nom={e.piece} taille="sm" />
                 </button>
               ))}
             </div>
