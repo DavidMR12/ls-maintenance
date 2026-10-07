@@ -86,6 +86,7 @@ Types (`EVENT_TYPES`) : `panne`, `reparation`, `maintenance_journaliere`, `vidan
 - **Workbox** : ne jamais intercepter `firestore.googleapis.com` dans `runtimeCaching`, cela bloque les écritures.
 - **Cache** : `vercel.json` force le no-cache sur `/`, `index.html`, `sw.js`, `registerSW.js`. Le badge « VERSION N — date » sur l'écran de connexion sert à confirmer quelle version est servie. Penser à l'incrémenter à chaque déploiement important.
 - **Cloud Functions** : le déploiement exige des rôles IAM sur le compte de service de calcul (Cloud Build Service Account, Artifact Registry Writer, Logs Writer).
+- **Compte de service des fonctions** (`303282700556-compute@developer.gserviceaccount.com`) : la politique de l'organisation bloque les droits automatiques, ses rôles sont posés à la main (IAM). Il lui faut : Utilisateur Cloud Datastore (écrire dans Firestore, sinon `PERMISSION_DENIED` à la première écriture), Administrateur Firebase Authentication (comptes, claims), Demandeur Cloud Run (sinon Eventarc ne peut plus appeler les fonctions : « lacks run.routes.invoke »), Destinataire d'événements Eventarc, Rédacteur Artifact Registry, Rédacteur de journaux. Symptôme côté application : « Le serveur ne répond pas » (la fonction ne peut même pas écrire sa réponse d'erreur). Diagnostic : `firebase functions:log --only traiterCommande`. Les événements refusés sont représentés automatiquement (de plus en plus espacés) une fois le droit rétabli.
 
 ## Notifications push
 
