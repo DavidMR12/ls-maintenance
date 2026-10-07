@@ -20,7 +20,8 @@ import { auth, db } from "./firebase";
 const DELAI_REPONSE_MS = 90000;
 const DOMAINE_COMPTES = "comptes.lslogistic-transport.com";
 export const LONGUEUR_MIN_MDP = 6;
-const CLE_SUPPORT = "ls-connexion-support";
+// Connexion support en cours : le suivi de session attend la fin de connexionSupport
+let supportEnCours = false;
 
 /**
  * Demande une action au serveur (Cloud Function `traiterCommande`).
@@ -105,21 +106,8 @@ let rolesRelus = false;
 export function suivreSession(callback) {
   return onIdTokenChanged(auth, async (user) => {
     if (!user) return callback(null);
-    // Connexion support : les droits sont posés par le serveur, puis le jeton est
-    // renouvelé (ce qui relance cette fonction avec les bons rôles)
-    let support = null;
-    try { support = sessionStorage.getItem(CLE_SUPPORT); sessionStorage.removeItem(CLE_SUPPORT); } catch { /* indisponible */ }
-    if (support) {
-      try {
-        await appeler("activerSupport");
-        await user.reload(); // nom posé par le serveur
-        await user.getIdToken(true);
-      } catch (e) {
-        console.error("Accès support refusé :", e);
-        await signOut(auth);
-      }
-      return;
-    }
+    // Connexion support : droits pas encore posés, connexionSupport relancera le suivi
+    if (supportEnCours) return;
     // Au démarrage, relire les rôles sur le serveur (modifiés par la Direction depuis)
     if (!rolesRelus && navigator.onLine) {
       rolesRelus = true;
@@ -150,17 +138,30 @@ export async function connexionSansMotDePasse(personne) {
   await seConnecter(r.email, r.mdp);
 }
 
-/** Accès du support technique (compte absent de la liste des noms) */
-export async function connexionSupport(identifiant, motDePasse) {
+/**
+ * Accès du support technique (compte absent de la liste des noms) : connexion, puis
+ * droits posés par le serveur (activerSupport), puis renouvellement du jeton qui relance
+ * le suivi de session avec ces droits. `onEtape(texte)` affiche l'avancement.
+ * En cas d'échec, déconnexion et erreur renvoyée (affichée par l'écran).
+ */
+export async function connexionSupport(identifiant, motDePasse, onEtape = () => {}) {
   const id = identifiant.trim().toLowerCase();
   const email = id.includes("@") ? id : `${id}@${DOMAINE_COMPTES}`;
-  try { sessionStorage.setItem(CLE_SUPPORT, "1"); } catch { /* indisponible */ }
+  supportEnCours = true;
   try {
-    await signInWithEmailAndPassword(auth, email, motDePasse);
+    onEtape("Vérification du mot de passe…");
+    const { user } = await signInWithEmailAndPassword(auth, email, motDePasse);
+    onEtape("Activation de l'accès support…");
+    await appeler("activerSupport");
+    await user.reload(); // nom posé par le serveur
+    onEtape("Chargement…");
   } catch (e) {
-    try { sessionStorage.removeItem(CLE_SUPPORT); } catch { /* indisponible */ }
+    supportEnCours = false;
+    if (auth.currentUser) await signOut(auth).catch(() => {});
     throw e;
   }
+  supportEnCours = false;
+  await auth.currentUser.getIdToken(true);
 }
 export const seDeconnecter = () => {
   try { localStorage.removeItem(CLE_PROFIL); } catch {}

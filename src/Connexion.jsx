@@ -205,11 +205,19 @@ function AccesSupport({ version, onRetour }) {
   const [mdp, setMdp] = useState("");
   const [erreur, setErreur] = useState("");
   const [enCours, setEnCours] = useState(false);
+  const [etape, setEtape] = useState("");
   const entrer = async () => {
     if (!identifiant || !mdp || enCours) return;
     setEnCours(true);
     setErreur("");
-    try { await connexionSupport(identifiant, mdp); } catch (e) { setErreur(messageErreur(e)); setMdp(""); setEnCours(false); }
+    try {
+      await connexionSupport(identifiant, mdp, setEtape);
+    } catch (e) {
+      setErreur(messageErreur(e));
+      setMdp("");
+      setEnCours(false);
+      setEtape("");
+    }
   };
   return (
     <Cadre version={version}>
@@ -222,6 +230,7 @@ function AccesSupport({ version, onRetour }) {
           className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-black flex items-center justify-center gap-2">
           {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Lock className="w-5 h-5" />} Se connecter
         </button>
+        {enCours && etape && <p className="text-sm text-slate-600">{etape}</p>}
         {erreur && <p className="text-sm font-bold text-red-600">{erreur}</p>}
       </div>
     </Cadre>
