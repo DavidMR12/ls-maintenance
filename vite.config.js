@@ -46,9 +46,11 @@ export default defineConfig({
           {
             urlPattern: ({ url }) =>
               url.origin === "https://firebasestorage.googleapis.com",
-            handler: "CacheFirst",
+            // Copie locale affichée tout de suite, puis remplacée par la version du serveur :
+            // une réponse ratée gardée en cache ne bloque plus une photo indéfiniment.
+            handler: "StaleWhileRevalidate",
             options: {
-              cacheName: "firebase-storage-cache",
+              cacheName: "firebase-storage-cache-v2",
               expiration: { maxEntries: 200, maxAgeSeconds: 90 * 24 * 60 * 60 },
               cacheableResponse: { statuses: [0, 200] },
             },

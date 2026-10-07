@@ -8,6 +8,9 @@ import { ENVIRONNEMENT } from "./firebase";
 // des jours. On vérifie régulièrement s'il existe une nouvelle version ; quand
 // elle est prête, App affiche un bandeau « Mettre à jour » (pas de rechargement
 // automatique, pour ne pas perdre une saisie en cours).
+// Ancien cache des photos (jusqu'à la v33) : pouvait garder une photo ratée indéfiniment
+if ("caches" in window) caches.delete("firebase-storage-cache").catch(() => {});
+
 if ("serviceWorker" in navigator) {
   const avaitUneVersion = !!navigator.serviceWorker.controller;
   window.addEventListener("load", () => {

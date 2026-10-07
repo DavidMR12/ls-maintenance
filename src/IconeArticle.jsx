@@ -1,6 +1,6 @@
 // Vignette d'un article (pièce, matériel) : sa photo si elle existe, sinon une icône
 // choisie d'après son nom puis sa catégorie (stock) ou sa famille (caisse).
-import React from "react";
+import React, { useState } from "react";
 import {
   CircleDot, Filter, Droplet, Droplets, Disc, Cog, Waves, Navigation, Fan, Thermometer, BatteryFull, Zap,
   Lightbulb, Megaphone, Car, Eye, Wrench, Key, Cable, Plug, Volume2, Shield, Package, Fuel, Gauge, Cylinder, Link,
@@ -53,12 +53,15 @@ const TAILLES = { sm: ["w-9 h-9", "w-4 h-4"], md: ["w-12 h-12", "w-6 h-6"], lg: 
 
 /**
  * Vignette : photo de l'article, ou à défaut son icône.
+ * Une photo qui ne se charge pas (réseau, fichier absent) est aussi remplacée par l'icône.
  * `alerte` colore l'icône en rouge (rupture de stock).
  */
 export default function VignetteArticle({ photoURL, nom, categorie, taille = "md", alerte = false, onClick }) {
   const [boite, icone] = TAILLES[taille] || TAILLES.md;
-  if (photoURL) {
-    const img = <img src={photoURL} alt="" loading="lazy" className={`${boite} rounded-lg object-cover border border-slate-200`} />;
+  const [echec, setEchec] = useState(null);
+  if (photoURL && echec !== photoURL) {
+    const img = <img src={photoURL} alt="" loading="lazy" onError={() => setEchec(photoURL)}
+      className={`${boite} rounded-lg object-cover border border-slate-200`} />;
     return onClick ? <button type="button" onClick={onClick} className="shrink-0">{img}</button> : <div className="shrink-0">{img}</div>;
   }
   const I = iconeArticle(nom, categorie);
