@@ -1,7 +1,7 @@
 // Formulaire de demande (création ou modification). Contrôles en direct avec les
 // mêmes règles que le serveur ; brouillon gardé sur le téléphone (caisse-draft).
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users } from "lucide-react";
 import {
   CONSTANTES, ROLE_COURT, ROLES_EXECUTANTS, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
@@ -28,7 +28,7 @@ function formulaireVide(config, nom) {
   const t = config.types[0];
   return {
     type: t.k, service: t.service, site: "", date: aujourdhui(), objet: "", camion: "", lignes: [ligneVide(t.k, config)],
-    benef: "", wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
+    benef: "", beneficiaires: [], wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
     modele: "", fournisseur: "", cause: "", devis: "1",
   };
 }
@@ -46,7 +46,7 @@ function formulaireDe(d, config, executants) {
       const dansListe = fam && fam.pieces.includes(p.nom);
       return { lib: "", mt: "", piece: { ...p, choix: dansListe ? p.nom : p.nom ? "__autre" : "", libre: dansListe ? "" : p.nom || "", pu: String(p.pu || "") } };
     }),
-    benef: d.benef, wave: d.wave || "", executant: connu ? d.executant : d.executant ? "__autre" : "",
+    benef: d.benef, beneficiaires: d.beneficiaires || [], wave: d.wave || "", executant: connu ? d.executant : d.executant ? "__autre" : "",
     executantAutre: connu ? "" : d.executantNom || "", mode: d.mode, demandeurNom: d.demandeur?.nom || "",
     obs: d.obs || "", modele: d.modele || "", fournisseur: d.fournisseur || "", cause: d.cause || "", devis: d.devis || "1",
   };
@@ -67,6 +67,7 @@ function valeurs(f, config, executants) {
   return {
     type: f.type, service: f.service, site: f.site, date: f.date, objet: f.objet.trim(), camion: f.camion.trim().toUpperCase(),
     lignes, montant, frais, total, mode: f.mode, benef: f.benef.trim(), wave: f.wave.replace(/[^\d+]/g, ""),
+    beneficiaires: f.type === "ration" ? f.beneficiaires || [] : [],
     executant, executantNom, demandeurNom: f.demandeurNom.trim(), obs: f.obs.trim(),
     modele: pieces ? f.modele.trim() : "", fournisseur: pieces ? f.fournisseur.trim() : "", cause: pieces ? f.cause : "", devis: pieces ? f.devis : "",
   };
@@ -257,6 +258,11 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, tou
 
       <Carte titre="3 · Qui reçoit, qui paie, qui demande">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {f.type === "ration" && (
+            <Champ label="Bénéficiaires des rations" className="sm:col-span-2">
+              <ChoixBeneficiaires choisis={f.beneficiaires || []} utilisateurs={utilisateurs} onChange={(l) => set("beneficiaires", l)} />
+            </Champ>
+          )}
           <Champ label="Bénéficiaire (personne qui reçoit les fonds)" requis>
             <input value={f.benef} onChange={(e) => set("benef", e.target.value)} placeholder="Nom et prénom" className={classeChamp} />
           </Champ>
@@ -355,6 +361,89 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, tou
         {envoi && <p className="text-xs text-slate-600">{envoi}</p>}
       </Carte>
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
+    </div>
+  );
+}
+
+/**
+ * Bénéficiaires des rations : liste déroulante à cocher (tout le personnel), avec recherche,
+ * « tout cocher », et ajout d'un nom hors liste (chauffeur, journalier…).
+ */
+function ChoixBeneficiaires({ choisis, utilisateurs, onChange }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [recherche, setRecherche] = useState("");
+  const [autre, setAutre] = useState("");
+  const personnel = useMemo(() => utilisateurs.filter((u) => u.actif !== false).map((u) => ({ nom: u.nom, cat: u.categorie || "AUTRES" })), [utilisateurs]);
+  const cle = (n) => norm(n).toUpperCase();
+  const pris = new Set(choisis.map(cle));
+  const q = norm(recherche);
+  const visibles = personnel.filter((p) => !q || norm(p.nom).includes(q));
+  const groupes = visibles.reduce((g, p) => { (g[p.cat] ||= []).push(p.nom); return g; }, {});
+  const basculer = (nom) => onChange(pris.has(cle(nom)) ? choisis.filter((n) => cle(n) !== cle(nom)) : [...choisis, nom]);
+  const toutCocher = () => onChange([...choisis, ...visibles.map((p) => p.nom).filter((n) => !pris.has(cle(n)))]);
+  const toutDecocher = () => { const v = new Set(visibles.map((p) => cle(p.nom))); onChange(choisis.filter((n) => !v.has(cle(n)))); };
+  const ajouterAutre = () => {
+    const n = autre.replace(/\s+/g, " ").trim();
+    if (n.length >= 2 && !pris.has(cle(n))) onChange([...choisis, n]);
+    setAutre("");
+  };
+
+  return (
+    <div className="space-y-2">
+      <button type="button" onClick={() => setOuvert((o) => !o)}
+        className={`${classeChamp} flex items-center justify-between gap-2 text-left font-medium`}>
+        <span className="flex items-center gap-2 min-w-0">
+          <Users className="w-4 h-4 text-ls-blue-600 shrink-0" />
+          <span className="truncate">{choisis.length ? `${choisis.length} personne(s) choisie(s)` : "Choisir les bénéficiaires"}</span>
+        </span>
+        <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${ouvert ? "rotate-180" : ""}`} />
+      </button>
+
+      {ouvert && (
+        <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
+          <div className="p-2 space-y-2 border-b border-slate-200">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un nom…"
+                className={`${classeChamp} pl-9`} />
+            </div>
+            <div className="flex gap-2 text-xs font-bold">
+              <button type="button" onClick={toutCocher} className="px-2.5 py-1.5 rounded-lg bg-ls-blue-50 text-ls-blue-700">Tout cocher{q ? " (résultats)" : ""}</button>
+              <button type="button" onClick={toutDecocher} className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700">Tout décocher</button>
+            </div>
+          </div>
+          <div className="max-h-72 overflow-y-auto p-2 space-y-3">
+            {Object.entries(groupes).sort(([a], [b]) => a.localeCompare(b)).map(([cat, noms]) => (
+              <div key={cat}>
+                <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">{cat}</div>
+                {noms.map((n) => (
+                  <label key={n} className="flex items-center gap-2 py-1.5 px-1 rounded-lg hover:bg-slate-50 text-sm font-medium text-slate-800">
+                    <input type="checkbox" checked={pris.has(cle(n))} onChange={() => basculer(n)} className="w-4 h-4" />
+                    {n}
+                  </label>
+                ))}
+              </div>
+            ))}
+            {!visibles.length && <p className="text-xs text-slate-500 p-1">Aucun nom ne correspond.</p>}
+          </div>
+          <div className="p-2 border-t border-slate-200 flex gap-2">
+            <input value={autre} onChange={(e) => setAutre(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ajouterAutre(); } }}
+              placeholder="Autre personne (chauffeur…)" className={`${classeSaisie} flex-1 min-w-0`} />
+            <button type="button" onClick={ajouterAutre} className="px-3 rounded-lg bg-ls-blue-700 text-white font-bold text-sm shrink-0" aria-label="Ajouter"><Plus className="w-4 h-4" /></button>
+          </div>
+        </div>
+      )}
+
+      {choisis.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {choisis.map((n) => (
+            <span key={n} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-ls-blue-50 text-ls-blue-800 text-xs font-bold">
+              {n}
+              <button type="button" onClick={() => basculer(n)} aria-label={`Retirer ${n}`} className="p-0.5 rounded-full hover:bg-ls-blue-100"><X className="w-3 h-3" /></button>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

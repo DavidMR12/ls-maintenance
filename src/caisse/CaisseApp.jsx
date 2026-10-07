@@ -207,7 +207,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   if (filtre.site) items = items.filter((d) => d.site === filtre.site);
   if (filtre.q) {
     const q = norm(filtre.q);
-    items = items.filter((d) => norm([d.num, d.objet, d.benef, d.site, d.camion, d.typeNom, d.demandeur?.nom, d.executantNom].join(" ")).includes(q));
+    items = items.filter((d) => norm([d.num, d.objet, d.benef, d.site, d.camion, d.typeNom, d.demandeur?.nom, d.executantNom, ...(d.beneficiaires || [])].join(" ")).includes(q));
   }
   items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const filtrer = (statut) => setFiltre((f) => ({ ...f, statut: f.statut === statut && statut !== "tous" ? "tous" : statut }));
@@ -216,7 +216,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
     const signataire = (x) => x?.by?.nom || "";
     const lignes = [["N°", "Date", "Statut", "Nature", "Service", "Site", "Poste (tableau de bord)", "Libellé / Motif", "Camion",
       "Bénéficiaire", "N° Wave", "Montant (FCFA)", "Frais transfert (FCFA)", "Total (FCFA)", "Mode paiement", "Référence paiement",
-      "Justificatif (photo)", "Payeur", "Validé par", "Palier", "Demandeur", "Date paiement", "Fournisseur", "Modèle véhicule", "Cause", "Observations"]];
+      "Justificatif (photo)", "Payeur", "Validé par", "Palier", "Demandeur", "Date paiement", "Fournisseur", "Modèle véhicule", "Cause", "Observations", "Bénéficiaires rations"]];
     [...liste].sort((a, b) => (a.num || "").localeCompare(b.num || "")).forEach((d) => lignes.push([
       d.num, formatDate(d.date), STATUTS[d.statut], d.typeNom, d.service, d.site, d.poste || "", d.objet, d.camion || "",
       d.benef, d.wave || "", d.montant, d.frais, d.total, d.paiement ? d.paiement.mode : d.mode, d.paiement ? d.paiement.ref : "",
@@ -224,6 +224,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
       (d.circuit || []).filter((s) => s.fait).map((s) => signataire(s.fait)).join(" + "), d.palier || "", d.demandeur?.nom || "",
       d.paiement ? formatDateHeure(d.paiement.at) : "", d.fournisseur || "", d.modele || "", d.cause || "",
       (d.obs || "") + (d.refus ? ` | Refus : ${d.refus.motif}` : ""),
+      (d.beneficiaires || []).join(" + "),
     ]));
     telechargerCsv(`caisse_LS_${mois}.csv`, lignes);
   };

@@ -18,6 +18,16 @@ const signature = (u) => ({ uid: u.uid || null, nom: u.nom || "" });
 const histo = (u, now, action, note = "") => ({ at: now, by: signature(u), action, note });
 const copie = (d) => JSON.parse(JSON.stringify(d));
 
+/** Personnes qui bénéficient des rations : noms nettoyés, sans doublon (rations uniquement) */
+export function nettoyerBeneficiaires(liste, type) {
+  if (type !== "ration" || !Array.isArray(liste)) return [];
+  const vus = new Set();
+  return liste
+    .map((n) => String(n || "").replace(/\s+/g, " ").trim().slice(0, 80))
+    .filter((n) => n && !vus.has(n.toUpperCase()) && vus.add(n.toUpperCase()))
+    .slice(0, 200);
+}
+
 /** Champs saisis, recalculés côté serveur (on ne fait pas confiance aux totaux envoyés) */
 function champsSaisis(v, config) {
   const t = typeDe(v.type, config);
@@ -33,6 +43,7 @@ function champsSaisis(v, config) {
       type: v.type, typeNom: t.nom, poste: t.poste, service: v.service, site: v.site, date: v.date,
       mois: moisDe(v.date), objet: String(v.objet || "").trim(), camion: String(v.camion || "").toUpperCase(),
       lignes, montant, frais, total, mode: v.mode, benef: String(v.benef || "").trim(),
+      beneficiaires: nettoyerBeneficiaires(v.beneficiaires, v.type),
       wave: String(v.wave || "").replace(/[^\d+]/g, ""), executant: v.executant || "",
       executantNom: v.executantNom || "", obs: v.obs || "", modele: v.modele || "",
       fournisseur: v.fournisseur || "", cause: v.cause || "", devis: v.devis || "",

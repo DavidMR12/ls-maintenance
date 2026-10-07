@@ -5,7 +5,7 @@ import {
   peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler,
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
-  formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig,
+  formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires,
 } from "./index.js";
 
 const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
@@ -318,5 +318,31 @@ describe("configuration", () => {
     const { erreurs } = validerConfig({ ...CONFIG_DEFAUT, fraisPct: 50, seuils });
     expect(erreurs).toContain("Frais de transfert : entre 0 et 10 %.");
     expect(erreurs.some((e) => e.includes("au moins un rôle"))).toBe(true);
+  });
+});
+
+describe("bénéficiaires des rations", () => {
+  it("nettoie la liste : espaces, doublons, vides", () => {
+    expect(nettoyerBeneficiaires([" Koné  Ali ", "KONÉ ALI", "", "Traoré"], "ration")).toEqual(["Koné Ali", "Traoré"]);
+  });
+  it("ne garde rien pour un autre type que la ration", () => {
+    expect(nettoyerBeneficiaires(["Koné"], "carburant")).toEqual([]);
+    expect(nettoyerBeneficiaires("Koné", "ration")).toEqual([]);
+  });
+  it("avertit (sans bloquer) quand aucun bénéficiaire n'est choisi pour une ration", () => {
+    const base = { type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05", objet: "Ration convoi Tongon",
+      lignes: [{ lib: "Ration", mt: 5000 }], montant: 5000, frais: 0, total: 5000, mode: "Espèces", benef: "Koné Ali",
+      executant: "c1", executantNom: "Caisse", demandeurNom: "Sup" };
+    const sans = controlerDemande(base, { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
+    expect(sans.checks).toContainEqual({ s: "warn", m: "Préciser qui bénéficie des rations" });
+    const avec = controlerDemande({ ...base, beneficiaires: ["A", "B"] }, { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
+    expect(avec.checks).toContainEqual({ s: "ok", m: "2 bénéficiaire(s) des rations" });
+  });
+  it("enregistre les bénéficiaires à la création d'une demande de ration", () => {
+    const v = { type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05", objet: "Ration convoi Tongon",
+      lignes: [{ lib: "Ration", mt: 5000 }], mode: "Espèces", benef: "Koné Ali", executant: "c1", executantNom: "Caisse",
+      demandeurNom: "Sup", beneficiaires: ["Koné Ali", "Traoré Moussa"] };
+    const d = creerDemande(v, SUP, config, { now: NOW, num: "LS-2610-001" });
+    expect(d.beneficiaires).toEqual(["Koné Ali", "Traoré Moussa"]);
   });
 });

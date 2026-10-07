@@ -30,7 +30,7 @@ export function exigencesFamille(fam) {
 /**
  * Contrôles d'une demande en cours de saisie.
  * @param v        valeurs du formulaire (type, service, site, date, objet, camion, lignes, montant,
- *                 frais, total, mode, benef, wave, executant, executantNom, demandeurNom,
+ *                 frais, total, mode, benef, beneficiaires (rations), wave, executant, executantNom, demandeurNom,
  *                 modele, fournisseur, cause, devis)
  * @param ctx      { config, photos: [{label}], autres: demandes existantes (hors celle modifiée), aujourdhui }
  * @returns {{ checks: Array<{s: "ok"|"warn"|"ko", m: string}>, bloquant: boolean, circuit }}
@@ -75,6 +75,10 @@ export function controlerDemande(v, ctx) {
   } else if (!photos.length) warn("Aucune photo jointe — recommandé pour la caisse");
 
   if (t.camion && !pieces && !v.camion) warn("Immatriculation du camion recommandée pour ce type de dépense");
+  if (v.type === "ration") {
+    const n = (v.beneficiaires || []).length;
+    n ? ok(`${n} bénéficiaire(s) des rations`) : warn("Préciser qui bénéficie des rations");
+  }
   if (v.type === "ration" && lignes.some((l) => l.mt > 10000)) {
     warn("Ration supérieure à 10 000 F sur une ligne : vérifiez le barème (5 000 / 2 500 / 1 000 F)");
   }

@@ -127,6 +127,14 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           {info.map(([k, v]) => (
             <div key={k} className="min-w-0"><dt className="text-[11px] font-bold text-slate-500">{k}</dt><dd className="text-sm font-medium text-slate-900 break-words">{v}</dd></div>
           ))}
+          {d.beneficiaires?.length > 0 && (
+            <div className="col-span-2">
+              <dt className="text-[11px] font-bold text-slate-500">Bénéficiaires des rations ({d.beneficiaires.length})</dt>
+              <dd className="flex flex-wrap gap-1.5 mt-1">
+                {d.beneficiaires.map((n) => <span key={n} className="px-2 py-0.5 rounded-full bg-ls-blue-50 text-ls-blue-800 text-xs font-bold">{n}</span>)}
+              </dd>
+            </div>
+          )}
           {d.obs && <div className="col-span-2"><dt className="text-[11px] font-bold text-slate-500">Observations</dt><dd className="text-sm text-slate-900 whitespace-pre-wrap">{d.obs}</dd></div>}
         </dl>
       </Carte>
