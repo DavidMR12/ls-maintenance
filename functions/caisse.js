@@ -11,6 +11,7 @@
 //   compteurs/LS-AAMM      { n } compteur du mois (numéros LS-AAMM-NNN)
 //   caisse_config/config   paramètres (DG) ; à défaut, CONFIG_DEFAUT
 // Photos : Storage photos/caisse/… (envoyées par l'application avant l'action).
+// Rations : la liste `beneficiaires` est nettoyée par shared/caisse/transitions.js (v31).
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import {
