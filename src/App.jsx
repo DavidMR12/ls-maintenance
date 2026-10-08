@@ -64,9 +64,13 @@ const INTERVALLE_VIDANGE = { km: 10000, h: 250 };
 
 // Sites actifs (proposés à la saisie). CML, PFO Odienné et ORYX Gaz ne sont plus
 // des partenaires : retirés de la saisie, mais toujours affichés là où ils ont des données.
+// Sites existants gardés tels quels (ils sont enregistrés dans les saisies et le stock) ;
+// ajout en v36 des sites de la liste de la Caisse qui manquaient.
 const SITES = [
+  "Siège LS", "Abidjan (atelier SOCIDA)",
   "Mine Tengrela", "Kasseré", "Tongon",
-  "Abidjan (atelier SOCIDA)", "Soubré", "Bouaké",
+  "Korhogo", "Fonondara / Boundiali", "Gabiadji",
+  "Soubré", "PFO Odienné", "Olodio / San Pedro", "Nassian", "Bouaké",
   "En transit / Route", "Autre",
 ];
 
@@ -1017,7 +1021,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 35 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 36 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1261,7 +1265,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 35 — {new Date().toISOString().slice(0, 10)}
+              VERSION 36 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1577,7 +1581,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 35 — {new Date().toISOString().slice(0, 10)}
+          VERSION 36 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
