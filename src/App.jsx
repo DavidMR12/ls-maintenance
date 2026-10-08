@@ -437,6 +437,15 @@ const achatMontant = (e) => {
   return 0;
 };
 
+/** Quantité d'un achat (1 si non renseignée) */
+const quantiteAchat = (e) => Math.max(1, Number(e.quantite) || 1);
+/** Prix unitaire d'un achat : enregistré (entrée en stock), sinon montant total ÷ quantité */
+const prixUnitaireAchat = (e) => {
+  if (Number(e.prix_unitaire) > 0) return Number(e.prix_unitaire);
+  const total = achatMontant(e);
+  return total ? Math.round(total / quantiteAchat(e)) : 0;
+};
+
 const sumDepenses = (e) =>
   (Array.isArray(e.ot_depenses) ? e.ot_depenses : []).reduce((s, d) => s + (Number(d.montant) || 0), 0);
 
@@ -1014,7 +1023,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 39 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 40 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1258,7 +1267,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 39 — {new Date().toISOString().slice(0, 10)}
+              VERSION 40 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1574,7 +1583,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 39 — {new Date().toISOString().slice(0, 10)}
+          VERSION 40 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -2701,7 +2710,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
 
           {needsMontant && (
             <section>
-              <SectionLabel>5. Montant (FCFA)</SectionLabel>
+              <SectionLabel>5. Montant total (FCFA)</SectionLabel>
               <div className="relative">
                 <input type="text" inputMode="numeric"
                   value={montant ? new Intl.NumberFormat("fr-FR").format(Number(String(montant).replace(/\D/g, ""))) : ""}
@@ -2710,6 +2719,11 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
                   className="w-full px-4 py-4 rounded-xl border-2 border-purple-300 bg-purple-50 text-2xl font-black text-purple-900 text-right" />
                 <span className="absolute right-4 bottom-2 text-purple-700 font-bold text-sm pointer-events-none">FCFA</span>
               </div>
+              {needsPiece && Number(quantite) > 1 && Number(montant) > 0 && (
+                <p className="text-sm text-purple-800 mt-1.5">
+                  Total pour {quantite} unités, soit <b>{fmtFCFA(Math.round(Number(montant) / Number(quantite)))}</b> par unité.
+                </p>
+              )}
               <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
                 placeholder="Fournisseur *"
                 className={`w-full mt-2 px-3 py-3 rounded-xl border-2 bg-white font-medium ${
@@ -6673,6 +6687,11 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
                   {type?.label}{e.quantite > 1 ? ` · × ${e.quantite}` : ""}
                   {" · "}{e.camion ? enginId(e.camion) : e.achat_general ? "Achat général (atelier)" : <span className="text-red-600 font-bold">engin non renseigné</span>}
                   {e.site ? ` · ${e.site}` : ""}
+                </div>
+                <div className="mt-1 grid grid-cols-3 gap-1 rounded-lg bg-purple-50 px-2 py-1.5 text-center">
+                  <div><div className="text-[10px] font-bold uppercase text-purple-500">Quantité</div><div className="text-sm font-black text-purple-900">{quantiteAchat(e)}</div></div>
+                  <div><div className="text-[10px] font-bold uppercase text-purple-500">Prix unitaire</div><div className="text-sm font-black text-purple-900">{fmtFCFA(prixUnitaireAchat(e))}</div></div>
+                  <div><div className="text-[10px] font-bold uppercase text-purple-500">Total</div><div className="text-sm font-black text-purple-900">{fmtFCFA(achatMontant(e))}</div></div>
                 </div>
                 <div className="text-xs text-slate-600">
                   Fournisseur : {e.fournisseur ? <b>{e.fournisseur}</b> : <span className="text-red-600 font-bold">non renseigné</span>}
