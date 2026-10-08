@@ -16,6 +16,8 @@ export function fusionnerConfig(enregistree) {
   // Sites : liste commune à la Maintenance et à la Caisse (functions/shared/sites.js)
   c.sites = [...SITES];
   if (!(Number(c.seuilSolde) >= 0)) c.seuilSolde = SEUIL_SOLDE_DEFAUT;
+  // Chèque : mode de paiement demandé par la Direction (octobre 2026), ajouté s'il manque
+  if (!c.modes.some((m) => /ch[eè]que/i.test(m))) c.modes = [...c.modes, "Chèque"];
   return c;
 }
 

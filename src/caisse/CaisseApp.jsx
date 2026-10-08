@@ -8,7 +8,8 @@ import {
   Check, Receipt, Camera, Loader2, WifiOff, Wallet,
 } from "lucide-react";
 import Logo from "../Logo";
-import { suivreUtilisateurs } from "../session";
+import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
+import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   STATUTS, formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas,
   etapeCourante, peutValider, peutPayer,
@@ -21,7 +22,9 @@ import Parametres from "./Parametres";
 import Solde, { AlerteSolde } from "./Solde";
 
 export default function CaisseApp({ session, onMenu, onToast }) {
-  const [config, setConfig] = useState(null);
+  const [configBase, setConfigBase] = useState(null);
+  const [sitesAjoutes, setSitesAjoutes] = useState([]);
+  const config = useMemo(() => configBase && { ...configBase, sites: tousLesSites(sitesAjoutes) }, [configBase, sitesAjoutes]);
   const [mois, setMois] = useState(moisDe(aujourdhui()));
   const [duMois, setDuMois] = useState(null);
   const [enAttente, setEnAttente] = useState([]);
@@ -45,7 +48,8 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   useEffect(() => (voitSolde ? suivreSolde(setSolde) : undefined), [voitSolde]);
   useEffect(() => (voitSolde ? suivreMouvements(setMouvements) : undefined), [voitSolde]);
 
-  useEffect(() => suivreConfigCaisse(setConfig), []);
+  useEffect(() => suivreConfigCaisse(setConfigBase), []);
+  useEffect(() => suivreSitesAjoutes(setSitesAjoutes), []);
   useEffect(() => suivreUtilisateurs(setUtilisateurs), []);
   useEffect(() => suivrePersonnel(setPersonnel), []);
 
@@ -163,7 +167,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             <p className="text-sm text-slate-600">Réception des lots et envois vers les sites : prochaine étape du module Caisse.</p>
           </div>
         )}
-        {vue === "param" && <Parametres {...contexte} personnel={personnel} lectureSeule={!estDG} />}
+        {vue === "param" && <Parametres {...contexte} personnel={personnel} sitesAjoutes={sitesAjoutes} lectureSeule={!estDG && !session.support} />}
       </main>
 
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">

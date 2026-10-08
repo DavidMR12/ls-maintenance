@@ -11,7 +11,7 @@ const copie = (c) => JSON.parse(JSON.stringify(c));
 const lignes = (l) => (l || []).join("\n");
 const versListe = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
 
-export default function Parametres({ config, utilisateurs, personnel, onToast, lectureSeule }) {
+export default function Parametres({ config, utilisateurs, personnel, sitesAjoutes = [], onToast, lectureSeule }) {
   const [c, setC] = useState(() => copie(config));
   const [modifie, setModifie] = useState(false);
   const [enCours, setEnCours] = useState(false);
@@ -189,7 +189,9 @@ export default function Parametres({ config, utilisateurs, personnel, onToast, l
         {!ro && <button type="button" onClick={() => maj((y) => { y.catalogue.push({ fam: "", pieces: [] }); })} className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une famille</button>}
       </Carte>
 
-      <CartePersonnel personnel={personnel} onToast={onToast} lectureSeule={ro} />
+      <CarteSites sites={config.sites} ajouts={sitesAjoutes} onToast={onToast} lectureSeule={ro} />
+
+      <CartePersonnel personnel={personnel} sites={config.sites} onToast={onToast} lectureSeule={ro} />
 
       <Carte titre="Équipe">
         <p className="text-xs text-slate-500">L’équipe de la caisse, ce sont les comptes avec un rôle Caisse (écran Comptes de la Direction).</p>
@@ -235,8 +237,10 @@ const depuisTexte = (t) => String(t || "").split("\n").map((l) => {
 }).filter((p) => p.nom);
 
 /** Liste du personnel proposée dans les demandes (bénéficiaire, rations) */
-function CartePersonnel({ personnel, onToast, lectureSeule }) {
+function CartePersonnel({ personnel, sites, onToast, lectureSeule }) {
   const [texte, setTexte] = useState(null);
+  const [nouveau, setNouveau] = useState({ nom: "", poste: "CHAUFFEUR POIDS LOURD", categorie: "CONDUITE POIDS LOURDS", site: "" });
+  const categories = [...new Set([...(personnel?.personnel || []).map((p) => p.categorie), "CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"])].filter(Boolean).sort();
   const [enCours, setEnCours] = useState(false);
   const liste = personnel?.personnel || [];
   const date = personnel?.modifieLe?.toDate?.();
@@ -247,8 +251,10 @@ function CartePersonnel({ personnel, onToast, lectureSeule }) {
       const r = await commandeCaisse("enregistrerPersonnel", donnees);
       onToast(`${message} : ${r.nombre} personne(s)`);
       setTexte(null);
+      return true;
     } catch (e) {
       onToast("❌ " + messageErreur(e), "err");
+      return false;
     } finally {
       setEnCours(false);
     }
@@ -282,6 +288,27 @@ function CartePersonnel({ personnel, onToast, lectureSeule }) {
                 className="px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm">Modifier la liste</button>
             )}
           </div>
+          {liste.length > 0 && texte === null && (
+            <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
+              <div className="text-xs font-black uppercase text-slate-500">Ajouter une personne (chauffeur, nouvel employé…)</div>
+              <input value={nouveau.nom} onChange={(e) => setNouveau((x) => ({ ...x, nom: e.target.value }))} placeholder="NOM ET PRÉNOMS" className={classeChamp} />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input value={nouveau.poste} onChange={(e) => setNouveau((x) => ({ ...x, poste: e.target.value }))} placeholder="Poste" className={classeChamp} />
+                <select value={nouveau.categorie} onChange={(e) => setNouveau((x) => ({ ...x, categorie: e.target.value }))} className={classeChamp}>
+                  {categories.map((c) => <option key={c}>{c}</option>)}
+                </select>
+                <select value={nouveau.site} onChange={(e) => setNouveau((x) => ({ ...x, site: e.target.value }))} className={classeChamp}>
+                  <option value="">Site : —</option>
+                  {(sites || []).map((s) => <option key={s}>{s}</option>)}
+                </select>
+              </div>
+              <button type="button" disabled={enCours || nouveau.nom.trim().length < 3}
+                onClick={() => envoyer({ personnel: [...liste, nouveau] }, `${nouveau.nom.trim().toUpperCase()} ajouté(e)`).then((ok) => ok && setNouveau((x) => ({ ...x, nom: "" })))}
+                className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
+                {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Ajouter à la liste
+              </button>
+            </div>
+          )}
           {texte !== null && (
             <>
               <p className="text-xs text-slate-500">Une personne par ligne : <b>NOM ; POSTE ; CATÉGORIE ; SITE</b>. Ajoutez une ligne pour un nouvel employé, supprimez celle d’un départ.</p>
@@ -295,6 +322,53 @@ function CartePersonnel({ personnel, onToast, lectureSeule }) {
               </div>
             </>
           )}
+        </div>
+      )}
+    </Carte>
+  );
+}
+
+/** Sites : liste de base (tableau de bord) + sites ajoutés par l'administrateur */
+function CarteSites({ sites, ajouts, onToast, lectureSeule }) {
+  const [nom, setNom] = useState("");
+  const [enCours, setEnCours] = useState(false);
+  const agir = async (action, n) => {
+    if (action === "retirer" && !confirm(`Retirer le site « ${n} » de la liste ? Les saisies déjà faites gardent ce site.`)) return;
+    setEnCours(true);
+    try {
+      await commandeCaisse("modifierSites", { action, nom: n });
+      onToast(action === "retirer" ? `Site « ${n} » retiré` : `Site « ${n.trim()} » ajouté`);
+      if (action === "ajouter") setNom("");
+    } catch (e) {
+      onToast("❌ " + messageErreur(e), "err");
+    } finally {
+      setEnCours(false);
+    }
+  };
+  return (
+    <Carte titre={`Sites (${sites.length})`}>
+      <p className="text-xs text-slate-500">Liste commune à la Maintenance et à la Caisse. Les sites ajoutés ici apparaissent partout.</p>
+      <div className="flex flex-wrap gap-1.5">
+        {sites.map((s) => {
+          const ajoute = ajouts.includes(s);
+          return (
+            <span key={s} className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-bold ${ajoute ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
+              {s}
+              {ajoute && !lectureSeule && (
+                <button type="button" disabled={enCours} onClick={() => agir("retirer", s)} aria-label={`Retirer ${s}`} className="px-1 font-black">×</button>
+              )}
+            </span>
+          );
+        })}
+      </div>
+      {!lectureSeule && (
+        <div className="flex gap-2">
+          <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Nouveau site"
+            onKeyDown={(e) => { if (e.key === "Enter" && nom.trim()) { e.preventDefault(); agir("ajouter", nom); } }} className={`${classeChamp} flex-1`} />
+          <button type="button" disabled={enCours || nom.trim().length < 2} onClick={() => agir("ajouter", nom)}
+            className="flex items-center gap-1 px-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shrink-0">
+            {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Ajouter
+          </button>
         </div>
       )}
     </Carte>

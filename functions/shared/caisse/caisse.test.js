@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { SITES, siteActuel } from "../sites.js";
+import { SITES, siteActuel, tousLesSites, verifierNouveauSite } from "../sites.js";
 import {
   CONFIG_DEFAUT, calculerTotaux, lignePiece, estMobileMoney, formatF,
   palierPour, circuitPour, etapesDuPalier,
@@ -7,7 +7,7 @@ import {
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
-  fournisseurManquant, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
+  fournisseurManquant, POUR_STOCK, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
 } from "./index.js";
 
 const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
@@ -450,6 +450,29 @@ describe("rations sans camion", () => {
     const v = avecTotaux(form({ type: "pieces", service: "Maintenance", camion: "MALADE", modele: "HOWO", cause: "Usure normale",
       lignes: [{ lib: "x", mt: 10000, piece: { fam: "Moteur", nom: "Joint", qte: 1, pu: 10000, ref: "R1" } }] }));
     const ctl = controlerDemande(v, { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
-    expect(ctl.checks).toContainEqual({ s: "ko", m: "Immatriculation du camion ou de l’engin obligatoire pour une pièce" });
+    expect(ctl.checks).toContainEqual({ s: "ko", m: "Immatriculation du camion ou de l’engin obligatoire pour une pièce (ou « Pour le stock du site »)" });
+  });
+});
+
+describe("chèque, achat pour le stock, sites ajoutés", () => {
+  it("le mode Chèque est toujours proposé", () => {
+    expect(fusionnerConfig({ modes: ["Espèces"] }).modes).toEqual(["Espèces", "Chèque"]);
+    expect(fusionnerConfig({ modes: ["Chèque", "Espèces"] }).modes).toEqual(["Chèque", "Espèces"]);
+  });
+  it("pièces pour le stock du site : camion et modèle facultatifs", () => {
+    const v = avecTotaux(form({ type: "pieces", service: "Maintenance", camion: POUR_STOCK, modele: "", cause: "Entretien préventif",
+      lignes: [{ lib: "x", mt: 10000, piece: { fam: "Lubrifiants et fluides", nom: "Huile moteur", spec: "15W-40 20 L", qte: 1, pu: 10000 } }] }));
+    const ctl = controlerDemande(v, { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
+    expect(ctl.checks).toContainEqual({ s: "ok", m: "Achat pour le stock du site : TONGON" });
+    expect(ctl.checks.some((c) => c.m.startsWith("Indiquer la marque et le modèle"))).toBe(false);
+    expect(ctl.checks.some((c) => c.m.startsWith("Immatriculation"))).toBe(false);
+  });
+  it("sites ajoutés : sans doublon avec la liste de base", () => {
+    expect(tousLesSites(["Bouna", "tongon", "Bouna"])).toEqual([...SITES, "Bouna"]);
+    expect(verifierNouveauSite("  Bouna ", []).nom).toBe("Bouna");
+    expect(verifierNouveauSite("TONGON", []).erreur).toMatch(/existe déjà/);
+    expect(verifierNouveauSite("Kasseré", []).erreur).toMatch(/existe déjà/);
+    expect(verifierNouveauSite("Bouna", ["Bouna"]).erreur).toMatch(/existe déjà/);
+    expect(verifierNouveauSite("x").erreur).toMatch(/2 à 40/);
   });
 });

@@ -92,6 +92,12 @@ service cloud.firestore {
       allow read: if membreCaisse();
       allow write: if false;
     }
+    // Sites ajoutés par l'administrateur (Maintenance et Caisse) : écrits par les fonctions
+    match /config/sites {
+      allow read: if request.auth != null && request.auth.token.get('actif', false) == true;
+      allow write: if false;
+    }
+
     // Solde de la caisse : RAF et DG (et support technique) uniquement ; écrit par les fonctions
     function voitSolde() {
       return request.auth != null && request.auth.token.get('actif', false) == true

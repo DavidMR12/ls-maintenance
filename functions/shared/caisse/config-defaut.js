@@ -217,7 +217,8 @@ export const CONFIG_DEFAUT = {
   "modes": [
     "Mobile money (Wave)",
     "Espèces",
-    "Virement bancaire"
+    "Virement bancaire",
+    "Chèque"
   ],
   "equipe": [],
   "modeles": [

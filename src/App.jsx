@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
 import { FAMILLES, ENGINS, getEngin, enginId } from "./data/parc";
-import { SITES } from "../functions/shared/sites.js";
+import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
@@ -10,6 +10,7 @@ import CaisseApp from "./caisse/CaisseApp";
 import VignetteArticle from "./IconeArticle";
 import {
   suivreSession, suivreAnnuaire, seDeconnecter, changerMonCode, messageErreur, appeler, rafraichirSession, LONGUEUR_MIN_MDP,
+  suivreSitesAjoutes,
   LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
 } from "./session";
 import { app as firebaseApp, VAPID_PUBLIC_KEY } from "./firebase";
@@ -65,7 +66,9 @@ const INTERVALLE_VIDANGE = { km: 10000, h: 250 };
 
 // Sites actifs (proposés à la saisie). CML, PFO Odienné et ORYX Gaz ne sont plus
 // des partenaires : retirés de la saisie, mais toujours affichés là où ils ont des données.
-// Sites : liste commune Maintenance / Caisse, voir functions/shared/sites.js
+// Sites : liste commune Maintenance / Caisse (functions/shared/sites.js) + sites ajoutés
+// par l'administrateur (config/sites), mise à jour à chaque rendu comme le personnel.
+let SITES = tousLesSites();
 
 /** Sites actifs + anciens sites encore présents dans les données (consultation, synthèse) */
 const sitesAvecHistorique = (...listes) => {
@@ -478,6 +481,7 @@ export default function App() {
   const [pinModal, setPinModal] = useState(false);
   // Connexion individuelle : session (undefined = en cours), annuaire public (undefined = en cours)
   const [session, setSession] = useState(undefined);
+  const [sitesAjoutes, setSitesAjoutes] = useState([]);
   const [annuaire, setAnnuaire] = useState(undefined);
   const [activation, setActivation] = useState(false);
   const [module, setModule] = useState(() => {
@@ -496,6 +500,7 @@ export default function App() {
   // Sinon (avant la bascule) : ancien fonctionnement, nom choisi dans la liste + code admin.
   const modeComptes = Array.isArray(annuaire) && annuaire.length > 0;
   if (modeComptes) definirPersonnel(annuaire);
+  SITES = tousLesSites(sitesAjoutes);
   const me = modeComptes ? (session ? nomActuel(session.nom) : null) : meChoisi;
   const isAdmin = modeComptes ? session?.roleMaintenance === "responsable" : adminPin;
   const choisirModule = (m) => {
@@ -561,6 +566,8 @@ export default function App() {
 
   useEffect(() => suivreSession(setSession), []);
   useEffect(() => suivreAnnuaire(setAnnuaire), []);
+  // Sites ajoutés par l'administrateur : lisibles une fois connecté
+  useEffect(() => (session?.uid ? suivreSitesAjoutes(setSitesAjoutes) : undefined), [session?.uid]);
 
   useEffect(() => {
     const unsub = subscribeEntries((items) => {
@@ -1023,7 +1030,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 42 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 43 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1267,7 +1274,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 42 — {new Date().toISOString().slice(0, 10)}
+              VERSION 43 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1583,7 +1590,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 42 — {new Date().toISOString().slice(0, 10)}
+          VERSION 43 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 

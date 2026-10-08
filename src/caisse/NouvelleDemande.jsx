@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Chec
 import {
   CONSTANTES, ROLE_COURT, ROLES_EXECUTANTS, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
-  controlerDemande, plafondPrecedent, peutModifier, CAS_SANS_CAMION,
+  controlerDemande, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
@@ -116,7 +116,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     const nt = typeDe(k, config);
     const memeForme = estTypePieces(k) === estTypePieces(x.type);
     // « Pas de camion » / « Malade » n'existent que pour les rations
-    const camion = k !== "ration" && CAS_SANS_CAMION.includes(x.camion) ? "" : x.camion;
+    const camion = (k !== "ration" && CAS_SANS_CAMION.includes(x.camion)) || (!estTypePieces(k) && estPourStock(x.camion)) ? "" : x.camion;
     return { ...x, type: k, camion, service: nt.service || x.service, lignes: memeForme ? x.lignes : [ligneVide(k, config)] };
   });
   const majLigne = (i, l) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? l : y)) }));
@@ -200,7 +200,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           </Champ>
           <Champ label="Date" requis><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
           <Champ label="Camion / engin" requis={pieces}>
-            <ChoixUnique valeur={f.camion} options={f.type === "ration" ? [...OPTIONS_RATION, ...OPTIONS_ENGINS] : OPTIONS_ENGINS}
+            <ChoixUnique valeur={f.camion}
+              options={f.type === "ration" ? [...OPTIONS_RATION, ...OPTIONS_ENGINS] : pieces ? [...OPTIONS_PIECES, ...OPTIONS_ENGINS] : OPTIONS_ENGINS}
               vide="Choisir le camion / engin" libelleAutre="Autre engin (plaque)"
               majuscules onChange={(id) => setF((x) => {
                 const e = getEngin(id);
@@ -226,7 +227,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               Décrivez chaque pièce précisément : famille, pièce exacte, référence gravée, position, qualité. Joignez la photo de l’ancienne pièce ou de sa plaque.
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Champ label="Marque et modèle du véhicule" requis>
+              <Champ label="Marque et modèle du véhicule" requis={!estPourStock(f.camion)}>
                 <input value={f.modele} onChange={(e) => set("modele", e.target.value)} list="caisse-modeles" placeholder="ex. HOWO A7 420" className={classeChamp} />
                 <datalist id="caisse-modeles">{(config.modeles || []).map((m) => <option key={m} value={m} />)}</datalist>
               </Champ>
@@ -386,6 +387,11 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
 const OPTIONS_RATION = [
   { valeur: "PAS DE CAMION", libelle: "Pas de camion", detail: "maintenancier, personnel au sol", groupe: "Autres cas" },
   { valeur: "MALADE", libelle: "Malade", detail: "personne malade", groupe: "Autres cas" },
+];
+
+// Pièces : achat pour le magasin d'un site, sans camion
+const OPTIONS_PIECES = [
+  { valeur: POUR_STOCK, libelle: "Pour le stock du site", detail: "achat pour le magasin, sans camion", groupe: "Autres cas" },
 ];
 
 // Engins du registre du parc, rangés par famille

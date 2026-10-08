@@ -15,6 +15,7 @@
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import personnelInitial from "./shared/personnel-initial.json" with { type: "json" };
+import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, payer, joindreRecu, modifier, annuler, validerPersonnel,
@@ -212,8 +213,29 @@ async function enregistrerPersonnel(request) {
   return { nombre: personnel.length };
 }
 
+/** Sites ajoutés par l'administrateur (DG ou support) : config/sites { ajouts } */
+async function modifierSites(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.includes("DG") && request.auth.token.t !== true) throw new ErreurCaisse("permission-denied", "Réservé à la Direction générale.");
+  const ref = db().doc("config/sites");
+  return db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const ajouts = s.exists && Array.isArray(s.data().ajouts) ? s.data().ajouts : [];
+    let liste;
+    if (request.data?.action === "retirer") {
+      liste = ajouts.filter((n) => n !== request.data?.nom);
+    } else {
+      const r = verifierNouveauSite(request.data?.nom, ajouts);
+      if (r.erreur) throw new ErreurCaisse("invalid-argument", r.erreur);
+      liste = [...ajouts, r.nom];
+    }
+    tx.set(ref, { ajouts: liste, modifieLe: FieldValue.serverTimestamp(), modifiePar: { uid: u.uid, nom: u.nom } });
+    return { ajouts: liste };
+  });
+}
+
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuDemande,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
-  approvisionnerCaisse, definirSoldeCaisse,
+  approvisionnerCaisse, definirSoldeCaisse, modifierSites,
 };

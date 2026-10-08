@@ -41,5 +41,27 @@ const PAR_CLE = new Map([
   ...SITES.map((s) => [cle(s), s]),
 ]);
 
+/**
+ * Liste complète : sites de base + sites ajoutés par l'administrateur (config/sites).
+ * Un ajout identique (accents, majuscules, « / ») à un site existant est ignoré.
+ */
+export function tousLesSites(ajouts = []) {
+  const vus = new Set(SITES.map(cle));
+  const plus = [];
+  for (const a of Array.isArray(ajouts) ? ajouts : []) {
+    const n = String(a || "").replace(/\s+/g, " ").trim();
+    if (n && !vus.has(cle(n))) { vus.add(cle(n)); plus.push(n); }
+  }
+  return [...SITES, ...plus];
+}
+
+/** Nom de site saisi par l'administrateur : nettoyé, ou erreur (texte) */
+export function verifierNouveauSite(nom, ajouts = []) {
+  const n = String(nom || "").replace(/\s+/g, " ").trim();
+  if (n.length < 2 || n.length > 40) return { erreur: "Nom de site : 2 à 40 caractères." };
+  if (tousLesSites(ajouts).some((s) => cle(s) === cle(n)) || PAR_CLE.has(cle(n))) return { erreur: `Le site « ${n} » existe déjà.` };
+  return { nom: n };
+}
+
 /** Nom actuel d'un site (« Kasseré » → « Tengréla », « TONGON » → « Tongon ») ; inconnu : inchangé */
 export const siteActuel = (s) => (s && typeof s === "string" ? PAR_CLE.get(cle(s)) || s : s);

@@ -208,6 +208,13 @@ export function suivreEtatMotDePasseCaisse(callback) {
     (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
 }
 
+/** Sites ajoutés par l'administrateur (config/sites) : liste de noms ([] si aucun) */
+export function suivreSitesAjoutes(callback) {
+  return onSnapshot(doc(db, "config", "sites"),
+    (snap) => callback(snap.exists() && Array.isArray(snap.data().ajouts) ? snap.data().ajouts : []),
+    () => callback([]));
+}
+
 export const LIBELLES_ROLE_MAINTENANCE = {
   responsable: "Responsable (validations, synthèse)",
   saisie: "Saisie",
