@@ -377,7 +377,12 @@ describe("sites (liste commune)", () => {
     expect(siteActuel("FONONDARA / BOUNDIALI")).toBe("Fonondara/Boundiali");
   });
   it("laisse inchangé un site inconnu (historique)", () => {
-    expect(siteActuel("PFO Odienné")).toBe("PFO Odienné");
+    expect(siteActuel("Site inconnu")).toBe("Site inconnu");
+  });
+  it("PFO Odienné, ORYX Gaz et Bouaké vont vers Hors site", () => {
+    expect(siteActuel("PFO Odienné")).toBe("Hors site");
+    expect(siteActuel("ORYX Gaz")).toBe("Hors site");
+    expect(siteActuel("PFO ODIENNÉ")).toBe("Hors site");
     expect(siteActuel(null)).toBe(null);
   });
   it("la Caisse utilise toujours la liste commune", () => {

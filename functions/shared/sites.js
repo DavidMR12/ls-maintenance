@@ -22,11 +22,14 @@ const ANCIENS_SITES = {
   "Abidjan (atelier SOCIDA)": "Abidjan",
   "Soubré": "PFO Soubré",
   "Bouaké": "Hors site", // ville de transit (carburant), pas un site
+  "PFO Odienné": "Hors site",
+  "ORYX Gaz": "Hors site",
   "En transit / Route": "Hors site",
   "Autre": "Hors site",
   "Fonondara / Boundiali": "Fonondara/Boundiali",
   "Olodio / San Pedro": "Olodio",
   // Caisse (première configuration)
+  "PFO ODIENNÉ": "Hors site",
   "TENGRELA / KASSÉRÉ": "Tengréla",
   "OLODIO / SAN PEDRO": "Olodio",
   "FONONDARA / BOUNDIALI": "Fonondara/Boundiali",
