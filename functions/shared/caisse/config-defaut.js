@@ -181,6 +181,63 @@ export const CONFIG_DEFAUT = {
       "camion": false
     },
     {
+      "k": "salaire",
+      "nom": "Salaire",
+      "icon": "salaire",
+      "service": "Administration",
+      "poste": "Salaires",
+      "photo": false,
+      "camion": false,
+      "circuit": [
+        {
+          "role": "CAISSE",
+          "nom": "KONE TILOKENI"
+        },
+        {
+          "role": "RAF"
+        },
+        {
+          "role": "DG"
+        }
+      ]
+    },
+    {
+      "k": "heures_sup",
+      "nom": "Heures supplémentaires",
+      "icon": "heures",
+      "service": "Administration",
+      "poste": "Heures supplémentaires",
+      "photo": false,
+      "camion": false
+    },
+    {
+      "k": "repas",
+      "nom": "Repas entreprise",
+      "icon": "repas",
+      "service": "Administration",
+      "poste": "Repas entreprise",
+      "photo": false,
+      "camion": false
+    },
+    {
+      "k": "avance",
+      "nom": "Prêt / avance sur salaire",
+      "icon": "avance",
+      "service": "Administration",
+      "poste": "Avances sur salaire",
+      "photo": false,
+      "camion": false
+    },
+    {
+      "k": "sante",
+      "nom": "Santé",
+      "icon": "sante",
+      "service": "Administration",
+      "poste": "Santé",
+      "photo": false,
+      "camion": false
+    },
+    {
       "k": "autre",
       "nom": "Autre",
       "icon": "dots",

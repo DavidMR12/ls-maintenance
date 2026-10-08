@@ -3,12 +3,14 @@ import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
   Soup, Route, Fuel, Bus, Wrench, CircleDot, HardHat, BedDouble, Home, FileText, Brush, MoreHorizontal, X,
+  Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse,
 } from "lucide-react";
 import { ROLE_COURT, pad } from "../../functions/shared/caisse/index.js";
 
 const ICONES = {
   bowl: Soup, road: Route, fuel: Fuel, bus: Bus, wrench: Wrench, tire: CircleDot, worker: HardHat,
   bed: BedDouble, home: Home, doc: FileText, broom: Brush, dots: MoreHorizontal,
+  salaire: Banknote, heures: Clock, repas: UtensilsCrossed, avance: HandCoins, sante: HeartPulse,
 };
 export const IconeType = ({ nom, className = "w-5 h-5" }) => {
   const I = ICONES[nom] || MoreHorizontal;
@@ -40,8 +42,11 @@ export const formatDateHeure = (ts) => {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-/** Noms des personnes qui ont l'un des rôles (à défaut, le nom des rôles) */
-export function nomsDesRoles(roles, utilisateurs) {
+/** Qui valide une étape : la personne désignée, sinon les personnes qui ont l'un des rôles
+ *  (à défaut, le nom des rôles). Accepte une étape { roles, nom } ou une liste de rôles. */
+export function nomsDesRoles(etapeOuRoles, utilisateurs) {
+  if (etapeOuRoles?.nom) return etapeOuRoles.nom;
+  const roles = Array.isArray(etapeOuRoles) ? etapeOuRoles : etapeOuRoles?.roles || [];
   const noms = (utilisateurs || []).filter((u) => u.actif !== false && roles.includes(u.roleCaisse)).map((u) => u.nom);
   return noms.length ? noms.join(" / ") : roles.map((r) => ROLE_COURT[r] || r).join(" / ");
 }

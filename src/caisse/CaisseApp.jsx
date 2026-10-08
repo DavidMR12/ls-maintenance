@@ -213,7 +213,7 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
         <div className="text-xs text-slate-600 truncate">{d.site} · {d.benef}{d.camion ? ` · ${d.camion}` : ""}</div>
         {e && (
           <div className="text-xs text-orange-700 flex items-start gap-1">
-            <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0" /> <span>{e.label} — {nomsDesRoles(e.roles, utilisateurs)}</span>
+            <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0" /> <span>{e.label} — {nomsDesRoles(e, utilisateurs)}</span>
           </div>
         )}
         {d.statut === "refuse" && d.refus && <div className="text-xs text-red-700">Motif : {d.refus.motif}</div>}
@@ -259,7 +259,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
       "Justificatif (photo)", "Payeur", "Validé par", "Palier", "Demandeur", "Date paiement", "Fournisseur", "Modèle véhicule", "Cause", "Observations", "Bénéficiaires rations"]];
     [...liste].sort((a, b) => (a.num || "").localeCompare(b.num || "")).forEach((d) => lignes.push([
       d.num, formatDate(d.date), STATUTS[d.statut], d.typeNom, d.service, d.site, d.poste || "", d.objet, d.camion || "",
-      d.benef, d.wave || "", d.montant, d.frais, d.total, d.paiement ? d.paiement.mode : d.mode, d.paiement ? d.paiement.ref : "",
+      d.benef, d.wave || (d.groupe || []).map((p) => `${p.nom} : ${p.wave || "—"} (${p.montant})`).join(" | "), d.montant, d.frais, d.total, d.paiement ? d.paiement.mode : d.mode, d.paiement ? d.paiement.ref : "",
       d.recu || d.photos?.length ? "Oui" : "Non", signataire(d.paiement),
       (d.circuit || []).filter((s) => s.fait).map((s) => signataire(s.fait)).join(" + "), d.palier || "", d.demandeur?.nom || "",
       d.paiement ? formatDateHeure(d.paiement.at) : "", d.fournisseur || "", d.modele || "", d.cause || "",

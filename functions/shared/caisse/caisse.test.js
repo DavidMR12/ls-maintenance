@@ -7,7 +7,7 @@ import {
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
-  fournisseurManquant, POUR_STOCK, exigePhotoArticles, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
+  fournisseurManquant, POUR_STOCK, exigePhotoArticles, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
 } from "./index.js";
 
 const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
@@ -496,5 +496,58 @@ describe("photos obligatoires (rations, articles achetés)", () => {
     const d = { ...nouvelle(), statut: "valide", paiement: { at: NOW } };
     expect(exigePhotoArticles(d)).toBe(false);
     expect(joindreRecu(d, CAISSE, config, { now: NOW, photo: PHOTO }).recu.photo).toEqual(PHOTO);
+  });
+});
+
+describe("salaire : circuit Caisse (KONE TILOKENI) → RAF → DG", () => {
+  const TILO = { uid: "tilo", nom: "KONE TILOKENI", roles: ["CAISSE"] };
+  const salaire = () => nouvelle({ type: "salaire", service: "Administration", lignes: [{ lib: "Salaire octobre", mt: 250000 }] });
+  it("trois étapes dans l'ordre, quel que soit le montant", () => {
+    const d = salaire();
+    expect(d.circuit.map((e) => e.label)).toEqual(["Validation Caisse (KONE TILOKENI)", "Validation RAF", "Validation DG"]);
+  });
+  it("seule KONE TILOKENI valide la première étape, et la DG ne peut pas sauter l'ordre", () => {
+    const d = salaire();
+    expect(peutValider(d, CAISSE, config)).toBe(false); // autre membre de la caisse
+    expect(peutValider(d, DG, config)).toBe(false); // pas de validation « partout »
+    expect(peutValider(d, RAF, config)).toBe(false);
+    expect(peutValider(d, TILO, config)).toBe(true);
+    let x = valider(d, TILO, config, { now: NOW });
+    expect(peutValider(x, DG, config)).toBe(false);
+    x = valider(x, RAF, config, { now: NOW });
+    x = valider(x, DG, config, { now: NOW });
+    expect(x.statut).toBe("valide");
+  });
+  it("le circuit du salaire est imposé même si la configuration enregistrée l'a perdu", () => {
+    const cfg = fusionnerConfig({ types: CONFIG_DEFAUT.types.filter((t) => !["salaire", "sante"].includes(t.k)) });
+    expect(cfg.types.find((t) => t.k === "salaire").circuit).toHaveLength(3);
+    expect(cfg.types.some((t) => t.k === "sante")).toBe(true);
+    expect(cfg.types[cfg.types.length - 1].k).toBe("autre");
+  });
+});
+
+describe("paiement groupé (plusieurs personnes et numéros)", () => {
+  const groupe = [{ nom: "KOUAME YAO", wave: "0700000001", montant: 5000 }, { nom: "TRAORE MOUSSA", wave: "0700000002", montant: 3000 }];
+  it("génère une ligne par personne et le bénéficiaire", () => {
+    const d = nouvelle({ type: "transport", groupe, lignes: [{ lib: "ignorée", mt: 1 }], benef: "" });
+    expect(d.lignes).toEqual([{ lib: "Transport personnel — KOUAME YAO", mt: 5000 }, { lib: "Transport personnel — TRAORE MOUSSA", mt: 3000 }]);
+    expect(d.total).toBe(8000);
+    expect(d.benef).toBe("Paiement groupé — 2 personne(s)");
+    expect(d.groupe).toHaveLength(2);
+  });
+  it("mobile money : chaque personne doit avoir un numéro valide", () => {
+    const v = { ...form({ type: "transport", mode: "Mobile money (Wave)" }), groupe: [{ ...groupe[0], wave: "07" }] };
+    expect(() => creerDemande(v, SUP, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow("numéro Wave");
+  });
+  it("ignoré pour un type qui ne se paie pas en groupe", () => {
+    expect(nouvelle({ groupe }).groupe).toEqual([]);
+  });
+  it("saisie rapide : copier-coller de plusieurs numéros", () => {
+    expect(lireSaisieRapide("KONE ALI;0700000001;5000\n0700000002\nBAMBA ISSA\t0700000003\t2500")).toEqual([
+      { nom: "KONE ALI", wave: "0700000001", montant: "5000" },
+      { nom: "", wave: "0700000002", montant: "" },
+      { nom: "BAMBA ISSA", wave: "0700000003", montant: "2500" },
+    ]);
+    expect(nettoyerGroupe([{ nom: " a  b ", wave: "07 00", montant: "1 500" }, {}])).toEqual([{ nom: "a b", wave: "0700", montant: 1500 }]);
   });
 });

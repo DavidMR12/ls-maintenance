@@ -3,6 +3,7 @@
 import { CONSTANTES } from "./config-defaut.js";
 import { circuitPour, plafondPrecedent } from "./circuit.js";
 import { estMobileMoney } from "./montants.js";
+import { waveValide } from "./groupe.js";
 import { norm, formatF, formatDate, aujourdhui } from "./outils.js";
 
 export const PHOTO_ANCIENNE_PIECE = CONSTANTES.libellePhotoAncienneePiece;
@@ -52,7 +53,8 @@ export function controlerDemande(v, ctx) {
   const ko = (m) => out.push({ s: "ko", m });
   const warn = (m) => out.push({ s: "warn", m });
   const t = typeDe(v.type, config);
-  const circ = circuitPour(v.service, v.total, config);
+  const circ = circuitPour(v.service, v.total, config, v.type);
+  const groupe = Array.isArray(v.groupe) && v.groupe.length ? v.groupe : null;
   const pieces = estTypePieces(v.type);
   const lignes = v.lignes || [];
 
@@ -60,12 +62,21 @@ export function controlerDemande(v, ctx) {
   (v.objet || "").length >= 8 ? ok("Objet clair") : ko("Décrire l’objet / le motif (8 caractères minimum)");
   lignes.length && v.montant > 0 ? ok(`${lignes.length} ligne(s) · total ${formatF(v.total)}`) : ko("Saisir au moins une ligne avec un montant");
   if (lignes.some((l) => l.mt > 0 && !l.lib)) ko("Chaque montant doit avoir un libellé");
-  (v.benef || "").length >= 3 ? ok(`Bénéficiaire nommé : ${v.benef}`) : ko("Indiquer le nom de la personne autorisée à recevoir les fonds");
+  if (groupe) {
+    ok(`Paiement groupé : ${groupe.length} personne(s)`);
+    groupe.forEach((p, i) => {
+      const n = `Personne ${i + 1}${p.nom ? ` (${p.nom})` : ""}`;
+      if (String(p.nom || "").trim().length < 3) ko(`${n} : nom manquant`);
+      if (!(p.montant > 0)) ko(`${n} : montant manquant`);
+      if (estMobileMoney(v.mode) && !waveValide(p.wave)) ko(`${n} : numéro Wave à 10 chiffres obligatoire`);
+    });
+  } else {
+    (v.benef || "").length >= 3 ? ok(`Bénéficiaire nommé : ${v.benef}`) : ko("Indiquer le nom de la personne autorisée à recevoir les fonds");
+  }
   // Fournisseur obligatoire pour toute demande (décision de la Direction, octobre 2026)
   String(v.fournisseur || "").trim().length >= 2 ? ok(`Fournisseur : ${v.fournisseur}`) : ko("Indiquer le fournisseur / prestataire (obligatoire)");
-  if (estMobileMoney(v.mode)) {
-    const ch = String(v.wave || "").replace(/\D/g, "");
-    ch.length === 10 || (ch.length === 13 && ch.startsWith("225"))
+  if (estMobileMoney(v.mode) && !groupe) {
+    waveValide(v.wave)
       ? ok(`Numéro mobile money : ${v.wave}`)
       : ko("Numéro Wave à 10 chiffres obligatoire pour un paiement mobile money");
   }

@@ -12,3 +12,4 @@ export * from "./pneus.js";
 export * from "./config.js";
 export * from "./personnel.js";
 export * from "./solde.js";
+export * from "./groupe.js";

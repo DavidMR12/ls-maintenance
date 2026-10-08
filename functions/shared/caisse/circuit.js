@@ -29,13 +29,25 @@ export function etapesDuPalier(palier) {
  * Circuit complet, figé dans la demande à la création (ou à la ré-soumission).
  * @returns {{ palier: object, etapes: Array<{label, roles, fait: null}> }}
  */
-export function circuitPour(service, total, config) {
+export function circuitPour(service, total, config, typeK = null) {
+  const palier = palierPour(total, config.seuils);
+  // Type à circuit imposé (salaire) : étapes dans cet ordre, sans accord de service ni palier,
+  // et sans validation « partout » de la DG (ordre hiérarchique strict)
+  const t = typeK ? (config.types || []).find((x) => x.k === typeK) : null;
+  if (t && Array.isArray(t.circuit) && t.circuit.length) {
+    return {
+      palier,
+      etapes: t.circuit.filter((c) => ROLES[c.role]).map((c) => ({
+        label: `Validation ${ROLE_COURT[c.role]}${c.nom ? ` (${c.nom})` : ""}`, roles: [c.role],
+        ...(c.nom ? { nom: c.nom } : {}), strict: true, fait: null,
+      })),
+    };
+  }
   const etapes = [];
   const svc = config.services.find((s) => s.nom === service);
   if (svc && svc.prealable) {
     etapes.push({ label: `Accord ${ROLE_COURT[svc.role]} (${svc.nom.toLowerCase()})`, roles: [svc.role] });
   }
-  const palier = palierPour(total, config.seuils);
   etapesDuPalier(palier).forEach((e) => etapes.push(e));
   return { palier, etapes: etapes.map((e) => ({ label: e.label, roles: e.roles, fait: null })) };
 }

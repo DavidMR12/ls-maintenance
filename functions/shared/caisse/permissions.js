@@ -18,10 +18,15 @@ export const exigePhotoArticles = (d) => TYPES_ARTICLES.includes(d?.type);
 /** Demande envoyée sans fournisseur (avant la règle) : à corriger avant toute validation */
 export const fournisseurManquant = (d) => String(d?.fournisseur || "").trim().length < 2;
 
+const nomCle = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+
 export function peutValider(d, u, config) {
   const e = etapeCourante(d);
   if (!e) return false;
-  return e.roles.some((r) => a(u, r)) || (!!config.dgPartout && a(u, "DG"));
+  const parRole = e.roles.some((r) => a(u, r));
+  if (e.nom) return parRole && nomCle(u?.nom) === nomCle(e.nom); // étape réservée à une personne
+  if (e.strict) return parRole; // ordre hiérarchique strict : pas de validation « partout »
+  return parRole || (!!config.dgPartout && a(u, "DG"));
 }
 
 export function peutRefuser(d, u, config) {

@@ -6,6 +6,7 @@ import {
   CONSTANTES, ROLE_COURT, ROLES_EXECUTANTS, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
   controlerDemande, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock,
+  peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
@@ -29,7 +30,7 @@ function formulaireVide(config, nom) {
   const t = config.types[0];
   return {
     type: t.k, service: t.service, site: "", date: aujourdhui(), objet: "", camion: "", lignes: [ligneVide(t.k, config)],
-    benef: "", beneficiaires: [], wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
+    benef: "", beneficiaires: [], groupeActif: false, groupe: [], wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
     modele: "", fournisseur: "", cause: "", devis: "1",
   };
 }
@@ -47,7 +48,8 @@ function formulaireDe(d, config, executants) {
       const dansListe = fam && fam.pieces.includes(p.nom);
       return { lib: "", mt: "", piece: { ...p, choix: dansListe ? p.nom : p.nom ? "__autre" : "", libre: dansListe ? "" : p.nom || "", pu: String(p.pu || "") } };
     }),
-    benef: d.benef, beneficiaires: d.beneficiaires || [], wave: d.wave || "", executant: connu ? d.executant : d.executant ? "__autre" : "",
+    benef: d.groupe?.length ? "" : d.benef, beneficiaires: d.beneficiaires || [], wave: d.wave || "",
+    groupeActif: !!d.groupe?.length, groupe: (d.groupe || []).map((p) => ({ ...p, montant: String(p.montant || "") })), executant: connu ? d.executant : d.executant ? "__autre" : "",
     executantAutre: connu ? "" : d.executantNom || "", mode: d.mode, demandeurNom: d.demandeur?.nom || "",
     obs: d.obs || "", modele: d.modele || "", fournisseur: d.fournisseur || "", cause: d.cause || "", devis: d.devis || "1",
   };
@@ -56,7 +58,9 @@ function formulaireDe(d, config, executants) {
 /** Valeurs envoyées au serveur (même forme que le prototype : readForm) */
 function valeurs(f, config, executants) {
   const pieces = estTypePieces(f.type);
-  const lignes = f.lignes
+  // Paiement groupé : une ligne par personne (même calcul que le serveur)
+  const groupe = peutEtreGroupe(f.type) && f.groupeActif ? nettoyerGroupe(f.groupe) : null;
+  const lignes = groupe ? lignesDuGroupe(groupe, typeDe(f.type, config).nom) : f.lignes
     .map((l) => (pieces
       ? lignePiece({ ...l.piece, nom: l.piece.choix === "__autre" ? l.piece.libre.trim() : l.piece.choix })
       : { lib: l.lib.trim(), mt: Math.round(Number(l.mt)) || 0 }))
@@ -67,7 +71,8 @@ function valeurs(f, config, executants) {
   if (executant === "__autre") { executant = f.executantAutre.trim(); executantNom = executant; } else executantNom = executants.find((u) => u.uid === executant)?.nom || "";
   return {
     type: f.type, service: f.service, site: f.site, date: f.date, objet: f.objet.trim(), camion: f.camion.trim().toUpperCase(),
-    lignes, montant, frais, total, mode: f.mode, benef: f.benef.trim(), wave: f.wave.replace(/[^\d+]/g, ""),
+    lignes, montant, frais, total, mode: f.mode, benef: groupe ? libelleGroupe(groupe) : f.benef.trim(),
+    wave: groupe ? "" : f.wave.replace(/[^\d+]/g, ""), groupe,
     beneficiaires: f.type === "ration" ? f.beneficiaires || [] : [],
     executant, executantNom, demandeurNom: f.demandeurNom.trim(), obs: f.obs.trim(),
     modele: pieces ? f.modele.trim() : "", fournisseur: f.fournisseur.trim(), cause: pieces ? f.cause : "", devis: pieces ? f.devis : "",
@@ -94,6 +99,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   useEffect(() => { if (!modif) ecrireBrouillon(f); }, [f, modif]);
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const groupeActif = peutEtreGroupe(f.type) && !!f.groupeActif;
   // Fournisseurs déjà utilisés (suggestions pendant la saisie)
   const fournisseursConnus = useMemo(() => [...new Set(toutes.map((d) => String(d.fournisseur || "").trim()).filter(Boolean))].sort(), [toutes]);
   const optionsPersonnes = useMemo(() => personnes.map((p) => ({
@@ -117,7 +123,12 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     const memeForme = estTypePieces(k) === estTypePieces(x.type);
     // « Pas de camion » / « Malade » n'existent que pour les rations
     const camion = (k !== "ration" && CAS_SANS_CAMION.includes(x.camion)) || (!estTypePieces(k) && estPourStock(x.camion)) ? "" : x.camion;
-    return { ...x, type: k, camion, service: nt.service || x.service, lignes: memeForme ? x.lignes : [ligneVide(k, config)] };
+    // Salaires, heures sup., avances : le fournisseur est l'entreprise elle-même
+    const fournisseur = !x.fournisseur && ["salaire", "heures_sup", "avance"].includes(k) ? "LS Logistic & Transport (personnel)" : x.fournisseur;
+    return {
+      ...x, type: k, camion, fournisseur, groupeActif: peutEtreGroupe(k) && x.groupeActif,
+      service: nt.service || x.service, lignes: memeForme ? x.lignes : [ligneVide(k, config)],
+    };
   });
   const majLigne = (i, l) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? l : y)) }));
   const majPiece = (i, champs) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? { ...y, piece: { ...y.piece, ...champs } } : y)) }));
@@ -246,6 +257,15 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           </>
         )}
 
+        {peutEtreGroupe(f.type) && (
+          <label className="flex items-start gap-2 rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 text-sm">
+            <input type="checkbox" checked={!!f.groupeActif} onChange={(e) => set("groupeActif", e.target.checked)} className="w-5 h-5 mt-0.5" />
+            <span><b>Paiement groupé</b> : plusieurs personnes payées d’un coup, chacune avec son numéro et son montant.</span>
+          </label>
+        )}
+        {groupeActif ? (
+          <EditeurGroupe groupe={f.groupe || []} personnes={personnes} mobile={estMobileMoney(f.mode)} onChange={(g) => set("groupe", g)} />
+        ) : (<>
         <div className="space-y-2">
           {f.lignes.map((l, i) => (pieces
             ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />
@@ -260,6 +280,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </div>
         <button type="button" onClick={() => set("lignes", [...f.lignes, ligneVide(f.type, config)])}
           className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
+        </>)}
 
         <Champ label="Mode de paiement">
           <select value={f.mode} onChange={(e) => set("mode", e.target.value)} className={classeChamp}>
@@ -268,7 +289,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </Champ>
         <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm bg-slate-50 rounded-lg p-3">
           <span className="text-slate-600">Montant</span><span className="text-right font-bold">{formatF(v.montant)}</span>
-          <span className="text-slate-600">Frais de transfert ({config.fraisPct} %)</span><span className="text-right font-bold">{formatF(v.frais)}</span>
+          {estMobileMoney(f.mode) && <><span className="text-slate-600">Frais de transfert ({config.fraisPct} %)</span><span className="text-right font-bold">{formatF(v.frais)}</span></>}
           <span className="font-black text-ls-blue-700">Total à décaisser</span><span className="text-right font-black text-lg text-ls-blue-700">{formatF(v.total)}</span>
         </div>
       </Carte>
@@ -280,6 +301,11 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               <ChoixBeneficiaires choisis={f.beneficiaires || []} personnes={personnes} onChange={(l) => set("beneficiaires", l)} />
             </Champ>
           )}
+          {groupeActif ? (
+            <p className="sm:col-span-2 text-sm rounded-lg bg-slate-50 p-2.5 text-slate-700">
+              Bénéficiaires : les <b>{(v.groupe || []).length}</b> personne(s) du paiement groupé (partie 2), avec leur numéro.
+            </p>
+          ) : (<>
           <Champ label="Bénéficiaire (personne qui reçoit les fonds)" requis>
             <ChoixUnique valeur={f.benef} options={optionsPersonnes} vide="Choisir la personne" libelleAutre="Autre personne (nom et prénom)"
               onChange={(n) => set("benef", n)} />
@@ -287,6 +313,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           <Champ label="Numéro Wave / mobile money">
             <input type="tel" inputMode="numeric" value={f.wave} onChange={(e) => set("wave", e.target.value)} placeholder="07 00 00 00 00" className={classeChamp} />
           </Champ>
+          </>)}
           <Champ label="Exécutant du paiement" requis>
             <select value={f.executant} onChange={(e) => set("executant", e.target.value)} className={classeChamp}>
               <option value="">— choisir —</option>
@@ -344,7 +371,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           {ctl.circuit.etapes.map((e, i) => (
             <li key={i} className="flex gap-2 items-start">
               <span className="w-6 h-6 rounded-full bg-ls-blue-100 text-ls-blue-700 text-xs font-black flex items-center justify-center shrink-0">{i + 1}</span>
-              <div><div className="text-sm font-bold">{e.label}</div><div className="text-xs text-slate-500">{nomsDesRoles(e.roles, utilisateurs)}</div></div>
+              <div><div className="text-sm font-bold">{e.label}</div><div className="text-xs text-slate-500">{nomsDesRoles(e, utilisateurs)}</div></div>
             </li>
           ))}
           <li className="flex gap-2 items-start">
@@ -551,6 +578,75 @@ function ChoixBeneficiaires({ choisis, personnes, onChange }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Paiement groupé : liste des personnes (nom, numéro Wave, montant). Ajout en cochant dans le
+ * personnel, ou par saisie rapide (copier-coller de plusieurs lignes « nom ; numéro ; montant »).
+ */
+function EditeurGroupe({ groupe, personnes, mobile, onChange }) {
+  const [rapide, setRapide] = useState("");
+  const [ouvert, setOuvert] = useState(false);
+  const [montantCommun, setMontantCommun] = useState("");
+  const cle = (n) => norm(n).toUpperCase();
+  const maj = (i, champs) => onChange(groupe.map((p, j) => (j === i ? { ...p, ...champs } : p)));
+  const ajouter = (lignes) => onChange([...groupe, ...lignes]);
+  const total = groupe.reduce((s, p) => s + (Math.round(Number(String(p.montant).replace(/\D/g, ""))) || 0), 0);
+  const deja = new Set(groupe.map((p) => cle(p.nom)));
+  return (
+    <div className="space-y-2">
+      <div className="space-y-2">
+        {groupe.map((p, i) => (
+          <div key={i} className="rounded-xl border-2 border-slate-200 p-2 space-y-1.5">
+            <div className="flex gap-2">
+              <input value={p.nom} onChange={(e) => maj(i, { nom: e.target.value })} list="caisse-personnes" placeholder="Nom et prénom" className={`${classeSaisie} flex-1 min-w-0`} />
+              <button type="button" onClick={() => onChange(groupe.filter((_, j) => j !== i))} aria-label="Retirer" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 shrink-0"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="flex gap-2">
+              <input type="tel" inputMode="numeric" value={p.wave} onChange={(e) => maj(i, { wave: e.target.value })}
+                placeholder={mobile ? "N° Wave (obligatoire)" : "N° de téléphone"} className={`${classeSaisie} flex-1 min-w-0`} />
+              <input type="number" inputMode="numeric" min="0" step="1" value={p.montant} onChange={(e) => maj(i, { montant: e.target.value })}
+                placeholder="Montant" className={`${classeSaisie} w-28 shrink-0`} />
+            </div>
+          </div>
+        ))}
+        {!groupe.length && <p className="text-xs text-slate-500">Ajoutez les personnes ci-dessous.</p>}
+        <datalist id="caisse-personnes">{personnes.map((p) => <option key={p.nom} value={p.nom} />)}</datalist>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => ajouter([{ nom: "", wave: "", montant: "" }])}
+          className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une personne</button>
+        <button type="button" onClick={() => setOuvert((o) => !o)}
+          className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Users className="w-4 h-4" /> Cocher dans le personnel</button>
+      </div>
+      {ouvert && (
+        <ChoixBeneficiaires choisis={groupe.map((p) => p.nom).filter(Boolean)} personnes={personnes}
+          onChange={(noms) => {
+            const garder = groupe.filter((p) => !p.nom || noms.some((n) => cle(n) === cle(p.nom)));
+            const nouveaux = noms.filter((n) => !deja.has(cle(n))).map((n) => ({ nom: n, wave: "", montant: montantCommun }));
+            onChange([...garder, ...nouveaux]);
+          }} />
+      )}
+
+      <div className="rounded-xl border-2 border-dashed border-slate-300 p-2 space-y-1.5">
+        <div className="text-xs font-bold text-slate-600">Saisie rapide : plusieurs numéros d’un coup</div>
+        <textarea rows={3} value={rapide} onChange={(e) => setRapide(e.target.value)}
+          placeholder={"Une personne par ligne : nom ; numéro ; montant\n(ou un copier-coller depuis Excel, ou seulement les numéros)"}
+          className={`${classeChamp} font-mono text-xs`} />
+        <button type="button" disabled={!rapide.trim()} onClick={() => { ajouter(lireSaisieRapide(rapide).map((p) => ({ ...p, montant: p.montant || montantCommun }))); setRapide(""); }}
+          className="px-3 py-1.5 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-xs">Ajouter ces lignes</button>
+      </div>
+
+      <div className="flex items-center gap-2 text-xs">
+        <span className="text-slate-600 shrink-0">Même montant pour tous :</span>
+        <input type="number" inputMode="numeric" min="0" value={montantCommun} onChange={(e) => setMontantCommun(e.target.value)} placeholder="ex. 5000" className={`${classeSaisie} w-28`} />
+        <button type="button" disabled={!montantCommun || !groupe.length} onClick={() => onChange(groupe.map((p) => ({ ...p, montant: montantCommun })))}
+          className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold disabled:opacity-40">Appliquer à tous</button>
+      </div>
+      <p className="text-sm font-bold text-ls-blue-800">{groupe.length} personne(s) · {formatF(total)}</p>
     </div>
   );
 }

@@ -65,7 +65,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           </div>
           <div className="text-xl font-black whitespace-nowrap">{formatF(d.total)}</div>
         </div>
-        {e && <div className="text-sm flex items-start gap-1"><Clock className="w-4 h-4 mt-0.5 shrink-0" /><span>En attente de : <b>{e.label}</b> — {nomsDesRoles(e.roles, utilisateurs)}</span></div>}
+        {e && <div className="text-sm flex items-start gap-1"><Clock className="w-4 h-4 mt-0.5 shrink-0" /><span>En attente de : <b>{e.label}</b> — {nomsDesRoles(e, utilisateurs)}</span></div>}
         {d.statut === "refuse" && d.refus && <div className="text-sm"><b>Motif du refus :</b> {d.refus.motif}</div>}
         {d.statut === "attente" && fournisseurManquant(d) && (
           <div className="text-sm font-bold text-red-700">
@@ -99,7 +99,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           {(d.circuit || []).map((s, i) => {
             const etat = s.fait ? "fait" : d.statut === "attente" && i === d.etape ? "encours" : d.statut === "refuse" && i === d.etape ? "refuse" : "";
             return (
-              <Etape key={i} n={i + 1} etat={etat} titre={s.label} qui={nomsDesRoles(s.roles, utilisateurs)}
+              <Etape key={i} n={i + 1} etat={etat} titre={s.label} qui={nomsDesRoles(s, utilisateurs)}
                 detail={s.fait ? `Validé par ${s.fait.by?.nom || "—"} · ${formatDateHeure(s.fait.at)}${s.fait.note ? ` · « ${s.fait.note} »` : ""}`
                   : etat === "refuse" && d.refus ? `Refusé par ${d.refus.by?.nom || "—"} · ${formatDateHeure(d.refus.at)}` : ""} />
             );
@@ -124,11 +124,27 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
                 <td className="py-1.5 text-right whitespace-nowrap align-top">{formatF(l.mt)}</td>
               </tr>
             ))}
-            <tr className="border-b border-slate-100 text-slate-500"><td className="py-1.5">Frais de transfert</td><td className="py-1.5 text-right whitespace-nowrap">{formatF(d.frais)}</td></tr>
+            {d.frais > 0 && <tr className="border-b border-slate-100 text-slate-500"><td className="py-1.5">Frais de transfert</td><td className="py-1.5 text-right whitespace-nowrap">{formatF(d.frais)}</td></tr>}
             <tr className="font-black text-ls-blue-700"><td className="pt-2">Total à décaisser</td><td className="pt-2 text-right whitespace-nowrap">{formatF(d.total)}</td></tr>
           </tbody>
         </table>
       </Carte>
+
+      {d.groupe?.length > 0 && (
+        <Carte titre={`Paiement groupé (${d.groupe.length} personnes)`}>
+          <table className="w-full text-sm">
+            <tbody>
+              {d.groupe.map((p, i) => (
+                <tr key={i} className="border-b border-slate-100">
+                  <td className="py-1.5 pr-2">{p.nom}</td>
+                  <td className="py-1.5 pr-2 font-mono text-xs text-slate-600 whitespace-nowrap">{p.wave || "—"}</td>
+                  <td className="py-1.5 text-right whitespace-nowrap">{formatF(p.montant)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Carte>
+      )}
 
       <Carte>
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">

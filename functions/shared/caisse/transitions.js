@@ -7,6 +7,7 @@ import { circuitPour } from "./circuit.js";
 import { calculerTotaux } from "./montants.js";
 import { controlerDemande, typeDe } from "./controles.js";
 import { moisDe } from "./outils.js";
+import { peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe } from "./groupe.js";
 import {
   peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant, exigePhotoArticles,
 } from "./permissions.js";
@@ -31,25 +32,28 @@ export function nettoyerBeneficiaires(liste, type) {
 /** Champs saisis, recalculés côté serveur (on ne fait pas confiance aux totaux envoyés) */
 function champsSaisis(v, config) {
   const t = typeDe(v.type, config);
-  const lignes = (v.lignes || []).map((l) => ({
+  // Paiement groupé : une ligne par personne, recalculée ici (on ne fait pas confiance aux lignes envoyées)
+  const groupe = peutEtreGroupe(v.type) ? nettoyerGroupe(v.groupe) : [];
+  const lignes = groupe.length ? lignesDuGroupe(groupe, t.nom) : (v.lignes || []).map((l) => ({
     lib: String(l.lib || "").trim(),
     mt: Math.round(Number(l.mt) || 0),
     ...(l.piece ? { piece: l.piece } : {}),
   }));
+  const benef = groupe.length ? libelleGroupe(groupe) : String(v.benef || "").trim();
   const { montant, frais, total } = calculerTotaux(lignes, v.mode, config.fraisPct);
-  const circ = circuitPour(v.service, total, config);
+  const circ = circuitPour(v.service, total, config, v.type);
   return {
     champs: {
       type: v.type, typeNom: t.nom, poste: t.poste, service: v.service, site: v.site, date: v.date,
       mois: moisDe(v.date), objet: String(v.objet || "").trim(), camion: String(v.camion || "").toUpperCase(),
-      lignes, montant, frais, total, mode: v.mode, benef: String(v.benef || "").trim(),
+      lignes, montant, frais, total, mode: v.mode, benef, groupe,
       beneficiaires: nettoyerBeneficiaires(v.beneficiaires, v.type),
-      wave: String(v.wave || "").replace(/[^\d+]/g, ""), executant: v.executant || "",
+      wave: groupe.length ? "" : String(v.wave || "").replace(/[^\d+]/g, ""), executant: v.executant || "",
       executantNom: v.executantNom || "", obs: v.obs || "", modele: v.modele || "",
       fournisseur: String(v.fournisseur || "").trim(), cause: v.cause || "", devis: v.devis || "",
       palier: circ.palier.nom, circuit: circ.etapes, etape: 0, statut: "attente", refus: null,
     },
-    valeurs: { ...v, lignes, montant, frais, total },
+    valeurs: { ...v, lignes, montant, frais, total, benef, groupe: groupe.length ? groupe : null },
   };
 }
 

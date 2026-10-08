@@ -4,6 +4,9 @@ import { CONFIG_DEFAUT, ROLES } from "./config-defaut.js";
 import { SITES } from "../sites.js";
 import { SEUIL_SOLDE_DEFAUT } from "./solde.js";
 
+const TYPES_IMPOSES = ["salaire", "heures_sup", "repas", "avance", "sante"];
+export const CIRCUIT_SALAIRE = [{ role: "CAISSE", nom: "KONE TILOKENI" }, { role: "RAF" }, { role: "DG" }];
+
 const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques"];
 
 /** Configuration complète : valeurs enregistrées, complétées par les valeurs par défaut */
@@ -16,6 +19,12 @@ export function fusionnerConfig(enregistree) {
   // Sites : liste commune à la Maintenance et à la Caisse (functions/shared/sites.js)
   c.sites = [...SITES];
   if (!(Number(c.seuilSolde) >= 0)) c.seuilSolde = SEUIL_SOLDE_DEFAUT;
+  // Types demandés par la Direction (octobre 2026) : ajoutés avant « Autre » s'ils manquent ;
+  // le salaire suit toujours le circuit Caisse (KONE TILOKENI) → RAF → DG, dans cet ordre.
+  for (const t of CONFIG_DEFAUT.types.filter((x) => TYPES_IMPOSES.includes(x.k))) {
+    if (!c.types.some((x) => x.k === t.k)) c.types = [...c.types.slice(0, -1), JSON.parse(JSON.stringify(t)), c.types[c.types.length - 1]];
+  }
+  c.types = c.types.map((t) => (t.k === "salaire" ? { ...t, circuit: CIRCUIT_SALAIRE } : t));
   // Rations : pièce justificative obligatoire (décision de la Direction, octobre 2026)
   c.types = c.types.map((t) => (t.k === "ration" ? { ...t, photo: true } : t));
   // Chèque : mode de paiement demandé par la Direction (octobre 2026), ajouté s'il manque
@@ -66,6 +75,7 @@ export function validerConfig(saisie) {
       k: texte(t.k), nom: texte(t.nom), icon: texte(t.icon) || "dots",
       service: services.some((s) => s.nom === t.service) ? t.service : services[0]?.nom || "",
       poste: texte(t.poste), photo: !!t.photo || texte(t.k) === "ration", camion: !!t.camion,
+      ...(texte(t.k) === "salaire" ? { circuit: CIRCUIT_SALAIRE } : {}),
     }))
     .filter((t) => t.k && t.nom);
   if (!types.length) erreurs.push("Au moins un type de dépense.");
