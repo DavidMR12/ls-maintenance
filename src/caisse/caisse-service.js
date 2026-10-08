@@ -4,7 +4,7 @@
 // configuration). Écriture : jamais directe, toujours par une commande serveur
 // (appeler → traiterCommande → functions/caisse.js).
 // =============================================================
-import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../firebase";
 import { appeler } from "../session";
@@ -20,6 +20,20 @@ export function suivreConfigCaisse(callback) {
       callback(fusionnerConfig(null));
     }
   );
+}
+
+/** Solde de la caisse (RAF, DG, support) : null tant qu'aucun solde n'a été défini */
+export function suivreSolde(callback) {
+  return onSnapshot(doc(db, "caisse_solde", "actuel"),
+    (snap) => callback(snap.exists() ? snap.data() : null),
+    (err) => { console.error("Solde :", err); callback(null); });
+}
+
+/** Derniers mouvements de la caisse (approvisionnements, paiements, recomptages) */
+export function suivreMouvements(callback) {
+  return onSnapshot(query(collection(db, "caisse_mouvements"), orderBy("at", "desc"), limit(200)),
+    (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    (err) => { console.error("Mouvements :", err); callback([]); });
 }
 
 /** Liste du personnel (bénéficiaires) : null tant qu'elle n'a pas été chargée */

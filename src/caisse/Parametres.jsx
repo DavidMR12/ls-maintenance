@@ -51,6 +51,9 @@ export default function Parametres({ config, utilisateurs, personnel, onToast, l
           <Champ label="Frais de transfert mobile money (%)">
             <input type="number" min="0" max="10" step="0.1" value={c.fraisPct} onChange={(e) => maj((y) => { y.fraisPct = e.target.value === "" ? "" : Number(e.target.value); })} className={classeChamp} />
           </Champ>
+          <Champ label="Seuil d’alerte du solde de caisse (F)">
+            <input type="number" min="0" step="1000" value={c.seuilSolde ?? ""} onChange={(e) => maj((y) => { y.seuilSolde = e.target.value === "" ? "" : Number(e.target.value); })} className={classeChamp} />
+          </Champ>
           <Champ label="Nom du dépôt (stock pneus)">
             <input value={c.depot} onChange={(e) => maj((y) => { y.depot = e.target.value; })} className={classeChamp} />
           </Champ>

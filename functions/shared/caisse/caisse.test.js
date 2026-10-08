@@ -7,7 +7,7 @@ import {
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
-  fournisseurManquant,
+  fournisseurManquant, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
 } from "./index.js";
 
 const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
@@ -408,5 +408,34 @@ describe("fournisseur obligatoire", () => {
     const ancienne = { ...nouvelle(), fournisseur: "" };
     expect(fournisseurManquant(ancienne)).toBe(true);
     expect(() => valider(ancienne, DG, config, { now: NOW })).toThrow("Fournisseur manquant");
+  });
+});
+
+describe("solde de la caisse", () => {
+  it("visible seulement par la RAF, la DG et le support", () => {
+    expect(peutVoirSolde(RAF)).toBe(true);
+    expect(peutVoirSolde(DG)).toBe(true);
+    expect(peutVoirSolde({ ...SUP, support: true })).toBe(true);
+    expect(peutVoirSolde(CAISSE)).toBe(false);
+    expect(peutVoirSolde(TECH)).toBe(false);
+    expect(peutVoirSolde(SUP)).toBe(false);
+  });
+  it("alerte sous le seuil (1 500 000 F par défaut)", () => {
+    expect(SEUIL_SOLDE_DEFAUT).toBe(1500000);
+    expect(soldeBas(1499999)).toBe(true);
+    expect(soldeBas(1500000)).toBe(false);
+    expect(soldeBas(900000, 500000)).toBe(false);
+    expect(soldeBas(undefined)).toBe(false);
+  });
+  it("montant d'un mouvement : entier positif", () => {
+    expect(montantMouvement("1 500 000")).toBe(1500000);
+    expect(montantMouvement(0)).toBe(null);
+    expect(montantMouvement(-5)).toBe(null);
+    expect(montantMouvement("abc")).toBe(null);
+  });
+  it("seuil d'alerte dans la configuration", () => {
+    expect(fusionnerConfig({}).seuilSolde).toBe(1500000);
+    expect(validerConfig({ ...CONFIG_DEFAUT, seuilSolde: 2000000 }).config.seuilSolde).toBe(2000000);
+    expect(validerConfig({ ...CONFIG_DEFAUT, seuilSolde: -1 }).erreurs.length).toBe(1);
   });
 });

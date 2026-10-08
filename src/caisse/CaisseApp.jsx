@@ -5,19 +5,20 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, User, Banknote,
-  Check, Receipt, Camera, Loader2, WifiOff,
+  Check, Receipt, Camera, Loader2, WifiOff, Wallet,
 } from "lucide-react";
 import Logo from "../Logo";
 import { suivreUtilisateurs } from "../session";
 import {
-  STATUTS, formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe,
+  STATUTS, formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas,
   etapeCourante, peutValider, peutPayer,
 } from "../../functions/shared/caisse/index.js";
-import { suivreConfigCaisse, suivreDemandesDuMois, suivreDemandesEnAttente, suivrePersonnel } from "./caisse-service";
+import { suivreConfigCaisse, suivreDemandesDuMois, suivreDemandesEnAttente, suivrePersonnel, suivreSolde, suivreMouvements } from "./caisse-service";
 import { IconeType, BadgeStatut, COULEURS_STATUT, PointStatut, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure } from "./ui";
 import NouvelleDemande from "./NouvelleDemande";
 import DetailDemande from "./DetailDemande";
 import Parametres from "./Parametres";
+import Solde, { AlerteSolde } from "./Solde";
 
 export default function CaisseApp({ session, onMenu, onToast }) {
   const [config, setConfig] = useState(null);
@@ -34,8 +35,15 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const [online, setOnline] = useState(navigator.onLine);
 
   const utilisateur = useMemo(() => ({
-    uid: session.uid, nom: session.nom, roles: session.roleCaisse ? [session.roleCaisse] : [],
-  }), [session.uid, session.nom, session.roleCaisse]);
+    uid: session.uid, nom: session.nom, roles: session.roleCaisse ? [session.roleCaisse] : [], support: !!session.support,
+  }), [session.uid, session.nom, session.roleCaisse, session.support]);
+
+  // Solde de la caisse : RAF et DG (et support) uniquement — les règles Firestore refusent les autres
+  const voitSolde = peutVoirSolde(utilisateur);
+  const [solde, setSolde] = useState(undefined);
+  const [mouvements, setMouvements] = useState([]);
+  useEffect(() => (voitSolde ? suivreSolde(setSolde) : undefined), [voitSolde]);
+  useEffect(() => (voitSolde ? suivreMouvements(setMouvements) : undefined), [voitSolde]);
 
   useEffect(() => suivreConfigCaisse(setConfig), []);
   useEffect(() => suivreUtilisateurs(setUtilisateurs), []);
@@ -97,6 +105,19 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {voitSolde && solde && (
+              <button onClick={() => aller("solde")} title="Solde de la caisse"
+                className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-black border ${
+                  soldeBas(solde.montant, config.seuilSolde) ? "bg-red-600 border-red-400 text-white" : "bg-ls-blue-800 border-ls-blue-500 text-ls-orange-200"}`}>
+                <Wallet className="w-4 h-4" /> <span className="hidden sm:inline">{formatF(solde.montant)}</span>
+              </button>
+            )}
+            {voitSolde && solde === null && (
+              <button onClick={() => aller("solde")} title="Solde de la caisse"
+                className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-black border bg-ls-blue-800 border-ls-blue-500 text-ls-orange-200">
+                <Wallet className="w-4 h-4" />
+              </button>
+            )}
             {!online && (
               <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-ls-orange-700/40 text-ls-orange-100 text-xs font-bold">
                 <WifiOff className="w-3 h-3" /> Hors-ligne
@@ -112,6 +133,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+        {voitSolde && vue !== "solde" && <AlerteSolde solde={solde} seuil={config.seuilSolde} onOuvrir={() => aller("solde")} />}
         {erreurLecture && (
           <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-800">
             Lecture des demandes impossible ({erreurLecture.code || "erreur"}). Vérifiez votre connexion ou demandez à la Direction de vérifier votre rôle Caisse.
@@ -130,6 +152,9 @@ export default function CaisseApp({ session, onMenu, onToast }) {
           <DetailDemande {...contexte} id={detailId} online={online}
             onRetour={() => aller("liste")}
             onModifier={(d) => { setModif(d); setVue("nouvelle"); window.scrollTo(0, 0); }} />
+        )}
+        {vue === "solde" && voitSolde && (
+          <Solde solde={solde} mouvements={mouvements} config={config} onToast={onToast} onRetour={() => aller("liste")} />
         )}
         {vue === "pneus" && (
           <div className="bg-white rounded-2xl border-2 border-slate-200 p-6 text-center space-y-2">

@@ -2,6 +2,7 @@
 // avant enregistrement (Paramètres, réservés à la DG).
 import { CONFIG_DEFAUT, ROLES } from "./config-defaut.js";
 import { SITES } from "../sites.js";
+import { SEUIL_SOLDE_DEFAUT } from "./solde.js";
 
 const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques"];
 
@@ -14,6 +15,7 @@ export function fusionnerConfig(enregistree) {
   if (typeof c.depot !== "string" || !c.depot.trim()) c.depot = CONFIG_DEFAUT.depot;
   // Sites : liste commune à la Maintenance et à la Caisse (functions/shared/sites.js)
   c.sites = [...SITES];
+  if (!(Number(c.seuilSolde) >= 0)) c.seuilSolde = SEUIL_SOLDE_DEFAUT;
   return c;
 }
 
@@ -27,6 +29,8 @@ const listeTextes = (l) => [...new Set((Array.isArray(l) ? l : []).map(texte).fi
 export function validerConfig(saisie) {
   const erreurs = [];
   const c = saisie || {};
+  const seuilSolde = c.seuilSolde === undefined || c.seuilSolde === "" ? SEUIL_SOLDE_DEFAUT : Math.round(Number(c.seuilSolde));
+  if (!(seuilSolde >= 0)) erreurs.push("Seuil d'alerte du solde : montant positif.");
   const fraisPct = Number(c.fraisPct);
   if (!(fraisPct >= 0 && fraisPct <= 10)) erreurs.push("Frais de transfert : entre 0 et 10 %.");
 
@@ -68,7 +72,7 @@ export function validerConfig(saisie) {
     .filter((f) => f.fam);
 
   const config = {
-    fraisPct, dgPartout: !!c.dgPartout, seuils, services, types,
+    fraisPct, dgPartout: !!c.dgPartout, seuilSolde, seuils, services, types,
     sites: [...SITES], modes: listeTextes(c.modes), modeles: listeTextes(c.modeles),
     catalogue, depot: texte(c.depot), pneuDims: listeTextes(c.pneuDims), pneuMarques: listeTextes(c.pneuMarques),
     equipe: [],

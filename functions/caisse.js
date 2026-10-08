@@ -18,6 +18,7 @@ import personnelInitial from "./shared/personnel-initial.json" with { type: "jso
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, payer, joindreRecu, modifier, annuler, validerPersonnel,
+  peutVoirSolde, montantMouvement,
 } from "./shared/caisse/index.js";
 
 const db = () => getFirestore();
@@ -87,8 +88,11 @@ async function creerDemande(request) {
   });
 }
 
-/** Applique une transition à une demande existante, dans une transaction */
-async function agir(request, appliquer) {
+/**
+ * Applique une transition à une demande existante, dans une transaction.
+ * `ensuite(tx, d, u, now)` : écritures supplémentaires dans la même transaction (solde de la caisse).
+ */
+async function agir(request, appliquer, ensuite = null) {
   const u = utilisateurCaisse(request);
   const id = String(request.data?.id || "");
   if (!id) throw new ErreurCaisse("invalid-argument", "Demande manquante.");
@@ -97,8 +101,10 @@ async function agir(request, appliquer) {
   return db().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new ErreurCaisse("not-found", "Demande introuvable.");
-    const d = metier(() => appliquer(snap.data(), u, config, Date.now()));
+    const now = Date.now();
+    const d = metier(() => appliquer(snap.data(), u, config, now));
     tx.set(ref, d);
+    if (ensuite) ensuite(tx, d, u, now);
     return { id, num: d.num, statut: d.statut };
   });
 }
@@ -111,10 +117,64 @@ const validerDemande = (request) => agir(request, (d, u, config, now) =>
 const refuserDemande = (request) => agir(request, (d, u, config, now) =>
   refuser(d, u, config, { now, motif: texte(request.data?.motif) }));
 
+// Solde de la caisse (voir shared/caisse/solde.js)
+const refSolde = () => db().doc("caisse_solde/actuel");
+const signature = (u) => ({ uid: u.uid, nom: u.nom });
+function ecrireMouvement(tx, m) {
+  tx.set(db().collection("caisse_mouvements").doc(), { ...m, enregistreLe: FieldValue.serverTimestamp() });
+}
+
+/** Paiement : la demande passe « payée » et son total sort du solde, dans la même transaction */
 const payerDemande = (request) => agir(request, (d, u, config, now) => {
   const mode = config.modes.includes(request.data?.mode) ? request.data.mode : d.mode;
   return payer(d, u, config, { now, mode, ref: texte(request.data?.ref, 120), photo: photoPropre(request.data?.photo, now) });
+}, (tx, d, u, now) => {
+  tx.set(refSolde(), { montant: FieldValue.increment(-d.total), majLe: FieldValue.serverTimestamp() }, { merge: true });
+  ecrireMouvement(tx, {
+    type: "paiement", montant: -d.total, at: now, par: signature(u),
+    demande: { id: request.data.id, num: d.num, objet: d.objet, benef: d.benef, mode: d.paiement?.mode || d.mode },
+  });
 });
+
+/** Solde : seulement la RAF et la DG (et le support) */
+function exigerSolde(request) {
+  const u = utilisateurCaisse(request);
+  if (!peutVoirSolde({ ...u, support: request.auth.token.t === true })) {
+    throw new ErreurCaisse("permission-denied", "Réservé à la RAF et à la Direction générale.");
+  }
+  return u;
+}
+
+/** Approvisionnement de la caisse : le solde augmente */
+async function approvisionnerCaisse(request) {
+  const u = exigerSolde(request);
+  const montant = montantMouvement(request.data?.montant);
+  if (!montant) throw new ErreurCaisse("invalid-argument", "Montant invalide.");
+  const now = Date.now();
+  await db().runTransaction(async (tx) => {
+    tx.set(refSolde(), { montant: FieldValue.increment(montant), majLe: FieldValue.serverTimestamp() }, { merge: true });
+    ecrireMouvement(tx, { type: "appro", montant, at: now, par: signature(u), note: texte(request.data?.note) });
+  });
+  return { ok: true };
+}
+
+/** Solde de départ ou recomptage : le solde devient le montant compté (l'écart est tracé) */
+async function definirSoldeCaisse(request) {
+  const u = exigerSolde(request);
+  const brut = Math.round(Number(String(request.data?.montant ?? "").replace(/[\s ]/g, "")));
+  if (!Number.isFinite(brut) || brut < 0) throw new ErreurCaisse("invalid-argument", "Montant invalide.");
+  const now = Date.now();
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(refSolde());
+    const avant = s.exists ? Number(s.data().montant) || 0 : null;
+    tx.set(refSolde(), { montant: brut, majLe: FieldValue.serverTimestamp() }, { merge: true });
+    ecrireMouvement(tx, {
+      type: "solde", montant: brut, avant, ecart: avant === null ? null : brut - avant,
+      at: now, par: signature(u), note: texte(request.data?.note),
+    });
+  });
+  return { ok: true };
+}
 
 const joindreRecuDemande = (request) => agir(request, (d, u, config, now) =>
   joindreRecu(d, u, config, { now, photo: photoPropre(request.data?.photo, now), note: texte(request.data?.note) }));
@@ -155,4 +215,5 @@ async function enregistrerPersonnel(request) {
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuDemande,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
+  approvisionnerCaisse, definirSoldeCaisse,
 };

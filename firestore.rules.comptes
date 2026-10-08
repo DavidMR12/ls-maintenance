@@ -92,6 +92,19 @@ service cloud.firestore {
       allow read: if membreCaisse();
       allow write: if false;
     }
+    // Solde de la caisse : RAF et DG (et support technique) uniquement ; écrit par les fonctions
+    function voitSolde() {
+      return request.auth != null && request.auth.token.get('actif', false) == true
+        && (request.auth.token.get('c', '') in ['RAF', 'DG'] || request.auth.token.get('t', false) == true);
+    }
+    match /caisse_solde/{doc} {
+      allow read: if voitSolde();
+      allow write: if false;
+    }
+    match /caisse_mouvements/{id} {
+      allow read: if voitSolde();
+      allow write: if false;
+    }
     match /caisse_config/{doc} {
       allow read: if membreCaisse();
       allow write: if false;
