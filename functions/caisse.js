@@ -14,9 +14,10 @@
 // Rations : la liste `beneficiaires` est nettoyée par shared/caisse/transitions.js (v31).
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import personnelInitial from "./shared/personnel-initial.json" with { type: "json" };
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
-  creerDemande as transitionCreer, valider, refuser, payer, joindreRecu, modifier, annuler,
+  creerDemande as transitionCreer, valider, refuser, payer, joindreRecu, modifier, annuler, validerPersonnel,
 } from "./shared/caisse/index.js";
 
 const db = () => getFirestore();
@@ -136,7 +137,22 @@ async function enregistrerConfigCaisse(request) {
   return { ok: true };
 }
 
+/** Liste du personnel (bénéficiaires) : enregistrée par la DG depuis les Paramètres */
+async function enregistrerPersonnel(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.includes("DG")) throw new ErreurCaisse("permission-denied", "Réservé à la Direction générale.");
+  // Sans liste fournie : liste de départ (paie de septembre 2026)
+  const initiale = !Array.isArray(request.data?.personnel);
+  const { personnel, erreurs } = validerPersonnel(initiale ? personnelInitial.personnel : request.data.personnel);
+  if (erreurs.length) throw new ErreurCaisse("invalid-argument", erreurs.slice(0, 5).join(" "));
+  await db().doc("caisse_config/personnel").set({
+    personnel, source: initiale ? personnelInitial.source : "Modifiée dans les Paramètres",
+    modifieLe: FieldValue.serverTimestamp(), modifiePar: { uid: u.uid, nom: u.nom },
+  });
+  return { nombre: personnel.length };
+}
+
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuDemande,
-  modifierDemande, annulerDemande, enregistrerConfigCaisse,
+  modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
 };

@@ -8,6 +8,7 @@ import {
   controlerDemande, plafondPrecedent, peutModifier,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
+import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
 import { IconeType, Champ, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
 
@@ -73,7 +74,7 @@ function valeurs(f, config, executants) {
   };
 }
 
-export default function NouvelleDemande({ config, utilisateur, utilisateurs, toutes, onToast, modif, online, onAnnuler, onEnvoyee }) {
+export default function NouvelleDemande({ config, utilisateur, utilisateurs, personnes = [], toutes, onToast, modif, online, onAnnuler, onEnvoyee }) {
   const executants = useMemo(
     () => utilisateurs.filter((u) => u.actif !== false && ROLES_EXECUTANTS.includes(u.roleCaisse)),
     [utilisateurs]
@@ -93,6 +94,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, tou
   useEffect(() => { if (!modif) ecrireBrouillon(f); }, [f, modif]);
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const optionsPersonnes = useMemo(() => personnes.map((p) => ({
+    valeur: p.nom, libelle: p.nom, detail: [p.poste, p.site].filter(Boolean).join(" · "), groupe: p.categorie,
+  })), [personnes]);
   const pieces = estTypePieces(f.type);
   const v = valeurs(f, config, executants);
   const t = typeDe(f.type, config);
@@ -192,7 +196,12 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, tou
           </Champ>
           <Champ label="Date" requis><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
           <Champ label="Camion / engin" requis={pieces}>
-            <input value={f.camion} onChange={(e) => set("camion", e.target.value)} placeholder="ex. 443WWCI01" autoCapitalize="characters" className={classeChamp} />
+            <ChoixUnique valeur={f.camion} options={OPTIONS_ENGINS} vide="Choisir le camion / engin" libelleAutre="Autre engin (plaque)"
+              majuscules onChange={(id) => setF((x) => {
+                const e = getEngin(id);
+                // Pièces : marque du véhicule reprise du registre si elle n'est pas encore saisie
+                return { ...x, camion: id, modele: estTypePieces(x.type) && !x.modele && e ? e.marque : x.modele };
+              })} />
           </Champ>
           <Champ label="Objet / motif" requis className="sm:col-span-2">
             <input value={f.objet} onChange={(e) => set("objet", e.target.value)} placeholder="ex. Ration chauffeurs convoi Tongon du 05/10" className={classeChamp} />
@@ -260,11 +269,12 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, tou
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {f.type === "ration" && (
             <Champ label="Bénéficiaires des rations" className="sm:col-span-2">
-              <ChoixBeneficiaires choisis={f.beneficiaires || []} utilisateurs={utilisateurs} onChange={(l) => set("beneficiaires", l)} />
+              <ChoixBeneficiaires choisis={f.beneficiaires || []} personnes={personnes} onChange={(l) => set("beneficiaires", l)} />
             </Champ>
           )}
           <Champ label="Bénéficiaire (personne qui reçoit les fonds)" requis>
-            <input value={f.benef} onChange={(e) => set("benef", e.target.value)} placeholder="Nom et prénom" className={classeChamp} />
+            <ChoixUnique valeur={f.benef} options={optionsPersonnes} vide="Choisir la personne" libelleAutre="Autre personne (nom et prénom)"
+              onChange={(n) => set("benef", n)} />
           </Champ>
           <Champ label="Numéro Wave / mobile money">
             <input type="tel" inputMode="numeric" value={f.wave} onChange={(e) => set("wave", e.target.value)} placeholder="07 00 00 00 00" className={classeChamp} />
@@ -365,19 +375,97 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, tou
   );
 }
 
+// Engins du registre du parc, rangés par famille
+const OPTIONS_ENGINS = ENGINS.map((e) => ({
+  valeur: e.id, libelle: e.id, detail: e.marque, groupe: FAMILLES.find((f) => f.id === e.famille)?.label || e.famille,
+  cherche: [e.id, ...(e.alias || []), e.marque].join(" "),
+}));
+
+/**
+ * Liste déroulante à choix unique, avec recherche, rangée par groupe, et saisie libre
+ * (« Autre ») pour une valeur absente de la liste.
+ * options : [{ valeur, libelle, detail, groupe, cherche }]
+ */
+function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, onChange }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [recherche, setRecherche] = useState("");
+  const [autre, setAutre] = useState("");
+  const q = norm(recherche);
+  const visibles = options.filter((o) => !q || norm(`${o.libelle} ${o.detail || ""} ${o.cherche || ""}`).includes(q));
+  const groupes = visibles.reduce((g, o) => { (g[o.groupe || ""] ||= []).push(o); return g; }, {});
+  const choisi = options.find((o) => o.valeur === valeur);
+  const choisir = (v) => { onChange(v); setOuvert(false); setRecherche(""); setAutre(""); };
+  const valider = () => {
+    const v = autre.replace(/\s+/g, " ").trim();
+    if (v.length >= 2) choisir(majuscules ? v.toUpperCase() : v);
+  };
+
+  return (
+    <div className="space-y-2">
+      <button type="button" onClick={() => setOuvert((o) => !o)}
+        className={`${classeChamp} flex items-center justify-between gap-2 text-left font-medium`}>
+        <span className={`truncate ${valeur ? "text-slate-900" : "text-slate-400"}`}>
+          {valeur ? <>{valeur}{choisi?.detail ? <span className="text-slate-500 font-normal"> · {choisi.detail}</span> : null}</> : vide}
+        </span>
+        <span className="flex items-center gap-1 shrink-0">
+          {valeur && (
+            <span role="button" tabIndex={0} aria-label="Effacer" onClick={(e) => { e.stopPropagation(); onChange(""); }}
+              className="p-0.5 rounded-full hover:bg-slate-100"><X className="w-4 h-4 text-slate-400" /></span>
+          )}
+          <ChevronDown className={`w-4 h-4 transition-transform ${ouvert ? "rotate-180" : ""}`} />
+        </span>
+      </button>
+
+      {ouvert && (
+        <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
+          <div className="p-2 border-b border-slate-200">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher…" autoFocus
+                className={`${classeChamp} pl-9`} />
+            </div>
+          </div>
+          <div className="max-h-72 overflow-y-auto p-2 space-y-3">
+            {Object.entries(groupes).map(([g, opts]) => (
+              <div key={g}>
+                {g && <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">{g}</div>}
+                {opts.map((o) => (
+                  <button key={o.valeur} type="button" onClick={() => choisir(o.valeur)}
+                    className={`w-full text-left px-2 py-1.5 rounded-lg text-sm hover:bg-ls-blue-50 ${o.valeur === valeur ? "bg-ls-blue-50 font-bold text-ls-blue-800" : "text-slate-800"}`}>
+                    <span className="font-medium">{o.libelle}</span>
+                    {o.detail && <span className="text-xs text-slate-500"> · {o.detail}</span>}
+                  </button>
+                ))}
+              </div>
+            ))}
+            {!visibles.length && <p className="text-xs text-slate-500 p-1">Aucun résultat : utilisez la saisie libre ci-dessous.</p>}
+          </div>
+          <div className="p-2 border-t border-slate-200 flex gap-2">
+            <input value={autre} onChange={(e) => setAutre(e.target.value)} placeholder={libelleAutre}
+              autoCapitalize={majuscules ? "characters" : "words"}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); valider(); } }}
+              className={`${classeSaisie} flex-1 min-w-0`} />
+            <button type="button" onClick={valider} className="px-3 rounded-lg bg-ls-blue-700 text-white font-bold text-sm shrink-0">OK</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Bénéficiaires des rations : liste déroulante à cocher (tout le personnel), avec recherche,
  * « tout cocher », et ajout d'un nom hors liste (chauffeur, journalier…).
  */
-function ChoixBeneficiaires({ choisis, utilisateurs, onChange }) {
+function ChoixBeneficiaires({ choisis, personnes, onChange }) {
   const [ouvert, setOuvert] = useState(false);
   const [recherche, setRecherche] = useState("");
   const [autre, setAutre] = useState("");
-  const personnel = useMemo(() => utilisateurs.filter((u) => u.actif !== false).map((u) => ({ nom: u.nom, cat: u.categorie || "AUTRES" })), [utilisateurs]);
+  const personnel = useMemo(() => personnes.map((p) => ({ nom: p.nom, cat: p.categorie || "AUTRES", cherche: norm(`${p.nom} ${p.poste} ${p.site}`) })), [personnes]);
   const cle = (n) => norm(n).toUpperCase();
   const pris = new Set(choisis.map(cle));
   const q = norm(recherche);
-  const visibles = personnel.filter((p) => !q || norm(p.nom).includes(q));
+  const visibles = personnel.filter((p) => !q || p.cherche.includes(q));
   const groupes = visibles.reduce((g, p) => { (g[p.cat] ||= []).push(p.nom); return g; }, {});
   const basculer = (nom) => onChange(pris.has(cle(nom)) ? choisis.filter((n) => cle(n) !== cle(nom)) : [...choisis, nom]);
   const toutCocher = () => onChange([...choisis, ...visibles.map((p) => p.nom).filter((n) => !pris.has(cle(n)))]);
@@ -404,7 +492,7 @@ function ChoixBeneficiaires({ choisis, utilisateurs, onChange }) {
           <div className="p-2 space-y-2 border-b border-slate-200">
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un nom…"
+              <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher (nom, poste, site)…"
                 className={`${classeChamp} pl-9`} />
             </div>
             <div className="flex gap-2 text-xs font-bold">

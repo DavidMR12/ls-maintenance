@@ -8,6 +8,7 @@ import {
 import { messageErreur } from "../session";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
 import { iconeArticle } from "../IconeArticle";
+import { getEngin } from "../data/parc";
 import { COULEURS_STATUT, PointStatut, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure } from "./ui";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier }) {
@@ -43,7 +44,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   const info = [
     ["Bénéficiaire", d.benef], ["Numéro Wave", d.wave || "—"], ["Exécutant du paiement", d.executantNom || "—"], ["Mode", d.mode || "—"],
     ["Demande formulée par", d.demandeur?.nom || "—"], ["Service · poste", `${d.service} · ${d.poste || t.poste}`],
-    ["Camion / engin", d.camion || "—"], ["Palier", d.palier || ""],
+    ["Camion / engin", d.camion ? `${d.camion}${getEngin(d.camion) ? ` · ${getEngin(d.camion).marque}` : ""}` : "—"], ["Palier", d.palier || ""],
     d.modele && ["Véhicule", d.modele], d.fournisseur && ["Fournisseur", d.fournisseur], d.cause && ["Cause", d.cause], d.devis && ["Devis comparés", d.devis],
   ].filter(Boolean);
 

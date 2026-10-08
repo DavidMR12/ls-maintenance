@@ -1,6 +1,6 @@
 // Paramètres de la caisse : modifiables par la DG, consultables par les autres.
 import React, { useEffect, useState } from "react";
-import { Plus, Trash2, Save, Loader2, Lock } from "lucide-react";
+import { Plus, Trash2, Save, Loader2, Lock, Users, Download } from "lucide-react";
 import { ROLES, ROLE_COURT, validerConfig, norm } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { commandeCaisse } from "./caisse-service";
@@ -11,7 +11,7 @@ const copie = (c) => JSON.parse(JSON.stringify(c));
 const lignes = (l) => (l || []).join("\n");
 const versListe = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
 
-export default function Parametres({ config, utilisateurs, onToast, lectureSeule }) {
+export default function Parametres({ config, utilisateurs, personnel, onToast, lectureSeule }) {
   const [c, setC] = useState(() => copie(config));
   const [modifie, setModifie] = useState(false);
   const [enCours, setEnCours] = useState(false);
@@ -186,6 +186,8 @@ export default function Parametres({ config, utilisateurs, onToast, lectureSeule
         {!ro && <button type="button" onClick={() => maj((y) => { y.catalogue.push({ fam: "", pieces: [] }); })} className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une famille</button>}
       </Carte>
 
+      <CartePersonnel personnel={personnel} onToast={onToast} lectureSeule={ro} />
+
       <Carte titre="Équipe">
         <p className="text-xs text-slate-500">L’équipe de la caisse, ce sont les comptes avec un rôle Caisse (écran Comptes de la Direction).</p>
         <ul className="divide-y divide-slate-100">
@@ -220,4 +222,78 @@ function codeType(nom, types) {
   let n = 2;
   while (types.some((t) => t.k === k)) k = `${base}${n++}`;
   return k;
+}
+
+/** Une personne par ligne : NOM ; POSTE ; CATÉGORIE ; SITE */
+const versTexte = (liste) => (liste || []).map((p) => [p.nom, p.poste, p.categorie, p.site].join(" ; ")).join("\n");
+const depuisTexte = (t) => String(t || "").split("\n").map((l) => {
+  const [nom, poste, categorie, site] = l.split(";").map((x) => (x || "").trim());
+  return { nom, poste, categorie, site };
+}).filter((p) => p.nom);
+
+/** Liste du personnel proposée dans les demandes (bénéficiaire, rations) */
+function CartePersonnel({ personnel, onToast, lectureSeule }) {
+  const [texte, setTexte] = useState(null);
+  const [enCours, setEnCours] = useState(false);
+  const liste = personnel?.personnel || [];
+  const date = personnel?.modifieLe?.toDate?.();
+
+  const envoyer = async (donnees, message) => {
+    setEnCours(true);
+    try {
+      const r = await commandeCaisse("enregistrerPersonnel", donnees);
+      onToast(`${message} : ${r.nombre} personne(s)`);
+      setTexte(null);
+    } catch (e) {
+      onToast("❌ " + messageErreur(e), "err");
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  return (
+    <Carte titre="Personnel (bénéficiaires)">
+      <p className="text-xs text-slate-500">
+        Personnes proposées dans les demandes : bénéficiaire des fonds et bénéficiaires des rations. Les titulaires d’un compte
+        sont ajoutés automatiquement.
+      </p>
+      {personnel === undefined ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : (
+        <div className="flex items-center gap-2 text-sm">
+          <Users className="w-4 h-4 text-ls-blue-600" />
+          {liste.length
+            ? <span><b>{liste.length}</b> personne(s){date ? ` · mise à jour le ${date.toLocaleDateString("fr-FR")}` : ""}{personnel?.source ? ` · ${personnel.source}` : ""}</span>
+            : <span className="text-orange-700 font-bold">Liste pas encore chargée.</span>}
+        </div>
+      )}
+      {!lectureSeule && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {!liste.length && (
+              <button type="button" disabled={enCours} onClick={() => envoyer({}, "Liste chargée")}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">
+                {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Charger la liste de la paie de septembre 2026
+              </button>
+            )}
+            {liste.length > 0 && texte === null && (
+              <button type="button" onClick={() => setTexte(versTexte(liste))}
+                className="px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm">Modifier la liste</button>
+            )}
+          </div>
+          {texte !== null && (
+            <>
+              <p className="text-xs text-slate-500">Une personne par ligne : <b>NOM ; POSTE ; CATÉGORIE ; SITE</b>. Ajoutez une ligne pour un nouvel employé, supprimez celle d’un départ.</p>
+              <textarea rows={12} value={texte} onChange={(e) => setTexte(e.target.value)} className={`${classeChamp} font-mono text-xs`} />
+              <div className="flex gap-2">
+                <button type="button" disabled={enCours} onClick={() => envoyer({ personnel: depuisTexte(texte) }, "Liste enregistrée")}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-600 text-white font-bold text-sm">
+                  {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Enregistrer la liste
+                </button>
+                <button type="button" onClick={() => setTexte(null)} className="px-4 py-2 rounded-lg border-2 border-slate-300 font-bold text-sm">Annuler</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </Carte>
+  );
 }

@@ -21,6 +21,13 @@ export function suivreConfigCaisse(callback) {
   );
 }
 
+/** Liste du personnel (bénéficiaires) : null tant qu'elle n'a pas été chargée */
+export function suivrePersonnel(callback) {
+  return onSnapshot(doc(db, "caisse_config", "personnel"),
+    (snap) => callback(snap.exists() ? snap.data() : null),
+    (err) => { console.error("Personnel :", err); callback(null); });
+}
+
 const versListe = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
 /** Demandes d'un mois (AAAA-MM) */

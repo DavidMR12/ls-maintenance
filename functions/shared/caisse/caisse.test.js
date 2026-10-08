@@ -5,7 +5,7 @@ import {
   peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler,
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
-  formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires,
+  formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
 } from "./index.js";
 
 const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
@@ -344,5 +344,23 @@ describe("bénéficiaires des rations", () => {
       demandeurNom: "Sup", beneficiaires: ["Koné Ali", "Traoré Moussa"] };
     const d = creerDemande(v, SUP, config, { now: NOW, num: "LS-2610-001" });
     expect(d.beneficiaires).toEqual(["Koné Ali", "Traoré Moussa"]);
+  });
+});
+
+describe("liste du personnel", () => {
+  it("met les noms en majuscules, retire vides et espaces", () => {
+    const { personnel, erreurs } = validerPersonnel([{ nom: " koné  ali ", poste: "Chauffeur", categorie: "conduite" }, { nom: "" }]);
+    expect(erreurs).toEqual([]);
+    expect(personnel).toEqual([{ nom: "KONÉ ALI", poste: "Chauffeur", categorie: "CONDUITE", site: "" }]);
+  });
+  it("signale les doublons et une liste vide", () => {
+    expect(validerPersonnel([{ nom: "KONE ALI" }, { nom: "kone ali" }]).erreurs).toEqual(["Nom en double : KONE ALI."]);
+    expect(validerPersonnel([]).erreurs).toContain("La liste du personnel est vide.");
+  });
+  it("la liste de départ est valide", async () => {
+    const { default: initiale } = await import("../personnel-initial.json", { with: { type: "json" } });
+    const { personnel, erreurs } = validerPersonnel(initiale.personnel);
+    expect(erreurs).toEqual([]);
+    expect(personnel.length).toBe(170);
   });
 });

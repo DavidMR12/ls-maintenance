@@ -1,0 +1,1025 @@
+{
+ "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx (paie de septembre 2026)",
+ "personnel": [
+  {
+   "nom": "SOULAMA LEONIE",
+   "poste": "GERANTE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "OUATTARA MAGA KOFFI PATRICK",
+   "poste": "ASSISTANT COMPTABLE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "SANGARE MOHAMED",
+   "poste": "COURSIER",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "ZIGRE SAHIE MARC EMMANUEL OKOU",
+   "poste": "ASSISTANT COMPTABLE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "DJAKI KOFFI BRAHIMAN",
+   "poste": "COURSIER",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "TRAORE IBRAHIMA",
+   "poste": "COORDINATEUR DES OPERATIONS",
+   "categorie": "ADMINISTRATION",
+   "site": "—"
+  },
+  {
+   "nom": "OUEDRAOGO LASSANE",
+   "poste": "TECHNICIEN DE SURFACE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "KONATE DAOUDA",
+   "poste": "CHAUFFEUR",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "ANKRA KOMET YVES EMMANUEL",
+   "poste": "RHSE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "TANO AXELLE MARIE-ANDREE",
+   "poste": "RESPONSABLE ADMINISTRATIVE ET FINANCIERE (RAF)",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "NOMEL AKPESS ANDRE",
+   "poste": "ASSISTANT LOGISTIQUE ET ADMINISTRATIF",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "KONE TILOKENI",
+   "poste": "ASSISTANTE COMPTABLE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "KAMARA JAMES IBRAHIM",
+   "poste": "RESPONSABLE EXPLOITATION ET OPERATIONS TERRAIN",
+   "categorie": "ADMINISTRATION",
+   "site": "—"
+  },
+  {
+   "nom": "KOUASSI KOUAME ANGE-PASCAL",
+   "poste": "DASHCAM / VIDEO SURVEILLANCE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "ASSEKE BOKA RAOUL",
+   "poste": "SUPERVISEUR SITE",
+   "categorie": "DIRECTION DE SITE",
+   "site": "—"
+  },
+  {
+   "nom": "SEKA ASSOH YANNICK MAX",
+   "poste": "SUPERVISEUR SITE",
+   "categorie": "DIRECTION DE SITE",
+   "site": "—"
+  },
+  {
+   "nom": "KOITA SIDI",
+   "poste": "ASSISTANT SUPERVISEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "—"
+  },
+  {
+   "nom": "OUATTARA IBRAHIMA",
+   "poste": "ASSISTANT SUPERVISEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "—"
+  },
+  {
+   "nom": "GOTRE BI IRIE FABRICE",
+   "poste": "ASSISTANT SUPERVISEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "—"
+  },
+  {
+   "nom": "CAMARA MAMADOU",
+   "poste": "ASSISTANT SUPERVISEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "KASSERE"
+  },
+  {
+   "nom": "BADJI OMAR",
+   "poste": "SUPERVISEUR HSE",
+   "categorie": "DIRECTION DE SITE",
+   "site": "—"
+  },
+  {
+   "nom": "ONDZIE PANA SERGE JAELY STONE",
+   "poste": "ASSISTANT SUPERVISEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "—"
+  },
+  {
+   "nom": "N'DRI KONAN ERIC-LANDRY",
+   "poste": "ASSISTANT SUPERVISEUR SUPPLEANT",
+   "categorie": "DIRECTION DE SITE",
+   "site": "—"
+  },
+  {
+   "nom": "KANATE LASSANA",
+   "poste": "CHEF CHAUFFEUR",
+   "categorie": "DIRECTION DE SITE",
+   "site": "—"
+  },
+  {
+   "nom": "BOUANDZI ISAAC LOIC KEVANE",
+   "poste": "ASSISTANT MAINTENANCE ET PARC",
+   "categorie": "MAINTENANCE",
+   "site": "—"
+  },
+  {
+   "nom": "ANOMAN ASSEMIEN BORIS DIDIER",
+   "poste": "RESPONSABLE MAINTENANCE ET PARC",
+   "categorie": "MAINTENANCE",
+   "site": "—"
+  },
+  {
+   "nom": "YAO KOUAME MICKAEL",
+   "poste": "ELECTROMECANICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "—"
+  },
+  {
+   "nom": "BAMBA LOSSENI",
+   "poste": "MECANICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "—"
+  },
+  {
+   "nom": "COULIBALY KATCHEGNININ DRISSA",
+   "poste": "MECANICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "—"
+  },
+  {
+   "nom": "TRAORE NAMORY",
+   "poste": "COURSIER MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "—"
+  },
+  {
+   "nom": "GNINION BONNAILLET AIMEE STEPHANIE",
+   "poste": "SUPERVISEUR MAINTENANCE",
+   "categorie": "MAINTENANCE",
+   "site": "—"
+  },
+  {
+   "nom": "DIANDA DAOUDA",
+   "poste": "MECANICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "—"
+  },
+  {
+   "nom": "KOSSOU ANICET",
+   "poste": "PNEUMATICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "KASSERE"
+  },
+  {
+   "nom": "NANAN ADAMA",
+   "poste": "PNEUMATICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "CML"
+  },
+  {
+   "nom": "COULIBALY YAYA",
+   "poste": "AIDE-PNEUMATICIEN",
+   "categorie": "MAINTENANCE",
+   "site": "CML"
+  },
+  {
+   "nom": "N'CHO NESSERE YAVO",
+   "poste": "GRAISSEUR",
+   "categorie": "MAINTENANCE",
+   "site": "—"
+  },
+  {
+   "nom": "COULIBALY DJAKARIDJA",
+   "poste": "AIDE MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "MOJ"
+  },
+  {
+   "nom": "COULIBALY SALIF",
+   "poste": "AIDE MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "MOJ"
+  },
+  {
+   "nom": "COULIBALY FOUDANHAN",
+   "poste": "AIDE MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "MOJ"
+  },
+  {
+   "nom": "DEMBELE KALILOU",
+   "poste": "AIDE MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "MOJ"
+  },
+  {
+   "nom": "OUATTARA ALASSANE",
+   "poste": "AIDE MAINTENANCIER",
+   "categorie": "MAINTENANCE",
+   "site": "MOJ"
+  },
+  {
+   "nom": "KANATE MAMADOU",
+   "poste": "CONDUCTEUR DE CHARGEUSE ET PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "KOUAKOU BROU FELIX",
+   "poste": "OPERATEUR DE BULLDOZER",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "OUANDA DIKPA JULES BLANCHARDS",
+   "poste": "OPERATEUR DE NIVELEUSE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "TEH ZOGBE ANGENOR",
+   "poste": "OPERATEUR DE PELLE (MACHINISTE 330 GC)",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "N'GUESSAN N'DA GUILLAUME",
+   "poste": "OPERATEUR DE PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "BAMBA GUY FABRICE",
+   "poste": "OPERATEUR DE PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "OUATTARA YEDABAHA",
+   "poste": "OPERATEUR DE PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "MPAYOULOU GUIDE JUSTIN CETY",
+   "poste": "OPERATEUR DE PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "GBOGBO LOBOGNON SYLVAIN",
+   "poste": "OPERATEUR DE PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "KOUAME YAO RODOLPHE",
+   "poste": "OPERATEUR DE PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "SANGARE MOUSSA",
+   "poste": "OPERATEUR DE PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "OUATTARA SOULEYMANE",
+   "poste": "OPERATEUR DE PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "BAMBA BRAHIMA",
+   "poste": "OPERATEUR DE PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "MEITE MONGADE MONDEIA",
+   "poste": "OPERATEUR DE PELLE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "KOUAKOU KOUAME REMI",
+   "poste": "OPERATEUR DE COMPACTEUR",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "YOCOLY DETHO ALAIN GERNARD",
+   "poste": "OPERATEUR DE COMPACTEUR",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "TRAORE SALI DIANE",
+   "poste": "OPERATEUR DE COMPACTEUR",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "SAGNO ETIENNE",
+   "poste": "OPERATEUR DE NIVELEUSE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "TANO GNUI CEDRIC KEVIN",
+   "poste": "OPERATEUR DE NIVELEUSE",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "VAN DAPLE ERIC",
+   "poste": "OPERATEUR DE BULLDOZER",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "DIAKITE ABOUBACAR SIDIKI",
+   "poste": "OPERATEUR DE BULLDOZER",
+   "categorie": "CONDUITE D'ENGINS",
+   "site": "—"
+  },
+  {
+   "nom": "TRAORE OUSSEIN",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SIDIBE KARIM",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "FOFANA HAROUNA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SANOGO ABDOULAYE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "HIEN AMED",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KOITA SOUMAILA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SYLLA YACOUBA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "TRAORE SEYDOU",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "CISSE MOHAMED ADAMA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DIGBE LAHORE REBECCA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DICKO CHEICKNE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SYLLA YAYA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KOUAME KONAN BLAISE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SYLLA MOUSSA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "COULIBALY MOUSSA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "BAKAYOKO ZOUMANA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONE YAYA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "COULIBALY SEKOU",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KALMOGO ABDOUL AZIZ",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "BARRO KARAMOKO ZEGUEDOUA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DOUMBIA KALILOU",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "COMMUNAUTE KASSERE"
+  },
+  {
+   "nom": "KONATE KASSOUM",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "BAMBA VAHAMBA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DOUMBIA SOULEYMANE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "ABDOULAYE KOITA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "OUATTARA N'GOLO BRAHIMA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "COMMUNAUTE TENGRELA"
+  },
+  {
+   "nom": "KONATE SOULEYMANE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONE MOHAMED",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "TRAORE OUMAR",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SORGHO MARCELLIN",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONATE ALASSANE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "COULIBALY SOUNGALO",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DIARRA ZOUMANA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "NIATA ABOULAYE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "HIEN SANSAN ARMEL",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONATE MIENFOLO",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SAVANE ALPHA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SIABI HASSANE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "THIAM IBRAHIM",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONE LANZENI",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "EX-COMMUNAUTE TONGON"
+  },
+  {
+   "nom": "NAYAGA ESAIE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONE BANGALI",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "OUATTARA OULA IDRISSA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DIABATE ADAMA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DIALLO MAMADOU BORIS",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONAN KOUAKOU STEPHANE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DOH BI DOH BOSCO",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "BAMBA SEYDOU",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "COMMUNAUTE KASSERE"
+  },
+  {
+   "nom": "OUATTARA ZANITIEN DAOUDA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "COMMUNAUTE KASSERE"
+  },
+  {
+   "nom": "DAGO KODJO EPHRAIM",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "COMMUNAUTE KASSERE"
+  },
+  {
+   "nom": "FOFANA ABDOUWAHAB",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "OUARAHOUN ABOULAYE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DIAKITE ADAMA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KAMBOU SANSAN",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SAMAKE AMADOU",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "CAMARA IBRAHIM",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SANGARE AMINATA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "TRAORE ABDOUL AZIZ",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DEMBELE ABDOUL WAHAB",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONE CHICATA LASSINA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "OUEDRAOGO OUMAR",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "OUEDRAOGO ISMAEL",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DJAMALA YVES",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SUH AMABO",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "YAO N'DOUA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONAN KONAN STEPHANE DANIEL",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "COULIBALY AHMED",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SORGHO ANTOINE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONATE YSSOUF",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KOUASSI FIRMIN",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONATE ABOULAYE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DISSA YACOUBA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "CAMARA ABDOUL AZIZ",
+   "poste": "CHAUFFEUR PORTE-CHAR",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "YEO MOUSSA",
+   "poste": "APPRENTI CHAUFFEUR PORTE-CHAR",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "BERTHE ABOULAYE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "N'GUESSAN KOUASSI KEVIN",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DIAKITE MAMADOU",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "TRAORE MOHAMED LAMINE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONE TIEFI",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONATE SEGEUNON",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SERIFOU BOURAHIMA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SAWADOGO SOULEYMANE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "TOE YVES",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "GODE DALY YVES",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SEA JEAN JAURES",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "KONE ZOUMANA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "SAVADOGO WAHAB",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "—"
+  },
+  {
+   "nom": "DOUKOURE AMARA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "COMMUNAUTE TONGON"
+  },
+  {
+   "nom": "COULIBALY ZIE",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "COMMUNAUTE TONGON"
+  },
+  {
+   "nom": "KONE MOUSSA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "COMMUNAUTE TONGON"
+  },
+  {
+   "nom": "OUATTARA BRAHIMA",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "COMMUNAUTE TONGON"
+  },
+  {
+   "nom": "ZONGON RICHARD",
+   "poste": "CHAUFFEUR POIDS LOURD",
+   "categorie": "CONDUITE POIDS LOURDS",
+   "site": "COMMUNAUTE TONGON"
+  },
+  {
+   "nom": "SORO DEKATINAN",
+   "poste": "DEBACHEUR",
+   "categorie": "MANUTENTION",
+   "site": "TONGON"
+  },
+  {
+   "nom": "CISSE MOUSSA ABOULAYE",
+   "poste": "DEBACHEUR",
+   "categorie": "MANUTENTION",
+   "site": "TONGON"
+  },
+  {
+   "nom": "SORO OUONVIGUE",
+   "poste": "DEBACHEUR",
+   "categorie": "MANUTENTION",
+   "site": "TONGON"
+  },
+  {
+   "nom": "TUO OUEMEHIN SOULEYMANE",
+   "poste": "DEBACHEUR",
+   "categorie": "MANUTENTION",
+   "site": "TONGON"
+  },
+  {
+   "nom": "OUATTARA BEH",
+   "poste": "DEBACHEUR",
+   "categorie": "MANUTENTION",
+   "site": "TONGON"
+  },
+  {
+   "nom": "COULIBALY N'GAPIENA",
+   "poste": "DEBACHEUR",
+   "categorie": "MANUTENTION",
+   "site": "TONGON"
+  },
+  {
+   "nom": "FANGNIGUE SEYDOU",
+   "poste": "DEBACHEUR",
+   "categorie": "MANUTENTION",
+   "site": "TONGON"
+  },
+  {
+   "nom": "COULIBALY TEHINA",
+   "poste": "DEBACHEUR",
+   "categorie": "MANUTENTION",
+   "site": "TONGON"
+  },
+  {
+   "nom": "KONE SIATA",
+   "poste": "MENAGERE",
+   "categorie": "SERVICES GENERAUX",
+   "site": "TONGON"
+  },
+  {
+   "nom": "OUANDO STEPHANIE",
+   "poste": "MENAGERE",
+   "categorie": "SERVICES GENERAUX",
+   "site": "BOUNDIALI"
+  },
+  {
+   "nom": "SILUE ABI",
+   "poste": "MENAGERE",
+   "categorie": "SERVICES GENERAUX",
+   "site": "KORHOGO"
+  },
+  {
+   "nom": "FOFANA SATA",
+   "poste": "MENAGERE",
+   "categorie": "SERVICES GENERAUX",
+   "site": "SOUBRE"
+  },
+  {
+   "nom": "COULIBALY FATOU",
+   "poste": "MENAGERE",
+   "categorie": "SERVICES GENERAUX",
+   "site": "TONGON"
+  },
+  {
+   "nom": "KONATE LAYAMA",
+   "poste": "MENAGERE",
+   "categorie": "SERVICES GENERAUX",
+   "site": "KASSERE"
+  },
+  {
+   "nom": "NASSA SANDRINE",
+   "poste": "MENAGERE",
+   "categorie": "SERVICES GENERAUX",
+   "site": "SIEGE"
+  },
+  {
+   "nom": "OUATTARA SEYDOU",
+   "poste": "GARDIEN MAGASIN",
+   "categorie": "SERVICES GENERAUX",
+   "site": "KASSERE"
+  }
+ ]
+}

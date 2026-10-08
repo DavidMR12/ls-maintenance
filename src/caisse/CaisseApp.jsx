@@ -13,7 +13,7 @@ import {
   STATUTS, formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe,
   etapeCourante, peutValider, peutPayer,
 } from "../../functions/shared/caisse/index.js";
-import { suivreConfigCaisse, suivreDemandesDuMois, suivreDemandesEnAttente } from "./caisse-service";
+import { suivreConfigCaisse, suivreDemandesDuMois, suivreDemandesEnAttente, suivrePersonnel } from "./caisse-service";
 import { IconeType, BadgeStatut, COULEURS_STATUT, PointStatut, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure } from "./ui";
 import NouvelleDemande from "./NouvelleDemande";
 import DetailDemande from "./DetailDemande";
@@ -26,6 +26,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const [enAttente, setEnAttente] = useState([]);
   const [erreurLecture, setErreurLecture] = useState(null);
   const [utilisateurs, setUtilisateurs] = useState([]);
+  const [personnel, setPersonnel] = useState(undefined);
   const [vue, setVue] = useState("liste");
   const [detailId, setDetailId] = useState(null);
   const [modif, setModif] = useState(null);
@@ -38,6 +39,16 @@ export default function CaisseApp({ session, onMenu, onToast }) {
 
   useEffect(() => suivreConfigCaisse(setConfig), []);
   useEffect(() => suivreUtilisateurs(setUtilisateurs), []);
+  useEffect(() => suivrePersonnel(setPersonnel), []);
+
+  // Personnes proposées dans les listes : personnel de la paie + comptes absents de cette liste
+  const personnes = useMemo(() => {
+    const liste = (personnel?.personnel || []).map((p) => ({ nom: p.nom, categorie: p.categorie || "AUTRES", poste: p.poste || "", site: p.site || "" }));
+    const connus = new Set(liste.map((p) => norm(p.nom)));
+    utilisateurs.filter((u) => u.actif !== false && !connus.has(norm(u.nom)))
+      .forEach((u) => liste.push({ nom: u.nom, categorie: u.categorie || "AUTRES", poste: u.poste || "", site: u.site || "" }));
+    return liste.sort((a, b) => a.nom.localeCompare(b.nom));
+  }, [personnel, utilisateurs]);
   useEffect(() => suivreDemandesEnAttente(setEnAttente, setErreurLecture), []);
   useEffect(() => {
     setDuMois(null);
@@ -70,7 +81,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   }
 
   const estDG = utilisateur.roles.includes("DG");
-  const contexte = { config, utilisateur, utilisateurs, toutes, onToast };
+  const contexte = { config, utilisateur, utilisateurs, personnes, toutes, onToast };
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
@@ -127,7 +138,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             <p className="text-sm text-slate-600">Réception des lots et envois vers les sites : prochaine étape du module Caisse.</p>
           </div>
         )}
-        {vue === "param" && <Parametres {...contexte} lectureSeule={!estDG} />}
+        {vue === "param" && <Parametres {...contexte} personnel={personnel} lectureSeule={!estDG} />}
       </main>
 
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
