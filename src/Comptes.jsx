@@ -1,12 +1,13 @@
 // =====================================================================
 // COMPTES — réservé à la Direction générale (rôle Caisse « DG ») et au support.
 // Création des comptes (liste validée ou individuellement), rôles, activation /
-// désactivation, mot de passe commun de la caisse. Tout passe par les Cloud Functions.
-// Sans rôle Caisse : pas de mot de passe ; rôle Caisse : mot de passe commun ;
+// désactivation, mots de passe personnels. Tout passe par les Cloud Functions.
+// Maintenanciers (sans rôle Caisse) : pas de mot de passe ; rôle Caisse ou administratif : mot de passe
+// personnel défini ici par l'administrateur (plus de mot de passe commun depuis octobre 2026) ;
 // DG : mot de passe personnel.
 // =====================================================================
 import React, { useEffect, useState } from "react";
-import { Users, Loader2, Plus, KeyRound, Search, Check, Eye, EyeOff } from "lucide-react";
+import { Users, Loader2, Plus, KeyRound, Search, Check } from "lucide-react";
 import {
   appeler, messageErreur, suivreUtilisateurs, suivreEtatMotDePasseCaisse, LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
 } from "./session";
@@ -16,66 +17,45 @@ const champ = "w-full px-2 py-2 rounded-lg border-2 border-slate-200 bg-white te
 
 const BADGES_MDP = {
   aucun: ["SANS MOT DE PASSE", "bg-slate-100 text-slate-600"],
-  commun: ["MOT DE PASSE CAISSE", "bg-ls-blue-100 text-ls-blue-800"],
+  a_definir: ["MOT DE PASSE À DÉFINIR", "bg-orange-100 text-orange-800"],
   personnel: ["MOT DE PASSE PERSONNEL", "bg-purple-100 text-purple-800"],
 };
 /** Même règle que le serveur (functions/comptes.js, sorteMotDePasse) */
 const estAdministratif = (u) => String(u?.categorie || "").toUpperCase() === "ADMINISTRATION";
 const sorte = (u) => (u?.roleCaisse === "DG" || u?.motDePassePersonnel === true ? "personnel"
-  : u?.roleCaisse || estAdministratif(u) ? "commun" : "aucun");
+  : u?.roleCaisse || estAdministratif(u) ? "a_definir" : "aucun");
 
-/** Mot de passe commun de la caisse (8 caractères minimum, lettres et chiffres) */
-function MotDePasseCaisse({ onInfo, onErreur }) {
+/**
+ * Fin de l'ancien mot de passe commun de la caisse : affiché tant qu'il est actif. Les comptes sans
+ * mot de passe personnel seront bloqués jusqu'à ce que l'administrateur leur en donne un.
+ */
+function FinMotDePasseCommun({ restants, onInfo, onErreur }) {
   const [etat, setEtat] = useState(undefined);
-  const [ouvert, setOuvert] = useState(false);
-  const [mdp, setMdp] = useState("");
-  const [visible, setVisible] = useState(false);
   const [enCours, setEnCours] = useState(false);
   useEffect(() => suivreEtatMotDePasseCaisse(setEtat), []);
-  const valide = mdp.length >= 8 && /[A-Za-z]/.test(mdp) && /\d/.test(mdp);
-  const date = etat?.definiLe?.toDate?.();
-
-  const enregistrer = async () => {
-    if (!valide || enCours) return;
-    if (!confirm("Appliquer ce mot de passe à tous les comptes de la caisse ? L'ancien ne fonctionnera plus.")) return;
+  if (!etat?.definiLe || etat?.supprimeLe) return null;
+  const supprimer = async () => {
+    const msg = restants
+      ? `${restants} compte(s) n'ont pas encore de mot de passe personnel : ils ne pourront plus se connecter tant que vous ne leur en aurez pas donné un. Supprimer le mot de passe commun quand même ?`
+      : "Supprimer définitivement le mot de passe commun de la caisse ?";
+    if (!confirm(msg)) return;
     setEnCours(true);
     try {
-      const r = await appeler("definirMotDePasseCaisse", { motDePasse: mdp });
-      onInfo(`Mot de passe de la caisse appliqué à ${r.comptes} compte(s). Communiquez-le en privé, jamais dans un groupe.`);
-      setMdp("");
-      setOuvert(false);
+      await appeler("supprimerMotDePasseCommun");
+      onInfo("Mot de passe commun supprimé : il ne fonctionne plus pour personne.");
     } catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
   };
-
   return (
-    <div className={`rounded-xl border-2 p-3 space-y-2 ${date ? "bg-white border-slate-200" : "bg-orange-50 border-orange-300"}`}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-sm">
-          <div className="font-black text-ls-blue-700 flex items-center gap-1.5"><KeyRound className="w-4 h-4" /> Mot de passe de la caisse</div>
-          <div className="text-xs text-slate-600">
-            {etat === undefined ? "…" : date ? `Défini le ${date.toLocaleDateString("fr-FR")}` : "Pas encore défini : les comptes de la caisse ne peuvent pas se connecter."}
-          </div>
-        </div>
-        {!ouvert && <button onClick={() => setOuvert(true)} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm shrink-0">{date ? "Changer" : "Définir"}</button>}
-      </div>
-      {ouvert && (
-        <div className="space-y-2">
-          <div className="relative">
-            <input type={visible ? "text" : "password"} autoComplete="new-password" value={mdp} onChange={(e) => setMdp(e.target.value)}
-              placeholder="Nouveau mot de passe commun" className={`${champ} pr-10`} />
-            <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? "Masquer" : "Afficher"}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500">{visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
-          </div>
-          <p className={`text-xs ${mdp && !valide ? "text-red-600 font-bold" : "text-slate-500"}`}>8 caractères minimum, avec au moins une lettre et un chiffre.</p>
-          <div className="flex gap-2">
-            <button onClick={() => { setOuvert(false); setMdp(""); }} className="flex-1 py-2 rounded-lg bg-white border-2 border-slate-200 font-bold text-sm">Annuler</button>
-            <button onClick={enregistrer} disabled={!valide || enCours}
-              className="flex-[2] py-2 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5">
-              {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Appliquer
-            </button>
-          </div>
-        </div>
-      )}
+    <div className="rounded-xl border-2 border-orange-300 bg-orange-50 p-3 space-y-2 text-sm text-orange-900">
+      <div className="font-black flex items-center gap-1.5"><KeyRound className="w-4 h-4" /> L’ancien mot de passe commun de la caisse fonctionne encore</div>
+      <p>
+        Donnez d’abord à chacun son mot de passe personnel (liste ci-dessous), puis supprimez le mot de passe commun.
+        {restants ? <> Encore <b>{restants}</b> compte(s) à faire.</> : <> Tous les comptes ont leur mot de passe personnel.</>}
+      </p>
+      <button onClick={supprimer} disabled={enCours}
+        className="w-full py-2 rounded-lg bg-red-600 text-white font-bold flex items-center justify-center gap-1.5">
+        {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />} Supprimer le mot de passe commun
+      </button>
     </div>
   );
 }
@@ -137,13 +117,13 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
       {modifie && sorte({ ...u, roleCaisse: c }) !== sorte(u) && (
         <p className="text-xs text-ls-blue-800 mt-2">
           {sorte({ ...u, roleCaisse: c }) === "aucun" ? "Sans rôle Caisse : cette personne se connectera sans mot de passe."
-            : "Avec un rôle Caisse : cette personne devra saisir le mot de passe de la caisse."}
+            : "Avec un rôle Caisse : cette personne aura besoin d’un mot de passe personnel (bouton ci-dessous)."}
         </p>
       )}
       {u.uid !== moi && (mdp === null ? (
         <button onClick={() => setMdp("")} disabled={enCours}
           className={`w-full mt-2 py-2 rounded-lg font-bold text-sm flex items-center justify-center gap-1.5 ${
-            estAdministratif(u) && sorte(u) !== "personnel" ? "bg-orange-100 text-orange-900" : "bg-slate-100 text-slate-700"}`}>
+            sorte(u) === "a_definir" ? "bg-orange-100 text-orange-900" : "bg-slate-100 text-slate-700"}`}>
           <KeyRound className="w-4 h-4" /> {sorte(u) === "personnel" ? "Nouveau mot de passe personnel" : "Définir un mot de passe personnel"}
         </button>
       ) : (
@@ -177,7 +157,7 @@ function NouveauCompte({ onInfo, onErreur, onClose }) {
     setEnCours(true);
     try {
       const r = await appeler("creerCompte", f);
-      onInfo(`Compte de ${r.nom} créé.${f.roleCaisse ? " Connexion avec le mot de passe de la caisse." : " Connexion sans mot de passe."}`);
+      onInfo(`Compte de ${r.nom} créé.${f.roleCaisse || estAdministratif(f) ? " Définissez maintenant son mot de passe personnel (bouton orange sur sa ligne)." : " Connexion sans mot de passe."}`);
       onClose();
     }
     catch (e) { onErreur(messageErreur(e)); }
@@ -219,7 +199,7 @@ export default function Comptes({ session }) {
 
   const existants = new Set((utilisateurs || []).map((u) => u.nom));
   const restants = comptesInitiaux.comptes.filter((c) => !existants.has(c.nom.toUpperCase()));
-  const adminSansMdp = (utilisateurs || []).filter((u) => u.actif !== false && estAdministratif(u) && sorte(u) !== "personnel");
+  const sansMdp = (utilisateurs || []).filter((u) => u.actif !== false && sorte(u) === "a_definir");
   const visibles = (utilisateurs || []).filter((u) => !recherche || u.nom.toLowerCase().includes(recherche.toLowerCase()));
 
   const creerListe = async () => {
@@ -240,12 +220,12 @@ export default function Comptes({ session }) {
       {erreur && <p className="text-sm font-bold text-red-700 bg-red-50 rounded-lg p-3">{erreur}</p>}
       {info && <p className="text-sm font-bold text-emerald-800 bg-emerald-50 rounded-lg p-3">{info}</p>}
 
-      <MotDePasseCaisse onInfo={setInfo} onErreur={setErreur} />
+      <FinMotDePasseCommun restants={sansMdp.length} onInfo={setInfo} onErreur={setErreur} />
 
-      {adminSansMdp.length > 0 && (
+      {sansMdp.length > 0 && (
         <p className="text-sm rounded-xl bg-orange-50 border-2 border-orange-200 text-orange-900 p-3">
-          <b>{adminSansMdp.length} membre(s) de l’administratif</b> utilisent encore le mot de passe commun de la caisse :
-          {" "}{adminSansMdp.map((u) => u.nom).join(", ")}. Définissez leur mot de passe personnel (bouton orange sur leur ligne).
+          <b>{sansMdp.length} compte(s) sans mot de passe personnel</b> :
+          {" "}{sansMdp.map((u) => u.nom).join(", ")}. Définissez leur mot de passe (bouton orange sur leur ligne) et remettez-le-leur en privé.
         </p>
       )}
 

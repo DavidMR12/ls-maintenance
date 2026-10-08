@@ -1,6 +1,6 @@
 // =====================================================================
 // CONNEXION — choix du nom. Maintenanciers : rien d'autre à saisir.
-// Caisse : mot de passe commun ; Direction générale : mot de passe personnel.
+// Rôle Caisse ou administratif : mot de passe personnel (remis par la Direction, modifiable ensuite).
 // Premier lancement (aucun compte) : la Direction générale crée son compte, ce qui
 // crée aussi ceux du personnel. Accès support : 5 appuis sur le logo.
 // =====================================================================
@@ -153,14 +153,15 @@ export default function Connexion({ annuaire, version }) {
         ) : (
           <>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-              {p.motDePasse === "commun" ? "Mot de passe de la caisse" : "Votre mot de passe"}
+              Votre mot de passe
             </label>
             <ChampMotDePasse value={mdp} onChange={setMdp} autoFocus onEnter={entrer} />
             <button onClick={entrer} disabled={!mdp || enCours}
               className="w-full mt-4 py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 disabled:bg-slate-300 text-white font-black flex items-center justify-center gap-2">
               {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Lock className="w-5 h-5" />} Se connecter
             </button>
-            {p.motDePasse === "commun" && <p className="text-xs text-slate-500 mt-3">Le mot de passe commun de la caisse vous est communiqué par la Direction.</p>}
+            {p.motDePasse !== "personnel" && <p className="text-xs text-slate-500 mt-3">Pas encore de mot de passe personnel ? Demandez-le à la Direction.</p>}
+            {p.motDePasse === "personnel" && <p className="text-xs text-slate-500 mt-3">Mot de passe oublié ? La Direction peut vous en donner un nouveau.</p>}
           </>
         )}
         {erreur && <p className="text-sm font-bold text-red-600 mt-2">{erreur}</p>}

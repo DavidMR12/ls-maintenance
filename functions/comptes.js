@@ -3,14 +3,14 @@
 //
 // Firebase Auth (e-mail + mot de passe) : l'e-mail est technique
 // (prenom-nom-xxxx@comptes.lslogistic-transport.com, jamais utilisé pour écrire).
-// Trois sortes de comptes, selon le rôle Caisse :
-//   - sans rôle Caisse (maintenanciers) : pas de mot de passe à saisir. Le compte a un
-//     mot de passe aléatoire gardé par le serveur (comptes_prives/{uid}) et renvoyé par
-//     la commande connexionSansMotDePasse quand la personne touche son nom.
-//   - rôle Caisse RAF / TECH / OPS / CAISSE / SUP : mot de passe COMMUN de la caisse,
-//     défini par le support ou la DG (definirMotDePasseCaisse, gardé dans
-//     config_privee/caisse et appliqué à tous ces comptes).
-//   - DG : mot de passe personnel (choisi au premier lancement, modifiable dans le menu).
+// Deux sortes de comptes (octobre 2026 : plus de mot de passe commun pour la caisse) :
+//   - sans rôle Caisse et hors administratif (maintenanciers) : pas de mot de passe à saisir. Le compte a
+//     un mot de passe aléatoire gardé par le serveur (comptes_prives/{uid}) et renvoyé par la commande
+//     connexionSansMotDePasse quand la personne touche son nom.
+//   - rôle Caisse ou administratif : mot de passe PERSONNEL, défini par l'administrateur (DG ou support,
+//     definirMotDePasseCompte) puis changé par la personne depuis son menu. Tant qu'il n'est pas défini,
+//     le compte est bloqué (mot de passe aléatoire inconnu). La DG choisit le sien au premier lancement.
+//     L'ancien mot de passe commun est désactivé par supprimerMotDePasseCommun.
 // Les rôles sont posés en « custom claims » (lus par les règles Firestore et l'application) :
 //   m : rôle Maintenance — "responsable" | "saisie" | "consultation" | absent
 //   c : rôle Caisse      — "DG" | "RAF" | "TECH" | "OPS" | "CAISSE" | "SUP" | absent
@@ -21,7 +21,7 @@
 //       peuvent le devenir ; ils sont créés à la main dans la console Firebase.
 //
 // Collections :
-//   annuaire/{uid}       { nom, categorie, email, actif, motDePasse: null | "commun" | "personnel" } — lisible sans connexion
+//   annuaire/{uid}       { nom, categorie, email, actif, motDePasse: null | "a_definir" | "personnel" } — lisible sans connexion
 //   utilisateurs/{uid}   { nom, poste, categorie, site, roleMaintenance, roleCaisse, actif, … }
 //   comptes_prives/{uid} { mdp } et config_privee/caisse { motDePasse } — serveur uniquement
 // Seules ces fonctions écrivent dans ces collections (Admin SDK).
@@ -51,18 +51,17 @@ const db = () => getFirestore();
 const motDePasseAleatoire = () => randomBytes(24).toString("base64url");
 const motDePasseValide = (m) => typeof m === "string" && m.length >= 6 && m.length <= 64;
 /** Mot de passe commun de la caisse : 8 caractères minimum, au moins une lettre et un chiffre */
-const motDePasseCaisseValide = (m) => typeof m === "string" && m.length >= 8 && m.length <= 64 && /[A-Za-z]/.test(m) && /\d/.test(m);
+const motDePasseFortValide = (m) => typeof m === "string" && m.length >= 8 && m.length <= 64 && /[A-Za-z]/.test(m) && /\d/.test(m);
 
-/** Sorte de mot de passe selon le rôle Caisse */
 /**
  * Sorte de mot de passe d'un compte ({ roleCaisse, categorie, motDePassePersonnel }) :
- *   - « personnel » : DG, ou mot de passe personnel défini par l'administrateur (administratif, oct. 2026) ;
- *   - « commun »    : rôle Caisse, ou membre de l'administratif sans mot de passe personnel (jamais sans mot de passe) ;
+ *   - « personnel » : DG, ou mot de passe personnel défini par l'administrateur ;
+ *   - « a_definir » : rôle Caisse ou administratif, mot de passe personnel pas encore défini (compte bloqué) ;
  *   - null          : maintenancier, connexion en touchant son nom.
  */
 const estAdministratif = (p) => String(p?.categorie || "").toUpperCase() === "ADMINISTRATION";
 const sorteMotDePasse = (p) => (p?.roleCaisse === "DG" || p?.motDePassePersonnel === true ? "personnel"
-  : p?.roleCaisse || estAdministratif(p) ? "commun" : null);
+  : p?.roleCaisse || estAdministratif(p) ? "a_definir" : null);
 
 /** Comptes de support (uid séparés par des virgules dans COMPTES_SUPPORT) */
 const uidsSupport = () => String(process.env.COMPTES_SUPPORT || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -97,15 +96,9 @@ const claims = (p) => ({
   actif: p.actif !== false,
 });
 
-async function lireMotDePasseCaisse() {
-  const s = await db().doc("config_privee/caisse").get();
-  return s.exists ? s.data().motDePasse || null : null;
-}
-
 /**
- * Mot de passe d'un compte selon son rôle Caisse :
- * sans rôle → aléatoire gardé par le serveur ; rôle Caisse (et nouveau DG) → mot de passe commun
- * (aléatoire tant qu'il n'est pas défini : la connexion attend alors sa définition).
+ * Mot de passe d'un compte selon sa sorte : maintenancier → aléatoire gardé par le serveur (connexion
+ * sans saisie) ; à définir → aléatoire inconnu (bloqué jusqu'au mot de passe personnel) ; personnel → inchangé.
  */
 async function appliquerMotDePasse(uid, p) {
   const sorte = sorteMotDePasse(p);
@@ -116,7 +109,7 @@ async function appliquerMotDePasse(uid, p) {
     await db().doc(`comptes_prives/${uid}`).set({ mdp });
     return;
   }
-  await getAuth().updateUser(uid, { password: (await lireMotDePasseCaisse()) || motDePasseAleatoire() });
+  await getAuth().updateUser(uid, { password: motDePasseAleatoire() });
   await db().doc(`comptes_prives/${uid}`).delete();
 }
 
@@ -187,19 +180,20 @@ async function connexionSansMotDePasse(request) {
   return { email: a.data().email, mdp: prive.data().mdp };
 }
 
-/** Mot de passe commun de la caisse : enregistré puis appliqué à tous les comptes Caisse (hors DG) */
-async function definirMotDePasseCaisse(request) {
+/**
+ * Fin du mot de passe commun de la caisse : les comptes qui n'ont pas encore de mot de passe personnel
+ * reçoivent un mot de passe aléatoire (bloqués jusqu'à ce que l'administrateur leur en donne un).
+ */
+async function supprimerMotDePasseCommun(request) {
   exigerDG(request);
-  const motDePasse = request.data?.motDePasse;
-  if (!motDePasseCaisseValide(motDePasse)) {
-    throw new HttpsError("invalid-argument", "8 caractères minimum, avec au moins une lettre et un chiffre.");
+  const comptes = (await db().collection("utilisateurs").get()).docs.filter((d) => sorteMotDePasse(d.data()) === "a_definir");
+  for (const d of comptes) {
+    await getAuth().updateUser(d.id, { password: motDePasseAleatoire() });
+    await getAuth().revokeRefreshTokens(d.id);
+    await db().doc(`annuaire/${d.id}`).set({ motDePasse: "a_definir" }, { merge: true });
   }
-  await db().doc("config_privee/caisse").set({ motDePasse, modifieLe: FieldValue.serverTimestamp(), modifiePar: request.auth.uid });
-  // Date visible dans l'écran Comptes (le mot de passe lui-même reste dans config_privee)
-  await db().doc("caisse_config/motDePasse").set({ definiLe: FieldValue.serverTimestamp() });
-  const comptes = (await db().collection("utilisateurs").get()).docs
-    .filter((d) => sorteMotDePasse(d.data()) === "commun");
-  for (const d of comptes) await getAuth().updateUser(d.id, { password: motDePasse });
+  await db().doc("config_privee/caisse").delete();
+  await db().doc("caisse_config/motDePasse").set({ supprimeLe: FieldValue.serverTimestamp(), supprimePar: request.auth.uid });
   return { comptes: comptes.length };
 }
 
@@ -277,7 +271,7 @@ async function definirMotDePasseCompte(request) {
   const { uid, motDePasse } = request.data || {};
   if (!uid || typeof uid !== "string") throw new HttpsError("invalid-argument", "Compte manquant.");
   if (estSupport(uid) || uid === request.auth.uid) throw new HttpsError("failed-precondition", "Changez votre propre mot de passe depuis votre menu.");
-  if (!motDePasseCaisseValide(motDePasse)) throw new HttpsError("invalid-argument", "8 caractères minimum, avec au moins une lettre et un chiffre.");
+  if (!motDePasseFortValide(motDePasse)) throw new HttpsError("invalid-argument", "8 caractères minimum, avec au moins une lettre et un chiffre.");
   const u = await db().doc(`utilisateurs/${uid}`).get();
   if (!u.exists) throw new HttpsError("not-found", "Compte introuvable.");
   await getAuth().updateUser(uid, { password: motDePasse });
@@ -293,14 +287,14 @@ async function definirMotDePasseCompte(request) {
 }
 
 const COMMANDES = {
-  initialiserComptes, connexionSansMotDePasse, definirMotDePasseCaisse, definirMotDePasseCompte, creerComptesInitiaux, creerCompte,
+  initialiserComptes, connexionSansMotDePasse, supprimerMotDePasseCommun, definirMotDePasseCompte, creerComptesInitiaux, creerCompte,
   modifierCompte, activerSupport, changerRoleTest,
   ...COMMANDES_CAISSE,
 };
 /** Commandes possibles sans connexion (les règles Firestore appliquent la même liste) */
 const SANS_CONNEXION = ["initialiserComptes", "connexionSansMotDePasse"];
 /** Commandes dont les données contiennent un mot de passe : effacées dès le traitement */
-const DONNEES_SECRETES = ["initialiserComptes", "definirMotDePasseCaisse", "definirMotDePasseCompte"];
+const DONNEES_SECRETES = ["initialiserComptes", "definirMotDePasseCompte"];
 
 /** Exécute une commande déposée par l'application et y écrit la réponse */
 export const traiterCommande = onDocumentCreated(
