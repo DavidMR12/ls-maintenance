@@ -10,6 +10,9 @@ export const PHOTO_ANCIENNE_PIECE = CONSTANTES.libellePhotoAncienneePiece;
 /** Type de dépense (le dernier type, « Autre », sert de repli) */
 export const typeDe = (k, config) => config.types.find((t) => t.k === k) || config.types[config.types.length - 1];
 
+/** Rations sans camion : maintenancier ou personnel au sol, personne malade */
+export const CAS_SANS_CAMION = ["PAS DE CAMION", "MALADE"];
+
 /** Types qui se saisissent pièce par pièce */
 export const estTypePieces = (k) => k === "pieces" || k === "pneu";
 
@@ -86,7 +89,8 @@ export function controlerDemande(v, ctx) {
   }
 
   if (pieces) {
-    v.camion ? ok(`Camion / engin : ${v.camion}`) : ko("Immatriculation du camion ou de l’engin obligatoire pour une pièce");
+    v.camion && !CAS_SANS_CAMION.includes(String(v.camion).toUpperCase())
+      ? ok(`Camion / engin : ${v.camion}`) : ko("Immatriculation du camion ou de l’engin obligatoire pour une pièce");
     v.modele ? ok(`Véhicule : ${v.modele}`) : ko("Indiquer la marque et le modèle du véhicule (ex. HOWO A7 420)");
     if (!v.cause) ko("Indiquer la cause du remplacement");
     const photoPiece = photos.some((p) => p.label === PHOTO_ANCIENNE_PIECE);

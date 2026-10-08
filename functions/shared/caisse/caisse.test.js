@@ -439,3 +439,17 @@ describe("solde de la caisse", () => {
     expect(validerConfig({ ...CONFIG_DEFAUT, seuilSolde: -1 }).erreurs.length).toBe(1);
   });
 });
+
+describe("rations sans camion", () => {
+  it("« Pas de camion » et « Malade » acceptés pour une ration", () => {
+    for (const camion of ["PAS DE CAMION", "MALADE"]) {
+      expect(controlerDemande(avecTotaux(form({ camion })), { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" }).bloquant).toBe(false);
+    }
+  });
+  it("refusés pour une demande de pièces (immatriculation obligatoire)", () => {
+    const v = avecTotaux(form({ type: "pieces", service: "Maintenance", camion: "MALADE", modele: "HOWO", cause: "Usure normale",
+      lignes: [{ lib: "x", mt: 10000, piece: { fam: "Moteur", nom: "Joint", qte: 1, pu: 10000, ref: "R1" } }] }));
+    const ctl = controlerDemande(v, { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
+    expect(ctl.checks).toContainEqual({ s: "ko", m: "Immatriculation du camion ou de l’engin obligatoire pour une pièce" });
+  });
+});

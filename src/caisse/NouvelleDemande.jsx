@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Chec
 import {
   CONSTANTES, ROLE_COURT, ROLES_EXECUTANTS, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
-  controlerDemande, plafondPrecedent, peutModifier,
+  controlerDemande, plafondPrecedent, peutModifier, CAS_SANS_CAMION,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
@@ -115,7 +115,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const choisirType = (k) => setF((x) => {
     const nt = typeDe(k, config);
     const memeForme = estTypePieces(k) === estTypePieces(x.type);
-    return { ...x, type: k, service: nt.service || x.service, lignes: memeForme ? x.lignes : [ligneVide(k, config)] };
+    // « Pas de camion » / « Malade » n'existent que pour les rations
+    const camion = k !== "ration" && CAS_SANS_CAMION.includes(x.camion) ? "" : x.camion;
+    return { ...x, type: k, camion, service: nt.service || x.service, lignes: memeForme ? x.lignes : [ligneVide(k, config)] };
   });
   const majLigne = (i, l) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? l : y)) }));
   const majPiece = (i, champs) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? { ...y, piece: { ...y.piece, ...champs } } : y)) }));
@@ -198,7 +200,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           </Champ>
           <Champ label="Date" requis><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
           <Champ label="Camion / engin" requis={pieces}>
-            <ChoixUnique valeur={f.camion} options={OPTIONS_ENGINS} vide="Choisir le camion / engin" libelleAutre="Autre engin (plaque)"
+            <ChoixUnique valeur={f.camion} options={f.type === "ration" ? [...OPTIONS_RATION, ...OPTIONS_ENGINS] : OPTIONS_ENGINS}
+              vide="Choisir le camion / engin" libelleAutre="Autre engin (plaque)"
               majuscules onChange={(id) => setF((x) => {
                 const e = getEngin(id);
                 // Pièces : marque du véhicule reprise du registre si elle n'est pas encore saisie
@@ -379,6 +382,12 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   );
 }
 
+// Rations : demandées aussi par du personnel sans camion (maintenanciers sur site) ou malade
+const OPTIONS_RATION = [
+  { valeur: "PAS DE CAMION", libelle: "Pas de camion", detail: "maintenancier, personnel au sol", groupe: "Autres cas" },
+  { valeur: "MALADE", libelle: "Malade", detail: "personne malade", groupe: "Autres cas" },
+];
+
 // Engins du registre du parc, rangés par famille
 const OPTIONS_ENGINS = ENGINS.map((e) => ({
   valeur: e.id, libelle: e.id, detail: e.marque, groupe: FAMILLES.find((f) => f.id === e.famille)?.label || e.famille,
@@ -409,7 +418,7 @@ function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, 
       <button type="button" onClick={() => setOuvert((o) => !o)}
         className={`${classeChamp} flex items-center justify-between gap-2 text-left font-medium`}>
         <span className={`truncate ${valeur ? "text-slate-900" : "text-slate-400"}`}>
-          {valeur ? <>{valeur}{choisi?.detail ? <span className="text-slate-500 font-normal"> · {choisi.detail}</span> : null}</> : vide}
+          {valeur ? <>{choisi?.libelle || valeur}{choisi?.detail ? <span className="text-slate-500 font-normal"> · {choisi.detail}</span> : null}</> : vide}
         </span>
         <span className="flex items-center gap-1 shrink-0">
           {valeur && (
