@@ -70,7 +70,7 @@ function valeurs(f, config, executants) {
     lignes, montant, frais, total, mode: f.mode, benef: f.benef.trim(), wave: f.wave.replace(/[^\d+]/g, ""),
     beneficiaires: f.type === "ration" ? f.beneficiaires || [] : [],
     executant, executantNom, demandeurNom: f.demandeurNom.trim(), obs: f.obs.trim(),
-    modele: pieces ? f.modele.trim() : "", fournisseur: pieces ? f.fournisseur.trim() : "", cause: pieces ? f.cause : "", devis: pieces ? f.devis : "",
+    modele: pieces ? f.modele.trim() : "", fournisseur: f.fournisseur.trim(), cause: pieces ? f.cause : "", devis: pieces ? f.devis : "",
   };
 }
 
@@ -94,6 +94,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   useEffect(() => { if (!modif) ecrireBrouillon(f); }, [f, modif]);
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  // Fournisseurs déjà utilisés (suggestions pendant la saisie)
+  const fournisseursConnus = useMemo(() => [...new Set(toutes.map((d) => String(d.fournisseur || "").trim()).filter(Boolean))].sort(), [toutes]);
   const optionsPersonnes = useMemo(() => personnes.map((p) => ({
     valeur: p.nom, libelle: p.nom, detail: [p.poste, p.site].filter(Boolean).join(" · "), groupe: p.categorie,
   })), [personnes]);
@@ -203,6 +205,11 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
                 return { ...x, camion: id, modele: estTypePieces(x.type) && !x.modele && e ? e.marque : x.modele };
               })} />
           </Champ>
+          <Champ label="Fournisseur / prestataire" requis className="sm:col-span-2">
+            <input value={f.fournisseur} onChange={(e) => set("fournisseur", e.target.value)} list="caisse-fournisseurs"
+              placeholder="ex. RIMCO-SETACI, station Total Korhogo, maquis du site…" className={classeChamp} />
+            <datalist id="caisse-fournisseurs">{fournisseursConnus.map((n) => <option key={n} value={n} />)}</datalist>
+          </Champ>
           <Champ label="Objet / motif" requis className="sm:col-span-2">
             <input value={f.objet} onChange={(e) => set("objet", e.target.value)} placeholder="ex. Ration chauffeurs convoi Tongon du 05/10" className={classeChamp} />
           </Champ>
@@ -219,9 +226,6 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               <Champ label="Marque et modèle du véhicule" requis>
                 <input value={f.modele} onChange={(e) => set("modele", e.target.value)} list="caisse-modeles" placeholder="ex. HOWO A7 420" className={classeChamp} />
                 <datalist id="caisse-modeles">{(config.modeles || []).map((m) => <option key={m} value={m} />)}</datalist>
-              </Champ>
-              <Champ label="Fournisseur / prestataire" requis>
-                <input value={f.fournisseur} onChange={(e) => set("fournisseur", e.target.value)} placeholder="ex. RIMCO-SETACI" className={classeChamp} />
               </Champ>
               <Champ label="Cause du remplacement" requis>
                 <select value={f.cause} onChange={(e) => set("cause", e.target.value)} className={classeChamp}>

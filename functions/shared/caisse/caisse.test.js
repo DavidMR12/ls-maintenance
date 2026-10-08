@@ -7,6 +7,7 @@ import {
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
+  fournisseurManquant,
 } from "./index.js";
 
 const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
@@ -24,7 +25,7 @@ const form = (o = {}) => ({
   type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05",
   objet: "Ration chauffeurs convoi Tongon", camion: "", lignes: [{ lib: "Ration", mt: 5000 }],
   mode: "Espèces", benef: "Koné Ali", wave: "", executant: "m1", executantNom: "Caissier",
-  demandeurNom: "Nom sup", obs: "", ...o,
+  demandeurNom: "Nom sup", obs: "", fournisseur: "Maquis du site", ...o,
 });
 const avecTotaux = (v) => ({ ...v, ...calculerTotaux(v.lignes, v.mode, config.fraisPct) });
 const nouvelle = (o = {}, photos = []) => creerDemande(form(o), SUP, config, { now: NOW, num: "LS-2610-001", photos });
@@ -332,7 +333,7 @@ describe("bénéficiaires des rations", () => {
   });
   it("avertit (sans bloquer) quand aucun bénéficiaire n'est choisi pour une ration", () => {
     const base = { type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05", objet: "Ration convoi Tongon",
-      lignes: [{ lib: "Ration", mt: 5000 }], montant: 5000, frais: 0, total: 5000, mode: "Espèces", benef: "Koné Ali",
+      lignes: [{ lib: "Ration", mt: 5000 }], montant: 5000, frais: 0, total: 5000, mode: "Espèces", benef: "Koné Ali", fournisseur: "Maquis",
       executant: "c1", executantNom: "Caisse", demandeurNom: "Sup" };
     const sans = controlerDemande(base, { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
     expect(sans.checks).toContainEqual({ s: "warn", m: "Préciser qui bénéficie des rations" });
@@ -341,7 +342,7 @@ describe("bénéficiaires des rations", () => {
   });
   it("enregistre les bénéficiaires à la création d'une demande de ration", () => {
     const v = { type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05", objet: "Ration convoi Tongon",
-      lignes: [{ lib: "Ration", mt: 5000 }], mode: "Espèces", benef: "Koné Ali", executant: "c1", executantNom: "Caisse",
+      lignes: [{ lib: "Ration", mt: 5000 }], mode: "Espèces", benef: "Koné Ali", fournisseur: "Maquis", executant: "c1", executantNom: "Caisse",
       demandeurNom: "Sup", beneficiaires: ["Koné Ali", "Traoré Moussa"] };
     const d = creerDemande(v, SUP, config, { now: NOW, num: "LS-2610-001" });
     expect(d.beneficiaires).toEqual(["Koné Ali", "Traoré Moussa"]);
@@ -389,5 +390,23 @@ describe("sites (liste commune)", () => {
     expect(SITES.length).toBe(22);
     expect(fusionnerConfig({ sites: ["ANCIEN SITE"] }).sites).toEqual(SITES);
     expect(validerConfig({ ...CONFIG_DEFAUT, sites: [] }).config.sites).toEqual(SITES);
+  });
+});
+
+describe("fournisseur obligatoire", () => {
+  it("bloque l'envoi de toute demande sans fournisseur", () => {
+    const sans = controlerDemande(avecTotaux(form({ fournisseur: "" })), { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
+    expect(sans.bloquant).toBe(true);
+    expect(sans.checks).toContainEqual({ s: "ko", m: "Indiquer le fournisseur / prestataire (obligatoire)" });
+    expect(() => nouvelle({ fournisseur: " " })).toThrow(ErreurMetier);
+  });
+  it("accepte une demande avec fournisseur, quel que soit le type", () => {
+    const ctl = controlerDemande(avecTotaux(form()), { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
+    expect(ctl.checks).toContainEqual({ s: "ok", m: "Fournisseur : Maquis du site" });
+  });
+  it("refuse la validation d'une demande envoyée sans fournisseur (avant la règle)", () => {
+    const ancienne = { ...nouvelle(), fournisseur: "" };
+    expect(fournisseurManquant(ancienne)).toBe(true);
+    expect(() => valider(ancienne, DG, config, { now: NOW })).toThrow("Fournisseur manquant");
   });
 });

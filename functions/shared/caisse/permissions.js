@@ -11,6 +11,9 @@ export const etapeCourante = (d) => (d.statut === "attente" ? d.circuit?.[d.etap
 /** La demande a-t-elle été formulée par cet utilisateur ? */
 export const estDemandeur = (d, u) => !!(u?.uid && d.demandeur?.uid && d.demandeur.uid === u.uid);
 
+/** Demande envoyée sans fournisseur (avant la règle) : à corriger avant toute validation */
+export const fournisseurManquant = (d) => String(d?.fournisseur || "").trim().length < 2;
+
 export function peutValider(d, u, config) {
   const e = etapeCourante(d);
   if (!e) return false;

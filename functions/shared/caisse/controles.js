@@ -54,6 +54,8 @@ export function controlerDemande(v, ctx) {
   lignes.length && v.montant > 0 ? ok(`${lignes.length} ligne(s) · total ${formatF(v.total)}`) : ko("Saisir au moins une ligne avec un montant");
   if (lignes.some((l) => l.mt > 0 && !l.lib)) ko("Chaque montant doit avoir un libellé");
   (v.benef || "").length >= 3 ? ok(`Bénéficiaire nommé : ${v.benef}`) : ko("Indiquer le nom de la personne autorisée à recevoir les fonds");
+  // Fournisseur obligatoire pour toute demande (décision de la Direction, octobre 2026)
+  String(v.fournisseur || "").trim().length >= 2 ? ok(`Fournisseur : ${v.fournisseur}`) : ko("Indiquer le fournisseur / prestataire (obligatoire)");
   if (estMobileMoney(v.mode)) {
     const ch = String(v.wave || "").replace(/\D/g, "");
     ch.length === 10 || (ch.length === 13 && ch.startsWith("225"))
@@ -86,7 +88,6 @@ export function controlerDemande(v, ctx) {
   if (pieces) {
     v.camion ? ok(`Camion / engin : ${v.camion}`) : ko("Immatriculation du camion ou de l’engin obligatoire pour une pièce");
     v.modele ? ok(`Véhicule : ${v.modele}`) : ko("Indiquer la marque et le modèle du véhicule (ex. HOWO A7 420)");
-    v.fournisseur ? ok(`Fournisseur : ${v.fournisseur}`) : ko("Indiquer le fournisseur / prestataire");
     if (!v.cause) ko("Indiquer la cause du remplacement");
     const photoPiece = photos.some((p) => p.label === PHOTO_ANCIENNE_PIECE);
     const recentes = [...autres].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));

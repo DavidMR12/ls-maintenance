@@ -8,7 +8,7 @@ import { calculerTotaux } from "./montants.js";
 import { controlerDemande, typeDe } from "./controles.js";
 import { moisDe } from "./outils.js";
 import {
-  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler,
+  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant,
 } from "./permissions.js";
 
 export class ErreurMetier extends Error {}
@@ -46,7 +46,7 @@ function champsSaisis(v, config) {
       beneficiaires: nettoyerBeneficiaires(v.beneficiaires, v.type),
       wave: String(v.wave || "").replace(/[^\d+]/g, ""), executant: v.executant || "",
       executantNom: v.executantNom || "", obs: v.obs || "", modele: v.modele || "",
-      fournisseur: v.fournisseur || "", cause: v.cause || "", devis: v.devis || "",
+      fournisseur: String(v.fournisseur || "").trim(), cause: v.cause || "", devis: v.devis || "",
       palier: circ.palier.nom, circuit: circ.etapes, etape: 0, statut: "attente", refus: null,
     },
     valeurs: { ...v, lignes, montant, frais, total },
@@ -73,6 +73,7 @@ export function creerDemande(v, u, config, { now, num, photos = [], autres = [] 
 
 export function valider(d, u, config, { now, note = "" }) {
   if (!peutValider(d, u, config)) refus("Vous ne pouvez pas valider cette étape.");
+  if (fournisseurManquant(d)) refus("Fournisseur manquant : la demande doit être corrigée avant validation.");
   const c = copie(d);
   const etape = c.circuit[c.etape];
   etape.fait = { at: now, by: signature(u), note };

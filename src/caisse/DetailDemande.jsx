@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2 } from "lucide-react";
 import {
   STATUTS, formatF, formatDate, typeDe, etapeCourante,
-  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler,
+  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
@@ -28,7 +28,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   const e = etapeCourante(d);
   const couleurs = COULEURS_STATUT[d.statut] || COULEURS_STATUT.annule;
   const boutons = [
-    peutValider(d, utilisateur, config) && { k: "valider", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-emerald-600 text-white" },
+    peutValider(d, utilisateur, config) && !fournisseurManquant(d) && { k: "valider", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-emerald-600 text-white" },
     peutRefuser(d, utilisateur, config) && { k: "refuser", label: "Refuser", icone: X, cls: "bg-red-600 text-white" },
     peutPayer(d, utilisateur) && { k: "payer", label: "Marquer payé", icone: Banknote, cls: "bg-ls-blue-700 text-white" },
     peutJoindreRecu(d, utilisateur) && { k: "recu", label: "Joindre le reçu", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
@@ -45,7 +45,8 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     ["Bénéficiaire", d.benef], ["Numéro Wave", d.wave || "—"], ["Exécutant du paiement", d.executantNom || "—"], ["Mode", d.mode || "—"],
     ["Demande formulée par", d.demandeur?.nom || "—"], ["Service · poste", `${d.service} · ${d.poste || t.poste}`],
     ["Camion / engin", d.camion ? `${d.camion}${getEngin(d.camion) ? ` · ${getEngin(d.camion).marque}` : ""}` : "—"], ["Palier", d.palier || ""],
-    d.modele && ["Véhicule", d.modele], d.fournisseur && ["Fournisseur", d.fournisseur], d.cause && ["Cause", d.cause], d.devis && ["Devis comparés", d.devis],
+    ["Fournisseur / prestataire", d.fournisseur || "— manquant"],
+    d.modele && ["Véhicule", d.modele], d.cause && ["Cause", d.cause], d.devis && ["Devis comparés", d.devis],
   ].filter(Boolean);
 
   return (
@@ -65,6 +66,11 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         </div>
         {e && <div className="text-sm flex items-start gap-1"><Clock className="w-4 h-4 mt-0.5 shrink-0" /><span>En attente de : <b>{e.label}</b> — {nomsDesRoles(e.roles, utilisateurs)}</span></div>}
         {d.statut === "refuse" && d.refus && <div className="text-sm"><b>Motif du refus :</b> {d.refus.motif}</div>}
+        {d.statut === "attente" && fournisseurManquant(d) && (
+          <div className="text-sm font-bold text-red-700">
+            Fournisseur manquant : validation bloquée. Le demandeur (ou la DG) doit modifier la demande pour l’indiquer.
+          </div>
+        )}
         {d.statut === "annule" && d.annulation && <div className="text-sm">Annulée par {d.annulation.by?.nom}{d.annulation.motif ? ` · ${d.annulation.motif}` : ""}</div>}
         {d.statut === "valide" && (
           <div className="flex flex-wrap gap-3 text-sm font-bold">
