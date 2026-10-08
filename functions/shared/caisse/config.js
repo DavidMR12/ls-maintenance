@@ -1,8 +1,9 @@
 // Configuration de la caisse : fusion avec les valeurs par défaut et validation
 // avant enregistrement (Paramètres, réservés à la DG).
 import { CONFIG_DEFAUT, ROLES } from "./config-defaut.js";
+import { SITES } from "../sites.js";
 
-const LISTES = ["seuils", "services", "types", "sites", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques"];
+const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques"];
 
 /** Configuration complète : valeurs enregistrées, complétées par les valeurs par défaut */
 export function fusionnerConfig(enregistree) {
@@ -11,6 +12,8 @@ export function fusionnerConfig(enregistree) {
     if (!Array.isArray(c[k]) || (!c[k].length && CONFIG_DEFAUT[k]?.length)) c[k] = JSON.parse(JSON.stringify(CONFIG_DEFAUT[k] || []));
   }
   if (typeof c.depot !== "string" || !c.depot.trim()) c.depot = CONFIG_DEFAUT.depot;
+  // Sites : liste commune à la Maintenance et à la Caisse (functions/shared/sites.js)
+  c.sites = [...SITES];
   return c;
 }
 
@@ -66,11 +69,10 @@ export function validerConfig(saisie) {
 
   const config = {
     fraisPct, dgPartout: !!c.dgPartout, seuils, services, types,
-    sites: listeTextes(c.sites), modes: listeTextes(c.modes), modeles: listeTextes(c.modeles),
+    sites: [...SITES], modes: listeTextes(c.modes), modeles: listeTextes(c.modeles),
     catalogue, depot: texte(c.depot), pneuDims: listeTextes(c.pneuDims), pneuMarques: listeTextes(c.pneuMarques),
     equipe: [],
   };
-  if (!config.sites.length) erreurs.push("Au moins un site.");
   if (!config.modes.length) erreurs.push("Au moins un mode de paiement.");
   if (!config.depot) erreurs.push("Nom du dépôt manquant.");
   return { config, erreurs };

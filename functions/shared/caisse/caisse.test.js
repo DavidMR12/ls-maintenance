@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { SITES, siteActuel } from "../sites.js";
 import {
   CONFIG_DEFAUT, calculerTotaux, lignePiece, estMobileMoney, formatF,
   palierPour, circuitPour, etapesDuPalier,
@@ -362,5 +363,26 @@ describe("liste du personnel", () => {
     const { personnel, erreurs } = validerPersonnel(initiale.personnel);
     expect(erreurs).toEqual([]);
     expect(personnel.length).toBe(170);
+  });
+});
+
+describe("sites (liste commune)", () => {
+  it("ramène les anciennes écritures vers le site actuel", () => {
+    expect(siteActuel("Kasseré")).toBe("Tengréla");
+    expect(siteActuel("Mine Tengrela")).toBe("Tengréla");
+    expect(siteActuel("CML (Mine Lauzoua)")).toBe("CML");
+    expect(siteActuel("Bouaké")).toBe("Hors site");
+    expect(siteActuel("TONGON")).toBe("Tongon");
+    expect(siteActuel("PFO SOUBRÉ")).toBe("PFO Soubré");
+    expect(siteActuel("FONONDARA / BOUNDIALI")).toBe("Fonondara/Boundiali");
+  });
+  it("laisse inchangé un site inconnu (historique)", () => {
+    expect(siteActuel("PFO Odienné")).toBe("PFO Odienné");
+    expect(siteActuel(null)).toBe(null);
+  });
+  it("la Caisse utilise toujours la liste commune", () => {
+    expect(SITES.length).toBe(22);
+    expect(fusionnerConfig({ sites: ["ANCIEN SITE"] }).sites).toEqual(SITES);
+    expect(validerConfig({ ...CONFIG_DEFAUT, sites: [] }).config.sites).toEqual(SITES);
   });
 });

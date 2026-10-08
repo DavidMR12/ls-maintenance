@@ -160,7 +160,7 @@ export default function Parametres({ config, utilisateurs, personnel, onToast, l
 
       <Carte titre="Listes (une valeur par ligne)">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {[["sites", "Sites"], ["modes", "Modes de paiement"], ["modeles", "Modèles de véhicules"], ["pneuMarques", "Marques de pneus"], ["pneuDims", "Dimensions de pneus"]].map(([k, l]) => (
+          {[["modes", "Modes de paiement"], ["modeles", "Modèles de véhicules"], ["pneuMarques", "Marques de pneus"], ["pneuDims", "Dimensions de pneus"]].map(([k, l]) => (
             <Champ key={k} label={l}>
               <textarea rows={6} value={lignes(c[k])} onChange={(e) => maj((y) => { y[k] = e.target.value.split("\n"); })}
                 onBlur={() => maj((y) => { y[k] = versListe(lignes(y[k])); })} className={`${classeChamp} font-mono text-xs`} />

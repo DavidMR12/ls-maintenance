@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
 import { FAMILLES, ENGINS, getEngin, enginId } from "./data/parc";
+import { SITES } from "../functions/shared/sites.js";
 import Logo from "./Logo";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
@@ -64,15 +65,7 @@ const INTERVALLE_VIDANGE = { km: 10000, h: 250 };
 
 // Sites actifs (proposés à la saisie). CML, PFO Odienné et ORYX Gaz ne sont plus
 // des partenaires : retirés de la saisie, mais toujours affichés là où ils ont des données.
-// Sites existants gardés tels quels (ils sont enregistrés dans les saisies et le stock) ;
-// ajout en v36 des sites de la liste de la Caisse qui manquaient.
-const SITES = [
-  "Siège LS", "Abidjan (atelier SOCIDA)",
-  "Mine Tengrela", "Kasseré", "Tongon",
-  "Korhogo", "Fonondara / Boundiali", "Gabiadji",
-  "Soubré", "PFO Odienné", "Olodio / San Pedro", "Nassian", "Bouaké",
-  "En transit / Route", "Autre",
-];
+// Sites : liste commune Maintenance / Caisse, voir functions/shared/sites.js
 
 /** Sites actifs + anciens sites encore présents dans les données (consultation, synthèse) */
 const sitesAvecHistorique = (...listes) => {
@@ -1021,7 +1014,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 36 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 37 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1265,7 +1258,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 36 — {new Date().toISOString().slice(0, 10)}
+              VERSION 37 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1581,7 +1574,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 36 — {new Date().toISOString().slice(0, 10)}
+          VERSION 37 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 

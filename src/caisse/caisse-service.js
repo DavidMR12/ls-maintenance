@@ -9,6 +9,7 @@ import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../firebase";
 import { appeler } from "../session";
 import { fusionnerConfig } from "../../functions/shared/caisse/index.js";
+import { siteActuel } from "../../functions/shared/sites.js";
 
 export function suivreConfigCaisse(callback) {
   return onSnapshot(
@@ -28,7 +29,9 @@ export function suivrePersonnel(callback) {
     (err) => { console.error("Personnel :", err); callback(null); });
 }
 
-const versListe = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+/** Demande lue : site ramené au nom actuel (liste commune des sites) */
+const lireDemande = (d) => { const x = { id: d.id, ...d.data() }; x.site = siteActuel(x.site); return x; };
+const versListe = (snap) => snap.docs.map(lireDemande);
 
 /** Demandes d'un mois (AAAA-MM) */
 export function suivreDemandesDuMois(mois, callback, onErreur) {
@@ -45,7 +48,7 @@ export function suivreDemandesEnAttente(callback, onErreur) {
 /** Une demande précise (ouverte depuis un autre mois) */
 export function suivreDemande(id, callback) {
   return onSnapshot(doc(db, "demandes", id),
-    (snap) => callback(snap.exists() ? { id: snap.id, ...snap.data() } : null),
+    (snap) => callback(snap.exists() ? lireDemande(snap) : null),
     () => callback(null));
 }
 

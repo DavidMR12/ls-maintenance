@@ -1,6 +1,7 @@
 // =============================================================
 // Service Firestore : encapsule toutes les interactions BDD
 // =============================================================
+import { siteActuel } from "../functions/shared/sites.js";
 import {
   collection,
   doc,
@@ -85,8 +86,10 @@ const CHAMPS_PERSONNE = [
   "achat_valide_par", "justificatif_ajoute_par", "updatedBy",
 ];
 
+/** Noms actuels à la lecture : personnes et sites (anciennes écritures ramenées, rien n'est réécrit) */
 function normaliserNoms(data) {
   const out = { ...data };
+  ["site", "stock_site"].forEach((k) => { if (typeof out[k] === "string") out[k] = siteActuel(out[k]); });
   CHAMPS_PERSONNE.forEach((k) => { if (typeof out[k] === "string") out[k] = nomActuel(out[k]); });
   if (Array.isArray(out.ot_intervenants)) out.ot_intervenants = out.ot_intervenants.map(nomActuel);
   if (Array.isArray(out.ot_depenses)) out.ot_depenses = out.ot_depenses.map((d) => ({ ...d, par: nomActuel(d.par) }));
