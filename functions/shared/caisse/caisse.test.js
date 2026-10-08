@@ -7,7 +7,7 @@ import {
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
-  fournisseurManquant, POUR_STOCK, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
+  fournisseurManquant, POUR_STOCK, exigePhotoArticles, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
 } from "./index.js";
 
 const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
@@ -28,7 +28,8 @@ const form = (o = {}) => ({
   demandeurNom: "Nom sup", obs: "", fournisseur: "Maquis du site", ...o,
 });
 const avecTotaux = (v) => ({ ...v, ...calculerTotaux(v.lignes, v.mode, config.fraisPct) });
-const nouvelle = (o = {}, photos = []) => creerDemande(form(o), SUP, config, { now: NOW, num: "LS-2610-001", photos });
+const PHOTO = { id: "p0", label: "Justificatif", at: 1 };
+const nouvelle = (o = {}, photos = [PHOTO]) => creerDemande(form(o), SUP, config, { now: NOW, num: "LS-2610-001", photos });
 
 describe("Montants", () => {
   it("additionne les lignes et applique 1 % de frais en mobile money", () => {
@@ -141,7 +142,7 @@ describe("Permissions", () => {
 });
 
 describe("Contrôles à la saisie", () => {
-  const ctl = (o, ctx = {}) => controlerDemande(avecTotaux(form(o)), { config, photos: [], autres: [], aujourdhui: "2026-10-05", ...ctx });
+  const ctl = (o, ctx = {}) => controlerDemande(avecTotaux(form(o)), { config, photos: [PHOTO], autres: [], aujourdhui: "2026-10-05", ...ctx });
   const ko = (r) => r.checks.filter((c) => c.s === "ko").map((c) => c.m);
   const warn = (r) => r.checks.filter((c) => c.s === "warn").map((c) => c.m);
 
@@ -164,14 +165,14 @@ describe("Contrôles à la saisie", () => {
     expect(ctl({ mode: "Mobile money (Wave)", wave: "+225 07 00 00 00 00" }).bloquant).toBe(false);
   });
   it("photo obligatoire selon le type (carburant) ou le palier 3", () => {
-    expect(ctl({ type: "carburant" }).bloquant).toBe(true);
+    expect(ctl({ type: "carburant" }, { photos: [] }).bloquant).toBe(true);
     expect(ctl({ type: "carburant" }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
-    expect(ctl({ lignes: [{ lib: "Gros achat", mt: 400000 }] }).bloquant).toBe(true);
+    expect(ctl({ lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [] }).bloquant).toBe(true);
     expect(ctl({ lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
   });
   it("avertissements : date future, pas de photo, immatriculation, ration > 10 000 F", () => {
     expect(warn(ctl({ date: "2026-12-01" }))).toContain("Date dans le futur : vérifiez");
-    expect(warn(ctl({}))).toContain("Aucune photo jointe — recommandé pour la caisse");
+    expect(warn(ctl({ type: "route" }, { photos: [] }))).toContain("Aucune photo jointe — recommandé pour la caisse");
     expect(warn(ctl({ type: "route" }))).toContain("Immatriculation du camion recommandée pour ce type de dépense");
     expect(warn(ctl({ lignes: [{ lib: "Ration", mt: 15000 }] })).some((m) => m.startsWith("Ration supérieure"))).toBe(true);
   });
@@ -227,10 +228,10 @@ describe("Transitions", () => {
     SUP, config, { now: NOW, num: "LS-2610-002" });
 
   it("création : recalcule les totaux côté serveur et refuse un formulaire incomplet", () => {
-    const d = creerDemande({ ...form({ mode: "Wave", wave: "0700000000" }), montant: 1, total: 1 }, SUP, config, { now: NOW, num: "n" });
+    const d = creerDemande({ ...form({ mode: "Wave", wave: "0700000000" }), montant: 1, total: 1 }, SUP, config, { now: NOW, num: "n", photos: [PHOTO] });
     expect(d.total).toBe(5050);
     expect(d.histo[0].action).toBe("Demande créée");
-    expect(() => creerDemande(form({ site: "" }), SUP, config, { now: NOW, num: "n" })).toThrow(ErreurMetier);
+    expect(() => creerDemande(form({ site: "" }), SUP, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow(ErreurMetier);
   });
   it("validation étape par étape, puis statut « validée » à la dernière", () => {
     let d = maint(); // accord TECH, puis RAF, puis DG
@@ -344,7 +345,7 @@ describe("bénéficiaires des rations", () => {
     const v = { type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05", objet: "Ration convoi Tongon",
       lignes: [{ lib: "Ration", mt: 5000 }], mode: "Espèces", benef: "Koné Ali", fournisseur: "Maquis", executant: "c1", executantNom: "Caisse",
       demandeurNom: "Sup", beneficiaires: ["Koné Ali", "Traoré Moussa"] };
-    const d = creerDemande(v, SUP, config, { now: NOW, num: "LS-2610-001" });
+    const d = creerDemande(v, SUP, config, { now: NOW, num: "LS-2610-001", photos: [PHOTO] });
     expect(d.beneficiaires).toEqual(["Koné Ali", "Traoré Moussa"]);
   });
 });
@@ -474,5 +475,26 @@ describe("chèque, achat pour le stock, sites ajoutés", () => {
     expect(verifierNouveauSite("Kasseré", []).erreur).toMatch(/existe déjà/);
     expect(verifierNouveauSite("Bouna", ["Bouna"]).erreur).toMatch(/existe déjà/);
     expect(verifierNouveauSite("x").erreur).toMatch(/2 à 40/);
+  });
+});
+
+describe("photos obligatoires (rations, articles achetés)", () => {
+  it("une ration sans justificatif est bloquée, même si la configuration enregistrée dit le contraire", () => {
+    const cfg = fusionnerConfig({ types: CONFIG_DEFAUT.types.map((t) => ({ ...t, photo: false })) });
+    const sans = controlerDemande(avecTotaux(form()), { config: cfg, photos: [], aujourdhui: "2026-10-06" });
+    expect(sans.bloquant).toBe(true);
+    expect(validerConfig({ ...CONFIG_DEFAUT, types: cfg.types.map((t) => ({ ...t, photo: false })) }).config.types.find((t) => t.k === "ration").photo).toBe(true);
+  });
+  it("pièces : le reçu exige aussi la photo des articles achetés", () => {
+    let d = { ...nouvelle(), type: "pieces", statut: "valide", paiement: { at: NOW } };
+    expect(exigePhotoArticles(d)).toBe(true);
+    expect(() => joindreRecu(d, CAISSE, config, { now: NOW, photo: PHOTO })).toThrow("photo des articles");
+    d = joindreRecu(d, CAISSE, config, { now: NOW, photo: PHOTO, photoArticles: { ...PHOTO, label: "Articles achetés" } });
+    expect(d.recu.photoArticles.label).toBe("Articles achetés");
+  });
+  it("ration : le reçu seul suffit", () => {
+    const d = { ...nouvelle(), statut: "valide", paiement: { at: NOW } };
+    expect(exigePhotoArticles(d)).toBe(false);
+    expect(joindreRecu(d, CAISSE, config, { now: NOW, photo: PHOTO }).recu.photo).toEqual(PHOTO);
   });
 });

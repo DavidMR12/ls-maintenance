@@ -146,7 +146,7 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
               <Champ label="Poste (tableau de bord)" className="col-span-2"><input value={t.poste} onChange={(e) => maj((y) => { y.types[i].poste = e.target.value; })} className={classeChamp} /></Champ>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-sm">
-              <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!t.photo} onChange={(e) => maj((y) => { y.types[i].photo = e.target.checked; })} className="w-4 h-4" /> Photo obligatoire</label>
+              <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!t.photo || t.k === "ration"} disabled={t.k === "ration"} onChange={(e) => maj((y) => { y.types[i].photo = e.target.checked; })} className="w-4 h-4" /> Photo obligatoire{t.k === "ration" ? " (imposée)" : ""}</label>
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!t.camion} onChange={(e) => maj((y) => { y.types[i].camion = e.target.checked; })} className="w-4 h-4" /> Camion recommandé</label>
               {!ro && !["pieces", "pneu"].includes(t.k) && i !== c.types.length - 1 && (
                 <button type="button" onClick={() => maj((y) => { y.types.splice(i, 1); })} aria-label="Supprimer le type" className="ml-auto p-2 rounded-lg text-slate-500 hover:bg-slate-100"><Trash2 className="w-4 h-4" /></button>

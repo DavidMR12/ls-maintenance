@@ -16,6 +16,8 @@ export function fusionnerConfig(enregistree) {
   // Sites : liste commune à la Maintenance et à la Caisse (functions/shared/sites.js)
   c.sites = [...SITES];
   if (!(Number(c.seuilSolde) >= 0)) c.seuilSolde = SEUIL_SOLDE_DEFAUT;
+  // Rations : pièce justificative obligatoire (décision de la Direction, octobre 2026)
+  c.types = c.types.map((t) => (t.k === "ration" ? { ...t, photo: true } : t));
   // Chèque : mode de paiement demandé par la Direction (octobre 2026), ajouté s'il manque
   if (!c.modes.some((m) => /ch[eè]que/i.test(m))) c.modes = [...c.modes, "Chèque"];
   return c;
@@ -63,7 +65,7 @@ export function validerConfig(saisie) {
     .map((t) => ({
       k: texte(t.k), nom: texte(t.nom), icon: texte(t.icon) || "dots",
       service: services.some((s) => s.nom === t.service) ? t.service : services[0]?.nom || "",
-      poste: texte(t.poste), photo: !!t.photo, camion: !!t.camion,
+      poste: texte(t.poste), photo: !!t.photo || texte(t.k) === "ration", camion: !!t.camion,
     }))
     .filter((t) => t.k && t.nom);
   if (!types.length) erreurs.push("Au moins un type de dépense.");

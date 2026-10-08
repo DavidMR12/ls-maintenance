@@ -87,7 +87,7 @@ export const CONFIG_DEFAUT = {
       "icon": "bowl",
       "service": "Opération",
       "poste": "Ration / restauration",
-      "photo": false,
+      "photo": true,
       "camion": false
     },
     {

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2 } from "lucide-react";
 import {
   STATUTS, formatF, formatDate, typeDe, etapeCourante,
-  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant,
+  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant, exigePhotoArticles,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
@@ -40,6 +40,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     ...(d.photos || []),
     ...(d.paiement?.photo ? [{ ...d.paiement.photo, label: "Preuve de paiement" }] : []),
     ...(d.recu?.photo ? [{ ...d.recu.photo, label: "Reçu" }] : []),
+    ...(d.recu?.photoArticles ? [{ ...d.recu.photoArticles, label: "Articles achetés" }] : []),
   ];
   const info = [
     ["Bénéficiaire", d.benef], ["Numéro Wave", d.wave || "—"], ["Exécutant du paiement", d.executantNom || "—"], ["Mode", d.mode || "—"],
@@ -106,7 +107,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           <Etape n={(d.circuit || []).length + 1} etat={d.paiement ? "fait" : d.statut === "valide" ? "encours" : ""} titre="Paiement"
             qui={`${d.executantNom || ""} · ${d.mode || ""}`}
             detail={d.paiement ? `Payé par ${d.paiement.by?.nom || "—"} · ${formatDateHeure(d.paiement.at)}${d.paiement.ref ? ` · réf. ${d.paiement.ref}` : ""}` : ""} />
-          <Etape n={(d.circuit || []).length + 2} etat={d.recu ? "fait" : d.paiement && d.statut === "valide" ? "encours" : ""} titre="Reçu / justificatif de dépense"
+          <Etape n={(d.circuit || []).length + 2} etat={d.recu ? "fait" : d.paiement && d.statut === "valide" ? "encours" : ""} titre={exigePhotoArticles(d) ? "Reçu et photo des articles achetés" : "Reçu / justificatif de dépense"}
             qui={d.recu ? "" : "photo du reçu, de la facture ou du bon"}
             detail={d.recu ? `Joint par ${d.recu.by?.nom || "—"} · ${formatDateHeure(d.recu.at)}${d.recu.note ? ` · ${d.recu.note}` : ""}` : ""} />
         </ol>
@@ -210,6 +211,8 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
   const [mode, setMode] = useState(d.mode);
   const [ref, setRef] = useState("");
   const [photo, setPhoto] = useState(null);
+  const [photoArticles, setPhotoArticles] = useState(null);
+  const articles = action === "recu" && exigePhotoArticles(d);
   const [enCours, setEnCours] = useState("");
 
   const titres = {
@@ -220,17 +223,23 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
   const confirmer = async () => {
     if (action === "refuser" && note.trim().length < 4) { onToast("Indiquez le motif du refus", "err"); return; }
     if (action === "recu" && !photo) { onToast("Choisissez une photo du reçu", "err"); return; }
+    if (articles && !photoArticles) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
     try {
       let refPhoto = null;
       if (photo) {
         setEnCours("Envoi de la photo…");
         refPhoto = await envoyerPhotoCaisse(await compresserImage(photo), action === "recu" ? "Reçu" : "Preuve de paiement");
       }
+      let refArticles = null;
+      if (articles) {
+        setEnCours("Envoi de la photo des articles…");
+        refArticles = await envoyerPhotoCaisse(await compresserImage(photoArticles), "Articles achetés");
+      }
       setEnCours("Enregistrement…");
       if (action === "valider") await commandeCaisse("validerDemande", { id: d.id, note });
       if (action === "refuser") await commandeCaisse("refuserDemande", { id: d.id, motif: note });
       if (action === "payer") await commandeCaisse("payerDemande", { id: d.id, mode, ref, photo: refPhoto });
-      if (action === "recu") await commandeCaisse("joindreRecuDemande", { id: d.id, photo: refPhoto, note });
+      if (action === "recu") await commandeCaisse("joindreRecuDemande", { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
       if (action === "annuler") await commandeCaisse("annulerDemande", { id: d.id, motif: note });
       onToast({ valider: "Validation enregistrée", refuser: "Demande refusée", payer: "Paiement enregistré", recu: "Reçu enregistré", annuler: "Demande annulée" }[action]);
       onClose();
@@ -270,6 +279,11 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
       {action === "recu" && (
         <>
           {fichierPhoto("Photo du reçu / facture / bon", true)}
+          {articles && (
+            <Champ label="Photo des articles achetés" requis>
+              <input type="file" accept="image/*" capture="environment" onChange={(ev) => setPhotoArticles(ev.target.files?.[0] || null)} className="block w-full text-sm" />
+            </Champ>
+          )}
           <Champ label="Note"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Facture n° 0245 ETS SENE" className={classeChamp} /></Champ>
         </>
       )}

@@ -54,7 +54,15 @@ const motDePasseValide = (m) => typeof m === "string" && m.length >= 6 && m.leng
 const motDePasseCaisseValide = (m) => typeof m === "string" && m.length >= 8 && m.length <= 64 && /[A-Za-z]/.test(m) && /\d/.test(m);
 
 /** Sorte de mot de passe selon le rôle Caisse */
-const sorteMotDePasse = (roleCaisse) => (!roleCaisse ? null : roleCaisse === "DG" ? "personnel" : "commun");
+/**
+ * Sorte de mot de passe d'un compte ({ roleCaisse, categorie, motDePassePersonnel }) :
+ *   - « personnel » : DG, ou mot de passe personnel défini par l'administrateur (administratif, oct. 2026) ;
+ *   - « commun »    : rôle Caisse, ou membre de l'administratif sans mot de passe personnel (jamais sans mot de passe) ;
+ *   - null          : maintenancier, connexion en touchant son nom.
+ */
+const estAdministratif = (p) => String(p?.categorie || "").toUpperCase() === "ADMINISTRATION";
+const sorteMotDePasse = (p) => (p?.roleCaisse === "DG" || p?.motDePassePersonnel === true ? "personnel"
+  : p?.roleCaisse || estAdministratif(p) ? "commun" : null);
 
 /** Comptes de support (uid séparés par des virgules dans COMPTES_SUPPORT) */
 const uidsSupport = () => String(process.env.COMPTES_SUPPORT || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -99,8 +107,10 @@ async function lireMotDePasseCaisse() {
  * sans rôle → aléatoire gardé par le serveur ; rôle Caisse (et nouveau DG) → mot de passe commun
  * (aléatoire tant qu'il n'est pas défini : la connexion attend alors sa définition).
  */
-async function appliquerMotDePasse(uid, roleCaisse) {
-  if (!roleCaisse) {
+async function appliquerMotDePasse(uid, p) {
+  const sorte = sorteMotDePasse(p);
+  if (sorte === "personnel") return; // mot de passe personnel : on n'y touche pas
+  if (!sorte) {
     const mdp = motDePasseAleatoire();
     await getAuth().updateUser(uid, { password: mdp });
     await db().doc(`comptes_prives/${uid}`).set({ mdp });
@@ -117,7 +127,7 @@ async function creer(p, parUid, motDePasse = null) {
   if (nom.length < 3) throw new HttpsError("invalid-argument", "Nom manquant.");
   const email = `${slug(nom)}-${randomInt(1000, 9999)}@${DOMAINE}`;
   const user = await getAuth().createUser({ email, password: motDePasse || motDePasseAleatoire(), displayName: nom });
-  if (!motDePasse) await appliquerMotDePasse(user.uid, p.roleCaisse || null);
+  if (!motDePasse) await appliquerMotDePasse(user.uid, { roleCaisse: p.roleCaisse || null, categorie: p.categorie });
   const profil = {
     nom, poste: p.poste || "", categorie: p.categorie || "", site: p.site || "",
     roleMaintenance: p.roleMaintenance || null, roleCaisse: p.roleCaisse || null, actif: true,
@@ -125,7 +135,7 @@ async function creer(p, parUid, motDePasse = null) {
   await getAuth().setCustomUserClaims(user.uid, claims(profil));
   const batch = db().batch();
   batch.set(db().doc(`annuaire/${user.uid}`), {
-    nom, categorie: profil.categorie, email, actif: true, motDePasse: sorteMotDePasse(profil.roleCaisse),
+    nom, categorie: profil.categorie, email, actif: true, motDePasse: sorteMotDePasse(profil),
   });
   batch.set(db().doc(`utilisateurs/${user.uid}`), {
     ...profil, email, creeLe: FieldValue.serverTimestamp(), creePar: parUid || null,
@@ -173,7 +183,7 @@ async function connexionSansMotDePasse(request) {
     db().doc(`annuaire/${uid}`).get(), db().doc(`utilisateurs/${uid}`).get(), db().doc(`comptes_prives/${uid}`).get(),
   ]);
   if (!a.exists || !u.exists || a.data().actif === false) throw new HttpsError("not-found", "Compte introuvable ou désactivé.");
-  if (u.data().roleCaisse || !prive.exists) throw new HttpsError("permission-denied", "Ce compte demande un mot de passe.");
+  if (sorteMotDePasse(u.data()) || !prive.exists) throw new HttpsError("permission-denied", "Ce compte demande un mot de passe.");
   return { email: a.data().email, mdp: prive.data().mdp };
 }
 
@@ -188,7 +198,7 @@ async function definirMotDePasseCaisse(request) {
   // Date visible dans l'écran Comptes (le mot de passe lui-même reste dans config_privee)
   await db().doc("caisse_config/motDePasse").set({ definiLe: FieldValue.serverTimestamp() });
   const comptes = (await db().collection("utilisateurs").get()).docs
-    .filter((d) => sorteMotDePasse(d.data().roleCaisse) === "commun");
+    .filter((d) => sorteMotDePasse(d.data()) === "commun");
   for (const d of comptes) await getAuth().updateUser(d.id, { password: motDePasse });
   return { comptes: comptes.length };
 }
@@ -218,16 +228,17 @@ async function modifierCompte(request) {
   }
   rolesValides(roleMaintenance, roleCaisse);
   const avant = await db().doc(`utilisateurs/${uid}`).get();
-  const ancienRole = avant.exists ? avant.data().roleCaisse || null : null;
+  const ancien = avant.exists ? avant.data() : {};
   const profil = { roleMaintenance, roleCaisse, actif: actif !== false };
+  const nouveau = { ...ancien, roleCaisse };
   // Changement de sorte de mot de passe (ex. un maintenancier qui rejoint la caisse)
-  if (sorteMotDePasse(roleCaisse) !== sorteMotDePasse(ancienRole)) await appliquerMotDePasse(uid, roleCaisse);
+  if (sorteMotDePasse(nouveau) !== sorteMotDePasse(ancien)) await appliquerMotDePasse(uid, nouveau);
   await getAuth().setCustomUserClaims(uid, claims(profil));
   await getAuth().updateUser(uid, { disabled: !profil.actif });
   if (!profil.actif) await getAuth().revokeRefreshTokens(uid);
   const batch = db().batch();
   batch.set(db().doc(`utilisateurs/${uid}`), { ...profil, modifieLe: FieldValue.serverTimestamp(), modifiePar: request.auth.uid }, { merge: true });
-  batch.set(db().doc(`annuaire/${uid}`), { actif: profil.actif, motDePasse: sorteMotDePasse(roleCaisse) }, { merge: true });
+  batch.set(db().doc(`annuaire/${uid}`), { actif: profil.actif, motDePasse: sorteMotDePasse(nouveau) }, { merge: true });
   await batch.commit();
   return { ok: true };
 }
@@ -257,15 +268,39 @@ async function changerRoleTest(request) {
   return { roleCaisse };
 }
 
+/**
+ * Mot de passe personnel d'un compte, défini par l'administrateur (DG ou support) et remis en privé ;
+ * la personne peut ensuite le changer depuis son menu. Le compte ne suit plus le mot de passe commun.
+ */
+async function definirMotDePasseCompte(request) {
+  exigerDG(request);
+  const { uid, motDePasse } = request.data || {};
+  if (!uid || typeof uid !== "string") throw new HttpsError("invalid-argument", "Compte manquant.");
+  if (estSupport(uid) || uid === request.auth.uid) throw new HttpsError("failed-precondition", "Changez votre propre mot de passe depuis votre menu.");
+  if (!motDePasseCaisseValide(motDePasse)) throw new HttpsError("invalid-argument", "8 caractères minimum, avec au moins une lettre et un chiffre.");
+  const u = await db().doc(`utilisateurs/${uid}`).get();
+  if (!u.exists) throw new HttpsError("not-found", "Compte introuvable.");
+  await getAuth().updateUser(uid, { password: motDePasse });
+  await getAuth().revokeRefreshTokens(uid); // les sessions ouvertes avec l'ancien mot de passe se ferment
+  const batch = db().batch();
+  batch.set(db().doc(`utilisateurs/${uid}`), {
+    motDePassePersonnel: true, motDePasseDefiniLe: FieldValue.serverTimestamp(), motDePasseDefiniPar: request.auth.uid,
+  }, { merge: true });
+  batch.set(db().doc(`annuaire/${uid}`), { motDePasse: "personnel" }, { merge: true });
+  batch.delete(db().doc(`comptes_prives/${uid}`));
+  await batch.commit();
+  return { ok: true };
+}
+
 const COMMANDES = {
-  initialiserComptes, connexionSansMotDePasse, definirMotDePasseCaisse, creerComptesInitiaux, creerCompte,
+  initialiserComptes, connexionSansMotDePasse, definirMotDePasseCaisse, definirMotDePasseCompte, creerComptesInitiaux, creerCompte,
   modifierCompte, activerSupport, changerRoleTest,
   ...COMMANDES_CAISSE,
 };
 /** Commandes possibles sans connexion (les règles Firestore appliquent la même liste) */
 const SANS_CONNEXION = ["initialiserComptes", "connexionSansMotDePasse"];
 /** Commandes dont les données contiennent un mot de passe : effacées dès le traitement */
-const DONNEES_SECRETES = ["initialiserComptes", "definirMotDePasseCaisse"];
+const DONNEES_SECRETES = ["initialiserComptes", "definirMotDePasseCaisse", "definirMotDePasseCompte"];
 
 /** Exécute une commande déposée par l'application et y écrit la réponse */
 export const traiterCommande = onDocumentCreated(

@@ -1030,7 +1030,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 43 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 44 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1074,7 +1074,7 @@ export default function App() {
       <>
         <CaisseApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
         {menuOuvert && (
-          <MenuUtilisateur session={session}
+          <MenuUtilisateur session={session} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
             onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
             onComptes={(session?.roleCaisse === "DG" || session?.support) && session?.roleMaintenance
               ? () => { setMenuOuvert(false); choisirModule("maintenance"); setView("comptes"); } : null}
@@ -1120,7 +1120,7 @@ export default function App() {
         }} />
 
       {menuOuvert && (
-        <MenuUtilisateur session={session}
+        <MenuUtilisateur session={session} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
           onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
           onComptes={session?.roleCaisse === "DG" || session?.support ? () => { setMenuOuvert(false); setView("comptes"); } : null}
           onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
@@ -1274,7 +1274,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 43 — {new Date().toISOString().slice(0, 10)}
+              VERSION 44 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1376,7 +1376,7 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version }) {
 }
 
 /** Menu du compte : rôles, changement de module, comptes (Direction), code, déconnexion */
-function MenuUtilisateur({ session, onPortail, onComptes, onDeconnexion, onToast, onClose, onSession }) {
+function MenuUtilisateur({ session, motDePassePersonnel = false, onPortail, onComptes, onDeconnexion, onToast, onClose, onSession }) {
   const [codeOuvert, setCodeOuvert] = useState(false);
   const [roleTest, setRoleTest] = useState(session?.roleCaisse || "");
   const [roleEnCours, setRoleEnCours] = useState(false);
@@ -1451,7 +1451,7 @@ function MenuUtilisateur({ session, onPortail, onComptes, onDeconnexion, onToast
             </button>
           </div>
         ) : (
-          (session?.roleCaisse === "DG" || session?.support) && (
+          (session?.roleCaisse === "DG" || session?.support || motDePassePersonnel) && (
             <button onClick={() => setCodeOuvert(true)} className={ligne}><KeyRound className="w-5 h-5 text-ls-blue-700" /> Changer mon mot de passe</button>
           )
         )}
@@ -1590,7 +1590,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 43 — {new Date().toISOString().slice(0, 10)}
+          VERSION 44 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 

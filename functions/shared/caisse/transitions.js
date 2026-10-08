@@ -8,7 +8,7 @@ import { calculerTotaux } from "./montants.js";
 import { controlerDemande, typeDe } from "./controles.js";
 import { moisDe } from "./outils.js";
 import {
-  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant,
+  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant, exigePhotoArticles,
 } from "./permissions.js";
 
 export class ErreurMetier extends Error {}
@@ -110,11 +110,12 @@ export function payer(d, u, config, { now, mode, ref = "", photo = null }) {
   return c;
 }
 
-export function joindreRecu(d, u, config, { now, photo, note = "" }) {
+export function joindreRecu(d, u, config, { now, photo, photoArticles = null, note = "" }) {
   if (!peutJoindreRecu(d, u)) refus("Vous ne pouvez pas joindre le reçu de cette demande.");
   if (!photo) refus("La photo du reçu est obligatoire.");
+  if (exigePhotoArticles(d) && !photoArticles) refus("La photo des articles achetés est obligatoire.");
   const c = copie(d);
-  c.recu = { at: now, by: signature(u), photo, note: String(note).trim() };
+  c.recu = { at: now, by: signature(u), photo, ...(photoArticles ? { photoArticles } : {}), note: String(note).trim() };
   c.histo.push(histo(u, now, "Reçu joint", c.recu.note));
   c.updatedAt = now;
   return c;

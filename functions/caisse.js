@@ -178,7 +178,9 @@ async function definirSoldeCaisse(request) {
 }
 
 const joindreRecuDemande = (request) => agir(request, (d, u, config, now) =>
-  joindreRecu(d, u, config, { now, photo: photoPropre(request.data?.photo, now), note: texte(request.data?.note) }));
+  joindreRecu(d, u, config, {
+    now, photo: photoPropre(request.data?.photo, now), photoArticles: photoPropre(request.data?.photoArticles, now), note: texte(request.data?.note),
+  }));
 
 const modifierDemande = (request) => agir(request, (d, u, config, now) =>
   modifier(d, request.data?.v || {}, u, config, { now, nouvellesPhotos: photosPropres(request.data?.photos, now) }));

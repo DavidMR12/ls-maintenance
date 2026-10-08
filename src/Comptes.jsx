@@ -19,7 +19,10 @@ const BADGES_MDP = {
   commun: ["MOT DE PASSE CAISSE", "bg-ls-blue-100 text-ls-blue-800"],
   personnel: ["MOT DE PASSE PERSONNEL", "bg-purple-100 text-purple-800"],
 };
-const sorte = (roleCaisse) => (!roleCaisse ? "aucun" : roleCaisse === "DG" ? "personnel" : "commun");
+/** Même règle que le serveur (functions/comptes.js, sorteMotDePasse) */
+const estAdministratif = (u) => String(u?.categorie || "").toUpperCase() === "ADMINISTRATION";
+const sorte = (u) => (u?.roleCaisse === "DG" || u?.motDePassePersonnel === true ? "personnel"
+  : u?.roleCaisse || estAdministratif(u) ? "commun" : "aucun");
 
 /** Mot de passe commun de la caisse (8 caractères minimum, lettres et chiffres) */
 function MotDePasseCaisse({ onInfo, onErreur }) {
@@ -86,12 +89,23 @@ function SelectRole({ value, onChange, libelles, vide }) {
   );
 }
 
-function LigneCompte({ u, moi, onErreur }) {
+function LigneCompte({ u, moi, onErreur, onInfo }) {
   const [m, setM] = useState(u.roleMaintenance);
   const [c, setC] = useState(u.roleCaisse);
   const [actif, setActif] = useState(u.actif !== false);
   const [enCours, setEnCours] = useState(false);
+  const [mdp, setMdp] = useState(null);
   useEffect(() => { setM(u.roleMaintenance); setC(u.roleCaisse); setActif(u.actif !== false); }, [u]);
+  const mdpValide = mdp && mdp.length >= 8 && /[A-Za-z]/.test(mdp) && /\d/.test(mdp);
+  const definirMdp = async () => {
+    if (!mdpValide) return;
+    setEnCours(true);
+    try {
+      await appeler("definirMotDePasseCompte", { uid: u.uid, motDePasse: mdp });
+      onInfo(`Mot de passe personnel de ${u.nom} enregistré. Remettez-le-lui en privé ; il pourra le changer depuis son menu.`);
+      setMdp(null);
+    } catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
+  };
   const modifie = m !== u.roleMaintenance || c !== u.roleCaisse || actif !== (u.actif !== false);
 
   const enregistrer = async () => {
@@ -107,7 +121,7 @@ function LigneCompte({ u, moi, onErreur }) {
         <div className="min-w-0">
           <div className="font-bold text-slate-900">
             {u.nom}{u.uid === moi ? <span className="text-xs text-emerald-700"> (vous)</span> : null}
-            <span className={`ml-1.5 text-[10px] font-black px-1.5 py-0.5 rounded ${BADGES_MDP[sorte(u.roleCaisse)][1]}`}>{BADGES_MDP[sorte(u.roleCaisse)][0]}</span>
+            <span className={`ml-1.5 text-[10px] font-black px-1.5 py-0.5 rounded ${BADGES_MDP[sorte(u)][1]}`}>{BADGES_MDP[sorte(u)][0]}</span>
           </div>
           <div className="text-xs text-slate-500">{[u.poste, u.categorie, u.site].filter(Boolean).join(" · ")}</div>
         </div>
@@ -120,12 +134,31 @@ function LigneCompte({ u, moi, onErreur }) {
         <SelectRole value={m} onChange={setM} libelles={LIBELLES_ROLE_MAINTENANCE} vide="Maintenance : aucun" />
         <SelectRole value={c} onChange={setC} libelles={LIBELLES_ROLE_CAISSE} vide="Caisse : aucun" />
       </div>
-      {modifie && sorte(c) !== sorte(u.roleCaisse) && (
+      {modifie && sorte({ ...u, roleCaisse: c }) !== sorte(u) && (
         <p className="text-xs text-ls-blue-800 mt-2">
-          {sorte(c) === "aucun" ? "Sans rôle Caisse : cette personne se connectera sans mot de passe."
+          {sorte({ ...u, roleCaisse: c }) === "aucun" ? "Sans rôle Caisse : cette personne se connectera sans mot de passe."
             : "Avec un rôle Caisse : cette personne devra saisir le mot de passe de la caisse."}
         </p>
       )}
+      {u.uid !== moi && (mdp === null ? (
+        <button onClick={() => setMdp("")} disabled={enCours}
+          className={`w-full mt-2 py-2 rounded-lg font-bold text-sm flex items-center justify-center gap-1.5 ${
+            estAdministratif(u) && sorte(u) !== "personnel" ? "bg-orange-100 text-orange-900" : "bg-slate-100 text-slate-700"}`}>
+          <KeyRound className="w-4 h-4" /> {sorte(u) === "personnel" ? "Nouveau mot de passe personnel" : "Définir un mot de passe personnel"}
+        </button>
+      ) : (
+        <div className="mt-2 space-y-1.5">
+          <input type="text" autoComplete="off" value={mdp} onChange={(e) => setMdp(e.target.value)} placeholder="Mot de passe personnel" className={champ} />
+          <p className={`text-xs ${mdp && !mdpValide ? "text-red-600 font-bold" : "text-slate-500"}`}>8 caractères minimum, avec des lettres et des chiffres. À remettre en privé.</p>
+          <div className="flex gap-2">
+            <button onClick={() => setMdp(null)} className="flex-1 py-2 rounded-lg bg-white border-2 border-slate-200 font-bold text-sm">Annuler</button>
+            <button onClick={definirMdp} disabled={!mdpValide || enCours}
+              className="flex-[2] py-2 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5">
+              {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Enregistrer
+            </button>
+          </div>
+        </div>
+      ))}
       {modifie && (
         <button onClick={enregistrer} disabled={enCours}
           className="w-full mt-2 py-2 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-1.5">
@@ -186,6 +219,7 @@ export default function Comptes({ session }) {
 
   const existants = new Set((utilisateurs || []).map((u) => u.nom));
   const restants = comptesInitiaux.comptes.filter((c) => !existants.has(c.nom.toUpperCase()));
+  const adminSansMdp = (utilisateurs || []).filter((u) => u.actif !== false && estAdministratif(u) && sorte(u) !== "personnel");
   const visibles = (utilisateurs || []).filter((u) => !recherche || u.nom.toLowerCase().includes(recherche.toLowerCase()));
 
   const creerListe = async () => {
@@ -207,6 +241,13 @@ export default function Comptes({ session }) {
       {info && <p className="text-sm font-bold text-emerald-800 bg-emerald-50 rounded-lg p-3">{info}</p>}
 
       <MotDePasseCaisse onInfo={setInfo} onErreur={setErreur} />
+
+      {adminSansMdp.length > 0 && (
+        <p className="text-sm rounded-xl bg-orange-50 border-2 border-orange-200 text-orange-900 p-3">
+          <b>{adminSansMdp.length} membre(s) de l’administratif</b> utilisent encore le mot de passe commun de la caisse :
+          {" "}{adminSansMdp.map((u) => u.nom).join(", ")}. Définissez leur mot de passe personnel (bouton orange sur leur ligne).
+        </p>
+      )}
 
       {restants.length > 0 && (
         <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 p-3 space-y-2">
@@ -241,7 +282,7 @@ export default function Comptes({ session }) {
         <div className="space-y-2">
           <div className="text-xs text-slate-500 font-mono uppercase">{utilisateurs.length} compte(s)</div>
           {visibles.map((u) => (
-            <LigneCompte key={u.uid} u={u} moi={session.uid} onErreur={setErreur} />
+            <LigneCompte key={u.uid} u={u} moi={session.uid} onErreur={setErreur} onInfo={setInfo} />
           ))}
         </div>
       )}

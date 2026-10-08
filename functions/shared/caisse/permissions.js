@@ -11,6 +11,10 @@ export const etapeCourante = (d) => (d.statut === "attente" ? d.circuit?.[d.etap
 /** La demande a-t-elle été formulée par cet utilisateur ? */
 export const estDemandeur = (d, u) => !!(u?.uid && d.demandeur?.uid && d.demandeur.uid === u.uid);
 
+/** Achats d'articles (pièces, pneus, fournitures) : photo des articles exigée avec le reçu, après paiement */
+export const TYPES_ARTICLES = ["pieces", "pneu", "fourn"];
+export const exigePhotoArticles = (d) => TYPES_ARTICLES.includes(d?.type);
+
 /** Demande envoyée sans fournisseur (avant la règle) : à corriger avant toute validation */
 export const fournisseurManquant = (d) => String(d?.fournisseur || "").trim().length < 2;
 
