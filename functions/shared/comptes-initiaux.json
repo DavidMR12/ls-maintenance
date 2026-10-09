@@ -1,9 +1,17 @@
 {
- "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026",
+ "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026 — ajouts d'octobre 2026 : SOULAMA ADAMA (mêmes droits que la DG), KOUMA OUMOU (coordinatrice RH, demandeur en caisse)",
  "comptes": [
   {
    "nom": "SOULAMA LEONIE",
    "poste": "GERANTE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": "responsable",
+   "roleCaisse": "DG"
+  },
+  {
+   "nom": "SOULAMA ADAMA",
+   "poste": "DIRECTION GENERALE",
    "categorie": "ADMINISTRATION",
    "site": "SIEGE",
    "roleMaintenance": "responsable",
@@ -288,6 +296,14 @@
    "site": "MOJ",
    "roleMaintenance": "saisie",
    "roleCaisse": null
+  },
+  {
+   "nom": "KOUMA OUMOU",
+   "poste": "COORDINATRICE RH",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": null,
+   "roleCaisse": "SUP"
   }
  ]
 }
