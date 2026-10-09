@@ -7,9 +7,11 @@
 //   - sans rôle Caisse et hors administratif (maintenanciers) : pas de mot de passe à saisir. Le compte a
 //     un mot de passe aléatoire gardé par le serveur (comptes_prives/{uid}) et renvoyé par la commande
 //     connexionSansMotDePasse quand la personne touche son nom.
-//   - rôle Caisse ou administratif : mot de passe PERSONNEL, défini par l'administrateur (DG ou support,
-//     definirMotDePasseCompte) puis changé par la personne depuis son menu. Tant qu'il n'est pas défini,
-//     le compte est bloqué (mot de passe aléatoire inconnu). La DG choisit le sien au premier lancement.
+//   - rôle Caisse ou administratif : mot de passe PERSONNEL, choisi par la personne elle-même à sa
+//     première connexion (definirPremierMotDePasse, une seule fois par compte), puis modifiable depuis
+//     son menu. En cas d'oubli, l'administrateur réinitialise (reinitialiserMotDePasse) et la personne en
+//     choisit un nouveau ; il peut aussi en définir un (definirMotDePasseCompte). La DG choisit le sien
+//     au premier lancement.
 //     L'ancien mot de passe commun est désactivé par supprimerMotDePasseCommun.
 // Les rôles sont posés en « custom claims » (lus par les règles Firestore et l'application) :
 //   m : rôle Maintenance — "responsable" | "saisie" | "consultation" | absent
@@ -286,15 +288,65 @@ async function definirMotDePasseCompte(request) {
   return { ok: true };
 }
 
+/**
+ * Première connexion d'un compte « à définir » (rôle Caisse ou administratif) : la personne choisit
+ * son mot de passe. Une seule fois par compte (transaction) ; ensuite, seulement depuis son menu, ou
+ * après une réinitialisation par l'administrateur.
+ */
+async function definirPremierMotDePasse(request) {
+  const { uid, motDePasse } = request.data || {};
+  if (!uid || typeof uid !== "string") throw new HttpsError("invalid-argument", "Compte manquant.");
+  if (!motDePasseValide(motDePasse)) throw new HttpsError("invalid-argument", "Le mot de passe doit faire au moins 6 caractères.");
+  if (estSupport(uid)) throw new HttpsError("permission-denied", "Compte inconnu.");
+  const ref = db().doc(`utilisateurs/${uid}`);
+  await db().runTransaction(async (tx) => {
+    const u = await tx.get(ref);
+    if (!u.exists || u.data().actif === false) throw new HttpsError("not-found", "Compte introuvable ou désactivé.");
+    if (sorteMotDePasse(u.data()) !== "a_definir") {
+      throw new HttpsError("failed-precondition", "Ce compte a déjà un mot de passe. En cas d'oubli, demandez à la Direction de le réinitialiser.");
+    }
+    tx.update(ref, { motDePassePersonnel: true, activeLe: FieldValue.serverTimestamp(), activeParLaPersonne: true });
+  });
+  try {
+    await getAuth().updateUser(uid, { password: motDePasse });
+  } catch (e) {
+    await ref.update({ motDePassePersonnel: false, activeLe: null });
+    throw new HttpsError("internal", "Mot de passe non enregistré, réessayez.");
+  }
+  await db().doc(`annuaire/${uid}`).set({ motDePasse: "personnel" }, { merge: true });
+  await db().doc(`comptes_prives/${uid}`).delete();
+  return { ok: true };
+}
+
+/** Mot de passe oublié, ou compte pris par quelqu'un d'autre : la personne en choisira un nouveau */
+async function reinitialiserMotDePasse(request) {
+  exigerDG(request);
+  const uid = request.data?.uid;
+  if (!uid || typeof uid !== "string") throw new HttpsError("invalid-argument", "Compte manquant.");
+  if (estSupport(uid) || uid === request.auth.uid) throw new HttpsError("failed-precondition", "Changez votre propre mot de passe depuis votre menu.");
+  const u = await db().doc(`utilisateurs/${uid}`).get();
+  if (!u.exists) throw new HttpsError("not-found", "Compte introuvable.");
+  if (u.data().roleCaisse === "DG") throw new HttpsError("failed-precondition", "Pour un compte de Direction, définissez un nouveau mot de passe personnel.");
+  await getAuth().updateUser(uid, { password: motDePasseAleatoire() });
+  await getAuth().revokeRefreshTokens(uid);
+  const batch = db().batch();
+  batch.set(db().doc(`utilisateurs/${uid}`), {
+    motDePassePersonnel: false, activeLe: null, reinitialiseLe: FieldValue.serverTimestamp(), reinitialisePar: request.auth.uid,
+  }, { merge: true });
+  batch.set(db().doc(`annuaire/${uid}`), { motDePasse: sorteMotDePasse({ ...u.data(), motDePassePersonnel: false }) }, { merge: true });
+  await batch.commit();
+  return { ok: true };
+}
+
 const COMMANDES = {
-  initialiserComptes, connexionSansMotDePasse, supprimerMotDePasseCommun, definirMotDePasseCompte, creerComptesInitiaux, creerCompte,
+  initialiserComptes, connexionSansMotDePasse, definirPremierMotDePasse, reinitialiserMotDePasse, supprimerMotDePasseCommun, definirMotDePasseCompte, creerComptesInitiaux, creerCompte,
   modifierCompte, activerSupport, changerRoleTest,
   ...COMMANDES_CAISSE,
 };
 /** Commandes possibles sans connexion (les règles Firestore appliquent la même liste) */
-const SANS_CONNEXION = ["initialiserComptes", "connexionSansMotDePasse"];
+const SANS_CONNEXION = ["initialiserComptes", "connexionSansMotDePasse", "definirPremierMotDePasse"];
 /** Commandes dont les données contiennent un mot de passe : effacées dès le traitement */
-const DONNEES_SECRETES = ["initialiserComptes", "definirMotDePasseCompte"];
+const DONNEES_SECRETES = ["initialiserComptes", "definirMotDePasseCompte", "definirPremierMotDePasse"];
 
 /** Exécute une commande déposée par l'application et y écrit la réponse */
 export const traiterCommande = onDocumentCreated(

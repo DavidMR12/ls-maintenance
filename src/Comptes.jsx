@@ -17,7 +17,7 @@ const champ = "w-full px-2 py-2 rounded-lg border-2 border-slate-200 bg-white te
 
 const BADGES_MDP = {
   aucun: ["SANS MOT DE PASSE", "bg-slate-100 text-slate-600"],
-  a_definir: ["MOT DE PASSE À DÉFINIR", "bg-orange-100 text-orange-800"],
+  a_definir: ["À ACTIVER PAR LA PERSONNE", "bg-orange-100 text-orange-800"],
   personnel: ["MOT DE PASSE PERSONNEL", "bg-purple-100 text-purple-800"],
 };
 /** Même règle que le serveur (functions/comptes.js, sorteMotDePasse) */
@@ -77,6 +77,14 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
   const [mdp, setMdp] = useState(null);
   useEffect(() => { setM(u.roleMaintenance); setC(u.roleCaisse); setActif(u.actif !== false); }, [u]);
   const mdpValide = mdp && mdp.length >= 8 && /[A-Za-z]/.test(mdp) && /\d/.test(mdp);
+  const reinitialiser = async () => {
+    if (!confirm(`Réinitialiser le mot de passe de ${u.nom} ? L'ancien ne fonctionnera plus : la personne en choisira un nouveau en touchant son nom.`)) return;
+    setEnCours(true);
+    try {
+      await appeler("reinitialiserMotDePasse", { uid: u.uid });
+      onInfo(`${u.nom} choisira un nouveau mot de passe à sa prochaine connexion.`);
+    } catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
+  };
   const definirMdp = async () => {
     if (!mdpValide) return;
     setEnCours(true);
@@ -120,11 +128,18 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
             : "Avec un rôle Caisse : cette personne aura besoin d’un mot de passe personnel (bouton ci-dessous)."}
         </p>
       )}
+      {u.uid !== moi && sorte(u) === "personnel" && u.roleCaisse !== "DG" && mdp === null && (
+        <button onClick={reinitialiser} disabled={enCours}
+          className="w-full mt-2 py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center gap-1.5">
+          <KeyRound className="w-4 h-4" /> Réinitialiser le mot de passe (oubli)
+        </button>
+      )}
+      {u.activeLe?.toDate && <p className="text-[11px] text-emerald-700 mt-1">Mot de passe choisi par la personne le {u.activeLe.toDate().toLocaleDateString("fr-FR")}</p>}
       {u.uid !== moi && (mdp === null ? (
         <button onClick={() => setMdp("")} disabled={enCours}
           className={`w-full mt-2 py-2 rounded-lg font-bold text-sm flex items-center justify-center gap-1.5 ${
-            sorte(u) === "a_definir" ? "bg-orange-100 text-orange-900" : "bg-slate-100 text-slate-700"}`}>
-          <KeyRound className="w-4 h-4" /> {sorte(u) === "personnel" ? "Nouveau mot de passe personnel" : "Définir un mot de passe personnel"}
+            "bg-slate-50 text-slate-500"}`}>
+          <KeyRound className="w-4 h-4" /> {sorte(u) === "personnel" ? "Donner un mot de passe provisoire" : "Donner un mot de passe provisoire (facultatif)"}
         </button>
       ) : (
         <div className="mt-2 space-y-1.5">
@@ -224,8 +239,9 @@ export default function Comptes({ session }) {
 
       {sansMdp.length > 0 && (
         <p className="text-sm rounded-xl bg-orange-50 border-2 border-orange-200 text-orange-900 p-3">
-          <b>{sansMdp.length} compte(s) sans mot de passe personnel</b> :
-          {" "}{sansMdp.map((u) => u.nom).join(", ")}. Définissez leur mot de passe (bouton orange sur leur ligne) et remettez-le-leur en privé.
+          <b>{sansMdp.length} personne(s) n’ont pas encore choisi leur mot de passe</b> :
+          {" "}{sansMdp.map((u) => u.nom).join(", ")}. À leur première connexion, en touchant leur nom, l’application leur demande d’en choisir un.
+          Demandez-leur de le faire rapidement : tant que ce n’est pas fait, le premier qui touche leur nom pourrait le choisir à leur place.
         </p>
       )}
 

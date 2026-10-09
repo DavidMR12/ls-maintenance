@@ -138,6 +138,12 @@ export async function connexionSansMotDePasse(personne) {
   await seConnecter(r.email, r.mdp);
 }
 
+/** Première connexion (rôle Caisse ou administratif) : la personne choisit son mot de passe, puis se connecte */
+export async function definirPremierMotDePasse(personne, motDePasse) {
+  await appeler("definirPremierMotDePasse", { uid: personne.uid, motDePasse });
+  await seConnecter(personne.email, motDePasse);
+}
+
 /**
  * Accès du support technique (compte absent de la liste des noms) : connexion, puis
  * droits posés par le serveur (activerSupport), puis renouvellement du jeton qui relance

@@ -123,11 +123,11 @@ service cloud.firestore {
     // jamais en liste : leur contenu ne peut pas être parcouru.
     match /commandes/{id} {
       function sansConnexion(d) {
-        return d.par == null && d.type in ['initialiserComptes', 'connexionSansMotDePasse'];
+        return d.par == null && d.type in ['initialiserComptes', 'connexionSansMotDePasse', 'definirPremierMotDePasse'];
       }
       allow create: if request.resource.data.statut == 'en_attente' && (
           (request.auth != null && request.resource.data.par == request.auth.uid)
-          || (request.resource.data.par == null && request.resource.data.type == 'connexionSansMotDePasse')
+          || (request.resource.data.par == null && request.resource.data.type in ['connexionSansMotDePasse', 'definirPremierMotDePasse'])
           || (request.resource.data.par == null && request.resource.data.type == 'initialiserComptes'
               && !exists(/databases/$(database)/documents/config/comptes)));
       allow get, delete: if (request.auth != null && resource.data.par == request.auth.uid) || sansConnexion(resource.data);

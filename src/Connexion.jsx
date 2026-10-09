@@ -7,7 +7,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { ChevronRight, ArrowLeft, Loader2, Lock, Search, ShieldCheck, Eye, EyeOff, KeyRound } from "lucide-react";
 import Logo from "./Logo";
-import { seConnecter, connexionSansMotDePasse, connexionSupport, appeler, messageErreur, LONGUEUR_MIN_MDP } from "./session";
+import { seConnecter, connexionSansMotDePasse, definirPremierMotDePasse, connexionSupport, appeler, messageErreur, LONGUEUR_MIN_MDP } from "./session";
 
 const ORDRE_CATEGORIES = ["ADMINISTRATION", "DIRECTION DE SITE", "MAINTENANCE"];
 
@@ -144,7 +144,17 @@ export default function Connexion({ annuaire, version }) {
         </button>
         <div className="text-slate-400 text-xs font-black uppercase tracking-wider">Connexion</div>
         <div className="font-black text-lg text-ls-blue-700 mb-4">{p.nom}</div>
-        {!p.motDePasse ? (
+        {p.motDePasse === "a_definir" || p.motDePasse === "commun" ? (
+          <>
+            <div className="text-slate-400 text-xs font-black uppercase tracking-wider -mt-2 mb-2">Première connexion</div>
+            <p className="text-sm text-slate-600 mb-3">
+              Choisissez votre mot de passe : il vous sera demandé à chaque connexion. Ne le donnez à personne.
+              <b> Si ce n’est pas votre nom, revenez en arrière.</b>
+            </p>
+            <NouveauMotDePasse libelle="Créer mon mot de passe" enCours={enCours}
+              onValider={(m) => executer(() => definirPremierMotDePasse(p, m))} />
+          </>
+        ) : !p.motDePasse ? (
           <div className="text-center py-4 text-slate-600 text-sm">
             {enCours ? <><Loader2 className="w-6 h-6 animate-spin text-ls-orange-500 mx-auto mb-2" />Connexion…</> : erreur ? (
               <button onClick={() => executer(() => connexionSansMotDePasse(p))} className="px-4 py-2 rounded-lg bg-ls-orange-500 text-white font-bold">Réessayer</button>
