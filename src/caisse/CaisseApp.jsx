@@ -244,7 +244,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   let items = filtre.statut === "tous"
     ? toutes.filter((d) => d.mois === mois || d.statut === "attente")
     : toutes.filter((d) => d.statut === filtre.statut && (filtre.statut === "attente" || d.mois === mois));
-  if (filtre.site) items = items.filter((d) => d.site === filtre.site);
+  if (filtre.site) items = items.filter((d) => (d.sites || [d.site]).includes(filtre.site));
   if (filtre.q) {
     const q = norm(filtre.q);
     items = items.filter((d) => norm([d.num, d.objet, d.benef, d.site, d.camion, d.typeNom, d.demandeur?.nom, d.executantNom, ...(d.beneficiaires || [])].join(" ")).includes(q));

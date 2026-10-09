@@ -8,7 +8,7 @@ import { collection, doc, onSnapshot, query, where, orderBy, limit } from "fireb
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../firebase";
 import { appeler } from "../session";
-import { fusionnerConfig } from "../../functions/shared/caisse/index.js";
+import { fusionnerConfig, listeSites } from "../../functions/shared/caisse/index.js";
 import { siteActuel } from "../../functions/shared/sites.js";
 
 export function suivreConfigCaisse(callback) {
@@ -44,7 +44,12 @@ export function suivrePersonnel(callback) {
 }
 
 /** Demande lue : site ramené au nom actuel (liste commune des sites) */
-const lireDemande = (d) => { const x = { id: d.id, ...d.data() }; x.site = siteActuel(x.site); return x; };
+const lireDemande = (d) => {
+  const x = { id: d.id, ...d.data() };
+  x.sites = listeSites(x).map(siteActuel);
+  x.site = x.sites.join(", ");
+  return x;
+};
 const versListe = (snap) => snap.docs.map(lireDemande);
 
 /** Demandes d'un mois (AAAA-MM) */

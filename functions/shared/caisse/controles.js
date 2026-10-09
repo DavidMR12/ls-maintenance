@@ -27,6 +27,21 @@ export function listeCamions(d) {
   return String(d?.camion || "").split(",").map((c) => c.trim()).filter(Boolean);
 }
 
+/** Sites d'une demande : liste `sites`, ou ancien champ `site` (« A, B ») */
+export function listeSites(d) {
+  if (Array.isArray(d?.sites) && d.sites.length) return d.sites;
+  return String(d?.site || "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+/** Sites nettoyés : sans doublon ni vide */
+export function nettoyerSites(liste) {
+  const vus = new Set();
+  return (Array.isArray(liste) ? liste : [])
+    .map((s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 60))
+    .filter((s) => s && !vus.has(s.toUpperCase()) && vus.add(s.toUpperCase()))
+    .slice(0, 50);
+}
+
 /** Liste nettoyée : majuscules, sans doublon ; un cas particulier coché reste seul */
 export function nettoyerCamions(liste) {
   const vus = new Set();
@@ -78,7 +93,8 @@ export function controlerDemande(v, ctx) {
   const pieces = estTypePieces(v.type);
   const lignes = v.lignes || [];
 
-  v.site ? ok(`Site renseigné : ${v.site}`) : ko("Choisir le site concerné");
+  const sites = nettoyerSites(listeSites(v));
+  sites.length ? ok(`Site(s) : ${sites.join(", ")}`) : ko("Choisir le site concerné");
   (v.objet || "").length >= 8 ? ok("Objet clair") : ko("Décrire l’objet / le motif (8 caractères minimum)");
   lignes.length && v.montant > 0 ? ok(`${lignes.length} ligne(s) · total ${formatF(v.total)}`) : ko("Saisir au moins une ligne avec un montant");
   if (lignes.some((l) => l.mt > 0 && !l.lib)) ko("Chaque montant doit avoir un libellé");
@@ -126,7 +142,7 @@ export function controlerDemande(v, ctx) {
 
   if (pieces) {
     const stock = camions.length === 1 && estPourStock(camions[0]);
-    if (stock) ok(`Achat pour le stock du site${v.site ? ` : ${v.site}` : ""}`);
+    if (stock) ok(`Achat pour le stock du site${sites.length ? ` : ${sites.join(", ")}` : ""}`);
     else {
       camions.length && !camions.some((c) => CAS_SANS_CAMION.includes(c))
         ? ok(`Camion(s) / engin(s) : ${camions.join(", ")}`) : ko("Immatriculation du camion ou de l’engin obligatoire pour une pièce (ou « Pour le stock du site »)");

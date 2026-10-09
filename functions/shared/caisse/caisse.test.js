@@ -7,7 +7,7 @@ import {
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
-  fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
+  fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, listeSites, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
 } from "./index.js";
 
 const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
@@ -571,5 +571,19 @@ describe("plusieurs camions par demande", () => {
     const ctl = controlerDemande(v, { config, photos: [PHOTO], autres: [autre], aujourdhui: "2026-10-06" });
     expect(ctl.checks.some((c) => c.s === "warn" && c.m.includes("déjà demandée pour 1745KE01"))).toBe(true);
     expect(ctl.checks).toContainEqual({ s: "ok", m: "Camion(s) / engin(s) : 443WWCI01, 1745KE01" });
+  });
+});
+
+describe("plusieurs sites par demande", () => {
+  it("enregistre la liste et le texte « A, B »", () => {
+    const d = nouvelle({ sites: ["Tongon", "Tengréla", "tongon"] });
+    expect(d.sites).toEqual(["Tongon", "Tengréla"]);
+    expect(d.site).toBe("Tongon, Tengréla");
+  });
+  it("anciennes demandes : un seul site en texte", () => {
+    expect(listeSites({ site: "TONGON" })).toEqual(["TONGON"]);
+  });
+  it("aucun site : envoi bloqué", () => {
+    expect(controlerDemande(avecTotaux(form({ site: "", sites: [] })), { config, photos: [PHOTO], aujourdhui: "2026-10-06" }).bloquant).toBe(true);
   });
 });

@@ -5,7 +5,7 @@
 // utilisateur = { uid, nom, roles: [...] } ; horodatage `now` en millisecondes.
 import { circuitPour } from "./circuit.js";
 import { calculerTotaux } from "./montants.js";
-import { controlerDemande, typeDe, listeCamions, nettoyerCamions } from "./controles.js";
+import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, nettoyerSites } from "./controles.js";
 import { moisDe } from "./outils.js";
 import { peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe } from "./groupe.js";
 import {
@@ -42,11 +42,13 @@ function champsSaisis(v, config) {
   const benef = groupe.length ? libelleGroupe(groupe) : String(v.benef || "").trim();
   // Plusieurs camions possibles ; `camion` garde le texte « A, B » (affichage, recherche, export)
   const camions = nettoyerCamions(listeCamions(v));
+  // Plusieurs sites possibles ; `site` garde le texte « A, B »
+  const sites = nettoyerSites(listeSites(v));
   const { montant, frais, total } = calculerTotaux(lignes, v.mode, config.fraisPct);
   const circ = circuitPour(v.service, total, config, v.type);
   return {
     champs: {
-      type: v.type, typeNom: t.nom, poste: t.poste, service: v.service, site: v.site, date: v.date,
+      type: v.type, typeNom: t.nom, poste: t.poste, service: v.service, sites, site: sites.join(", "), date: v.date,
       mois: moisDe(v.date), objet: String(v.objet || "").trim(), camions, camion: camions.join(", "),
       lignes, montant, frais, total, mode: v.mode, benef, groupe,
       beneficiaires: nettoyerBeneficiaires(v.beneficiaires, v.type),
@@ -55,7 +57,7 @@ function champsSaisis(v, config) {
       fournisseur: String(v.fournisseur || "").trim(), cause: v.cause || "", devis: v.devis || "",
       palier: circ.palier.nom, circuit: circ.etapes, etape: 0, statut: "attente", refus: null,
     },
-    valeurs: { ...v, lignes, montant, frais, total, benef, groupe: groupe.length ? groupe : null, camions, camion: camions.join(", ") },
+    valeurs: { ...v, lignes, montant, frais, total, benef, groupe: groupe.length ? groupe : null, camions, camion: camions.join(", "), sites, site: sites.join(", ") },
   };
 }
 
