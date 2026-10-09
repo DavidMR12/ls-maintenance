@@ -20,6 +20,8 @@ import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, payer, joindreRecu, modifier, annuler, validerPersonnel,
   peutVoirSolde, montantMouvement,
+  normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
+  ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui,
 } from "./shared/caisse/index.js";
 
 const db = () => getFirestore();
@@ -236,8 +238,110 @@ async function modifierSites(request) {
   });
 }
 
+// ---------- Pneus (registre unique partagé avec la Maintenance) ----------
+const ROLES_PNEUS = ["CAISSE", "RAF", "DG", "TECH", "OPS"];
+function exigerPneus(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.some((r) => ROLES_PNEUS.includes(r)) && request.auth.token.t !== true) {
+    throw new ErreurCaisse("permission-denied", "Réservé à la caisse, à la RAF, à la DG et aux responsables.");
+  }
+  return u;
+}
+/** Règle non respectée dans une opération pneu (Error simple) → message lisible */
+function regle(fn) {
+  try { return fn(); } catch (e) {
+    if (e instanceof ErreurCaisse) throw e;
+    throw new ErreurCaisse("failed-precondition", e.message);
+  }
+}
+const series = (l) => [...new Set((Array.isArray(l) ? l : []).map(normaliserSerie).filter(Boolean))];
+
+/** Réception d'un lot : numéro PN-AAMM-NNN, pneus créés au dépôt, journal, dans une seule transaction */
+async function receptionnerLotPneus(request) {
+  const u = exigerPneus(request);
+  const d = request.data || {};
+  const liste = (Array.isArray(d.series) ? d.series : []).map(normaliserSerie).filter(Boolean);
+  if (liste.length > MAX_PNEUS_OPERATION) throw new ErreurCaisse("invalid-argument", `${MAX_PNEUS_OPERATION} pneus maximum par réception.`);
+  const v = {
+    date: texte(d.v?.date, 10), fourn: texte(d.v?.fourn, 80), fact: texte(d.v?.fact, 60), marque: texte(d.v?.marque, 40),
+    dim: texte(d.v?.dim, 40), qual: texte(d.v?.qual, 20) || "Neuf", pu: Math.round(Number(d.v?.pu) || 0),
+    qte: parseInt(d.v?.qte, 10) || 0, dem: texte(d.v?.dem, 20), note: texte(d.v?.note), series: liste,
+  };
+  const mois = moisDe(v.date);
+  if (!/^\d{4}-\d{2}$/.test(mois)) throw new ErreurCaisse("invalid-argument", "Date invalide.");
+  const config = await lireConfig();
+  const now = Date.now();
+  const photos = photosPropres(d.photos, now);
+  const refCompteur = db().doc(`compteurs/${cleCompteur("PN", mois)}`);
+  return db().runTransaction(async (tx) => {
+    const refs = liste.map((s) => db().doc(`pneus/${cleSerie(s)}`));
+    const snaps = refs.length ? await tx.getAll(...refs) : [];
+    const existants = {};
+    snaps.forEach((s) => { if (s.exists) existants[s.id] = s.data(); });
+    const ctl = controlerReception(v, { pneus: existants, photos: photos.length, demandes: [], aujourdhui: aujourdhui() });
+    if (ctl.bloquant) throw new ErreurCaisse("failed-precondition", ctl.checks.find((c) => c.s === "ko").m);
+    const c = await tx.get(refCompteur);
+    const n = ((c.exists && c.data().n) || 0) + 1;
+    const lot = formaterNumero("PN", mois, n);
+    const pneus = pneusDeReception(v, { lot, depot: config.depot, now, utilisateur: u });
+    tx.set(refCompteur, { n, at: FieldValue.serverTimestamp() });
+    tx.set(db().doc(`lots_pneus/${lot}`), {
+      num: lot, date: v.date, fournisseur: v.fourn, fact: v.fact, marque: v.marque.toUpperCase(), dim: v.dim, qual: v.qual,
+      pu: v.pu, qte: v.qte, total: v.pu * v.qte, dem: v.dem, note: v.note, photos, series: pneus.map((p) => p.serial),
+      par: { uid: u.uid, nom: u.nom }, createdAt: now,
+    });
+    for (const p of pneus) {
+      tx.set(db().doc(`pneus/${p.cle}`), { ...p, updatedAt: FieldValue.serverTimestamp() });
+      tx.set(db().collection("journal_pneus").doc(), {
+        ...ligneJournalCaisse({ now, type: "STOCK - ENTREE", pneu: p, site: config.depot, utilisateur: u, obs: `Achat ${lot} · ${v.fourn} · ${v.fact}`, bon: lot }),
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+    return { lot, nombre: pneus.length };
+  });
+}
+
+/** Applique une règle (envoi ou retour) à une liste de pneus, avec journal, dans une transaction */
+async function deplacerPneus(request, appliquer) {
+  const u = exigerPneus(request);
+  const liste = series(request.data?.series);
+  if (!liste.length) throw new ErreurCaisse("invalid-argument", "Aucun pneu sélectionné.");
+  if (liste.length > MAX_PNEUS_OPERATION) throw new ErreurCaisse("invalid-argument", `${MAX_PNEUS_OPERATION} pneus maximum à la fois.`);
+  const config = await lireConfig();
+  const now = Date.now();
+  return db().runTransaction(async (tx) => {
+    const refs = liste.map((s) => db().doc(`pneus/${cleSerie(s)}`));
+    const snaps = await tx.getAll(...refs);
+    const operations = snaps.map((s, i) => {
+      if (!s.exists) throw new ErreurCaisse("not-found", `Pneu ${liste[i]} introuvable.`);
+      return { ref: refs[i], ...regle(() => appliquer(s.data(), config)) };
+    });
+    for (const o of operations) {
+      tx.set(o.ref, { ...o.pneu, updatedAt: FieldValue.serverTimestamp() });
+      tx.set(db().collection("journal_pneus").doc(), {
+        ...ligneJournalCaisse({ now, type: o.type, pneu: o.pneu, site: o.pneu.lieu || "", utilisateur: u, obs: o.note }),
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+    return { nombre: operations.length };
+  });
+}
+
+/** Envoi vers un site (pneus au dépôt ou sur un site, non montés) */
+const transfererPneus = (request) => {
+  const site = texte(request.data?.site, 60);
+  return deplacerPneus(request, (pneu) => transfererVersSite(pneu, {
+    site, remisA: texte(request.data?.remisA, 80), convoi: texte(request.data?.convoi, 40),
+  }));
+};
+
+/** Retour au dépôt de pneus restés sur un site */
+const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config) =>
+  retourAuDepot(pneu, { depot: config.depot, motif: texte(request.data?.motif) }));
+
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuDemande,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,
+  receptionnerLotPneus, transfererPneus, retournerPneusAuDepot,
 };

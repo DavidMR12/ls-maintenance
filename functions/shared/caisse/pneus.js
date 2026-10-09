@@ -9,6 +9,20 @@ import { aujourdhui, formatF, formatDate } from "./outils.js";
 
 export const QUALITES_PNEU = { Neuf: "NEUF", "Rechapé": "RECHAPE", Occasion: "OCCASION" };
 export const MAX_SERIE_GENEREE = 500;
+/** Nombre maximal de pneus par opération de la Caisse (réception, envoi, retour) */
+export const MAX_PNEUS_OPERATION = 200;
+
+/** Ligne du journal des pneus écrite par la Caisse (même format que la Maintenance) */
+export function ligneJournalCaisse({ now, type, pneu, site = "", utilisateur, obs = "", bon = "" }) {
+  const iso = new Date(now).toISOString();
+  return {
+    ts: iso, date: iso.slice(0, 10), heure: iso.slice(11, 16),
+    site, immat: "", km: null, pneumaticien: "", superviseur: "", bon, obs,
+    saisiPar: utilisateur?.nom || "", origine: "caisse", type,
+    seriePose: pneu.serial, etatPose: pneu.etat || "",
+    dimension: [pneu.marque, pneu.dimension].filter(Boolean).join(" / "),
+  };
+}
 
 /** N° de série normalisé : majuscules, espaces simplifiés */
 export const normaliserSerie = (s) => String(s || "").toUpperCase().replace(/\s+/g, " ").trim();

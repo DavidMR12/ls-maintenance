@@ -90,3 +90,15 @@ describe("Mouvements", () => {
     expect(statutCaisse({ location: "REBUT" }, DEPOT)).toBe("reforme");
   });
 });
+
+import { ligneJournalCaisse, MAX_PNEUS_OPERATION } from "./pneus.js";
+
+describe("journal des pneus écrit par la Caisse", () => {
+  it("même format que la Maintenance", () => {
+    const l = ligneJournalCaisse({ now: Date.UTC(2026, 9, 9, 14, 5), type: "STOCK - ENTREE",
+      pneu: { serial: "AB12345", etat: "NEUF", marque: "WESTLAKE", dimension: "315/80 R22.5" }, site: "Stock Abidjan", utilisateur: { nom: "KONE TILOKENI" }, bon: "PN-2610-001" });
+    expect(l).toMatchObject({ date: "2026-10-09", heure: "14:05", type: "STOCK - ENTREE", seriePose: "AB12345", etatPose: "NEUF",
+      dimension: "WESTLAKE / 315/80 R22.5", saisiPar: "KONE TILOKENI", origine: "caisse", bon: "PN-2610-001", immat: "", km: null });
+    expect(MAX_PNEUS_OPERATION).toBe(200);
+  });
+});

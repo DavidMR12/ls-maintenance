@@ -36,6 +36,20 @@ export function suivreMouvements(callback) {
     (err) => { console.error("Mouvements :", err); callback([]); });
 }
 
+/** Registre des pneus (partagé avec la Maintenance) : liste de pneus */
+export function suivrePneus(callback) {
+  return onSnapshot(collection(db, "pneus"),
+    (snap) => callback(snap.docs.map((d) => ({ cle: d.id, ...d.data() })).filter((p) => p.serial)),
+    (err) => { console.error("Pneus :", err); callback([]); });
+}
+
+/** Historique d'un pneu (journal partagé), du plus récent au plus ancien */
+export function suivreJournalPneu(serial, callback) {
+  return onSnapshot(query(collection(db, "journal_pneus"), where("seriePose", "==", serial)),
+    (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.ts || "").localeCompare(String(a.ts || "")))),
+    (err) => { console.error("Journal pneu :", err); callback([]); });
+}
+
 /** Liste du personnel (bénéficiaires) : null tant qu'elle n'a pas été chargée */
 export function suivrePersonnel(callback) {
   return onSnapshot(doc(db, "caisse_config", "personnel"),

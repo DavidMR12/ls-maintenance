@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
 import { FAMILLES, ENGINS, getEngin, enginId } from "./data/parc";
+import { normaliserSerie } from "../functions/shared/caisse/pneus.js";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
 import Connexion from "./Connexion";
@@ -1030,7 +1031,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 48 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 49 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1274,7 +1275,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 48 — {new Date().toISOString().slice(0, 10)}
+              VERSION 49 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1590,7 +1591,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 48 — {new Date().toISOString().slice(0, 10)}
+          VERSION 49 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
@@ -3773,7 +3774,8 @@ const todayISO = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 const nowHHMM = () => new Date().toTimeString().slice(0, 5);
-const normSerial = (s) => String(s || "").trim().toUpperCase();
+// Même normalisation que la Caisse (registre de pneus unique) : majuscules, espaces simplifiés
+const normSerial = (s) => normaliserSerie(s);
 
 /** Ligne de journal commune à toutes les opérations */
 const pneuJournalBase = (ctx) => ({

@@ -19,6 +19,7 @@ import { IconeType, BadgeStatut, COULEURS_STATUT, PointStatut, nomsDesRoles, cla
 import NouvelleDemande from "./NouvelleDemande";
 import DetailDemande from "./DetailDemande";
 import Parametres from "./Parametres";
+import Pneus from "./Pneus";
 import Solde, { AlerteSolde } from "./Solde";
 
 export default function CaisseApp({ session, onMenu, onToast }) {
@@ -160,13 +161,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
         {vue === "solde" && voitSolde && (
           <Solde solde={solde} mouvements={mouvements} config={config} onToast={onToast} onRetour={() => aller("liste")} />
         )}
-        {vue === "pneus" && (
-          <div className="bg-white rounded-2xl border-2 border-slate-200 p-6 text-center space-y-2">
-            <CircleDot className="w-10 h-10 text-ls-orange-500 mx-auto" />
-            <h2 className="font-black text-ls-blue-700">Pneus</h2>
-            <p className="text-sm text-slate-600">Réception des lots et envois vers les sites : prochaine étape du module Caisse.</p>
-          </div>
-        )}
+        {vue === "pneus" && <Pneus {...contexte} />}
         {vue === "param" && <Parametres {...contexte} personnel={personnel} sitesAjoutes={sitesAjoutes} lectureSeule={!estDG && !session.support} />}
       </main>
 

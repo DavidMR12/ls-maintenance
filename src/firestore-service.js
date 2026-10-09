@@ -1,6 +1,7 @@
 // =============================================================
 // Service Firestore : encapsule toutes les interactions BDD
 // =============================================================
+import { cleSerie } from "../functions/shared/caisse/pneus.js";
 import { siteActuel } from "../functions/shared/sites.js";
 import {
   collection,
@@ -394,8 +395,9 @@ export async function deletePushToken(token) {
 const PNEUS = "pneus";
 const JOURNAL_PNEUS = "journal_pneus";
 
-/** Id de document Firestore pour un n° de série (le "/" est interdit dans un id) */
-export const pneuDocId = (serial) => String(serial).replace(/\//g, "_");
+/** Id de document Firestore d'un pneu : même clé que la Caisse (registre unique, voir
+ *  functions/shared/caisse/pneus.js) — caractères hors A-Z0-9_.~:@+- remplacés par « - » */
+export const pneuDocId = (serial) => cleSerie(serial);
 
 /** S'abonne à tous les pneus : callback({ [serial]: pneu }) */
 export function subscribePneus(callback) {
