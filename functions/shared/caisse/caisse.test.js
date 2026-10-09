@@ -7,7 +7,7 @@ import {
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
-  fournisseurManquant, POUR_STOCK, exigePhotoArticles, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
+  fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
 } from "./index.js";
 
 const config = JSON.parse(JSON.stringify(CONFIG_DEFAUT));
@@ -549,5 +549,27 @@ describe("paiement groupé (plusieurs personnes et numéros)", () => {
       { nom: "BAMBA ISSA", wave: "0700000003", montant: "2500" },
     ]);
     expect(nettoyerGroupe([{ nom: " a  b ", wave: "07 00", montant: "1 500" }, {}])).toEqual([{ nom: "a b", wave: "0700", montant: 1500 }]);
+  });
+});
+
+describe("plusieurs camions par demande", () => {
+  it("liste nettoyée : majuscules, sans doublon ; un cas particulier reste seul", () => {
+    expect(nettoyerCamions([" 443wwci01 ", "443WWCI01", "1745KE01"])).toEqual(["443WWCI01", "1745KE01"]);
+    expect(nettoyerCamions(["443WWCI01", "MALADE"])).toEqual(["MALADE"]);
+    expect(listeCamions({ camion: "A, B" })).toEqual(["A", "B"]);
+  });
+  it("enregistre la liste et le texte « A, B »", () => {
+    const d = nouvelle({ camions: ["443WWCI01", "1745ke01"] });
+    expect(d.camions).toEqual(["443WWCI01", "1745KE01"]);
+    expect(d.camion).toBe("443WWCI01, 1745KE01");
+  });
+  it("pièce déjà demandée pour l'un des camions : avertissement", () => {
+    const piece = { fam: "Moteur", nom: "Joint", qte: 1, pu: 10000, ref: "R1" };
+    const autre = { num: "LS-2610-002", date: "2026-10-01", statut: "valide", camions: ["1745KE01"], lignes: [{ lib: "x", mt: 10000, piece }] };
+    const v = avecTotaux(form({ type: "pieces", service: "Maintenance", camions: ["443WWCI01", "1745KE01"], modele: "HOWO", cause: "Usure normale",
+      lignes: [{ lib: "x", mt: 10000, piece }] }));
+    const ctl = controlerDemande(v, { config, photos: [PHOTO], autres: [autre], aujourdhui: "2026-10-06" });
+    expect(ctl.checks.some((c) => c.s === "warn" && c.m.includes("déjà demandée pour 1745KE01"))).toBe(true);
+    expect(ctl.checks).toContainEqual({ s: "ok", m: "Camion(s) / engin(s) : 443WWCI01, 1745KE01" });
   });
 });

@@ -7,6 +7,7 @@ import {
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
   controlerDemande, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock,
   peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
+  listeCamions, nettoyerCamions,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
@@ -29,7 +30,7 @@ function ligneVide(k, config) {
 function formulaireVide(config, nom) {
   const t = config.types[0];
   return {
-    type: t.k, service: t.service, site: "", date: aujourdhui(), objet: "", camion: "", lignes: [ligneVide(t.k, config)],
+    type: t.k, service: t.service, site: "", date: aujourdhui(), objet: "", camions: [], lignes: [ligneVide(t.k, config)],
     benef: "", beneficiaires: [], groupeActif: false, groupe: [], wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
     modele: "", fournisseur: "", cause: "", devis: "1",
   };
@@ -40,7 +41,7 @@ function formulaireDe(d, config, executants) {
   const connu = executants.some((u) => u.uid === d.executant);
   const pieces = estTypePieces(d.type);
   return {
-    type: d.type, service: d.service, site: d.site, date: d.date, objet: d.objet, camion: d.camion || "",
+    type: d.type, service: d.service, site: d.site, date: d.date, objet: d.objet, camions: listeCamions(d),
     lignes: (d.lignes || []).map((l) => {
       if (!pieces) return { lib: l.lib, mt: String(l.mt) };
       const p = l.piece || {};
@@ -70,7 +71,8 @@ function valeurs(f, config, executants) {
   let executantNom = "";
   if (executant === "__autre") { executant = f.executantAutre.trim(); executantNom = executant; } else executantNom = executants.find((u) => u.uid === executant)?.nom || "";
   return {
-    type: f.type, service: f.service, site: f.site, date: f.date, objet: f.objet.trim(), camion: f.camion.trim().toUpperCase(),
+    type: f.type, service: f.service, site: f.site, date: f.date, objet: f.objet.trim(),
+    camions: nettoyerCamions(f.camions), camion: nettoyerCamions(f.camions).join(", "),
     lignes, montant, frais, total, mode: f.mode, benef: groupe ? libelleGroupe(groupe) : f.benef.trim(),
     wave: groupe ? "" : f.wave.replace(/[^\d+]/g, ""), groupe,
     beneficiaires: f.type === "ration" ? f.beneficiaires || [] : [],
@@ -84,7 +86,11 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     () => utilisateurs.filter((u) => u.actif !== false && ROLES_EXECUTANTS.includes(u.roleCaisse)),
     [utilisateurs]
   );
-  const [f, setF] = useState(() => (modif ? formulaireDe(modif, config, executants) : { ...formulaireVide(config, utilisateur.nom), ...(lireBrouillon() || {}) }));
+  const [f, setF] = useState(() => {
+    if (modif) return formulaireDe(modif, config, executants);
+    const x = { ...formulaireVide(config, utilisateur.nom), ...(lireBrouillon() || {}) };
+    return Array.isArray(x.camions) && x.camions.length ? x : { ...x, camions: listeCamions({ camion: x.camion }) };
+  });
   const [photos, setPhotos] = useState([]);
   const [envoi, setEnvoi] = useState("");
   const [zoom, setZoom] = useState(null);
@@ -121,12 +127,12 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const choisirType = (k) => setF((x) => {
     const nt = typeDe(k, config);
     const memeForme = estTypePieces(k) === estTypePieces(x.type);
-    // « Pas de camion » / « Malade » n'existent que pour les rations
-    const camion = (k !== "ration" && CAS_SANS_CAMION.includes(x.camion)) || (!estTypePieces(k) && estPourStock(x.camion)) ? "" : x.camion;
+    // « Pas de camion » / « Malade » n'existent que pour les rations, « Pour le stock du site » pour les pièces
+    const camions = (x.camions || []).filter((c) => !((k !== "ration" && CAS_SANS_CAMION.includes(c)) || (!estTypePieces(k) && estPourStock(c))));
     // Salaires, heures sup., avances : le fournisseur est l'entreprise elle-même
     const fournisseur = !x.fournisseur && ["salaire", "heures_sup", "avance"].includes(k) ? "LS Logistic & Transport (personnel)" : x.fournisseur;
     return {
-      ...x, type: k, camion, fournisseur, groupeActif: peutEtreGroupe(k) && x.groupeActif,
+      ...x, type: k, camions, fournisseur, groupeActif: peutEtreGroupe(k) && x.groupeActif,
       service: nt.service || x.service, lignes: memeForme ? x.lignes : [ligneVide(k, config)],
     };
   });
@@ -210,14 +216,13 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             </select>
           </Champ>
           <Champ label="Date" requis><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
-          <Champ label="Camion / engin" requis={pieces}>
-            <ChoixUnique valeur={f.camion}
-              options={f.type === "ration" ? [...OPTIONS_RATION, ...OPTIONS_ENGINS] : pieces ? [...OPTIONS_PIECES, ...OPTIONS_ENGINS] : OPTIONS_ENGINS}
-              vide="Choisir le camion / engin" libelleAutre="Autre engin (plaque)"
-              majuscules onChange={(id) => setF((x) => {
-                const e = getEngin(id);
-                // Pièces : marque du véhicule reprise du registre si elle n'est pas encore saisie
-                return { ...x, camion: id, modele: estTypePieces(x.type) && !x.modele && e ? e.marque : x.modele };
+          <Champ label="Camion(s) / engin(s)" requis={pieces}>
+            <ChoixEngins valeurs={f.camions || []}
+              cas={f.type === "ration" ? OPTIONS_RATION : pieces ? OPTIONS_PIECES : []}
+              onChange={(liste) => setF((x) => {
+                const e = liste.map(getEngin).find(Boolean);
+                // Pièces : marque du véhicule reprise du registre (premier engin coché) si elle n'est pas encore saisie
+                return { ...x, camions: liste, modele: estTypePieces(x.type) && !x.modele && e ? e.marque : x.modele };
               })} />
           </Champ>
           <Champ label="Fournisseur / prestataire" requis className="sm:col-span-2">
@@ -238,7 +243,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               Décrivez chaque pièce précisément : famille, pièce exacte, référence gravée, position, qualité. Joignez la photo de l’ancienne pièce ou de sa plaque.
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Champ label="Marque et modèle du véhicule" requis={!estPourStock(f.camion)}>
+              <Champ label="Marque et modèle du véhicule" requis={!(f.camions || []).some(estPourStock)}>
                 <input value={f.modele} onChange={(e) => set("modele", e.target.value)} list="caisse-modeles" placeholder="ex. HOWO A7 420" className={classeChamp} />
                 <datalist id="caisse-modeles">{(config.modeles || []).map((m) => <option key={m} value={m} />)}</datalist>
               </Champ>
@@ -426,6 +431,100 @@ const OPTIONS_ENGINS = ENGINS.map((e) => ({
   valeur: e.id, libelle: e.id, detail: e.marque, groupe: FAMILLES.find((f) => f.id === e.famille)?.label || e.famille,
   cherche: [e.id, ...(e.alias || []), e.marque].join(" "),
 }));
+
+/**
+ * Camions / engins : liste déroulante à cocher (plusieurs engins possibles), rangée par famille,
+ * avec recherche (plaque, ancienne plaque, marque) et saisie libre d'une plaque hors registre.
+ * Les « cas » (Pas de camion, Malade, Pour le stock du site) sont exclusifs : cocher l'un décoche le reste.
+ */
+function ChoixEngins({ valeurs, cas, onChange }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [recherche, setRecherche] = useState("");
+  const [autre, setAutre] = useState("");
+  const valeursCas = cas.map((o) => o.valeur);
+  const q = norm(recherche);
+  const visibles = OPTIONS_ENGINS.filter((o) => !q || norm(`${o.libelle} ${o.detail || ""} ${o.cherche || ""}`).includes(q));
+  const groupes = visibles.reduce((g, o) => { (g[o.groupe] ||= []).push(o); return g; }, {});
+  const coche = new Set(valeurs);
+  const basculerEngin = (v) => {
+    const sansCas = valeurs.filter((x) => !valeursCas.includes(x));
+    onChange(coche.has(v) ? sansCas.filter((x) => x !== v) : [...sansCas, v]);
+  };
+  const basculerCas = (v) => onChange(coche.has(v) ? [] : [v]);
+  const ajouterAutre = () => {
+    const v = autre.replace(/\s+/g, " ").trim().toUpperCase();
+    if (v.length >= 2 && !coche.has(v)) onChange([...valeurs.filter((x) => !valeursCas.includes(x)), v]);
+    setAutre("");
+  };
+  const libelle = (v) => cas.find((o) => o.valeur === v)?.libelle || v;
+
+  return (
+    <div className="space-y-2">
+      <button type="button" onClick={() => setOuvert((o) => !o)}
+        className={`${classeChamp} flex items-center justify-between gap-2 text-left font-medium`}>
+        <span className={`truncate ${valeurs.length ? "text-slate-900" : "text-slate-400"}`}>
+          {valeurs.length === 0 ? "Choisir le(s) camion(s) / engin(s)" : valeurs.length === 1 ? libelle(valeurs[0]) : `${valeurs.length} engins cochés`}
+        </span>
+        <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${ouvert ? "rotate-180" : ""}`} />
+      </button>
+
+      {ouvert && (
+        <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
+          <div className="p-2 border-b border-slate-200">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher (plaque, marque…)"
+                className={`${classeChamp} pl-9`} />
+            </div>
+          </div>
+          <div className="max-h-72 overflow-y-auto p-2 space-y-3">
+            {cas.length > 0 && !q && (
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">Autres cas</div>
+                {cas.map((o) => (
+                  <label key={o.valeur} className="flex items-center gap-2 py-1.5 px-1 rounded-lg hover:bg-slate-50 text-sm">
+                    <input type="checkbox" checked={coche.has(o.valeur)} onChange={() => basculerCas(o.valeur)} className="w-4 h-4" />
+                    <span className="font-medium text-slate-800">{o.libelle}</span>
+                    <span className="text-xs text-slate-500">· {o.detail}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            {Object.entries(groupes).map(([g, opts]) => (
+              <div key={g}>
+                <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">{g}</div>
+                {opts.map((o) => (
+                  <label key={o.valeur} className="flex items-center gap-2 py-1.5 px-1 rounded-lg hover:bg-slate-50 text-sm">
+                    <input type="checkbox" checked={coche.has(o.valeur)} onChange={() => basculerEngin(o.valeur)} className="w-4 h-4" />
+                    <span className="font-medium text-slate-800">{o.libelle}</span>
+                    {o.detail && <span className="text-xs text-slate-500 truncate">· {o.detail}</span>}
+                  </label>
+                ))}
+              </div>
+            ))}
+            {!visibles.length && <p className="text-xs text-slate-500 p-1">Aucun engin trouvé : saisissez la plaque ci-dessous.</p>}
+          </div>
+          <div className="p-2 border-t border-slate-200 flex gap-2">
+            <input value={autre} onChange={(e) => setAutre(e.target.value)} placeholder="Autre engin (plaque)" autoCapitalize="characters"
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ajouterAutre(); } }} className={`${classeSaisie} flex-1 min-w-0`} />
+            <button type="button" onClick={ajouterAutre} className="px-3 rounded-lg bg-ls-blue-700 text-white font-bold text-sm shrink-0" aria-label="Ajouter"><Plus className="w-4 h-4" /></button>
+          </div>
+        </div>
+      )}
+
+      {valeurs.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {valeurs.map((v) => (
+            <span key={v} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-ls-blue-50 text-ls-blue-800 text-xs font-bold">
+              {libelle(v)}
+              <button type="button" onClick={() => onChange(valeurs.filter((x) => x !== v))} aria-label={`Retirer ${v}`} className="p-0.5 rounded-full hover:bg-ls-blue-100"><X className="w-3 h-3" /></button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * Liste déroulante à choix unique, avec recherche, rangée par groupe, et saisie libre

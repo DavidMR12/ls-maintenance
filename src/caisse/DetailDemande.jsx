@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2 } from "lucide-react";
 import {
   STATUTS, formatF, formatDate, typeDe, etapeCourante,
-  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant, exigePhotoArticles,
+  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant, exigePhotoArticles, listeCamions,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
@@ -45,7 +45,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   const info = [
     ["Bénéficiaire", d.benef], ["Numéro Wave", d.wave || "—"], ["Exécutant du paiement", d.executantNom || "—"], ["Mode", d.mode || "—"],
     ["Demande formulée par", d.demandeur?.nom || "—"], ["Service · poste", `${d.service} · ${d.poste || t.poste}`],
-    ["Camion / engin", d.camion ? `${d.camion}${getEngin(d.camion) ? ` · ${getEngin(d.camion).marque}` : ""}` : "—"], ["Palier", d.palier || ""],
+    ["Camion(s) / engin(s)", listeCamions(d).length ? listeCamions(d).map((c) => (getEngin(c) ? `${c} (${getEngin(c).marque})` : c)).join(", ") : "—"], ["Palier", d.palier || ""],
     ["Fournisseur / prestataire", d.fournisseur || "— manquant"],
     d.modele && ["Véhicule", d.modele], d.cause && ["Cause", d.cause], d.devis && ["Devis comparés", d.devis],
   ].filter(Boolean);

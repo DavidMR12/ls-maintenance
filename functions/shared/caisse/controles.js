@@ -18,6 +18,26 @@ export const CAS_SANS_CAMION = ["PAS DE CAMION", "MALADE"];
 export const POUR_STOCK = "STOCK DU SITE";
 export const estPourStock = (camion) => String(camion || "").toUpperCase() === POUR_STOCK;
 
+/** Cas particuliers (pas un engin) : exclusifs, jamais combinés avec des engins */
+const CAS_PARTICULIERS = [...CAS_SANS_CAMION, POUR_STOCK];
+
+/** Camions / engins d'une demande : liste `camions`, ou ancien champ `camion` (« A, B ») */
+export function listeCamions(d) {
+  if (Array.isArray(d?.camions) && d.camions.length) return d.camions;
+  return String(d?.camion || "").split(",").map((c) => c.trim()).filter(Boolean);
+}
+
+/** Liste nettoyée : majuscules, sans doublon ; un cas particulier coché reste seul */
+export function nettoyerCamions(liste) {
+  const vus = new Set();
+  const propre = (Array.isArray(liste) ? liste : [])
+    .map((c) => String(c || "").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 40))
+    .filter((c) => c && !vus.has(c) && vus.add(c))
+    .slice(0, 100);
+  const cas = propre.find((c) => CAS_PARTICULIERS.includes(c));
+  return cas ? [cas] : propre;
+}
+
 /** Types qui se saisissent pièce par pièce */
 export const estTypePieces = (k) => k === "pieces" || k === "pneu";
 
@@ -94,7 +114,8 @@ export function controlerDemande(v, ctx) {
         : t.nom})`);
   } else if (!photos.length) warn("Aucune photo jointe — recommandé pour la caisse");
 
-  if (t.camion && !pieces && !v.camion) warn("Immatriculation du camion recommandée pour ce type de dépense");
+  const camions = nettoyerCamions(listeCamions(v));
+  if (t.camion && !pieces && !camions.length) warn("Immatriculation du camion recommandée pour ce type de dépense");
   if (v.type === "ration") {
     const n = (v.beneficiaires || []).length;
     n ? ok(`${n} bénéficiaire(s) des rations`) : warn("Préciser qui bénéficie des rations");
@@ -104,11 +125,11 @@ export function controlerDemande(v, ctx) {
   }
 
   if (pieces) {
-    const stock = estPourStock(v.camion);
+    const stock = camions.length === 1 && estPourStock(camions[0]);
     if (stock) ok(`Achat pour le stock du site${v.site ? ` : ${v.site}` : ""}`);
     else {
-      v.camion && !CAS_SANS_CAMION.includes(String(v.camion).toUpperCase())
-        ? ok(`Camion / engin : ${v.camion}`) : ko("Immatriculation du camion ou de l’engin obligatoire pour une pièce (ou « Pour le stock du site »)");
+      camions.length && !camions.some((c) => CAS_SANS_CAMION.includes(c))
+        ? ok(`Camion(s) / engin(s) : ${camions.join(", ")}`) : ko("Immatriculation du camion ou de l’engin obligatoire pour une pièce (ou « Pour le stock du site »)");
       v.modele ? ok(`Véhicule : ${v.modele}`) : ko("Indiquer la marque et le modèle du véhicule (ex. HOWO A7 420)");
     }
     if (!v.cause) ko("Indiquer la cause du remplacement");
@@ -130,8 +151,9 @@ export function controlerDemande(v, ctx) {
       if (!bad) ok(`${n} : ${p.qte} × ${formatF(p.pu)}${p.ref ? ` · réf. ${p.ref}` : ""}`);
       if (p.qual === "Occasion") warn(`${n} : pièce d’occasion, vérifier l’état avant paiement`);
       const meme = (d) => (d.lignes || []).find((x) => x.piece && norm(x.piece.nom) === norm(p.nom));
-      const deja = v.camion && !stock && recentes.find((d) => norm(d.camion) === norm(v.camion) && meme(d));
-      if (deja) warn(`${n} : déjà demandée pour ${v.camion} — ${deja.num} du ${formatDate(deja.date)}`);
+      const cles = camions.map(norm);
+      const deja = !stock && camions.length && recentes.find((d) => listeCamions(d).some((c) => cles.includes(norm(c))) && meme(d));
+      if (deja) warn(`${n} : déjà demandée pour ${listeCamions(deja).join(", ")} — ${deja.num} du ${formatDate(deja.date)}`);
       const ref = recentes
         .map((d) => ({ d, x: (d.lignes || []).find((x) => x.piece && norm(x.piece.nom) === norm(p.nom)
           && norm(x.piece.spec) === norm(p.spec) && x.piece.pu > 0) }))
