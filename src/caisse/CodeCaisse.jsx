@@ -30,7 +30,7 @@ export default function MonCodeCaisse({ utilisateur, onToast }) {
     if (!pret) return;
     setEnCours(true);
     try {
-      await commandeCaisse("definirCodeCaisse", { code, ancien: utilisateur.codeCaisse ? ancien : undefined });
+      await commandeCaisse("definirCodeCaisse", utilisateur.codeCaisse ? { code, ancien } : { code });
       onToast("✅ Code de caisse enregistré. Ne le donnez à personne.");
       setAncien(""); setCode(""); setConfirmation(""); setOuvert(false);
     } catch (e) {

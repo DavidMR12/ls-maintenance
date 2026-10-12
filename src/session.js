@@ -35,7 +35,8 @@ export async function appeler(type, data = {}) {
   // La commande doit exister avant l'écoute de la réponse (les règles refusent la
   // lecture d'un document absent, ce qui arrêterait l'écoute).
   await setDoc(ref, {
-    type, data, par: auth.currentUser?.uid || null, statut: "en_attente", at: serverTimestamp(),
+    // Données sans champ « undefined » (refusé par Firestore) : un champ facultatif non rempli est simplement omis
+    type, data: JSON.parse(JSON.stringify(data ?? {})), par: auth.currentUser?.uid || null, statut: "en_attente", at: serverTimestamp(),
   });
   return new Promise((resolve, reject) => {
     let unsub = () => {};
