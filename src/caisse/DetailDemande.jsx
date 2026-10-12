@@ -6,7 +6,9 @@ import {
   peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
+  annulationParDemandeur, codeCaisseValide,
 } from "../../functions/shared/caisse/index.js";
+import { ChampCode } from "./CodeCaisse";
 import { messageErreur } from "../session";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
 import { iconeArticle } from "../IconeArticle";
@@ -230,7 +232,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         </ul>
       </Carte>
 
-      {action && <FenetreAction action={action} d={d} config={config} onToast={onToast} onClose={() => setAction(null)} />}
+      {action && <FenetreAction action={action} d={d} config={config} utilisateur={utilisateur} onToast={onToast} onClose={() => setAction(null)} />}
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
     </div>
   );
@@ -264,9 +266,12 @@ function Etape({ n, etat, titre, qui, detail }) {
 }
 
 /** Fenêtres d'action : valider, refuser, payer, reçu, annuler */
-function FenetreAction({ action, d, config, onToast, onClose }) {
+function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   const e = etapeCourante(d);
   const [note, setNote] = useState("");
+  const [code, setCode] = useState("");
+  // Annulation par la RAF ou la Direction : motif obligatoire (point 9)
+  const motifAnnulation = action === "annuler" && !annulationParDemandeur(d, utilisateur);
   const [mode, setMode] = useState(d.mode);
   const [ref, setRef] = useState("");
   const [photo, setPhoto] = useState(null);
@@ -282,6 +287,8 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
 
   const confirmer = async () => {
     if (action === "refuser" && note.trim().length < 4) { onToast("Indiquez le motif du refus", "err"); return; }
+    if (motifAnnulation && note.trim().length < 4) { onToast("Indiquez le motif de l’annulation", "err"); return; }
+    if (action === "payer" && !codeCaisseValide(code)) { onToast("Saisissez votre code de caisse", "err"); return; }
     if (estDocument && !photo) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }
     if (articles && !photoArticles) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
     try {
@@ -298,7 +305,7 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
       setEnCours("Enregistrement…");
       if (action === "valider") await commandeCaisse("validerDemande", { id: d.id, note });
       if (action === "refuser") await commandeCaisse("refuserDemande", { id: d.id, motif: note });
-      if (action === "payer") await commandeCaisse("payerDemande", { id: d.id, mode, ref, photo: refPhoto });
+      if (action === "payer") await commandeCaisse("payerDemande", { id: d.id, mode, ref, photo: refPhoto, code });
       if (action === "recuPaiement") await commandeCaisse("joindreRecuPaiementDemande", { id: d.id, photo: refPhoto, note });
       if (action === "justificatif") await commandeCaisse("joindreJustificatifDemande", { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
       if (action === "annuler") await commandeCaisse("annulerDemande", { id: d.id, motif: note });
@@ -336,6 +343,9 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
           </Champ>
           <Champ label="Référence / n° de transaction"><input value={ref} onChange={(ev) => setRef(ev.target.value)} placeholder="ex. Wave TXN… ou n° chèque" className={classeChamp} /></Champ>
           {fichierPhoto("Reçu de paiement ou preuve de transfert (Wave, banque) — sinon à joindre plus tard", false)}
+          {utilisateur?.codeCaisse
+            ? <ChampCode label="Mon code de caisse" valeur={code} onChange={setCode} />
+            : <p className="text-sm font-bold text-red-700">Choisissez d’abord votre code de caisse : Paramètres → Mon code de caisse.</p>}
         </>
       )}
       {action === "recuPaiement" && (
@@ -356,7 +366,7 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
         </>
       )}
       {action === "annuler" && (
-        <Champ label="Motif"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Saisie en double" className={classeChamp} /></Champ>
+        <Champ label="Motif" requis={motifAnnulation}><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Saisie en double" className={classeChamp} /></Champ>
       )}
       <div className="flex gap-2 pt-1">
         <button onClick={confirmer} disabled={!!enCours}

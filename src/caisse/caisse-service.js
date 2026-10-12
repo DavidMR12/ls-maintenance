@@ -91,6 +91,24 @@ export function suivreMigrations(callback) {
     (err) => { console.error("Migrations :", err); });
 }
 
+/** Demandeur, coursier, valideur N1 : ses propres demandes, tous mois confondus (règles Firestore, point 9) */
+export function suivreMesDemandes(uid, callback, onErreur) {
+  return onSnapshot(query(collection(db, "demandes"), where("demandeur.uid", "==", uid)),
+    (snap) => callback(versListe(snap)), (err) => { console.error("Mes demandes :", err); onErreur?.(err); });
+}
+
+/** Valideur N1 : demandes de certains types (transport, ration) du mois */
+export function suivreDemandesTypesDuMois(types, mois, callback, onErreur) {
+  return onSnapshot(query(collection(db, "demandes"), where("type", "in", types), where("mois", "==", mois)),
+    (snap) => callback(versListe(snap)), (err) => { console.error("Demandes du mois (N1) :", err); onErreur?.(err); });
+}
+
+/** Valideur N1 : demandes de certains types en attente, tous mois confondus */
+export function suivreDemandesTypesEnAttente(types, callback, onErreur) {
+  return onSnapshot(query(collection(db, "demandes"), where("type", "in", types), where("statut", "==", "attente")),
+    (snap) => callback(versListe(snap)), (err) => { console.error("Demandes en attente (N1) :", err); onErreur?.(err); });
+}
+
 /** Une demande précise (ouverte depuis un autre mois) */
 export function suivreDemande(id, callback) {
   return onSnapshot(doc(db, "demandes", id),

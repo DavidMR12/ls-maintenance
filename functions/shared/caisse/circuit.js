@@ -2,7 +2,7 @@
 import { ROLES } from "./config-defaut.js";
 
 export const ROLE_COURT = {
-  DG: "DG", RAF: "RAF", TECH: "Resp. technique", OPS: "Resp. opérations", CAISSE: "Caisse", SUP: "Superviseur", COURSIER: "Coursier",
+  DG: "DG", RAF: "RAF", TECH: "Resp. technique", OPS: "Resp. opérations", CAISSE: "Caisse", SUP: "Superviseur", COURSIER: "Coursier", N1: "N1",
 };
 
 /** Premier palier dont le plafond est vide (illimité) ou ≥ total */

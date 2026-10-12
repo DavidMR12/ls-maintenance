@@ -6,8 +6,8 @@ import { SEUIL_SOLDE_DEFAUT } from "./solde.js";
 
 const TYPES_IMPOSES = ["salaire", "heures_sup", "repas", "avance", "sante"];
 export const CIRCUIT_SALAIRE = [{ role: "CAISSE", nom: "KONE TILOKENI" }, { role: "RAF" }, { role: "DG" }];
-// Rations et transport du personnel (cahier SAF, point 7) : N1 TRAORE IBRAHIMA, puis RAF, puis Direction
-export const CIRCUIT_TRANSPORT_RATION = [{ role: "OPS", nom: "TRAORE IBRAHIMA", niveau: "N1" }, { role: "RAF" }, { role: "DG" }];
+// Rations et transport du personnel (cahier SAF, point 7) : valideur N1 (TRAORE IBRAHIMA), puis RAF, puis Direction
+export const CIRCUIT_TRANSPORT_RATION = [{ role: "N1", niveau: "N1" }, { role: "RAF" }, { role: "DG" }];
 const TYPES_CIRCUIT_N1 = ["ration", "transport"];
 /** Circuit imposé d'un type (ou rien) */
 const circuitImpose = (k) => (k === "salaire" ? CIRCUIT_SALAIRE : TYPES_CIRCUIT_N1.includes(k) ? CIRCUIT_TRANSPORT_RATION : null);

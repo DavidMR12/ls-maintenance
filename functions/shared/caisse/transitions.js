@@ -10,7 +10,7 @@ import { moisDe } from "./outils.js";
 import { peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe } from "./groupe.js";
 import {
   peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
-  fournisseurManquant, exigePhotoArticles,
+  fournisseurManquant, exigePhotoArticles, annulationParDemandeur,
 } from "./permissions.js";
 import { etatDe } from "./etat.js";
 import { estDemandeMaintenance, nettoyerProformas } from "./proformas.js";
@@ -171,6 +171,7 @@ export function modifier(d, v, u, config, { now, nouvellesPhotos = [], autres = 
 
 export function annuler(d, u, config, { now, motif = "" }) {
   if (!peutAnnuler(d, u)) refus("Vous ne pouvez pas annuler cette demande.");
+  if (!annulationParDemandeur(d, u) && String(motif || "").trim().length < 4) refus("Indiquez le motif de l'annulation.");
   const c = copie(d);
   c.statut = "annule";
   c.annulation = { at: now, by: signature(u), motif: String(motif).trim() };

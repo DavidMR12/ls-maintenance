@@ -3,6 +3,7 @@
 // l'étape précédente, renvoi après correction), les personnes de cette étape reçoivent une notification.
 import { formatF } from "./outils.js";
 import { niveauAttendu } from "./etat.js";
+import { rolesEtape } from "./permissions.js";
 
 export const TYPES_NOTIFIES = ["ration", "transport"];
 
@@ -16,7 +17,7 @@ export function notificationValidation(avant, apres, id = "") {
   const e = (apres.circuit || [])[apres.etape];
   if (!e) return null;
   return {
-    roles: e.roles || [], nom: e.nom || null,
+    roles: rolesEtape(e), nom: e.nom || null,
     titre: `🧾 À valider (${niveauAttendu(apres)}) : ${apres.typeNom || apres.type} ${formatF(apres.total)}`,
     corps: [apres.num, apres.site, apres.demandeur?.nom && `Demandée par ${apres.demandeur.nom}`].filter(Boolean).join(" · "),
     tag: `caisse-${id || apres.num}`,

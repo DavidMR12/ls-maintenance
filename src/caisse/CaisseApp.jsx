@@ -15,9 +15,12 @@ import {
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
   groupePriorite, classerParPriorite, titresGroupes,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
+  voitToutesLesDemandes, TYPES_N1,
 } from "../../functions/shared/caisse/index.js";
+import MonCodeCaisse from "./CodeCaisse";
 import {
   suivreConfigCaisse, suivreDemandesDuMois, suivreDemandesEnAttente, suivreDemandesATraiter, suivreMigrations,
+  suivreMesDemandes, suivreDemandesTypesDuMois, suivreDemandesTypesEnAttente,
   suivrePersonnel, suivreSolde, suivreMouvements, commandeCaisse,
 } from "./caisse-service";
 import { IconeType, EtiquetteEtat, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure } from "./ui";
@@ -45,9 +48,15 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const [filtre, setFiltre] = useState({ statut: "tous", site: "", q: "" });
   const [online, setOnline] = useState(navigator.onLine);
 
+  // Habilitation à payer et code de caisse : lus dans le profil (liste des comptes)
+  const profil = utilisateurs.find((x) => x.uid === session.uid);
   const utilisateur = useMemo(() => ({
     uid: session.uid, nom: session.nom, roles: session.roleCaisse ? [session.roleCaisse] : [], support: !!session.support,
-  }), [session.uid, session.nom, session.roleCaisse, session.support]);
+    payeur: profil?.payeur === true, codeCaisse: profil?.codeCaisse === true,
+  }), [session.uid, session.nom, session.roleCaisse, session.support, profil?.payeur, profil?.codeCaisse]);
+  // Ce que la personne peut lire (point 9) : tout, ou ses demandes (+ transport et ration pour le N1)
+  const tout = voitToutesLesDemandes(utilisateur);
+  const estN1 = utilisateur.roles.includes("N1");
 
   // Solde de la caisse : RAF et DG (et support) uniquement — les règles Firestore refusent les autres
   const voitSolde = peutVoirSolde(utilisateur);
@@ -69,8 +78,15 @@ export default function CaisseApp({ session, onMenu, onToast }) {
       .forEach((u) => liste.push({ nom: u.nom, categorie: u.categorie || "AUTRES", poste: u.poste || "", site: u.site || "" }));
     return liste.sort((a, b) => a.nom.localeCompare(b.nom));
   }, [personnel, utilisateurs]);
-  useEffect(() => suivreDemandesEnAttente(setEnAttente, setErreurLecture), []);
-  useEffect(() => suivreDemandesATraiter(setATraiter, setErreurLecture), []);
+  const [mes, setMes] = useState(null);
+  useEffect(() => {
+    if (tout) return suivreDemandesEnAttente(setEnAttente, setErreurLecture);
+    if (estN1) return suivreDemandesTypesEnAttente(TYPES_N1, setEnAttente, setErreurLecture);
+    setEnAttente([]);
+    return undefined;
+  }, [tout, estN1]);
+  useEffect(() => (tout ? suivreDemandesATraiter(setATraiter, setErreurLecture) : setATraiter([])), [tout]);
+  useEffect(() => (tout ? setMes([]) : suivreMesDemandes(session.uid, setMes, setErreurLecture)), [tout, session.uid]);
   // Demandes écrites avant la v52 : l'état (à payer, justificatif en attente…) y est recopié une seule fois,
   // par le premier compte de Direction (ou le support) qui ouvre la Caisse
   const [migrations, setMigrations] = useState(null);
@@ -82,10 +98,30 @@ export default function CaisseApp({ session, onMenu, onToast }) {
     migrationLancee.current = true;
     commandeCaisse("recalculerEtatsDemandes", {}).catch((e) => console.error("États des demandes :", e));
   }, [migrations, session.roleCaisse]);
+  // Lot 3 (une seule fois) : TRAORE IBRAHIMA valideur N1, habilitations à payer des comptes Caisse
+  const profilsLances = React.useRef(false);
+  useEffect(() => {
+    if (!migrations || migrations.profils || profilsLances.current || !navigator.onLine) return;
+    if (session.roleCaisse !== "DG") return;
+    profilsLances.current = true;
+    commandeCaisse("migrerProfilsCaisse", {}).catch((e) => console.error("Profils Caisse :", e));
+  }, [migrations, session.roleCaisse]);
   useEffect(() => {
     setDuMois(null);
-    return suivreDemandesDuMois(mois, setDuMois, setErreurLecture);
-  }, [mois]);
+    if (tout) return suivreDemandesDuMois(mois, setDuMois, setErreurLecture);
+    if (estN1) return suivreDemandesTypesDuMois(TYPES_N1, mois, setDuMois, setErreurLecture);
+    setDuMois([]);
+    return undefined;
+  }, [mois, tout, estN1]);
+  // Demandes du mois visibles : celles de la requête, plus ses propres demandes de ce mois
+  const duMoisVu = useMemo(() => {
+    if (tout) return duMois;
+    if (duMois === null || mes === null) return null;
+    const m = new Map();
+    duMois.forEach((d) => m.set(d.id, d));
+    mes.filter((d) => d.mois === mois).forEach((d) => m.set(d.id, d));
+    return [...m.values()];
+  }, [tout, duMois, mes, mois]);
   useEffect(() => {
     const maj = () => setOnline(navigator.onLine);
     window.addEventListener("online", maj);
@@ -98,9 +134,10 @@ export default function CaisseApp({ session, onMenu, onToast }) {
     const m = new Map();
     aTraiter.forEach((d) => m.set(d.id, d));
     enAttente.forEach((d) => m.set(d.id, d));
-    (duMois || []).forEach((d) => m.set(d.id, d));
+    (mes || []).forEach((d) => m.set(d.id, d));
+    (duMoisVu || []).forEach((d) => m.set(d.id, d));
     return [...m.values()];
-  }, [duMois, enAttente, aTraiter]);
+  }, [duMoisVu, enAttente, aTraiter, mes]);
 
   const ouvrir = (id) => { setDetailId(id); setVue("detail"); window.scrollTo(0, 0); };
   const aller = (v) => { setVue(v); if (v !== "nouvelle") setModif(null); window.scrollTo(0, 0); };
@@ -168,7 +205,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
           <ProposerNotifications session={session} onToast={onToast} />
         )}
         {vue === "liste" && (
-          <ListeDemandes {...contexte} mois={mois} setMois={setMois} duMois={duMois} filtre={filtre} setFiltre={setFiltre}
+          <ListeDemandes {...contexte} mois={mois} setMois={setMois} duMois={duMoisVu} filtre={filtre} setFiltre={setFiltre}
             onOuvrir={ouvrir} onNouvelle={() => aller("nouvelle")} />
         )}
         {vue === "nouvelle" && (
@@ -182,9 +219,10 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             onModifier={(d) => { setModif(d); setVue("nouvelle"); window.scrollTo(0, 0); }} />
         )}
         {vue === "solde" && voitSolde && (
-          <Solde solde={solde} mouvements={mouvements} config={config} onToast={onToast} onRetour={() => aller("liste")} />
+          <Solde solde={solde} mouvements={mouvements} config={config} utilisateur={utilisateur} onToast={onToast} onRetour={() => aller("liste")} />
         )}
         {vue === "pneus" && <Pneus {...contexte} />}
+        {vue === "param" && utilisateur.payeur && <MonCodeCaisse utilisateur={utilisateur} onToast={onToast} />}
         {vue === "param" && <Parametres {...contexte} personnel={personnel} sitesAjoutes={sitesAjoutes} lectureSeule={!estDG && !session.support} />}
       </main>
 

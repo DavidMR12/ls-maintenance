@@ -14,13 +14,14 @@
 // Rations : la liste `beneficiaires` est nettoyée par shared/caisse/transitions.js (v31).
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { scryptSync, randomBytes, timingSafeEqual } from "node:crypto";
 import personnelInitial from "./shared/personnel-initial.json" with { type: "json" };
 import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
   validerPersonnel, avecEtat, etatDe,
-  peutVoirSolde, montantMouvement,
+  peutRecompterSolde, codeCaisseValide, montantMouvement,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
   ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui, MAX_PROFORMAS,
 } from "./shared/caisse/index.js";
@@ -104,8 +105,8 @@ async function creerDemande(request) {
  * Applique une transition à une demande existante, dans une transaction.
  * `ensuite(tx, d, u, now)` : écritures supplémentaires dans la même transaction (solde de la caisse).
  */
-async function agir(request, appliquer, ensuite = null) {
-  const u = utilisateurCaisse(request);
+async function agir(request, appliquer, ensuite = null, utilisateur = null) {
+  const u = utilisateur || utilisateurCaisse(request);
   const id = String(request.data?.id || "");
   if (!id) throw new ErreurCaisse("invalid-argument", "Demande manquante.");
   const config = await lireConfig();
@@ -137,8 +138,90 @@ function ecrireMouvement(tx, m) {
   tx.set(db().collection("caisse_mouvements").doc(), { ...m, enregistreLe: FieldValue.serverTimestamp() });
 }
 
+// =============================================================
+// Code individuel de caisse (cahier SAF, point 11)
+// codes_caisse/{uid} : { empreinte, sel, essais } — jamais lisible par l'application (règles).
+// Seuls les comptes Caisse habilités par la Direction (utilisateurs.payeur) en ont un. 5 erreurs
+// de suite bloquent le code jusqu'à sa réinitialisation par la Direction.
+// =============================================================
+const refCode = (uid) => db().doc(`codes_caisse/${uid}`);
+const ESSAIS_MAX = 5;
+const empreinteCode = (code, sel) => scryptSync(String(code), sel, 32).toString("hex");
+
+/** Compte Caisse habilité à payer (le jeton donne le rôle, le profil donne l'habilitation) */
+async function profilPayeur(request) {
+  const u = utilisateurCaisse(request);
+  const p = u.roles.includes("CAISSE") ? await db().doc(`utilisateurs/${u.uid}`).get() : null;
+  if (!p?.exists || p.data().payeur !== true) {
+    throw new ErreurCaisse("permission-denied", "Vous n'êtes pas habilité(e) à faire les opérations de caisse : voyez avec la Direction.");
+  }
+  return { ...u, payeur: true };
+}
+
+/** Vérifie le code de caisse ; compte les erreurs (le compteur est enregistré même en cas d'échec) */
+async function verifierCodeCaisse(uid, code) {
+  const r = await db().runTransaction(async (tx) => {
+    const s = await tx.get(refCode(uid));
+    if (!s.exists) return { absent: true };
+    const c = s.data();
+    if ((c.essais || 0) >= ESSAIS_MAX) return { bloque: true };
+    const bon = codeCaisseValide(code)
+      && timingSafeEqual(Buffer.from(empreinteCode(code, c.sel), "hex"), Buffer.from(c.empreinte, "hex"));
+    const essais = bon ? 0 : (c.essais || 0) + 1;
+    tx.update(refCode(uid), { essais });
+    return { bon, reste: ESSAIS_MAX - essais };
+  });
+  if (r.absent) throw new ErreurCaisse("failed-precondition", "Définissez d'abord votre code de caisse (Paramètres → Mon code de caisse).");
+  if (r.bloque) throw new ErreurCaisse("permission-denied", "Code de caisse bloqué après 5 erreurs : demandez à la Direction de le réinitialiser.");
+  if (!r.bon) {
+    throw new ErreurCaisse("permission-denied", r.reste > 0
+      ? `Code de caisse incorrect (encore ${r.reste} essai${r.reste > 1 ? "s" : ""}).`
+      : "Code de caisse incorrect. Il est maintenant bloqué : demandez à la Direction de le réinitialiser.");
+  }
+}
+
+/** La personne habilitée choisit son code, puis le change (en donnant l'ancien) */
+async function definirCodeCaisse(request) {
+  const u = await profilPayeur(request);
+  const { code, ancien } = request.data || {};
+  if (!codeCaisseValide(code)) throw new ErreurCaisse("invalid-argument", "Le code doit faire 4 à 6 chiffres.");
+  const existe = (await refCode(u.uid).get()).exists;
+  if (existe) await verifierCodeCaisse(u.uid, ancien);
+  const sel = randomBytes(16).toString("hex");
+  await refCode(u.uid).set({ empreinte: empreinteCode(code, sel), sel, essais: 0, definiLe: FieldValue.serverTimestamp() });
+  await db().doc(`utilisateurs/${u.uid}`).set({ codeCaisse: true }, { merge: true });
+  return { ok: true };
+}
+
+/** Direction : code oublié ou bloqué — la personne en choisira un nouveau */
+async function reinitialiserCodeCaisse(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.includes("DG")) throw new ErreurCaisse("permission-denied", "Réservé à la Direction.");
+  const uid = String(request.data?.uid || "");
+  if (!uid) throw new ErreurCaisse("invalid-argument", "Compte manquant.");
+  await refCode(uid).delete();
+  await db().doc(`utilisateurs/${uid}`).set({ codeCaisse: false }, { merge: true });
+  return { ok: true };
+}
+
+/** Direction : habilite (ou non) un compte Caisse à payer et à approvisionner, avec son code */
+async function habiliterPayeur(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.includes("DG")) throw new ErreurCaisse("permission-denied", "Réservé à la Direction.");
+  const uid = String(request.data?.uid || "");
+  const p = uid ? await db().doc(`utilisateurs/${uid}`).get() : null;
+  if (!p?.exists || p.data().roleCaisse !== "CAISSE") throw new ErreurCaisse("failed-precondition", "Seul un compte Caisse peut être habilité à payer.");
+  await db().doc(`utilisateurs/${uid}`).set({ payeur: request.data?.payeur === true }, { merge: true });
+  return { ok: true };
+}
+
 /** Paiement : la demande passe « payée » et son total sort du solde, dans la même transaction */
-const payerDemande = (request) => agir(request, (d, u, config, now) => {
+const payerDemande = async (request) => {
+  const payeur = await profilPayeur(request);
+  await verifierCodeCaisse(payeur.uid, request.data?.code);
+  return payerApresCode(request, payeur);
+};
+const payerApresCode = (request, payeur) => agir(request, (d, u, config, now) => {
   const mode = config.modes.includes(request.data?.mode) ? request.data.mode : d.mode;
   return payer(d, u, config, { now, mode, ref: texte(request.data?.ref, 120), photo: photoPropre(request.data?.photo, now) });
 }, (tx, d, u, now) => {
@@ -147,20 +230,29 @@ const payerDemande = (request) => agir(request, (d, u, config, now) => {
     type: "paiement", montant: -d.total, at: now, par: signature(u),
     demande: { id: request.data.id, num: d.num, objet: d.objet, benef: d.benef, mode: d.paiement?.mode || d.mode },
   });
-});
+}, payeur);
 
-/** Solde : seulement la RAF et la DG (et le support) */
-function exigerSolde(request) {
+/** Recomptage du solde : RAF et Direction (et le support) */
+function exigerRecomptage(request) {
   const u = utilisateurCaisse(request);
-  if (!peutVoirSolde({ ...u, support: request.auth.token.t === true })) {
+  if (!peutRecompterSolde({ ...u, support: request.auth.token.t === true })) {
     throw new ErreurCaisse("permission-denied", "Réservé à la RAF et à la Direction générale.");
   }
   return u;
 }
 
+/** Approvisionnement : RAF et Direction, ou caisse habilitée avec son code (point 11) */
+async function exigerApprovisionnement(request) {
+  const u = utilisateurCaisse(request);
+  if (peutRecompterSolde({ ...u, support: request.auth.token.t === true })) return u;
+  const payeur = await profilPayeur(request);
+  await verifierCodeCaisse(payeur.uid, request.data?.code);
+  return payeur;
+}
+
 /** Approvisionnement de la caisse : le solde augmente */
 async function approvisionnerCaisse(request) {
-  const u = exigerSolde(request);
+  const u = await exigerApprovisionnement(request);
   const montant = montantMouvement(request.data?.montant);
   if (!montant) throw new ErreurCaisse("invalid-argument", "Montant invalide.");
   const now = Date.now();
@@ -173,7 +265,7 @@ async function approvisionnerCaisse(request) {
 
 /** Solde de départ ou recomptage : le solde devient le montant compté (l'écart est tracé) */
 async function definirSoldeCaisse(request) {
-  const u = exigerSolde(request);
+  const u = exigerRecomptage(request);
   const brut = Math.round(Number(String(request.data?.montant ?? "").replace(/[\s ]/g, "")));
   if (!Number.isFinite(brut) || brut < 0) throw new ErreurCaisse("invalid-argument", "Montant invalide.");
   const now = Date.now();
@@ -377,7 +469,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
 
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
-  recalculerEtatsDemandes,
+  recalculerEtatsDemandes, definirCodeCaisse, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,
   receptionnerLotPneus, transfererPneus, retournerPneusAuDepot,

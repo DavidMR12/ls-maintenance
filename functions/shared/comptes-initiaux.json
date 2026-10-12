@@ -1,5 +1,5 @@
 {
- "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026 — ajouts d'octobre 2026 : SOULAMA ADAMA (mêmes droits que la DG), KOUMA OUMOU (coordinatrice RH, demandeur en caisse) ; coursiers DJAKI KOFFI BRAHIMAN et SANGARE MOHAMED (cahier SAF du 12/10/2026)",
+ "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026 — ajouts d'octobre 2026 : SOULAMA ADAMA (mêmes droits que la DG), KOUMA OUMOU (coordinatrice RH, demandeur en caisse) ; coursiers DJAKI KOFFI BRAHIMAN et SANGARE MOHAMED (cahier SAF du 12/10/2026) ; TRAORE IBRAHIMA valideur N1 (transport et ration)",
  "comptes": [
   {
    "nom": "SOULAMA LEONIE",
@@ -39,7 +39,7 @@
    "categorie": "ADMINISTRATION",
    "site": "",
    "roleMaintenance": "consultation",
-   "roleCaisse": "OPS"
+   "roleCaisse": "N1"
   },
   {
    "nom": "ANKRA KOMET YVES EMMANUEL",

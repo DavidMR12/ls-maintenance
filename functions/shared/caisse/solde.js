@@ -8,9 +8,15 @@
 
 export const SEUIL_SOLDE_DEFAUT = 1500000;
 
-/** Qui voit le solde : RAF et DG (Axelle TANO et Léonie Soulama), plus le support technique */
+/** Qui voit le solde : RAF, Direction et Caisse (cahier SAF, points 5 et 9), plus le support technique */
 export const peutVoirSolde = (u) =>
-  !!u && (u.support === true || (Array.isArray(u.roles) && (u.roles.includes("RAF") || u.roles.includes("DG"))));
+  !!u && (u.support === true || (Array.isArray(u.roles) && ["RAF", "DG", "CAISSE"].some((r) => u.roles.includes(r))));
+
+/** Recompter le solde : RAF et Direction */
+export const peutRecompterSolde = (u) => !!u && (u.support === true || (Array.isArray(u.roles) && ["RAF", "DG"].some((r) => u.roles.includes(r))));
+
+/** Code de caisse : 4 à 6 chiffres */
+export const codeCaisseValide = (c) => /^\d{4,6}$/.test(String(c ?? ""));
 
 /** Le solde est-il sous le seuil d'alerte ? (seuil absent : valeur par défaut) */
 export function soldeBas(solde, seuil) {

@@ -4,6 +4,7 @@ import {
   CONFIG_DEFAUT, calculerTotaux, lignePiece, estMobileMoney, formatF,
   palierPour, circuitPour, etapesDuPalier,
   peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
+  peutVoirDemande, voitToutesLesDemandes, rolesEtape, executantsPossibles, codeCaisseValide, peutRecompterSolde,
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler, ErreurMetier,
   etatDe, libelleEtat, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
@@ -18,7 +19,7 @@ const user = (uid, roles) => ({ uid, nom: `Nom ${uid}`, roles });
 const DG = user("dg", ["DG"]);
 const RAF = user("raf", ["RAF"]);
 const TECH = user("tech", ["TECH"]);
-const CAISSE = user("caisse", ["CAISSE"]);
+const CAISSE = { ...user("caisse", ["CAISSE"]), payeur: true };
 const SUP = user("sup", ["SUP"]);
 const AUTRE = user("autre", ["SUP"]);
 
@@ -111,44 +112,52 @@ describe("Permissions", () => {
     expect(peutRefuser(m, TECH, config)).toBe(true);
     expect(peutRefuser(m, SUP, config)).toBe(false);
   });
-  it("payer : validée non payée, rôle Caisse, RAF ou DG", () => {
+  it("payer : validée non payée, seulement la caisse habilitée (point 9)", () => {
     const v = { ...d(), statut: "valide" };
     expect(peutPayer(v, CAISSE)).toBe(true);
+    expect(peutPayer(v, { ...CAISSE, payeur: false })).toBe(false);
+    expect(peutPayer(v, RAF)).toBe(false);
+    expect(peutPayer(v, DG)).toBe(false);
     expect(peutPayer(v, SUP)).toBe(false);
     expect(peutPayer({ ...v, paiement: { at: 1 } }, CAISSE)).toBe(false);
     expect(peutPayer(d(), CAISSE)).toBe(false);
   });
-  it("reçu de paiement : validée et payée sans reçu, Caisse/RAF/DG", () => {
+  it("reçu de paiement : validée et payée sans reçu, la caisse seulement", () => {
     const p = { ...d(), statut: "valide", paiement: { at: 1 } };
     expect(peutJoindreRecuPaiement(p, CAISSE)).toBe(true);
+    expect(peutJoindreRecuPaiement(p, RAF)).toBe(false);
     expect(peutJoindreRecuPaiement(p, SUP)).toBe(false);
     expect(peutJoindreRecuPaiement({ ...p, paiement: { at: 1, photo: PHOTO } }, CAISSE)).toBe(false);
     expect(peutJoindreRecuPaiement({ ...p, recuPaiement: { at: 1 } }, CAISSE)).toBe(false);
   });
-  it("pièce justificative : validée et payée, par le demandeur (ou la DG), une seule fois", () => {
+  it("pièce justificative : validée et payée, par le demandeur seulement, une seule fois", () => {
     const p = { ...d(), statut: "valide", paiement: { at: 1 } };
     expect(peutJoindreJustificatif(p, SUP)).toBe(true);
-    expect(peutJoindreJustificatif(p, DG)).toBe(true);
+    expect(peutJoindreJustificatif(p, DG)).toBe(false);
     expect(peutJoindreJustificatif(p, CAISSE)).toBe(false);
     expect(peutJoindreJustificatif(p, AUTRE)).toBe(false);
     expect(peutJoindreJustificatif({ ...p, justificatif: { at: 1 } }, SUP)).toBe(false);
     expect(peutJoindreJustificatif({ ...d(), statut: "valide" }, SUP)).toBe(false);
   });
-  it("modifier : en attente à l'étape 0 ou refusée, par le demandeur ou la DG", () => {
+  it("modifier : avant la première validation ou après un rejet, par le demandeur seulement", () => {
     expect(peutModifier(d(), SUP)).toBe(true);
-    expect(peutModifier(d(), DG)).toBe(true);
+    expect(peutModifier(d(), DG)).toBe(false);
     expect(peutModifier(d(), AUTRE)).toBe(false);
     expect(peutModifier({ ...d(), etape: 1 }, SUP)).toBe(false);
     expect(peutModifier({ ...d(), statut: "refuse", etape: 1 }, SUP)).toBe(true);
     expect(peutModifier({ ...d(), statut: "valide" }, DG)).toBe(false);
   });
-  it("annuler : en attente (demandeur, DG, RAF) ou validée non payée (DG)", () => {
+  it("annuler : le demandeur avant la 1re validation ; RAF et Direction, avec motif, jusqu'au paiement", () => {
     expect(peutAnnuler(d(), SUP)).toBe(true);
+    expect(peutAnnuler({ ...d(), etape: 1 }, SUP)).toBe(false);
     expect(peutAnnuler(d(), RAF)).toBe(true);
     expect(peutAnnuler(d(), AUTRE)).toBe(false);
+    expect(peutAnnuler(d(), CAISSE)).toBe(false);
     const v = { ...d(), statut: "valide" };
     expect(peutAnnuler(v, DG)).toBe(true);
-    expect(peutAnnuler(v, RAF)).toBe(false);
+    expect(peutAnnuler(v, RAF)).toBe(true);
+    expect(() => annuler(v, RAF, config, { now: NOW, motif: "" })).toThrow(/motif/);
+    expect(annuler(v, RAF, config, { now: NOW, motif: "Doublon de LS-2610-003" }).annulation.motif).toBe("Doublon de LS-2610-003");
     expect(peutAnnuler({ ...v, paiement: { at: 1 } }, DG)).toBe(false);
     expect(peutAnnuler({ ...d(), statut: "annule" }, DG)).toBe(false);
   });
@@ -430,11 +439,12 @@ describe("fournisseur obligatoire", () => {
 });
 
 describe("solde de la caisse", () => {
-  it("visible seulement par la RAF, la DG et le support", () => {
+  it("visible par la RAF, la Direction, la caisse (y compris en consultation) et le support", () => {
     expect(peutVoirSolde(RAF)).toBe(true);
     expect(peutVoirSolde(DG)).toBe(true);
     expect(peutVoirSolde({ ...SUP, support: true })).toBe(true);
-    expect(peutVoirSolde(CAISSE)).toBe(false);
+    expect(peutVoirSolde({ ...CAISSE, payeur: false })).toBe(true);
+    expect(peutVoirSolde(user("n1", ["N1"]))).toBe(false);
     expect(peutVoirSolde(TECH)).toBe(false);
     expect(peutVoirSolde(SUP)).toBe(false);
   });
@@ -735,11 +745,11 @@ describe("proformas des demandes de maintenance (point 3)", () => {
 
 describe("circuit transport et ration : N1 TRAORE IBRAHIMA → RAF → Direction (point 7)", () => {
   const cfg = fusionnerConfig(null);
-  const N1 = { uid: "n1", nom: "TRAORE IBRAHIMA", roles: ["OPS"] };
+  const N1 = { uid: "n1", nom: "TRAORE IBRAHIMA", roles: ["N1"] };
   const KAMARA = { uid: "k", nom: "KAMARA JAMES IBRAHIM", roles: ["OPS"] };
   const d = (o = {}) => creerDemande(form(o), SUP, cfg, { now: NOW, num: "LS-2610-009", photos: [PHOTO] });
   it("rations et transport du personnel : trois niveaux, quel que soit le montant", () => {
-    expect(d().circuit.map((e) => e.label)).toEqual(["Validation N1 (TRAORE IBRAHIMA)", "Validation RAF", "Validation DG"]);
+    expect(d().circuit.map((e) => e.label)).toEqual(["Validation N1", "Validation RAF", "Validation DG"]);
     expect(d({ type: "transport", lignes: [{ lib: "Transport", mt: 900000 }] }).circuit).toHaveLength(3);
     expect(libelleEtat(d())).toBe("En attente de validation – N1");
     expect(validerConfig({ ...CONFIG_DEFAUT }).config.types.find((t) => t.k === "transport").circuit).toEqual(CIRCUIT_TRANSPORT_RATION);
@@ -770,14 +780,56 @@ describe("circuit transport et ration : N1 TRAORE IBRAHIMA → RAF → Direction
   });
   it("notification au valideur suivant : création, validation, renvoi ; rien pour les autres types", () => {
     const c = d();
-    expect(notificationValidation(undefined, c)).toMatchObject({ roles: ["OPS"], nom: "TRAORE IBRAHIMA" });
+    expect(notificationValidation(undefined, c)).toMatchObject({ roles: ["N1"], nom: null });
     const v1 = valider(c, N1, cfg, { now: NOW });
     expect(notificationValidation(c, v1).roles).toEqual(["RAF"]);
     expect(notificationValidation(v1, { ...v1, histo: [] })).toBeNull();
     const fin = valider(valider(v1, RAF, cfg, { now: NOW }), DG, cfg, { now: NOW });
     expect(notificationValidation(v1, fin)).toBeNull();
     const r = refuser(v1, RAF, cfg, { now: NOW, motif: "Barème non respecté" });
-    expect(notificationValidation(r, modifier(r, form(), SUP, cfg, { now: NOW })).nom).toBe("TRAORE IBRAHIMA");
+    expect(notificationValidation(r, modifier(r, form(), SUP, cfg, { now: NOW })).roles).toEqual(["N1"]);
     expect(notificationValidation(undefined, d({ type: "route", lignes: [{ lib: "Route", mt: 5000 }] }))).toBeNull();
+  });
+});
+
+describe("confidentialité et droits par profil (point 9)", () => {
+  const N1 = { uid: "n1", nom: "TRAORE IBRAHIMA", roles: ["N1"] };
+  const COURSIER = user("coursier", ["COURSIER"]);
+  const ration = () => nouvelle();
+  const mo = () => creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 5000 }] }), SUP, config, { now: NOW, num: "x" });
+  it("Direction, RAF, Caisse (comptabilité) et profils Maintenance voient tout", () => {
+    for (const u of [DG, RAF, CAISSE, TECH]) expect(voitToutesLesDemandes(u)).toBe(true);
+    expect(voitToutesLesDemandes(SUP)).toBe(false);
+    expect(voitToutesLesDemandes(N1)).toBe(false);
+  });
+  it("demandeur et coursier : leurs propres demandes seulement", () => {
+    expect(peutVoirDemande(ration(), SUP)).toBe(true);
+    expect(peutVoirDemande(ration(), AUTRE)).toBe(false);
+    expect(peutVoirDemande(ration(), COURSIER)).toBe(false);
+  });
+  it("valideur N1 : transport et ration seulement", () => {
+    expect(peutVoirDemande(ration(), N1)).toBe(true);
+    expect(peutVoirDemande({ ...ration(), type: "transport" }, N1)).toBe(true);
+    expect(peutVoirDemande(mo(), N1)).toBe(false);
+  });
+  it("une étape N1 d'avant le rôle N1 (OPS + nom) reste validable par TRAORE IBRAHIMA en N1", () => {
+    const e = { label: "Validation N1 (TRAORE IBRAHIMA)", roles: ["OPS"], nom: "TRAORE IBRAHIMA", niveau: "N1", strict: true, fait: null };
+    expect(rolesEtape(e)).toEqual(["OPS", "N1"]);
+    const d = { ...ration(), circuit: [e, { label: "RAF", roles: ["RAF"], strict: true, fait: null }], etape: 0 };
+    expect(peutValider(d, N1, config)).toBe(true);
+    expect(peutValider(d, { ...N1, nom: "AUTRE N1" }, config)).toBe(false);
+  });
+  it("exécutants du paiement : comptes Caisse habilités seulement", () => {
+    const liste = [{ uid: "a", roleCaisse: "CAISSE", payeur: true }, { uid: "k", roleCaisse: "CAISSE", payeur: false },
+      { uid: "r", roleCaisse: "RAF" }, { uid: "z", roleCaisse: "CAISSE", payeur: true, actif: false }];
+    expect(executantsPossibles(liste).map((x) => x.uid)).toEqual(["a"]);
+  });
+  it("code de caisse : 4 à 6 chiffres ; recomptage réservé à la RAF et à la Direction", () => {
+    expect(codeCaisseValide("1234")).toBe(true);
+    expect(codeCaisseValide("123456")).toBe(true);
+    expect(codeCaisseValide("123")).toBe(false);
+    expect(codeCaisseValide("12a4")).toBe(false);
+    expect(peutRecompterSolde(CAISSE)).toBe(false);
+    expect(peutRecompterSolde(RAF)).toBe(true);
   });
 });

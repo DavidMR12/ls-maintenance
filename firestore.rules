@@ -46,10 +46,18 @@ service cloud.firestore {
     // écriture uniquement par les Cloud Functions (functions/caisse.js)
     function membreCaisse() {
       return request.auth != null && request.auth.token.get('actif', false) == true
-        && request.auth.token.get('c', '') in ['DG', 'RAF', 'TECH', 'OPS', 'CAISSE', 'SUP', 'COURSIER'];
+        && request.auth.token.get('c', '') in ['DG', 'RAF', 'TECH', 'OPS', 'CAISSE', 'SUP', 'COURSIER', 'N1'];
+    }
+    // Demandes (cahier SAF, point 9) : tout pour la Direction, la RAF, la caisse et les profils Maintenance ;
+    // ses propres demandes pour le demandeur et le coursier ; transport et ration pour le valideur N1.
+    // Les listes de l'application filtrent de la même façon (caisse-service.js).
+    function voitToutesDemandes() {
+      return membreCaisse() && request.auth.token.get('c', '') in ['DG', 'RAF', 'CAISSE', 'TECH', 'OPS'];
     }
     match /demandes/{id} {
-      allow read: if membreCaisse();
+      allow read: if voitToutesDemandes()
+        || (membreCaisse() && resource.data.demandeur.uid == request.auth.uid)
+        || (membreCaisse() && request.auth.token.get('c', '') == 'N1' && resource.data.type in ['ration', 'transport']);
       allow write: if false;
     }
     match /lots_pneus/{id} {
@@ -62,10 +70,10 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Solde de la caisse : RAF et DG (et support technique) uniquement ; écrit par les fonctions
+    // Solde de la caisse : RAF, DG et caisse (et support technique) ; écrit par les fonctions
     function voitSolde() {
       return request.auth != null && request.auth.token.get('actif', false) == true
-        && (request.auth.token.get('c', '') in ['RAF', 'DG'] || request.auth.token.get('t', false) == true);
+        && (request.auth.token.get('c', '') in ['RAF', 'DG', 'CAISSE'] || request.auth.token.get('t', false) == true);
     }
     match /caisse_solde/{doc} {
       allow read: if voitSolde();

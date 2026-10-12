@@ -9,7 +9,8 @@ export const ROLES = {
   "OPS": "Resp. opérations",
   "CAISSE": "Caisse / payeur",
   "SUP": "Superviseur / demandeur",
-  "COURSIER": "Coursier"
+  "COURSIER": "Coursier",
+  "N1": "Valideur N1 (transport et ration)"
 };
 
 export const STATUTS = {

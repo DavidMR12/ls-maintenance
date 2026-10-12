@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText } from "lucide-react";
 import {
-  CONSTANTES, ROLE_COURT, ROLES_EXECUTANTS, PHOTO_ANCIENNE_PIECE,
+  CONSTANTES, ROLE_COURT, executantsPossibles, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
   controlerDemande, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock,
   peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
@@ -90,7 +90,7 @@ function valeurs(f, config, executants) {
 
 export default function NouvelleDemande({ config, utilisateur, utilisateurs, personnes = [], toutes, onToast, modif, online, onAnnuler, onEnvoyee }) {
   const executants = useMemo(
-    () => utilisateurs.filter((u) => u.actif !== false && ROLES_EXECUTANTS.includes(u.roleCaisse)),
+    () => executantsPossibles(utilisateurs),
     [utilisateurs]
   );
   const [f, setF] = useState(() => {

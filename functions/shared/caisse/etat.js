@@ -1,7 +1,7 @@
 // État affiché d'une demande et classement par priorité (cahier SAF du 12/10/2026, points 1, 2, 13, 15).
 // L'état combine le statut, le paiement et les justificatifs ; le serveur le recopie dans la demande
 // (`etat`) à chaque action, pour lister les demandes à payer ou à justifier de tous les mois.
-import { etapeCourante, aRecuPaiement, aJustificatif, nomCle } from "./permissions.js";
+import { etapeCourante, aRecuPaiement, aJustificatif, nomCle, rolesEtape } from "./permissions.js";
 
 export const ETATS = {
   attente: { libelle: "En attente de validation", court: "En attente", couleur: "#FFC000" },
@@ -19,7 +19,7 @@ export function etatDe(d) {
   return aRecuPaiement(d) && aJustificatif(d) ? "justifiee" : "paye_attente";
 }
 
-const NIVEAUX = { DG: "Direction", RAF: "RAF", TECH: "Resp. technique", OPS: "Resp. opérations", CAISSE: "Caisse", SUP: "Superviseur" };
+const NIVEAUX = { N1: "N1", DG: "Direction", RAF: "RAF", TECH: "Resp. technique", OPS: "Resp. opérations", CAISSE: "Caisse", SUP: "Superviseur" };
 
 /** Niveau attendu d'une demande en attente : « RAF », « Direction », « RAF / Direction »… */
 export function niveauAttendu(d) {
@@ -44,11 +44,11 @@ export function justificatifsManquants(d) {
 
 const roles = (u) => (Array.isArray(u?.roles) ? u.roles : []);
 /** L'étape revient-elle à cette personne (par son rôle, et par son nom pour une étape nominative) ? */
-const etapeDe = (e, u) => !!e && (e.roles || []).some((r) => roles(u).includes(r)) && (!e.nom || nomCle(u?.nom) === nomCle(e.nom));
+const etapeDe = (e, u) => !!e && rolesEtape(e).some((r) => roles(u).includes(r)) && (!e.nom || nomCle(u?.nom) === nomCle(e.nom));
 
 /**
  * Groupe de priorité d'une demande pour la personne connectée (point 15) :
- * 1 = à valider par elle (pour la caisse : validées à payer) ;
+ * 1 = à valider par elle (pour la caisse habilitée à payer : validées à payer) ;
  * 2 = arrivera chez elle après un niveau précédent (pour la caisse : payées, justificatif en attente) ;
  * 3 = autres demandes.
  * Seul le rôle compte : la validation « partout » de la Direction ne met pas une demande dans son groupe 1.
@@ -60,7 +60,7 @@ export function groupePriorite(d, u) {
     if (c.slice((d.etape || 0) + 1).some((e) => etapeDe(e, u))) return 2;
     return 3;
   }
-  if (roles(u).includes("CAISSE")) {
+  if (roles(u).includes("CAISSE") && u?.payeur === true) {
     const k = etatDe(d);
     if (k === "a_payer") return 1;
     if (k === "paye_attente") return 2;
@@ -70,7 +70,7 @@ export function groupePriorite(d, u) {
 
 /** Titres des groupes : ceux de la caisse quand la personne n'a que ce rôle de traitement */
 export function titresGroupes(u) {
-  return roles(u).includes("CAISSE")
+  return roles(u).includes("CAISSE") && u?.payeur === true
     ? { 1: "À payer", 2: "Payées – justificatif en attente", 3: "Autres demandes" }
     : { 1: "À valider par moi", 2: "En attente d’une validation préalable", 3: "Autres demandes" };
 }

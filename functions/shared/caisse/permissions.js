@@ -5,6 +5,29 @@
 
 const a = (u, role) => Array.isArray(u?.roles) && u.roles.includes(role);
 
+// Droits par profil (cahier SAF du 12/10/2026, point 9). La « comptabilité » du cahier est le profil Caisse.
+// Les responsables technique et opérations (profils Maintenance) gardent leur accès.
+export const ROLES_VOIENT_TOUT = ["DG", "RAF", "CAISSE", "TECH", "OPS"];
+/** Types suivis par le valideur N1 */
+export const TYPES_N1 = ["ration", "transport"];
+
+/** Rôles d'une étape. Une étape « N1 » créée avant le rôle N1 (rôle OPS + nom) accepte aussi le rôle N1. */
+export const rolesEtape = (e) => {
+  const r = Array.isArray(e?.roles) ? e.roles : [];
+  return e?.niveau === "N1" && !r.includes("N1") ? [...r, "N1"] : r;
+};
+
+/** Voit toutes les demandes (listes, recherches, exports) */
+export const voitToutesLesDemandes = (u) => ROLES_VOIENT_TOUT.some((r) => a(u, r));
+
+/** Une demande précise est-elle visible ? Les siennes, celles de transport et ration pour le N1, tout pour les autres. */
+export function peutVoirDemande(d, u) {
+  return voitToutesLesDemandes(u) || estDemandeur(d, u) || (a(u, "N1") && TYPES_N1.includes(d?.type));
+}
+
+/** Habilité(e) à payer : profil Caisse et habilitation donnée par la Direction (code de caisse, point 11) */
+export const estPayeur = (u) => a(u, "CAISSE") && u?.payeur === true;
+
 /** Étape en cours (seulement pour une demande en attente) */
 export const etapeCourante = (d) => (d.statut === "attente" ? d.circuit?.[d.etape] || null : null);
 
@@ -23,7 +46,7 @@ export const nomCle = (s) => String(s || "").toLowerCase().normalize("NFD").repl
 export function peutValider(d, u, config) {
   const e = etapeCourante(d);
   if (!e) return false;
-  const parRole = e.roles.some((r) => a(u, r));
+  const parRole = rolesEtape(e).some((r) => a(u, r));
   if (e.nom) return parRole && nomCle(u?.nom) === nomCle(e.nom); // étape réservée à une personne
   if (e.strict) return parRole; // ordre hiérarchique strict : pas de validation « partout »
   return parRole || (!!config.dgPartout && a(u, "DG"));
@@ -34,9 +57,10 @@ export function peutRefuser(d, u, config) {
   return peutValider(d, u, config) || a(u, "DG") || a(u, "RAF");
 }
 
+/** Payer : seulement la caisse habilitée, avec son code individuel (vérifié par le serveur) */
 export function peutPayer(d, u) {
   if (d.statut !== "valide" || d.paiement) return false;
-  return a(u, "CAISSE") || a(u, "RAF") || a(u, "DG");
+  return estPayeur(u);
 }
 
 // Après paiement, deux documents (cahier SAF, point 2) :
@@ -47,31 +71,38 @@ export function peutPayer(d, u) {
 export const aRecuPaiement = (d) => !!(d?.paiement?.photo || d?.recuPaiement || d?.recu);
 export const aJustificatif = (d) => !!(d?.justificatif || d?.recu);
 
+/** Reçu de paiement : la caisse */
 export function peutJoindreRecuPaiement(d, u) {
   if (d.statut !== "valide" || !d.paiement || aRecuPaiement(d)) return false;
-  return a(u, "CAISSE") || a(u, "RAF") || a(u, "DG");
+  return a(u, "CAISSE");
 }
 
+/** Pièce justificative : le demandeur (ou le coursier) pour ses propres demandes */
 export function peutJoindreJustificatif(d, u) {
   if (d.statut !== "valide" || !d.paiement || aJustificatif(d)) return false;
-  return estDemandeur(d, u) || a(u, "DG");
+  return estDemandeur(d, u);
 }
+
+/** Avant la première validation (ou après un rejet, pour la renvoyer corrigée) : le demandeur seulement */
+const avantPremiereValidation = (d) => (d.statut === "attente" && !d.etape) || d.statut === "refuse";
 
 export function peutModifier(d, u) {
-  if (d.statut === "attente" && d.etape === 0 && (estDemandeur(d, u) || a(u, "DG"))) return true;
-  if (d.statut === "refuse" && (estDemandeur(d, u) || a(u, "DG"))) return true;
-  return false;
+  return avantPremiereValidation(d) && estDemandeur(d, u);
 }
 
+/** Le demandeur avant la première validation ; la RAF et la Direction, avec motif, jusqu'au paiement */
+export const annulationParDemandeur = (d, u) => avantPremiereValidation(d) && estDemandeur(d, u);
 export function peutAnnuler(d, u) {
-  if (d.statut === "annule") return false;
-  if (d.statut === "attente" && (estDemandeur(d, u) || a(u, "DG") || a(u, "RAF"))) return true;
-  if (d.statut === "valide" && !d.paiement && a(u, "DG")) return true;
-  return false;
+  if (d.statut === "annule" || d.paiement) return false;
+  if (annulationParDemandeur(d, u)) return true;
+  return (a(u, "RAF") || a(u, "DG")) && (d.statut === "attente" || d.statut === "valide");
 }
 
 /** Paramètres de la caisse : réservés à la DG */
 export const peutParametrer = (u) => a(u, "DG");
 
-/** Exécutants possibles du paiement : membres Caisse ou RAF */
-export const ROLES_EXECUTANTS = ["CAISSE", "RAF"];
+/** Exécutants possibles du paiement : comptes Caisse habilités à payer */
+export const ROLES_EXECUTANTS = ["CAISSE"];
+/** Comptes (liste `utilisateurs`) proposés comme exécutant du paiement */
+export const executantsPossibles = (utilisateurs) =>
+  (utilisateurs || []).filter((x) => x.actif !== false && x.roleCaisse === "CAISSE" && x.payeur === true);

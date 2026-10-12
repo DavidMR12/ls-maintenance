@@ -15,7 +15,7 @@
 //     L'ancien mot de passe commun est désactivé par supprimerMotDePasseCommun.
 // Les rôles sont posés en « custom claims » (lus par les règles Firestore et l'application) :
 //   m : rôle Maintenance — "responsable" | "saisie" | "consultation" | absent
-//   c : rôle Caisse      — "DG" | "RAF" | "TECH" | "OPS" | "CAISSE" | "SUP" | "COURSIER" | absent
+//   c : rôle Caisse      — "DG" | "RAF" | "TECH" | "OPS" | "CAISSE" | "SUP" | "COURSIER" | "N1" | absent
 //   actif : true | false
 //   t : true pour un compte de support technique : accès complet (comptes compris),
 //       change lui-même son rôle Caisse, et INVISIBLE (ni annuaire, ni utilisateurs).
@@ -46,7 +46,7 @@ import { COMMANDES_CAISSE } from "./caisse.js";
 const REGION = "europe-west1";
 const DOMAINE = "comptes.lslogistic-transport.com";
 const ROLES_M = ["responsable", "saisie", "consultation"];
-const ROLES_C = ["DG", "RAF", "TECH", "OPS", "CAISSE", "SUP", "COURSIER"];
+const ROLES_C = ["DG", "RAF", "TECH", "OPS", "CAISSE", "SUP", "COURSIER", "N1"];
 const NOM_SUPPORT = "SUPPORT TECHNIQUE";
 
 const db = () => getFirestore();
@@ -338,15 +338,42 @@ async function reinitialiserMotDePasse(request) {
   return { ok: true };
 }
 
+/**
+ * Cahier SAF, lot 3 (une seule fois, lancé par l'application d'un compte de Direction) :
+ * TRAORE IBRAHIMA passe valideur N1 (rôle Caisse N1) ; comptes Caisse habilités à payer,
+ * sauf KONE TILOKENI (consultation seulement, décision de David du 12/10/2026).
+ * Marqueur : caisse_config/migrations.profils
+ */
+async function migrerProfilsCaisse(request) {
+  exigerDG(request);
+  const marqueur = db().doc("caisse_config/migrations");
+  if ((await marqueur.get()).data()?.profils) return { ok: true, deja: true };
+  const snap = await db().collection("utilisateurs").get();
+  for (const doc of snap.docs) {
+    const u = doc.data();
+    if (u.nom === "TRAORE IBRAHIMA" && u.roleCaisse === "OPS") {
+      const profil = { roleMaintenance: u.roleMaintenance || null, roleCaisse: "N1", actif: u.actif !== false };
+      await getAuth().setCustomUserClaims(doc.id, claims(profil));
+      await doc.ref.set({ roleCaisse: "N1", modifieLe: FieldValue.serverTimestamp(), modifiePar: request.auth.uid }, { merge: true });
+    }
+    if (u.roleCaisse === "CAISSE" && u.payeur === undefined) {
+      await doc.ref.set({ payeur: u.nom !== "KONE TILOKENI" }, { merge: true });
+    }
+  }
+  await marqueur.set({ profils: Date.now() }, { merge: true });
+  return { ok: true };
+}
+
 const COMMANDES = {
-  initialiserComptes, connexionSansMotDePasse, definirPremierMotDePasse, reinitialiserMotDePasse, supprimerMotDePasseCommun, definirMotDePasseCompte, creerComptesInitiaux, creerCompte,
+  initialiserComptes, migrerProfilsCaisse, connexionSansMotDePasse, definirPremierMotDePasse, reinitialiserMotDePasse, supprimerMotDePasseCommun, definirMotDePasseCompte, creerComptesInitiaux, creerCompte,
   modifierCompte, activerSupport, changerRoleTest,
   ...COMMANDES_CAISSE,
 };
 /** Commandes possibles sans connexion (les règles Firestore appliquent la même liste) */
 const SANS_CONNEXION = ["initialiserComptes", "connexionSansMotDePasse", "definirPremierMotDePasse"];
 /** Commandes dont les données contiennent un mot de passe : effacées dès le traitement */
-const DONNEES_SECRETES = ["initialiserComptes", "definirMotDePasseCompte", "definirPremierMotDePasse"];
+const DONNEES_SECRETES = ["initialiserComptes", "definirMotDePasseCompte", "definirPremierMotDePasse",
+  "payerDemande", "approvisionnerCaisse", "definirCodeCaisse"];
 
 /** Exécute une commande déposée par l'application et y écrit la réponse */
 export const traiterCommande = onDocumentCreated(

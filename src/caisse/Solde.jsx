@@ -1,8 +1,10 @@
-// Solde de la caisse (RAF, DG et support uniquement) : montant actuel, alerte sous le seuil,
-// approvisionnement, solde de départ / recomptage, historique des mouvements.
+// Solde de la caisse (RAF, Direction, caisse et support) : montant actuel, alerte sous le seuil,
+// approvisionnement (RAF, Direction, ou caisse habilitée avec son code), recomptage (RAF, Direction),
+// historique des mouvements. La caisse en consultation (Mme Koné) voit tout sans rien modifier.
 import React, { useState } from "react";
 import { ChevronLeft, Wallet, Plus, Calculator, Loader2, AlertTriangle, ArrowDownCircle, ArrowUpCircle, Scale } from "lucide-react";
-import { formatF, soldeBas, montantMouvement } from "../../functions/shared/caisse/index.js";
+import { formatF, soldeBas, montantMouvement, peutRecompterSolde, estPayeur, codeCaisseValide } from "../../functions/shared/caisse/index.js";
+import { ChampCode } from "./CodeCaisse";
 import { messageErreur } from "../session";
 import { commandeCaisse } from "./caisse-service";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "./ui";
@@ -28,8 +30,10 @@ const LIBELLES = {
   solde: { titre: "Solde compté", icone: Scale, couleur: "text-ls-blue-700" },
 };
 
-export default function Solde({ solde, mouvements, config, onToast, onRetour }) {
+export default function Solde({ solde, mouvements, config, utilisateur, onToast, onRetour }) {
   const [action, setAction] = useState(null);
+  const recompter = peutRecompterSolde(utilisateur);
+  const approvisionner = recompter || estPayeur(utilisateur);
   const bas = solde && soldeBas(solde.montant, config.seuilSolde);
   return (
     <div className="space-y-4">
@@ -53,14 +57,21 @@ export default function Solde({ solde, mouvements, config, onToast, onRetour }) 
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => setAction("appro")} className="flex items-center justify-center gap-2 py-3 rounded-lg bg-emerald-600 text-white font-bold text-sm">
-          <Plus className="w-4 h-4" /> Approvisionner
-        </button>
-        <button onClick={() => setAction("solde")} className="flex items-center justify-center gap-2 py-3 rounded-lg bg-white border-2 border-slate-300 text-slate-700 font-bold text-sm">
-          <Calculator className="w-4 h-4" /> {solde ? "Recompter" : "Définir le solde"}
-        </button>
-      </div>
+      {(approvisionner || recompter) && (
+        <div className="grid grid-cols-2 gap-2">
+          {approvisionner && (
+            <button onClick={() => setAction("appro")} className="flex items-center justify-center gap-2 py-3 rounded-lg bg-emerald-600 text-white font-bold text-sm">
+              <Plus className="w-4 h-4" /> Approvisionner
+            </button>
+          )}
+          {recompter && (
+            <button onClick={() => setAction("solde")} className="flex items-center justify-center gap-2 py-3 rounded-lg bg-white border-2 border-slate-300 text-slate-700 font-bold text-sm">
+              <Calculator className="w-4 h-4" /> {solde ? "Recompter" : "Définir le solde"}
+            </button>
+          )}
+        </div>
+      )}
+      {!approvisionner && <p className="text-xs font-bold text-slate-600">Consultation seulement.</p>}
       <p className="text-xs text-slate-500">
         Chaque demande marquée « payée » est déduite automatiquement, quel que soit le mode de paiement.
         « Recompter » remplace le solde par le montant réellement compté ; l’écart est conservé dans l’historique.
@@ -95,12 +106,14 @@ export default function Solde({ solde, mouvements, config, onToast, onRetour }) 
         )}
       </Carte>
 
-      {action && <FenetreSolde action={action} onToast={onToast} onClose={() => setAction(null)} />}
+      {action && <FenetreSolde action={action} avecCode={action === "appro" && !recompter} codeDefini={utilisateur.codeCaisse}
+        onToast={onToast} onClose={() => setAction(null)} />}
     </div>
   );
 }
 
-function FenetreSolde({ action, onToast, onClose }) {
+function FenetreSolde({ action, avecCode, codeDefini, onToast, onClose }) {
+  const [code, setCode] = useState("");
   const [montant, setMontant] = useState("");
   const [note, setNote] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -109,9 +122,10 @@ function FenetreSolde({ action, onToast, onClose }) {
 
   const confirmer = async () => {
     if (valeur === null) { onToast("Indiquez un montant valide", "err"); return; }
+    if (avecCode && !codeCaisseValide(code)) { onToast("Saisissez votre code de caisse", "err"); return; }
     setEnCours(true);
     try {
-      await commandeCaisse(appro ? "approvisionnerCaisse" : "definirSoldeCaisse", { montant: valeur, note });
+      await commandeCaisse(appro ? "approvisionnerCaisse" : "definirSoldeCaisse", { montant: valeur, note, ...(avecCode ? { code } : {}) });
       onToast(appro ? `Approvisionnement de ${formatF(valeur)} enregistré` : `Solde fixé à ${formatF(valeur)}`);
       onClose();
     } catch (e) {
@@ -132,6 +146,9 @@ function FenetreSolde({ action, onToast, onClose }) {
         <input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp}
           placeholder={appro ? "ex. Retrait banque du 09/10" : "ex. Comptage de fin de mois"} />
       </Champ>
+      {avecCode && (codeDefini
+        ? <ChampCode label="Mon code de caisse" valeur={code} onChange={setCode} />
+        : <p className="text-sm font-bold text-red-700">Choisissez d’abord votre code de caisse : Paramètres → Mon code de caisse.</p>)}
       <div className="flex gap-2 pt-1">
         <button onClick={confirmer} disabled={enCours}
           className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-emerald-600 text-white font-black disabled:opacity-50">

@@ -95,6 +95,18 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
     } catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
   };
   const modifie = m !== u.roleMaintenance || c !== u.roleCaisse || actif !== (u.actif !== false);
+  // Caisse (cahier SAF, point 11) : habilitation à payer et code individuel
+  const habiliter = async (payeur) => {
+    setEnCours(true);
+    try { await appeler("habiliterPayeur", { uid: u.uid, payeur }); onInfo(`${u.nom} : ${payeur ? "habilité(e) à payer" : "consultation seulement"}.`); }
+    catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
+  };
+  const reinitialiserCode = async () => {
+    if (!confirm(`Réinitialiser le code de caisse de ${u.nom} ? Il en choisira un nouveau dans Caisse → Paramètres.`)) return;
+    setEnCours(true);
+    try { await appeler("reinitialiserCodeCaisse", { uid: u.uid }); onInfo(`Code de caisse de ${u.nom} réinitialisé.`); }
+    catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
+  };
 
   const enregistrer = async () => {
     setEnCours(true);
@@ -122,6 +134,26 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
         <SelectRole value={m} onChange={setM} libelles={LIBELLES_ROLE_MAINTENANCE} vide="Maintenance : aucun" />
         <SelectRole value={c} onChange={setC} libelles={LIBELLES_ROLE_CAISSE} vide="Caisse : aucun" />
       </div>
+      {u.roleCaisse === "CAISSE" && (
+        <div className="mt-2 rounded-lg bg-slate-50 p-2 space-y-1.5">
+          <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+            <input type="checkbox" checked={u.payeur === true} disabled={enCours} onChange={(e) => habiliter(e.target.checked)} className="w-4 h-4" />
+            Habilité(e) à payer et approvisionner (avec code de caisse)
+          </label>
+          {u.payeur === true && (
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className={u.codeCaisse ? "text-emerald-700 font-bold" : "text-orange-700 font-bold"}>
+                {u.codeCaisse ? "Code de caisse choisi" : "Code de caisse pas encore choisi"}
+              </span>
+              {u.codeCaisse && (
+                <button onClick={reinitialiserCode} disabled={enCours} className="px-2 py-1 rounded-md bg-white border border-slate-300 font-bold text-slate-700">
+                  Réinitialiser le code
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {modifie && sorte({ ...u, roleCaisse: c }) !== sorte(u) && (
         <p className="text-xs text-ls-blue-800 mt-2">
           {sorte({ ...u, roleCaisse: c }) === "aucun" ? "Sans rôle Caisse : cette personne se connectera sans mot de passe."
