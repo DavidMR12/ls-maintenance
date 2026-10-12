@@ -9,7 +9,8 @@ export const ETATS = {
   paye_attente: { libelle: "Payée – justificatif en attente", court: "Justif. en attente", couleur: "#ED7D31" },
   justifiee: { libelle: "Payée – justifiée", court: "Justifiée", couleur: "#00B050" },
   refuse: { libelle: "Rejetée", court: "Rejetée", couleur: "#808080" },
-  annule: { libelle: "Annulée", court: "Annulée", couleur: "#808080" },
+  // Annulée : couleur propre, distincte des autres statuts (Service Administratif et Financier, 12/10/2026)
+  annule: { libelle: "Annulée", court: "Annulée", couleur: "#7030A0" },
 };
 
 /** Clé de l'état : attente | a_payer | paye_attente | justifiee | refuse | annule */

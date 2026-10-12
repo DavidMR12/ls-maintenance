@@ -7,7 +7,7 @@ import {
   peutVoirDemande, voitToutesLesDemandes, rolesEtape, executantsPossibles, codeCaisseValide, peutRecompterSolde,
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler, ErreurMetier,
-  etatDe, libelleEtat, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
+  ETATS, etatDe, libelleEtat, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
   alerteAchatMaintenance, nettoyerProformas, proformaRetenue, MESSAGE_SANS_PROFORMA, notificationValidation, CIRCUIT_TRANSPORT_RATION,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
   fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, listeSites, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
@@ -650,6 +650,8 @@ describe("statuts, couleurs et justificatifs (cahier SAF, points 1, 2, 13)", () 
   it("rejetée et annulée : grises", () => {
     expect(libelleEtat(refuser(maint(), RAF, config, { now: NOW, motif: "Devis manquant" }))).toBe("Rejetée");
     expect(etatDe(annuler(nouvelle(), SUP, config, { now: NOW }))).toBe("annule");
+    const couleurs = Object.entries(ETATS).filter(([k]) => k !== "annule").map(([, e]) => e.couleur);
+    expect(couleurs).not.toContain(ETATS.annule.couleur);
   });
   it("une modification efface paiement et justificatifs", () => {
     const r = refuser(maint(), RAF, config, { now: NOW, motif: "Montant trop élevé" });
