@@ -17,3 +17,4 @@ export * from "./etat.js";
 export * from "./proformas.js";
 export * from "./notifications.js";
 export * from "./tresorerie.js";
+export * from "./filtres.js";

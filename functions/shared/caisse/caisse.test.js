@@ -8,7 +8,7 @@ import {
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler, ErreurMetier,
   ETATS, etatDe, libelleEtat, compteDuMode, compteDe, soldeWaveInsuffisant, libelleMouvement, periodeRaccourci, bornesPeriode,
-  filtrerOperations, totauxOperations, peutVoirOperations, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
+  filtrerOperations, totauxOperations, peutVoirOperations, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
   alerteAchatMaintenance, nettoyerProformas, proformaRetenue, MESSAGE_SANS_PROFORMA, notificationValidation, CIRCUIT_TRANSPORT_RATION,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
   fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, listeSites, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
@@ -901,5 +901,34 @@ describe("trésorerie : comptes, opérations journalières, libellés (points 6,
     expect(peutVoirOperations(user("n1", ["N1"]))).toBe(true);
     expect(peutVoirOperations(SUP)).toBe(false);
     expect(peutVoirOperations(user("c", ["COURSIER"]))).toBe(false);
+  });
+});
+
+describe("filtres de la liste par date et montant (demande du SAF)", () => {
+  const le = (iso, h = 10) => { const [a, m, j] = iso.split("-").map(Number); return new Date(a, m - 1, j, h).getTime(); };
+  const l = [
+    { id: "a", total: 30000, createdAt: le("2026-10-12"), paiement: { at: le("2026-10-14") } },
+    { id: "b", total: 150000, createdAt: le("2026-10-12", 23), paiement: null },
+    { id: "c", total: 250000, createdAt: le("2026-09-30"), paiement: { at: le("2026-10-01") } },
+  ];
+  const ids = (f) => filtrerParDateEtMontant(l, { ...FILTRE_DATE_VIDE, ...f }).map((d) => d.id);
+  it("par jour, par période, par mois (date de création)", () => {
+    expect(ids({ mode: "jour", jour: "2026-10-12" })).toEqual(["a", "b"]);
+    expect(ids({ mode: "periode", debut: "2026-09-30", fin: "2026-10-01" })).toEqual(["c"]);
+    expect(ids({ mode: "mois", mois: "2026-10" })).toEqual(["a", "b"]);
+  });
+  it("par date de paiement (onglet Payées)", () => {
+    expect(ids({ mode: "mois", mois: "2026-10", champ: "paiement" })).toEqual(["a", "c"]);
+  });
+  it("par montant : entre deux bornes, ou seulement un minimum ; cumulable avec la date", () => {
+    expect(ids({ min: "50000", max: "200000" })).toEqual(["b"]);
+    expect(ids({ min: "100000" })).toEqual(["b", "c"]);
+    expect(ids({ mode: "mois", mois: "2026-10", min: "100000" })).toEqual(["b"]);
+  });
+  it("filtre incomplet ignoré ; résumé lisible", () => {
+    expect(plageDuFiltre({ ...FILTRE_DATE_VIDE, mode: "periode", debut: "2026-10-15", fin: "2026-10-01" })).toBeNull();
+    expect(filtreActif(FILTRE_DATE_VIDE)).toBe(false);
+    expect(resumeFiltre({ ...FILTRE_DATE_VIDE, mode: "mois", mois: "2026-10", champ: "paiement", min: "100000" }))
+      .toBe(`payées en 10/2026 · montant d'au moins ${formatF(100000).replace(/ F$/, "")} F`);
   });
 });

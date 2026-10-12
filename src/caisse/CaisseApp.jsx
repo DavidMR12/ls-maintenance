@@ -15,12 +15,12 @@ import {
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
   groupePriorite, classerParPriorite, titresGroupes,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
-  voitToutesLesDemandes, TYPES_N1,
+  voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre,
 } from "../../functions/shared/caisse/index.js";
 import MonCodeCaisse from "./CodeCaisse";
 import {
   suivreConfigCaisse, suivreDemandesDuMois, suivreDemandesEnAttente, suivreDemandesATraiter, suivreMigrations,
-  suivreMesDemandes, suivreDemandesTypesDuMois, suivreDemandesTypesEnAttente,
+  suivreMesDemandes, suivreDemandesTypesDuMois, suivreDemandesTypesEnAttente, suivreDemandesParPlage,
   suivrePersonnel, suivreSoldes, suivreMouvements, commandeCaisse,
 } from "./caisse-service";
 import { IconeType, EtiquetteEtat, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure, BoutonPdf } from "./ui";
@@ -47,7 +47,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const [vue, setVue] = useState("liste");
   const [detailId, setDetailId] = useState(null);
   const [modif, setModif] = useState(null);
-  const [filtre, setFiltre] = useState({ statut: "tous", site: "", q: "" });
+  const [filtre, setFiltre] = useState({ statut: "tous", site: "", q: "", dm: FILTRE_DATE_VIDE });
   const [online, setOnline] = useState(navigator.onLine);
 
   // Habilitation à payer et code de caisse : lus dans le profil (liste des comptes)
@@ -137,14 +137,25 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   }, []);
 
   // Toutes les demandes chargées (mois affiché + en attente, à payer, à justifier de tous les mois)
+  // Filtre de dates (jour, période, mois) : demandes de la plage, quel que soit le mois affiché.
+  // Demandeurs et coursiers ont déjà toutes leurs demandes (`mes`).
+  const plage = plageDuFiltre(filtre.dm);
+  const [dansPlage, setDansPlage] = useState([]);
+  useEffect(() => {
+    setDansPlage([]);
+    if (!plage || (!tout && !estN1)) return undefined;
+    return suivreDemandesParPlage(plage, filtre.dm.champ, tout ? null : TYPES_N1, setDansPlage, setErreurLecture);
+  }, [plage?.de, plage?.a, filtre.dm.champ, tout, estN1]);
+
   const toutes = useMemo(() => {
     const m = new Map();
+    dansPlage.forEach((d) => m.set(d.id, d));
     aTraiter.forEach((d) => m.set(d.id, d));
     enAttente.forEach((d) => m.set(d.id, d));
     (mes || []).forEach((d) => m.set(d.id, d));
     (duMoisVu || []).forEach((d) => m.set(d.id, d));
     return [...m.values()];
-  }, [duMoisVu, enAttente, aTraiter, mes]);
+  }, [duMoisVu, enAttente, aTraiter, mes, dansPlage]);
 
   const ouvrir = (id) => { setDetailId(id); setVue("detail"); window.scrollTo(0, 0); };
   const aller = (v) => { setVue(v); if (v !== "nouvelle") setModif(null); window.scrollTo(0, 0); };
@@ -347,6 +358,53 @@ const TOUS_LES_MOIS = ["attente", "a_payer", "paye_attente"];
 const PAYEES = ["paye_attente", "justifiee"];
 const correspond = (d, f) => (f === "paye" ? PAYEES.includes(etatDe(d)) : etatDe(d) === f);
 
+/** Filtres par date (jour, période, mois ; création ou paiement) et par montant, avec « Réinitialiser » */
+function FiltresDateMontant({ dm, paye, onChange, onReinitialiser }) {
+  const [ouvert, setOuvert] = useState(filtreActif(dm));
+  const set = (k, v) => onChange({ ...dm, [k]: v });
+  const montant = (k) => (
+    <input type="text" inputMode="numeric" value={dm[k] ? new Intl.NumberFormat("fr-FR").format(Number(dm[k])) : ""}
+      onChange={(e) => set(k, e.target.value.replace(/\D/g, ""))} placeholder={k === "min" ? "Minimum" : "Maximum"} className={classeChamp} />
+  );
+  return (
+    <div className="rounded-xl border-2 border-slate-200 bg-white">
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
+        <button onClick={() => setOuvert((o) => !o)} className="flex items-center gap-1.5 text-sm font-bold text-ls-blue-700">
+          <CalendarDays className="w-4 h-4" /> Filtrer par date et montant {filtreActif(dm) && <span className="w-2 h-2 rounded-full bg-ls-orange-500" />}
+        </button>
+        <button onClick={onReinitialiser} className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 border border-slate-300">Réinitialiser</button>
+      </div>
+      {ouvert && (
+        <div className="px-3 pb-3 space-y-2">
+          <div className="flex gap-1.5 flex-wrap">
+            {[["", "Toutes dates"], ["jour", "Jour"], ["periode", "Période"], ["mois", "Mois"]].map(([k, l]) => (
+              <button key={k} onClick={() => set("mode", k)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${dm.mode === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
+            ))}
+          </div>
+          {dm.mode === "jour" && <input type="date" value={dm.jour} onChange={(e) => set("jour", e.target.value)} className={classeChamp} aria-label="Jour" />}
+          {dm.mode === "periode" && (
+            <div className="grid grid-cols-2 gap-2">
+              <input type="date" value={dm.debut} onChange={(e) => set("debut", e.target.value)} className={classeChamp} aria-label="Du" />
+              <input type="date" value={dm.fin} min={dm.debut} onChange={(e) => set("fin", e.target.value)} className={classeChamp} aria-label="Au" />
+            </div>
+          )}
+          {dm.mode === "mois" && <input type="month" value={dm.mois} onChange={(e) => set("mois", e.target.value)} className={classeChamp} aria-label="Mois" />}
+          {dm.mode && paye && (
+            <div className="flex gap-3 text-xs font-bold text-slate-700">
+              <label className="flex items-center gap-1.5"><input type="radio" checked={dm.champ !== "paiement"} onChange={() => set("champ", "creation")} /> Date de création</label>
+              <label className="flex items-center gap-1.5"><input type="radio" checked={dm.champ === "paiement"} onChange={() => set("champ", "paiement")} /> Date de paiement</label>
+            </div>
+          )}
+          {dm.mode && !paye && <p className="text-[11px] text-slate-500">Date de création de la demande.</p>}
+          <div className="grid grid-cols-2 gap-2">{montant("min")}{montant("max")}</div>
+          <p className="text-[11px] text-slate-500">Montant total de la demande (F). Remplir seulement le minimum pour « plus de… ».</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMois, duMois, filtre, setFiltre, onOuvrir, onNouvelle, onToast }) {
   const liste = duMois || [];
   const duMoisEn = (f) => liste.filter((d) => correspond(d, f));
@@ -356,10 +414,14 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   const visible = (d) => etatDe(d) !== "paye_attente" || voitTousJustificatifs || estDemandeur(d, utilisateur);
   const nbJustificatifs = toutes.filter((d) => etatDe(d) === "paye_attente" && visible(d)).length;
 
+  // Avec un filtre de dates, le mois affiché ne compte plus : seule la plage choisie s'applique
+  const parDates = !!plageDuFiltre(filtre.dm);
   let items = filtre.statut === "tous"
-    ? toutes.filter((d) => d.mois === mois || d.statut === "attente" || groupePriorite(d, utilisateur) < 3)
-    : toutes.filter((d) => correspond(d, filtre.statut) && (TOUS_LES_MOIS.includes(filtre.statut) || d.mois === mois)
+    ? toutes.filter((d) => parDates || d.mois === mois || d.statut === "attente" || groupePriorite(d, utilisateur) < 3)
+    : toutes.filter((d) => correspond(d, filtre.statut) && (parDates || TOUS_LES_MOIS.includes(filtre.statut) || d.mois === mois)
       && (filtre.statut !== "paye_attente" || visible(d)));
+  const surPayees = filtre.statut === "paye" || filtre.statut === "paye_attente";
+  items = filtrerParDateEtMontant(items, surPayees ? filtre.dm : { ...filtre.dm, champ: "creation" });
   if (filtre.site) items = items.filter((d) => (d.sites || [d.site]).includes(filtre.site));
   if (filtre.q) {
     const q = norm(filtre.q);
@@ -442,6 +504,9 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
             );
           })}
         </div>
+        <FiltresDateMontant dm={filtre.dm} paye={filtre.statut === "paye" || filtre.statut === "paye_attente"}
+          onChange={(dm) => setFiltre((f) => ({ ...f, dm }))}
+          onReinitialiser={() => setFiltre({ statut: "tous", site: "", q: "", dm: FILTRE_DATE_VIDE })} />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input type="search" value={filtre.q} onChange={(e) => setFiltre((f) => ({ ...f, q: e.target.value }))}
             placeholder="Rechercher (n°, objet, bénéficiaire, camion…)" className={classeChamp} />
@@ -452,11 +517,17 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         </div>
       </div>
 
+      {(filtreActif(filtre.dm) || filtre.statut !== "tous" || filtre.site || filtre.q) && duMois !== null && (
+        <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 px-3 py-2 text-sm text-ls-blue-900 flex items-center justify-between gap-2">
+          <span><b>{items.length}</b> demande{items.length > 1 ? "s" : ""} trouvée{items.length > 1 ? "s" : ""}</span>
+          <b className="whitespace-nowrap">{formatF(items.reduce((a, d) => a + (d.total || 0), 0))}</b>
+        </div>
+      )}
       {duMois === null ? (
         <div className="text-center py-10 text-slate-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement des demandes…</div>
       ) : !items.length ? (
         <div className="text-center py-10 text-slate-500 space-y-2">
-          <p><b>Aucune demande</b> {TOUS_LES_MOIS.includes(filtre.statut) ? "" : `pour ${libelleMois(mois)}`}{filtre.statut !== "tous" || filtre.site || filtre.q ? " avec ces filtres" : ""}.</p>
+          <p><b>Aucune demande</b> {parDates || TOUS_LES_MOIS.includes(filtre.statut) ? "" : `pour ${libelleMois(mois)}`}{filtre.statut !== "tous" || filtre.site || filtre.q || filtreActif(filtre.dm) ? " avec ces filtres" : ""}.</p>
           <button onClick={onNouvelle} className="px-4 py-2 rounded-lg bg-ls-orange-500 text-white font-bold text-sm">+ Nouvelle demande</button>
         </div>
       ) : (
@@ -476,8 +547,8 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
 
       <BoutonPdf label="Exporter cette liste (PDF)" disabled={!items.length} onToast={onToast}
         onExporter={() => exporterListeDemandes(classees.map((x) => x.d), {
-          titre: `Demandes ${libelleMois(mois)}`, auteur: utilisateur.nom,
-          filtres: [`Filtre : ${FILTRES.find(([k]) => k === filtre.statut)?.[1] || "Toutes"}`, filtre.site && `Site : ${filtre.site}`,
+          titre: parDates ? "Demandes" : `Demandes ${libelleMois(mois)}`, auteur: utilisateur.nom,
+          filtres: [`Filtre : ${FILTRES.find(([k]) => k === filtre.statut)?.[1] || "Toutes"}`, resumeFiltre(filtre.dm), filtre.site && `Site : ${filtre.site}`,
             filtre.q && `Recherche : ${filtre.q}`].filter(Boolean).join(" · "),
         })} />
       <button onClick={exporter} disabled={!liste.length}

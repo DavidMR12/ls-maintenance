@@ -47,6 +47,17 @@ export function suivreOperations({ de, a }, types, callback) {
     (err) => { console.error("Opérations :", err); callback([]); });
 }
 
+/**
+ * Filtre de dates de la liste (création ou paiement) : demandes de la plage, tous mois confondus.
+ * `types` pour le valideur N1 (index composés type + date).
+ */
+export function suivreDemandesParPlage({ de, a }, champ, types, callback, onErreur) {
+  const f = champ === "paiement" ? "paiement.at" : "createdAt";
+  const plage = [where(f, ">=", de), where(f, "<=", a)];
+  const q = types ? query(collection(db, "demandes"), where("type", "in", types), ...plage) : query(collection(db, "demandes"), ...plage);
+  return onSnapshot(q, (snap) => callback(versListe(snap)), (err) => { console.error("Demandes de la période :", err); onErreur?.(err); callback([]); });
+}
+
 /** Une demande lue une seule fois (null si absente ou non visible) */
 export async function lireDemandeUneFois(id) {
   try { const s = await getDoc(doc(db, "demandes", id)); return s.exists() ? lireDemande(s) : null; } catch { return null; }
