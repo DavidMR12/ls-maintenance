@@ -526,30 +526,46 @@ describe("photos obligatoires (rations, articles achetés)", () => {
   });
 });
 
-describe("salaire : circuit Caisse (KONE TILOKENI) → RAF → DG", () => {
+describe("salaire : circuit RAF → DG (Mme Koné ne valide plus)", () => {
   const TILO = { uid: "tilo", nom: "KONE TILOKENI", roles: ["CAISSE"] };
   const salaire = () => nouvelle({ type: "salaire", service: "Administration", lignes: [{ lib: "Salaire octobre", mt: 250000 }] });
-  it("trois étapes dans l'ordre, quel que soit le montant", () => {
+  it("deux étapes dans l'ordre, quel que soit le montant ; la DG ne peut pas sauter l'ordre", () => {
     const d = salaire();
-    expect(d.circuit.map((e) => e.label)).toEqual(["Validation Caisse (KONE TILOKENI)", "Validation RAF", "Validation DG"]);
-  });
-  it("seule KONE TILOKENI valide la première étape, et la DG ne peut pas sauter l'ordre", () => {
-    const d = salaire();
-    expect(peutValider(d, CAISSE, config)).toBe(false); // autre membre de la caisse
-    expect(peutValider(d, DG, config)).toBe(false); // pas de validation « partout »
-    expect(peutValider(d, RAF, config)).toBe(false);
-    expect(peutValider(d, TILO, config)).toBe(true);
-    let x = valider(d, TILO, config, { now: NOW });
-    expect(peutValider(x, DG, config)).toBe(false);
-    x = valider(x, RAF, config, { now: NOW });
+    expect(d.circuit.map((e) => e.label)).toEqual(["Validation RAF", "Validation DG"]);
+    expect(peutValider(d, DG, config)).toBe(false);
+    expect(peutValider(d, TILO, config)).toBe(false);
+    let x = valider(d, RAF, config, { now: NOW });
     x = valider(x, DG, config, { now: NOW });
     expect(x.statut).toBe("valide");
   });
+  it("une ancienne demande en attente de Mme Koné est validée par la RAF qui la supplée", () => {
+    const e = { label: "Validation Caisse (KONE TILOKENI)", roles: ["CAISSE"], nom: "KONE TILOKENI", strict: true, fait: null };
+    const d = { ...salaire(), circuit: [e, ...salaire().circuit], etape: 0 };
+    expect(peutValider(d, TILO, config)).toBe(false);
+    expect(peutValider(d, RAF, config)).toBe(true);
+    expect(groupePriorite(d, RAF)).toBe(1);
+  });
   it("le circuit du salaire est imposé même si la configuration enregistrée l'a perdu", () => {
     const cfg = fusionnerConfig({ types: CONFIG_DEFAUT.types.filter((t) => !["salaire", "sante"].includes(t.k)) });
-    expect(cfg.types.find((t) => t.k === "salaire").circuit).toHaveLength(3);
+    expect(cfg.types.find((t) => t.k === "salaire").circuit).toHaveLength(2);
     expect(cfg.types.some((t) => t.k === "sante")).toBe(true);
     expect(cfg.types[cfg.types.length - 1].k).toBe("autre");
+  });
+});
+
+describe("la RAF habilitée valide et paie (elle supplée la caisse)", () => {
+  const AXELLE = { ...RAF, payeur: true };
+  it("payer et joindre le reçu de paiement, avec l'habilitation seulement", () => {
+    const v = { ...nouvelle(), statut: "valide" };
+    expect(peutPayer(v, AXELLE)).toBe(true);
+    expect(peutPayer(v, RAF)).toBe(false);
+    const p = payer(v, AXELLE, config, { now: NOW, mode: "Wave" });
+    expect(peutJoindreRecuPaiement(p, AXELLE)).toBe(true);
+    expect(groupePriorite(v, AXELLE)).toBe(1);
+  });
+  it("exécutant du paiement proposé ; un compte Caisse non habilité ne l'est pas", () => {
+    const l = [{ uid: "ax", roleCaisse: "RAF", payeur: true }, { uid: "k", roleCaisse: "CAISSE", payeur: false }];
+    expect(executantsPossibles(l).map((x) => x.uid)).toEqual(["ax"]);
   });
 });
 
@@ -675,9 +691,9 @@ describe("classement par priorité de validation (point 15)", () => {
     expect(groupePriorite(maint({ etape: 2 }), DG)).toBe(1);
   });
   it("étape nominative : seule la personne désignée", () => {
-    const s = { ...maint(), circuit: [{ label: "x", roles: ["CAISSE"], nom: "KONE TILOKENI", strict: true, fait: null }], etape: 0 };
-    expect(groupePriorite(s, { ...CAISSE, nom: "Koné Tilokeni" })).toBe(1);
-    expect(groupePriorite(s, CAISSE)).toBe(3);
+    const s = { ...maint(), circuit: [{ label: "x", roles: ["OPS"], nom: "TRAORE IBRAHIMA", strict: true, fait: null }], etape: 0 };
+    expect(groupePriorite(s, { uid: "t", nom: "Traoré Ibrahima", roles: ["OPS"] })).toBe(1);
+    expect(groupePriorite(s, user("k", ["OPS"]))).toBe(3);
   });
   it("Caisse : à payer, puis payées sans justificatif", () => {
     const v = { ...nouvelle(), statut: "valide" };

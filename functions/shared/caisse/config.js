@@ -5,7 +5,8 @@ import { SITES } from "../sites.js";
 import { SEUIL_SOLDE_DEFAUT } from "./solde.js";
 
 const TYPES_IMPOSES = ["salaire", "heures_sup", "repas", "avance", "sante"];
-export const CIRCUIT_SALAIRE = [{ role: "CAISSE", nom: "KONE TILOKENI" }, { role: "RAF" }, { role: "DG" }];
+// Salaire : RAF puis Direction (Mme Koné ne valide plus aucune demande, décision du 12/10/2026)
+export const CIRCUIT_SALAIRE = [{ role: "RAF" }, { role: "DG" }];
 // Rations et transport du personnel (cahier SAF, point 7) : valideur N1 (TRAORE IBRAHIMA), puis RAF, puis Direction
 export const CIRCUIT_TRANSPORT_RATION = [{ role: "N1", niveau: "N1" }, { role: "RAF" }, { role: "DG" }];
 const TYPES_CIRCUIT_N1 = ["ration", "transport"];
@@ -25,7 +26,7 @@ export function fusionnerConfig(enregistree) {
   c.sites = [...SITES];
   if (!(Number(c.seuilSolde) >= 0)) c.seuilSolde = SEUIL_SOLDE_DEFAUT;
   // Types demandés par la Direction (octobre 2026) : ajoutés avant « Autre » s'ils manquent ;
-  // le salaire suit toujours le circuit Caisse (KONE TILOKENI) → RAF → DG, dans cet ordre.
+  // le salaire suit toujours le circuit RAF → DG, dans cet ordre.
   for (const t of CONFIG_DEFAUT.types.filter((x) => TYPES_IMPOSES.includes(x.k))) {
     if (!c.types.some((x) => x.k === t.k)) c.types = [...c.types.slice(0, -1), JSON.parse(JSON.stringify(t)), c.types[c.types.length - 1]];
   }

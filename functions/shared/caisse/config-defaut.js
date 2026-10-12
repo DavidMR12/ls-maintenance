@@ -192,10 +192,6 @@ export const CONFIG_DEFAUT = {
       "camion": false,
       "circuit": [
         {
-          "role": "CAISSE",
-          "nom": "KONE TILOKENI"
-        },
-        {
           "role": "RAF"
         },
         {

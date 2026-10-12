@@ -25,8 +25,10 @@ export function peutVoirDemande(d, u) {
   return voitToutesLesDemandes(u) || estDemandeur(d, u) || (a(u, "N1") && TYPES_N1.includes(d?.type));
 }
 
-/** Habilité(e) à payer : profil Caisse et habilitation donnée par la Direction (code de caisse, point 11) */
-export const estPayeur = (u) => a(u, "CAISSE") && u?.payeur === true;
+/** Rôles qui peuvent être habilités à payer : la caisse, et la RAF qui la supplée (décision du 12/10/2026) */
+export const ROLES_PAYEURS = ["CAISSE", "RAF"];
+/** Habilité(e) à payer : rôle Caisse ou RAF, et habilitation donnée par la Direction (code de caisse, point 11) */
+export const estPayeur = (u) => ROLES_PAYEURS.some((r) => a(u, r)) && u?.payeur === true;
 
 /** Étape en cours (seulement pour une demande en attente) */
 export const etapeCourante = (d) => (d.statut === "attente" ? d.circuit?.[d.etape] || null : null);
@@ -47,6 +49,8 @@ export function peutValider(d, u, config) {
   const e = etapeCourante(d);
   if (!e) return false;
   const parRole = rolesEtape(e).some((r) => a(u, r));
+  // Ancienne première étape des salaires (Caisse, KONE TILOKENI) : Mme Koné ne valide plus, la RAF la supplée
+  if (e.nom && (e.roles || []).includes("CAISSE")) return a(u, "RAF");
   if (e.nom) return parRole && nomCle(u?.nom) === nomCle(e.nom); // étape réservée à une personne
   if (e.strict) return parRole; // ordre hiérarchique strict : pas de validation « partout »
   return parRole || (!!config.dgPartout && a(u, "DG"));
@@ -71,10 +75,10 @@ export function peutPayer(d, u) {
 export const aRecuPaiement = (d) => !!(d?.paiement?.photo || d?.recuPaiement || d?.recu);
 export const aJustificatif = (d) => !!(d?.justificatif || d?.recu);
 
-/** Reçu de paiement : la caisse */
+/** Reçu de paiement : la caisse, ou la personne habilitée qui a payé */
 export function peutJoindreRecuPaiement(d, u) {
   if (d.statut !== "valide" || !d.paiement || aRecuPaiement(d)) return false;
-  return a(u, "CAISSE");
+  return a(u, "CAISSE") || estPayeur(u);
 }
 
 /** Pièce justificative : le demandeur (ou le coursier) pour ses propres demandes */
@@ -101,8 +105,8 @@ export function peutAnnuler(d, u) {
 /** Paramètres de la caisse : réservés à la DG */
 export const peutParametrer = (u) => a(u, "DG");
 
-/** Exécutants possibles du paiement : comptes Caisse habilités à payer */
-export const ROLES_EXECUTANTS = ["CAISSE"];
-/** Comptes (liste `utilisateurs`) proposés comme exécutant du paiement */
+/** Exécutants possibles du paiement : comptes habilités à payer */
+export const ROLES_EXECUTANTS = ["CAISSE", "RAF"];
+/** Comptes (liste `utilisateurs`) proposés comme exécutant du paiement : habilités à payer */
 export const executantsPossibles = (utilisateurs) =>
-  (utilisateurs || []).filter((x) => x.actif !== false && x.roleCaisse === "CAISSE" && x.payeur === true);
+  (utilisateurs || []).filter((x) => x.actif !== false && ROLES_PAYEURS.includes(x.roleCaisse) && x.payeur === true);

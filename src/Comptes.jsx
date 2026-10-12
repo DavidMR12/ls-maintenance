@@ -134,7 +134,7 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
         <SelectRole value={m} onChange={setM} libelles={LIBELLES_ROLE_MAINTENANCE} vide="Maintenance : aucun" />
         <SelectRole value={c} onChange={setC} libelles={LIBELLES_ROLE_CAISSE} vide="Caisse : aucun" />
       </div>
-      {u.roleCaisse === "CAISSE" && (
+      {(u.roleCaisse === "CAISSE" || u.roleCaisse === "RAF") && (
         <div className="mt-2 rounded-lg bg-slate-50 p-2 space-y-1.5">
           <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
             <input type="checkbox" checked={u.payeur === true} disabled={enCours} onChange={(e) => habiliter(e.target.checked)} className="w-4 h-4" />

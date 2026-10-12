@@ -21,7 +21,7 @@ import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
   validerPersonnel, avecEtat, etatDe,
-  peutRecompterSolde, codeCaisseValide, montantMouvement,
+  peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
   ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui, MAX_PROFORMAS,
 } from "./shared/caisse/index.js";
@@ -151,7 +151,7 @@ const empreinteCode = (code, sel) => scryptSync(String(code), sel, 32).toString(
 /** Compte Caisse habilité à payer (le jeton donne le rôle, le profil donne l'habilitation) */
 async function profilPayeur(request) {
   const u = utilisateurCaisse(request);
-  const p = u.roles.includes("CAISSE") ? await db().doc(`utilisateurs/${u.uid}`).get() : null;
+  const p = u.roles.some((r) => ROLES_PAYEURS.includes(r)) ? await db().doc(`utilisateurs/${u.uid}`).get() : null;
   if (!p?.exists || p.data().payeur !== true) {
     throw new ErreurCaisse("permission-denied", "Vous n'êtes pas habilité(e) à faire les opérations de caisse : voyez avec la Direction.");
   }
@@ -210,7 +210,7 @@ async function habiliterPayeur(request) {
   if (!u.roles.includes("DG")) throw new ErreurCaisse("permission-denied", "Réservé à la Direction.");
   const uid = String(request.data?.uid || "");
   const p = uid ? await db().doc(`utilisateurs/${uid}`).get() : null;
-  if (!p?.exists || p.data().roleCaisse !== "CAISSE") throw new ErreurCaisse("failed-precondition", "Seul un compte Caisse peut être habilité à payer.");
+  if (!p?.exists || !ROLES_PAYEURS.includes(p.data().roleCaisse)) throw new ErreurCaisse("failed-precondition", "Seul un compte Caisse ou RAF peut être habilité à payer.");
   await db().doc(`utilisateurs/${uid}`).set({ payeur: request.data?.payeur === true }, { merge: true });
   return { ok: true };
 }
