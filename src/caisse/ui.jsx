@@ -3,7 +3,7 @@ import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
   Soup, Route, Fuel, Bus, Wrench, CircleDot, HardHat, BedDouble, Home, FileText, Brush, MoreHorizontal, X,
-  Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse,
+  Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse, FileDown, Loader2,
 } from "lucide-react";
 import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
 
@@ -46,6 +46,22 @@ export function EtiquetteEtat({ d, complet = true, className = "" }) {
       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold leading-snug ${className}`}>
       {complet ? libelleEtat(d) : ETATS[k].court}
     </span>
+  );
+}
+
+/** Bouton « Télécharger en PDF » : fabrique le PDF (export asynchrone) et signale une erreur éventuelle */
+export function BoutonPdf({ label = "Télécharger en PDF", onExporter, onToast, disabled = false }) {
+  const [enCours, setEnCours] = React.useState(false);
+  const lancer = async () => {
+    setEnCours(true);
+    try { await onExporter(); } catch (e) { console.error("PDF :", e); onToast?.("❌ PDF impossible : " + (e?.message || "erreur"), "err"); }
+    finally { setEnCours(false); }
+  };
+  return (
+    <button onClick={lancer} disabled={disabled || enCours}
+      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 font-bold text-sm disabled:opacity-50">
+      {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />} {enCours ? "Préparation du PDF…" : label}
+    </button>
   );
 }
 

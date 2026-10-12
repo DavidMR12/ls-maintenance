@@ -9,7 +9,8 @@ import {
   filtrerOperations, totauxOperations, TYPES_N1,
 } from "../../functions/shared/caisse/index.js";
 import { suivreOperations, lireDemandeUneFois } from "./caisse-service";
-import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, EtiquetteEtat } from "./ui";
+import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, EtiquetteEtat, BoutonPdf } from "./ui";
+import { exporterOperations } from "./pdf";
 
 const ICONES = {
   appro: { icone: ArrowUpCircle, couleur: "text-emerald-700" },
@@ -55,7 +56,7 @@ export function FicheMouvement({ m, onClose }) {
   );
 }
 
-export default function Operations({ config, utilisateur, toutes, onOuvrirDemande, onRetour }) {
+export default function Operations({ config, utilisateur, toutes, onOuvrirDemande, onRetour, onToast }) {
   const estN1 = utilisateur.roles.includes("N1") && !utilisateur.roles.some((r) => ["RAF", "DG", "CAISSE"].includes(r));
   const [periode, setPeriode] = useState(() => periodeRaccourci("jour", aujourdhui()));
   const [f, setF] = useState({ site: "", service: "", nature: "", statut: "", compte: "", q: "" });
@@ -152,6 +153,15 @@ export default function Operations({ config, utilisateur, toutes, onOuvrirDemand
           <div><dt className="text-[11px] font-bold text-slate-500">Solde de la période</dt><dd className={`font-black ${tot.solde < 0 ? "text-red-700" : "text-ls-blue-800"}`}>{formatF(tot.solde)}</dd></div>
         </dl>
       </Carte>
+      <BoutonPdf label="Exporter ces opérations (PDF)" disabled={!liste.length} onToast={onToast}
+        onExporter={() => exporterOperations(liste, {
+          periode, totaux: tot, auteur: utilisateur.nom,
+          filtres: [
+            estN1 && "Transport du personnel et rations", f.site && `Site : ${f.site}`, f.service && `Service : ${f.service}`,
+            f.nature && `Nature : ${f.nature === "appro" ? "Approvisionnement" : config.types.find((x) => x.k === f.nature)?.nom || f.nature}`,
+            f.statut && `Statut : ${ETATS[f.statut]?.libelle}`, f.compte && `Moyen : ${COMPTES[f.compte].nom}`, f.q && `Nom : ${f.q}`,
+          ].filter(Boolean).join(" · ") || "Sans filtre",
+        })} />
       {fiche && <FicheMouvement m={fiche} onClose={() => setFiche(null)} />}
     </div>
   );

@@ -5,7 +5,7 @@
 // depuis la v41 correspond au compte Wave, réponse du SAF du 12/10/2026), « especes » et « banque » les
 // deux autres. Chaque paiement sort du compte de son mode de paiement.
 import { estMobileMoney } from "./montants.js";
-import { formatF } from "./outils.js";
+import { formatF, norm } from "./outils.js";
 import { etatDe } from "./etat.js";
 
 export const COMPTES = {
@@ -63,7 +63,6 @@ export function bornesPeriode({ debut, fin }) {
   return { de: new Date(a1, m1 - 1, j1).getTime(), a: new Date(a2, m2 - 1, j2 + 1).getTime() - 1 };
 }
 
-const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /**
  * Opérations journalières (point 8) : mouvements de la période, filtres cumulables.

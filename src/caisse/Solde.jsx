@@ -11,7 +11,8 @@ import { messageErreur } from "../session";
 import { commandeCaisse } from "./caisse-service";
 import { ChampCode } from "./CodeCaisse";
 import { LigneMouvement, FicheMouvement } from "./Operations";
-import { Carte, Champ, Fenetre, classeChamp } from "./ui";
+import { Carte, Champ, Fenetre, classeChamp, BoutonPdf } from "./ui";
+import { exporterSolde } from "./pdf";
 
 /** Bandeau rouge affiché en haut de la Caisse quand le solde Wave passe sous le seuil */
 export function AlerteSolde({ solde, seuil, onOuvrir }) {
@@ -111,6 +112,9 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
           </ul>
         )}
       </Carte>
+
+      <BoutonPdf label={`Exporter le récapitulatif ${COMPTES[compte].nom} (PDF)`} onToast={onToast}
+        onExporter={() => exporterSolde(compte, s, duCompte, { auteur: utilisateur.nom })} />
 
       {action && <FenetreSolde action={action} compte={compte} avecCode={action === "appro" && !recompter} codeDefini={utilisateur.codeCaisse}
         onToast={onToast} onClose={() => setAction(null)} />}

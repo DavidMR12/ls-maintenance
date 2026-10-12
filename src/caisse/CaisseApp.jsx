@@ -23,7 +23,8 @@ import {
   suivreMesDemandes, suivreDemandesTypesDuMois, suivreDemandesTypesEnAttente,
   suivrePersonnel, suivreSoldes, suivreMouvements, commandeCaisse,
 } from "./caisse-service";
-import { IconeType, EtiquetteEtat, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure } from "./ui";
+import { IconeType, EtiquetteEtat, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure, BoutonPdf } from "./ui";
+import { exporterListeDemandes } from "./pdf";
 import NouvelleDemande from "./NouvelleDemande";
 import DetailDemande from "./DetailDemande";
 import Parametres from "./Parametres";
@@ -229,7 +230,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             onOuvrirDemande={ouvrir} onOperations={voitOperations ? () => aller("operations") : null} />
         )}
         {vue === "operations" && voitOperations && (
-          <Operations config={config} utilisateur={utilisateur} toutes={toutes} onOuvrirDemande={ouvrir} onRetour={() => aller("liste")} />
+          <Operations config={config} utilisateur={utilisateur} toutes={toutes} onOuvrirDemande={ouvrir} onRetour={() => aller("liste")} onToast={onToast} />
         )}
         {vue === "pneus" && <Pneus {...contexte} />}
         {vue === "param" && utilisateur.payeur && <MonCodeCaisse utilisateur={utilisateur} onToast={onToast} />}
@@ -346,7 +347,7 @@ const TOUS_LES_MOIS = ["attente", "a_payer", "paye_attente"];
 const PAYEES = ["paye_attente", "justifiee"];
 const correspond = (d, f) => (f === "paye" ? PAYEES.includes(etatDe(d)) : etatDe(d) === f);
 
-function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMois, duMois, filtre, setFiltre, onOuvrir, onNouvelle }) {
+function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMois, duMois, filtre, setFiltre, onOuvrir, onNouvelle, onToast }) {
   const liste = duMois || [];
   const duMoisEn = (f) => liste.filter((d) => correspond(d, f));
   const somme = (l) => l.reduce((a, d) => a + (d.total || 0), 0);
@@ -473,6 +474,12 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         </div>
       )}
 
+      <BoutonPdf label="Exporter cette liste (PDF)" disabled={!items.length} onToast={onToast}
+        onExporter={() => exporterListeDemandes(classees.map((x) => x.d), {
+          titre: `Demandes ${libelleMois(mois)}`, auteur: utilisateur.nom,
+          filtres: [`Filtre : ${FILTRES.find(([k]) => k === filtre.statut)?.[1] || "Toutes"}`, filtre.site && `Site : ${filtre.site}`,
+            filtre.q && `Recherche : ${filtre.q}`].filter(Boolean).join(" · "),
+        })} />
       <button onClick={exporter} disabled={!liste.length}
         className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 font-bold text-sm disabled:opacity-50">
         <Download className="w-4 h-4" /> Exporter le mois (CSV)

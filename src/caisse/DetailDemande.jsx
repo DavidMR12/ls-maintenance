@@ -13,7 +13,8 @@ import { messageErreur } from "../session";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
 import { iconeArticle } from "../IconeArticle";
 import { getEngin } from "../data/parc";
-import { EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure } from "./ui";
+import { EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure, BoutonPdf } from "./ui";
+import { exporterFicheDemande } from "./pdf";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier, soldeWave }) {
   const chargee = toutes.find((d) => d.id === id);
@@ -238,6 +239,9 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           ))}
         </ul>
       </Carte>
+
+      <BoutonPdf label="Télécharger la fiche (PDF)" onToast={onToast}
+        onExporter={() => exporterFicheDemande(d, { config, auteur: utilisateur.nom })} />
 
       {action && <FenetreAction action={action} d={d} config={config} utilisateur={utilisateur} onToast={onToast} onClose={() => setAction(null)} />}
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
