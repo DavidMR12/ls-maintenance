@@ -1,5 +1,5 @@
 {
- "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026 — ajouts d'octobre 2026 : SOULAMA ADAMA (mêmes droits que la DG), KOUMA OUMOU (coordinatrice RH, demandeur en caisse)",
+ "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026 — ajouts d'octobre 2026 : SOULAMA ADAMA (mêmes droits que la DG), KOUMA OUMOU (coordinatrice RH, demandeur en caisse) ; coursiers DJAKI KOFFI BRAHIMAN et SANGARE MOHAMED (cahier SAF du 12/10/2026)",
  "comptes": [
   {
    "nom": "SOULAMA LEONIE",
@@ -304,6 +304,22 @@
    "site": "SIEGE",
    "roleMaintenance": null,
    "roleCaisse": "SUP"
+  },
+  {
+   "nom": "DJAKI KOFFI BRAHIMAN",
+   "poste": "COURSIER",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": null,
+   "roleCaisse": "COURSIER"
+  },
+  {
+   "nom": "SANGARE MOHAMED",
+   "poste": "COURSIER",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": null,
+   "roleCaisse": "COURSIER"
   }
  ]
 }

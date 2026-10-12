@@ -9,8 +9,10 @@ import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, ne
 import { moisDe } from "./outils.js";
 import { peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe } from "./groupe.js";
 import {
-  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant, exigePhotoArticles,
+  peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
+  fournisseurManquant, exigePhotoArticles,
 } from "./permissions.js";
+import { etatDe } from "./etat.js";
 
 export class ErreurMetier extends Error {}
 const refus = (m) => { throw new ErreurMetier(m); };
@@ -73,7 +75,7 @@ export function creerDemande(v, u, config, { now, num, photos = [], autres = [] 
   return {
     ...champs, num, photos,
     demandeur: { uid: u.uid || null, nom: String(v.demandeurNom || u.nom || "").trim() },
-    paiement: null, recu: null, annulation: null,
+    paiement: null, recuPaiement: null, justificatif: null, annulation: null, etat: "attente",
     createdAt: now, updatedAt: now,
     histo: [histo(u, now, "Demande créée")],
   };
@@ -118,16 +120,31 @@ export function payer(d, u, config, { now, mode, ref = "", photo = null }) {
   return c;
 }
 
-export function joindreRecu(d, u, config, { now, photo, photoArticles = null, note = "" }) {
-  if (!peutJoindreRecu(d, u)) refus("Vous ne pouvez pas joindre le reçu de cette demande.");
-  if (!photo) refus("La photo du reçu est obligatoire.");
-  if (exigePhotoArticles(d) && !photoArticles) refus("La photo des articles achetés est obligatoire.");
+/** Reçu de paiement ou preuve de transfert (Wave, banque), joint par la caisse après le paiement */
+export function joindreRecuPaiement(d, u, config, { now, photo, note = "" }) {
+  if (!peutJoindreRecuPaiement(d, u)) refus("Vous ne pouvez pas joindre le reçu de paiement de cette demande.");
+  if (!photo) refus("La photo du reçu de paiement est obligatoire.");
   const c = copie(d);
-  c.recu = { at: now, by: signature(u), photo, ...(photoArticles ? { photoArticles } : {}), note: String(note).trim() };
-  c.histo.push(histo(u, now, "Reçu joint", c.recu.note));
+  c.recuPaiement = { at: now, by: signature(u), photo, note: String(note).trim() };
+  c.histo.push(histo(u, now, "Reçu de paiement joint", c.recuPaiement.note));
   c.updatedAt = now;
   return c;
 }
+
+/** Pièce justificative de la dépense (facture, ticket, bon), jointe par le demandeur ; photo des articles pour un achat */
+export function joindreJustificatif(d, u, config, { now, photo, photoArticles = null, note = "" }) {
+  if (!peutJoindreJustificatif(d, u)) refus("Vous ne pouvez pas joindre la pièce justificative de cette demande.");
+  if (!photo) refus("La photo de la pièce justificative est obligatoire.");
+  if (exigePhotoArticles(d) && !photoArticles) refus("La photo des articles achetés est obligatoire.");
+  const c = copie(d);
+  c.justificatif = { at: now, by: signature(u), photo, ...(photoArticles ? { photoArticles } : {}), note: String(note).trim() };
+  c.histo.push(histo(u, now, "Pièce justificative jointe", c.justificatif.note));
+  c.updatedAt = now;
+  return c;
+}
+
+/** Recopie l'état affiché dans la demande (appelé par le serveur après chaque action) */
+export const avecEtat = (d) => ({ ...d, etat: etatDe(d) });
 
 /** Modification : la demande repart en attente à l'étape 0, circuit recalculé, paiement et reçu effacés */
 export function modifier(d, v, u, config, { now, nouvellesPhotos = [], autres = [] }) {
@@ -140,7 +157,7 @@ export function modifier(d, v, u, config, { now, nouvellesPhotos = [], autres = 
   const c = {
     ...copie(d), ...champs, photos,
     demandeur: d.demandeur && d.demandeur.nom === nomDemandeur ? d.demandeur : { uid: u.uid || null, nom: nomDemandeur },
-    paiement: null, recu: null, updatedAt: now,
+    paiement: null, recu: null, recuPaiement: null, justificatif: null, updatedAt: now,
   };
   c.histo = (d.histo || []).concat([histo(u, now, "Modifiée et renvoyée en validation")]);
   return c;

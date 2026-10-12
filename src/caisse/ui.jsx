@@ -5,7 +5,7 @@ import {
   Soup, Route, Fuel, Bus, Wrench, CircleDot, HardHat, BedDouble, Home, FileText, Brush, MoreHorizontal, X,
   Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse,
 } from "lucide-react";
-import { ROLE_COURT, pad } from "../../functions/shared/caisse/index.js";
+import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
 
 const ICONES = {
   bowl: Soup, road: Route, fuel: Fuel, bus: Bus, wrench: Wrench, tire: CircleDot, worker: HardHat,
@@ -34,6 +34,20 @@ export const BadgeStatut = ({ statut }) => (
     <PointStatut statut={statut} /> {STATUT_COURT[statut] || statut}
   </span>
 );
+
+/** Couleur de l'état d'une demande (cahier SAF, point 1) */
+export const couleurEtat = (d) => ETATS[etatDe(d)].couleur;
+
+/** Étiquette de couleur de l'état : libellé complet (avec le niveau attendu) ou court */
+export function EtiquetteEtat({ d, complet = true, className = "" }) {
+  const k = etatDe(d);
+  return (
+    <span style={{ backgroundColor: ETATS[k].couleur, color: k === "attente" ? "#3D2E00" : "#FFFFFF" }}
+      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold leading-snug ${className}`}>
+      {complet ? libelleEtat(d) : ETATS[k].court}
+    </span>
+  );
+}
 
 /** JJ/MM HH:MM à partir d'un horodatage en millisecondes */
 export const formatDateHeure = (ts) => {

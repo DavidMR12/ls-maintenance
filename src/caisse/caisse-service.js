@@ -78,6 +78,19 @@ export function suivreDemandesEnAttente(callback, onErreur) {
     (snap) => callback(versListe(snap)), (err) => { console.error("Demandes en attente :", err); onErreur?.(err); });
 }
 
+/** Validées à payer et payées sans justificatif complet, tous mois confondus (champ `etat`, v52) */
+export function suivreDemandesATraiter(callback, onErreur) {
+  return onSnapshot(query(collection(db, "demandes"), where("etat", "in", ["a_payer", "paye_attente"])),
+    (snap) => callback(versListe(snap)), (err) => { console.error("Demandes à payer / à justifier :", err); onErreur?.(err); });
+}
+
+/** Marqueurs des mises à jour de données déjà faites (caisse_config/migrations) : null tant que non lu */
+export function suivreMigrations(callback) {
+  return onSnapshot(doc(db, "caisse_config", "migrations"),
+    (snap) => callback(snap.exists() ? snap.data() : {}),
+    (err) => { console.error("Migrations :", err); });
+}
+
 /** Une demande précise (ouverte depuis un autre mois) */
 export function suivreDemande(id, callback) {
   return onSnapshot(doc(db, "demandes", id),

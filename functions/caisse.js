@@ -18,7 +18,8 @@ import personnelInitial from "./shared/personnel-initial.json" with { type: "jso
 import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
-  creerDemande as transitionCreer, valider, refuser, payer, joindreRecu, modifier, annuler, validerPersonnel,
+  creerDemande as transitionCreer, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
+  validerPersonnel, avecEtat, etatDe,
   peutVoirSolde, montantMouvement,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
   ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui,
@@ -105,7 +106,8 @@ async function agir(request, appliquer, ensuite = null) {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new ErreurCaisse("not-found", "Demande introuvable.");
     const now = Date.now();
-    const d = metier(() => appliquer(snap.data(), u, config, now));
+    // État affiché (à payer, justificatif en attente…) recopié à chaque action : voir shared/caisse/etat.js
+    const d = avecEtat(metier(() => appliquer(snap.data(), u, config, now)));
     tx.set(ref, d);
     if (ensuite) ensuite(tx, d, u, now);
     return { id, num: d.num, statut: d.statut };
@@ -179,10 +181,36 @@ async function definirSoldeCaisse(request) {
   return { ok: true };
 }
 
-const joindreRecuDemande = (request) => agir(request, (d, u, config, now) =>
-  joindreRecu(d, u, config, {
+/** Reçu de paiement / preuve de transfert, joint par la caisse */
+const joindreRecuPaiementDemande = (request) => agir(request, (d, u, config, now) =>
+  joindreRecuPaiement(d, u, config, { now, photo: photoPropre(request.data?.photo, now), note: texte(request.data?.note) }));
+
+/** Pièce justificative de la dépense (et photo des articles achetés), jointe par le demandeur */
+const joindreJustificatifDemande = (request) => agir(request, (d, u, config, now) =>
+  joindreJustificatif(d, u, config, {
     now, photo: photoPropre(request.data?.photo, now), photoArticles: photoPropre(request.data?.photoArticles, now), note: texte(request.data?.note),
   }));
+
+/**
+ * Recopie l'état affiché dans les demandes écrites avant la v52 (sans champ `etat`), une seule fois :
+ * lancé automatiquement par l'application d'un compte DG ou support. Marqueur : caisse_config/migrations.etats
+ */
+async function recalculerEtatsDemandes(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.includes("DG")) throw new ErreurCaisse("permission-denied", "Réservé à la Direction.");
+  const snap = await db().collection("demandes").get();
+  let n = 0;
+  let batch = db().batch();
+  for (const doc of snap.docs) {
+    const etat = etatDe(doc.data());
+    if (doc.data().etat === etat) continue;
+    batch.update(doc.ref, { etat });
+    if (++n % 400 === 0) { await batch.commit(); batch = db().batch(); }
+  }
+  batch.set(db().doc("caisse_config/migrations"), { etats: Date.now() }, { merge: true });
+  await batch.commit();
+  return { ok: true, n };
+}
 
 const modifierDemande = (request) => agir(request, (d, u, config, now) =>
   modifier(d, request.data?.v || {}, u, config, { now, nouvellesPhotos: photosPropres(request.data?.photos, now) }));
@@ -340,7 +368,8 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
   retourAuDepot(pneu, { depot: config.depot, motif: texte(request.data?.motif) }));
 
 export const COMMANDES_CAISSE = {
-  creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuDemande,
+  creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
+  recalculerEtatsDemandes,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,
   receptionnerLotPneus, transfererPneus, retournerPneusAuDepot,

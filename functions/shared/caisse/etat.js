@@ -1,0 +1,83 @@
+// État affiché d'une demande et classement par priorité (cahier SAF du 12/10/2026, points 1, 2, 13, 15).
+// L'état combine le statut, le paiement et les justificatifs ; le serveur le recopie dans la demande
+// (`etat`) à chaque action, pour lister les demandes à payer ou à justifier de tous les mois.
+import { etapeCourante, aRecuPaiement, aJustificatif, nomCle } from "./permissions.js";
+
+export const ETATS = {
+  attente: { libelle: "En attente de validation", court: "En attente", couleur: "#FFC000" },
+  a_payer: { libelle: "Validée – à payer", court: "À payer", couleur: "#2F75B5" },
+  paye_attente: { libelle: "Payée – justificatif en attente", court: "Justif. en attente", couleur: "#ED7D31" },
+  justifiee: { libelle: "Payée – justifiée", court: "Justifiée", couleur: "#00B050" },
+  refuse: { libelle: "Rejetée", court: "Rejetée", couleur: "#808080" },
+  annule: { libelle: "Annulée", court: "Annulée", couleur: "#808080" },
+};
+
+/** Clé de l'état : attente | a_payer | paye_attente | justifiee | refuse | annule */
+export function etatDe(d) {
+  if (d.statut !== "valide") return ETATS[d.statut] ? d.statut : "annule";
+  if (!d.paiement) return "a_payer";
+  return aRecuPaiement(d) && aJustificatif(d) ? "justifiee" : "paye_attente";
+}
+
+const NIVEAUX = { DG: "Direction", RAF: "RAF", TECH: "Resp. technique", OPS: "Resp. opérations", CAISSE: "Caisse", SUP: "Superviseur" };
+
+/** Niveau attendu d'une demande en attente : « RAF », « Direction », « RAF / Direction »… */
+export function niveauAttendu(d) {
+  const e = etapeCourante(d);
+  if (!e) return "";
+  if (e.niveau) return e.niveau;
+  return [...new Set((e.roles || []).map((r) => NIVEAUX[r] || r))].join(" / ");
+}
+
+/** Libellé complet de l'état, avec le niveau attendu pour une demande en attente */
+export function libelleEtat(d) {
+  const k = etatDe(d);
+  const n = k === "attente" ? niveauAttendu(d) : "";
+  return n ? `${ETATS.attente.libelle} – ${n}` : ETATS[k].libelle;
+}
+
+/** Ce qui manque à une demande payée : « reçu de paiement », « pièce justificative » */
+export function justificatifsManquants(d) {
+  if (etatDe(d) !== "paye_attente") return [];
+  return [!aRecuPaiement(d) && "reçu de paiement", !aJustificatif(d) && "pièce justificative"].filter(Boolean);
+}
+
+const roles = (u) => (Array.isArray(u?.roles) ? u.roles : []);
+/** L'étape revient-elle à cette personne (par son rôle, et par son nom pour une étape nominative) ? */
+const etapeDe = (e, u) => !!e && (e.roles || []).some((r) => roles(u).includes(r)) && (!e.nom || nomCle(u?.nom) === nomCle(e.nom));
+
+/**
+ * Groupe de priorité d'une demande pour la personne connectée (point 15) :
+ * 1 = à valider par elle (pour la caisse : validées à payer) ;
+ * 2 = arrivera chez elle après un niveau précédent (pour la caisse : payées, justificatif en attente) ;
+ * 3 = autres demandes.
+ * Seul le rôle compte : la validation « partout » de la Direction ne met pas une demande dans son groupe 1.
+ */
+export function groupePriorite(d, u) {
+  if (d.statut === "attente") {
+    const c = d.circuit || [];
+    if (etapeDe(c[d.etape], u)) return 1;
+    if (c.slice((d.etape || 0) + 1).some((e) => etapeDe(e, u))) return 2;
+    return 3;
+  }
+  if (roles(u).includes("CAISSE")) {
+    const k = etatDe(d);
+    if (k === "a_payer") return 1;
+    if (k === "paye_attente") return 2;
+  }
+  return 3;
+}
+
+/** Titres des groupes : ceux de la caisse quand la personne n'a que ce rôle de traitement */
+export function titresGroupes(u) {
+  return roles(u).includes("CAISSE")
+    ? { 1: "À payer", 2: "Payées – justificatif en attente", 3: "Autres demandes" }
+    : { 1: "À valider par moi", 2: "En attente d’une validation préalable", 3: "Autres demandes" };
+}
+
+/** Classement : groupe 1, puis 2, puis 3 ; dans chaque groupe, la plus ancienne (soumission) d'abord */
+export function classerParPriorite(liste, u) {
+  return liste
+    .map((d) => ({ d, g: groupePriorite(d, u) }))
+    .sort((x, y) => x.g - y.g || (x.d.createdAt || 0) - (y.d.createdAt || 0));
+}

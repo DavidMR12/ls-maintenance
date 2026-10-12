@@ -8,7 +8,8 @@ export const ROLES = {
   "TECH": "Resp. technique (maintenance)",
   "OPS": "Resp. opérations",
   "CAISSE": "Caisse / payeur",
-  "SUP": "Superviseur / demandeur"
+  "SUP": "Superviseur / demandeur",
+  "COURSIER": "Coursier"
 };
 
 export const STATUTS = {
@@ -473,17 +474,12 @@ export const CONFIG_DEFAUT = {
 
 export const CONSTANTES = {
   "positionsPiece": [
-    "Sans objet",
     "Avant gauche",
     "Avant droit",
     "Arrière gauche",
     "Arrière droit",
-    "Essieu 1",
-    "Essieu 2",
-    "Essieu 3",
-    "Essieu 4",
-    "Tracteur",
-    "Remorque"
+    "Autre (à préciser)",
+    "Sans objet"
   ],
   "qualites": [
     "Origine constructeur",

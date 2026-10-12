@@ -46,7 +46,7 @@ service cloud.firestore {
     // écriture uniquement par les Cloud Functions (functions/caisse.js)
     function membreCaisse() {
       return request.auth != null && request.auth.token.get('actif', false) == true
-        && request.auth.token.get('c', '') in ['DG', 'RAF', 'TECH', 'OPS', 'CAISSE', 'SUP'];
+        && request.auth.token.get('c', '') in ['DG', 'RAF', 'TECH', 'OPS', 'CAISSE', 'SUP', 'COURSIER'];
     }
     match /demandes/{id} {
       allow read: if membreCaisse();

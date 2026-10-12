@@ -3,9 +3,10 @@ import { SITES, siteActuel, tousLesSites, verifierNouveauSite } from "../sites.j
 import {
   CONFIG_DEFAUT, calculerTotaux, lignePiece, estMobileMoney, formatF,
   palierPour, circuitPour, etapesDuPalier,
-  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler,
+  peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
-  creerDemande, valider, refuser, payer, joindreRecu, modifier, annuler, ErreurMetier,
+  creerDemande, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler, ErreurMetier,
+  etatDe, libelleEtat, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
   fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, listeSites, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
 } from "./index.js";
@@ -114,12 +115,21 @@ describe("Permissions", () => {
     expect(peutPayer({ ...v, paiement: { at: 1 } }, CAISSE)).toBe(false);
     expect(peutPayer(d(), CAISSE)).toBe(false);
   });
-  it("joindre le reçu : validée et payée sans reçu, Caisse/RAF/DG ou le demandeur", () => {
+  it("reçu de paiement : validée et payée sans reçu, Caisse/RAF/DG", () => {
     const p = { ...d(), statut: "valide", paiement: { at: 1 } };
-    expect(peutJoindreRecu(p, CAISSE)).toBe(true);
-    expect(peutJoindreRecu(p, SUP)).toBe(true);
-    expect(peutJoindreRecu(p, AUTRE)).toBe(false);
-    expect(peutJoindreRecu({ ...p, recu: { at: 1 } }, CAISSE)).toBe(false);
+    expect(peutJoindreRecuPaiement(p, CAISSE)).toBe(true);
+    expect(peutJoindreRecuPaiement(p, SUP)).toBe(false);
+    expect(peutJoindreRecuPaiement({ ...p, paiement: { at: 1, photo: PHOTO } }, CAISSE)).toBe(false);
+    expect(peutJoindreRecuPaiement({ ...p, recuPaiement: { at: 1 } }, CAISSE)).toBe(false);
+  });
+  it("pièce justificative : validée et payée, par le demandeur (ou la DG), une seule fois", () => {
+    const p = { ...d(), statut: "valide", paiement: { at: 1 } };
+    expect(peutJoindreJustificatif(p, SUP)).toBe(true);
+    expect(peutJoindreJustificatif(p, DG)).toBe(true);
+    expect(peutJoindreJustificatif(p, CAISSE)).toBe(false);
+    expect(peutJoindreJustificatif(p, AUTRE)).toBe(false);
+    expect(peutJoindreJustificatif({ ...p, justificatif: { at: 1 } }, SUP)).toBe(false);
+    expect(peutJoindreJustificatif({ ...d(), statut: "valide" }, SUP)).toBe(false);
   });
   it("modifier : en attente à l'étape 0 ou refusée, par le demandeur ou la DG", () => {
     expect(peutModifier(d(), SUP)).toBe(true);
@@ -251,14 +261,18 @@ describe("Transitions", () => {
     expect(r.statut).toBe("refuse");
     expect(r.refus.motif).toBe("Devis manquant");
   });
-  it("paiement puis reçu (photo obligatoire)", () => {
+  it("paiement, puis reçu de paiement (caisse) et pièce justificative (demandeur), photos obligatoires", () => {
     let d = { ...nouvelle(), statut: "valide" };
-    expect(() => joindreRecu(d, CAISSE, config, { now: NOW, photo: { id: "p" } })).toThrow();
+    expect(() => joindreRecuPaiement(d, CAISSE, config, { now: NOW, photo: { id: "p" } })).toThrow();
     d = payer(d, CAISSE, config, { now: NOW, mode: "Espèces", ref: "C-12" });
     expect(d.paiement.ref).toBe("C-12");
-    expect(() => joindreRecu(d, CAISSE, config, { now: NOW, photo: null })).toThrow(/photo/);
-    d = joindreRecu(d, SUP, config, { now: NOW, photo: { id: "r" }, note: "Facture 0245" });
-    expect(d.recu.photo.id).toBe("r");
+    expect(() => joindreRecuPaiement(d, CAISSE, config, { now: NOW, photo: null })).toThrow(/photo/);
+    expect(() => joindreJustificatif(d, CAISSE, config, { now: NOW, photo: { id: "f" } })).toThrow(/justificative/);
+    d = joindreRecuPaiement(d, CAISSE, config, { now: NOW, photo: { id: "r" } });
+    expect(d.recuPaiement.photo.id).toBe("r");
+    d = joindreJustificatif(d, SUP, config, { now: NOW, photo: { id: "f" }, note: "Facture 0245" });
+    expect(d.justificatif.photo.id).toBe("f");
+    expect(d.histo.at(-1).action).toBe("Pièce justificative jointe");
   });
   it("modification : retour en attente à l'étape 0, circuit recalculé, paiement et reçu effacés, photos ajoutées", () => {
     const r = refuser(maint(), RAF, config, { now: NOW, motif: "Montant trop élevé" });
@@ -485,17 +499,17 @@ describe("photos obligatoires (rations, articles achetés)", () => {
     expect(sans.bloquant).toBe(true);
     expect(validerConfig({ ...CONFIG_DEFAUT, types: cfg.types.map((t) => ({ ...t, photo: false })) }).config.types.find((t) => t.k === "ration").photo).toBe(true);
   });
-  it("pièces : le reçu exige aussi la photo des articles achetés", () => {
+  it("pièces : la pièce justificative exige aussi la photo des articles achetés", () => {
     let d = { ...nouvelle(), type: "pieces", statut: "valide", paiement: { at: NOW } };
     expect(exigePhotoArticles(d)).toBe(true);
-    expect(() => joindreRecu(d, CAISSE, config, { now: NOW, photo: PHOTO })).toThrow("photo des articles");
-    d = joindreRecu(d, CAISSE, config, { now: NOW, photo: PHOTO, photoArticles: { ...PHOTO, label: "Articles achetés" } });
-    expect(d.recu.photoArticles.label).toBe("Articles achetés");
+    expect(() => joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO })).toThrow("photo des articles");
+    d = joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO, photoArticles: { ...PHOTO, label: "Articles achetés" } });
+    expect(d.justificatif.photoArticles.label).toBe("Articles achetés");
   });
-  it("ration : le reçu seul suffit", () => {
+  it("ration : la pièce justificative seule suffit", () => {
     const d = { ...nouvelle(), statut: "valide", paiement: { at: NOW } };
     expect(exigePhotoArticles(d)).toBe(false);
-    expect(joindreRecu(d, CAISSE, config, { now: NOW, photo: PHOTO }).recu.photo).toEqual(PHOTO);
+    expect(joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO }).justificatif.photo).toEqual(PHOTO);
   });
 });
 
@@ -585,5 +599,99 @@ describe("plusieurs sites par demande", () => {
   });
   it("aucun site : envoi bloqué", () => {
     expect(controlerDemande(avecTotaux(form({ site: "", sites: [] })), { config, photos: [PHOTO], aujourdhui: "2026-10-06" }).bloquant).toBe(true);
+  });
+});
+
+describe("statuts, couleurs et justificatifs (cahier SAF, points 1, 2, 13)", () => {
+  const maint = () => creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 100000 }] }),
+    SUP, config, { now: NOW, num: "LS-2610-002" });
+  it("en attente : jaune, avec le niveau attendu", () => {
+    let d = maint();
+    expect(d.etat).toBe("attente");
+    expect(libelleEtat(d)).toBe("En attente de validation – Resp. technique");
+    d = valider(d, TECH, config, { now: NOW });
+    expect(niveauAttendu(d)).toBe("RAF");
+    d = valider(d, RAF, config, { now: NOW });
+    expect(libelleEtat(d)).toBe("En attente de validation – Direction");
+    expect(niveauAttendu(nouvelle())).toBe("RAF / Direction");
+  });
+  it("validée → à payer → payée, justificatif en attente → justifiée", () => {
+    let d = { ...nouvelle(), statut: "valide" };
+    expect(etatDe(d)).toBe("a_payer");
+    expect(libelleEtat(d)).toBe("Validée – à payer");
+    d = payer(d, CAISSE, config, { now: NOW, mode: "Espèces" });
+    expect(etatDe(d)).toBe("paye_attente");
+    expect(justificatifsManquants(d)).toEqual(["reçu de paiement", "pièce justificative"]);
+    d = joindreRecuPaiement(d, CAISSE, config, { now: NOW, photo: PHOTO });
+    expect(justificatifsManquants(d)).toEqual(["pièce justificative"]);
+    d = joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO });
+    expect(etatDe(d)).toBe("justifiee");
+    expect(libelleEtat(d)).toBe("Payée – justifiée");
+    expect(avecEtat(d).etat).toBe("justifiee");
+  });
+  it("la preuve jointe au paiement compte comme reçu ; l'ancien reçu unique compte pour les deux", () => {
+    const p = payer({ ...nouvelle(), statut: "valide" }, CAISSE, config, { now: NOW, mode: "Wave", photo: PHOTO });
+    expect(justificatifsManquants(p)).toEqual(["pièce justificative"]);
+    expect(etatDe({ ...nouvelle(), statut: "valide", paiement: { at: 1 }, recu: { photo: PHOTO } })).toBe("justifiee");
+  });
+  it("rejetée et annulée : grises", () => {
+    expect(libelleEtat(refuser(maint(), RAF, config, { now: NOW, motif: "Devis manquant" }))).toBe("Rejetée");
+    expect(etatDe(annuler(nouvelle(), SUP, config, { now: NOW }))).toBe("annule");
+  });
+  it("une modification efface paiement et justificatifs", () => {
+    const r = refuser(maint(), RAF, config, { now: NOW, motif: "Montant trop élevé" });
+    const m = modifier({ ...r, photos: [PHOTO], justificatif: { at: 1 } }, form(), SUP, config, { now: NOW });
+    expect(m.justificatif).toBeNull();
+    expect(m.recuPaiement).toBeNull();
+  });
+});
+
+describe("classement par priorité de validation (point 15)", () => {
+  const maint = (o = {}) => ({ ...creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 100000 }] }),
+    SUP, config, { now: NOW, num: "x" }), ...o });
+  it("RAF : à valider par elle, puis en attente d'un niveau précédent, puis le reste", () => {
+    expect(groupePriorite(maint(), RAF)).toBe(2); // attend d'abord le resp. technique
+    expect(groupePriorite(maint({ etape: 1 }), RAF)).toBe(1);
+    expect(groupePriorite(maint({ etape: 2 }), RAF)).toBe(3);
+    expect(groupePriorite({ ...maint(), statut: "valide" }, RAF)).toBe(3);
+  });
+  it("Direction : la validation « partout » ne la met pas en groupe 1", () => {
+    expect(groupePriorite(maint(), DG)).toBe(2);
+    expect(groupePriorite(maint({ etape: 2 }), DG)).toBe(1);
+  });
+  it("étape nominative : seule la personne désignée", () => {
+    const s = { ...maint(), circuit: [{ label: "x", roles: ["CAISSE"], nom: "KONE TILOKENI", strict: true, fait: null }], etape: 0 };
+    expect(groupePriorite(s, { ...CAISSE, nom: "Koné Tilokeni" })).toBe(1);
+    expect(groupePriorite(s, CAISSE)).toBe(3);
+  });
+  it("Caisse : à payer, puis payées sans justificatif", () => {
+    const v = { ...nouvelle(), statut: "valide" };
+    expect(groupePriorite(v, CAISSE)).toBe(1);
+    expect(groupePriorite({ ...v, paiement: { at: 1 } }, CAISSE)).toBe(2);
+    expect(groupePriorite({ ...v, paiement: { at: 1 }, recu: { at: 1 } }, CAISSE)).toBe(3);
+  });
+  it("dans un groupe, la plus ancienne d'abord", () => {
+    const l = classerParPriorite([maint({ id: "b", etape: 1, createdAt: 3 }), maint({ id: "c", createdAt: 1 }), maint({ id: "a", etape: 1, createdAt: 2 })], RAF);
+    expect(l.map((x) => x.d.id)).toEqual(["a", "b", "c"]);
+    expect(l.map((x) => x.g)).toEqual([1, 1, 2]);
+  });
+});
+
+describe("localisation des pièces (point 16)", () => {
+  const ctl = (lignes) => controlerDemande(avecTotaux(form({
+    type: "pieces", service: "Maintenance", camion: "1791LR01", modele: "HOWO 371", cause: "Usure normale", devis: "2", lignes,
+  })), { config, photos: [{ label: "Justificatif" }], aujourdhui: "2026-10-06" });
+  const piece = (p) => lignePiece({ fam: "Filtration", nom: "Filtre à huile", qte: 1, pu: 8000, qual: "Adaptable", ref: "JX0818", ...p });
+  it("liste du cahier des charges", () => {
+    expect(CONSTANTES.positionsPiece).toEqual(["Avant gauche", "Avant droit", "Arrière gauche", "Arrière droit", "Autre (à préciser)", "Sans objet"]);
+  });
+  it("obligatoire ; « Sans objet » accepté pour une pièce sans position", () => {
+    expect(ctl([piece({ pos: "" })]).bloquant).toBe(true);
+    expect(ctl([piece({ pos: "Sans objet" })]).bloquant).toBe(false);
+    expect(ctl([piece({ fam: "Freinage", nom: "Tambour", pos: "Sans objet" })]).bloquant).toBe(true);
+    expect(ctl([piece({ fam: "Freinage", nom: "Tambour", pos: "Essieu 2 droit" })]).bloquant).toBe(false);
+  });
+  it("affichée dans le libellé de la ligne", () => {
+    expect(piece({ pos: "Avant gauche" }).lib).toContain("localisation : Avant gauche");
   });
 });

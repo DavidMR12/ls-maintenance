@@ -18,7 +18,7 @@ export const exigePhotoArticles = (d) => TYPES_ARTICLES.includes(d?.type);
 /** Demande envoyée sans fournisseur (avant la règle) : à corriger avant toute validation */
 export const fournisseurManquant = (d) => String(d?.fournisseur || "").trim().length < 2;
 
-const nomCle = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+export const nomCle = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 
 export function peutValider(d, u, config) {
   const e = etapeCourante(d);
@@ -39,9 +39,22 @@ export function peutPayer(d, u) {
   return a(u, "CAISSE") || a(u, "RAF") || a(u, "DG");
 }
 
-export function peutJoindreRecu(d, u) {
-  if (d.statut !== "valide" || !d.paiement || d.recu) return false;
-  return a(u, "CAISSE") || a(u, "RAF") || a(u, "DG") || estDemandeur(d, u);
+// Après paiement, deux documents (cahier SAF, point 2) :
+//  - le reçu de paiement ou la preuve de transfert (Wave, banque), joint par la caisse — au paiement
+//    (`paiement.photo`) ou après (`recuPaiement`) ;
+//  - la pièce justificative de la dépense (facture, ticket, bon), jointe par le demandeur (`justificatif`).
+// Une demande payée avant ce découpage avec son ancien « reçu » (`recu`) compte comme complète.
+export const aRecuPaiement = (d) => !!(d?.paiement?.photo || d?.recuPaiement || d?.recu);
+export const aJustificatif = (d) => !!(d?.justificatif || d?.recu);
+
+export function peutJoindreRecuPaiement(d, u) {
+  if (d.statut !== "valide" || !d.paiement || aRecuPaiement(d)) return false;
+  return a(u, "CAISSE") || a(u, "RAF") || a(u, "DG");
+}
+
+export function peutJoindreJustificatif(d, u) {
+  if (d.statut !== "valide" || !d.paiement || aJustificatif(d)) return false;
+  return estDemandeur(d, u) || a(u, "DG");
 }
 
 export function peutModifier(d, u) {

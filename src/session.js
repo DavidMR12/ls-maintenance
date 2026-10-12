@@ -233,4 +233,5 @@ export const LIBELLES_ROLE_CAISSE = {
   OPS: "Resp. opérations",
   CAISSE: "Caisse / payeur",
   SUP: "Demandeur",
+  COURSIER: "Coursier",
 };

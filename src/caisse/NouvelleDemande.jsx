@@ -23,7 +23,7 @@ function ligneVide(k, config) {
   const famPneu = config.catalogue.find((c) => norm(c.fam).startsWith("pneu"));
   return {
     lib: "", mt: "",
-    piece: { fam: k === "pneu" && famPneu ? famPneu.fam : "", choix: "", libre: "", pos: "Sans objet", spec: "", ref: "", qual: CONSTANTES.qualites[0], qte: 1, pu: "" },
+    piece: { fam: k === "pneu" && famPneu ? famPneu.fam : "", choix: "", libre: "", pos: "", posLibre: "", spec: "", ref: "", qual: CONSTANTES.qualites[0], qte: 1, pu: "" },
   };
 }
 
@@ -47,7 +47,7 @@ function formulaireDe(d, config, executants) {
       const p = l.piece || {};
       const fam = config.catalogue.find((c) => c.fam === p.fam);
       const dansListe = fam && fam.pieces.includes(p.nom);
-      return { lib: "", mt: "", piece: { ...p, choix: dansListe ? p.nom : p.nom ? "__autre" : "", libre: dansListe ? "" : p.nom || "", pu: String(p.pu || "") } };
+      return { lib: "", mt: "", piece: { ...p, ...choixLocalisation(p.pos), choix: dansListe ? p.nom : p.nom ? "__autre" : "", libre: dansListe ? "" : p.nom || "", pu: String(p.pu || "") } };
     }),
     benef: d.groupe?.length ? "" : d.benef, beneficiaires: d.beneficiaires || [], wave: d.wave || "",
     groupeActif: !!d.groupe?.length, groupe: (d.groupe || []).map((p) => ({ ...p, montant: String(p.montant || "") })), executant: connu ? d.executant : d.executant ? "__autre" : "",
@@ -63,7 +63,7 @@ function valeurs(f, config, executants) {
   const groupe = peutEtreGroupe(f.type) && f.groupeActif ? nettoyerGroupe(f.groupe) : null;
   const lignes = groupe ? lignesDuGroupe(groupe, typeDe(f.type, config).nom) : f.lignes
     .map((l) => (pieces
-      ? lignePiece({ ...l.piece, nom: l.piece.choix === "__autre" ? l.piece.libre.trim() : l.piece.choix })
+      ? lignePiece({ ...l.piece, nom: l.piece.choix === "__autre" ? l.piece.libre.trim() : l.piece.choix, pos: localisationSaisie(l.piece) })
       : { lib: l.lib.trim(), mt: Math.round(Number(l.mt)) || 0 }))
     .filter((l) => (l.piece ? l.piece.fam || l.piece.nom || l.piece.pu : l.lib || l.mt));
   const { montant, frais, total } = calculerTotaux(lignes, f.mode, config.fraisPct);
@@ -809,6 +809,19 @@ function BoutonPhoto({ icone: I, label, onClick }) {
 }
 
 /** Une pièce : famille, pièce exacte, référence, précision, position, qualité, quantité, prix */
+// Localisation d'une pièce (cahier SAF, point 16) : un choix de la liste, ou « Autre (à préciser) » + texte.
+// Dans la demande, `pos` garde le texte final (le choix, ou la précision saisie).
+const AUTRE_LOCALISATION = "Autre (à préciser)";
+/** Choix affiché à partir de la valeur enregistrée (les anciennes valeurs hors liste passent en « Autre ») */
+function choixLocalisation(pos = "", posLibre = "") {
+  if (!pos || CONSTANTES.positionsPiece.includes(pos)) return { pos, posLibre: pos === AUTRE_LOCALISATION ? posLibre : "" };
+  return { pos: AUTRE_LOCALISATION, posLibre: pos };
+}
+const localisationSaisie = (p) => {
+  const c = choixLocalisation(p.pos, p.posLibre);
+  return c.pos === AUTRE_LOCALISATION ? c.posLibre.trim() : c.pos;
+};
+
 function LignePiece({ l, config, onChange, onRetirer }) {
   const p = l.piece;
   const fam = config.catalogue.find((c) => c.fam === p.fam);
@@ -842,11 +855,18 @@ function LignePiece({ l, config, onChange, onRetirer }) {
         <Champ label={ex.label} requis={ex.req}>
           <input value={p.spec} onChange={(e) => onChange({ spec: e.target.value })} placeholder={ex.ph} className={classeChamp} />
         </Champ>
-        <Champ label="Position / côté" requis={ex.pos}>
-          <select value={p.pos} onChange={(e) => onChange({ pos: e.target.value })} className={classeChamp}>
+        <Champ label="Localisation" requis>
+          <select value={choixLocalisation(p.pos, p.posLibre).pos} onChange={(e) => onChange({ pos: e.target.value, posLibre: "" })} className={classeChamp}>
+            <option value="">— choisir —</option>
             {CONSTANTES.positionsPiece.map((x) => <option key={x}>{x}</option>)}
           </select>
         </Champ>
+        {choixLocalisation(p.pos, p.posLibre).pos === AUTRE_LOCALISATION && (
+          <Champ label="Localisation précise" requis>
+            <input value={choixLocalisation(p.pos, p.posLibre).posLibre} onChange={(e) => onChange({ pos: AUTRE_LOCALISATION, posLibre: e.target.value })}
+              placeholder="ex. Essieu 2 droit, remorque" className={classeChamp} />
+          </Champ>
+        )}
         <Champ label="Qualité">
           <select value={p.qual} onChange={(e) => onChange({ qual: e.target.value })} className={classeChamp}>
             {CONSTANTES.qualites.map((x) => <option key={x}>{x}</option>)}

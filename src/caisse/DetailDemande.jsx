@@ -2,14 +2,15 @@
 import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2 } from "lucide-react";
 import {
-  STATUTS, formatF, formatDate, typeDe, etapeCourante,
-  peutValider, peutRefuser, peutPayer, peutJoindreRecu, peutModifier, peutAnnuler, fournisseurManquant, exigePhotoArticles, listeCamions,
+  formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
+  peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
+  fournisseurManquant, exigePhotoArticles, listeCamions,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
 import { iconeArticle } from "../IconeArticle";
 import { getEngin } from "../data/parc";
-import { COULEURS_STATUT, PointStatut, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure } from "./ui";
+import { EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure } from "./ui";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier }) {
   const chargee = toutes.find((d) => d.id === id);
@@ -26,19 +27,25 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
 
   const t = typeDe(d.type, config);
   const e = etapeCourante(d);
-  const couleurs = COULEURS_STATUT[d.statut] || COULEURS_STATUT.annule;
+  const couleur = couleurEtat(d);
+  const manque = justificatifsManquants(d);
+  const signe = (x) => (x ? `Joint par ${x.by?.nom || "—"} · ${formatDateHeure(x.at)}${x.note ? ` · ${x.note}` : ""}` : "");
   const boutons = [
     peutValider(d, utilisateur, config) && !fournisseurManquant(d) && { k: "valider", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-emerald-600 text-white" },
     peutRefuser(d, utilisateur, config) && { k: "refuser", label: "Refuser", icone: X, cls: "bg-red-600 text-white" },
     peutPayer(d, utilisateur) && { k: "payer", label: "Marquer payé", icone: Banknote, cls: "bg-ls-blue-700 text-white" },
-    peutJoindreRecu(d, utilisateur) && { k: "recu", label: "Joindre le reçu", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
+    peutJoindreRecuPaiement(d, utilisateur) && { k: "recuPaiement", label: "Joindre le reçu de paiement", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
+    peutJoindreJustificatif(d, utilisateur) && { k: "justificatif", label: "Joindre la pièce justificative", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
     peutModifier(d, utilisateur) && { k: "modifier", label: d.statut === "refuse" ? "Corriger et renvoyer" : "Modifier", icone: Pencil, cls: "bg-white border-2 border-slate-300 text-slate-700" },
     peutAnnuler(d, utilisateur) && { k: "annuler", label: "Annuler la demande", icone: Trash2, cls: "bg-white border-2 border-slate-300 text-slate-700" },
   ].filter(Boolean);
 
   const toutesPhotos = [
     ...(d.photos || []),
-    ...(d.paiement?.photo ? [{ ...d.paiement.photo, label: "Preuve de paiement" }] : []),
+    ...(d.paiement?.photo ? [{ ...d.paiement.photo, label: "Reçu de paiement" }] : []),
+    ...(d.recuPaiement?.photo ? [{ ...d.recuPaiement.photo, label: "Reçu de paiement" }] : []),
+    ...(d.justificatif?.photo ? [{ ...d.justificatif.photo, label: "Pièce justificative" }] : []),
+    ...(d.justificatif?.photoArticles ? [{ ...d.justificatif.photoArticles, label: "Articles achetés" }] : []),
     ...(d.recu?.photo ? [{ ...d.recu.photo, label: "Reçu" }] : []),
     ...(d.recu?.photoArticles ? [{ ...d.recu.photoArticles, label: "Articles achetés" }] : []),
   ];
@@ -53,9 +60,9 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   return (
     <div className="space-y-4">
       {retour}
-      <div className={`rounded-2xl border-2 p-4 space-y-2 ${couleurs.bandeau}`}>
+      <div className="rounded-2xl border-2 p-4 space-y-2 bg-white text-slate-900" style={{ borderColor: couleur, backgroundColor: `${couleur}14` }}>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-black"><PointStatut statut={d.statut} /> {STATUTS[d.statut]}</div>
+          <EtiquetteEtat d={d} className="text-xs" />
           <span className="font-mono text-xs font-bold">{d.num}</span>
         </div>
         <div className="flex items-start justify-between gap-3">
@@ -77,8 +84,10 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           <div className="flex flex-wrap gap-3 text-sm font-bold">
             {d.paiement ? <span className="flex items-center gap-1"><Check className="w-4 h-4" /> Payé le {formatDateHeure(d.paiement.at)}</span>
               : <span className="flex items-center gap-1"><Banknote className="w-4 h-4" /> À payer par {d.executantNom}</span>}
-            {d.recu && <span className="flex items-center gap-1"><Receipt className="w-4 h-4" /> Reçu joint</span>}
           </div>
+        )}
+        {manque.length > 0 && (
+          <div className="text-sm font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>
         )}
       </div>
 
@@ -107,9 +116,13 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           <Etape n={(d.circuit || []).length + 1} etat={d.paiement ? "fait" : d.statut === "valide" ? "encours" : ""} titre="Paiement"
             qui={`${d.executantNom || ""} · ${d.mode || ""}`}
             detail={d.paiement ? `Payé par ${d.paiement.by?.nom || "—"} · ${formatDateHeure(d.paiement.at)}${d.paiement.ref ? ` · réf. ${d.paiement.ref}` : ""}` : ""} />
-          <Etape n={(d.circuit || []).length + 2} etat={d.recu ? "fait" : d.paiement && d.statut === "valide" ? "encours" : ""} titre={exigePhotoArticles(d) ? "Reçu et photo des articles achetés" : "Reçu / justificatif de dépense"}
-            qui={d.recu ? "" : "photo du reçu, de la facture ou du bon"}
-            detail={d.recu ? `Joint par ${d.recu.by?.nom || "—"} · ${formatDateHeure(d.recu.at)}${d.recu.note ? ` · ${d.recu.note}` : ""}` : ""} />
+          <Etape n={(d.circuit || []).length + 2} etat={aRecuPaiement(d) ? "fait" : d.paiement && d.statut === "valide" ? "encours" : ""}
+            titre="Reçu de paiement (caisse)" qui={aRecuPaiement(d) ? "" : "reçu, ou preuve de transfert Wave / bancaire"}
+            detail={d.paiement?.photo ? "Joint au paiement" : signe(d.recuPaiement || d.recu)} />
+          <Etape n={(d.circuit || []).length + 3} etat={aJustificatif(d) ? "fait" : d.paiement && d.statut === "valide" ? "encours" : ""}
+            titre={exigePhotoArticles(d) ? "Pièce justificative et photo des articles (demandeur)" : "Pièce justificative (demandeur)"}
+            qui={aJustificatif(d) ? "" : "facture, ticket ou bon"}
+            detail={signe(d.justificatif || d.recu)} />
         </ol>
       </Carte>
 
@@ -228,23 +241,24 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
   const [ref, setRef] = useState("");
   const [photo, setPhoto] = useState(null);
   const [photoArticles, setPhotoArticles] = useState(null);
-  const articles = action === "recu" && exigePhotoArticles(d);
+  const articles = action === "justificatif" && exigePhotoArticles(d);
+  const estDocument = action === "recuPaiement" || action === "justificatif";
   const [enCours, setEnCours] = useState("");
 
   const titres = {
     valider: `Valider — ${e?.label || ""}`, refuser: `Refuser la demande ${d.num}`, payer: `Marquer payé — ${d.num}`,
-    recu: `Joindre le reçu — ${d.num}`, annuler: `Annuler la demande ${d.num}`,
+    recuPaiement: `Reçu de paiement — ${d.num}`, justificatif: `Pièce justificative — ${d.num}`, annuler: `Annuler la demande ${d.num}`,
   };
 
   const confirmer = async () => {
     if (action === "refuser" && note.trim().length < 4) { onToast("Indiquez le motif du refus", "err"); return; }
-    if (action === "recu" && !photo) { onToast("Choisissez une photo du reçu", "err"); return; }
+    if (estDocument && !photo) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }
     if (articles && !photoArticles) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
     try {
       let refPhoto = null;
       if (photo) {
         setEnCours("Envoi de la photo…");
-        refPhoto = await envoyerPhotoCaisse(await compresserImage(photo), action === "recu" ? "Reçu" : "Preuve de paiement");
+        refPhoto = await envoyerPhotoCaisse(await compresserImage(photo), action === "justificatif" ? "Pièce justificative" : "Reçu de paiement");
       }
       let refArticles = null;
       if (articles) {
@@ -255,9 +269,11 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
       if (action === "valider") await commandeCaisse("validerDemande", { id: d.id, note });
       if (action === "refuser") await commandeCaisse("refuserDemande", { id: d.id, motif: note });
       if (action === "payer") await commandeCaisse("payerDemande", { id: d.id, mode, ref, photo: refPhoto });
-      if (action === "recu") await commandeCaisse("joindreRecuDemande", { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
+      if (action === "recuPaiement") await commandeCaisse("joindreRecuPaiementDemande", { id: d.id, photo: refPhoto, note });
+      if (action === "justificatif") await commandeCaisse("joindreJustificatifDemande", { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
       if (action === "annuler") await commandeCaisse("annulerDemande", { id: d.id, motif: note });
-      onToast({ valider: "Validation enregistrée", refuser: "Demande refusée", payer: "Paiement enregistré", recu: "Reçu enregistré", annuler: "Demande annulée" }[action]);
+      onToast({ valider: "Validation enregistrée", refuser: "Demande refusée", payer: "Paiement enregistré", recuPaiement: "Reçu de paiement enregistré",
+        justificatif: "Pièce justificative enregistrée", annuler: "Demande annulée" }[action]);
       onClose();
     } catch (err) {
       onToast("❌ " + messageErreur(err), "err");
@@ -289,12 +305,18 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
             <select value={mode} onChange={(ev) => setMode(ev.target.value)} className={classeChamp}>{config.modes.map((m) => <option key={m}>{m}</option>)}</select>
           </Champ>
           <Champ label="Référence / n° de transaction"><input value={ref} onChange={(ev) => setRef(ev.target.value)} placeholder="ex. Wave TXN… ou n° chèque" className={classeChamp} /></Champ>
-          {fichierPhoto("Capture / photo de la preuve de paiement", false)}
+          {fichierPhoto("Reçu de paiement ou preuve de transfert (Wave, banque) — sinon à joindre plus tard", false)}
         </>
       )}
-      {action === "recu" && (
+      {action === "recuPaiement" && (
         <>
-          {fichierPhoto("Photo du reçu / facture / bon", true)}
+          {fichierPhoto("Photo du reçu de paiement ou capture du transfert", true)}
+          <Champ label="Note"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Wave TXN 4F2A…" className={classeChamp} /></Champ>
+        </>
+      )}
+      {action === "justificatif" && (
+        <>
+          {fichierPhoto("Photo de la facture, du ticket ou du bon", true)}
           {articles && (
             <Champ label="Photo des articles achetés" requis>
               <input type="file" accept="image/*" capture="environment" onChange={(ev) => setPhotoArticles(ev.target.files?.[0] || null)} className="block w-full text-sm" />
@@ -310,7 +332,7 @@ function FenetreAction({ action, d, config, onToast, onClose }) {
         <button onClick={confirmer} disabled={!!enCours}
           className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-black text-white disabled:opacity-50 ${action === "refuser" || action === "annuler" ? "bg-red-600" : "bg-emerald-600"}`}>
           {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
-          {{ valider: "Valider", refuser: "Refuser", payer: "Confirmer le paiement", recu: "Enregistrer", annuler: "Annuler la demande" }[action]}
+          {{ valider: "Valider", refuser: "Refuser", payer: "Confirmer le paiement", recuPaiement: "Enregistrer", justificatif: "Enregistrer", annuler: "Annuler la demande" }[action]}
         </button>
         <button onClick={onClose} disabled={!!enCours} className="px-4 py-3 rounded-lg border-2 border-slate-300 font-bold text-slate-700">Fermer</button>
       </div>

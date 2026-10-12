@@ -11,11 +11,15 @@ import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
-  STATUTS, formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas,
-  etapeCourante, peutValider, peutPayer,
+  formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas,
+  etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
+  groupePriorite, classerParPriorite, titresGroupes,
 } from "../../functions/shared/caisse/index.js";
-import { suivreConfigCaisse, suivreDemandesDuMois, suivreDemandesEnAttente, suivrePersonnel, suivreSolde, suivreMouvements } from "./caisse-service";
-import { IconeType, BadgeStatut, COULEURS_STATUT, PointStatut, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure } from "./ui";
+import {
+  suivreConfigCaisse, suivreDemandesDuMois, suivreDemandesEnAttente, suivreDemandesATraiter, suivreMigrations,
+  suivrePersonnel, suivreSolde, suivreMouvements, commandeCaisse,
+} from "./caisse-service";
+import { IconeType, EtiquetteEtat, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure } from "./ui";
 import NouvelleDemande from "./NouvelleDemande";
 import DetailDemande from "./DetailDemande";
 import Parametres from "./Parametres";
@@ -29,6 +33,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const [mois, setMois] = useState(moisDe(aujourdhui()));
   const [duMois, setDuMois] = useState(null);
   const [enAttente, setEnAttente] = useState([]);
+  const [aTraiter, setATraiter] = useState([]);
   const [erreurLecture, setErreurLecture] = useState(null);
   const [utilisateurs, setUtilisateurs] = useState([]);
   const [personnel, setPersonnel] = useState(undefined);
@@ -63,6 +68,18 @@ export default function CaisseApp({ session, onMenu, onToast }) {
     return liste.sort((a, b) => a.nom.localeCompare(b.nom));
   }, [personnel, utilisateurs]);
   useEffect(() => suivreDemandesEnAttente(setEnAttente, setErreurLecture), []);
+  useEffect(() => suivreDemandesATraiter(setATraiter, setErreurLecture), []);
+  // Demandes écrites avant la v52 : l'état (à payer, justificatif en attente…) y est recopié une seule fois,
+  // par le premier compte de Direction (ou le support) qui ouvre la Caisse
+  const [migrations, setMigrations] = useState(null);
+  useEffect(() => suivreMigrations(setMigrations), []);
+  const migrationLancee = React.useRef(false);
+  useEffect(() => {
+    if (!migrations || migrations.etats || migrationLancee.current || !navigator.onLine) return;
+    if (session.roleCaisse !== "DG") return;
+    migrationLancee.current = true;
+    commandeCaisse("recalculerEtatsDemandes", {}).catch((e) => console.error("États des demandes :", e));
+  }, [migrations, session.roleCaisse]);
   useEffect(() => {
     setDuMois(null);
     return suivreDemandesDuMois(mois, setDuMois, setErreurLecture);
@@ -74,13 +91,14 @@ export default function CaisseApp({ session, onMenu, onToast }) {
     return () => { window.removeEventListener("online", maj); window.removeEventListener("offline", maj); };
   }, []);
 
-  // Toutes les demandes chargées (mois affiché + en attente de tous les mois)
+  // Toutes les demandes chargées (mois affiché + en attente, à payer, à justifier de tous les mois)
   const toutes = useMemo(() => {
     const m = new Map();
+    aTraiter.forEach((d) => m.set(d.id, d));
     enAttente.forEach((d) => m.set(d.id, d));
     (duMois || []).forEach((d) => m.set(d.id, d));
     return [...m.values()];
-  }, [duMois, enAttente]);
+  }, [duMois, enAttente, aTraiter]);
 
   const ouvrir = (id) => { setDetailId(id); setVue("detail"); window.scrollTo(0, 0); };
   const aller = (v) => { setVue(v); if (v !== "nouvelle") setModif(null); window.scrollTo(0, 0); };
@@ -192,59 +210,68 @@ function BoutonNav({ actif, onClick, icone: I, label }) {
   );
 }
 
-/** Carte d'une demande dans les listes */
+/** Carte d'une demande dans les listes : bordure et étiquette à la couleur de l'état */
 function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
   const t = typeDe(d.type, config);
   const e = etapeCourante(d);
+  const manque = justificatifsManquants(d);
   return (
-    <button onClick={() => onOuvrir(d.id)}
-      className={`w-full text-left bg-white rounded-xl border-2 border-slate-200 border-l-4 ${COULEURS_STATUT[d.statut]?.bord || ""} p-3 flex gap-3 hover:border-ls-blue-300`}>
+    <button onClick={() => onOuvrir(d.id)} style={{ borderLeftColor: couleurEtat(d) }}
+      className="w-full text-left bg-white rounded-xl border-2 border-slate-200 border-l-[6px] p-3 flex gap-3 hover:border-ls-blue-300">
       <div className="w-9 h-9 rounded-lg bg-ls-blue-50 text-ls-blue-700 flex items-center justify-center shrink-0">
         <IconeType nom={t.icon} />
       </div>
-      <div className="flex-1 min-w-0 space-y-0.5">
+      <div className="flex-1 min-w-0 space-y-1">
         <div className="text-[11px] font-mono text-slate-500 truncate">{d.num} · {formatDate(d.date)} · {d.typeNom || t.nom}</div>
         <div className="font-bold text-slate-900 text-sm leading-snug">{d.objet}</div>
         <div className="text-xs text-slate-600 truncate">{d.site} · {d.benef}{d.camion ? ` · ${d.camion}` : ""}</div>
+        <EtiquetteEtat d={d} />
         {e && (
-          <div className="text-xs text-orange-700 flex items-start gap-1">
+          <div className="text-xs text-slate-600 flex items-start gap-1">
             <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0" /> <span>{e.label} — {nomsDesRoles(e, utilisateurs)}</span>
           </div>
         )}
-        {d.statut === "refuse" && d.refus && <div className="text-xs text-red-700">Motif : {d.refus.motif}</div>}
-        <div className="flex flex-wrap gap-1.5 pt-0.5">
-          {d.statut === "valide" && (d.paiement
-            ? <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700"><Check className="w-3 h-3" /> Payé</span>
-            : <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ls-blue-700"><Banknote className="w-3 h-3" /> À payer</span>)}
-          {d.recu && <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700"><Receipt className="w-3 h-3" /> Reçu</span>}
-          {d.photos?.length > 0 && <span className="inline-flex items-center gap-1 text-[11px] text-slate-500"><Camera className="w-3 h-3" /> {d.photos.length}</span>}
-        </div>
+        {d.statut === "refuse" && d.refus && <div className="text-xs text-slate-700">Motif du rejet : {d.refus.motif}</div>}
+        {manque.length > 0 && <div className="text-xs font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>}
+        {d.photos?.length > 0 && <span className="inline-flex items-center gap-1 text-[11px] text-slate-500"><Camera className="w-3 h-3" /> {d.photos.length}</span>}
       </div>
-      <div className="text-right shrink-0 space-y-1">
-        <div className="font-black text-sm text-slate-900 whitespace-nowrap">{formatF(d.total)}</div>
-        <BadgeStatut statut={d.statut} />
-      </div>
+      <div className="font-black text-sm text-slate-900 whitespace-nowrap shrink-0">{formatF(d.total)}</div>
     </button>
   );
 }
 
+// Filtres de la liste. « paye » = payées (justifiées ou non). Les états à traiter se suivent sur tous les mois.
+const FILTRES = [
+  ["tous", "Toutes"], ["attente", "En attente"], ["a_payer", "À payer"], ["paye", "Payées"],
+  ["paye_attente", "Justificatifs en attente"], ["refuse", "Rejetées"], ["annule", "Annulées"],
+];
+const TOUS_LES_MOIS = ["attente", "a_payer", "paye_attente"];
+const PAYEES = ["paye_attente", "justifiee"];
+const correspond = (d, f) => (f === "paye" ? PAYEES.includes(etatDe(d)) : etatDe(d) === f);
+
 function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMois, duMois, filtre, setFiltre, onOuvrir, onNouvelle }) {
   const liste = duMois || [];
-  const somme = (s) => liste.filter((d) => d.statut === s).reduce((a, d) => a + (d.total || 0), 0);
-  const nombre = (s) => liste.filter((d) => d.statut === s).length;
-  const paye = liste.filter((d) => d.statut === "valide" && d.paiement).reduce((a, d) => a + (d.total || 0), 0);
-  const aPayer = toutes.filter((d) => peutPayer(d, utilisateur)).length;
-  const aValider = toutes.filter((d) => peutValider(d, utilisateur, config)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const duMoisEn = (f) => liste.filter((d) => correspond(d, f));
+  const somme = (l) => l.reduce((a, d) => a + (d.total || 0), 0);
+  // « Justificatifs en attente » : toutes les demandes pour la caisse, la RAF et la Direction ; les siennes pour les autres
+  const voitTousJustificatifs = ["CAISSE", "RAF", "DG"].some((r) => utilisateur.roles.includes(r));
+  const visible = (d) => etatDe(d) !== "paye_attente" || voitTousJustificatifs || estDemandeur(d, utilisateur);
+  const nbJustificatifs = toutes.filter((d) => etatDe(d) === "paye_attente" && visible(d)).length;
 
   let items = filtre.statut === "tous"
-    ? toutes.filter((d) => d.mois === mois || d.statut === "attente")
-    : toutes.filter((d) => d.statut === filtre.statut && (filtre.statut === "attente" || d.mois === mois));
+    ? toutes.filter((d) => d.mois === mois || d.statut === "attente" || groupePriorite(d, utilisateur) < 3)
+    : toutes.filter((d) => correspond(d, filtre.statut) && (TOUS_LES_MOIS.includes(filtre.statut) || d.mois === mois)
+      && (filtre.statut !== "paye_attente" || visible(d)));
   if (filtre.site) items = items.filter((d) => (d.sites || [d.site]).includes(filtre.site));
   if (filtre.q) {
     const q = norm(filtre.q);
     items = items.filter((d) => norm([d.num, d.objet, d.benef, d.site, d.camion, d.typeNom, d.demandeur?.nom, d.executantNom, ...(d.beneficiaires || [])].join(" ")).includes(q));
   }
-  items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  // Classement par priorité (point 15) : à valider par moi, en attente d'un niveau précédent, autres ; plus anciennes d'abord
+  const classees = classerParPriorite(items, utilisateur);
+  const titres = titresGroupes(utilisateur);
+  const groupes = [1, 2, 3].map((g) => ({ g, l: classees.filter((x) => x.g === g).map((x) => x.d) })).filter((x) => x.l.length);
+  const avecTitres = groupes.some((x) => x.g < 3);
   const filtrer = (statut) => setFiltre((f) => ({ ...f, statut: f.statut === statut && statut !== "tous" ? "tous" : statut }));
 
   const exporter = () => {
@@ -253,9 +280,9 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
       "Bénéficiaire", "N° Wave", "Montant (FCFA)", "Frais transfert (FCFA)", "Total (FCFA)", "Mode paiement", "Référence paiement",
       "Justificatif (photo)", "Payeur", "Validé par", "Palier", "Demandeur", "Date paiement", "Fournisseur", "Modèle véhicule", "Cause", "Observations", "Bénéficiaires rations"]];
     [...liste].sort((a, b) => (a.num || "").localeCompare(b.num || "")).forEach((d) => lignes.push([
-      d.num, formatDate(d.date), STATUTS[d.statut], d.typeNom, d.service, d.site, d.poste || "", d.objet, d.camion || "",
+      d.num, formatDate(d.date), libelleEtat(d), d.typeNom, d.service, d.site, d.poste || "", d.objet, d.camion || "",
       d.benef, d.wave || (d.groupe || []).map((p) => `${p.nom} : ${p.wave || "—"} (${p.montant})`).join(" | "), d.montant, d.frais, d.total, d.paiement ? d.paiement.mode : d.mode, d.paiement ? d.paiement.ref : "",
-      d.recu || d.photos?.length ? "Oui" : "Non", signataire(d.paiement),
+      aJustificatif(d) ? "Oui" : "Non", signataire(d.paiement),
       (d.circuit || []).filter((s) => s.fait).map((s) => signataire(s.fait)).join(" + "), d.palier || "", d.demandeur?.nom || "",
       d.paiement ? formatDateHeure(d.paiement.at) : "", d.fournisseur || "", d.modele || "", d.cause || "",
       (d.obs || "") + (d.refus ? ` | Refus : ${d.refus.motif}` : ""),
@@ -264,14 +291,18 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
     telechargerCsv(`caisse_LS_${mois}.csv`, lignes);
   };
 
-  const Tuile = ({ statut, label }) => (
-    <button onClick={() => filtrer(statut)}
-      className={`rounded-xl p-2.5 text-left border-2 ${filtre.statut === statut ? "border-ls-blue-600 ring-2 ring-ls-blue-200" : "border-transparent"} ${COULEURS_STATUT[statut].bandeau}`}>
-      <div className="text-[11px] font-bold uppercase">{label}</div>
-      <div className="text-2xl font-black leading-tight">{nombre(statut)}</div>
-      <div className="text-[11px] font-bold whitespace-nowrap">{formatF(somme(statut))}</div>
+  const Tuile = ({ f, label, l, couleur, children }) => (
+    <button onClick={() => filtrer(f)} style={{ backgroundColor: `${couleur}1F`, borderColor: filtre.statut === f ? couleur : "transparent" }}
+      className="rounded-xl p-2.5 text-left border-2 text-slate-900 min-w-0">
+      <div className="text-[11px] font-bold uppercase flex items-center gap-1.5">
+        <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: couleur }} /> {label}
+      </div>
+      <div className="text-2xl font-black leading-tight">{l.length}</div>
+      <div className="text-[11px] font-bold whitespace-nowrap">{formatF(somme(l))}</div>
+      {children}
     </button>
   );
+  const enAttenteJustif = duMoisEn("paye_attente").length;
 
   return (
     <div className="space-y-4">
@@ -281,32 +312,37 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         <button onClick={() => setMois(decalerMois(mois, 1))} aria-label="Mois suivant" className="p-2 rounded-lg hover:bg-slate-100"><ChevronRight className="w-5 h-5" /></button>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        <Tuile statut="attente" label="En attente" />
-        <Tuile statut="valide" label="Validées" />
-        <Tuile statut="refuse" label="Refusées" />
-      </div>
-      <p className="text-xs text-slate-600">
-        Payé ce mois : <b>{formatF(paye)}</b> sur {formatF(somme("valide"))} validés
-        {aPayer > 0 && <> · <b className="text-ls-blue-700">{aPayer} à payer</b></>}
-      </p>
-
-      {aValider.length > 0 && (
-        <div className="rounded-2xl border-2 border-ls-orange-300 bg-ls-orange-50 p-3 space-y-2">
-          <div className="flex items-center gap-2 font-black text-ls-orange-800 text-sm"><Clock className="w-4 h-4" /> À valider par vous ({aValider.length})</div>
-          {aValider.slice(0, 6).map((d) => <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />)}
-          {aValider.length > 6 && <p className="text-xs text-ls-orange-800">… et {aValider.length - 6} autre(s) plus bas.</p>}
+      {/* Tuiles du mois (point 13) : la colonne « Validées » est divisée en « À payer » et « Payé » */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 grid-flow-row-dense gap-2">
+        <Tuile f="attente" label="En attente" l={duMoisEn("attente")} couleur={ETATS.attente.couleur} />
+        <div className="col-span-2 rounded-xl border-2 border-slate-200 bg-white p-1.5 space-y-1">
+          <div className="text-[10px] font-black uppercase tracking-wide text-slate-500 px-1">Validées</div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Tuile f="a_payer" label="À payer" l={duMoisEn("a_payer")} couleur={ETATS.a_payer.couleur} />
+            <Tuile f="paye" label="Payé" l={duMoisEn("paye")} couleur={ETATS.justifiee.couleur}>
+              {enAttenteJustif > 0 && (
+                <div className="text-[11px] font-bold leading-tight mt-0.5" style={{ color: "#B35A1A" }}>dont {enAttenteJustif} justificatif{enAttenteJustif > 1 ? "s" : ""} en attente</div>
+              )}
+            </Tuile>
+          </div>
         </div>
-      )}
+        <Tuile f="refuse" label="Rejetées" l={duMoisEn("refuse")} couleur={ETATS.refuse.couleur} />
+      </div>
 
       <div className="space-y-2">
         <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {[["tous", "Toutes"], ["attente", "Attente"], ["valide", "Validées"], ["refuse", "Refusées"], ["annule", "Annulées"]].map(([s, l]) => (
-            <button key={s} onClick={() => setFiltre((f) => ({ ...f, statut: s }))}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border-2 ${filtre.statut === s ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>
-              {s !== "tous" && <PointStatut statut={s} />} {l}
-            </button>
-          ))}
+          {FILTRES.map(([s, l]) => {
+            const c = s === "paye" ? ETATS.justifiee.couleur : ETATS[s]?.couleur;
+            return (
+              <button key={s} onClick={() => setFiltre((f) => ({ ...f, statut: s }))}
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border-2 ${filtre.statut === s ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>
+                {c && <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: c }} />} {l}
+                {s === "paye_attente" && nbJustificatifs > 0 && (
+                  <span className="px-1.5 rounded-full text-[10px] text-white" style={{ backgroundColor: ETATS.paye_attente.couleur }}>{nbJustificatifs}</span>
+                )}
+              </button>
+            );
+          })}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input type="search" value={filtre.q} onChange={(e) => setFiltre((f) => ({ ...f, q: e.target.value }))}
@@ -322,12 +358,21 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         <div className="text-center py-10 text-slate-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement des demandes…</div>
       ) : !items.length ? (
         <div className="text-center py-10 text-slate-500 space-y-2">
-          <p><b>Aucune demande</b> pour {libelleMois(mois)}{filtre.statut !== "tous" || filtre.site || filtre.q ? " avec ces filtres" : ""}.</p>
+          <p><b>Aucune demande</b> {TOUS_LES_MOIS.includes(filtre.statut) ? "" : `pour ${libelleMois(mois)}`}{filtre.statut !== "tous" || filtre.site || filtre.q ? " avec ces filtres" : ""}.</p>
           <button onClick={onNouvelle} className="px-4 py-2 rounded-lg bg-ls-orange-500 text-white font-bold text-sm">+ Nouvelle demande</button>
         </div>
       ) : (
-        <div className="space-y-2">
-          {items.map((d) => <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />)}
+        <div className="space-y-4">
+          {groupes.map(({ g, l }) => (
+            <section key={g} className={`space-y-2 ${g === 1 && avecTitres ? "rounded-2xl border-2 border-ls-orange-300 bg-ls-orange-50 p-3" : ""}`}>
+              {avecTitres && (
+                <h3 className={`flex items-center gap-2 text-sm font-black ${g === 1 ? "text-ls-orange-800" : "text-slate-600"}`}>
+                  {g === 1 && <Clock className="w-4 h-4" />} {titres[g]} ({l.length})
+                </h3>
+              )}
+              {l.map((d) => <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />)}
+            </section>
+          ))}
         </div>
       )}
 
