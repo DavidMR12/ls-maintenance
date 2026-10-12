@@ -8,6 +8,12 @@ service firebase.storage {
                    && request.resource.size < 5 * 1024 * 1024
                    && request.resource.contentType.matches('image/.*');
     }
+    match /photos/caisse/{fichier} {
+      allow read: if request.auth != null && request.auth.token.get('actif', false) == true;
+      allow write: if request.auth != null && request.auth.token.get('actif', false) == true
+                   && request.resource.size < 10 * 1024 * 1024
+                   && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+    }
     match /{allPaths=**} {
       allow read, write: if false;
     }

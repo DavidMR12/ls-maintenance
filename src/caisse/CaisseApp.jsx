@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, User, Banknote,
-  Check, Receipt, Camera, Loader2, WifiOff, Wallet,
+  Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell,
 } from "lucide-react";
 import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
@@ -14,6 +14,7 @@ import {
   formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas,
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
   groupePriorite, classerParPriorite, titresGroupes,
+  estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
 } from "../../functions/shared/caisse/index.js";
 import {
   suivreConfigCaisse, suivreDemandesDuMois, suivreDemandesEnAttente, suivreDemandesATraiter, suivreMigrations,
@@ -25,6 +26,7 @@ import DetailDemande from "./DetailDemande";
 import Parametres from "./Parametres";
 import Pneus from "./Pneus";
 import Solde, { AlerteSolde } from "./Solde";
+import { activerPushTelephone, pushActifPour } from "../push";
 
 export default function CaisseApp({ session, onMenu, onToast }) {
   const [configBase, setConfigBase] = useState(null);
@@ -162,6 +164,9 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             Lecture des demandes impossible ({erreurLecture.code || "erreur"}). Vérifiez votre connexion ou demandez à la Direction de vérifier votre rôle Caisse.
           </div>
         )}
+        {vue === "liste" && ["OPS", "RAF", "DG"].includes(session.roleCaisse) && (
+          <ProposerNotifications session={session} onToast={onToast} />
+        )}
         {vue === "liste" && (
           <ListeDemandes {...contexte} mois={mois} setMois={setMois} duMois={duMois} filtre={filtre} setFiltre={setFiltre}
             onOuvrir={ouvrir} onNouvelle={() => aller("nouvelle")} />
@@ -201,6 +206,39 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   );
 }
 
+/** Valideurs (rations, transport du personnel) : recevoir sur ce téléphone les demandes qui arrivent chez eux */
+function ProposerNotifications({ session, onToast }) {
+  const cle = `ls-caisse-notif-masquee-${session.uid}`;
+  const [masque, setMasque] = useState(() => { try { return pushActifPour(session.uid) || !!localStorage.getItem(cle); } catch { return true; } });
+  const [enCours, setEnCours] = useState(false);
+  if (masque || typeof Notification === "undefined") return null;
+  const fermer = () => { try { localStorage.setItem(cle, "1"); } catch { /* stockage indisponible */ } setMasque(true); };
+  const activer = async () => {
+    setEnCours(true);
+    try {
+      await activerPushTelephone({ uid: session.uid, nom: session.nom, sujets: ["caisse"] });
+      onToast("✅ Notifications activées : vous serez prévenu des demandes à valider");
+      setMasque(true);
+    } catch (e) {
+      onToast("❌ " + (e?.message || "Activation impossible"), "err");
+    } finally { setEnCours(false); }
+  };
+  return (
+    <div className="rounded-2xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 flex items-start gap-3">
+      <Bell className="w-5 h-5 text-ls-blue-700 shrink-0 mt-0.5" />
+      <div className="flex-1 space-y-2">
+        <p className="text-sm text-ls-blue-900"><b>Être prévenu sur ce téléphone</b> quand une demande de ration ou de transport attend votre validation.</p>
+        <div className="flex gap-2">
+          <button onClick={activer} disabled={enCours} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-sm font-bold disabled:opacity-50">
+            {enCours ? "Activation…" : "Activer les notifications"}
+          </button>
+          <button onClick={fermer} className="px-3 py-1.5 rounded-lg text-sm font-bold text-slate-600">Plus tard</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function BoutonNav({ actif, onClick, icone: I, label }) {
   return (
     <button onClick={onClick} className={`flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] ${actif ? "text-ls-blue-700" : "text-slate-500"}`}>
@@ -217,7 +255,11 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
   const manque = justificatifsManquants(d);
   return (
     <button onClick={() => onOuvrir(d.id)} style={{ borderLeftColor: couleurEtat(d) }}
-      className="w-full text-left bg-white rounded-xl border-2 border-slate-200 border-l-[6px] p-3 flex gap-3 hover:border-ls-blue-300">
+      className="w-full text-left bg-white rounded-xl border-2 border-slate-200 border-l-[6px] overflow-hidden hover:border-ls-blue-300">
+      {alerteAchatMaintenance(d) && (
+        <div className="px-3 py-1 text-[11px] font-black text-white" style={{ backgroundColor: COULEUR_ALERTE_MAINTENANCE }}>{TEXTE_ALERTE_MAINTENANCE}</div>
+      )}
+      <div className="p-3 flex gap-3">
       <div className="w-9 h-9 rounded-lg bg-ls-blue-50 text-ls-blue-700 flex items-center justify-center shrink-0">
         <IconeType nom={t.icon} />
       </div>
@@ -233,9 +275,15 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
         )}
         {d.statut === "refuse" && d.refus && <div className="text-xs text-slate-700">Motif du rejet : {d.refus.motif}</div>}
         {manque.length > 0 && <div className="text-xs font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>}
-        {d.photos?.length > 0 && <span className="inline-flex items-center gap-1 text-[11px] text-slate-500"><Camera className="w-3 h-3" /> {d.photos.length}</span>}
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+          {estDemandeMaintenance(d) && (d.sansProforma
+            ? <span className="font-bold text-red-700">Sans proforma</span>
+            : (d.proformas?.length > 0 && <span className="font-bold text-slate-700">Proformas : {d.proformas.length}</span>))}
+          {d.photos?.length > 0 && <span className="inline-flex items-center gap-1"><Camera className="w-3 h-3" /> {d.photos.length}</span>}
+        </div>
       </div>
       <div className="font-black text-sm text-slate-900 whitespace-nowrap shrink-0">{formatF(d.total)}</div>
+      </div>
     </button>
   );
 }

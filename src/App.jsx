@@ -14,6 +14,7 @@ import {
   suivreSitesAjoutes,
   LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
 } from "./session";
+import { activerPushTelephone, oublierPushLocal } from "./push";
 import { app as firebaseApp, VAPID_PUBLIC_KEY } from "./firebase";
 import {
   Wrench, AlertTriangle, Package, ShoppingCart, PackageOpen,
@@ -42,7 +43,6 @@ import {
   deleteStockItem,
   queuePhoto,
   nomActuel,
-  savePushToken,
   deletePushToken,
   flushPendingPhotos,
   countPendingPhotos,
@@ -909,24 +909,11 @@ export default function App() {
   // Notifications « push » : reçues même application fermée (Cloud Functions)
   const activerPush = async () => {
     try {
-      if (!VAPID_PUBLIC_KEY) throw new Error("La clé Web Push n'est pas encore configurée (src/firebase.js).");
-      const { isSupported, getMessaging, getToken } = await import("firebase/messaging");
-      if (!(await isSupported()) || !("serviceWorker" in navigator)) {
-        throw new Error("Ce téléphone ou ce navigateur ne permet pas les notifications push. Sur iPhone, installez d'abord l'application sur l'écran d'accueil.");
-      }
-      const permission = await Notification.requestPermission();
-      setNotifStatut(permission);
-      if (permission !== "granted") throw new Error("Notifications refusées : autorisez-les dans les réglages du téléphone pour ce site.");
-      const registration = await navigator.serviceWorker.ready;
-      const token = await getToken(getMessaging(firebaseApp), { vapidKey: VAPID_PUBLIC_KEY, serviceWorkerRegistration: registration });
-      if (!token) throw new Error("Aucun jeton reçu de Firebase.");
-      await savePushToken(token, {
-        nom: me,
-        sujets: isAdmin ? ["pannes", "validations"] : ["pannes"],
-        appareil: navigator.userAgent.slice(0, 200),
-        creeLe: new Date().toISOString(),
-      });
-      try { localStorage.setItem("ls-push-token", token); } catch {}
+      // Sujets Maintenance, plus « caisse » pour les comptes Caisse (valideur suivant : functions/notifications-caisse.js)
+      const token = await activerPushTelephone({
+        uid: session?.uid || null, nom: me,
+        sujets: [...(isAdmin ? ["pannes", "validations"] : ["pannes"]), ...(session?.roleCaisse ? ["caisse"] : [])],
+      }).finally(() => typeof Notification !== "undefined" && setNotifStatut(Notification.permission));
       setPushToken(token);
       showToast("✅ Notifications activées sur ce téléphone");
     } catch (e) {
@@ -943,7 +930,7 @@ export default function App() {
     } catch (e) {
       console.warn("Désactivation push :", e);
     }
-    try { localStorage.removeItem("ls-push-token"); } catch {}
+    oublierPushLocal();
     setPushToken(null);
     showToast("Notifications désactivées sur ce téléphone");
   };
@@ -1031,7 +1018,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 52 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 53 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1275,7 +1262,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 52 — {new Date().toISOString().slice(0, 10)}
+              VERSION 53 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1591,7 +1578,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 52 — {new Date().toISOString().slice(0, 10)}
+          VERSION 53 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 

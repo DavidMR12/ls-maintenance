@@ -1,10 +1,11 @@
 // Détail d'une demande : statut, actions permises, circuit, lignes, informations, photos, historique.
 import React, { useEffect, useState } from "react";
-import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2 } from "lucide-react";
+import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText } from "lucide-react";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
   peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
+  estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
@@ -60,6 +61,9 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   return (
     <div className="space-y-4">
       {retour}
+      {alerteAchatMaintenance(d) && (
+        <div className="rounded-xl px-4 py-2.5 text-sm font-black text-white" style={{ backgroundColor: COULEUR_ALERTE_MAINTENANCE }}>{TEXTE_ALERTE_MAINTENANCE}</div>
+      )}
       <div className="rounded-2xl border-2 p-4 space-y-2 bg-white text-slate-900" style={{ borderColor: couleur, backgroundColor: `${couleur}14` }}>
         <div className="flex items-center justify-between gap-2">
           <EtiquetteEtat d={d} className="text-xs" />
@@ -85,6 +89,9 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             {d.paiement ? <span className="flex items-center gap-1"><Check className="w-4 h-4" /> Payé le {formatDateHeure(d.paiement.at)}</span>
               : <span className="flex items-center gap-1"><Banknote className="w-4 h-4" /> À payer par {d.executantNom}</span>}
           </div>
+        )}
+        {estDemandeMaintenance(d) && d.sansProforma && (
+          <div className="text-sm"><b className="text-red-700">Sans proforma</b>{d.motifSansProforma ? ` — motif : ${d.motifSansProforma}` : ""}</div>
         )}
         {manque.length > 0 && (
           <div className="text-sm font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>
@@ -125,6 +132,29 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             detail={signe(d.justificatif || d.recu)} />
         </ol>
       </Carte>
+
+      {d.proformas?.length > 0 && (
+        <Carte titre={`Proformas (${d.proformas.length})`}>
+          <ul className="space-y-2">
+            {d.proformas.map((p, i) => (
+              <li key={p.id || i}>
+                <button onClick={() => (p.pdf ? window.open(p.url, "_blank", "noopener") : setZoom(p.url))}
+                  className={`w-full text-left rounded-xl border-2 p-2.5 flex items-center gap-2 ${p.retenue ? "border-emerald-500 bg-emerald-50" : "border-slate-200"}`}>
+                  <FileText className="w-5 h-5 text-ls-blue-600 shrink-0" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-bold text-slate-900 truncate">{p.fournisseur || `Proforma ${i + 1}`}</span>
+                    <span className="block text-[11px] text-slate-500 truncate">{p.pdf ? "PDF" : "Image"}{p.nom ? ` · ${p.nom}` : ""}</span>
+                  </span>
+                  <span className="text-right shrink-0">
+                    <span className="block text-sm font-black">{formatF(p.montant)}</span>
+                    {p.retenue && <span className="block text-[11px] font-black text-emerald-700">Retenue</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Carte>
+      )}
 
       <Carte titre="Détail">
         <table className="w-full text-sm">

@@ -1,17 +1,18 @@
 // Formulaire de demande (création ou modification). Contrôles en direct avec les
 // mêmes règles que le serveur ; brouillon gardé sur le téléphone (caisse-draft).
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users } from "lucide-react";
+import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText } from "lucide-react";
 import {
   CONSTANTES, ROLE_COURT, ROLES_EXECUTANTS, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
   controlerDemande, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock,
   peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
   listeCamions, nettoyerCamions, listeSites, nettoyerSites,
+  estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
-import { compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
+import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
 import { IconeType, Champ, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
 
 const CLE_BROUILLON = "caisse-draft";
@@ -32,7 +33,7 @@ function formulaireVide(config, nom) {
   return {
     type: t.k, service: t.service, sites: [], date: aujourdhui(), objet: "", camions: [], lignes: [ligneVide(t.k, config)],
     benef: "", beneficiaires: [], groupeActif: false, groupe: [], wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
-    modele: "", fournisseur: "", cause: "", devis: "1",
+    modele: "", fournisseur: "", cause: "", devis: "1", proformas: [], sansProforma: false, motifSansProforma: "",
   };
 }
 
@@ -53,6 +54,8 @@ function formulaireDe(d, config, executants) {
     groupeActif: !!d.groupe?.length, groupe: (d.groupe || []).map((p) => ({ ...p, montant: String(p.montant || "") })), executant: connu ? d.executant : d.executant ? "__autre" : "",
     executantAutre: connu ? "" : d.executantNom || "", mode: d.mode, demandeurNom: d.demandeur?.nom || "",
     obs: d.obs || "", modele: d.modele || "", fournisseur: d.fournisseur || "", cause: d.cause || "", devis: d.devis || "1",
+    proformas: (d.proformas || []).map((p) => ({ ...p, montant: String(p.montant || "") })),
+    sansProforma: !!d.sansProforma, motifSansProforma: d.motifSansProforma || "",
   };
 }
 
@@ -78,6 +81,10 @@ function valeurs(f, config, executants) {
     beneficiaires: f.type === "ration" ? f.beneficiaires || [] : [],
     executant, executantNom, demandeurNom: f.demandeurNom.trim(), obs: f.obs.trim(),
     modele: pieces ? f.modele.trim() : "", fournisseur: f.fournisseur.trim(), cause: pieces ? f.cause : "", devis: pieces ? f.devis : "",
+    // Proformas : service Maintenance seulement (cahier SAF, point 3)
+    proformas: f.service === "Maintenance" ? (f.proformas || []).map((p) => ({ ...p, montant: Math.round(Number(p.montant)) || 0 })) : [],
+    sansProforma: f.service === "Maintenance" && !(f.proformas || []).length && !!f.sansProforma,
+    motifSansProforma: (f.motifSansProforma || "").trim(),
   };
 }
 
@@ -340,6 +347,10 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </div>
       </Carte>
 
+      {estDemandeMaintenance(v) && (
+        <CarteProformas f={f} setF={setF} total={v.total} online={online} onToast={onToast} onZoom={setZoom} />
+      )}
+
       <Carte titre="4 · Photos justificatives">
         <p className="text-xs text-slate-500">Devis, facture pro forma, bon de livraison, capture d’écran… Les photos sont réduites automatiquement.</p>
         <div className="grid grid-cols-3 gap-2">
@@ -411,6 +422,90 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
       </Carte>
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
     </div>
+  );
+}
+
+/**
+ * Proformas d'une demande de maintenance : plusieurs fichiers (PDF, JPG, PNG) envoyés dès qu'ils sont
+ * choisis, chacun avec son fournisseur et son montant ; une proforma retenue ; sinon « sans proforma » + motif.
+ */
+function CarteProformas({ f, setF, total, online, onToast, onZoom }) {
+  const [envoi, setEnvoi] = useState("");
+  const entree = useRef(null);
+  const proformas = f.proformas || [];
+  const maj = (i, champs) => setF((x) => {
+    let liste = x.proformas.map((p, j) => (j === i ? { ...p, ...champs } : p));
+    if (champs.retenue) liste = liste.map((p, j) => ({ ...p, retenue: j === i }));
+    const r = liste.find((p) => p.retenue);
+    // Le fournisseur de la demande suit la proforma retenue s'il n'a pas été saisi
+    const fournisseur = champs.retenue && r && !x.fournisseur.trim() ? r.fournisseur : x.fournisseur;
+    return { ...x, proformas: liste, fournisseur };
+  });
+  const retirer = (i) => setF((x) => ({ ...x, proformas: x.proformas.filter((_, j) => j !== i) }));
+  const ajouter = async (files) => {
+    for (const file of Array.from(files || [])) {
+      try {
+        setEnvoi(`Envoi de ${file.name || "la proforma"}…`);
+        const ref = await envoyerProforma(file);
+        setF((x) => ({ ...x, sansProforma: false, proformas: [...(x.proformas || []), { ...ref, fournisseur: "", montant: "", retenue: !(x.proformas || []).length }] }));
+      } catch (e) {
+        onToast("❌ " + (e?.message || "Envoi impossible"), "err");
+      }
+    }
+    setEnvoi("");
+  };
+  return (
+    <Carte titre="Proformas (maintenance)">
+      {alerteAchatMaintenance({ service: "Maintenance", total }) && (
+        <div className="rounded-lg px-3 py-2 text-sm font-black text-white" style={{ backgroundColor: COULEUR_ALERTE_MAINTENANCE }}>{TEXTE_ALERTE_MAINTENANCE}</div>
+      )}
+      <p className="text-xs text-slate-500">Joignez toutes les proformas reçues (PDF, JPG ou PNG) pour comparer les prix, puis indiquez celle qui est retenue.</p>
+      {proformas.map((p, i) => (
+        <div key={p.id || i} className={`rounded-xl border-2 p-3 space-y-2 ${p.retenue ? "border-emerald-500 bg-emerald-50" : "border-slate-200 bg-slate-50"}`}>
+          <div className="flex items-center justify-between gap-2">
+            <button type="button" onClick={() => (p.pdf ? window.open(p.url, "_blank", "noopener") : onZoom(p.url))}
+              className="flex items-center gap-1.5 text-sm font-bold text-ls-blue-700 min-w-0">
+              <FileText className="w-4 h-4 shrink-0" /> <span className="truncate">Proforma {i + 1}{p.nom ? ` · ${p.nom}` : ""}</span>
+            </button>
+            <button type="button" onClick={() => retirer(i)} className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-white shrink-0">
+              <Trash2 className="w-3.5 h-3.5" /> Retirer
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Champ label="Fournisseur" requis>
+              <input value={p.fournisseur} onChange={(e) => maj(i, { fournisseur: e.target.value })} placeholder="ex. CFAO Motors" className={classeChamp} />
+            </Champ>
+            <Champ label="Montant (F)" requis>
+              <input type="number" inputMode="numeric" min="0" step="1" value={p.montant} onChange={(e) => maj(i, { montant: e.target.value })} className={classeChamp} />
+            </Champ>
+          </div>
+          <label className="flex items-center gap-2 text-sm font-bold text-slate-800">
+            <input type="radio" name="proforma-retenue" checked={!!p.retenue} onChange={() => maj(i, { retenue: true })} className="w-4 h-4" />
+            Proforma retenue
+          </label>
+        </div>
+      ))}
+      <button type="button" onClick={() => entree.current?.click()} disabled={!!envoi || !online}
+        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 border-dashed border-ls-blue-300 text-ls-blue-700 font-bold text-sm disabled:opacity-50">
+        {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} {envoi || "Ajouter une proforma"}
+      </button>
+      {!online && <p className="text-xs text-ls-orange-700 font-bold">Connexion Internet requise pour joindre une proforma.</p>}
+      <input ref={entree} type="file" accept="application/pdf,image/jpeg,image/png" multiple hidden onChange={(e) => { ajouter(e.target.files); e.target.value = ""; }} />
+      {!proformas.length && (
+        <>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={!!f.sansProforma} onChange={(e) => setF((x) => ({ ...x, sansProforma: e.target.checked }))} className="w-5 h-5 mt-0.5" />
+            <span><b>Demande faite sans proforma</b></span>
+          </label>
+          {f.sansProforma && (
+            <Champ label="Motif" requis>
+              <input value={f.motifSansProforma} onChange={(e) => setF((x) => ({ ...x, motifSansProforma: e.target.value }))}
+                placeholder="ex. Panne sur site, fournisseur unique, achat urgent" className={classeChamp} />
+            </Champ>
+          )}
+        </>
+      )}
+    </Carte>
   );
 }
 

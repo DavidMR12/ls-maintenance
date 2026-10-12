@@ -38,8 +38,8 @@ export function circuitPour(service, total, config, typeK = null) {
     return {
       palier,
       etapes: t.circuit.filter((c) => ROLES[c.role]).map((c) => ({
-        label: `Validation ${ROLE_COURT[c.role]}${c.nom ? ` (${c.nom})` : ""}`, roles: [c.role],
-        ...(c.nom ? { nom: c.nom } : {}), strict: true, fait: null,
+        label: `Validation ${c.niveau || ROLE_COURT[c.role]}${c.nom ? ` (${c.nom})` : ""}`, roles: [c.role],
+        ...(c.nom ? { nom: c.nom } : {}), ...(c.niveau ? { niveau: c.niveau } : {}), strict: true, fait: null,
       })),
     };
   }

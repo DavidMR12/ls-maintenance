@@ -7,6 +7,7 @@ import {
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler, ErreurMetier,
   etatDe, libelleEtat, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
+  alerteAchatMaintenance, nettoyerProformas, proformaRetenue, MESSAGE_SANS_PROFORMA, notificationValidation, CIRCUIT_TRANSPORT_RATION,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
   fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, listeSites, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
 } from "./index.js";
@@ -26,7 +27,9 @@ const form = (o = {}) => ({
   type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05",
   objet: "Ration chauffeurs convoi Tongon", camion: "", lignes: [{ lib: "Ration", mt: 5000 }],
   mode: "Espèces", benef: "Koné Ali", wave: "", executant: "m1", executantNom: "Caissier",
-  demandeurNom: "Nom sup", obs: "", fournisseur: "Maquis du site", ...o,
+  demandeurNom: "Nom sup", obs: "", fournisseur: "Maquis du site",
+  // Proforma (prise en compte seulement pour le service Maintenance)
+  proformas: [{ url: "https://firebasestorage.googleapis.com/pf", fournisseur: "RIMCO", montant: 100000, retenue: true }], ...o,
 });
 const avecTotaux = (v) => ({ ...v, ...calculerTotaux(v.lignes, v.mode, config.fraisPct) });
 const PHOTO = { id: "p0", label: "Justificatif", at: 1 };
@@ -693,5 +696,88 @@ describe("localisation des pièces (point 16)", () => {
   });
   it("affichée dans le libellé de la ligne", () => {
     expect(piece({ pos: "Avant gauche" }).lib).toContain("localisation : Avant gauche");
+  });
+});
+
+describe("proformas des demandes de maintenance (point 3)", () => {
+  const PF = (o = {}) => ({ url: "https://firebasestorage.googleapis.com/pf", fournisseur: "RIMCO", montant: 80000, retenue: false, ...o });
+  const mo = (o = {}) => avecTotaux(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 80000 }], ...o }));
+  const ctl = (v) => controlerDemande(v, { config, photos: [PHOTO], aujourdhui: "2026-10-06" });
+  const ko = (r) => r.checks.filter((c) => c.s === "ko").map((c) => c.m);
+  it("au moins une proforma, ou la case « sans proforma » avec un motif", () => {
+    expect(ko(ctl(mo({ proformas: [] })))).toContain(MESSAGE_SANS_PROFORMA);
+    expect(ctl(mo({ proformas: [], sansProforma: true, motifSansProforma: "" })).bloquant).toBe(true);
+    expect(ctl(mo({ proformas: [], sansProforma: true, motifSansProforma: "Urgence sur site" })).bloquant).toBe(false);
+  });
+  it("fournisseur et montant pour chaque proforma, et une proforma retenue", () => {
+    expect(ctl(mo({ proformas: [PF({ retenue: true }), PF({ fournisseur: "" })] })).bloquant).toBe(true);
+    expect(ctl(mo({ proformas: [PF({ retenue: true }), PF({ montant: 0 })] })).bloquant).toBe(true);
+    expect(ko(ctl(mo({ proformas: [PF(), PF()] })))).toContain("Indiquer la proforma retenue");
+    expect(ctl(mo({ proformas: [PF(), PF({ retenue: true, fournisseur: "CFAO", montant: 75000 })] })).bloquant).toBe(false);
+  });
+  it("hors service Maintenance : rien d'exigé, proformas ignorées", () => {
+    expect(ko(nouvelle({ proformas: [] }) && ctl(avecTotaux(form({ proformas: [] }))))).not.toContain(MESSAGE_SANS_PROFORMA);
+    expect(nouvelle().proformas).toEqual([]);
+  });
+  it("une seule retenue gardée ; « sans proforma » effacé s'il y a des proformas", () => {
+    expect(nettoyerProformas([PF({ retenue: true }), PF({ retenue: true })]).filter((p) => p.retenue)).toHaveLength(1);
+    const d = creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 80000 }], proformas: [PF({ retenue: true })], sansProforma: true, motifSansProforma: "x" }),
+      SUP, config, { now: NOW, num: "n", photos: [PHOTO] });
+    expect(d.sansProforma).toBe(false);
+    expect(proformaRetenue(d).fournisseur).toBe("RIMCO");
+  });
+  it("bandeau rouge strictement au-delà de 50 000 FCFA", () => {
+    expect(alerteAchatMaintenance({ service: "Maintenance", total: 50000 })).toBe(false);
+    expect(alerteAchatMaintenance({ service: "Maintenance", total: 50001 })).toBe(true);
+    expect(alerteAchatMaintenance({ service: "Opération", total: 900000 })).toBe(false);
+  });
+});
+
+describe("circuit transport et ration : N1 TRAORE IBRAHIMA → RAF → Direction (point 7)", () => {
+  const cfg = fusionnerConfig(null);
+  const N1 = { uid: "n1", nom: "TRAORE IBRAHIMA", roles: ["OPS"] };
+  const KAMARA = { uid: "k", nom: "KAMARA JAMES IBRAHIM", roles: ["OPS"] };
+  const d = (o = {}) => creerDemande(form(o), SUP, cfg, { now: NOW, num: "LS-2610-009", photos: [PHOTO] });
+  it("rations et transport du personnel : trois niveaux, quel que soit le montant", () => {
+    expect(d().circuit.map((e) => e.label)).toEqual(["Validation N1 (TRAORE IBRAHIMA)", "Validation RAF", "Validation DG"]);
+    expect(d({ type: "transport", lignes: [{ lib: "Transport", mt: 900000 }] }).circuit).toHaveLength(3);
+    expect(libelleEtat(d())).toBe("En attente de validation – N1");
+    expect(validerConfig({ ...CONFIG_DEFAUT }).config.types.find((t) => t.k === "transport").circuit).toEqual(CIRCUIT_TRANSPORT_RATION);
+  });
+  it("aucun niveau sauté : ni la RAF, ni la Direction, ni un autre resp. opérations au niveau 1", () => {
+    expect(peutValider(d(), RAF, cfg)).toBe(false);
+    expect(peutValider(d(), DG, cfg)).toBe(false);
+    expect(peutValider(d(), KAMARA, cfg)).toBe(false);
+    let x = valider(d(), N1, cfg, { now: NOW });
+    expect(libelleEtat(x)).toBe("En attente de validation – RAF");
+    expect(peutValider(x, DG, cfg)).toBe(false);
+    x = valider(x, RAF, cfg, { now: NOW });
+    expect(libelleEtat(x)).toBe("En attente de validation – Direction");
+    x = valider(x, DG, cfg, { now: NOW });
+    expect(libelleEtat(x)).toBe("Validée – à payer");
+  });
+  it("rejet à n'importe quel niveau : motif obligatoire ; corrigée, elle repart du niveau 1", () => {
+    const x = valider(d(), N1, cfg, { now: NOW });
+    expect(() => refuser(x, RAF, cfg, { now: NOW, motif: "" })).toThrow(/motif/);
+    const r = refuser(x, RAF, cfg, { now: NOW, motif: "Barème non respecté" });
+    expect(libelleEtat(r)).toBe("Rejetée");
+    const m = modifier(r, form(), SUP, cfg, { now: NOW });
+    expect(m.etape).toBe(0);
+    expect(niveauAttendu(m)).toBe("N1");
+  });
+  it("les autres types gardent leur circuit", () => {
+    expect(d({ type: "route", lignes: [{ lib: "Route", mt: 5000 }] }).circuit.some((e) => e.niveau)).toBe(false);
+  });
+  it("notification au valideur suivant : création, validation, renvoi ; rien pour les autres types", () => {
+    const c = d();
+    expect(notificationValidation(undefined, c)).toMatchObject({ roles: ["OPS"], nom: "TRAORE IBRAHIMA" });
+    const v1 = valider(c, N1, cfg, { now: NOW });
+    expect(notificationValidation(c, v1).roles).toEqual(["RAF"]);
+    expect(notificationValidation(v1, { ...v1, histo: [] })).toBeNull();
+    const fin = valider(valider(v1, RAF, cfg, { now: NOW }), DG, cfg, { now: NOW });
+    expect(notificationValidation(v1, fin)).toBeNull();
+    const r = refuser(v1, RAF, cfg, { now: NOW, motif: "Barème non respecté" });
+    expect(notificationValidation(r, modifier(r, form(), SUP, cfg, { now: NOW })).nom).toBe("TRAORE IBRAHIMA");
+    expect(notificationValidation(undefined, d({ type: "route", lignes: [{ lib: "Route", mt: 5000 }] }))).toBeNull();
   });
 });

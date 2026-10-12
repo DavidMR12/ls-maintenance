@@ -5,6 +5,7 @@ import { circuitPour, plafondPrecedent } from "./circuit.js";
 import { estMobileMoney } from "./montants.js";
 import { waveValide } from "./groupe.js";
 import { norm, formatF, formatDate, aujourdhui } from "./outils.js";
+import { controlerProformas } from "./proformas.js";
 
 export const PHOTO_ANCIENNE_PIECE = CONSTANTES.libellePhotoAncienneePiece;
 
@@ -116,6 +117,7 @@ export function controlerDemande(v, ctx) {
       ? ok(`Numéro mobile money : ${v.wave}`)
       : ko("Numéro Wave à 10 chiffres obligatoire pour un paiement mobile money");
   }
+  controlerProformas(v, { ok, ko, warn });
   v.executant ? ok(`Exécutant du paiement : ${v.executantNom}`) : ko("Désigner l’exécutant du paiement");
   (v.demandeurNom || "").length >= 3 ? ok(`Demande formulée par ${v.demandeurNom}`) : ko("Indiquer qui formule la demande");
   if (!v.date) ko("Date manquante");

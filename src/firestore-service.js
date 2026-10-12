@@ -17,6 +17,7 @@ import {
   writeBatch,
   updateDoc,
   increment,
+  arrayUnion,
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { db, storage } from "./firebase";
@@ -381,6 +382,13 @@ export async function savePushToken(token, data) {
   return ecrire(setDoc(doc(db, "push_tokens", token), cleanUndefined({
     ...data, token, majLe: serverTimestamp(),
   })), "activation des notifications");
+}
+
+/** Abonne un téléphone sans effacer ses autres sujets ; `uid` sert aux notifications de la Caisse */
+export async function abonnerPushToken(token, { uid, nom, sujets, appareil }) {
+  return ecrire(setDoc(doc(db, "push_tokens", token), {
+    token, uid: uid || null, nom: nom || "", sujets: arrayUnion(...sujets), appareil: appareil || "", majLe: serverTimestamp(),
+  }, { merge: true }), "activation des notifications");
 }
 
 export async function deletePushToken(token) {

@@ -22,7 +22,7 @@ import {
   validerPersonnel, avecEtat, etatDe,
   peutVoirSolde, montantMouvement,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
-  ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui,
+  ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui, MAX_PROFORMAS,
 } from "./shared/caisse/index.js";
 
 const db = () => getFirestore();
@@ -68,12 +68,20 @@ function photoPropre(p, now) {
 }
 const photosPropres = (l, now) => (Array.isArray(l) ? l : []).slice(0, 20).map((p) => photoPropre(p, now)).filter(Boolean);
 
+/** Proformas envoyées : fichier de la caisse vérifié, puis champs saisis (nettoyés par shared/caisse/proformas.js) */
+const proformasPropres = (l, now) => (Array.isArray(l) ? l : []).slice(0, MAX_PROFORMAS).map((p) => {
+  const f = photoPropre(p, now);
+  return f && { ...f, nom: p.nom, pdf: !!p.pdf, fournisseur: p.fournisseur, montant: p.montant, retenue: !!p.retenue };
+}).filter(Boolean);
+/** Valeurs du formulaire avec des proformas vérifiées */
+const valeursPropres = (v, now) => ({ ...(v || {}), proformas: proformasPropres(v?.proformas, now) });
+
 /** Nouvelle demande : numéro LS-AAMM-NNN attribué dans la même transaction que l'écriture */
 async function creerDemande(request) {
   const u = utilisateurCaisse(request);
-  const v = request.data?.v || {};
-  const config = await lireConfig();
   const now = Date.now();
+  const v = valeursPropres(request.data?.v, now);
+  const config = await lireConfig();
   const photos = photosPropres(request.data?.photos, now);
   // Contrôles avant de consommer un numéro (lève une erreur si un contrôle bloque)
   metier(() => transitionCreer(v, u, config, { now, num: "", photos }));
@@ -213,7 +221,7 @@ async function recalculerEtatsDemandes(request) {
 }
 
 const modifierDemande = (request) => agir(request, (d, u, config, now) =>
-  modifier(d, request.data?.v || {}, u, config, { now, nouvellesPhotos: photosPropres(request.data?.photos, now) }));
+  modifier(d, valeursPropres(request.data?.v, now), u, config, { now, nouvellesPhotos: photosPropres(request.data?.photos, now) }));
 
 const annulerDemande = (request) => agir(request, (d, u, config, now) =>
   annuler(d, u, config, { now, motif: texte(request.data?.motif) }));

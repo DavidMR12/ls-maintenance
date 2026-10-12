@@ -22,6 +22,8 @@ const db = getFirestore();
 
 // Comptes et rôles (connexion individuelle) : voir comptes.js
 export { traiterCommande } from "./comptes.js";
+// Caisse : notification au valideur suivant (rations, transport du personnel)
+export { onDemandeCaisseEcrite } from "./notifications-caisse.js";
 
 const REGION = "europe-west1";
 const JETON_INVALIDE = new Set([

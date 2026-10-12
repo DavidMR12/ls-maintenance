@@ -6,6 +6,11 @@ import { SEUIL_SOLDE_DEFAUT } from "./solde.js";
 
 const TYPES_IMPOSES = ["salaire", "heures_sup", "repas", "avance", "sante"];
 export const CIRCUIT_SALAIRE = [{ role: "CAISSE", nom: "KONE TILOKENI" }, { role: "RAF" }, { role: "DG" }];
+// Rations et transport du personnel (cahier SAF, point 7) : N1 TRAORE IBRAHIMA, puis RAF, puis Direction
+export const CIRCUIT_TRANSPORT_RATION = [{ role: "OPS", nom: "TRAORE IBRAHIMA", niveau: "N1" }, { role: "RAF" }, { role: "DG" }];
+const TYPES_CIRCUIT_N1 = ["ration", "transport"];
+/** Circuit imposé d'un type (ou rien) */
+const circuitImpose = (k) => (k === "salaire" ? CIRCUIT_SALAIRE : TYPES_CIRCUIT_N1.includes(k) ? CIRCUIT_TRANSPORT_RATION : null);
 
 const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques"];
 
@@ -24,7 +29,7 @@ export function fusionnerConfig(enregistree) {
   for (const t of CONFIG_DEFAUT.types.filter((x) => TYPES_IMPOSES.includes(x.k))) {
     if (!c.types.some((x) => x.k === t.k)) c.types = [...c.types.slice(0, -1), JSON.parse(JSON.stringify(t)), c.types[c.types.length - 1]];
   }
-  c.types = c.types.map((t) => (t.k === "salaire" ? { ...t, circuit: CIRCUIT_SALAIRE } : t));
+  c.types = c.types.map((t) => (circuitImpose(t.k) ? { ...t, circuit: circuitImpose(t.k) } : t));
   // Rations : pièce justificative obligatoire (décision de la Direction, octobre 2026)
   c.types = c.types.map((t) => (t.k === "ration" ? { ...t, photo: true } : t));
   // Chèque : mode de paiement demandé par la Direction (octobre 2026), ajouté s'il manque
@@ -75,7 +80,7 @@ export function validerConfig(saisie) {
       k: texte(t.k), nom: texte(t.nom), icon: texte(t.icon) || "dots",
       service: services.some((s) => s.nom === t.service) ? t.service : services[0]?.nom || "",
       poste: texte(t.poste), photo: !!t.photo || texte(t.k) === "ration", camion: !!t.camion,
-      ...(texte(t.k) === "salaire" ? { circuit: CIRCUIT_SALAIRE } : {}),
+      ...(circuitImpose(texte(t.k)) ? { circuit: circuitImpose(texte(t.k)) } : {}),
     }))
     .filter((t) => t.k && t.nom);
   if (!types.length) erreurs.push("Au moins un type de dépense.");

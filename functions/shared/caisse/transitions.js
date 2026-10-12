@@ -13,6 +13,7 @@ import {
   fournisseurManquant, exigePhotoArticles,
 } from "./permissions.js";
 import { etatDe } from "./etat.js";
+import { estDemandeMaintenance, nettoyerProformas } from "./proformas.js";
 
 export class ErreurMetier extends Error {}
 const refus = (m) => { throw new ErreurMetier(m); };
@@ -48,6 +49,10 @@ function champsSaisis(v, config) {
   const sites = nettoyerSites(listeSites(v));
   const { montant, frais, total } = calculerTotaux(lignes, v.mode, config.fraisPct);
   const circ = circuitPour(v.service, total, config, v.type);
+  // Proformas : demandes du service Maintenance seulement ; « sans proforma » seulement s'il n'y en a aucune
+  const proformas = estDemandeMaintenance(v) ? nettoyerProformas(v.proformas) : [];
+  const sansProforma = estDemandeMaintenance(v) && !proformas.length && !!v.sansProforma;
+  const motifSansProforma = sansProforma ? String(v.motifSansProforma || "").trim().slice(0, 300) : "";
   return {
     champs: {
       type: v.type, typeNom: t.nom, poste: t.poste, service: v.service, sites, site: sites.join(", "), date: v.date,
@@ -58,8 +63,9 @@ function champsSaisis(v, config) {
       executantNom: v.executantNom || "", obs: v.obs || "", modele: v.modele || "",
       fournisseur: String(v.fournisseur || "").trim(), cause: v.cause || "", devis: v.devis || "",
       palier: circ.palier.nom, circuit: circ.etapes, etape: 0, statut: "attente", refus: null,
+      proformas, sansProforma, motifSansProforma,
     },
-    valeurs: { ...v, lignes, montant, frais, total, benef, groupe: groupe.length ? groupe : null, camions, camion: camions.join(", "), sites, site: sites.join(", ") },
+    valeurs: { ...v, proformas, sansProforma, motifSansProforma, lignes, montant, frais, total, benef, groupe: groupe.length ? groupe : null, camions, camion: camions.join(", "), sites, site: sites.join(", ") },
   };
 }
 

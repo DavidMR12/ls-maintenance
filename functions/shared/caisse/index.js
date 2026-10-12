@@ -14,3 +14,5 @@ export * from "./personnel.js";
 export * from "./solde.js";
 export * from "./groupe.js";
 export * from "./etat.js";
+export * from "./proformas.js";
+export * from "./notifications.js";

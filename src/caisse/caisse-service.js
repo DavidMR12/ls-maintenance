@@ -129,5 +129,18 @@ export async function envoyerPhotoCaisse(blob, label) {
   return { id, label, at: Date.now(), path, url: await getDownloadURL(r) };
 }
 
+/** Envoie une proforma (PDF tel quel, 10 Mo au plus ; image réduite) ; renvoie la référence à joindre */
+export async function envoyerProforma(file) {
+  const pdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+  if (!pdf && !String(file.type).startsWith("image/")) throw new Error("Format accepté : PDF, JPG ou PNG.");
+  if (pdf && file.size > 10 * 1024 * 1024) throw new Error("PDF trop lourd (10 Mo au plus).");
+  const blob = pdf ? file : await compresserImage(file);
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const path = `photos/caisse/${id}.${pdf ? "pdf" : "jpg"}`;
+  const r = ref(storage, path);
+  await uploadBytes(r, blob, { contentType: pdf ? "application/pdf" : "image/jpeg" });
+  return { id, label: "Proforma", at: Date.now(), path, url: await getDownloadURL(r), nom: String(file.name || "").slice(0, 120), pdf };
+}
+
 /** Action serveur sur la caisse (voir COMMANDES_CAISSE dans functions/caisse.js) */
 export const commandeCaisse = (type, data) => appeler(type, data);

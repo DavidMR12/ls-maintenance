@@ -12,6 +12,13 @@ service firebase.storage {
                    && request.resource.contentType.matches('image/.*');
     }
 
+    // Caisse : photos et proformas (PDF), 10 Mo au plus
+    match /photos/caisse/{fileName} {
+      allow read: if true;
+      allow write: if request.resource.size < 10 * 1024 * 1024
+                   && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }
