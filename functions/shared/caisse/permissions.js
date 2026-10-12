@@ -27,6 +27,9 @@ export function peutVoirDemande(d, u) {
 
 /** Rôles qui peuvent être habilités à payer : la caisse, et la RAF qui la supplée (décision du 12/10/2026) */
 export const ROLES_PAYEURS = ["CAISSE", "RAF"];
+/** Opérations journalières (point 8) : RAF, Direction, caisse ; le N1 pour le transport et les rations */
+export const peutVoirOperations = (u) => u?.support === true || ["RAF", "DG", "CAISSE", "N1"].some((r) => a(u, r));
+
 /** Habilité(e) à payer : rôle Caisse ou RAF, et habilitation donnée par la Direction (code de caisse, point 11) */
 export const estPayeur = (u) => ROLES_PAYEURS.some((r) => a(u, r)) && u?.payeur === true;
 

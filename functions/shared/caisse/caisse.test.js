@@ -7,7 +7,8 @@ import {
   peutVoirDemande, voitToutesLesDemandes, rolesEtape, executantsPossibles, codeCaisseValide, peutRecompterSolde,
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler, ErreurMetier,
-  ETATS, etatDe, libelleEtat, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
+  ETATS, etatDe, libelleEtat, compteDuMode, compteDe, soldeWaveInsuffisant, libelleMouvement, periodeRaccourci, bornesPeriode,
+  filtrerOperations, totauxOperations, peutVoirOperations, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
   alerteAchatMaintenance, nettoyerProformas, proformaRetenue, MESSAGE_SANS_PROFORMA, notificationValidation, CIRCUIT_TRANSPORT_RATION,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
   fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, listeSites, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
@@ -849,5 +850,56 @@ describe("confidentialité et droits par profil (point 9)", () => {
     expect(codeCaisseValide("12a4")).toBe(false);
     expect(peutRecompterSolde(CAISSE)).toBe(false);
     expect(peutRecompterSolde(RAF)).toBe(true);
+  });
+});
+
+describe("trésorerie : comptes, opérations journalières, libellés (points 6, 8, 14)", () => {
+  it("chaque mode de paiement sort de son compte ; les anciens mouvements sont sur Wave", () => {
+    expect(compteDuMode("Mobile money (Wave)")).toBe("wave");
+    expect(compteDuMode("Espèces")).toBe("especes");
+    expect(compteDuMode("Chèque")).toBe("banque");
+    expect(compteDuMode("Virement bancaire")).toBe("banque");
+    expect(compteDe({ type: "paiement" })).toBe("wave");
+  });
+  it("solde Wave insuffisant seulement s'il est connu et inférieur au total", () => {
+    expect(soldeWaveInsuffisant(100000, 150000)).toBe(true);
+    expect(soldeWaveInsuffisant(150000, 150000)).toBe(false);
+    expect(soldeWaveInsuffisant(undefined, 150000)).toBe(false);
+  });
+  it("libellé Site – Nature – Montant", () => {
+    expect(libelleMouvement({ type: "paiement", montant: -150000, demande: { site: "Tongon", typeNom: "Ration" } }))
+      .toBe(`Tongon – Ration – ${formatF(150000)}`);
+    expect(libelleMouvement({ type: "appro", compte: "especes", montant: 500000 }))
+      .toBe(`Siège – Approvisionnement Caisse (espèces) – ${formatF(500000)}`);
+  });
+  it("raccourcis de période et bornes de la journée", () => {
+    expect(periodeRaccourci("jour", "2026-10-15")).toEqual({ debut: "2026-10-15", fin: "2026-10-15" });
+    expect(periodeRaccourci("semaine", "2026-10-15")).toEqual({ debut: "2026-10-12", fin: "2026-10-15" }); // jeudi → lundi
+    expect(periodeRaccourci("mois", "2026-10-15")).toEqual({ debut: "2026-10-01", fin: "2026-10-15" });
+    const b = bornesPeriode({ debut: "2026-10-15", fin: "2026-10-15" });
+    expect(b.a - b.de).toBe(86400000 - 1);
+  });
+  it("filtres cumulables et totaux entrées / sorties / solde", () => {
+    const d1 = { ...nouvelle(), site: "TONGON", service: "Opération", type: "ration", statut: "valide", paiement: { at: 1 } };
+    const d2 = { ...nouvelle(), site: "EPC", service: "Maintenance", type: "mo", benef: "Garage Koffi", statut: "valide", paiement: { at: 1 }, justificatif: { at: 1 }, recuPaiement: { at: 1 } };
+    const ops = [
+      { type: "paiement", compte: "wave", montant: -5000, d: d1, demande: { type: "ration", site: "TONGON" } },
+      { type: "paiement", compte: "especes", montant: -20000, d: d2, demande: { type: "mo", site: "EPC" } },
+      { type: "appro", compte: "wave", montant: 100000, par: { nom: "TANO AXELLE" } },
+    ];
+    expect(filtrerOperations(ops, { site: "TONGON" })).toHaveLength(1);
+    expect(filtrerOperations(ops, { compte: "wave" })).toHaveLength(2);
+    expect(filtrerOperations(ops, { nature: "appro" })).toHaveLength(1);
+    expect(filtrerOperations(ops, { statut: "justifiee" })).toHaveLength(1);
+    expect(filtrerOperations(ops, { service: "Maintenance", compte: "wave" })).toHaveLength(0);
+    expect(filtrerOperations(ops, { q: "koffi" })).toHaveLength(1);
+    expect(totauxOperations(ops)).toEqual({ entrees: 100000, sorties: 25000, solde: 75000 });
+  });
+  it("accès : RAF, Direction, caisse, N1 ; pas les demandeurs", () => {
+    expect(peutVoirOperations(RAF)).toBe(true);
+    expect(peutVoirOperations({ ...CAISSE, payeur: false })).toBe(true);
+    expect(peutVoirOperations(user("n1", ["N1"]))).toBe(true);
+    expect(peutVoirOperations(SUP)).toBe(false);
+    expect(peutVoirOperations(user("c", ["COURSIER"]))).toBe(false);
   });
 });

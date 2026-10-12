@@ -1,15 +1,19 @@
-// Solde de la caisse (RAF, Direction, caisse et support) : montant actuel, alerte sous le seuil,
-// approvisionnement (RAF, Direction, ou caisse habilitée avec son code), recomptage (RAF, Direction),
-// historique des mouvements. La caisse en consultation (Mme Koné) voit tout sans rien modifier.
+// Soldes (RAF, Direction, caisse et support) : un solde par compte — Wave (le solde affiché jusqu'ici),
+// caisse en espèces, banque —, alerte sous le seuil (Wave), approvisionnement (RAF, Direction, ou personne
+// habilitée avec son code), recomptage (RAF, Direction), récapitulatif des mouvements cliquables (point 14).
+// La caisse en consultation (Mme Koné) voit tout sans rien modifier.
 import React, { useState } from "react";
-import { ChevronLeft, Wallet, Plus, Calculator, Loader2, AlertTriangle, ArrowDownCircle, ArrowUpCircle, Scale } from "lucide-react";
-import { formatF, soldeBas, montantMouvement, peutRecompterSolde, estPayeur, codeCaisseValide } from "../../functions/shared/caisse/index.js";
-import { ChampCode } from "./CodeCaisse";
+import { ChevronLeft, Wallet, Plus, Calculator, Loader2, AlertTriangle, CalendarDays } from "lucide-react";
+import {
+  formatF, soldeBas, montantMouvement, peutRecompterSolde, estPayeur, codeCaisseValide, COMPTES, ORDRE_COMPTES, compteDe,
+} from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { commandeCaisse } from "./caisse-service";
-import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "./ui";
+import { ChampCode } from "./CodeCaisse";
+import { LigneMouvement, FicheMouvement } from "./Operations";
+import { Carte, Champ, Fenetre, classeChamp } from "./ui";
 
-/** Bandeau rouge affiché en haut de la Caisse quand le solde passe sous le seuil */
+/** Bandeau rouge affiché en haut de la Caisse quand le solde Wave passe sous le seuil */
 export function AlerteSolde({ solde, seuil, onOuvrir }) {
   if (!solde || !soldeBas(solde.montant, seuil)) return null;
   return (
@@ -17,42 +21,60 @@ export function AlerteSolde({ solde, seuil, onOuvrir }) {
       className="w-full flex items-start gap-2 rounded-xl border-2 border-red-400 bg-red-600 text-white p-3 text-left shadow">
       <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
       <span className="text-sm">
-        <b>Solde de caisse bas : {formatF(solde.montant)}</b><br />
+        <b>Solde Wave bas : {formatF(solde.montant)}</b><br />
         En dessous du seuil d’alerte de {formatF(seuil)}. Prévoir un approvisionnement.
       </span>
     </button>
   );
 }
 
-const LIBELLES = {
-  appro: { titre: "Approvisionnement", icone: ArrowUpCircle, couleur: "text-emerald-700" },
-  paiement: { titre: "Paiement", icone: ArrowDownCircle, couleur: "text-red-700" },
-  solde: { titre: "Solde compté", icone: Scale, couleur: "text-ls-blue-700" },
-};
-
-export default function Solde({ solde, mouvements, config, utilisateur, onToast, onRetour }) {
+export default function Solde({ soldes, mouvements, config, utilisateur, onToast, onRetour, onOuvrirDemande, onOperations }) {
   const [action, setAction] = useState(null);
+  const [compte, setCompte] = useState("wave");
+  const [fiche, setFiche] = useState(null);
   const recompter = peutRecompterSolde(utilisateur);
   const approvisionner = recompter || estPayeur(utilisateur);
-  const bas = solde && soldeBas(solde.montant, config.seuilSolde);
+  const s = soldes?.[compte];
+  const bas = compte === "wave" && s && soldeBas(s.montant, config.seuilSolde);
+  const duCompte = mouvements.filter((m) => compteDe(m) === compte);
+  const ouvrir = (m) => (m.type === "paiement" && m.demande?.id ? onOuvrirDemande(m.demande.id) : setFiche(m));
+
   return (
     <div className="space-y-4">
       <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
-      <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><Wallet className="w-6 h-6" /> Solde de la caisse</h2>
+      <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><Wallet className="w-6 h-6" /> Soldes</h2>
+
+      <div className="grid grid-cols-3 gap-2">
+        {ORDRE_COMPTES.map((c) => {
+          const x = soldes?.[c];
+          const rouge = c === "wave" && x && soldeBas(x.montant, config.seuilSolde);
+          return (
+            <button key={c} onClick={() => setCompte(c)}
+              className={`rounded-xl p-2.5 text-left border-2 ${compte === c ? "border-ls-blue-600 ring-2 ring-ls-blue-200" : "border-slate-200"} ${rouge ? "bg-red-50" : "bg-white"}`}>
+              <div className="text-[11px] font-bold uppercase text-slate-500">{COMPTES[c].nom}</div>
+              <div className={`text-sm font-black whitespace-nowrap ${rouge ? "text-red-700" : "text-ls-blue-800"}`}>
+                {x === undefined ? "…" : x ? formatF(x.montant) : "—"}
+              </div>
+            </button>
+          );
+        })}
+      </div>
 
       <div className={`rounded-2xl p-5 border-2 ${bas ? "bg-red-50 border-red-400" : "bg-white border-slate-200"}`}>
-        {solde === undefined ? <Loader2 className="w-6 h-6 animate-spin text-slate-400" /> : solde === null ? (
+        {s === undefined ? <Loader2 className="w-6 h-6 animate-spin text-slate-400" /> : !s ? (
           <p className="text-sm text-slate-700">
-            Aucun solde enregistré. Commencez par <b>« Définir le solde »</b> avec le montant réellement présent en caisse aujourd’hui :
-            les paiements suivants seront déduits automatiquement.
+            Aucun solde enregistré pour le compte <b>{COMPTES[compte].nom}</b>. Commencez par <b>« Définir le solde »</b> avec le montant
+            réellement disponible aujourd’hui : les paiements suivants seront déduits automatiquement.
           </p>
         ) : (
           <>
-            <div className="text-xs font-bold uppercase text-slate-500">Solde actuel</div>
-            <div className={`text-4xl font-black ${bas ? "text-red-700" : "text-ls-blue-800"}`}>{formatF(solde.montant)}</div>
-            <div className={`text-xs mt-1 ${bas ? "text-red-700 font-bold" : "text-slate-500"}`}>
-              {bas ? "Sous le seuil d’alerte" : "Seuil d’alerte"} : {formatF(config.seuilSolde)}
-            </div>
+            <div className="text-xs font-bold uppercase text-slate-500">Solde {COMPTES[compte].nom}</div>
+            <div className={`text-4xl font-black ${bas ? "text-red-700" : "text-ls-blue-800"}`}>{formatF(s.montant)}</div>
+            {compte === "wave" && (
+              <div className={`text-xs mt-1 ${bas ? "text-red-700 font-bold" : "text-slate-500"}`}>
+                {bas ? "Sous le seuil d’alerte" : "Seuil d’alerte"} : {formatF(config.seuilSolde)}
+              </div>
+            )}
           </>
         )}
       </div>
@@ -66,53 +88,39 @@ export default function Solde({ solde, mouvements, config, utilisateur, onToast,
           )}
           {recompter && (
             <button onClick={() => setAction("solde")} className="flex items-center justify-center gap-2 py-3 rounded-lg bg-white border-2 border-slate-300 text-slate-700 font-bold text-sm">
-              <Calculator className="w-4 h-4" /> {solde ? "Recompter" : "Définir le solde"}
+              <Calculator className="w-4 h-4" /> {s ? "Recompter" : "Définir le solde"}
             </button>
           )}
         </div>
       )}
       {!approvisionner && <p className="text-xs font-bold text-slate-600">Consultation seulement.</p>}
       <p className="text-xs text-slate-500">
-        Chaque demande marquée « payée » est déduite automatiquement, quel que soit le mode de paiement.
-        « Recompter » remplace le solde par le montant réellement compté ; l’écart est conservé dans l’historique.
+        Chaque paiement sort du compte de son mode de paiement : Wave, espèces (caisse), chèque ou virement (banque).
+        « Recompter » remplace le solde par le montant réellement constaté ; l’écart est conservé dans l’historique.
       </p>
+      {onOperations && (
+        <button onClick={onOperations} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 border-ls-blue-300 bg-white text-ls-blue-700 font-bold text-sm">
+          <CalendarDays className="w-4 h-4" /> Opérations journalières (filtres par période, site, nature…)
+        </button>
+      )}
 
-      <Carte titre="Mouvements">
-        {!mouvements.length ? <p className="text-xs text-slate-500">Aucun mouvement.</p> : (
+      <Carte titre={`Mouvements — ${COMPTES[compte].nom}`}>
+        {!duCompte.length ? <p className="text-xs text-slate-500">Aucun mouvement.</p> : (
           <ul className="divide-y divide-slate-100">
-            {mouvements.map((m) => {
-              const l = LIBELLES[m.type] || LIBELLES.solde;
-              return (
-                <li key={m.id} className="py-2 flex gap-2 items-start">
-                  <l.icone className={`w-5 h-5 shrink-0 mt-0.5 ${l.couleur}`} />
-                  <div className="flex-1 min-w-0 text-sm">
-                    <div className="font-bold text-slate-900">
-                      {l.titre}{m.demande ? ` · ${m.demande.num}` : ""}
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      {formatDateHeure(m.at)} · {m.par?.nom || "—"}
-                      {m.demande ? ` · ${m.demande.benef || ""} · ${m.demande.mode || ""}` : ""}
-                      {m.type === "solde" && m.ecart != null ? ` · écart ${m.ecart > 0 ? "+" : ""}${formatF(m.ecart)}` : ""}
-                      {m.note ? ` · ${m.note}` : ""}
-                    </div>
-                  </div>
-                  <div className={`text-sm font-black whitespace-nowrap ${l.couleur}`}>
-                    {m.type === "solde" ? "= " : m.montant > 0 ? "+ " : "− "}{formatF(Math.abs(m.montant))}
-                  </div>
-                </li>
-              );
-            })}
+            {duCompte.map((m) => <li key={m.id}><LigneMouvement m={m} onOuvrir={ouvrir} /></li>)}
           </ul>
         )}
       </Carte>
 
-      {action && <FenetreSolde action={action} avecCode={action === "appro" && !recompter} codeDefini={utilisateur.codeCaisse}
+      {action && <FenetreSolde action={action} compte={compte} avecCode={action === "appro" && !recompter} codeDefini={utilisateur.codeCaisse}
         onToast={onToast} onClose={() => setAction(null)} />}
+      {fiche && <FicheMouvement m={fiche} onClose={() => setFiche(null)} />}
     </div>
   );
 }
 
-function FenetreSolde({ action, avecCode, codeDefini, onToast, onClose }) {
+function FenetreSolde({ action, compte: compteInitial, avecCode, codeDefini, onToast, onClose }) {
+  const [compte, setCompte] = useState(compteInitial);
   const [code, setCode] = useState("");
   const [montant, setMontant] = useState("");
   const [note, setNote] = useState("");
@@ -125,8 +133,8 @@ function FenetreSolde({ action, avecCode, codeDefini, onToast, onClose }) {
     if (avecCode && !codeCaisseValide(code)) { onToast("Saisissez votre code de caisse", "err"); return; }
     setEnCours(true);
     try {
-      await commandeCaisse(appro ? "approvisionnerCaisse" : "definirSoldeCaisse", { montant: valeur, note, ...(avecCode ? { code } : {}) });
-      onToast(appro ? `Approvisionnement de ${formatF(valeur)} enregistré` : `Solde fixé à ${formatF(valeur)}`);
+      await commandeCaisse(appro ? "approvisionnerCaisse" : "definirSoldeCaisse", { montant: valeur, note, compte, ...(avecCode ? { code } : {}) });
+      onToast(appro ? `Approvisionnement ${COMPTES[compte].nom} de ${formatF(valeur)} enregistré` : `Solde ${COMPTES[compte].nom} fixé à ${formatF(valeur)}`);
       onClose();
     } catch (e) {
       onToast("❌ " + messageErreur(e), "err");
@@ -136,15 +144,20 @@ function FenetreSolde({ action, avecCode, codeDefini, onToast, onClose }) {
   };
 
   return (
-    <Fenetre titre={appro ? "Approvisionner la caisse" : "Solde compté en caisse"} onClose={() => !enCours && onClose()}>
-      <Champ label={appro ? "Montant ajouté (F)" : "Montant réellement présent (F)"} requis>
+    <Fenetre titre={appro ? "Approvisionner" : "Solde constaté"} onClose={() => !enCours && onClose()}>
+      <Champ label="Compte" requis>
+        <select value={compte} onChange={(e) => setCompte(e.target.value)} className={classeChamp}>
+          {ORDRE_COMPTES.map((c) => <option key={c} value={c}>{COMPTES[c].nom}</option>)}
+        </select>
+      </Champ>
+      <Champ label={appro ? "Montant ajouté (F)" : "Montant réellement disponible (F)"} requis>
         <input type="text" inputMode="numeric" autoFocus
           value={montant ? new Intl.NumberFormat("fr-FR").format(Number(montant)) : ""}
           onChange={(e) => setMontant(e.target.value.replace(/\D/g, ""))} placeholder="0" className={`${classeChamp} text-lg font-black text-right`} />
       </Champ>
       <Champ label="Note">
         <input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp}
-          placeholder={appro ? "ex. Retrait banque du 09/10" : "ex. Comptage de fin de mois"} />
+          placeholder={appro ? "ex. Dépôt Wave du 09/10" : "ex. Comptage de fin de mois"} />
       </Champ>
       {avecCode && (codeDefini
         ? <ChampCode label="Mon code de caisse" valeur={code} onChange={setCode} />

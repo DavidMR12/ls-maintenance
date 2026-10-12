@@ -110,8 +110,11 @@ service cloud.firestore {
       allow read: if voitSolde();
       allow write: if false;
     }
+    // Mouvements : opérations journalières (point 8) ; le valideur N1 voit celles du transport et des rations
     match /caisse_mouvements/{id} {
-      allow read: if voitSolde();
+      allow read: if voitSolde()
+        || (request.auth != null && request.auth.token.get('actif', false) == true && request.auth.token.get('c', '') == 'N1'
+            && resource.data.demande.type in ['ration', 'transport']);
       allow write: if false;
     }
     match /caisse_config/{doc} {

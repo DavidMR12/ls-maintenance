@@ -22,6 +22,7 @@ import {
   creerDemande as transitionCreer, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
   validerPersonnel, avecEtat, etatDe,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
+  COMPTES, compteDuMode, soldeWaveInsuffisant,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
   ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui, MAX_PROFORMAS,
 } from "./shared/caisse/index.js";
@@ -132,7 +133,14 @@ const refuserDemande = (request) => agir(request, (d, u, config, now) =>
   refuser(d, u, config, { now, motif: texte(request.data?.motif) }));
 
 // Solde de la caisse (voir shared/caisse/solde.js)
-const refSolde = () => db().doc("caisse_solde/actuel");
+// Soldes par compte (shared/caisse/tresorerie.js) : caisse_solde/actuel = Wave, /especes, /banque
+const refSolde = (compte = "wave") => db().doc(`caisse_solde/${(COMPTES[compte] || COMPTES.wave).doc}`);
+const compteSaisi = (c) => (COMPTES[c] ? c : "wave");
+/** Demande résumée dans un mouvement (filtres des opérations journalières, point 8) */
+const resumeDemande = (id, d) => ({
+  id, num: d.num, objet: d.objet, benef: d.benef, mode: d.paiement?.mode || d.mode,
+  site: d.site || "", service: d.service || "", type: d.type || "", typeNom: d.typeNom || "", demandeur: d.demandeur?.nom || "",
+});
 const signature = (u) => ({ uid: u.uid, nom: u.nom });
 function ecrireMouvement(tx, m) {
   tx.set(db().collection("caisse_mouvements").doc(), { ...m, enregistreLe: FieldValue.serverTimestamp() });
@@ -221,16 +229,34 @@ const payerDemande = async (request) => {
   await verifierCodeCaisse(payeur.uid, request.data?.code);
   return payerApresCode(request, payeur);
 };
-const payerApresCode = (request, payeur) => agir(request, (d, u, config, now) => {
-  const mode = config.modes.includes(request.data?.mode) ? request.data.mode : d.mode;
-  return payer(d, u, config, { now, mode, ref: texte(request.data?.ref, 120), photo: photoPropre(request.data?.photo, now) });
-}, (tx, d, u, now) => {
-  tx.set(refSolde(), { montant: FieldValue.increment(-d.total), majLe: FieldValue.serverTimestamp() }, { merge: true });
-  ecrireMouvement(tx, {
-    type: "paiement", montant: -d.total, at: now, par: signature(u),
-    demande: { id: request.data.id, num: d.num, objet: d.objet, benef: d.benef, mode: d.paiement?.mode || d.mode },
+// Le total sort du compte du mode de paiement (Wave, espèces, banque). Un paiement Wave est refusé si le
+// solde Wave connu ne le permet pas (point 6) ; la validation, elle, n'est jamais bloquée par le solde.
+async function payerApresCode(request, u) {
+  const id = String(request.data?.id || "");
+  if (!id) throw new ErreurCaisse("invalid-argument", "Demande manquante.");
+  const config = await lireConfig();
+  const ref = db().doc(`demandes/${id}`);
+  return db().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new ErreurCaisse("not-found", "Demande introuvable.");
+    const now = Date.now();
+    const mode = config.modes.includes(request.data?.mode) ? request.data.mode : snap.data().mode;
+    const compte = compteDuMode(mode);
+    const solde = await tx.get(refSolde(compte));
+    const total = Number(snap.data().total) || 0;
+    if (compte === "wave" && solde.exists && soldeWaveInsuffisant(Number(solde.data().montant), total)) {
+      throw new ErreurCaisse("failed-precondition",
+        `Solde Wave insuffisant (${new Intl.NumberFormat("fr-FR").format(solde.data().montant)} F) : approvisionnez le compte Wave avant de payer.`);
+    }
+    const d = avecEtat(metier(() => payer(snap.data(), u, config, {
+      now, mode, ref: texte(request.data?.ref, 120), photo: photoPropre(request.data?.photo, now),
+    })));
+    tx.set(ref, d);
+    tx.set(refSolde(compte), { montant: FieldValue.increment(-d.total), majLe: FieldValue.serverTimestamp() }, { merge: true });
+    ecrireMouvement(tx, { type: "paiement", compte, montant: -d.total, at: now, par: signature(u), demande: resumeDemande(id, d) });
+    return { id, num: d.num, statut: d.statut };
   });
-}, payeur);
+}
 
 /** Recomptage du solde : RAF et Direction (et le support) */
 function exigerRecomptage(request) {
@@ -255,10 +281,11 @@ async function approvisionnerCaisse(request) {
   const u = await exigerApprovisionnement(request);
   const montant = montantMouvement(request.data?.montant);
   if (!montant) throw new ErreurCaisse("invalid-argument", "Montant invalide.");
+  const compte = compteSaisi(request.data?.compte);
   const now = Date.now();
   await db().runTransaction(async (tx) => {
-    tx.set(refSolde(), { montant: FieldValue.increment(montant), majLe: FieldValue.serverTimestamp() }, { merge: true });
-    ecrireMouvement(tx, { type: "appro", montant, at: now, par: signature(u), note: texte(request.data?.note) });
+    tx.set(refSolde(compte), { montant: FieldValue.increment(montant), majLe: FieldValue.serverTimestamp() }, { merge: true });
+    ecrireMouvement(tx, { type: "appro", compte, montant, at: now, par: signature(u), note: texte(request.data?.note) });
   });
   return { ok: true };
 }
@@ -268,13 +295,14 @@ async function definirSoldeCaisse(request) {
   const u = exigerRecomptage(request);
   const brut = Math.round(Number(String(request.data?.montant ?? "").replace(/[\s ]/g, "")));
   if (!Number.isFinite(brut) || brut < 0) throw new ErreurCaisse("invalid-argument", "Montant invalide.");
+  const compte = compteSaisi(request.data?.compte);
   const now = Date.now();
   await db().runTransaction(async (tx) => {
-    const s = await tx.get(refSolde());
+    const s = await tx.get(refSolde(compte));
     const avant = s.exists ? Number(s.data().montant) || 0 : null;
-    tx.set(refSolde(), { montant: brut, majLe: FieldValue.serverTimestamp() }, { merge: true });
+    tx.set(refSolde(compte), { montant: brut, definiLe: FieldValue.serverTimestamp(), majLe: FieldValue.serverTimestamp() }, { merge: true });
     ecrireMouvement(tx, {
-      type: "solde", montant: brut, avant, ecart: avant === null ? null : brut - avant,
+      type: "solde", compte, montant: brut, avant, ecart: avant === null ? null : brut - avant,
       at: now, par: signature(u), note: texte(request.data?.note),
     });
   });
@@ -308,6 +336,35 @@ async function recalculerEtatsDemandes(request) {
     if (++n % 400 === 0) { await batch.commit(); batch = db().batch(); }
   }
   batch.set(db().doc("caisse_config/migrations"), { etats: Date.now() }, { merge: true });
+  await batch.commit();
+  return { ok: true, n };
+}
+
+/**
+ * Mouvements écrits avant la v57 : compte (tous sur le solde Wave) et résumé de la demande complétés
+ * (filtres des opérations journalières, lecture par le N1). Une seule fois : migrations.mouvements
+ */
+async function completerMouvements(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.includes("DG")) throw new ErreurCaisse("permission-denied", "Réservé à la Direction.");
+  const snap = await db().collection("caisse_mouvements").get();
+  const demandes = new Map();
+  let batch = db().batch();
+  let n = 0;
+  for (const doc of snap.docs) {
+    const m = doc.data();
+    const maj = {};
+    if (!m.compte) maj.compte = "wave";
+    if (m.type === "paiement" && m.demande?.id && m.demande.type === undefined) {
+      if (!demandes.has(m.demande.id)) demandes.set(m.demande.id, await db().doc(`demandes/${m.demande.id}`).get());
+      const d = demandes.get(m.demande.id);
+      if (d.exists) maj.demande = { ...resumeDemande(m.demande.id, d.data()), mode: m.demande.mode || d.data().mode };
+    }
+    if (!Object.keys(maj).length) continue;
+    batch.update(doc.ref, maj);
+    if (++n % 400 === 0) { await batch.commit(); batch = db().batch(); }
+  }
+  batch.set(db().doc("caisse_config/migrations"), { mouvements: Date.now() }, { merge: true });
   await batch.commit();
   return { ok: true, n };
 }
@@ -469,7 +526,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
 
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
-  recalculerEtatsDemandes, definirCodeCaisse, reinitialiserCodeCaisse, habiliterPayeur,
+  recalculerEtatsDemandes, completerMouvements, definirCodeCaisse, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,
   receptionnerLotPneus, transfererPneus, retournerPneusAuDepot,

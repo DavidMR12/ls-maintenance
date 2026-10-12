@@ -6,7 +6,7 @@ import {
   peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
-  annulationParDemandeur, codeCaisseValide,
+  annulationParDemandeur, codeCaisseValide, compteDuMode, soldeWaveInsuffisant,
 } from "../../functions/shared/caisse/index.js";
 import { ChampCode } from "./CodeCaisse";
 import { messageErreur } from "../session";
@@ -15,7 +15,7 @@ import { iconeArticle } from "../IconeArticle";
 import { getEngin } from "../data/parc";
 import { EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure } from "./ui";
 
-export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier }) {
+export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier, soldeWave }) {
   const chargee = toutes.find((d) => d.id === id);
   const [seule, setSeule] = useState(undefined);
   const [action, setAction] = useState(null);
@@ -100,6 +100,13 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         )}
       </div>
 
+      {/* Point 6 : simple information, la validation reste possible ; le paiement Wave attendra un approvisionnement */}
+      {(d.statut === "attente" || (d.statut === "valide" && !d.paiement)) && compteDuMode(d.mode) === "wave" && soldeWaveInsuffisant(soldeWave, d.total) && (
+        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <b>Solde Wave insuffisant</b> ({formatF(soldeWave)}).{" "}
+          {d.statut === "attente" ? "Vous pouvez valider quand même ; le paiement attendra un approvisionnement." : "Le paiement par Wave attend un approvisionnement."}
+        </div>
+      )}
       {boutons.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {boutons.map((b) => (

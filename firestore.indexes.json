@@ -1,0 +1,19 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "caisse_mouvements",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "demande.type",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "at",
+          "order": "DESCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

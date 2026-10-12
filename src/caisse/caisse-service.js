@@ -4,11 +4,11 @@
 // configuration). Écriture : jamais directe, toujours par une commande serveur
 // (appeler → traiterCommande → functions/caisse.js).
 // =============================================================
-import { collection, doc, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../firebase";
 import { appeler } from "../session";
-import { fusionnerConfig, listeSites } from "../../functions/shared/caisse/index.js";
+import { fusionnerConfig, listeSites, COMPTES, ORDRE_COMPTES } from "../../functions/shared/caisse/index.js";
 import { siteActuel } from "../../functions/shared/sites.js";
 
 export function suivreConfigCaisse(callback) {
@@ -27,6 +27,29 @@ export function suivreSolde(callback) {
   return onSnapshot(doc(db, "caisse_solde", "actuel"),
     (snap) => callback(snap.exists() ? snap.data() : null),
     (err) => { console.error("Solde :", err); callback(null); });
+}
+
+/** Soldes des comptes { wave, especes, banque } : undefined tant que non lu, null si jamais défini */
+export function suivreSoldes(callback) {
+  const soldes = {};
+  const desabonner = ORDRE_COMPTES.map((c) => onSnapshot(doc(db, "caisse_solde", COMPTES[c].doc),
+    (snap) => { soldes[c] = snap.exists() ? snap.data() : null; callback({ ...soldes }); },
+    (err) => { console.error(`Solde ${c} :`, err); soldes[c] = null; callback({ ...soldes }); }));
+  return () => desabonner.forEach((f) => f());
+}
+
+/** Opérations journalières : mouvements d'une période ({ de, a } en ms) ; `types` pour le valideur N1 */
+export function suivreOperations({ de, a }, types, callback) {
+  const filtres = [where("at", ">=", de), where("at", "<=", a), orderBy("at", "desc")];
+  const q = types ? query(collection(db, "caisse_mouvements"), where("demande.type", "in", types), ...filtres)
+    : query(collection(db, "caisse_mouvements"), ...filtres);
+  return onSnapshot(q, (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    (err) => { console.error("Opérations :", err); callback([]); });
+}
+
+/** Une demande lue une seule fois (null si absente ou non visible) */
+export async function lireDemandeUneFois(id) {
+  try { const s = await getDoc(doc(db, "demandes", id)); return s.exists() ? lireDemande(s) : null; } catch { return null; }
 }
 
 /** Derniers mouvements de la caisse (approvisionnements, paiements, recomptages) */

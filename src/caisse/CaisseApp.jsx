@@ -4,14 +4,14 @@
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, User, Banknote,
+  ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, User, Banknote, CalendarDays,
   Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell,
 } from "lucide-react";
 import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
-  formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas,
+  formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas, peutVoirOperations,
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
   groupePriorite, classerParPriorite, titresGroupes,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
@@ -21,7 +21,7 @@ import MonCodeCaisse from "./CodeCaisse";
 import {
   suivreConfigCaisse, suivreDemandesDuMois, suivreDemandesEnAttente, suivreDemandesATraiter, suivreMigrations,
   suivreMesDemandes, suivreDemandesTypesDuMois, suivreDemandesTypesEnAttente,
-  suivrePersonnel, suivreSolde, suivreMouvements, commandeCaisse,
+  suivrePersonnel, suivreSoldes, suivreMouvements, commandeCaisse,
 } from "./caisse-service";
 import { IconeType, EtiquetteEtat, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure } from "./ui";
 import NouvelleDemande from "./NouvelleDemande";
@@ -29,6 +29,7 @@ import DetailDemande from "./DetailDemande";
 import Parametres from "./Parametres";
 import Pneus from "./Pneus";
 import Solde, { AlerteSolde } from "./Solde";
+import Operations from "./Operations";
 import { activerPushTelephone, pushActifPour } from "../push";
 
 export default function CaisseApp({ session, onMenu, onToast }) {
@@ -58,11 +59,13 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const tout = voitToutesLesDemandes(utilisateur);
   const estN1 = utilisateur.roles.includes("N1");
 
-  // Solde de la caisse : RAF et DG (et support) uniquement — les règles Firestore refusent les autres
+  // Soldes : RAF, DG, caisse (et support) — les règles Firestore refusent les autres. `solde` = compte Wave
   const voitSolde = peutVoirSolde(utilisateur);
-  const [solde, setSolde] = useState(undefined);
+  const voitOperations = peutVoirOperations(utilisateur);
+  const [soldes, setSoldes] = useState({});
+  const solde = soldes.wave;
   const [mouvements, setMouvements] = useState([]);
-  useEffect(() => (voitSolde ? suivreSolde(setSolde) : undefined), [voitSolde]);
+  useEffect(() => (voitSolde ? suivreSoldes(setSoldes) : undefined), [voitSolde]);
   useEffect(() => (voitSolde ? suivreMouvements(setMouvements) : undefined), [voitSolde]);
 
   useEffect(() => suivreConfigCaisse(setConfigBase), []);
@@ -101,10 +104,13 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   // Lot 3 (une seule fois) : TRAORE IBRAHIMA valideur N1, habilitations à payer des comptes Caisse
   const profilsLances = React.useRef(false);
   useEffect(() => {
-    if (!migrations || migrations.profils || profilsLances.current || !navigator.onLine) return;
+    if (!migrations || profilsLances.current || !navigator.onLine) return;
+    if (migrations.profils && migrations.mouvements) return;
     if (session.roleCaisse !== "DG") return;
     profilsLances.current = true;
-    commandeCaisse("migrerProfilsCaisse", {}).catch((e) => console.error("Profils Caisse :", e));
+    if (!migrations.profils) commandeCaisse("migrerProfilsCaisse", {}).catch((e) => console.error("Profils Caisse :", e));
+    // Lot 4 : compte et résumé de la demande dans les anciens mouvements (opérations journalières)
+    if (!migrations.mouvements) commandeCaisse("completerMouvements", {}).catch((e) => console.error("Mouvements :", e));
   }, [migrations, session.roleCaisse]);
   useEffect(() => {
     setDuMois(null);
@@ -214,12 +220,16 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             onEnvoyee={(id) => { setModif(null); ouvrir(id); }} />
         )}
         {vue === "detail" && detailId && (
-          <DetailDemande {...contexte} id={detailId} online={online}
+          <DetailDemande {...contexte} id={detailId} online={online} soldeWave={solde?.montant}
             onRetour={() => aller("liste")}
             onModifier={(d) => { setModif(d); setVue("nouvelle"); window.scrollTo(0, 0); }} />
         )}
         {vue === "solde" && voitSolde && (
-          <Solde solde={solde} mouvements={mouvements} config={config} utilisateur={utilisateur} onToast={onToast} onRetour={() => aller("liste")} />
+          <Solde soldes={soldes} mouvements={mouvements} config={config} utilisateur={utilisateur} onToast={onToast} onRetour={() => aller("liste")}
+            onOuvrirDemande={ouvrir} onOperations={voitOperations ? () => aller("operations") : null} />
+        )}
+        {vue === "operations" && voitOperations && (
+          <Operations config={config} utilisateur={utilisateur} toutes={toutes} onOuvrirDemande={ouvrir} onRetour={() => aller("liste")} />
         )}
         {vue === "pneus" && <Pneus {...contexte} />}
         {vue === "param" && utilisateur.payeur && <MonCodeCaisse utilisateur={utilisateur} onToast={onToast} />}
@@ -227,7 +237,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
       </main>
 
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-        <div className="max-w-3xl mx-auto grid grid-cols-4">
+        <div className={`max-w-3xl mx-auto grid ${voitOperations ? "grid-cols-5" : "grid-cols-4"}`}>
           <BoutonNav actif={vue === "liste" || vue === "detail"} onClick={() => aller("liste")} icone={ListChecks} label="Demandes" />
           <button onClick={() => { setModif(null); aller("nouvelle"); }}
             className="flex flex-col items-center justify-center py-1.5">
@@ -236,6 +246,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             </span>
             <span className={`text-[11px] font-bold ${vue === "nouvelle" ? "text-ls-orange-600" : "text-slate-500"}`}>Nouvelle</span>
           </button>
+          {voitOperations && <BoutonNav actif={vue === "operations"} onClick={() => aller("operations")} icone={CalendarDays} label="Opérations" />}
           <BoutonNav actif={vue === "pneus"} onClick={() => aller("pneus")} icone={CircleDot} label="Pneus" />
           <BoutonNav actif={vue === "param"} onClick={() => aller("param")} icone={Settings} label="Paramètres" />
         </div>
