@@ -288,7 +288,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           <EditeurGroupe groupe={f.groupe || []} personnes={personnes} mobile={estMobileMoney(f.mode)} onChange={(g) => set("groupe", g)} />
         ) : (<>
         <div className="space-y-2">
-          {sorte === "ration" && <p className="text-xs text-slate-500">Une ligne par chauffeur : date, chauffeur, camion ou engin, montant.</p>}
+          {sorte === "ration" && <p className="text-xs text-slate-500">Une ligne par chauffeur. <b className="text-red-700">Date, chauffeur, immatriculation et montant sont obligatoires</b> : la demande ne part pas tant qu’un champ en rouge est vide.</p>}
           {sorte === "admin" && <p className="text-xs text-slate-500">Une ligne par personne : date, bénéficiaire, transport ou ration, montant.</p>}
           {sorte === "maintenance" && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le camion ou l’engin concerné, puis le montant.</p>}
           {f.lignes.map((l, i) => (pieces
@@ -551,11 +551,11 @@ function SelectEngin({ valeur, onChange, cas = [], className = "" }) {
 }
 
 /** Personne choisie dans la liste du personnel (liste déroulante, pas de saisie libre) */
-function SelectPersonne({ valeur, personnes, onChange, vide }) {
+function SelectPersonne({ valeur, personnes, onChange, vide, className = "" }) {
   const categories = [...new Set(personnes.map((p) => p.categorie || "AUTRES"))];
   const connu = !valeur || personnes.some((p) => p.nom === valeur);
   return (
-    <select value={valeur} onChange={(e) => onChange(e.target.value)} className={`${classeSaisie} w-full ${valeur ? "" : "text-slate-400"}`} aria-label={vide}>
+    <select value={valeur} onChange={(e) => onChange(e.target.value)} className={`${classeSaisie} w-full ${valeur ? "" : "text-slate-400"} ${className}`} aria-label={vide}>
       <option value="">{vide}</option>
       {!connu && <option value={valeur}>{valeur}</option>}
       {categories.map((c) => (
@@ -569,22 +569,35 @@ function SelectPersonne({ valeur, personnes, onChange, vide }) {
 
 /** Ligne de ration (date, chauffeur, immatriculation, montant) ou de transport administratif (date, bénéficiaire, nature, montant) */
 function LignePersonne({ l, sorte, personnes, onChange, onRetirer }) {
+  // Champs obligatoires : libellé avec astérisque rouge, cadre rouge tant qu'ils sont vides
+  const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
+  const ration = sorte === "ration";
   return (
-    <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 grid grid-cols-2 sm:grid-cols-[9rem_1fr_11rem_7rem_auto] gap-2 items-center">
-      <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full`} aria-label="Date" />
-      <div className="col-span-2 sm:col-span-1 order-first sm:order-none">
-        <SelectPersonne valeur={l.benef || ""} personnes={personnes} vide={sorte === "ration" ? "Chauffeur…" : "Bénéficiaire…"} onChange={(benef) => onChange({ benef })} />
-      </div>
-      {sorte === "ration" ? (
-        <SelectEngin valeur={l.engin || ""} cas={OPTIONS_RATION} onChange={(engin) => onChange({ engin })} />
+    <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 grid grid-cols-2 sm:grid-cols-[9rem_1fr_11rem_7rem_auto] gap-2 items-end">
+      <Champ label="Date" requis>
+        <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
+      </Champ>
+      <Champ label={ration ? "Chauffeur" : "Bénéficiaire"} requis className="col-span-2 sm:col-span-1 order-first sm:order-none">
+        <SelectPersonne valeur={l.benef || ""} personnes={personnes} vide={ration ? "Choisir le chauffeur" : "Choisir le bénéficiaire"}
+          className={manque(l.benef)} onChange={(benef) => onChange({ benef })} />
+      </Champ>
+      {ration ? (
+        <Champ label="Immatriculation" requis>
+          <SelectEngin valeur={l.engin || ""} cas={OPTIONS_RATION} className={manque(l.engin)} onChange={(engin) => onChange({ engin })} />
+        </Champ>
       ) : (
-        <select value={l.nature || ""} onChange={(e) => onChange({ nature: e.target.value })} className={`${classeSaisie} w-full ${l.nature ? "" : "text-slate-400"}`} aria-label="Nature">
-          <option value="">Nature…</option>
-          {NATURES_ADMIN.map((n) => <option key={n}>{n}</option>)}
-        </select>
+        <Champ label="Nature" requis>
+          <select value={l.nature || ""} onChange={(e) => onChange({ nature: e.target.value })} className={`${classeSaisie} w-full ${l.nature ? "" : "text-slate-400"} ${manque(l.nature)}`}>
+            <option value="">Transport ou ration</option>
+            {NATURES_ADMIN.map((n) => <option key={n}>{n}</option>)}
+          </select>
+        </Champ>
       )}
-      <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="Montant" className={`${classeSaisie} w-full`} />
-      <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white justify-self-end"><X className="w-4 h-4" /></button>
+      <Champ label="Montant (F)" requis>
+        <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
+          className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
+      </Champ>
+      <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white justify-self-end self-end"><X className="w-4 h-4" /></button>
     </div>
   );
 }
