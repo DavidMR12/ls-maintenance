@@ -236,6 +236,15 @@ export const CONFIG_DEFAUT = {
       "camion": false
     },
     {
+      "k": "transport_admin",
+      "nom": "Transport / Ration – Personnel administratif",
+      "icon": "bus",
+      "service": "Administration",
+      "poste": "Transport / ration du personnel administratif",
+      "photo": false,
+      "camion": false
+    },
+    {
       "k": "autre",
       "nom": "Autre",
       "icon": "dots",

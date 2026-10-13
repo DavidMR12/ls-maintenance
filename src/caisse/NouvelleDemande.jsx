@@ -9,6 +9,7 @@ import {
   peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
   listeCamions, nettoyerCamions, listeSites, nettoyerSites,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
+  sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
@@ -19,12 +20,12 @@ const CLE_BROUILLON = "caisse-draft";
 const lireBrouillon = () => { try { return JSON.parse(localStorage.getItem(CLE_BROUILLON) || "null"); } catch { return null; } };
 const ecrireBrouillon = (f) => { try { if (f) localStorage.setItem(CLE_BROUILLON, JSON.stringify(f)); else localStorage.removeItem(CLE_BROUILLON); } catch { /* stockage indisponible */ } };
 
-function ligneVide(k, config) {
-  if (!estTypePieces(k)) return { lib: "", mt: "" };
+function ligneVide(k, config, date = aujourdhui()) {
+  if (!estTypePieces(k)) return { lib: "", mt: "", date, benef: "", engin: "", nature: "" };
   const famPneu = config.catalogue.find((c) => norm(c.fam).startsWith("pneu"));
   return {
     lib: "", mt: "",
-    piece: { fam: k === "pneu" && famPneu ? famPneu.fam : "", choix: "", libre: "", pos: "", posLibre: "", spec: "", ref: "", qual: CONSTANTES.qualites[0], qte: 1, pu: "" },
+    piece: { fam: k === "pneu" && famPneu ? famPneu.fam : "", choix: "", libre: "", pos: "", posLibre: "", engin: "", spec: "", ref: "", qual: CONSTANTES.qualites[0], qte: 1, pu: "" },
   };
 }
 
@@ -44,7 +45,7 @@ function formulaireDe(d, config, executants) {
   return {
     type: d.type, service: d.service, sites: listeSites(d), date: d.date, objet: d.objet, camions: listeCamions(d),
     lignes: (d.lignes || []).map((l) => {
-      if (!pieces) return { lib: l.lib, mt: String(l.mt) };
+      if (!pieces) return { lib: l.lib, mt: String(l.mt), date: l.date || "", benef: l.benef || "", engin: l.engin || "", nature: l.nature || "" };
       const p = l.piece || {};
       const fam = config.catalogue.find((c) => c.fam === p.fam);
       const dansListe = fam && fam.pieces.includes(p.nom);
@@ -62,23 +63,28 @@ function formulaireDe(d, config, executants) {
 /** Valeurs envoyées au serveur (même forme que le prototype : readForm) */
 function valeurs(f, config, executants) {
   const pieces = estTypePieces(f.type);
+  const sorte = sorteLignes({ type: f.type, service: f.service });
   // Paiement groupé : une ligne par personne (même calcul que le serveur)
   const groupe = peutEtreGroupe(f.type) && f.groupeActif ? nettoyerGroupe(f.groupe) : null;
   const lignes = groupe ? lignesDuGroupe(groupe, typeDe(f.type, config).nom) : f.lignes
     .map((l) => (pieces
       ? lignePiece({ ...l.piece, nom: l.piece.choix === "__autre" ? l.piece.libre.trim() : l.piece.choix, pos: localisationSaisie(l.piece) })
-      : { lib: l.lib.trim(), mt: Math.round(Number(l.mt)) || 0 }))
-    .filter((l) => (l.piece ? l.piece.fam || l.piece.nom || l.piece.pu : l.lib || l.mt));
+      : nettoyerLigne(l, sorte)))
+    .filter((l) => (l.piece ? l.piece.fam || l.piece.nom || l.piece.pu
+      : sorte === "ration" || sorte === "admin" ? l.benef || l.mt || l.engin : l.lib || l.mt));
+  // Rations, pièces, maintenance : camions (et chauffeurs des rations) déduits des lignes
+  const parLigne = enginsParLigne({ type: f.type, service: f.service }) && !groupe;
+  const camions = parLigne ? camionsDesLignes(lignes) : nettoyerCamions(f.camions);
   const { montant, frais, total } = calculerTotaux(lignes, f.mode, config.fraisPct);
   let executant = f.executant;
   let executantNom = "";
   if (executant === "__autre") { executant = f.executantAutre.trim(); executantNom = executant; } else executantNom = executants.find((u) => u.uid === executant)?.nom || "";
   return {
     type: f.type, service: f.service, sites: nettoyerSites(f.sites), site: nettoyerSites(f.sites).join(", "), date: f.date, objet: f.objet.trim(),
-    camions: nettoyerCamions(f.camions), camion: nettoyerCamions(f.camions).join(", "),
+    camions, camion: camions.join(", "),
     lignes, montant, frais, total, mode: f.mode, benef: groupe ? libelleGroupe(groupe) : f.benef.trim(),
     wave: groupe ? "" : f.wave.replace(/[^\d+]/g, ""), groupe,
-    beneficiaires: f.type === "ration" ? f.beneficiaires || [] : [],
+    beneficiaires: f.type === "ration" ? (parLigne ? chauffeursDesLignes(lignes) : f.beneficiaires || []) : [],
     executant, executantNom, demandeurNom: f.demandeurNom.trim(), obs: f.obs.trim(),
     modele: pieces ? f.modele.trim() : "", fournisseur: f.fournisseur.trim(), cause: pieces ? f.cause : "", devis: pieces ? f.devis : "",
     // Proformas : service Maintenance seulement (cahier SAF, point 3)
@@ -146,7 +152,11 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     };
   });
   const majLigne = (i, l) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? l : y)) }));
-  const majPiece = (i, champs) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? { ...y, piece: { ...y.piece, ...champs } } : y)) }));
+  const majPiece = (i, champs) => setF((x) => {
+    const e = champs.engin ? getEngin(champs.engin) : null;
+    return { ...x, modele: e && !x.modele ? e.marque : x.modele, lignes: x.lignes.map((y, j) => (j === i ? { ...y, piece: { ...y.piece, ...champs } } : y)) };
+  });
+  const sorte = sorteLignes({ type: f.type, service: f.service });
   const retirerLigne = (i) => setF((x) => ({ ...x, lignes: x.lignes.length > 1 ? x.lignes.filter((_, j) => j !== i) : [ligneVide(x.type, config)] }));
 
   const ajouterPhotos = async (files) => {
@@ -222,7 +232,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             <ChoixSites valeurs={f.sites || []} sites={config.sites} onChange={(l) => set("sites", l)} />
           </Champ>
           <Champ label="Date" requis><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
-          <Champ label="Camion(s) / engin(s)" requis={pieces}>
+          {!enginsParLigne({ type: f.type, service: f.service }) && <Champ label="Camion(s) / engin(s)">
             <ChoixEngins valeurs={f.camions || []}
               cas={f.type === "ration" ? OPTIONS_RATION : pieces ? OPTIONS_PIECES : []}
               onChange={(liste) => setF((x) => {
@@ -230,7 +240,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
                 // Pièces : marque du véhicule reprise du registre (premier engin coché) si elle n'est pas encore saisie
                 return { ...x, camions: liste, modele: estTypePieces(x.type) && !x.modele && e ? e.marque : x.modele };
               })} />
-          </Champ>
+          </Champ>}
           <Champ label="Fournisseur / prestataire" requis className="sm:col-span-2">
             <input value={f.fournisseur} onChange={(e) => set("fournisseur", e.target.value)} list="caisse-fournisseurs"
               placeholder="ex. RIMCO-SETACI, station Total Korhogo, maquis du site…" className={classeChamp} />
@@ -278,9 +288,22 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           <EditeurGroupe groupe={f.groupe || []} personnes={personnes} mobile={estMobileMoney(f.mode)} onChange={(g) => set("groupe", g)} />
         ) : (<>
         <div className="space-y-2">
+          {sorte === "ration" && <p className="text-xs text-slate-500">Une ligne par chauffeur : date, chauffeur, camion ou engin, montant.</p>}
+          {sorte === "admin" && <p className="text-xs text-slate-500">Une ligne par personne : date, bénéficiaire, transport ou ration, montant.</p>}
+          {sorte === "maintenance" && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le camion ou l’engin concerné, puis le montant.</p>}
           {f.lignes.map((l, i) => (pieces
             ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />
-            : (
+            : sorte === "ration" || sorte === "admin" ? (
+              <LignePersonne key={i} l={l} sorte={sorte} personnes={personnes} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
+            ) : sorte === "maintenance" ? (
+              <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_12rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
+                <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Vidange moteur)" className={`${classeSaisie} min-w-0`} />
+                <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 sm:order-last"><X className="w-4 h-4" /></button>
+                <SelectEngin valeur={l.engin} onChange={(engin) => majLigne(i, { ...l, engin })} className="col-span-1" />
+                <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
+                  placeholder="Montant" className={`${classeSaisie} min-w-0`} />
+              </div>
+            ) : (
               <div key={i} className="flex gap-2">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Péage Yakro…)" className={`${classeSaisie} flex-1 min-w-0`} />
                 <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
@@ -289,7 +312,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               </div>
             )))}
         </div>
-        <button type="button" onClick={() => set("lignes", [...f.lignes, ligneVide(f.type, config)])}
+        <button type="button" onClick={() => set("lignes", [...f.lignes, ligneVide(f.type, config, f.lignes[f.lignes.length - 1]?.date || f.date)])}
           className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
         </>)}
 
@@ -307,7 +330,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
 
       <Carte titre="3 · Qui reçoit, qui paie, qui demande">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {f.type === "ration" && (
+          {f.type === "ration" && !enginsParLigne({ type: f.type, service: f.service }) && (
             <Champ label="Bénéficiaires des rations" className="sm:col-span-2">
               <ChoixBeneficiaires choisis={f.beneficiaires || []} personnes={personnes} onChange={(l) => set("beneficiaires", l)} />
             </Champ>
@@ -506,6 +529,63 @@ function CarteProformas({ f, setF, total, online, onToast, onZoom }) {
         </>
       )}
     </Carte>
+  );
+}
+
+/** Camion ou engin choisi dans le registre du parc (liste déroulante, pas de saisie libre) */
+function SelectEngin({ valeur, onChange, cas = [], className = "" }) {
+  const groupes = [...new Set(OPTIONS_ENGINS.map((o) => o.groupe))];
+  const connu = !valeur || cas.some((o) => o.valeur === valeur) || OPTIONS_ENGINS.some((o) => o.valeur === valeur);
+  return (
+    <select value={valeur} onChange={(e) => onChange(e.target.value)} className={`${classeSaisie} w-full ${valeur ? "" : "text-slate-400"} ${className}`} aria-label="Immatriculation">
+      <option value="">Immatriculation…</option>
+      {!connu && <option value={valeur}>{valeur}</option>}
+      {cas.length > 0 && <optgroup label="Autres cas">{cas.map((o) => <option key={o.valeur} value={o.valeur}>{o.libelle}</option>)}</optgroup>}
+      {groupes.map((g) => (
+        <optgroup key={g} label={g}>
+          {OPTIONS_ENGINS.filter((o) => o.groupe === g).map((o) => <option key={o.valeur} value={o.valeur}>{o.libelle} — {o.detail}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+/** Personne choisie dans la liste du personnel (liste déroulante, pas de saisie libre) */
+function SelectPersonne({ valeur, personnes, onChange, vide }) {
+  const categories = [...new Set(personnes.map((p) => p.categorie || "AUTRES"))];
+  const connu = !valeur || personnes.some((p) => p.nom === valeur);
+  return (
+    <select value={valeur} onChange={(e) => onChange(e.target.value)} className={`${classeSaisie} w-full ${valeur ? "" : "text-slate-400"}`} aria-label={vide}>
+      <option value="">{vide}</option>
+      {!connu && <option value={valeur}>{valeur}</option>}
+      {categories.map((c) => (
+        <optgroup key={c} label={c}>
+          {personnes.filter((p) => (p.categorie || "AUTRES") === c).map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+/** Ligne de ration (date, chauffeur, immatriculation, montant) ou de transport administratif (date, bénéficiaire, nature, montant) */
+function LignePersonne({ l, sorte, personnes, onChange, onRetirer }) {
+  return (
+    <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 grid grid-cols-2 sm:grid-cols-[9rem_1fr_11rem_7rem_auto] gap-2 items-center">
+      <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full`} aria-label="Date" />
+      <div className="col-span-2 sm:col-span-1 order-first sm:order-none">
+        <SelectPersonne valeur={l.benef || ""} personnes={personnes} vide={sorte === "ration" ? "Chauffeur…" : "Bénéficiaire…"} onChange={(benef) => onChange({ benef })} />
+      </div>
+      {sorte === "ration" ? (
+        <SelectEngin valeur={l.engin || ""} cas={OPTIONS_RATION} onChange={(engin) => onChange({ engin })} />
+      ) : (
+        <select value={l.nature || ""} onChange={(e) => onChange({ nature: e.target.value })} className={`${classeSaisie} w-full ${l.nature ? "" : "text-slate-400"}`} aria-label="Nature">
+          <option value="">Nature…</option>
+          {NATURES_ADMIN.map((n) => <option key={n}>{n}</option>)}
+        </select>
+      )}
+      <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="Montant" className={`${classeSaisie} w-full`} />
+      <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white justify-self-end"><X className="w-4 h-4" /></button>
+    </div>
   );
 }
 
@@ -926,6 +1006,9 @@ function LignePiece({ l, config, onChange, onRetirer }) {
   return (
     <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2 bg-slate-50">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <Champ label="Immatriculation (camion / engin)" requis className="sm:col-span-2">
+          <SelectEngin valeur={p.engin || ""} cas={OPTIONS_PIECES} onChange={(engin) => onChange({ engin })} />
+        </Champ>
         <Champ label="Famille" requis>
           <select value={p.fam} onChange={(e) => onChange({ fam: e.target.value, choix: "", libre: "" })} className={classeChamp}>
             <option value="">— choisir —</option>

@@ -6,7 +6,7 @@ import {
   peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
-  annulationParDemandeur, codeCaisseValide, compteDuMode, soldeWaveInsuffisant,
+  annulationParDemandeur, codeCaisseValide, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
 } from "../../functions/shared/caisse/index.js";
 import { ChampCode } from "./CodeCaisse";
 import { messageErreur } from "../session";
@@ -32,6 +32,9 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   const t = typeDe(d.type, config);
   const e = etapeCourante(d);
   const couleur = couleurEtat(d);
+  const avecEngins = (d.lignes || []).some((l) => enginDeLigne(l));
+  // Rations : même chauffeur le même jour, ou même camion avec un autre chauffeur (alerte pour le valideur)
+  const doublons = doublonsRations(d, toutes.filter((x) => x.id !== d.id));
   const manque = justificatifsManquants(d);
   const signe = (x) => (x ? `Joint par ${x.by?.nom || "—"} · ${formatDateHeure(x.at)}${x.note ? ` · ${x.note}` : ""}` : "");
   const boutons = [
@@ -108,6 +111,12 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           {d.statut === "attente" ? "Vous pouvez valider quand même ; le paiement attendra un approvisionnement." : "Le paiement par Wave attend un approvisionnement."}
         </div>
       )}
+      {doublons.length > 0 && (
+        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
+          <b>Alerte rations</b>
+          {doublons.map((m) => <div key={m}>• {m}</div>)}
+        </div>
+      )}
       {boutons.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {boutons.map((b) => (
@@ -172,13 +181,14 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             {(d.lignes || []).map((l, i) => (
               <tr key={i} className="border-b border-slate-100">
                 <td className="py-1.5 pr-2">
-                  {l.piece ? <LibellePiece l={l} /> : l.lib}
+                  {l.piece ? <LibellePiece l={l} /> : l.lib}{l.nature && !l.lib.includes(l.nature) ? ` · ${l.nature}` : ""}
                 </td>
+                {avecEngins && <td className="py-1.5 pr-2 font-mono text-xs whitespace-nowrap align-top">{enginDeLigne(l) || "—"}</td>}
                 <td className="py-1.5 text-right whitespace-nowrap align-top">{formatF(l.mt)}</td>
               </tr>
             ))}
-            {d.frais > 0 && <tr className="border-b border-slate-100 text-slate-500"><td className="py-1.5">Frais de transfert</td><td className="py-1.5 text-right whitespace-nowrap">{formatF(d.frais)}</td></tr>}
-            <tr className="font-black text-ls-blue-700"><td className="pt-2">Total à décaisser</td><td className="pt-2 text-right whitespace-nowrap">{formatF(d.total)}</td></tr>
+            {d.frais > 0 && <tr className="border-b border-slate-100 text-slate-500"><td className="py-1.5" colSpan={avecEngins ? 2 : 1}>Frais de transfert</td><td className="py-1.5 text-right whitespace-nowrap">{formatF(d.frais)}</td></tr>}
+            <tr className="font-black text-ls-blue-700"><td className="pt-2" colSpan={avecEngins ? 2 : 1}>Total à décaisser</td><td className="pt-2 text-right whitespace-nowrap">{formatF(d.total)}</td></tr>
           </tbody>
         </table>
       </Carte>
@@ -241,7 +251,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       </Carte>
 
       <BoutonPdf label="Télécharger la fiche (PDF)" onToast={onToast}
-        onExporter={() => exporterFicheDemande(d, { config, auteur: utilisateur.nom })} />
+        onExporter={() => exporterFicheDemande(d, { config, auteur: utilisateur.nom, autres: toutes })} />
 
       {action && <FenetreAction action={action} d={d} config={config} utilisateur={utilisateur} onToast={onToast} onClose={() => setAction(null)} />}
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}

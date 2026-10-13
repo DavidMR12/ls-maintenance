@@ -1,0 +1,126 @@
+// Lignes du détail des montants selon la demande (demandes du SAF du 13/10/2026) :
+//  - rations : date, chauffeur, immatriculation, montant ; alerte si un chauffeur a déjà une ration ce jour-là
+//    ou si un camion est déjà rattaché à un autre chauffeur ce jour-là ;
+//  - transport / ration du personnel administratif : date, bénéficiaire, nature (transport ou ration), montant ;
+//  - demandes du service Maintenance : immatriculation sur chaque ligne (pièces comprises), entre le libellé
+//    et le montant.
+// Les camions de la demande (`camions`) et les bénéficiaires des rations se déduisent des lignes.
+import { formatDate, norm } from "./outils.js";
+
+/** Cas sans camion des rations (mêmes valeurs que CAS_SANS_CAMION de controles.js) */
+const SANS_CAMION = ["PAS DE CAMION", "MALADE"];
+
+export const TYPE_TRANSPORT_ADMIN = "transport_admin";
+export const NATURES_ADMIN = ["Transport", "Ration"];
+const PIECES = ["pieces", "pneu"];
+
+/** Forme des lignes : ration | admin | pieces | maintenance (libellé + immatriculation) | simple */
+export function sorteLignes(v) {
+  if (v?.type === "ration") return "ration";
+  if (v?.type === TYPE_TRANSPORT_ADMIN) return "admin";
+  if (PIECES.includes(v?.type)) return "pieces";
+  if (v?.service === "Maintenance") return "maintenance";
+  return "simple";
+}
+
+/** Les camions de la demande se déduisent-ils des lignes ? */
+export const enginsParLigne = (v) => ["ration", "pieces", "maintenance"].includes(sorteLignes(v));
+
+/** Immatriculation d'une ligne (pièce ou ligne simple) */
+export const enginDeLigne = (l) => String(l?.engin || l?.piece?.engin || "").trim();
+
+const texte = (s, max = 120) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const dateIso = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || "")) ? String(s) : "");
+
+/** Ligne nettoyée (et libellé recalculé) selon la forme ; les lignes de pièces passent par lignePiece */
+export function nettoyerLigne(l, sorte) {
+  const mt = Math.round(Number(l?.mt) || 0);
+  if (sorte === "ration") {
+    const date = dateIso(l.date);
+    const benef = texte(l.benef, 80);
+    const engin = texte(l.engin, 40).toUpperCase();
+    return { lib: [date && formatDate(date), benef].filter(Boolean).join(" · ") || "Ration", mt, date, benef, engin };
+  }
+  if (sorte === "admin") {
+    const date = dateIso(l.date);
+    const benef = texte(l.benef, 80);
+    const nature = NATURES_ADMIN.includes(l.nature) ? l.nature : "";
+    return { lib: [date && formatDate(date), nature, benef].filter(Boolean).join(" · ") || "Transport / ration", mt, date, benef, nature };
+  }
+  const base = { lib: texte(l?.lib, 200), mt, ...(l?.piece ? { piece: l.piece } : {}) };
+  return sorte === "maintenance" ? { ...base, engin: texte(l.engin, 40).toUpperCase() } : base;
+}
+
+/** Camions et engins cités dans les lignes, sans doublon */
+export function camionsDesLignes(lignes) {
+  const vus = new Set();
+  return (lignes || []).map(enginDeLigne).filter((e) => e && !vus.has(e.toUpperCase()) && vus.add(e.toUpperCase()));
+}
+
+/** Chauffeurs des lignes de ration, sans doublon */
+export function chauffeursDesLignes(lignes) {
+  const vus = new Set();
+  return (lignes || []).map((l) => texte(l.benef, 80)).filter((n) => n && !vus.has(n.toUpperCase()) && vus.add(n.toUpperCase()));
+}
+
+/** Contrôles des lignes (ajoutés à controlerDemande) ; `autres` = demandes existantes (doublons de rations) */
+export function controlerLignes(v, autres, { ok, ko, warn }) {
+  const sorte = sorteLignes(v);
+  const lignes = v.lignes || [];
+  if (v.groupe?.length) return;
+  if (sorte === "ration") {
+    let bon = true;
+    lignes.forEach((l, i) => {
+      if (!dateIso(l.date) || !texte(l.benef) || !enginDeLigne(l) || !(l.mt > 0)) {
+        ko(`Ligne ${i + 1} : date, chauffeur, immatriculation et montant obligatoires`); bon = false;
+      }
+    });
+    if (bon && lignes.length) ok(`${lignes.length} ration(s) : chauffeur et camion sur chaque ligne`);
+    doublonsRations(v, autres).forEach(warn);
+    return;
+  }
+  if (sorte === "admin") {
+    lignes.forEach((l, i) => {
+      if (!dateIso(l.date) || !texte(l.benef) || !NATURES_ADMIN.includes(l.nature) || !(l.mt > 0)) {
+        ko(`Ligne ${i + 1} : date, bénéficiaire, nature (transport ou ration) et montant obligatoires`);
+      }
+    });
+    return;
+  }
+  if (sorte === "pieces" || sorte === "maintenance") {
+    const sans = lignes.map((l, i) => (enginDeLigne(l) ? null : i + 1)).filter(Boolean);
+    if (sans.length) ko(`Immatriculation obligatoire sur chaque ligne (ligne${sans.length > 1 ? "s" : ""} ${sans.join(", ")})`);
+  }
+}
+
+/**
+ * Doublons de rations : un chauffeur qui a déjà une ration à la même date, ou un camion déjà rattaché à
+ * un autre chauffeur à la même date (dans la demande elle-même ou dans les autres demandes de ration).
+ * Simple alerte : la demande n'est pas bloquée, le valideur la voit.
+ */
+export function doublonsRations(v, autres = []) {
+  if (sorteLignes(v) !== "ration") return [];
+  const sources = [
+    { num: "cette demande", lignes: v.lignes || [], meme: true },
+    ...(autres || []).filter((d) => d.type === "ration" && d.statut !== "annule" && d.statut !== "refuse" && d.num !== v.num)
+      .map((d) => ({ num: d.num, lignes: d.lignes || [] })),
+  ];
+  const alertes = new Set();
+  (v.lignes || []).forEach((l, i) => {
+    if (!l.date) return;
+    const chauffeur = norm(l.benef);
+    const engin = norm(enginDeLigne(l));
+    for (const s of sources) {
+      s.lignes.forEach((x, j) => {
+        if ((s.meme && j === i) || x.date !== l.date) return;
+        if (chauffeur && norm(x.benef) === chauffeur) {
+          alertes.add(`${l.benef} a déjà une ration le ${formatDate(l.date)} (${s.num})`);
+        }
+        if (engin && !SANS_CAMION.includes(enginDeLigne(l).toUpperCase()) && norm(enginDeLigne(x)) === engin && norm(x.benef) !== chauffeur) {
+          alertes.add(`${enginDeLigne(l)} est déjà rattaché à ${x.benef || "un autre chauffeur"} le ${formatDate(l.date)} (${s.num})`);
+        }
+      });
+    }
+  });
+  return [...alertes];
+}

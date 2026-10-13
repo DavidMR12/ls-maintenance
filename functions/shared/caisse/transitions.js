@@ -14,6 +14,7 @@ import {
 } from "./permissions.js";
 import { etatDe } from "./etat.js";
 import { estDemandeMaintenance, nettoyerProformas } from "./proformas.js";
+import { sorteLignes, nettoyerLigne, enginsParLigne, camionsDesLignes, chauffeursDesLignes } from "./lignes.js";
 
 export class ErreurMetier extends Error {}
 const refus = (m) => { throw new ErreurMetier(m); };
@@ -37,14 +38,14 @@ function champsSaisis(v, config) {
   const t = typeDe(v.type, config);
   // Paiement groupé : une ligne par personne, recalculée ici (on ne fait pas confiance aux lignes envoyées)
   const groupe = peutEtreGroupe(v.type) ? nettoyerGroupe(v.groupe) : [];
-  const lignes = groupe.length ? lignesDuGroupe(groupe, t.nom) : (v.lignes || []).map((l) => ({
-    lib: String(l.lib || "").trim(),
-    mt: Math.round(Number(l.mt) || 0),
-    ...(l.piece ? { piece: l.piece } : {}),
-  }));
+  const sorte = sorteLignes(v);
+  const lignes = groupe.length ? lignesDuGroupe(groupe, t.nom) : (v.lignes || []).map((l) => nettoyerLigne(l || {}, sorte));
   const benef = groupe.length ? libelleGroupe(groupe) : String(v.benef || "").trim();
   // Plusieurs camions possibles ; `camion` garde le texte « A, B » (affichage, recherche, export)
-  const camions = nettoyerCamions(listeCamions(v));
+  // Rations, pièces, maintenance : camions (et chauffeurs des rations) déduits des lignes
+  const parLigne = enginsParLigne(v) && !groupe.length;
+  const camions = parLigne ? camionsDesLignes(lignes) : nettoyerCamions(listeCamions(v));
+  const beneficiaires = v.type === "ration" && parLigne ? chauffeursDesLignes(lignes) : nettoyerBeneficiaires(v.beneficiaires, v.type);
   // Plusieurs sites possibles ; `site` garde le texte « A, B »
   const sites = nettoyerSites(listeSites(v));
   const { montant, frais, total } = calculerTotaux(lignes, v.mode, config.fraisPct);
@@ -58,14 +59,14 @@ function champsSaisis(v, config) {
       type: v.type, typeNom: t.nom, poste: t.poste, service: v.service, sites, site: sites.join(", "), date: v.date,
       mois: moisDe(v.date), objet: String(v.objet || "").trim(), camions, camion: camions.join(", "),
       lignes, montant, frais, total, mode: v.mode, benef, groupe,
-      beneficiaires: nettoyerBeneficiaires(v.beneficiaires, v.type),
+      beneficiaires,
       wave: groupe.length ? "" : String(v.wave || "").replace(/[^\d+]/g, ""), executant: v.executant || "",
       executantNom: v.executantNom || "", obs: v.obs || "", modele: v.modele || "",
       fournisseur: String(v.fournisseur || "").trim(), cause: v.cause || "", devis: v.devis || "",
       palier: circ.palier.nom, circuit: circ.etapes, etape: 0, statut: "attente", refus: null,
       proformas, sansProforma, motifSansProforma,
     },
-    valeurs: { ...v, proformas, sansProforma, motifSansProforma, lignes, montant, frais, total, benef, groupe: groupe.length ? groupe : null, camions, camion: camions.join(", "), sites, site: sites.join(", ") },
+    valeurs: { ...v, beneficiaires, proformas, sansProforma, motifSansProforma, lignes, montant, frais, total, benef, groupe: groupe.length ? groupe : null, camions, camion: camions.join(", "), sites, site: sites.join(", ") },
   };
 }
 

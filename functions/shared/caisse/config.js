@@ -4,14 +4,16 @@ import { CONFIG_DEFAUT, ROLES } from "./config-defaut.js";
 import { SITES } from "../sites.js";
 import { SEUIL_SOLDE_DEFAUT } from "./solde.js";
 
-const TYPES_IMPOSES = ["salaire", "heures_sup", "repas", "avance", "sante"];
+const TYPES_IMPOSES = ["salaire", "heures_sup", "repas", "avance", "sante", "transport_admin"];
 // Salaire : RAF puis Direction (Mme Koné ne valide plus aucune demande, décision du 12/10/2026)
 export const CIRCUIT_SALAIRE = [{ role: "RAF" }, { role: "DG" }];
 // Rations et transport du personnel (cahier SAF, point 7) : valideur N1 (TRAORE IBRAHIMA), puis RAF, puis Direction
 export const CIRCUIT_TRANSPORT_RATION = [{ role: "N1", niveau: "N1" }, { role: "RAF" }, { role: "DG" }];
 const TYPES_CIRCUIT_N1 = ["ration", "transport"];
 /** Circuit imposé d'un type (ou rien) */
-const circuitImpose = (k) => (k === "salaire" ? CIRCUIT_SALAIRE : TYPES_CIRCUIT_N1.includes(k) ? CIRCUIT_TRANSPORT_RATION : null);
+// Transport / ration du personnel administratif (demande du SAF du 13/10/2026) : RAF puis Direction, sans le N1
+const circuitImpose = (k) => (k === "salaire" || k === "transport_admin" ? CIRCUIT_SALAIRE
+  : TYPES_CIRCUIT_N1.includes(k) ? CIRCUIT_TRANSPORT_RATION : null);
 
 const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques"];
 

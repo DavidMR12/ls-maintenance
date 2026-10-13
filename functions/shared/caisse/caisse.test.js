@@ -8,7 +8,7 @@ import {
   controlerDemande, exigencesFamille, PHOTO_ANCIENNE_PIECE,
   creerDemande, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler, ErreurMetier,
   ETATS, etatDe, libelleEtat, compteDuMode, compteDe, soldeWaveInsuffisant, libelleMouvement, periodeRaccourci, bornesPeriode,
-  filtrerOperations, totauxOperations, peutVoirOperations, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
+  filtrerOperations, totauxOperations, peutVoirOperations, doublonsRations, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
   alerteAchatMaintenance, nettoyerProformas, proformaRetenue, MESSAGE_SANS_PROFORMA, notificationValidation, CIRCUIT_TRANSPORT_RATION,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
   fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, listeSites, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
@@ -27,7 +27,7 @@ const AUTRE = user("autre", ["SUP"]);
 /** Formulaire valide minimal (ration payée en espèces) */
 const form = (o = {}) => ({
   type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05",
-  objet: "Ration chauffeurs convoi Tongon", camion: "", lignes: [{ lib: "Ration", mt: 5000 }],
+  objet: "Ration chauffeurs convoi Tongon", camion: "", lignes: [{ date: "2026-10-05", benef: "Koné Ali", engin: "1791LR01", mt: 5000 }],
   mode: "Espèces", benef: "Koné Ali", wave: "", executant: "m1", executantNom: "Caissier",
   demandeurNom: "Nom sup", obs: "", fournisseur: "Maquis du site",
   // Proforma (prise en compte seulement pour le service Maintenance)
@@ -102,13 +102,13 @@ describe("Permissions", () => {
     expect(peutValider(d(), RAF, config)).toBe(true);
     expect(peutValider(d(), DG, config)).toBe(true);
     expect(peutValider(d(), SUP, config)).toBe(false);
-    const m = creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 5000 }] }), SUP, config, { now: NOW, num: "x" });
+    const m = creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", engin: "1791LR01", mt: 5000 }] }), SUP, config, { now: NOW, num: "x" });
     expect(peutValider(m, TECH, config)).toBe(true);
     expect(peutValider(m, RAF, config)).toBe(false);
     expect(peutValider(m, DG, { ...config, dgPartout: false })).toBe(false);
   });
   it("refuser : en attente, et peut valider ou DG ou RAF", () => {
-    const m = creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 5000 }] }), SUP, config, { now: NOW, num: "x" });
+    const m = creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", engin: "1791LR01", mt: 5000 }] }), SUP, config, { now: NOW, num: "x" });
     expect(peutRefuser(m, RAF, config)).toBe(true);
     expect(peutRefuser(m, TECH, config)).toBe(true);
     expect(peutRefuser(m, SUP, config)).toBe(false);
@@ -176,7 +176,7 @@ describe("Contrôles à la saisie", () => {
     expect(ko(ctl({ site: "" }))).toContain("Choisir le site concerné");
     expect(ctl({ objet: "court" }).bloquant).toBe(true);
     expect(ctl({ lignes: [] }).bloquant).toBe(true);
-    expect(ko(ctl({ lignes: [{ lib: "", mt: 500 }] }))).toContain("Chaque montant doit avoir un libellé");
+    expect(ko(ctl({ type: "route", lignes: [{ lib: "", mt: 500 }] }))).toContain("Chaque montant doit avoir un libellé");
     expect(ctl({ benef: "Al" }).bloquant).toBe(true);
     expect(ko(ctl({ executant: "" }))).toContain("Désigner l’exécutant du paiement");
     expect(ctl({ demandeurNom: "" }).bloquant).toBe(true);
@@ -188,16 +188,16 @@ describe("Contrôles à la saisie", () => {
     expect(ctl({ mode: "Mobile money (Wave)", wave: "+225 07 00 00 00 00" }).bloquant).toBe(false);
   });
   it("photo obligatoire selon le type (carburant) ou le palier 3", () => {
-    expect(ctl({ type: "carburant" }, { photos: [] }).bloquant).toBe(true);
-    expect(ctl({ type: "carburant" }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
-    expect(ctl({ lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [] }).bloquant).toBe(true);
-    expect(ctl({ lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
+    expect(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [] }).bloquant).toBe(true);
+    expect(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
+    expect(ctl({ type: "route", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [] }).bloquant).toBe(true);
+    expect(ctl({ type: "route", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
   });
   it("avertissements : date future, pas de photo, immatriculation, ration > 10 000 F", () => {
     expect(warn(ctl({ date: "2026-12-01" }))).toContain("Date dans le futur : vérifiez");
     expect(warn(ctl({ type: "route" }, { photos: [] }))).toContain("Aucune photo jointe — recommandé pour la caisse");
     expect(warn(ctl({ type: "route" }))).toContain("Immatriculation du camion recommandée pour ce type de dépense");
-    expect(warn(ctl({ lignes: [{ lib: "Ration", mt: 15000 }] })).some((m) => m.startsWith("Ration supérieure"))).toBe(true);
+    expect(warn(ctl({ lignes: [{ date: "2026-10-05", benef: "Koné Ali", engin: "1791LR01", mt: 15000 }] })).some((m) => m.startsWith("Ration supérieure"))).toBe(true);
   });
   it("doublon possible : même bénéficiaire et total à ±3 jours (hors annulées / refusées)", () => {
     const autre = { num: "LS-2610-009", benef: "KONÉ ali", total: 5000, date: "2026-10-03", statut: "valide" };
@@ -207,7 +207,7 @@ describe("Contrôles à la saisie", () => {
   });
 
   describe("pièces", () => {
-    const piece = (p) => lignePiece({ fam: "Filtration", nom: "Filtre à huile", qte: 2, pu: 8000, qual: "Adaptable", pos: "Sans objet", ref: "JX0818", ...p });
+    const piece = (p) => lignePiece({ fam: "Filtration", nom: "Filtre à huile", qte: 2, pu: 8000, qual: "Adaptable", pos: "Sans objet", ref: "JX0818", engin: "1791LR01", ...p });
     const pf = (o = {}, ctx = {}) => ctl({
       type: "pieces", service: "Maintenance", camion: "1791LR01", modele: "HOWO 371",
       fournisseur: "RIMCO", cause: "Usure normale", devis: "2", lignes: [piece()], ...o,
@@ -216,7 +216,7 @@ describe("Contrôles à la saisie", () => {
       expect(pf().bloquant).toBe(false);
     });
     it("camion, modèle, fournisseur et cause obligatoires", () => {
-      expect(pf({ camion: "" }).bloquant).toBe(true);
+      expect(pf({ lignes: [piece({ engin: "" })] }).bloquant).toBe(true);
       expect(pf({ modele: "" }).bloquant).toBe(true);
       expect(pf({ fournisseur: "" }).bloquant).toBe(true);
       expect(pf({ cause: "" }).bloquant).toBe(true);
@@ -247,7 +247,7 @@ describe("Contrôles à la saisie", () => {
 });
 
 describe("Transitions", () => {
-  const maint = () => creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 100000 }] }),
+  const maint = () => creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", engin: "1791LR01", mt: 100000 }] }),
     SUP, config, { now: NOW, num: "LS-2610-002" });
 
   it("création : recalcule les totaux côté serveur et refuse un formulaire incomplet", () => {
@@ -289,7 +289,7 @@ describe("Transitions", () => {
   });
   it("modification : retour en attente à l'étape 0, circuit recalculé, paiement et reçu effacés, photos ajoutées", () => {
     const r = refuser(maint(), RAF, config, { now: NOW, motif: "Montant trop élevé" });
-    const m = modifier({ ...r, photos: [{ id: "a" }] }, form({ lignes: [{ lib: "Ration", mt: 3000 }] }), SUP, config,
+    const m = modifier({ ...r, photos: [{ id: "a" }] }, form({ lignes: [{ date: "2026-10-05", benef: "Koné Ali", engin: "1791LR01", mt: 3000 }] }), SUP, config,
       { now: NOW + 1, nouvellesPhotos: [{ id: "b" }] });
     expect(m.statut).toBe("attente");
     expect(m.etape).toBe(0);
@@ -361,7 +361,7 @@ describe("bénéficiaires des rations", () => {
   });
   it("avertit (sans bloquer) quand aucun bénéficiaire n'est choisi pour une ration", () => {
     const base = { type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05", objet: "Ration convoi Tongon",
-      lignes: [{ lib: "Ration", mt: 5000 }], montant: 5000, frais: 0, total: 5000, mode: "Espèces", benef: "Koné Ali", fournisseur: "Maquis",
+      lignes: [{ date: "2026-10-05", benef: "Koné Ali", engin: "1791LR01", mt: 5000 }], montant: 5000, frais: 0, total: 5000, mode: "Espèces", benef: "Koné Ali", fournisseur: "Maquis",
       executant: "c1", executantNom: "Caisse", demandeurNom: "Sup" };
     const sans = controlerDemande(base, { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
     expect(sans.checks).toContainEqual({ s: "warn", m: "Préciser qui bénéficie des rations" });
@@ -370,10 +370,11 @@ describe("bénéficiaires des rations", () => {
   });
   it("enregistre les bénéficiaires à la création d'une demande de ration", () => {
     const v = { type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05", objet: "Ration convoi Tongon",
-      lignes: [{ lib: "Ration", mt: 5000 }], mode: "Espèces", benef: "Koné Ali", fournisseur: "Maquis", executant: "c1", executantNom: "Caisse",
-      demandeurNom: "Sup", beneficiaires: ["Koné Ali", "Traoré Moussa"] };
+      lignes: [{ date: "2026-10-05", benef: "Koné Ali", engin: "1791LR01", mt: 5000 }, { date: "2026-10-05", benef: "Traoré Moussa", engin: "1745KE01", mt: 5000 }],
+      mode: "Espèces", benef: "Koné Ali", fournisseur: "Maquis", executant: "c1", executantNom: "Caisse", demandeurNom: "Sup" };
     const d = creerDemande(v, SUP, config, { now: NOW, num: "LS-2610-001", photos: [PHOTO] });
-    expect(d.beneficiaires).toEqual(["Koné Ali", "Traoré Moussa"]);
+    expect(d.beneficiaires).toEqual(["Koné Ali", "Traoré Moussa"]); // chauffeurs des lignes
+    expect(d.camions).toEqual(["1791LR01", "1745KE01"]);
   });
 });
 
@@ -472,7 +473,8 @@ describe("solde de la caisse", () => {
 describe("rations sans camion", () => {
   it("« Pas de camion » et « Malade » acceptés pour une ration", () => {
     for (const camion of ["PAS DE CAMION", "MALADE"]) {
-      expect(controlerDemande(avecTotaux(form({ camion })), { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" }).bloquant).toBe(false);
+      expect(controlerDemande(avecTotaux(form({ lignes: [{ date: "2026-10-05", benef: "Koné Ali", engin: camion, mt: 5000 }] })),
+        { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" }).bloquant).toBe(false);
     }
   });
   it("refusés pour une demande de pièces (immatriculation obligatoire)", () => {
@@ -490,7 +492,7 @@ describe("chèque, achat pour le stock, sites ajoutés", () => {
   });
   it("pièces pour le stock du site : camion et modèle facultatifs", () => {
     const v = avecTotaux(form({ type: "pieces", service: "Maintenance", camion: POUR_STOCK, modele: "", cause: "Entretien préventif",
-      lignes: [{ lib: "x", mt: 10000, piece: { fam: "Lubrifiants et fluides", nom: "Huile moteur", spec: "15W-40 20 L", qte: 1, pu: 10000 } }] }));
+      lignes: [{ lib: "x", mt: 10000, piece: { fam: "Lubrifiants et fluides", nom: "Huile moteur", spec: "15W-40 20 L", qte: 1, pu: 10000, engin: POUR_STOCK } }] }));
     const ctl = controlerDemande(v, { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
     expect(ctl.checks).toContainEqual({ s: "ok", m: "Achat pour le stock du site : TONGON" });
     expect(ctl.checks.some((c) => c.m.startsWith("Indiquer la marque et le modèle"))).toBe(false);
@@ -603,15 +605,15 @@ describe("plusieurs camions par demande", () => {
     expect(listeCamions({ camion: "A, B" })).toEqual(["A", "B"]);
   });
   it("enregistre la liste et le texte « A, B »", () => {
-    const d = nouvelle({ camions: ["443WWCI01", "1745ke01"] });
+    const d = nouvelle({ lignes: [{ date: "2026-10-05", benef: "Koné Ali", engin: "443WWCI01", mt: 5000 }, { date: "2026-10-05", benef: "Yao Paul", engin: "1745ke01", mt: 5000 }] });
     expect(d.camions).toEqual(["443WWCI01", "1745KE01"]);
     expect(d.camion).toBe("443WWCI01, 1745KE01");
   });
   it("pièce déjà demandée pour l'un des camions : avertissement", () => {
     const piece = { fam: "Moteur", nom: "Joint", qte: 1, pu: 10000, ref: "R1" };
     const autre = { num: "LS-2610-002", date: "2026-10-01", statut: "valide", camions: ["1745KE01"], lignes: [{ lib: "x", mt: 10000, piece }] };
-    const v = avecTotaux(form({ type: "pieces", service: "Maintenance", camions: ["443WWCI01", "1745KE01"], modele: "HOWO", cause: "Usure normale",
-      lignes: [{ lib: "x", mt: 10000, piece }] }));
+    const v = avecTotaux(form({ type: "pieces", service: "Maintenance", modele: "HOWO", cause: "Usure normale",
+      lignes: [{ lib: "x", mt: 10000, piece: { ...piece, engin: "443WWCI01" } }, { lib: "x", mt: 10000, piece: { ...piece, engin: "1745KE01" } }] }));
     const ctl = controlerDemande(v, { config, photos: [PHOTO], autres: [autre], aujourdhui: "2026-10-06" });
     expect(ctl.checks.some((c) => c.s === "warn" && c.m.includes("déjà demandée pour 1745KE01"))).toBe(true);
     expect(ctl.checks).toContainEqual({ s: "ok", m: "Camion(s) / engin(s) : 443WWCI01, 1745KE01" });
@@ -633,7 +635,7 @@ describe("plusieurs sites par demande", () => {
 });
 
 describe("statuts, couleurs et justificatifs (cahier SAF, points 1, 2, 13)", () => {
-  const maint = () => creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 100000 }] }),
+  const maint = () => creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", engin: "1791LR01", mt: 100000 }] }),
     SUP, config, { now: NOW, num: "LS-2610-002" });
   it("en attente : jaune, avec le niveau attendu", () => {
     let d = maint();
@@ -679,7 +681,7 @@ describe("statuts, couleurs et justificatifs (cahier SAF, points 1, 2, 13)", () 
 });
 
 describe("classement par priorité de validation (point 15)", () => {
-  const maint = (o = {}) => ({ ...creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 100000 }] }),
+  const maint = (o = {}) => ({ ...creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", engin: "1791LR01", mt: 100000 }] }),
     SUP, config, { now: NOW, num: "x" }), ...o });
   it("RAF : à valider par elle, puis en attente d'un niveau précédent, puis le reste", () => {
     expect(groupePriorite(maint(), RAF)).toBe(2); // attend d'abord le resp. technique
@@ -713,7 +715,7 @@ describe("localisation des pièces (point 16)", () => {
   const ctl = (lignes) => controlerDemande(avecTotaux(form({
     type: "pieces", service: "Maintenance", camion: "1791LR01", modele: "HOWO 371", cause: "Usure normale", devis: "2", lignes,
   })), { config, photos: [{ label: "Justificatif" }], aujourdhui: "2026-10-06" });
-  const piece = (p) => lignePiece({ fam: "Filtration", nom: "Filtre à huile", qte: 1, pu: 8000, qual: "Adaptable", ref: "JX0818", ...p });
+  const piece = (p) => lignePiece({ fam: "Filtration", nom: "Filtre à huile", qte: 1, pu: 8000, qual: "Adaptable", ref: "JX0818", engin: "1791LR01", ...p });
   it("liste du cahier des charges", () => {
     expect(CONSTANTES.positionsPiece).toEqual(["Avant gauche", "Avant droit", "Arrière gauche", "Arrière droit", "Autre (à préciser)", "Sans objet"]);
   });
@@ -730,7 +732,7 @@ describe("localisation des pièces (point 16)", () => {
 
 describe("proformas des demandes de maintenance (point 3)", () => {
   const PF = (o = {}) => ({ url: "https://firebasestorage.googleapis.com/pf", fournisseur: "RIMCO", montant: 80000, retenue: false, ...o });
-  const mo = (o = {}) => avecTotaux(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 80000 }], ...o }));
+  const mo = (o = {}) => avecTotaux(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", engin: "1791LR01", mt: 80000 }], ...o }));
   const ctl = (v) => controlerDemande(v, { config, photos: [PHOTO], aujourdhui: "2026-10-06" });
   const ko = (r) => r.checks.filter((c) => c.s === "ko").map((c) => c.m);
   it("au moins une proforma, ou la case « sans proforma » avec un motif", () => {
@@ -750,7 +752,7 @@ describe("proformas des demandes de maintenance (point 3)", () => {
   });
   it("une seule retenue gardée ; « sans proforma » effacé s'il y a des proformas", () => {
     expect(nettoyerProformas([PF({ retenue: true }), PF({ retenue: true })]).filter((p) => p.retenue)).toHaveLength(1);
-    const d = creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 80000 }], proformas: [PF({ retenue: true })], sansProforma: true, motifSansProforma: "x" }),
+    const d = creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", engin: "1791LR01", mt: 80000 }], proformas: [PF({ retenue: true })], sansProforma: true, motifSansProforma: "x" }),
       SUP, config, { now: NOW, num: "n", photos: [PHOTO] });
     expect(d.sansProforma).toBe(false);
     expect(proformaRetenue(d).fournisseur).toBe("RIMCO");
@@ -815,7 +817,7 @@ describe("confidentialité et droits par profil (point 9)", () => {
   const N1 = { uid: "n1", nom: "TRAORE IBRAHIMA", roles: ["N1"] };
   const COURSIER = user("coursier", ["COURSIER"]);
   const ration = () => nouvelle();
-  const mo = () => creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", mt: 5000 }] }), SUP, config, { now: NOW, num: "x" });
+  const mo = () => creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", engin: "1791LR01", mt: 5000 }] }), SUP, config, { now: NOW, num: "x" });
   it("Direction, RAF, Caisse (comptabilité) et profils Maintenance voient tout", () => {
     for (const u of [DG, RAF, CAISSE, TECH]) expect(voitToutesLesDemandes(u)).toBe(true);
     expect(voitToutesLesDemandes(SUP)).toBe(false);
@@ -930,5 +932,49 @@ describe("filtres de la liste par date et montant (demande du SAF)", () => {
     expect(filtreActif(FILTRE_DATE_VIDE)).toBe(false);
     expect(resumeFiltre({ ...FILTRE_DATE_VIDE, mode: "mois", mois: "2026-10", champ: "paiement", min: "100000" }))
       .toBe(`payées en 10/2026 · montant d'au moins ${formatF(100000).replace(/ F$/, "")} F`);
+  });
+});
+
+describe("lignes : rations, transport administratif, immatriculation en maintenance (SAF, 13/10/2026)", () => {
+  const cfg = fusionnerConfig(null);
+  const R = (o = {}) => ({ date: "2026-10-13", benef: "KOUASSI JEAN", engin: "AB1234CI", mt: 3000, ...o });
+  const ctlR = (lignes, autres = []) => controlerDemande(avecTotaux(form({ lignes })), { config: cfg, photos: [PHOTO], autres, aujourdhui: "2026-10-13" });
+  it("ration : date, chauffeur, immatriculation et montant obligatoires sur chaque ligne", () => {
+    expect(ctlR([R()]).bloquant).toBe(false);
+    for (const k of ["date", "benef", "engin"]) expect(ctlR([R({ [k]: "" })]).bloquant).toBe(true);
+  });
+  it("ration : alerte (non bloquante) si un chauffeur a déjà une ration le même jour ou si un camion a un autre chauffeur", () => {
+    const meme = ctlR([R(), R({ engin: "CD5678CI" })]);
+    expect(meme.bloquant).toBe(false);
+    expect(meme.checks.some((c) => c.s === "warn" && c.m.includes("KOUASSI JEAN a déjà une ration le 13/10/2026"))).toBe(true);
+    const autre = { num: "LS-2610-020", type: "ration", statut: "attente", lignes: [R({ benef: "YAO PAUL" })] };
+    expect(doublonsRations({ type: "ration", lignes: [R()] }, [autre])).toEqual(["AB1234CI est déjà rattaché à YAO PAUL le 13/10/2026 (LS-2610-020)"]);
+    expect(doublonsRations({ type: "ration", lignes: [R({ engin: "MALADE" })] }, [{ ...autre, lignes: [R({ benef: "YAO PAUL", engin: "MALADE" })] }])).toEqual([]);
+  });
+  it("ration : libellé, camions et chauffeurs déduits des lignes", () => {
+    const d = creerDemande(form({ lignes: [R(), R({ benef: "YAO PAUL", engin: "CD5678CI" })] }), SUP, cfg, { now: NOW, num: "n", photos: [PHOTO] });
+    expect(d.lignes[0].lib).toBe("13/10/2026 · KOUASSI JEAN");
+    expect(d.camion).toBe("AB1234CI, CD5678CI");
+    expect(d.beneficiaires).toEqual(["KOUASSI JEAN", "YAO PAUL"]);
+  });
+  it("transport / ration du personnel administratif : lignes complètes, circuit RAF puis Direction, sans le N1", () => {
+    const A = (o = {}) => ({ date: "2026-10-13", benef: "NOMEL AKPESS ANDRE", nature: "Transport", mt: 2000, ...o });
+    const v = (lignes) => form({ type: "transport_admin", service: "Administration", lignes });
+    expect(controlerDemande(avecTotaux(v([A()])), { config: cfg, photos: [PHOTO], aujourdhui: "2026-10-13" }).bloquant).toBe(false);
+    expect(controlerDemande(avecTotaux(v([A({ nature: "" })])), { config: cfg, photos: [PHOTO], aujourdhui: "2026-10-13" }).bloquant).toBe(true);
+    const d = creerDemande(v([A(), A({ nature: "Ration", mt: 3000 })]), SUP, cfg, { now: NOW, num: "n", photos: [PHOTO] });
+    expect(d.circuit.map((e) => e.label)).toEqual(["Validation RAF", "Validation DG"]);
+    expect(d.lignes[1].lib).toBe("13/10/2026 · Ration · NOMEL AKPESS ANDRE");
+    expect(cfg.types.some((t) => t.k === "transport_admin")).toBe(true);
+    expect(peutVoirDemande(d, { uid: "n1", roles: ["N1"] })).toBe(false);
+  });
+  it("maintenance : immatriculation obligatoire sur chaque ligne, plusieurs camions possibles", () => {
+    const m = (lignes) => avecTotaux(form({ type: "mo", service: "Maintenance", lignes }));
+    const c = controlerDemande(m([{ lib: "Vidange", engin: "AB1234CI", mt: 40000 }, { lib: "Pneu", engin: "", mt: 85000 }]), { config: cfg, photos: [PHOTO], aujourdhui: "2026-10-13" });
+    expect(c.checks).toContainEqual({ s: "ko", m: "Immatriculation obligatoire sur chaque ligne (ligne 2)" });
+    const d = creerDemande(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "Vidange", engin: "ab1234ci", mt: 40000 }, { lib: "Pneu", engin: "CD5678CI", mt: 85000 }] }),
+      SUP, cfg, { now: NOW, num: "n", photos: [PHOTO] });
+    expect(d.lignes.map((l) => l.engin)).toEqual(["AB1234CI", "CD5678CI"]);
+    expect(d.camions).toEqual(["AB1234CI", "CD5678CI"]);
   });
 });

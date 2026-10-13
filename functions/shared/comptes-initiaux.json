@@ -1,5 +1,5 @@
 {
- "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026 — ajouts d'octobre 2026 : SOULAMA ADAMA (mêmes droits que la DG), KOUMA OUMOU (coordinatrice RH, demandeur en caisse) ; coursiers DJAKI KOFFI BRAHIMAN et SANGARE MOHAMED (cahier SAF du 12/10/2026) ; TRAORE IBRAHIMA valideur N1 (transport et ration)",
+ "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026 — ajouts d'octobre 2026 : SOULAMA ADAMA (mêmes droits que la DG), KOUMA OUMOU (coordinatrice RH, demandeur en caisse) ; coursiers DJAKI KOFFI BRAHIMAN et SANGARE MOHAMED (cahier SAF du 12/10/2026) ; TRAORE IBRAHIMA valideur N1 (transport et ration) ; DJIROBO ALEXANDRA (HSE, demandeur, demande du SAF du 13/10/2026)",
  "comptes": [
   {
    "nom": "SOULAMA LEONIE",
@@ -320,6 +320,14 @@
    "site": "SIEGE",
    "roleMaintenance": null,
    "roleCaisse": "COURSIER"
+  },
+  {
+   "nom": "DJIROBO ALEXANDRA",
+   "poste": "HSE",
+   "categorie": "ADMINISTRATION",
+   "site": "SIEGE",
+   "roleMaintenance": null,
+   "roleCaisse": "SUP"
   }
  ]
 }

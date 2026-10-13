@@ -4,7 +4,7 @@
 // ce qu'il a le droit de voir.
 import {
   formatF, formatDate, typeDe, libelleEtat, etatDe, ETATS, COMPTES, compteDe, libelleMouvement, listeCamions,
-  proformaRetenue, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, justificatifsManquants,
+  proformaRetenue, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, justificatifsManquants, enginDeLigne, doublonsRations,
 } from "../../functions/shared/caisse/index.js";
 import { formatDateHeure } from "./ui";
 
@@ -98,7 +98,7 @@ function bandeau(doc, y, texte, hex, texteNoir = false) {
 }
 
 /** Fiche d'une demande : informations, montants, proformas, circuit (valideurs et dates), paiement, justificatifs, historique */
-export async function exporterFicheDemande(d, { config, auteur }) {
+export async function exporterFicheDemande(d, { config, auteur, autres = [] }) {
   const ty = typeDe(d.type, config);
   const { doc, tableau, section, enregistrer } = await nouveauDocument(`Demande ${d.num}`, d.objet, auteur);
   let y = 42 + Math.ceil(String(d.objet || "").length / 110) * 4;
@@ -123,14 +123,22 @@ export async function exporterFicheDemande(d, { config, auteur }) {
   });
 
   section("Montants");
+  const avecEngins = (d.lignes || []).some((l) => enginDeLigne(l));
+  const vide = avecEngins ? [""] : [];
   tableau({
-    head: [["Libellé", "Montant"]], columnStyles: { 1: { halign: "right", cellWidth: 35 } },
+    head: [["Libellé", ...(avecEngins ? ["Immatriculation"] : []), "Montant"]],
+    columnStyles: { [avecEngins ? 2 : 1]: { halign: "right", cellWidth: 35 }, ...(avecEngins ? { 1: { cellWidth: 38 } } : {}) },
     body: [
-      ...(d.lignes || []).map((l) => [l.lib, formatF(l.mt)]),
-      ...(d.frais > 0 ? [["Frais de transfert", formatF(d.frais)]] : []),
-      [{ content: "Total à décaisser", styles: { fontStyle: "bold" } }, { content: formatF(d.total), styles: { fontStyle: "bold" } }],
+      ...(d.lignes || []).map((l) => [l.lib + (l.nature && !l.lib.includes(l.nature) ? ` · ${l.nature}` : ""), ...(avecEngins ? [enginDeLigne(l)] : []), formatF(l.mt)]),
+      ...(d.frais > 0 ? [["Frais de transfert", ...vide, formatF(d.frais)]] : []),
+      [{ content: "Total à décaisser", styles: { fontStyle: "bold" } }, ...vide, { content: formatF(d.total), styles: { fontStyle: "bold" } }],
     ],
   });
+  const doublons = doublonsRations(d, autres.filter((x) => x.id !== d.id));
+  if (doublons.length) {
+    section("Alerte rations");
+    tableau({ body: doublons.map((m) => [m]) });
+  }
   if (d.groupe?.length) {
     section(`Paiement groupé (${d.groupe.length} personnes)`);
     tableau({ head: [["Nom", "N° Wave", "Montant"]], columnStyles: { 2: { halign: "right" } }, body: d.groupe.map((p) => [p.nom, p.wave || "", formatF(p.montant)]) });

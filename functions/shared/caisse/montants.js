@@ -12,6 +12,7 @@ export function lignePiece(piece) {
     fam: piece.fam || "", nom: piece.nom || "", pos: piece.pos || "", spec: piece.spec || "",
     ref: String(piece.ref || "").toUpperCase(), qual: piece.qual || "",
     qte: Number(piece.qte) || 0, pu: Number(piece.pu) || 0,
+    engin: String(piece.engin || "").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 40),
   };
   const lib = `${p.qte} × ${p.nom || "pièce à préciser"}`
     + (p.spec ? ` · ${p.spec}` : "")

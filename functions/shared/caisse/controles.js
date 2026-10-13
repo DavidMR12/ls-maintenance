@@ -6,6 +6,7 @@ import { estMobileMoney } from "./montants.js";
 import { waveValide } from "./groupe.js";
 import { norm, formatF, formatDate, aujourdhui } from "./outils.js";
 import { controlerProformas } from "./proformas.js";
+import { controlerLignes, enginsParLigne, camionsDesLignes, sorteLignes } from "./lignes.js";
 
 export const PHOTO_ANCIENNE_PIECE = CONSTANTES.libellePhotoAncienneePiece;
 
@@ -98,7 +99,8 @@ export function controlerDemande(v, ctx) {
   sites.length ? ok(`Site(s) : ${sites.join(", ")}`) : ko("Choisir le site concerné");
   (v.objet || "").length >= 8 ? ok("Objet clair") : ko("Décrire l’objet / le motif (8 caractères minimum)");
   lignes.length && v.montant > 0 ? ok(`${lignes.length} ligne(s) · total ${formatF(v.total)}`) : ko("Saisir au moins une ligne avec un montant");
-  if (lignes.some((l) => l.mt > 0 && !l.lib)) ko("Chaque montant doit avoir un libellé");
+  // Rations et transport administratif : libellé fabriqué à partir de la date, du nom et de la nature
+  if (!["ration", "admin"].includes(sorteLignes(v)) && lignes.some((l) => l.mt > 0 && !l.lib)) ko("Chaque montant doit avoir un libellé");
   if (groupe) {
     ok(`Paiement groupé : ${groupe.length} personne(s)`);
     groupe.forEach((p, i) => {
@@ -132,7 +134,9 @@ export function controlerDemande(v, ctx) {
         : t.nom})`);
   } else if (!photos.length) warn("Aucune photo jointe — recommandé pour la caisse");
 
-  const camions = nettoyerCamions(listeCamions(v));
+  // Rations, pièces et maintenance : immatriculation sur chaque ligne, camions de la demande déduits des lignes
+  const camions = enginsParLigne(v) && !groupe ? camionsDesLignes(lignes) : nettoyerCamions(listeCamions(v));
+  controlerLignes(v, autres, { ok, ko, warn });
   if (t.camion && !pieces && !camions.length) warn("Immatriculation du camion recommandée pour ce type de dépense");
   if (v.type === "ration") {
     const n = (v.beneficiaires || []).length;
