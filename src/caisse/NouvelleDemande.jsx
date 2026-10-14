@@ -642,27 +642,32 @@ function LigneRation({ l, personnes, config, onChange, onRetirer, manque }) {
     setAutre(false); onChange({ poste: v });
   };
   return (
-    <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 grid grid-cols-2 sm:grid-cols-[8.5rem_1fr_10rem_10rem_6.5rem_auto] gap-2 items-end">
-      <Champ label="Date" requis>
-        <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
-      </Champ>
-      <Champ label="1. Nom" requis className="col-span-2 sm:col-span-1 order-first sm:order-none">
-        <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder="Tapez le nom…" className={manque(l.benef)} />
-      </Champ>
-      <Champ label="2. Poste" requis>
-        <ListeRecherche valeur={autre ? AUTRE_POSTE : l.poste || ""} options={optionsPostes} onChange={choisirPoste} placeholder="Tapez le poste…"
-          toutSiVide className={autre ? "" : manque(l.poste)} />
-        {autre && <input value={l.poste || ""} onChange={(e) => onChange({ poste: e.target.value })} placeholder="Poste exact"
-          className={`${classeSaisie} w-full mt-1 ${manque(l.poste)}`} />}
-      </Champ>
-      <Champ label="3. Immatriculation" requis>
-        <ListeRecherche valeur={l.engin || ""} options={optionsEngins} onChange={(engin) => onChange({ engin })} placeholder="Tapez la plaque…" className={manque(l.engin)} />
-      </Champ>
-      <Champ label="4. Montant (F)" requis>
-        <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
-          className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
-      </Champ>
-      <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white justify-self-end self-end"><X className="w-4 h-4" /></button>
+    // Deux lignes pour que tout reste lisible : date et nom, puis poste, immatriculation et montant
+    <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 space-y-2">
+      <div className="grid grid-cols-[9rem_1fr_auto] gap-2 items-end">
+        <Champ label="Date" requis>
+          <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
+        </Champ>
+        <Champ label="1. Nom" requis>
+          <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder="Tapez le nom…" className={manque(l.benef)} />
+        </Champ>
+        <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white self-end"><X className="w-4 h-4" /></button>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_8rem] gap-2 items-start">
+        <Champ label="2. Poste" requis>
+          <ListeRecherche valeur={autre ? AUTRE_POSTE : l.poste || ""} options={optionsPostes} onChange={choisirPoste} placeholder="Tapez le poste…"
+            toutSiVide className={autre ? "" : manque(l.poste)} />
+          {autre && <input value={l.poste || ""} onChange={(e) => onChange({ poste: e.target.value })} placeholder="Poste exact"
+            className={`${classeSaisie} w-full mt-1 ${manque(l.poste)}`} />}
+        </Champ>
+        <Champ label="3. Immatriculation" requis>
+          <ListeRecherche valeur={l.engin || ""} options={optionsEngins} onChange={(engin) => onChange({ engin })} placeholder="Tapez la plaque…" className={manque(l.engin)} />
+        </Champ>
+        <Champ label="4. Montant (F)" requis className="col-span-2 sm:col-span-1">
+          <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
+            className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
+        </Champ>
+      </div>
     </div>
   );
 }
