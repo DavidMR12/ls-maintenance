@@ -47,14 +47,14 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(Date.UTC(2026, 9, 14, 12, 0)));
   base.clear(); envoyes.length = 0;
-  base.set("pointage_config/config", { sitesActifs: ["Tongon"], superviseurs: [{ uid: "sup1", nom: "ASSEKE" }, { uid: "sup2", nom: "SEKA" }] });
-  base.set("pointage_equipes/tongon", { site: "Tongon", membres: [{ cle: "u:ch1", nom: "KOUASSI JEAN", uid: "ch1" }, { cle: "n:yao-paul", nom: "YAO PAUL", uid: null }] });
+  base.set("pointage_config/config", { actif: true, superviseurs: [{ uid: "sup1", nom: "ASSEKE" }, { uid: "sup2", nom: "SEKA" }] });
+  base.set("pointage_equipes/tous", { membres: [{ cle: "u:ch1", nom: "KOUASSI JEAN", uid: "ch1" }, { cle: "n:yao-paul", nom: "YAO PAUL", uid: null }] });
   for (const uid of ["ch1", "sup1", "sup2"]) base.set(`push_tokens/${uid}`, { uid, token: `jeton-${uid}` });
 });
 
 describe("planificateur du pointage (matin 8 h, soir 21 h)", () => {
   it("rien avant 8 h ; à 8 h : notification au chauffeur, alerte aux deux responsables pour la personne sans compte", async () => {
-    expect((await tournerRappels(t(7, 50))).sites).toBe(0);
+    expect((await tournerRappels(t(7, 50))).personnes).toBe(0);
     await tournerRappels(t(8, 0));
     expect(envoyes.map((e) => e.tokens)).toEqual([["jeton-ch1"], ["jeton-sup1", "jeton-sup2"]]);
     expect(envoyes[1].data.corps).toContain("YAO PAUL");
@@ -64,7 +64,7 @@ describe("planificateur du pointage (matin 8 h, soir 21 h)", () => {
     await tournerRappels(t(8, 0));
     await tournerRappels(t(8, 10));
     expect(envoyes).toHaveLength(2);
-    await COMMANDES_POINTAGE.declarerSituation({ ...req("ch1", { situation: "repos", photo: PHOTO }), data: { situation: "repos", photo: PHOTO } });
+    await COMMANDES_POINTAGE.declarerSituation({ ...req("ch1", { site: "Tongon", situation: "repos", photo: PHOTO }), data: { site: "Tongon", situation: "repos", photo: PHOTO } });
     await tournerRappels(t(8, 30));
     expect(envoyes.some((e) => e.tokens.includes("jeton-ch1") && e.data.titre.includes("Rappel"))).toBe(false);
   });
@@ -74,8 +74,8 @@ describe("planificateur du pointage (matin 8 h, soir 21 h)", () => {
     expect(envoyes.at(-1).data.titre).toContain("non renseignée");
   });
   it("soir : rappel seulement après une situation de travail, arrêt après la fin de journée", async () => {
-    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120000, unite: "km", photo: PHOTO }));
-    await COMMANDES_POINTAGE.declarerSituation(req("sup1", { cle: "n:yao-paul", situation: "malade", motifAssistance: "Pas de téléphone" }));
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120000, unite: "km", photo: PHOTO }));
+    await COMMANDES_POINTAGE.declarerSituation(req("sup1", { cle: "n:yao-paul", site: "Tongon", situation: "malade", motifAssistance: "Pas de téléphone" }));
     envoyes.length = 0;
     await tournerRappels(t(21, 0));
     expect(envoyes.map((e) => e.tokens)).toEqual([["jeton-ch1"]]);
@@ -89,13 +89,23 @@ describe("planificateur du pointage (matin 8 h, soir 21 h)", () => {
     expect(envoyes).toHaveLength(0);
   });
   it("tous les superviseurs sont responsables de tous les sites ; un autre compte ne peut pas pointer pour quelqu'un", async () => {
-    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { cle: "n:yao-paul", situation: "repos", photo: PHOTO, motifAssistance: "test test" })))
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { cle: "n:yao-paul", site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "test test" })))
       .rejects.toThrow(/responsable/);
-    await COMMANDES_POINTAGE.declarerSituation(req("sup2", { cle: "n:yao-paul", situation: "repos", photo: PHOTO, motifAssistance: "Pas de téléphone" }));
+    await COMMANDES_POINTAGE.declarerSituation(req("sup2", { cle: "n:yao-paul", site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "Pas de téléphone" }));
     const j = base.get("pointage_jours/2026-10-14_n:yao-paul");
     expect(j.superviseurUids).toEqual(["sup1", "sup2"]);
     expect(j.declaration.assiste).toBe(true);
     await COMMANDES_POINTAGE.decisionPointage(req("sup1", { id: "2026-10-14_n:yao-paul", decision: "valider" }));
     expect(base.get("pointage_jours/2026-10-14_n:yao-paul").etat).toBe("validee");
+  });
+});
+
+describe("site déclaré chaque matin", () => {
+  it("le site choisi est enregistré ; un site inconnu est refusé ; pointage hors service refusé", async () => {
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "CML", situation: "repos", photo: PHOTO }));
+    expect(base.get("pointage_jours/2026-10-14_u:ch1").site).toBe("CML");
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Mars", situation: "repos", photo: PHOTO }))).rejects.toThrow(/Site inconnu/);
+    base.set("pointage_config/config", { actif: false });
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "CML", situation: "repos", photo: PHOTO }))).rejects.toThrow(/pas encore en service/);
   });
 });

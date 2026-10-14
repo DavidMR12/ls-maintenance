@@ -3,7 +3,9 @@
 // étape 1 (pointage sans argent) ; réponses de la Direction du 14/10/2026 : photo obligatoire, GPS
 // facultatif ; précisions de David : pas d'horaires de service, DEUX pointages par jour — le matin
 // (8 h : situation du jour, compteur de départ) et le soir (21 h : fin de journée, compteur de fin) ;
-// les superviseurs changent de site : tous les superviseurs sont responsables de tous les sites.
+// les superviseurs changent de site : tous les superviseurs sont responsables de tous les sites ;
+// les chauffeurs ne sont pas fixes sur un site non plus (« ça tourne ») : une seule liste de personnes
+// attendues, et chacun indique chaque matin le site où il se trouve.
 //
 // Une « journée » = une personne × une date (heure d'Abidjan = UTC, sans changement d'heure) :
 //   attendu → declaree → validee | retournee (re-déclarable) ; non_renseignee à la clôture de la fenêtre.
@@ -47,7 +49,7 @@ export const CONFIG_POINTAGE_DEFAUT = {
   fin: "20:00", // clôture des rappels du matin
   heureSoir: "21:00", // pointage du soir (fin de journée)
   finSoir: "23:30", // clôture des rappels du soir
-  sitesActifs: [], // sites où le pointage est en service (pilote)
+  actif: false, // pointage en service (rappels, accès des personnes attendues)
   superviseurs: [], // responsables de TOUS les sites [{ uid, nom }] : les superviseurs changent de site
   rhUids: [], // destinataires RH du point de fin de journée
 };
@@ -65,7 +67,9 @@ export function fusionnerConfigPointage(c) {
   x.finSoir = hhmm(x.finSoir, CONFIG_POINTAGE_DEFAUT.finSoir);
   if (minutes(x.heureSoir) < minutes(x.fin)) x.heureSoir = CONFIG_POINTAGE_DEFAUT.heureSoir;
   if (minutes(x.finSoir) <= minutes(x.heureSoir)) x.finSoir = CONFIG_POINTAGE_DEFAUT.finSoir;
-  x.sitesActifs = [...new Set((Array.isArray(x.sitesActifs) ? x.sitesActifs : []).map(String).filter(Boolean))];
+  // Ancienne configuration par site (v62-v63) : en service dès qu'un site était coché
+  x.actif = c?.actif !== undefined ? c.actif === true : Array.isArray(c?.sitesActifs) && c.sitesActifs.length > 0;
+  delete x.sitesActifs;
   const vus = new Set();
   x.superviseurs = (Array.isArray(x.superviseurs) ? x.superviseurs : [])
     .filter((s) => s?.uid && !vus.has(s.uid) && vus.add(s.uid))
@@ -122,8 +126,10 @@ export const cleSite = (site) => norm(site).replace(/[^a-z0-9]+/g, "-").replace(
 /** Identifiant du document d'une journée */
 export const idJour = (date, cle) => `${date}_${cle}`.replace(/[^\w:.-]/g, "-");
 
-/** Équipe d'un site nettoyée : membres (personnel, avec ou sans compte), sans doublon. Les responsables
- *  sont communs à tous les sites (configuration). */
+/** Document de la liste unique des personnes attendues (pointage_equipes/tous) */
+export const ID_PARTICIPANTS = "tous";
+
+/** Personnes attendues au pointage, nettoyées, sans doublon. Les responsables sont dans la configuration. */
 export function nettoyerEquipe(e) {
   const vus = new Set();
   const membres = (Array.isArray(e?.membres) ? e.membres : [])
@@ -131,8 +137,22 @@ export function nettoyerEquipe(e) {
     .filter((m) => m.nom.length >= 3)
     .map((m) => ({ ...m, cle: clePersonne(m) }))
     .filter((m) => !vus.has(m.cle) && vus.add(m.cle));
-  return { site: String(e?.site || "").trim(), membres };
+  return { membres };
 }
+
+/**
+ * Liste des personnes attendues à partir des documents `pointage_equipes` : la liste unique « tous »,
+ * ou à défaut l'union des anciennes équipes par site (v62-v63).
+ */
+export function participantsDe(docs) {
+  const tous = (docs || []).find((d) => d.id === ID_PARTICIPANTS);
+  if (tous) return tous.membres || [];
+  const vus = new Set();
+  return (docs || []).flatMap((d) => d.membres || []).filter((m) => m?.cle && !vus.has(m.cle) && vus.add(m.cle));
+}
+
+/** Dernier site déclaré par la personne (pour proposer le même le lendemain) */
+export const dernierSite = (jours) => (jours || []).find((j) => j.site)?.site || "";
 
 /**
  * Contrôle d'une déclaration (PNT-09, VEH-01 à VEH-03, NTF-07) ; `dernierCompteur` = dernière valeur
@@ -142,6 +162,7 @@ export function controlerDeclaration(v, { dernierCompteur = null, assiste = fals
   const e = [];
   const s = situationDe(v?.situation);
   if (!s) return ["Choisir la situation du jour."];
+  if (!String(v.site || "").trim()) e.push("Indiquer le site où vous êtes aujourd'hui (ou « Hors site »).");
   if (s.vehicule) {
     if (!String(v.vehicule || "").trim()) e.push("Choisir le camion ou l'engin.");
     const n = Number(v.compteur);

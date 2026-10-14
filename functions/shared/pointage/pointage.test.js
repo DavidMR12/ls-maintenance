@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   cadenceRappels, rangDu, fenetreClose, horloge, controlerDeclaration, nettoyerEquipe, clePersonne, cleSite, idJour,
   fusionnerConfigPointage, bilanEquipe, resumeJour, RANG_ESCALADE, controlerFinDeJournee, ecartCompteur, soirAttendu,
+  participantsDe, dernierSite,
 } from "./index.js";
 
 const PHOTO = { id: "p", path: "photos/pointage/p.jpg", url: "https://firebasestorage.googleapis.com/p" };
@@ -40,28 +41,28 @@ describe("rappels (section 22) : deux pointages, 8 h et 21 h ; +30 min, +1 h, pu
 describe("déclaration de la situation du jour (PNT-09, VEH-01 à 04, photo obligatoire)", () => {
   const err = (v, o) => controlerDeclaration(v, o);
   it("avec camion : véhicule, compteur et photo du compteur", () => {
-    expect(err({ situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120000, unite: "km", photo: PHOTO })).toEqual([]);
-    expect(err({ situation: "en_fonction_camion", vehicule: "", compteur: 120000, photo: PHOTO })).toHaveLength(1);
-    expect(err({ situation: "en_fonction_camion", vehicule: "1791LR01", compteur: "", photo: PHOTO })[0]).toMatch(/kilométrage/);
-    expect(err({ situation: "en_fonction_camion", vehicule: "CAT950", compteur: "", unite: "h", photo: PHOTO })[0]).toMatch(/horamètre/);
-    expect(err({ situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120000, photo: null })[0]).toMatch(/Photo du compteur/);
+    expect(err({ site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120000, unite: "km", photo: PHOTO })).toEqual([]);
+    expect(err({ site: "Tongon", situation: "en_fonction_camion", vehicule: "", compteur: 120000, photo: PHOTO })).toHaveLength(1);
+    expect(err({ site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: "", photo: PHOTO })[0]).toMatch(/kilométrage/);
+    expect(err({ site: "Tongon", situation: "en_fonction_camion", vehicule: "CAT950", compteur: "", unite: "h", photo: PHOTO })[0]).toMatch(/horamètre/);
+    expect(err({ site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120000, photo: null })[0]).toMatch(/Photo du compteur/);
   });
   it("compteur inférieur au dernier relevé du véhicule : bloqué", () => {
-    expect(err({ situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 119000, photo: PHOTO }, { dernierCompteur: 120000 })[0]).toMatch(/inférieur/);
-    expect(err({ situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120000, photo: PHOTO }, { dernierCompteur: 120000 })).toEqual([]);
+    expect(err({ site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 119000, photo: PHOTO }, { dernierCompteur: 120000 })[0]).toMatch(/inférieur/);
+    expect(err({ site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120000, photo: PHOTO }, { dernierCompteur: 120000 })).toEqual([]);
   });
   it("sans camion : motif obligatoire, pas de compteur", () => {
-    expect(err({ situation: "sans_camion", photo: PHOTO })).toHaveLength(1);
-    expect(err({ situation: "sans_camion", motif: "Attente", photo: PHOTO })).toEqual([]);
+    expect(err({ site: "Tongon", situation: "sans_camion", photo: PHOTO })).toHaveLength(1);
+    expect(err({ site: "Tongon", situation: "sans_camion", motif: "Attente", photo: PHOTO })).toEqual([]);
   });
   it("malade et congé : ni photo ni diagnostic", () => {
-    expect(err({ situation: "malade" })).toEqual([]);
-    expect(err({ situation: "conge" })).toEqual([]);
+    expect(err({ site: "Tongon", situation: "malade" })).toEqual([]);
+    expect(err({ site: "Tongon", situation: "conge" })).toEqual([]);
   });
   it("autre : commentaire obligatoire ; pointage assisté : motif obligatoire", () => {
-    expect(err({ situation: "autre", photo: PHOTO })).toHaveLength(1);
-    expect(err({ situation: "repos", photo: PHOTO }, { assiste: true })[0]).toMatch(/pourquoi/);
-    expect(err({ situation: "repos", photo: PHOTO, motifAssistance: "Pas de téléphone" }, { assiste: true })).toEqual([]);
+    expect(err({ site: "Tongon", situation: "autre", photo: PHOTO })).toHaveLength(1);
+    expect(err({ site: "Tongon", situation: "repos", photo: PHOTO }, { assiste: true })[0]).toMatch(/pourquoi/);
+    expect(err({ site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "Pas de téléphone" }, { assiste: true })).toEqual([]);
   });
 });
 
@@ -104,5 +105,20 @@ describe("pointage du soir (fin de journée)", () => {
   it("distance calculée, jamais saisie", () => {
     expect(ecartCompteur({ ...matin, soir: { compteurFin: 120180 } })).toBe(180);
     expect(resumeJour({ ...matin, soir: { compteurFin: 120180 } })).toBe("Avec camion · 1791LR01 · 120000 km → 120180 (180 km)");
+  });
+});
+
+describe("chauffeurs non fixes sur un site : liste unique, site déclaré chaque matin", () => {
+  it("le site est obligatoire à la déclaration", () => {
+    expect(controlerDeclaration({ situation: "repos", photo: PHOTO })[0]).toMatch(/site/);
+  });
+  it("liste unique « tous », ou union des anciennes équipes par site", () => {
+    expect(participantsDe([{ id: "tous", membres: [{ cle: "a" }] }, { id: "tongon", membres: [{ cle: "b" }] }]).map((m) => m.cle)).toEqual(["a"]);
+    expect(participantsDe([{ id: "tongon", membres: [{ cle: "a" }, { cle: "b" }] }, { id: "cml", membres: [{ cle: "b" }, { cle: "c" }] }]).map((m) => m.cle)).toEqual(["a", "b", "c"]);
+  });
+  it("dernier site déclaré ; configuration d'avant (sites cochés) = en service", () => {
+    expect(dernierSite([{ date: "2026-10-15" }, { date: "2026-10-14", site: "CML" }])).toBe("CML");
+    expect(fusionnerConfigPointage({ sitesActifs: ["Tongon"] }).actif).toBe(true);
+    expect(fusionnerConfigPointage(null).actif).toBe(false);
   });
 });

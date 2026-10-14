@@ -12,6 +12,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   SITUATIONS, MOTIFS_SANS_CAMION, ETATS_JOUR, situationDe, controlerDeclaration, horloge, clePersonne,
   cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, controlerFinDeJournee, ecartCompteur,
+  participantsDe, dernierSite,
 } from "../../functions/shared/pointage/index.js";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, suivrePersonnel } from "../caisse/caisse-service";
@@ -34,12 +35,12 @@ function EtatJour({ etat }) {
   );
 }
 
-/** Accès au module : Direction / support, responsables et membres des équipes des sites en service */
-export function accesPointage(session, config, equipes) {
+/** Accès au module : Direction / support ; une fois en service, les responsables et les personnes attendues */
+export function accesPointage(session, config, docsEquipes) {
   if (!session) return false;
   if (session.roleCaisse === "DG" || session.support) return true;
-  return equipes.some((e) => (config?.sitesActifs || []).includes(e.site)
-    && ((config?.superviseurUids || []).includes(session.uid) || (e.membres || []).some((m) => m.uid === session.uid)));
+  if (!config?.actif) return false;
+  return (config.superviseurUids || []).includes(session.uid) || participantsDe(docsEquipes).some((m) => m.uid === session.uid);
 }
 
 export default function PointageApp({ session, onMenu, onToast }) {
@@ -47,12 +48,16 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const [equipes, setEquipes] = useState([]);
   useEffect(() => suivreConfigPointage(setConfig), []);
   useEffect(() => suivreEquipes(setEquipes), []);
+  const [sitesAjoutes, setSitesAjoutes] = useState([]);
+  useEffect(() => suivreSitesAjoutes(setSitesAjoutes), []);
+  const sites = tousLesSites(sitesAjoutes);
   const admin = session.roleCaisse === "DG" || !!session.support;
-  const actives = useMemo(() => equipes.filter((e) => config?.sitesActifs.includes(e.site)), [equipes, config]);
-  const monEquipe = actives.find((e) => (e.membres || []).some((m) => m.uid === session.uid)) || null;
-  // Responsables : tous les superviseurs pour tous les sites (ils changent de site)
-  const mesEquipesResp = admin || config?.superviseurUids.includes(session.uid) ? actives : [];
-  const vues = [monEquipe && "jour", mesEquipesResp.length > 0 && "equipe", admin && "reglages"].filter(Boolean);
+  // Liste unique des personnes attendues : les chauffeurs ne sont pas fixes sur un site
+  const participants = useMemo(() => participantsDe(equipes), [equipes]);
+  const moi = config?.actif ? participants.find((m) => m.uid === session.uid) || null : null;
+  // Responsables : tous les superviseurs, pour tous les sites (ils changent de site)
+  const responsable = admin || (config?.superviseurUids || []).includes(session.uid);
+  const vues = [moi && "jour", responsable && config?.actif && participants.length > 0 && "equipe", admin && "reglages"].filter(Boolean);
   const [vue, setVue] = useState(null);
   const vueActive = vues.includes(vue) ? vue : vues[0] || null;
 
@@ -79,11 +84,11 @@ export default function PointageApp({ session, onMenu, onToast }) {
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {!vueActive && (
-          <Carte><p className="text-sm text-slate-700">Vous n’êtes inscrit dans aucune équipe d’un site où le pointage est en service.</p></Carte>
+          <Carte><p className="text-sm text-slate-700">Le pointage n’est pas encore en service pour vous.</p></Carte>
         )}
-        {vueActive === "jour" && <MaJournee session={session} config={config} equipe={monEquipe} onToast={onToast} />}
-        {vueActive === "equipe" && <EquipeDuJour session={session} admin={admin} equipes={mesEquipesResp} onToast={onToast} />}
-        {vueActive === "reglages" && <Reglages config={config} equipes={equipes} onToast={onToast} />}
+        {vueActive === "jour" && <MaJournee session={session} config={config} sites={sites} onToast={onToast} />}
+        {vueActive === "equipe" && <EquipeDuJour session={session} admin={admin} participants={participants} sites={sites} onToast={onToast} />}
+        {vueActive === "reglages" && <Reglages config={config} participants={participants} onToast={onToast} />}
       </main>
 
       {vues.length > 1 && (
@@ -105,7 +110,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
 }
 
 // ---------------------------------------------------------------- Ma journée
-function MaJournee({ session, config, equipe, onToast }) {
+function MaJournee({ session, config, sites, onToast }) {
   const { date } = horloge();
   const cle = clePersonne({ uid: session.uid });
   const [jours, setJours] = useState(null);
@@ -137,7 +142,7 @@ function MaJournee({ session, config, equipe, onToast }) {
       )}
       <Carte titre={`Ma situation du ${dateFr(date)}`}>
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="text-sm font-bold text-slate-700">{equipe.site}</span>
+          <span className="text-sm font-bold text-slate-700">{jour?.site || "Site à indiquer"}</span>
           <EtatJour etat={etat} />
         </div>
         {jour?.situation && <p className="text-sm text-slate-800"><b>{situationDe(jour.situation)?.libelle}</b> — {resumeJour(jour)}</p>}
@@ -146,7 +151,7 @@ function MaJournee({ session, config, equipe, onToast }) {
         {etat === "validee" && <p className="text-sm text-emerald-700 font-bold">Confirmée par {jour.decision?.par?.nom}.</p>}
       </Carte>
       {(etat === "attendu" || etat === "non_renseignee" || etat === "retournee" || modifier) && etat !== "validee" ? (
-        <FormSituation onToast={onToast} onFini={() => setModifier(false)} donnees={{ cle }} />
+        <FormSituation onToast={onToast} onFini={() => setModifier(false)} donnees={{ cle }} sites={sites} siteParDefaut={jour?.site || dernierSite(jours)} />
       ) : etat === "declaree" ? (
         <button onClick={() => setModifier(true)} className="w-full py-2.5 rounded-lg border-2 border-slate-300 bg-white font-bold text-sm text-slate-700">
           Corriger ma déclaration
@@ -263,8 +268,8 @@ const OPTIONS_ENGINS = FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.f
  * Déclaration de la situation du jour. `donnees.cle` = personne pointée ; `assiste` = le responsable
  * pointe pour elle (motif obligatoire). Photo obligatoire (décision du 14/10/2026), GPS facultatif.
  */
-export function FormSituation({ donnees, assiste = false, nomPersonne = "", onToast, onFini }) {
-  const [v, setV] = useState({ situation: "", vehicule: "", compteur: "", motif: "", lieu: "", commentaire: "", motifAssistance: "" });
+export function FormSituation({ donnees, assiste = false, nomPersonne = "", sites = [], siteParDefaut = "", onToast, onFini }) {
+  const [v, setV] = useState({ site: siteParDefaut, situation: "", vehicule: "", compteur: "", motif: "", lieu: "", commentaire: "", motifAssistance: "" });
   const [photo, setPhoto] = useState(null);
   const [apercu, setApercu] = useState(null);
   const [gps, setGps] = useState(undefined);
@@ -289,7 +294,7 @@ export function FormSituation({ donnees, assiste = false, nomPersonne = "", onTo
       setEnvoi("Enregistrement…");
       await commandePointage("declarerSituation", {
         ...donnees, situation: v.situation, vehicule: v.vehicule, compteur: v.compteur, unite, motif: v.motif, lieu: v.lieu,
-        commentaire: v.commentaire, motifAssistance: v.motifAssistance, photo: refPhoto, gps: gps || null, heureAppareil: Date.now(),
+        commentaire: v.commentaire, motifAssistance: v.motifAssistance, photo: refPhoto, gps: gps || null, heureAppareil: Date.now(), site: v.site,
       });
       onToast(assiste ? `Situation de ${nomPersonne} enregistrée` : "✅ Situation du jour enregistrée");
       onFini?.();
@@ -300,6 +305,12 @@ export function FormSituation({ donnees, assiste = false, nomPersonne = "", onTo
 
   return (
     <Carte titre={assiste ? `Pointer pour ${nomPersonne}` : "Déclarer ma situation"}>
+      <Champ label="Site où vous êtes aujourd’hui" requis>
+        <select value={v.site} onChange={(e) => set("site", e.target.value)} className={`${classeChamp} ${v.site ? "" : "!border-red-400 !bg-red-50"}`}>
+          <option value="">Choisir le site…</option>
+          {sites.map((x) => <option key={x}>{x}</option>)}
+        </select>
+      </Champ>
       <div className="grid grid-cols-2 gap-2">
         {SITUATIONS.map((x) => (
           <button key={x.k} type="button" onClick={() => set("situation", x.k)}
@@ -367,16 +378,22 @@ export function FormSituation({ donnees, assiste = false, nomPersonne = "", onTo
 }
 
 // ---------------------------------------------------------------- Équipe du jour
-function EquipeDuJour({ session, admin, equipes, onToast }) {
+function EquipeDuJour({ session, admin, participants, sites, onToast }) {
   const { date } = horloge();
-  const [siteKey, setSiteKey] = useState(equipes[0]?.id || "");
-  const equipe = equipes.find((e) => e.id === siteKey) || equipes[0];
+  const [filtreSite, setFiltreSite] = useState("");
   const [jours, setJours] = useState(null);
   useEffect(() => suivreJoursDuJour(date, admin ? null : session.uid, setJours), [date, admin, session.uid]);
   const [assisteSoir, setAssisteSoir] = useState(null);
-  const duSite = (jours || []).filter((j) => j.siteKey === equipe?.id);
-  const parCle = new Map(duSite.map((j) => [j.cle, j]));
-  const b = bilanEquipe(equipe?.membres || [], duSite);
+  const parCle = new Map((jours || []).map((j) => [j.cle, j]));
+  // Filtre : site déclaré ce jour (« __aucun » = pas encore déclaré)
+  const visibles = participants.filter((m) => {
+    const j = parCle.get(m.cle);
+    if (!filtreSite) return true;
+    if (filtreSite === "__aucun") return !j?.site;
+    return j?.site === filtreSite;
+  });
+  const b = bilanEquipe(visibles, (jours || []).filter((j) => visibles.some((m) => m.cle === j.cle)));
+  const sitesDuJour = [...new Set((jours || []).map((j) => j.site).filter(Boolean))].sort();
   const [assiste, setAssiste] = useState(null);
   const [retour, setRetour] = useState(null);
   const [zoom, setZoom] = useState(null);
@@ -385,15 +402,14 @@ function EquipeDuJour({ session, admin, equipes, onToast }) {
     try { await commandePointage("decisionPointage", { id: j.id, decision, motif }); onToast(decision === "valider" ? `${j.nom} : confirmé` : `${j.nom} : retourné`); setRetour(null); }
     catch (e) { onToast("❌ " + messageErreur(e), "err"); }
   };
-  if (!equipe) return null;
   return (
     <div className="space-y-4">
-      {equipes.length > 1 && (
-        <select value={equipe.id} onChange={(e) => setSiteKey(e.target.value)} className={classeChamp} aria-label="Site">
-          {equipes.map((e) => <option key={e.id} value={e.id}>{e.site}</option>)}
-        </select>
-      )}
-      <Carte titre={`${equipe.site} — ${dateFr(date)}`}>
+      <select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} className={classeChamp} aria-label="Site">
+        <option value="">Tous les sites ({participants.length} personnes attendues)</option>
+        {sitesDuJour.map((s) => <option key={s} value={s}>{s} ({(jours || []).filter((j) => j.site === s).length})</option>)}
+        <option value="__aucun">Pas encore déclaré</option>
+      </select>
+      <Carte titre={`${filtreSite && filtreSite !== "__aucun" ? filtreSite : "Pointage"} — ${dateFr(date)}`}>
         <div className="grid grid-cols-4 gap-2 text-center">
           {[["Attendus", b.attendus, "text-slate-800"], ["Déclarés", b.declares, "text-amber-700"], ["Confirmés", b.valides, "text-emerald-700"], ["Manquants", b.manquants, "text-red-700"]].map(([l, n, c]) => (
             <div key={l} className="rounded-xl bg-slate-50 p-2"><div className={`text-xl font-black ${c}`}>{n}</div><div className="text-[11px] font-bold text-slate-500">{l}</div></div>
@@ -403,7 +419,7 @@ function EquipeDuJour({ session, admin, equipes, onToast }) {
       </Carte>
       {jours === null ? <Loader2 className="w-6 h-6 animate-spin text-slate-400 mx-auto" /> : (
         <ul className="space-y-2">
-          {(equipe.membres || []).map((m) => {
+          {visibles.map((m) => {
             const j = parCle.get(m.cle);
             const etat = j?.etat || "attendu";
             const peutDecider = j && ["declaree", "retournee"].includes(etat) && !(j.uid && j.uid === session.uid);
@@ -412,7 +428,7 @@ function EquipeDuJour({ session, admin, equipes, onToast }) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-bold text-slate-900 text-sm">{m.nom}</div>
-                    <div className="text-xs text-slate-500">{m.fonction || ""}{!m.uid ? " · sans compte" : ""}</div>
+                    <div className="text-xs text-slate-500">{m.fonction || ""}{!m.uid ? " · sans compte" : ""}{j?.site ? ` · ${j.site}` : ""}</div>
                   </div>
                   <EtatJour etat={etat} />
                 </div>
@@ -452,7 +468,8 @@ function EquipeDuJour({ session, admin, equipes, onToast }) {
       )}
       {assiste && (
         <Fenetre titre={`Pointage assisté — ${assiste.nom}`} onClose={() => setAssiste(null)}>
-          <FormSituation donnees={{ cle: assiste.cle }} assiste nomPersonne={assiste.nom} onToast={onToast} onFini={() => setAssiste(null)} />
+          <FormSituation donnees={{ cle: assiste.cle }} assiste nomPersonne={assiste.nom} sites={sites} siteParDefaut={parCle.get(assiste.cle)?.site || ""}
+            onToast={onToast} onFini={() => setAssiste(null)} />
         </Fenetre>
       )}
       {assisteSoir && (
@@ -480,17 +497,15 @@ function FenetreRetour({ j, onClose, onRetourner }) {
 }
 
 // ---------------------------------------------------------------- Réglages (Direction)
-function Reglages({ config, equipes, onToast }) {
+function Reglages({ config, participants, onToast }) {
   const [sitesAjoutes, setSitesAjoutes] = useState([]);
   const [utilisateurs, setUtilisateurs] = useState([]);
   const [personnel, setPersonnel] = useState(undefined);
   useEffect(() => suivreSitesAjoutes(setSitesAjoutes), []);
   useEffect(() => suivreUtilisateurs(setUtilisateurs), []);
   useEffect(() => suivrePersonnel(setPersonnel), []);
-  const sites = tousLesSites(sitesAjoutes);
   const [c, setC] = useState(config);
   useEffect(() => setC(config), [config]);
-  const [site, setSite] = useState("");
   const [enCours, setEnCours] = useState(false);
 
   const enregistrerConfig = async () => {
@@ -502,7 +517,11 @@ function Reglages({ config, equipes, onToast }) {
 
   return (
     <div className="space-y-4">
-      <Carte titre="Horaires et sites en service">
+      <Carte titre="Pointage : mise en service et horaires">
+        <label className={`flex items-center gap-3 rounded-xl border-2 p-3 font-bold ${c.actif ? "border-emerald-400 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-700"}`}>
+          <input type="checkbox" checked={c.actif} onChange={(e) => setC({ ...c, actif: e.target.checked })} className="w-5 h-5" />
+          {c.actif ? "Pointage en service : rappels envoyés aux personnes attendues" : "Pointage arrêté : aucun rappel, aucun accès pour le personnel"}
+        </label>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Pointage du matin"><input type="time" value={c.heure} onChange={(e) => setC({ ...c, heure: e.target.value })} className={classeChamp} /></Champ>
           <Champ label="Fin des rappels du matin"><input type="time" value={c.fin} onChange={(e) => setC({ ...c, fin: e.target.value })} className={classeChamp} /></Champ>
@@ -535,14 +554,6 @@ function Reglages({ config, equipes, onToast }) {
           </div>
         </div>
         <div>
-          <div className="text-xs font-bold text-slate-600 mb-1">Sites où le pointage est en service</div>
-          <div className="grid grid-cols-2 gap-1 max-h-56 overflow-y-auto">
-            {sites.map((s) => (
-              <label key={s} className="flex items-center gap-2 text-sm py-1"><input type="checkbox" checked={c.sitesActifs.includes(s)} onChange={() => setC({ ...c, sitesActifs: basculer(c.sitesActifs, s) })} className="w-4 h-4" /> {s}</label>
-            ))}
-          </div>
-        </div>
-        <div>
           <div className="text-xs font-bold text-slate-600 mb-1">RH : point des situations non renseignées en fin de journée</div>
           <select value="" onChange={(e) => e.target.value && setC({ ...c, rhUids: basculer(c.rhUids, e.target.value) })} className={classeChamp}>
             <option value="">Ajouter une personne…</option>
@@ -562,21 +573,18 @@ function Reglages({ config, equipes, onToast }) {
         </button>
       </Carte>
 
-      <Carte titre="Équipes par site">
-        <select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}>
-          <option value="">Choisir le site…</option>
-          {sites.map((s) => <option key={s} value={s}>{s}{equipes.some((e) => e.site === s) ? ` (${equipes.find((e) => e.site === s).membres?.length || 0} pers.)` : ""}</option>)}
-        </select>
-        {site && <EditeurEquipe key={site} site={site} equipe={equipes.find((e) => e.site === site)} utilisateurs={utilisateurs}
-          personnel={personnel?.personnel || []} onToast={onToast} />}
+      <Carte titre="Personnes attendues au pointage (tous sites)">
+        <p className="text-xs text-slate-500">Les chauffeurs ne sont pas fixes sur un site : chacun indique chaque matin le site où il se trouve.</p>
+        <EditeurEquipe participants={participants} utilisateurs={utilisateurs} personnel={personnel?.personnel || []} onToast={onToast} />
       </Carte>
     </div>
   );
 }
 
-/** Équipe d'un site : membres (personnel ; le compte est rattaché par le nom). Responsables : communs (Réglages). */
-function EditeurEquipe({ site, equipe, utilisateurs, personnel, onToast }) {
-  const [membres, setMembres] = useState(equipe?.membres || []);
+/** Liste unique des personnes attendues (personnel ; le compte est rattaché par le nom). Responsables : Réglages. */
+function EditeurEquipe({ participants, utilisateurs, personnel, onToast }) {
+  const [membres, setMembres] = useState(participants || []);
+  useEffect(() => setMembres(participants || []), [participants]);
   const [filtre, setFiltre] = useState("");
   const [enCours, setEnCours] = useState(false);
   const compteDe = (nom) => utilisateurs.find((u) => u.actif !== false && u.nom === nom)?.uid || null;
@@ -586,12 +594,18 @@ function EditeurEquipe({ site, equipe, utilisateurs, personnel, onToast }) {
     return personnel.filter((p) => !vus.has(p.nom) && (!q || p.nom.includes(q) || String(p.site || "").toUpperCase().includes(q) || String(p.categorie || "").includes(q))).slice(0, 40);
   }, [personnel, membres, filtre]);
   const ajouter = (p) => setMembres((l) => [...l, { nom: p.nom, uid: compteDe(p.nom), fonction: p.poste || "" }]);
+  // Ajout en bloc par catégorie de la paie (ex. tous les conducteurs)
+  const categories = [...new Set(personnel.map((p) => p.categorie).filter(Boolean))].sort();
+  const ajouterCategorie = (cat) => setMembres((l) => {
+    const vus = new Set(l.map((m) => m.nom));
+    return [...l, ...personnel.filter((p) => p.categorie === cat && !vus.has(p.nom)).map((p) => ({ nom: p.nom, uid: compteDe(p.nom), fonction: p.poste || "" }))];
+  });
   const enregistrer = async () => {
     setEnCours(true);
     try {
-      const e = nettoyerEquipe({ site, membres });
+      const e = nettoyerEquipe({ membres });
       await commandePointage("enregistrerEquipePointage", e);
-      onToast(`Équipe de ${site} enregistrée (${e.membres.length} personne(s))`);
+      onToast(`Liste enregistrée : ${e.membres.length} personne(s) attendue(s) au pointage`);
     } catch (err) { onToast("❌ " + messageErreur(err), "err"); } finally { setEnCours(false); }
   };
   return (
@@ -607,6 +621,13 @@ function EditeurEquipe({ site, equipe, utilisateurs, personnel, onToast }) {
           ))}
           {!membres.length && <li className="px-2 py-2 text-xs text-slate-500">Personne pour l’instant.</li>}
         </ul>
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {categories.map((cat) => (
+            <button key={cat} type="button" onClick={() => ajouterCategorie(cat)} className="px-2 py-1 rounded-md bg-ls-blue-50 text-ls-blue-700 text-[11px] font-bold">
+              + {cat.toLowerCase()} ({personnel.filter((p) => p.categorie === cat).length})
+            </button>
+          ))}
+        </div>
         <input value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder="Chercher dans le personnel (nom, site, catégorie)…" className={`${classeChamp} mt-2`} />
         <ul className="divide-y divide-slate-100 max-h-56 overflow-y-auto">
           {candidats.map((p) => (
@@ -618,7 +639,7 @@ function EditeurEquipe({ site, equipe, utilisateurs, personnel, onToast }) {
         </ul>
       </div>
       <button onClick={enregistrer} disabled={enCours} className="w-full py-2.5 rounded-lg bg-emerald-600 text-white font-bold text-sm disabled:opacity-50">
-        {enCours ? "Enregistrement…" : `Enregistrer l’équipe de ${site}`}
+        {enCours ? "Enregistrement…" : "Enregistrer la liste"}
       </button>
     </div>
   );
