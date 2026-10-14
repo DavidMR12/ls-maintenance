@@ -46,7 +46,7 @@ export function justificatifsManquants(d) {
 const roles = (u) => (Array.isArray(u?.roles) ? u.roles : []);
 /** L'étape revient-elle à cette personne (par son rôle, et par son nom pour une étape nominative) ? */
 const etapeDe = (e, u) => {
-  if (!e) return false;
+  if (!e || e.maintenance) return false; // accord donné dans le module Maintenance
   if (e.nom && (e.roles || []).includes("CAISSE")) return roles(u).includes("RAF"); // ancienne étape Koné : la RAF
   return rolesEtape(e).some((r) => roles(u).includes(r)) && (!e.nom || nomCle(u?.nom) === nomCle(e.nom));
 };

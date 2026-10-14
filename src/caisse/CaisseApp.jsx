@@ -14,7 +14,7 @@ import {
   formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas, peutVoirOperations,
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
   groupePriorite, classerParPriorite, titresGroupes,
-  estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
+  estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre,
 } from "../../functions/shared/caisse/index.js";
 import MonCodeCaisse from "./CodeCaisse";
@@ -47,7 +47,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const [vue, setVue] = useState("liste");
   const [detailId, setDetailId] = useState(null);
   const [modif, setModif] = useState(null);
-  const [filtre, setFiltre] = useState({ statut: "tous", site: "", q: "", dm: FILTRE_DATE_VIDE });
+  const [filtre, setFiltre] = useState({ statut: "tous", site: "", service: "", q: "", dm: FILTRE_DATE_VIDE });
   const [online, setOnline] = useState(navigator.onLine);
 
   // Habilitation à payer et code de caisse : lus dans le profil (liste des comptes)
@@ -337,7 +337,8 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
         {d.statut === "refuse" && d.refus && <div className="text-xs text-slate-700">Motif du rejet : {d.refus.motif}</div>}
         {manque.length > 0 && <div className="text-xs font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>}
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
-          {estDemandeMaintenance(d) && (d.sansProforma
+          {estRepriseMaintenance(d) && <span className="font-bold text-purple-700">Saisie Maintenance · {d.origine.maintenancier}</span>}
+          {estDemandeMaintenance(d) && !estRepriseMaintenance(d) && (d.sansProforma
             ? <span className="font-bold text-red-700">Sans proforma</span>
             : (d.proformas?.length > 0 && <span className="font-bold text-slate-700">Proformas : {d.proformas.length}</span>))}
           {d.photos?.length > 0 && <span className="inline-flex items-center gap-1"><Camera className="w-3 h-3" /> {d.photos.length}</span>}
@@ -423,9 +424,10 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   const surPayees = filtre.statut === "paye" || filtre.statut === "paye_attente";
   items = filtrerParDateEtMontant(items, surPayees ? filtre.dm : { ...filtre.dm, champ: "creation" });
   if (filtre.site) items = items.filter((d) => (d.sites || [d.site]).includes(filtre.site));
+  if (filtre.service) items = items.filter((d) => d.service === filtre.service);
   if (filtre.q) {
     const q = norm(filtre.q);
-    items = items.filter((d) => norm([d.num, d.objet, d.benef, d.site, d.camion, d.typeNom, d.demandeur?.nom, d.executantNom, ...(d.beneficiaires || [])].join(" ")).includes(q));
+    items = items.filter((d) => norm([d.num, d.objet, d.benef, d.site, d.camion, d.typeNom, d.service, d.demandeur?.nom, d.fournisseur, d.executantNom, ...(d.beneficiaires || [])].join(" ")).includes(q));
   }
   // Classement par priorité (point 15) : à valider par moi, en attente d'un niveau précédent, autres ; plus anciennes d'abord
   const classees = classerParPriorite(items, utilisateur);
@@ -506,18 +508,23 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         </div>
         <FiltresDateMontant dm={filtre.dm} paye={filtre.statut === "paye" || filtre.statut === "paye_attente"}
           onChange={(dm) => setFiltre((f) => ({ ...f, dm }))}
-          onReinitialiser={() => setFiltre({ statut: "tous", site: "", q: "", dm: FILTRE_DATE_VIDE })} />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          onReinitialiser={() => setFiltre({ statut: "tous", site: "", service: "", q: "", dm: FILTRE_DATE_VIDE })} />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <input type="search" value={filtre.q} onChange={(e) => setFiltre((f) => ({ ...f, q: e.target.value }))}
             placeholder="Rechercher (n°, objet, bénéficiaire, camion…)" className={classeChamp} />
           <select value={filtre.site} onChange={(e) => setFiltre((f) => ({ ...f, site: e.target.value }))} className={classeChamp} aria-label="Site">
             <option value="">Tous les sites</option>
             {config.sites.map((s) => <option key={s}>{s}</option>)}
           </select>
+          {/* Service : « Maintenance » regroupe aussi les achats repris automatiquement du module Maintenance */}
+          <select value={filtre.service || ""} onChange={(e) => setFiltre((f) => ({ ...f, service: e.target.value }))} className={classeChamp} aria-label="Service">
+            <option value="">Tous les services</option>
+            {(config.services || []).map((x) => <option key={x.nom}>{x.nom}</option>)}
+          </select>
         </div>
       </div>
 
-      {(filtreActif(filtre.dm) || filtre.statut !== "tous" || filtre.site || filtre.q) && duMois !== null && (
+      {(filtreActif(filtre.dm) || filtre.statut !== "tous" || filtre.site || filtre.service || filtre.q) && duMois !== null && (
         <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 px-3 py-2 text-sm text-ls-blue-900 flex items-center justify-between gap-2">
           <span><b>{items.length}</b> demande{items.length > 1 ? "s" : ""} trouvée{items.length > 1 ? "s" : ""}</span>
           <b className="whitespace-nowrap">{formatF(items.reduce((a, d) => a + (d.total || 0), 0))}</b>
@@ -527,7 +534,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         <div className="text-center py-10 text-slate-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement des demandes…</div>
       ) : !items.length ? (
         <div className="text-center py-10 text-slate-500 space-y-2">
-          <p><b>Aucune demande</b> {parDates || TOUS_LES_MOIS.includes(filtre.statut) ? "" : `pour ${libelleMois(mois)}`}{filtre.statut !== "tous" || filtre.site || filtre.q || filtreActif(filtre.dm) ? " avec ces filtres" : ""}.</p>
+          <p><b>Aucune demande</b> {parDates || TOUS_LES_MOIS.includes(filtre.statut) ? "" : `pour ${libelleMois(mois)}`}{filtre.statut !== "tous" || filtre.site || filtre.service || filtre.q || filtreActif(filtre.dm) ? " avec ces filtres" : ""}.</p>
           <button onClick={onNouvelle} className="px-4 py-2 rounded-lg bg-ls-orange-500 text-white font-bold text-sm">+ Nouvelle demande</button>
         </div>
       ) : (
@@ -548,7 +555,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
       <BoutonPdf label="Exporter cette liste (PDF)" disabled={!items.length} onToast={onToast}
         onExporter={() => exporterListeDemandes(classees.map((x) => x.d), {
           titre: parDates ? "Demandes" : `Demandes ${libelleMois(mois)}`, auteur: utilisateur.nom,
-          filtres: [`Filtre : ${FILTRES.find(([k]) => k === filtre.statut)?.[1] || "Toutes"}`, resumeFiltre(filtre.dm), filtre.site && `Site : ${filtre.site}`,
+          filtres: [`Filtre : ${FILTRES.find(([k]) => k === filtre.statut)?.[1] || "Toutes"}`, resumeFiltre(filtre.dm), filtre.site && `Site : ${filtre.site}`, filtre.service && `Service : ${filtre.service}`,
             filtre.q && `Recherche : ${filtre.q}`].filter(Boolean).join(" · "),
         })} />
       <button onClick={exporter} disabled={!liste.length}

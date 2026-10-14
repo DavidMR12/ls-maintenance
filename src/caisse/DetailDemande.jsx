@@ -5,7 +5,7 @@ import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
   peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
-  estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
+  estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   annulationParDemandeur, codeCaisseValide, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
 } from "../../functions/shared/caisse/index.js";
 import { ChampCode } from "./CodeCaisse";
@@ -93,16 +93,18 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         {d.statut === "valide" && (
           <div className="flex flex-wrap gap-3 text-sm font-bold">
             {d.paiement ? <span className="flex items-center gap-1"><Check className="w-4 h-4" /> Payé le {formatDateHeure(d.paiement.at)}</span>
-              : <span className="flex items-center gap-1"><Banknote className="w-4 h-4" /> À payer par {d.executantNom}</span>}
+              : <span className="flex items-center gap-1"><Banknote className="w-4 h-4" /> À payer{d.executantNom ? ` par ${d.executantNom}` : ""}</span>}
           </div>
         )}
-        {estDemandeMaintenance(d) && d.sansProforma && (
+        {estDemandeMaintenance(d) && d.sansProforma && !estRepriseMaintenance(d) && (
           <div className="text-sm"><b className="text-red-700">Sans proforma</b>{d.motifSansProforma ? ` — motif : ${d.motifSansProforma}` : ""}</div>
         )}
         {manque.length > 0 && (
           <div className="text-sm font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>
         )}
       </div>
+
+      {estRepriseMaintenance(d) && <OrigineMaintenance o={d.origine} onZoom={setZoom} />}
 
       {/* Point 6 : simple information, la validation reste possible ; le paiement Wave attendra un approvisionnement */}
       {(d.statut === "attente" || (d.statut === "valide" && !d.paiement)) && compteDuMode(d.mode) === "wave" && soldeWaveInsuffisant(soldeWave, d.total) && (
@@ -399,5 +401,25 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       </div>
       {enCours && <p className="text-xs text-slate-600">{enCours}</p>}
     </Fenetre>
+  );
+}
+
+/** Achat repris automatiquement du module Maintenance : qui l'a saisi, et la pièce jointe à la saisie */
+function OrigineMaintenance({ o, onZoom }) {
+  return (
+    <div className="rounded-xl border-2 border-purple-200 bg-purple-50 p-3 text-sm text-purple-950 space-y-1">
+      <b>Achat saisi dans le module Maintenance</b>
+      <div>{o.typeNom} · saisi par <b>{o.maintenancier || "—"}</b>{o.saisieLe ? ` le ${formatDateHeure(o.saisieLe)}` : ""}</div>
+      {(o.payePar || o.modeMaintenance) && <div>Payé par : {o.payePar || "—"}{o.modeMaintenance ? ` · ${o.modeMaintenance}` : ""}</div>}
+      {o.ot && <div>Ordre de travail : {o.ot}</div>}
+      {o.description && <div>« {o.description} »</div>}
+      <div className="text-xs text-purple-800">
+        La 1re étape (accord du responsable maintenance) se fait dans la Maintenance (Contrôle). Pour corriger ou supprimer cet achat,
+        passer par la Maintenance : la demande suit tant que cet accord n’est pas donné.
+      </div>
+      {o.photo && (
+        <button onClick={() => onZoom(o.photo)} className="text-xs font-bold text-purple-800 underline">Voir la photo jointe à la saisie (facture, reçu ou devis)</button>
+      )}
+    </div>
   );
 }

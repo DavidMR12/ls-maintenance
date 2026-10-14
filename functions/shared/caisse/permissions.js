@@ -43,6 +43,10 @@ export const estDemandeur = (d, u) => !!(u?.uid && d.demandeur?.uid && d.demande
 export const TYPES_ARTICLES = ["pieces", "pneu", "fourn"];
 export const exigePhotoArticles = (d) => TYPES_ARTICLES.includes(d?.type);
 
+/** Demande reprise automatiquement d'un achat du module Maintenance (shared/caisse/reprise-maintenance.js) */
+export const ORIGINE_MAINTENANCE = "maintenance";
+export const estRepriseMaintenance = (d) => d?.origine?.module === ORIGINE_MAINTENANCE;
+
 /** Demande envoyée sans fournisseur (avant la règle) : à corriger avant toute validation */
 export const fournisseurManquant = (d) => String(d?.fournisseur || "").trim().length < 2;
 
@@ -51,6 +55,8 @@ export const nomCle = (s) => String(s || "").toLowerCase().normalize("NFD").repl
 export function peutValider(d, u, config) {
   const e = etapeCourante(d);
   if (!e) return false;
+  // Accord du responsable maintenance d'une demande reprise : donné seulement dans le module Maintenance
+  if (e.maintenance) return false;
   const parRole = rolesEtape(e).some((r) => a(u, r));
   // Ancienne première étape des salaires (Caisse, KONE TILOKENI) : Mme Koné ne valide plus, la RAF la supplée
   if (e.nom && (e.roles || []).includes("CAISSE")) return a(u, "RAF");
@@ -87,18 +93,20 @@ export function peutJoindreRecuPaiement(d, u) {
 /** Pièce justificative : le demandeur (ou le coursier) pour ses propres demandes */
 export function peutJoindreJustificatif(d, u) {
   if (d.statut !== "valide" || !d.paiement || aJustificatif(d)) return false;
-  return estDemandeur(d, u);
+  // Achat repris de la Maintenance : aussi le responsable technique, la RAF ou la Direction (l'auteur n'a pas toujours la Caisse)
+  return estDemandeur(d, u) || (estRepriseMaintenance(d) && ["TECH", "RAF", "DG"].some((r) => a(u, r)));
 }
 
 /** Avant la première validation (ou après un rejet, pour la renvoyer corrigée) : le demandeur seulement */
 const avantPremiereValidation = (d) => (d.statut === "attente" && !d.etape) || d.statut === "refuse";
 
+// Achat repris de la Maintenance : il se corrige ou se supprime dans le module Maintenance
 export function peutModifier(d, u) {
-  return avantPremiereValidation(d) && estDemandeur(d, u);
+  return avantPremiereValidation(d) && estDemandeur(d, u) && !estRepriseMaintenance(d);
 }
 
 /** Le demandeur avant la première validation ; la RAF et la Direction, avec motif, jusqu'au paiement */
-export const annulationParDemandeur = (d, u) => avantPremiereValidation(d) && estDemandeur(d, u);
+export const annulationParDemandeur = (d, u) => avantPremiereValidation(d) && estDemandeur(d, u) && !estRepriseMaintenance(d);
 export function peutAnnuler(d, u) {
   if (d.statut === "annule" || d.paiement) return false;
   if (annulationParDemandeur(d, u)) return true;

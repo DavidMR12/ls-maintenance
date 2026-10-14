@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
 import { FAMILLES, ENGINS, getEngin, enginId } from "./data/parc";
 import { normaliserSerie } from "../functions/shared/caisse/pneus.js";
+import { ETATS as ETATS_CAISSE } from "../functions/shared/caisse/etat.js";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
 import Connexion from "./Connexion";
@@ -1029,7 +1030,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 65 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 66 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2106,6 +2107,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
                 )}
               </div>
             )}
+            {entry.caisse?.num && <div className="mt-2"><BadgeCaisse c={entry.caisse} /></div>}
             {entry._enAttente && (
               <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 px-2 py-1 rounded-lg">
                 <Loader2 className="w-3.5 h-3.5" /> Pas encore envoyé — partira au retour du réseau
@@ -6644,6 +6646,17 @@ function JustificatifButton({ entry, onAdd, small }) {
   );
 }
 
+/** Où en est le paiement dans la Caisse (résumé recopié par le serveur : functions/reprise-maintenance.js) */
+function BadgeCaisse({ c }) {
+  const couleur = ETATS_CAISSE[c.etat]?.couleur || "#64748B";
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold text-slate-900"
+      style={{ backgroundColor: `${couleur}26`, border: `1px solid ${couleur}` }}>
+      <Wallet className="w-3 h-3" /> Caisse {c.num} · {c.libelle || ETATS_CAISSE[c.etat]?.libelle || ""}
+    </span>
+  );
+}
+
 function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }) {
   const [vue, setVue] = useState("attente");
   const attente = entries.filter(isAchatEnAttente);
@@ -6665,6 +6678,7 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
         <p className="text-sm text-slate-500">
           {attente.length} achat{attente.length > 1 ? "s" : ""} à valider · <b className="text-slate-800">{fmtFCFA(total)}</b>.
           Vous validez en tant que <b className="text-slate-800">{me.split(" (")[0]}</b>.
+          Une fois validé, l'achat passe à la Caisse (RAF puis paiement).
         </p>
       )}
       {liste.length === 0 ? (
@@ -6712,6 +6726,7 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
                   {e.paye_par ? ` · payé par ${e.paye_par.split(" (")[0]}` : ""}
                   {e.mode_paiement ? ` (${e.mode_paiement})` : ""}
                 </div>
+                {e.caisse?.num && <div className="mt-1"><BadgeCaisse c={e.caisse} /></div>}
                 {e.validation_achat === "validee" && (
                   <div className="text-xs font-bold text-emerald-700 mt-1">✓ Validé par {(e.achat_valide_par || "").split(" (")[0]} le {fmtDateShort(e.achat_valide_le)}</div>
                 )}

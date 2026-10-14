@@ -371,6 +371,12 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
       </Carte>
 
       {estDemandeMaintenance(v) && (
+        <div className="rounded-xl border-2 border-purple-200 bg-purple-50 p-3 text-sm text-purple-950">
+          <b>Achats déjà saisis dans le module Maintenance :</b> ils arrivent tout seuls dans la Caisse (étiquette « Saisie Maintenance »).
+          Ne les ressaisissez pas ici : vérifiez la liste (filtre Service « Maintenance ») avant d’envoyer.
+        </div>
+      )}
+      {estDemandeMaintenance(v) && (
         <CarteProformas f={f} setF={setF} total={v.total} online={online} onToast={onToast} onZoom={setZoom} />
       )}
 
