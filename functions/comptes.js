@@ -44,6 +44,8 @@ import comptesInitiaux from "./shared/comptes-initiaux.json" with { type: "json"
 import { COMMANDES_CAISSE } from "./caisse.js";
 import { COMMANDES_POINTAGE } from "./pointage.js";
 import { COMMANDES_RH } from "./rh.js";
+import { COMMANDES_CODE } from "./code-personnel.js";
+import { motDePasseAleatoire, sorteMotDePasse, appliquerMotDePasse } from "./mot-de-passe.js";
 
 const REGION = "europe-west1";
 const DOMAINE = "comptes.lslogistic-transport.com";
@@ -52,20 +54,9 @@ const ROLES_C = ["DG", "RAF", "TECH", "OPS", "CAISSE", "SUP", "COURSIER", "N1"];
 const NOM_SUPPORT = "SUPPORT TECHNIQUE";
 
 const db = () => getFirestore();
-const motDePasseAleatoire = () => randomBytes(24).toString("base64url");
 const motDePasseValide = (m) => typeof m === "string" && m.length >= 6 && m.length <= 64;
 /** Mot de passe commun de la caisse : 8 caractères minimum, au moins une lettre et un chiffre */
 const motDePasseFortValide = (m) => typeof m === "string" && m.length >= 8 && m.length <= 64 && /[A-Za-z]/.test(m) && /\d/.test(m);
-
-/**
- * Sorte de mot de passe d'un compte ({ roleCaisse, categorie, motDePassePersonnel }) :
- *   - « personnel » : DG, ou mot de passe personnel défini par l'administrateur ;
- *   - « a_definir » : rôle Caisse ou administratif, mot de passe personnel pas encore défini (compte bloqué) ;
- *   - null          : maintenancier, connexion en touchant son nom.
- */
-const estAdministratif = (p) => String(p?.categorie || "").toUpperCase() === "ADMINISTRATION";
-const sorteMotDePasse = (p) => (p?.roleCaisse === "DG" || p?.motDePassePersonnel === true ? "personnel"
-  : p?.roleCaisse || estAdministratif(p) ? "a_definir" : null);
 
 /** Comptes de support (uid séparés par des virgules dans COMPTES_SUPPORT) */
 const uidsSupport = () => String(process.env.COMPTES_SUPPORT || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -99,23 +90,6 @@ const claims = (p) => ({
   ...(p.roleCaisse ? { c: p.roleCaisse } : {}),
   actif: p.actif !== false,
 });
-
-/**
- * Mot de passe d'un compte selon sa sorte : maintenancier → aléatoire gardé par le serveur (connexion
- * sans saisie) ; à définir → aléatoire inconnu (bloqué jusqu'au mot de passe personnel) ; personnel → inchangé.
- */
-async function appliquerMotDePasse(uid, p) {
-  const sorte = sorteMotDePasse(p);
-  if (sorte === "personnel") return; // mot de passe personnel : on n'y touche pas
-  if (!sorte) {
-    const mdp = motDePasseAleatoire();
-    await getAuth().updateUser(uid, { password: mdp });
-    await db().doc(`comptes_prives/${uid}`).set({ mdp });
-    return;
-  }
-  await getAuth().updateUser(uid, { password: motDePasseAleatoire() });
-  await db().doc(`comptes_prives/${uid}`).delete();
-}
 
 /** Crée un compte (Auth + annuaire + profil) ; `motDePasse` : mot de passe personnel (DG au premier lancement) */
 async function creer(p, parUid, motDePasse = null) {
@@ -372,6 +346,7 @@ const COMMANDES = {
   ...COMMANDES_CAISSE,
   ...COMMANDES_POINTAGE,
   ...COMMANDES_RH,
+  ...COMMANDES_CODE,
 };
 /** Commandes possibles sans connexion (les règles Firestore appliquent la même liste) */
 const SANS_CONNEXION = ["initialiserComptes", "connexionSansMotDePasse", "definirPremierMotDePasse"];

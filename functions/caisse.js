@@ -14,8 +14,8 @@
 // Rations : la liste `beneficiaires` est nettoyée par shared/caisse/transitions.js (v31).
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { scryptSync, randomBytes, timingSafeEqual } from "node:crypto";
 import personnelInitial from "./shared/personnel-initial.json" with { type: "json" };
+import { verifierCodePersonnel, definirCodePersonnel } from "./code-personnel.js";
 import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
@@ -153,9 +153,6 @@ function ecrireMouvement(tx, m) {
 // de suite bloquent le code jusqu'à sa réinitialisation par la Direction.
 // =============================================================
 const refCode = (uid) => db().doc(`codes_caisse/${uid}`);
-const ESSAIS_MAX = 5;
-const empreinteCode = (code, sel) => scryptSync(String(code), sel, 32).toString("hex");
-
 /** Compte Caisse habilité à payer (le jeton donne le rôle, le profil donne l'habilitation) */
 async function profilPayeur(request) {
   const u = utilisateurCaisse(request);
@@ -164,41 +161,6 @@ async function profilPayeur(request) {
     throw new ErreurCaisse("permission-denied", "Vous n'êtes pas habilité(e) à faire les opérations de caisse : voyez avec la Direction.");
   }
   return { ...u, payeur: true };
-}
-
-/** Vérifie le code de caisse ; compte les erreurs (le compteur est enregistré même en cas d'échec) */
-async function verifierCodeCaisse(uid, code) {
-  const r = await db().runTransaction(async (tx) => {
-    const s = await tx.get(refCode(uid));
-    if (!s.exists) return { absent: true };
-    const c = s.data();
-    if ((c.essais || 0) >= ESSAIS_MAX) return { bloque: true };
-    const bon = codeCaisseValide(code)
-      && timingSafeEqual(Buffer.from(empreinteCode(code, c.sel), "hex"), Buffer.from(c.empreinte, "hex"));
-    const essais = bon ? 0 : (c.essais || 0) + 1;
-    tx.update(refCode(uid), { essais });
-    return { bon, reste: ESSAIS_MAX - essais };
-  });
-  if (r.absent) throw new ErreurCaisse("failed-precondition", "Définissez d'abord votre code de caisse (Paramètres → Mon code de caisse).");
-  if (r.bloque) throw new ErreurCaisse("permission-denied", "Code de caisse bloqué après 5 erreurs : demandez à la Direction de le réinitialiser.");
-  if (!r.bon) {
-    throw new ErreurCaisse("permission-denied", r.reste > 0
-      ? `Code de caisse incorrect (encore ${r.reste} essai${r.reste > 1 ? "s" : ""}).`
-      : "Code de caisse incorrect. Il est maintenant bloqué : demandez à la Direction de le réinitialiser.");
-  }
-}
-
-/** La personne habilitée choisit son code, puis le change (en donnant l'ancien) */
-async function definirCodeCaisse(request) {
-  const u = await profilPayeur(request);
-  const { code, ancien } = request.data || {};
-  if (!codeCaisseValide(code)) throw new ErreurCaisse("invalid-argument", "Le code doit faire 4 à 6 chiffres.");
-  const existe = (await refCode(u.uid).get()).exists;
-  if (existe) await verifierCodeCaisse(u.uid, ancien);
-  const sel = randomBytes(16).toString("hex");
-  await refCode(u.uid).set({ empreinte: empreinteCode(code, sel), sel, essais: 0, definiLe: FieldValue.serverTimestamp() });
-  await db().doc(`utilisateurs/${u.uid}`).set({ codeCaisse: true }, { merge: true });
-  return { ok: true };
 }
 
 /** Direction : code oublié ou bloqué — la personne en choisira un nouveau */
@@ -226,7 +188,7 @@ async function habiliterPayeur(request) {
 /** Paiement : la demande passe « payée » et son total sort du solde, dans la même transaction */
 const payerDemande = async (request) => {
   const payeur = await profilPayeur(request);
-  await verifierCodeCaisse(payeur.uid, request.data?.code);
+  await verifierCodePersonnel(payeur.uid, request.data?.code);
   return payerApresCode(request, payeur);
 };
 // Le total sort du compte du mode de paiement (Wave, espèces, banque). Un paiement Wave est refusé si le
@@ -272,7 +234,7 @@ async function exigerApprovisionnement(request) {
   const u = utilisateurCaisse(request);
   if (peutRecompterSolde({ ...u, support: request.auth.token.t === true })) return u;
   const payeur = await profilPayeur(request);
-  await verifierCodeCaisse(payeur.uid, request.data?.code);
+  await verifierCodePersonnel(payeur.uid, request.data?.code);
   return payeur;
 }
 
@@ -548,7 +510,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
 
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
-  recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse, reinitialiserCodeCaisse, habiliterPayeur,
+  recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,
   receptionnerLotPneus, transfererPneus, retournerPneusAuDepot,

@@ -95,6 +95,17 @@ service cloud.firestore {
     // lisibles par tout compte actif ; une journée par la personne, les responsables de son équipe,
     // la Direction, la RAF, les opérations et le support.
     function compteActif() { return request.auth != null && request.auth.token.get('actif', false) == true; }
+    // Modules sensibles (RH, Équipe du jour du Pointage) : ouverts avec le code personnel pour 12 h
+    // (functions/code-personnel.js, deverrouillerModule) ; le compte support en est dispensé.
+    function deverrouille(module) {
+      return request.auth.token.get('t', false) == true
+        || (exists(/databases/$(database)/documents/deverrouillages/$(request.auth.uid))
+          && get(/databases/$(database)/documents/deverrouillages/$(request.auth.uid)).data.get(module, timestamp.value(0)) > request.time);
+    }
+    match /deverrouillages/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
     match /pointage_config/{doc} {
       allow read: if compteActif();
       allow write: if false;
@@ -105,8 +116,9 @@ service cloud.firestore {
     }
     match /pointage_jours/{id} {
       allow read: if compteActif() && (resource.data.uid == request.auth.uid
-        || request.auth.uid in resource.data.superviseurUids
-        || request.auth.token.get('c', '') in ['DG', 'RAF', 'OPS'] || request.auth.token.get('t', false) == true);
+        || ((request.auth.uid in resource.data.superviseurUids
+          || request.auth.token.get('c', '') in ['DG', 'RAF', 'OPS'] || request.auth.token.get('t', false) == true)
+          && deverrouille('pointage')));
       allow write: if false;
     }
     match /pointage_compteurs/{vehicule} {
@@ -126,15 +138,16 @@ service cloud.firestore {
       allow write: if false;
     }
     match /rh_absences/{id} {
-      allow read: if accesRH();
+      allow read: if accesRH() && deverrouille('rh');
       allow write: if false;
     }
     match /rh_conges/{id} {
-      allow read: if accesRH();
+      allow read: if accesRH() && deverrouille('rh');
       allow write: if false;
     }
     match /rh_certificats/{id} {
-      allow read: if compteActif() && (request.auth.token.get('c', '') in ['DG', 'RAF'] || request.auth.token.get('t', false) == true);
+      allow read: if compteActif() && (request.auth.token.get('c', '') in ['DG', 'RAF'] || request.auth.token.get('t', false) == true)
+        && deverrouille('rh');
       allow write: if false;
     }
 

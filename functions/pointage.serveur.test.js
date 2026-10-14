@@ -50,6 +50,8 @@ beforeEach(() => {
   base.set("pointage_config/config", { actif: true, superviseurs: [{ uid: "sup1", nom: "ASSEKE" }, { uid: "sup2", nom: "SEKA" }] });
   base.set("pointage_equipes/tous", { membres: [{ cle: "u:ch1", nom: "KOUASSI JEAN", uid: "ch1" }, { cle: "n:yao-paul", nom: "YAO PAUL", uid: null }] });
   for (const uid of ["ch1", "sup1", "sup2"]) base.set(`push_tokens/${uid}`, { uid, token: `jeton-${uid}` });
+  // Responsables : Équipe du jour ouverte avec leur code personnel (functions/code-personnel.js)
+  for (const uid of ["sup1", "sup2"]) base.set(`deverrouillages/${uid}`, { pointage: { toMillis: () => Date.now() + 3600000 } });
 });
 
 describe("planificateur du pointage (matin 8 h, soir 21 h)", () => {
@@ -97,6 +99,16 @@ describe("planificateur du pointage (matin 8 h, soir 21 h)", () => {
     expect(j.declaration.assiste).toBe(true);
     await COMMANDES_POINTAGE.decisionPointage(req("sup1", { id: "2026-10-14_n:yao-paul", decision: "valider" }));
     expect(base.get("pointage_jours/2026-10-14_n:yao-paul").etat).toBe("validee");
+  });
+});
+
+describe("code personnel des responsables", () => {
+  it("sans ouverture avec le code (ou après 12 h), un responsable ne peut ni pointer pour quelqu'un ni confirmer", async () => {
+    base.delete("deverrouillages/sup1");
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("sup1", { cle: "n:yao-paul", site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "Pas de téléphone" })))
+      .rejects.toThrow(/Code personnel/);
+    base.set("deverrouillages/sup1", { pointage: { toMillis: () => Date.now() - 1 } });
+    await expect(COMMANDES_POINTAGE.decisionPointage(req("sup1", { id: "2026-10-14_n:yao-paul", decision: "valider" }))).rejects.toThrow(/Code personnel/);
   });
 });
 

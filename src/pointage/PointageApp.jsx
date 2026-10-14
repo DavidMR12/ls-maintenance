@@ -7,6 +7,7 @@ import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck,
 } from "lucide-react";
 import Logo from "../Logo";
+import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
@@ -61,6 +62,9 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const vues = [moi && "jour", (admin || (responsable && config?.actif)) && "equipe", admin && "reglages"].filter(Boolean);
   const [vue, setVue] = useState(null);
   const vueActive = vues.includes(vue) ? vue : vues[0] || null;
+  // Équipe du jour et Réglages : code personnel à chaque ouverture du module (le support en est dispensé)
+  const [ouvert, setOuvert] = useState(!!session.support);
+  const verrou = (vueActive === "equipe" || vueActive === "reglages") && !ouvert;
 
   if (!config) {
     return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
@@ -88,14 +92,15 @@ export default function PointageApp({ session, onMenu, onToast }) {
           <Carte><p className="text-sm text-slate-700">Le pointage n’est pas encore en service pour vous.</p></Carte>
         )}
         {vueActive === "jour" && <MaJournee session={session} config={config} sites={sites} onToast={onToast} />}
-        {vueActive === "equipe" && (!config.actif || !participants.length) && (
+        {verrou && <VerrouModule session={session} module="pointage" titre={vueActive === "equipe" ? "Équipe du jour" : "Réglages du pointage"} onOuvert={() => setOuvert(true)} onToast={onToast} />}
+        {!verrou && vueActive === "equipe" && (!config.actif || !participants.length) && (
           <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             {!participants.length ? <><b>Aucune personne attendue.</b> Ajoutez-les dans Réglages → « Personnes attendues », puis « Enregistrer la liste ».</> : null}
             {participants.length > 0 && !config.actif ? <><b>Pointage arrêté.</b> Cochez « Pointage en service » dans Réglages, puis « Enregistrer les réglages ».</> : null}
           </div>
         )}
-        {vueActive === "equipe" && <EquipeDuJour session={session} admin={admin} participants={participants} sites={sites} onToast={onToast} />}
-        {vueActive === "reglages" && <Reglages config={config} participants={participants} onToast={onToast} />}
+        {!verrou && vueActive === "equipe" && <EquipeDuJour session={session} admin={admin} participants={participants} sites={sites} onToast={onToast} />}
+        {!verrou && vueActive === "reglages" && <Reglages config={config} participants={participants} onToast={onToast} />}
       </main>
 
       {vues.length > 1 && (

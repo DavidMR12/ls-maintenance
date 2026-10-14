@@ -31,7 +31,7 @@ export default function MonCodeCaisse({ utilisateur, onToast }) {
     setEnCours(true);
     try {
       await commandeCaisse("definirCodeCaisse", utilisateur.codeCaisse ? { code, ancien } : { code });
-      onToast("✅ Code de caisse enregistré. Ne le donnez à personne.");
+      onToast("✅ Code personnel enregistré. Ne le donnez à personne.");
       setAncien(""); setCode(""); setConfirmation(""); setOuvert(false);
     } catch (e) {
       onToast("❌ " + messageErreur(e), "err");
@@ -39,13 +39,14 @@ export default function MonCodeCaisse({ utilisateur, onToast }) {
   };
 
   return (
-    <Carte titre="Mon code de caisse">
+    <Carte titre="Mon code personnel (code de caisse)">
       {!utilisateur.codeCaisse && (
         <p className="text-sm text-red-700 font-bold">Choisissez votre code : il est demandé pour chaque paiement et chaque approvisionnement.</p>
       )}
+      <p className="text-xs text-slate-500">Le même code ouvre aussi le module RH et l’Équipe du jour du Pointage, pour ceux qui y ont accès.</p>
       {utilisateur.codeCaisse && !ouvert ? (
         <button onClick={() => setOuvert(true)} className="w-full py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center gap-1.5">
-          <KeyRound className="w-4 h-4" /> Changer mon code de caisse
+          <KeyRound className="w-4 h-4" /> Changer mon code personnel
         </button>
       ) : (
         <div className="space-y-2">

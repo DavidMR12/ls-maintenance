@@ -9,6 +9,7 @@ import {
   User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText,
 } from "lucide-react";
 import Logo from "../Logo";
+import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, messageErreur } from "../session";
 import { suivrePersonnel } from "../caisse/caisse-service";
 import { Carte, Champ, Fenetre, Visionneuse, classeChamp, BoutonPdf, formatDateHeure } from "../caisse/ui";
@@ -40,9 +41,11 @@ export default function RhApp({ session, onMenu, onToast }) {
   const [conges, setConges] = useState([]);
   const [personnel, setPersonnel] = useState(null);
   const [utilisateurs, setUtilisateurs] = useState([]);
+  // Module protégé : code personnel à chaque ouverture (le support en est dispensé) ; rien n'est lu avant
+  const [ouvert, setOuvert] = useState(!!session.support);
   useEffect(() => suivreConfigRH(setConfig), []);
-  useEffect(() => suivreAbsences(setAbsences), []);
-  useEffect(() => suivreConges(setConges), []);
+  useEffect(() => (ouvert ? suivreAbsences(setAbsences) : undefined), [ouvert]);
+  useEffect(() => (ouvert ? suivreConges(setConges) : undefined), [ouvert]);
   useEffect(() => suivrePersonnel(setPersonnel), []);
   useEffect(() => suivreUtilisateurs(setUtilisateurs), []);
   const u = session;
@@ -53,7 +56,7 @@ export default function RhApp({ session, onMenu, onToast }) {
   const [ficheAgent, setFicheAgent] = useState(null);
   const ouvrirAgent = (cle) => { setFicheAgent(cle); setVue("agents"); };
 
-  if (!config || absences === null) {
+  if (!config || (ouvert && absences === null)) {
     return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
   }
   const ctx = { u, config, agents, absences, conges, lignes, utilisateurs, onToast, ouvrirAgent };
@@ -76,6 +79,8 @@ export default function RhApp({ session, onMenu, onToast }) {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+        {!ouvert && <VerrouModule session={session} module="rh" titre="Ressources humaines" onOuvert={() => setOuvert(true)} onToast={onToast} />}
+        {ouvert && (<>
         {!agents.length && (
           <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             Aucun agent de la catégorie « ADMINISTRATION » trouvé dans la liste du personnel.
@@ -88,9 +93,10 @@ export default function RhApp({ session, onMenu, onToast }) {
           ? <FicheAgent {...ctx} cle={ficheAgent} onRetour={() => setFicheAgent(null)} />
           : <ListeAgents {...ctx} />)}
         {vue === "param" && <Parametres {...ctx} />}
+        </>)}
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
+      {ouvert && <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
         <div className={`max-w-3xl mx-auto grid ${vues.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
           {vues.map((v) => {
             const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], param: [Settings, "Paramètres"] }[v];
@@ -102,7 +108,7 @@ export default function RhApp({ session, onMenu, onToast }) {
             );
           })}
         </div>
-      </nav>
+      </nav>}
     </div>
   );
 }
@@ -606,7 +612,7 @@ function Parametres({ config, utilisateurs, onToast }) {
         <p className="text-xs text-slate-500">La RAF et la Direction reçoivent une notification dès qu’un agent atteint ce seuil.</p>
       </Carte>
       <Carte titre="Personnes habilitées à saisir">
-        <p className="text-xs text-slate-500">La RAF et la Direction ont toujours accès. Cochez les autres personnes qui pointent les absences et saisissent les congés (ex. KOUMA OUMOU, coordinatrice RH). Elles ne voient pas les certificats médicaux.</p>
+        <p className="text-xs text-slate-500">La RAF et la Direction ont toujours accès. Cochez les autres personnes qui pointent les absences et saisissent les congés (ex. KOUMA OUMOU, coordinatrice RH). Elles ne voient pas les certificats médicaux. Une personne cochée doit se connecter avec un mot de passe personnel et ouvrir le module avec son code personnel.</p>
         <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
           {comptes.map((x) => (
             <label key={x.uid} className="flex items-center gap-2 py-1.5 text-sm">

@@ -21,6 +21,8 @@ import {
   rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu,
 } from "./shared/pointage/index.js";
 import { tousLesSites } from "./shared/sites.js";
+import { exigerDeverrouillage } from "./code-personnel.js";
+import { exigerMotDePasse } from "./mot-de-passe.js";
 
 const db = () => getFirestore();
 
@@ -34,7 +36,7 @@ function utilisateur(request) {
   if (!request.auth) refus("Connexion requise.", "unauthenticated");
   const t = request.auth.token || {};
   if (t.actif !== true) refus("Compte inactif.", "permission-denied");
-  return { uid: request.auth.uid, nom: request.auth.nom || "", admin: t.c === "DG" || t.t === true, c: t.c || null };
+  return { uid: request.auth.uid, nom: request.auth.nom || "", admin: t.c === "DG" || t.t === true, c: t.c || null, support: t.t === true };
 }
 
 const lireConfig = async () => fusionnerConfigPointage((await db().doc("pointage_config/config").get()).data());
@@ -85,6 +87,7 @@ async function declarerSituation(request) {
   if (assiste && !estResponsable(u, config)) {
     refus("Seul un responsable peut pointer pour une autre personne.", "permission-denied");
   }
+  if (assiste) await exigerDeverrouillage(u.uid, "pointage", u.support);
   const s = situationDe(v.situation);
   const details = {
     ...(s?.vehicule ? { vehicule: texte(v.vehicule, 40).toUpperCase(), compteur: v.compteur === "" || v.compteur == null ? "" : Number(v.compteur), unite: v.unite === "h" ? "h" : "km" } : {}),
@@ -143,6 +146,7 @@ async function declarerFinDeJournee(request) {
   const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
   const assiste = cle !== `u:${u.uid}`;
   if (assiste && !estResponsable(u, config)) refus("Seul un responsable peut pointer pour une autre personne.", "permission-denied");
+  if (assiste) await exigerDeverrouillage(u.uid, "pointage", u.support);
   const photo = photoPropre(v.photo);
   const ref = db().doc(`pointage_jours/${idJour(date, cle)}`);
   const now = Date.now();
@@ -185,6 +189,7 @@ async function decisionPointage(request) {
   if (!valider && motif.length < 4) refus("Indiquez le motif du retour.", "invalid-argument");
   const ref = db().doc(`pointage_jours/${id}`);
   const config = await lireConfig();
+  await exigerDeverrouillage(u.uid, "pointage", u.support);
   await db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
     if (!s.exists) refus("Journée introuvable.", "not-found");
@@ -206,6 +211,7 @@ async function decisionPointage(request) {
 async function enregistrerEquipePointage(request) {
   const u = utilisateur(request);
   if (!u.admin) refus("Réservé à la Direction.", "permission-denied");
+  await exigerDeverrouillage(u.uid, "pointage", u.support);
   const e = nettoyerEquipe(request.data || {});
   await db().doc(`pointage_equipes/${ID_PARTICIPANTS}`).set({ ...e, majLe: FieldValue.serverTimestamp(), majPar: { uid: u.uid, nom: u.nom } });
   return { ok: true, membres: e.membres.length };
@@ -215,9 +221,12 @@ async function enregistrerEquipePointage(request) {
 async function enregistrerConfigPointage(request) {
   const u = utilisateur(request);
   if (!u.admin) refus("Réservé à la Direction.", "permission-denied");
+  await exigerDeverrouillage(u.uid, "pointage", u.support);
   const c = fusionnerConfigPointage(request.data || {});
   await db().doc("pointage_config/config").set({ ...c, majLe: FieldValue.serverTimestamp(), majPar: { uid: u.uid, nom: u.nom } });
-  return { ok: true };
+  // Responsables (superviseurs) : mot de passe personnel obligatoire (décision de David du 14/10/2026)
+  const comptes = await exigerMotDePasse("pointage", c.superviseurUids);
+  return { ok: true, comptes };
 }
 
 export const COMMANDES_POINTAGE = { declarerSituation, declarerFinDeJournee, decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage };

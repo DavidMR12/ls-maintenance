@@ -20,10 +20,12 @@ const BADGES_MDP = {
   a_definir: ["À ACTIVER PAR LA PERSONNE", "bg-orange-100 text-orange-800"],
   personnel: ["MOT DE PASSE PERSONNEL", "bg-purple-100 text-purple-800"],
 };
-/** Même règle que le serveur (functions/comptes.js, sorteMotDePasse) */
+/** Même règle que le serveur (functions/mot-de-passe.js, sorteMotDePasse) : rôle Caisse, administratif,
+ *  ou accès à un module sensible (RH, responsables du Pointage : `motDePasseRequis`) */
 const estAdministratif = (u) => String(u?.categorie || "").toUpperCase() === "ADMINISTRATION";
+const modulesSensibles = (u) => (Array.isArray(u?.motDePasseRequis) ? u.motDePasseRequis : []);
 const sorte = (u) => (u?.roleCaisse === "DG" || u?.motDePassePersonnel === true ? "personnel"
-  : u?.roleCaisse || estAdministratif(u) ? "a_definir" : "aucun");
+  : u?.roleCaisse || estAdministratif(u) || modulesSensibles(u).length ? "a_definir" : "aucun");
 
 /**
  * Fin de l'ancien mot de passe commun de la caisse : affiché tant qu'il est actif. Les comptes sans
@@ -102,9 +104,9 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
     catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
   };
   const reinitialiserCode = async () => {
-    if (!confirm(`Réinitialiser le code de caisse de ${u.nom} ? Il en choisira un nouveau dans Caisse → Paramètres.`)) return;
+    if (!confirm(`Réinitialiser le code personnel de ${u.nom} ? Il en choisira un nouveau à la prochaine ouverture (Caisse, RH ou Pointage).`)) return;
     setEnCours(true);
-    try { await appeler("reinitialiserCodeCaisse", { uid: u.uid }); onInfo(`Code de caisse de ${u.nom} réinitialisé.`); }
+    try { await appeler("reinitialiserCodeCaisse", { uid: u.uid }); onInfo(`Code personnel de ${u.nom} réinitialisé.`); }
     catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
   };
 
@@ -151,6 +153,19 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
                 </button>
               )}
             </div>
+          )}
+        </div>
+      )}
+      {!(u.roleCaisse === "CAISSE" || u.roleCaisse === "RAF") && (u.codeCaisse || modulesSensibles(u).length > 0) && (
+        <div className="mt-2 rounded-lg bg-slate-50 p-2 flex items-center justify-between gap-2 text-xs">
+          <span className="text-slate-700">
+            {modulesSensibles(u).length > 0 && <b>Accès {modulesSensibles(u).map((x) => (x === "rh" ? "RH" : "Pointage (responsable)")).join(" et ")} · </b>}
+            <span className={u.codeCaisse ? "text-emerald-700 font-bold" : "text-orange-700 font-bold"}>{u.codeCaisse ? "Code personnel choisi" : "Code personnel pas encore choisi"}</span>
+          </span>
+          {u.codeCaisse && (
+            <button onClick={reinitialiserCode} disabled={enCours} className="px-2 py-1 rounded-md bg-white border border-slate-300 font-bold text-slate-700">
+              Réinitialiser le code
+            </button>
           )}
         </div>
       )}
