@@ -9,7 +9,7 @@ import {
   peutEtreGroupe, groupeParTrajet, waveValide, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
   listeCamions, nettoyerCamions, listeSites, nettoyerSites,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
-  sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN,
+  sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
@@ -21,7 +21,7 @@ const lireBrouillon = () => { try { return JSON.parse(localStorage.getItem(CLE_B
 const ecrireBrouillon = (f) => { try { if (f) localStorage.setItem(CLE_BROUILLON, JSON.stringify(f)); else localStorage.removeItem(CLE_BROUILLON); } catch { /* stockage indisponible */ } };
 
 function ligneVide(k, config, date = aujourdhui()) {
-  if (!estTypePieces(k)) return { lib: "", mt: "", date, benef: "", engin: "", nature: "" };
+  if (!estTypePieces(k)) return { lib: "", mt: "", date, benef: "", poste: "", engin: "", nature: "" };
   const famPneu = config.catalogue.find((c) => norm(c.fam).startsWith("pneu"));
   return {
     lib: "", mt: "",
@@ -298,7 +298,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           {f.lignes.map((l, i) => (pieces
             ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />
             : sorte === "ration" || sorte === "admin" ? (
-              <LignePersonne key={i} l={l} sorte={sorte} personnes={personnes} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
+              <LignePersonne key={i} l={l} sorte={sorte} personnes={personnes} config={config} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
             ) : sorte === "maintenance" ? (
               <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_12rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Vidange moteur)" className={`${classeSaisie} min-w-0`} />
@@ -577,11 +577,15 @@ function SelectPersonne({ valeur, personnes, onChange, vide, className = "" }) {
   );
 }
 
-/** Ligne de ration (date, chauffeur, immatriculation, montant) ou de transport administratif (date, bénéficiaire, nature, montant) */
-function LignePersonne({ l, sorte, personnes, onChange, onRetirer }) {
+/**
+ * Ligne de ration (demande du SAF du 14/10/2026, v2) : date, puis 1. nom, 2. poste, 3. immatriculation, 4. montant,
+ * avec des listes à recherche (choix obligatoire dans la liste). Transport administratif : date, bénéficiaire, nature, montant.
+ */
+function LignePersonne({ l, sorte, personnes, config, onChange, onRetirer }) {
   // Champs obligatoires : libellé avec astérisque rouge, cadre rouge tant qu'ils sont vides
   const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
   const ration = sorte === "ration";
+  if (ration) return <LigneRation l={l} personnes={personnes} config={config} onChange={onChange} onRetirer={onRetirer} manque={manque} />;
   return (
     <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 grid grid-cols-2 sm:grid-cols-[9rem_1fr_11rem_7rem_auto] gap-2 items-end">
       <Champ label="Date" requis>
@@ -608,6 +612,92 @@ function LignePersonne({ l, sorte, personnes, onChange, onRetirer }) {
           className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
       </Champ>
       <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white justify-self-end self-end"><X className="w-4 h-4" /></button>
+    </div>
+  );
+}
+
+/** Poste proposé d'après la liste du personnel (chauffeur, superviseur, maintenancier), s'il est dans la liste */
+function posteDeLaPersonne(p, postes) {
+  const t = norm(`${p?.poste || ""} ${p?.categorie || ""}`);
+  const devine = /superviseur/.test(t) ? "Superviseur" : /mainten|mecani|electric|soudeur|pneumat/.test(t) ? "Maintenancier"
+    : /chauffeur|conduc/.test(t) ? "Chauffeur" : "";
+  return postes.find((x) => norm(x) === norm(devine)) || "";
+}
+const AUTRE_POSTE = "Autre (à préciser)";
+
+function LigneRation({ l, personnes, config, onChange, onRetirer, manque }) {
+  const postes = postesRation(config);
+  // « Autre » : le poste exact est saisi ; `poste` garde le texte final
+  const [autre, setAutre] = useState(() => !!l.poste && !postes.includes(l.poste));
+  const optionsNoms = useMemo(() => personnes.map((p) => ({ valeur: p.nom, libelle: p.nom, detail: [p.poste, p.site].filter(Boolean).join(" · ") })), [personnes]);
+  const optionsPostes = [...postes, AUTRE_POSTE].map((x) => ({ valeur: x, libelle: x }));
+  const optionsEngins = useMemo(() => [...OPTIONS_RATION, ...OPTIONS_ENGINS], []);
+  const choisirNom = (benef) => {
+    const p = personnes.find((x) => x.nom === benef);
+    onChange({ benef, ...(!l.poste && p ? { poste: posteDeLaPersonne(p, postes) } : {}) });
+    if (!l.poste && p && posteDeLaPersonne(p, postes)) setAutre(false);
+  };
+  const choisirPoste = (v) => {
+    if (v === AUTRE_POSTE) { setAutre(true); onChange({ poste: "" }); return; }
+    setAutre(false); onChange({ poste: v });
+  };
+  return (
+    <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 grid grid-cols-2 sm:grid-cols-[8.5rem_1fr_10rem_10rem_6.5rem_auto] gap-2 items-end">
+      <Champ label="Date" requis>
+        <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
+      </Champ>
+      <Champ label="1. Nom" requis className="col-span-2 sm:col-span-1 order-first sm:order-none">
+        <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder="Tapez le nom…" className={manque(l.benef)} />
+      </Champ>
+      <Champ label="2. Poste" requis>
+        <ListeRecherche valeur={autre ? AUTRE_POSTE : l.poste || ""} options={optionsPostes} onChange={choisirPoste} placeholder="Tapez le poste…"
+          toutSiVide className={autre ? "" : manque(l.poste)} />
+        {autre && <input value={l.poste || ""} onChange={(e) => onChange({ poste: e.target.value })} placeholder="Poste exact"
+          className={`${classeSaisie} w-full mt-1 ${manque(l.poste)}`} />}
+      </Champ>
+      <Champ label="3. Immatriculation" requis>
+        <ListeRecherche valeur={l.engin || ""} options={optionsEngins} onChange={(engin) => onChange({ engin })} placeholder="Tapez la plaque…" className={manque(l.engin)} />
+      </Champ>
+      <Champ label="4. Montant (F)" requis>
+        <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
+          className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
+      </Champ>
+      <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white justify-self-end self-end"><X className="w-4 h-4" /></button>
+    </div>
+  );
+}
+
+/**
+ * Liste déroulante avec recherche (demande du SAF du 14/10/2026) : la liste n'affiche que les éléments qui
+ * correspondent à la saisie, se réduit à chaque lettre, affiche « Aucun résultat » ; la valeur retenue est
+ * toujours un élément choisi dans la liste (un texte tapé sans choisir n'est pas gardé).
+ */
+function ListeRecherche({ valeur, options, onChange, placeholder, className = "", toutSiVide = false, max = 40 }) {
+  const choisie = options.find((o) => o.valeur === valeur);
+  const [texte, setTexte] = useState(null); // null : affiche la valeur choisie
+  const [ouvert, setOuvert] = useState(false);
+  const recherche = texte ?? "";
+  const resultats = recherche.trim() ? options.filter((o) => correspondRecherche(o, recherche)) : toutSiVide ? options : [];
+  const choisir = (o) => { onChange(o.valeur); setTexte(null); setOuvert(false); };
+  return (
+    <div className="relative">
+      <input value={texte ?? (choisie?.libelle || valeur || "")} placeholder={placeholder} autoComplete="off"
+        onFocus={(e) => { setOuvert(true); setTexte(""); e.target.select(); }}
+        onChange={(e) => { setTexte(e.target.value); setOuvert(true); if (valeur) onChange(""); }}
+        onBlur={() => setTimeout(() => { setOuvert(false); setTexte(null); }, 150)}
+        onKeyDown={(e) => { if (e.key === "Enter" && resultats.length === 1) { e.preventDefault(); choisir(resultats[0]); } }}
+        className={`${classeSaisie} w-full ${className}`} />
+      {ouvert && (recherche.trim() || toutSiVide) && (
+        <div className="absolute z-30 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg border-2 border-ls-blue-200 bg-white shadow-xl">
+          {resultats.length ? resultats.slice(0, max).map((o) => (
+            <button key={o.valeur} type="button" onMouseDown={(e) => { e.preventDefault(); choisir(o); }}
+              className="w-full text-left px-3 py-2 text-sm hover:bg-ls-blue-50 border-b border-slate-100 last:border-0">
+              <span className="font-bold text-slate-900">{o.libelle}</span>{o.detail && <span className="text-xs text-slate-500"> — {o.detail}</span>}
+            </button>
+          )) : <div className="px-3 py-2 text-sm text-slate-500">Aucun résultat</div>}
+          {resultats.length > max && <div className="px-3 py-1.5 text-xs text-slate-500">… {resultats.length - max} autres : précisez la recherche</div>}
+        </div>
+      )}
     </div>
   );
 }

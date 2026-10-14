@@ -4,6 +4,17 @@
 export const norm = (s) =>
   String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 
+/**
+ * Recherche dans une liste (demande du SAF du 14/10/2026) : sans majuscules ni accents, au début ou au milieu,
+ * plusieurs mots (« camara mama »), plaques sans tirets ni espaces (« 1234 » trouve « AB-1234-CI »).
+ * option = { libelle, detail?, cherche? }
+ */
+const compact = (s) => norm(s).replace(/[^a-z0-9]/g, "");
+export function correspondRecherche(option, recherche) {
+  const texte = norm([option?.libelle, option?.detail, option?.cherche].filter(Boolean).join(" "));
+  return norm(recherche).split(" ").filter(Boolean).every((m) => texte.includes(m) || compact(texte).includes(compact(m)));
+}
+
 export const pad = (n, l = 2) => String(n).padStart(l, "0");
 
 /** Montant en FCFA : « 150 000 F » (argent en entiers) */

@@ -5,12 +5,17 @@
 //  - demandes du service Maintenance : immatriculation sur chaque ligne (pièces comprises), entre le libellé
 //    et le montant.
 // Les camions de la demande (`camions`) et les bénéficiaires des rations se déduisent des lignes.
+// Demande du SAF du 14/10/2026 (v2) : ration = nom, poste (Superviseur, Maintenancier, Chauffeur, Autre à préciser ;
+// liste complétée par l'administrateur : `config.postesRation`), immatriculation, montant — tous obligatoires.
 import { formatDate, norm } from "./outils.js";
 
 /** Cas sans camion des rations (mêmes valeurs que CAS_SANS_CAMION de controles.js) */
 const SANS_CAMION = ["PAS DE CAMION", "MALADE"];
 
 export const TYPE_TRANSPORT_ADMIN = "transport_admin";
+export const POSTES_RATION_DEFAUT = ["Superviseur", "Maintenancier", "Chauffeur"];
+/** Postes proposés pour les rations (liste de l'administrateur, sinon la liste de départ) */
+export const postesRation = (config) => (Array.isArray(config?.postesRation) && config.postesRation.length ? config.postesRation : POSTES_RATION_DEFAUT);
 export const NATURES_ADMIN = ["Transport", "Ration"];
 const PIECES = ["pieces", "pneu"];
 
@@ -39,7 +44,8 @@ export function nettoyerLigne(l, sorte) {
     const date = dateIso(l.date);
     const benef = texte(l.benef, 80);
     const engin = texte(l.engin, 40).toUpperCase();
-    return { lib: [date && formatDate(date), benef].filter(Boolean).join(" · ") || "Ration", mt, date, benef, engin };
+    const poste = texte(l.poste, 60);
+    return { lib: [date && formatDate(date), benef, poste].filter(Boolean).join(" · ") || "Ration", mt, date, benef, poste, engin };
   }
   if (sorte === "admin") {
     const date = dateIso(l.date);
@@ -71,11 +77,11 @@ export function controlerLignes(v, autres, { ok, ko, warn }) {
   if (sorte === "ration") {
     let bon = true;
     lignes.forEach((l, i) => {
-      if (!dateIso(l.date) || !texte(l.benef) || !enginDeLigne(l) || !(l.mt > 0)) {
-        ko(`Ligne ${i + 1} : date, chauffeur, immatriculation et montant obligatoires`); bon = false;
+      if (!dateIso(l.date) || !texte(l.benef) || !texte(l.poste) || !enginDeLigne(l) || !(l.mt > 0)) {
+        ko(`Ligne ${i + 1} : date, nom, poste, immatriculation et montant obligatoires`); bon = false;
       }
     });
-    if (bon && lignes.length) ok(`${lignes.length} ration(s) : chauffeur et camion sur chaque ligne`);
+    if (bon && lignes.length) ok(`${lignes.length} ration(s) : nom, poste et camion sur chaque ligne`);
     doublonsRations(v, autres).forEach(warn);
     return;
   }

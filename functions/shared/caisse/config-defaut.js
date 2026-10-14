@@ -278,6 +278,11 @@ export const CONFIG_DEFAUT = {
     "Hors site",
     "Korhogo"
   ],
+  "postesRation": [
+    "Superviseur",
+    "Maintenancier",
+    "Chauffeur"
+  ],
   "modes": [
     "Mobile money (Wave)",
     "Espèces",
