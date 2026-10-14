@@ -1,0 +1,624 @@
+// =============================================================
+// Module RH (demande du SAF du 14/10/2026) — personnel administratif : pointage des absences,
+// congés exceptionnels (accord de la Direction), congés maladie (certificat confidentiel),
+// alerte en cas d'absences répétées, fiche par agent, filtres et export PDF.
+// Logique : functions/shared/rh/index.js ; écritures : functions/rh.js (commandes serveur).
+// =============================================================
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText,
+} from "lucide-react";
+import Logo from "../Logo";
+import { suivreUtilisateurs, messageErreur } from "../session";
+import { suivrePersonnel } from "../caisse/caisse-service";
+import { Carte, Champ, Fenetre, Visionneuse, classeChamp, BoutonPdf, formatDateHeure } from "../caisse/ui";
+import {
+  TYPES_ABSENCE, TYPES_SAISIS, DUREES, MOTIFS_CONGE, NATURES_CONGE, STATUTS_CONGE,
+  agentsRH, estServiceRH, joursDuConge, controlerAbsence, controlerConge, lignesPointage, alerteAgent, totauxAgent, filtrerLignes,
+  peutSaisirRH, peutAccorderConge, peutVoirCertificat, peutParametrerRH, accesRH, formatJour, formatJours,
+} from "../../functions/shared/rh/index.js";
+import { suivreConfigRH, suivreAbsences, suivreConges, envoyerPieceRH, envoyerCertificatRH, lienCertificat, commandeRH } from "./rh-service";
+import { exporterAbsences, exporterFicheAgent, libelleMoisRH } from "./pdf-rh";
+
+export { accesRH };
+
+const pad = (n) => String(n).padStart(2, "0");
+const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const COULEURS_TYPE = {
+  non_justifiee: "bg-red-100 text-red-800", justifiee: "bg-amber-100 text-amber-800",
+  conge_exceptionnel: "bg-indigo-100 text-indigo-800", conge_maladie: "bg-sky-100 text-sky-800",
+};
+const COULEURS_STATUT = {
+  attente: "bg-amber-100 text-amber-800", accorde: "bg-emerald-100 text-emerald-800", refuse: "bg-slate-200 text-slate-700",
+  justificatif_attente: "bg-orange-100 text-orange-800", justifie: "bg-emerald-100 text-emerald-800", annule: "bg-purple-100 text-purple-800",
+};
+const Etiquette = ({ classe, children }) => <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${classe}`}>{children}</span>;
+
+export default function RhApp({ session, onMenu, onToast }) {
+  const [config, setConfig] = useState(null);
+  const [absences, setAbsences] = useState(null);
+  const [conges, setConges] = useState([]);
+  const [personnel, setPersonnel] = useState(null);
+  const [utilisateurs, setUtilisateurs] = useState([]);
+  useEffect(() => suivreConfigRH(setConfig), []);
+  useEffect(() => suivreAbsences(setAbsences), []);
+  useEffect(() => suivreConges(setConges), []);
+  useEffect(() => suivrePersonnel(setPersonnel), []);
+  useEffect(() => suivreUtilisateurs(setUtilisateurs), []);
+  const u = session;
+  const agents = useMemo(() => agentsRH(personnel?.personnel || [], utilisateurs), [personnel, utilisateurs]);
+  const lignes = useMemo(() => lignesPointage(absences || [], conges), [absences, conges]);
+  const vues = ["tableau", "pointage", "conges", "agents", peutParametrerRH(u) && "param"].filter(Boolean);
+  const [vue, setVue] = useState("tableau");
+  const [ficheAgent, setFicheAgent] = useState(null);
+  const ouvrirAgent = (cle) => { setFicheAgent(cle); setVue("agents"); };
+
+  if (!config || absences === null) {
+    return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
+  }
+  const ctx = { u, config, agents, absences, conges, lignes, utilisateurs, onToast, ouvrirAgent };
+  return (
+    <div className="min-h-screen bg-slate-50 pb-24">
+      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={32} /></div>
+            <div className="min-w-0">
+              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
+              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">RESSOURCES HUMAINES</div>
+            </div>
+          </div>
+          <button onClick={onMenu} title="Mon compte"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[55vw]">
+            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+        {!agents.length && (
+          <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            Aucun agent de la catégorie « ADMINISTRATION » trouvé dans la liste du personnel.
+          </div>
+        )}
+        {vue === "tableau" && <TableauDeBord {...ctx} />}
+        {vue === "pointage" && <Pointage {...ctx} />}
+        {vue === "conges" && <Conges {...ctx} />}
+        {vue === "agents" && (ficheAgent
+          ? <FicheAgent {...ctx} cle={ficheAgent} onRetour={() => setFicheAgent(null)} />
+          : <ListeAgents {...ctx} />)}
+        {vue === "param" && <Parametres {...ctx} />}
+      </main>
+
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
+        <div className={`max-w-3xl mx-auto grid ${vues.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+          {vues.map((v) => {
+            const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], param: [Settings, "Paramètres"] }[v];
+            return (
+              <button key={v} onClick={() => { setVue(v); if (v === "agents") setFicheAgent(null); }}
+                className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>
+                <I className="w-5 h-5" />{l}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+/** Agents en alerte « Absences répétées » aujourd'hui */
+const alertes = (agents, absences, config) => agents
+  .map((a) => ({ agent: a, alerte: alerteAgent(a.cle, absences, config, aujourdhui()) }))
+  .filter((x) => x.alerte);
+
+function BandeauAlerte({ agent, alerte, onClick }) {
+  return (
+    <button onClick={onClick} className="w-full text-left rounded-xl bg-red-600 text-white p-3 text-sm space-y-0.5">
+      <div className="font-black flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Absences répétées{agent ? ` — ${agent.nom}` : ""}</div>
+      <div>{alerte.nombre} absences non justifiées : {alerte.dates.map(formatJour).join(", ")}</div>
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- Tableau de bord
+function TableauDeBord({ u, config, agents, absences, conges, lignes, ouvrirAgent, onToast }) {
+  const jour = aujourdhui();
+  const enAlerte = alertes(agents, absences, config);
+  const absentsDuJour = lignes.filter((l) => l.date === jour);
+  const aAccorder = conges.filter((c) => c.nature === "exceptionnel" && c.statut === "attente");
+  const certificats = conges.filter((c) => c.nature === "maladie" && c.statut === "justificatif_attente");
+  const mois = jour.slice(0, 7);
+  const duMois = lignes.filter((l) => l.date.startsWith(mois));
+  const parType = Object.keys(TYPES_ABSENCE).map((k) => [k, duMois.filter((l) => l.type === k).reduce((s, l) => s + l.jours, 0)]);
+  return (
+    <div className="space-y-4">
+      {enAlerte.map(({ agent, alerte }) => <BandeauAlerte key={agent.cle} agent={agent} alerte={alerte} onClick={() => ouvrirAgent(agent.cle)} />)}
+      <Carte titre={`Aujourd’hui — ${formatJour(jour)}`}>
+        {absentsDuJour.length ? absentsDuJour.map((l) => <LigneAbsence key={l.id} l={l} onAgent={ouvrirAgent} />)
+          : <p className="text-sm text-slate-500">Aucune absence ni congé aujourd’hui.</p>}
+      </Carte>
+      {aAccorder.length > 0 && (
+        <Carte titre={`Congés exceptionnels à accorder (${aAccorder.length})`}>
+          {aAccorder.map((c) => <CarteConge key={c.id} c={c} u={u} config={config} onToast={onToast} />)}
+          {!peutAccorderConge(u) && <p className="text-xs text-slate-500">L’accord est donné par M. ou Mme SOULAMA dans l’application.</p>}
+        </Carte>
+      )}
+      {certificats.length > 0 && (
+        <Carte titre={`Congés maladie : certificat en attente (${certificats.length})`}>
+          {certificats.map((c) => <CarteConge key={c.id} c={c} u={u} config={config} onToast={onToast} />)}
+        </Carte>
+      )}
+      <Carte titre={`Ce mois-ci — ${libelleMoisRH(mois)}`}>
+        <div className="grid grid-cols-2 gap-2">
+          {parType.map(([k, n]) => (
+            <div key={k} className={`rounded-xl p-2.5 ${COULEURS_TYPE[k]}`}>
+              <div className="text-[11px] font-bold">{TYPES_ABSENCE[k]}</div>
+              <div className="text-lg font-black">{formatJours(n)}</div>
+            </div>
+          ))}
+        </div>
+      </Carte>
+      <p className="text-xs text-slate-500">Alerte : {config.seuil} absences non justifiées sur {config.fenetre} jours (modifiable dans Paramètres).</p>
+    </div>
+  );
+}
+
+function LigneAbsence({ l, onAgent, onSupprimer }) {
+  return (
+    <div className="flex items-start gap-2 py-2 border-b border-slate-100 last:border-0">
+      <div className="flex-1 min-w-0">
+        <button onClick={() => onAgent?.(l.cle)} className="font-bold text-sm text-slate-900 text-left">{l.agent}</button>
+        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+          <span className="text-xs text-slate-600">{formatJour(l.date)}</span>
+          <Etiquette classe={COULEURS_TYPE[l.type]}>{TYPES_ABSENCE[l.type]}</Etiquette>
+          <span className="text-xs text-slate-600">{DUREES[l.duree]?.libelle}</span>
+        </div>
+        {l.observation && <div className="text-xs text-slate-500 mt-0.5">{l.observation}</div>}
+        {l.piece && <a href={l.piece.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-ls-blue-700 underline inline-flex items-center gap-1"><Paperclip className="w-3 h-3" /> {l.piece.nom}</a>}
+      </div>
+      {onSupprimer && l.source === "absence" && (
+        <button onClick={() => onSupprimer(l)} aria-label="Retirer ce pointage" className="p-2 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Filtres (agent, type, jour / période / mois)
+const FILTRE_VIDE = { cle: "", type: "", mode: "mois", jour: "", mois: "", du: "", au: "" };
+function bornes(f) {
+  if (f.mode === "jour" && f.jour) return { du: f.jour, au: f.jour };
+  if (f.mode === "mois" && f.mois) return { du: `${f.mois}-01`, au: `${f.mois}-31` };
+  if (f.mode === "periode") return { du: f.du, au: f.au };
+  return {};
+}
+function resume(f, agents) {
+  const b = bornes(f);
+  return [
+    f.cle && `Agent : ${agents.find((a) => a.cle === f.cle)?.nom || f.cle}`,
+    f.type && `Type : ${TYPES_ABSENCE[f.type]}`,
+    f.mode === "mois" && f.mois ? `Mois : ${libelleMoisRH(f.mois)}` : b.du || b.au ? `Du ${formatJour(b.du) || "…"} au ${formatJour(b.au) || "…"}` : "",
+  ].filter(Boolean).join(" · ") || "Toutes les absences et tous les congés";
+}
+
+function Filtres({ f, setF, agents }) {
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <select value={f.cle} onChange={(e) => set("cle", e.target.value)} className={classeChamp} aria-label="Agent">
+          <option value="">Tous les agents</option>
+          {agents.map((a) => <option key={a.cle} value={a.cle}>{a.nom}</option>)}
+        </select>
+        <select value={f.type} onChange={(e) => set("type", e.target.value)} className={classeChamp} aria-label="Type d'absence">
+          <option value="">Tous les types</option>
+          {Object.entries(TYPES_ABSENCE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {[["jour", "Jour"], ["periode", "Période"], ["mois", "Mois"]].map(([k, l]) => (
+          <button key={k} onClick={() => set("mode", k)}
+            className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${f.mode === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
+        ))}
+        {f.mode === "jour" && <input type="date" value={f.jour} onChange={(e) => set("jour", e.target.value)} className={`${classeChamp} !w-auto`} />}
+        {f.mode === "mois" && <input type="month" value={f.mois} onChange={(e) => set("mois", e.target.value)} className={`${classeChamp} !w-auto`} />}
+        {f.mode === "periode" && (<>
+          <input type="date" value={f.du} onChange={(e) => set("du", e.target.value)} className={`${classeChamp} !w-auto`} aria-label="Du" />
+          <input type="date" value={f.au} onChange={(e) => set("au", e.target.value)} className={`${classeChamp} !w-auto`} aria-label="Au" />
+        </>)}
+        <button onClick={() => setF(FILTRE_VIDE)} className="text-xs font-bold text-ls-blue-700 underline">Réinitialiser</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Pointage des absences
+function Pointage({ u, config, agents, absences, conges, lignes, onToast, ouvrirAgent }) {
+  const [f, setF] = useState(FILTRE_VIDE);
+  const [aSupprimer, setASupprimer] = useState(null);
+  const liste = filtrerLignes(lignes, { cle: f.cle, type: f.type, ...bornes(f) });
+  const total = liste.reduce((s, l) => s + l.jours, 0);
+  const saisie = peutSaisirRH(u, config);
+  return (
+    <div className="space-y-4">
+      {saisie && <FormAbsence u={u} agents={agents} absences={absences} conges={conges} onToast={onToast} />}
+      <Carte titre="Absences et congés">
+        <Filtres f={f} setF={setF} agents={agents} />
+        <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 px-3 py-2 text-sm text-ls-blue-900 flex justify-between">
+          <span><b>{liste.length}</b> ligne(s)</span><b>{formatJours(total)}</b>
+        </div>
+        {liste.length ? liste.map((l) => <LigneAbsence key={l.id} l={l} onAgent={ouvrirAgent} onSupprimer={saisie ? setASupprimer : null} />)
+          : <p className="text-sm text-slate-500">Aucune ligne avec ces filtres.</p>}
+        <BoutonPdf onToast={onToast} disabled={!liste.length} onExporter={() => exporterAbsences(liste, { filtres: resume(f, agents), auteur: u.nom })} />
+      </Carte>
+      {aSupprimer && (
+        <Confirmation titre="Retirer ce pointage ?" texte={`${aSupprimer.agent} — ${formatJour(aSupprimer.date)} — ${TYPES_ABSENCE[aSupprimer.type]}`}
+          onClose={() => setASupprimer(null)} onToast={onToast}
+          action={() => commandeRH("supprimerAbsenceRH", { id: aSupprimer.id })} message="Pointage retiré" />
+      )}
+    </div>
+  );
+}
+
+function FormAbsence({ u, agents, absences, conges, onToast }) {
+  const vide = { date: aujourdhui(), cle: "", type: "", duree: "journee", observation: "" };
+  const [a, setA] = useState(vide);
+  const [fichier, setFichier] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  const champFichier = useRef(null);
+  const set = (k, v) => setA((x) => ({ ...x, [k]: v }));
+  const erreur = controlerAbsence(a, { agents, absences, conges, aujourdhui: aujourdhui() });
+  const agent = agents.find((x) => x.cle === a.cle);
+  const envoyer = async () => {
+    setEnvoi(true);
+    try {
+      const piece = fichier ? await envoyerPieceRH(fichier) : null;
+      await commandeRH("enregistrerAbsenceRH", { ...a, piece });
+      onToast("✅ Absence enregistrée");
+      setA({ ...vide, date: a.date });
+      setFichier(null);
+    } catch (e) {
+      onToast("❌ " + messageErreur(e), "err");
+    } finally { setEnvoi(false); }
+  };
+  const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
+  return (
+    <Carte titre="Pointer une absence">
+      <div className="grid grid-cols-2 gap-2">
+        <Champ label="Date" requis><input type="date" value={a.date} max={aujourdhui()} onChange={(e) => set("date", e.target.value)} className={`${classeChamp} ${manque(a.date)}`} /></Champ>
+        <Champ label="Durée" requis>
+          <select value={a.duree} onChange={(e) => set("duree", e.target.value)} className={classeChamp}>
+            {Object.entries(DUREES).map(([k, d]) => <option key={k} value={k}>{d.libelle}</option>)}
+          </select>
+        </Champ>
+        <Champ label="Agent" requis className="col-span-2">
+          <select value={a.cle} onChange={(e) => set("cle", e.target.value)} className={`${classeChamp} ${manque(a.cle)}`}>
+            <option value="">Choisir l’agent</option>
+            {agents.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}
+          </select>
+        </Champ>
+        <Champ label="Type d’absence" requis className="col-span-2">
+          <select value={a.type} onChange={(e) => set("type", e.target.value)} className={`${classeChamp} ${manque(a.type)}`}>
+            <option value="">Choisir le type</option>
+            {TYPES_SAISIS.map((k) => <option key={k} value={k}>{TYPES_ABSENCE[k]}</option>)}
+          </select>
+        </Champ>
+        <Champ label="Observation (facultatif)" className="col-span-2">
+          <input value={a.observation} onChange={(e) => set("observation", e.target.value)} placeholder="ex. Rendez-vous administratif" className={classeChamp} />
+        </Champ>
+      </div>
+      <p className="text-xs text-slate-500">Congés exceptionnels et congés maladie : onglet <b>Congés</b>, ils s’ajoutent ensuite tout seuls ici.</p>
+      {agent && estServiceRH(agent) && <p className="text-xs text-slate-500">Service RH : pas de pointage le week-end.</p>}
+      <ChoixFichier fichier={fichier} setFichier={setFichier} champ={champFichier} label="Joindre une pièce justificative (facultatif)" />
+      {erreur && a.cle && a.type && <p className="text-sm font-bold text-red-700">{erreur}</p>}
+      <button disabled={!!erreur || envoi} onClick={envoyer}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
+        {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Enregistrer l’absence
+      </button>
+    </Carte>
+  );
+}
+
+function ChoixFichier({ fichier, setFichier, champ, label }) {
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <input ref={champ} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => setFichier(e.target.files?.[0] || null)} />
+      <button type="button" onClick={() => champ.current?.click()} className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-xs">
+        <Paperclip className="w-4 h-4" /> {fichier ? "Changer le fichier" : label}
+      </button>
+      {fichier && <span className="text-xs text-slate-600 truncate">{fichier.name} <button onClick={() => setFichier(null)} className="text-red-600 font-bold">retirer</button></span>}
+    </div>
+  );
+}
+
+function Confirmation({ titre, texte, action, onClose, onToast, message, motif = false, libelleMotif = "Motif" }) {
+  const [m, setM] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const valider = async () => {
+    setEnvoi(true);
+    try { await action(m); onToast("✅ " + message); onClose(); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
+  };
+  return (
+    <Fenetre titre={titre} onClose={onClose}>
+      <p className="text-sm text-slate-700">{texte}</p>
+      {motif && <Champ label={libelleMotif} requis><input value={m} onChange={(e) => setM(e.target.value)} className={classeChamp} /></Champ>}
+      <button disabled={envoi || (motif && m.trim().length < 4)} onClick={valider}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+    </Fenetre>
+  );
+}
+
+// ---------------------------------------------------------------- Congés
+function Conges({ u, config, agents, absences, conges, onToast }) {
+  const [form, setForm] = useState(null);
+  const [filtre, setFiltre] = useState("ouverts");
+  const liste = conges
+    .filter((c) => filtre === "tous" || !["annule", "refuse"].includes(c.statut))
+    .sort((a, b) => b.debut.localeCompare(a.debut));
+  return (
+    <div className="space-y-4">
+      {peutSaisirRH(u, config) && !form && (
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => setForm("exceptionnel")} className="py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm">+ Congé exceptionnel</button>
+          <button onClick={() => setForm("maladie")} className="py-3 rounded-xl bg-sky-600 text-white font-bold text-sm">+ Congé maladie</button>
+        </div>
+      )}
+      {form && <FormConge nature={form} agents={agents} absences={absences} conges={conges} onToast={onToast} onFin={() => setForm(null)} />}
+      <Carte titre="Congés">
+        <div className="flex gap-2">
+          {[["ouverts", "En cours"], ["tous", "Tous (refusés, annulés)"]].map(([k, l]) => (
+            <button key={k} onClick={() => setFiltre(k)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${filtre === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
+          ))}
+        </div>
+        {liste.length ? liste.map((c) => <CarteConge key={c.id} c={c} u={u} config={config} onToast={onToast} />)
+          : <p className="text-sm text-slate-500">Aucun congé.</p>}
+      </Carte>
+    </div>
+  );
+}
+
+function FormConge({ nature, agents, absences, conges, onToast, onFin }) {
+  const [c, setC] = useState({ nature, cle: "", debut: aujourdhui(), fin: aujourdhui(), motif: "", motifAutre: "", observation: "" });
+  const [fichier, setFichier] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  const champFichier = useRef(null);
+  const set = (k, v) => setC((x) => ({ ...x, [k]: v }));
+  const agent = agents.find((x) => x.cle === c.cle);
+  const jours = agent ? joursDuConge(c.debut, c.fin, agent) : [];
+  const erreur = controlerConge(c, { agents, absences, conges });
+  const exceptionnel = nature === "exceptionnel";
+  const envoyer = async () => {
+    setEnvoi(true);
+    try {
+      const fichierEnvoye = fichier ? await (exceptionnel ? envoyerPieceRH(fichier) : envoyerCertificatRH(fichier)) : null;
+      await commandeRH("enregistrerCongeRH", { ...c, ...(exceptionnel ? { piece: fichierEnvoye } : { certificat: fichierEnvoye }) });
+      onToast(exceptionnel ? "✅ Congé enregistré — en attente de l’accord de la Direction" : "✅ Congé maladie enregistré");
+      onFin();
+    } catch (e) {
+      onToast("❌ " + messageErreur(e), "err");
+      setEnvoi(false);
+    }
+  };
+  const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
+  return (
+    <Carte titre={NATURES_CONGE[nature]}>
+      <div className="grid grid-cols-2 gap-2">
+        <Champ label="Agent" requis className="col-span-2">
+          <select value={c.cle} onChange={(e) => set("cle", e.target.value)} className={`${classeChamp} ${manque(c.cle)}`}>
+            <option value="">Choisir l’agent</option>
+            {agents.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}
+          </select>
+        </Champ>
+        <Champ label="Date de début" requis><input type="date" value={c.debut} onChange={(e) => set("debut", e.target.value)} className={classeChamp} /></Champ>
+        <Champ label="Date de fin" requis><input type="date" value={c.fin} min={c.debut} onChange={(e) => set("fin", e.target.value)} className={classeChamp} /></Champ>
+        {exceptionnel && (
+          <Champ label="Motif" requis className="col-span-2">
+            <select value={c.motif} onChange={(e) => set("motif", e.target.value)} className={`${classeChamp} ${manque(c.motif)}`}>
+              <option value="">Choisir le motif</option>
+              {MOTIFS_CONGE.map((m) => <option key={m} value={m}>{m === "Autre" ? "Autre (à préciser)" : m}</option>)}
+            </select>
+          </Champ>
+        )}
+        {exceptionnel && c.motif === "Autre" && (
+          <Champ label="Préciser le motif" requis className="col-span-2"><input value={c.motifAutre} onChange={(e) => set("motifAutre", e.target.value)} className={`${classeChamp} ${manque(c.motifAutre)}`} /></Champ>
+        )}
+        <Champ label="Observation (facultatif)" className="col-span-2"><input value={c.observation} onChange={(e) => set("observation", e.target.value)} className={classeChamp} /></Champ>
+      </div>
+      {agent && (
+        <p className="text-sm font-bold text-ls-blue-800">
+          Nombre de jours : {jours.length}{estServiceRH(agent) ? " (service RH : samedis et dimanches non comptés)" : ""}
+        </p>
+      )}
+      <ChoixFichier fichier={fichier} setFichier={setFichier} champ={champFichier}
+        label={exceptionnel ? "Joindre un justificatif ou la note d’accord (facultatif)" : "Joindre le certificat ou l’arrêt de travail"} />
+      {!exceptionnel && !fichier && <p className="text-xs text-orange-700">Sans certificat, le congé reste « Justificatif en attente » ; il pourra être joint plus tard. Il ne sera visible que par la RAF et la Direction.</p>}
+      {exceptionnel && <p className="text-xs text-slate-500">Le congé ne compte comme « Accordé » qu’après l’accord de M. ou Mme SOULAMA dans l’application.</p>}
+      {erreur && c.cle && <p className="text-sm font-bold text-red-700">{erreur}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={onFin} className="py-3 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">Annuler</button>
+        <button disabled={!!erreur || envoi} onClick={envoyer}
+          className="py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+      </div>
+    </Carte>
+  );
+}
+
+function CarteConge({ c, u, config, onToast }) {
+  const [action, setAction] = useState(null);
+  const [zoom, setZoom] = useState(null);
+  const ouvrirCertificat = async () => {
+    try {
+      const { url, pdf } = await lienCertificat(c.id);
+      pdf ? window.open(url, "_blank", "noopener") : setZoom(url);
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+  };
+  const motif = c.nature === "exceptionnel" ? (c.motif === "Autre" ? c.motifAutre : c.motif) : "";
+  const ouvert = !["annule", "refuse"].includes(c.statut);
+  return (
+    <div className="rounded-xl border-2 border-slate-200 p-3 space-y-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <b className="text-sm text-slate-900">{c.agent}</b>
+        <Etiquette classe={COULEURS_TYPE[c.nature === "exceptionnel" ? "conge_exceptionnel" : "conge_maladie"]}>{NATURES_CONGE[c.nature]}</Etiquette>
+        <Etiquette classe={COULEURS_STATUT[c.statut]}>{STATUTS_CONGE[c.statut]}</Etiquette>
+      </div>
+      <div className="text-xs text-slate-700">Du {formatJour(c.debut)} au {formatJour(c.fin)} · <b>{formatJours(c.nb)}</b>{motif ? ` · ${motif}` : ""}</div>
+      {c.observation && <div className="text-xs text-slate-500">{c.observation}</div>}
+      {c.accord && <div className="text-xs text-slate-600">{c.statut === "accorde" ? "Accordé" : "Refusé"} par {c.accord.by?.nom} le {formatDateHeure(c.accord.at)}{c.accord.note ? ` · « ${c.accord.note} »` : ""}</div>}
+      {c.annulation && <div className="text-xs text-slate-600">Annulé par {c.annulation.by?.nom} · {c.annulation.motif}</div>}
+      {c.piece && <a href={c.piece.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-ls-blue-700 underline inline-flex items-center gap-1"><Paperclip className="w-3 h-3" /> {c.piece.nom}</a>}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {c.nature === "exceptionnel" && c.statut === "attente" && peutAccorderConge(u) && (<>
+          <button onClick={() => setAction("accorder")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Accorder</button>
+          <button onClick={() => setAction("refuser")} className="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold text-xs flex items-center gap-1"><X className="w-3.5 h-3.5" /> Refuser</button>
+        </>)}
+        {c.nature === "maladie" && c.certificat && peutVoirCertificat(u) && (
+          <button onClick={ouvrirCertificat} className="px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 font-bold text-xs flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Voir le certificat</button>
+        )}
+        {c.nature === "maladie" && c.certificat && !peutVoirCertificat(u) && <span className="text-xs text-slate-500">Certificat joint (visible par la RAF et la Direction)</span>}
+        {c.nature === "maladie" && c.statut === "justificatif_attente" && peutSaisirRH(u, config) && (
+          <button onClick={() => setAction("certificat")} className="px-3 py-1.5 rounded-lg bg-orange-100 text-orange-800 font-bold text-xs flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" /> Joindre le certificat</button>
+        )}
+        {ouvert && peutSaisirRH(u, config) && (
+          <button onClick={() => setAction("annuler")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs">Annuler le congé</button>
+        )}
+      </div>
+      {action === "accorder" && <Confirmation titre="Accorder ce congé ?" texte={`${c.agent} — ${formatJours(c.nb)} (${motif})`} onClose={() => setAction(null)} onToast={onToast}
+        message="Congé accordé" action={() => commandeRH("deciderCongeRH", { id: c.id, decision: "accorde" })} />}
+      {action === "refuser" && <Confirmation titre="Refuser ce congé ?" texte={`${c.agent} — ${formatJours(c.nb)} (${motif})`} onClose={() => setAction(null)} onToast={onToast}
+        motif libelleMotif="Motif du refus" message="Congé refusé" action={(m) => commandeRH("deciderCongeRH", { id: c.id, decision: "refuse", note: m })} />}
+      {action === "annuler" && <Confirmation titre="Annuler ce congé ?" texte={`${c.agent} — du ${formatJour(c.debut)} au ${formatJour(c.fin)}. Les jours sortent du pointage.`} onClose={() => setAction(null)} onToast={onToast}
+        motif libelleMotif="Motif de l’annulation" message="Congé annulé" action={(m) => commandeRH("annulerCongeRH", { id: c.id, motif: m })} />}
+      {action === "certificat" && <JoindreCertificat id={c.id} onClose={() => setAction(null)} onToast={onToast} />}
+      {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
+    </div>
+  );
+}
+
+/** Certificat ou arrêt de travail joint après coup (visible seulement par la RAF et la Direction) */
+function JoindreCertificat({ id, onClose, onToast }) {
+  const [fichier, setFichier] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  const champ = useRef(null);
+  const envoyer = async () => {
+    setEnvoi(true);
+    try {
+      await commandeRH("joindreCertificatRH", { id, certificat: await envoyerCertificatRH(fichier) });
+      onToast("✅ Certificat joint");
+      onClose();
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
+  };
+  return (
+    <Fenetre titre="Joindre le certificat ou l’arrêt de travail" onClose={onClose}>
+      <p className="text-xs text-slate-600">Visible seulement par la RAF et la Direction.</p>
+      <ChoixFichier fichier={fichier} setFichier={setFichier} champ={champ} label="Choisir le fichier (photo ou PDF)" />
+      <button disabled={!fichier || envoi} onClick={envoyer}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Joindre"}</button>
+    </Fenetre>
+  );
+}
+
+// ---------------------------------------------------------------- Agents et fiche agent
+function ListeAgents({ agents, absences, lignes, config, ouvrirAgent }) {
+  const annee = aujourdhui().slice(0, 4);
+  return (
+    <Carte titre={`Agents (${agents.length})`}>
+      {agents.map((a) => {
+        const alerte = alerteAgent(a.cle, absences, config, aujourdhui());
+        const t = totauxAgent(lignes.filter((l) => l.cle === a.cle)).annees[annee];
+        return (
+          <button key={a.cle} onClick={() => ouvrirAgent(a.cle)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <div className="font-bold text-sm text-slate-900 truncate">{a.nom}</div>
+              <div className="text-xs text-slate-500 truncate">{a.poste}{estServiceRH(a) ? " · service RH (pas le week-end)" : ""}</div>
+            </div>
+            {alerte && <Etiquette classe="bg-red-600 text-white">Absences répétées</Etiquette>}
+            <span className="text-xs font-bold text-slate-700 whitespace-nowrap">{formatJours(t?.total || 0)} en {annee}</span>
+          </button>
+        );
+      })}
+    </Carte>
+  );
+}
+
+function FicheAgent({ cle, agents, absences, lignes, config, u, onToast, onRetour }) {
+  const agent = agents.find((a) => a.cle === cle) || { cle, nom: lignes.find((l) => l.cle === cle)?.agent || cle, poste: "" };
+  const siennes = lignes.filter((l) => l.cle === cle);
+  const alerte = alerteAgent(cle, absences, config, aujourdhui());
+  const { mois, annees } = totauxAgent(siennes);
+  const types = Object.keys(TYPES_ABSENCE);
+  const Tableau = ({ table, libelle }) => (
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs">
+        <thead><tr className="text-left text-slate-500"><th className="pr-2 py-1">Période</th>{types.map((k) => <th key={k} className="pr-2">{TYPES_ABSENCE[k]}</th>)}<th>Total</th></tr></thead>
+        <tbody>
+          {Object.keys(table).sort().reverse().map((k) => (
+            <tr key={k} className="border-t border-slate-100">
+              <td className="pr-2 py-1 font-bold whitespace-nowrap">{libelle(k)}</td>
+              {types.map((t) => <td key={t} className="pr-2">{String(table[k][t] || 0).replace(".", ",")}</td>)}
+              <td className="font-black">{String(table[k].total).replace(".", ",")}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Agents</button>
+      <Carte>
+        <div className="font-black text-lg text-slate-900">{agent.nom}</div>
+        <div className="text-sm text-slate-600">{agent.poste}{estServiceRH(agent) ? " · service RH : pas de travail le week-end" : ""}</div>
+      </Carte>
+      {alerte && <BandeauAlerte alerte={alerte} />}
+      <Carte titre="Totaux par année (jours)">{Object.keys(annees).length ? <Tableau table={annees} libelle={(k) => k} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
+      <Carte titre="Totaux par mois (jours)">{Object.keys(mois).length ? <Tableau table={mois} libelle={libelleMoisRH} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
+      <Carte titre={`Historique (${siennes.length})`}>
+        {siennes.map((l) => <LigneAbsence key={l.id} l={l} />)}
+        <BoutonPdf onToast={onToast} onExporter={() => exporterFicheAgent(agent, siennes, { alerte, auteur: u.nom })} />
+      </Carte>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Paramètres (RAF, Direction)
+function Parametres({ config, utilisateurs, onToast }) {
+  const [seuil, setSeuil] = useState(String(config.seuil));
+  const [fenetre, setFenetre] = useState(String(config.fenetre));
+  const [habilites, setHabilites] = useState(config.habilites);
+  const [envoi, setEnvoi] = useState(false);
+  const comptes = utilisateurs.filter((x) => x.actif !== false && !["DG", "RAF"].includes(x.roleCaisse)).sort((a, b) => a.nom.localeCompare(b.nom));
+  const coche = (x) => setHabilites((h) => (h.some((y) => y.uid === x.uid) ? h.filter((y) => y.uid !== x.uid) : [...h, { uid: x.uid, nom: x.nom }]));
+  const enregistrer = async () => {
+    setEnvoi(true);
+    try { await commandeRH("enregistrerConfigRH", { seuil: Number(seuil), fenetre: Number(fenetre), habilites }); onToast("✅ Paramètres enregistrés"); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+    finally { setEnvoi(false); }
+  };
+  return (
+    <div className="space-y-4">
+      <Carte titre="Alerte « Absences répétées »">
+        <div className="grid grid-cols-2 gap-2">
+          <Champ label="Nombre d’absences non justifiées"><input type="number" min="1" max="30" value={seuil} onChange={(e) => setSeuil(e.target.value)} className={classeChamp} /></Champ>
+          <Champ label="Sur une période de (jours)"><input type="number" min="1" max="365" value={fenetre} onChange={(e) => setFenetre(e.target.value)} className={classeChamp} /></Champ>
+        </div>
+        <p className="text-xs text-slate-500">La RAF et la Direction reçoivent une notification dès qu’un agent atteint ce seuil.</p>
+      </Carte>
+      <Carte titre="Personnes habilitées à saisir">
+        <p className="text-xs text-slate-500">La RAF et la Direction ont toujours accès. Cochez les autres personnes qui pointent les absences et saisissent les congés (ex. KOUMA OUMOU, coordinatrice RH). Elles ne voient pas les certificats médicaux.</p>
+        <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+          {comptes.map((x) => (
+            <label key={x.uid} className="flex items-center gap-2 py-1.5 text-sm">
+              <input type="checkbox" checked={habilites.some((y) => y.uid === x.uid)} onChange={() => coche(x)} className="w-4 h-4" />
+              <span className="flex-1">{x.nom}</span><span className="text-xs text-slate-400">{x.poste || x.categorie || ""}</span>
+            </label>
+          ))}
+        </div>
+      </Carte>
+      <button disabled={envoi} onClick={enregistrer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
+        {envoi ? "Enregistrement…" : "Enregistrer les paramètres"}
+      </button>
+    </div>
+  );
+}

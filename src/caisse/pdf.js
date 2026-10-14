@@ -12,7 +12,7 @@ const BLEU = [30, 77, 139];
 const ORANGE = [233, 122, 40];
 
 /** Texte compatible avec la police standard du PDF (espaces insécables, emoji…) */
-const t = (s) => String(s ?? "")
+export const t = (s) => String(s ?? "")
   .replace(/[\u202F\u00A0]/g, " ")
   .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"')
   .replace(/[\u2013\u2014\u2212]/g, "-").replace(/\u2026/g, "...")
@@ -22,7 +22,7 @@ const t = (s) => String(s ?? "")
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 /** Document A4 avec en-tête (titre, date d'édition, auteur) et pieds de page numérotés */
-async function nouveauDocument(titre, sousTitre, auteur, paysage = false) {
+export async function nouveauDocument(titre, sousTitre, auteur, paysage = false, rubrique = "CAISSE · DÉPENSES") {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF({ orientation: paysage ? "landscape" : "portrait", unit: "mm", format: "a4" });
   const largeur = doc.internal.pageSize.getWidth();
@@ -34,7 +34,7 @@ async function nouveauDocument(titre, sousTitre, auteur, paysage = false) {
   doc.text("LS LOGISTIC & TRANSPORT", 12, 9);
   doc.setFontSize(9);
   doc.setTextColor(...ORANGE);
-  doc.text("CAISSE · DÉPENSES", 12, 15);
+  doc.text(t(rubrique), 12, 15);
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "normal");
   doc.text(t(`Édité le ${formatDateHeure(Date.now())}${auteur ? ` par ${auteur}` : ""}`), largeur - 12, 9, { align: "right" });

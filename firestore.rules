@@ -114,6 +114,30 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Module RH (functions/rh.js) : écrit uniquement par les fonctions. Configuration lisible par tout compte
+    // actif (accès au module) ; absences et congés : RAF, Direction, support et personnes habilitées ;
+    // certificat médical : RAF, Direction et support seulement.
+    function accesRH() {
+      return compteActif() && (request.auth.token.get('c', '') in ['DG', 'RAF'] || request.auth.token.get('t', false) == true
+        || request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []));
+    }
+    match /rh_config/{doc} {
+      allow read: if compteActif();
+      allow write: if false;
+    }
+    match /rh_absences/{id} {
+      allow read: if accesRH();
+      allow write: if false;
+    }
+    match /rh_conges/{id} {
+      allow read: if accesRH();
+      allow write: if false;
+    }
+    match /rh_certificats/{id} {
+      allow read: if compteActif() && (request.auth.token.get('c', '') in ['DG', 'RAF'] || request.auth.token.get('t', false) == true);
+      allow write: if false;
+    }
+
     // Commandes vers le serveur (functions/comptes.js, traiterCommande) :
     // chacun ne dépose et ne lit que ses propres commandes. Sans connexion : seulement
     // l'initialisation (une fois) et la connexion d'un maintenancier (compte sans rôle
