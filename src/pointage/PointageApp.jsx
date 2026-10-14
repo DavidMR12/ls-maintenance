@@ -57,7 +57,8 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const moi = config?.actif ? participants.find((m) => m.uid === session.uid) || null : null;
   // Responsables : tous les superviseurs, pour tous les sites (ils changent de site)
   const responsable = admin || (config?.superviseurUids || []).includes(session.uid);
-  const vues = [moi && "jour", responsable && config?.actif && participants.length > 0 && "equipe", admin && "reglages"].filter(Boolean);
+  // Équipe du jour : toujours visible pour la Direction / le support ; pour les superviseurs, une fois en service
+  const vues = [moi && "jour", (admin || (responsable && config?.actif)) && "equipe", admin && "reglages"].filter(Boolean);
   const [vue, setVue] = useState(null);
   const vueActive = vues.includes(vue) ? vue : vues[0] || null;
 
@@ -87,6 +88,12 @@ export default function PointageApp({ session, onMenu, onToast }) {
           <Carte><p className="text-sm text-slate-700">Le pointage n’est pas encore en service pour vous.</p></Carte>
         )}
         {vueActive === "jour" && <MaJournee session={session} config={config} sites={sites} onToast={onToast} />}
+        {vueActive === "equipe" && (!config.actif || !participants.length) && (
+          <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            {!participants.length ? <><b>Aucune personne attendue.</b> Ajoutez-les dans Réglages → « Personnes attendues », puis « Enregistrer la liste ».</> : null}
+            {participants.length > 0 && !config.actif ? <><b>Pointage arrêté.</b> Cochez « Pointage en service » dans Réglages, puis « Enregistrer les réglages ».</> : null}
+          </div>
+        )}
         {vueActive === "equipe" && <EquipeDuJour session={session} admin={admin} participants={participants} sites={sites} onToast={onToast} />}
         {vueActive === "reglages" && <Reglages config={config} participants={participants} onToast={onToast} />}
       </main>
@@ -517,6 +524,10 @@ function Reglages({ config, participants, onToast }) {
 
   return (
     <div className="space-y-4">
+      <div className={`rounded-xl border-2 p-3 text-sm ${c.actif && participants.length ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+        <b>État enregistré :</b> {config.actif ? "en service" : "arrêté"} · {participants.length} personne(s) attendue(s) · {config.superviseurs.length} responsable(s).
+        {" "}La validation des pointages se fait dans l’onglet <b>Équipe du jour</b> (en bas de l’écran).
+      </div>
       <Carte titre="Pointage : mise en service et horaires">
         <label className={`flex items-center gap-3 rounded-xl border-2 p-3 font-bold ${c.actif ? "border-emerald-400 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-700"}`}>
           <input type="checkbox" checked={c.actif} onChange={(e) => setC({ ...c, actif: e.target.checked })} className="w-5 h-5" />
