@@ -187,6 +187,8 @@ Logique métier pure dans `functions/shared/caisse/` (aucune dépendance Firebas
 - **TRAORE NAMORY** : rôle Caisse COURSIER dans `comptes-initiaux.json` ; son compte existe déjà (maintenancier) : rôle à poser dans Comptes.
 - Test : `shared/caisse/validation-finale.test.js`.
 
+**v70 — validation groupée** (demande de Léonie, 14/10/2026) : dans la liste, groupe « À valider par moi », cases à cocher sur les demandes que la personne peut valider (`peutValider`, sans fournisseur manquant), « Tout cocher », barre « Valider la sélection » (nombre, total), fenêtre de confirmation (`ValidationGroupee`, note facultative). Serveur : `validerDemandesGroupe` (caisse.js, 50 au plus) valide chaque demande dans sa propre transaction (`agir` + `valider`, mêmes contrôles qu'une à une) et renvoie `{ validees, erreurs }`. Pas de refus groupé (motif propre à chaque demande).
+
 ## Module Pointage (v62 — étape 1, sans argent)
 
 Cahier des charges « Pointage et rapport d'activité » V1.1 du 13/10/2026 (`Downloads/Cahier_des_charges_LS.pdf`, 34 pages) et schéma (`Schema_module_pointage_rations_LS.pdf`). Réponses de la Direction (14/10/2026) : rations pour tout le personnel sauf le siège (sur site et hors site) ; prise de service à 8 h ; photo obligatoire, GPS facultatif ; 22 jours = jours pointés sur site, au travail ou non. En attente : le cas à 10 000 F, l'attente sans camion, la remise à zéro du compteur, alerte ou blocage à J22, le site pilote, D06 (circuit) et D07 (versement).

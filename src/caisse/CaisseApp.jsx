@@ -5,15 +5,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, User, Banknote, CalendarDays,
-  Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell,
+  Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell, CheckSquare, Square,
 } from "lucide-react";
 import Logo from "../Logo";
-import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
+import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas, peutVoirOperations,
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
-  groupePriorite, classerParPriorite, titresGroupes,
+  groupePriorite, classerParPriorite, titresGroupes, peutValider, fournisseurManquant,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre,
 } from "../../functions/shared/caisse/index.js";
@@ -23,7 +23,7 @@ import {
   suivreMesDemandes, suivreDemandesTypesDuMois, suivreDemandesTypesEnAttente, suivreDemandesParPlage,
   suivrePersonnel, suivreSoldes, suivreMouvements, commandeCaisse,
 } from "./caisse-service";
-import { IconeType, EtiquetteEtat, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure, BoutonPdf } from "./ui";
+import { IconeType, EtiquetteEtat, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure, BoutonPdf, Fenetre, Champ } from "./ui";
 import { exporterListeDemandes } from "./pdf";
 import NouvelleDemande from "./NouvelleDemande";
 import DetailDemande from "./DetailDemande";
@@ -311,6 +311,50 @@ function BoutonNav({ actif, onClick, icone: I, label }) {
   );
 }
 
+/** Confirmation de la validation groupée : liste, total, note facultative ; résultat demande par demande */
+function ValidationGroupee({ demandes, onClose, onFini, onToast }) {
+  const [note, setNote] = useState("");
+  const [enCours, setEnCours] = useState(false);
+  const total = demandes.reduce((s, d) => s + (d.total || 0), 0);
+  const valider = async () => {
+    setEnCours(true);
+    try {
+      const r = await commandeCaisse("validerDemandesGroupe", { ids: demandes.map((d) => d.id), note });
+      const num = (id) => demandes.find((d) => d.id === id)?.num || id;
+      if (r.erreurs?.length) {
+        onToast(`✅ ${r.validees.length} validée(s) · ❌ ${r.erreurs.length} non validée(s) : ${r.erreurs.map((e) => `${num(e.id)} (${e.message})`).join(" ; ")}`, "err");
+      } else {
+        onToast(`✅ ${r.validees.length} demande${r.validees.length > 1 ? "s" : ""} validée${r.validees.length > 1 ? "s" : ""}`);
+      }
+      onFini();
+    } catch (e) {
+      onToast("❌ " + messageErreur(e), "err");
+      setEnCours(false);
+    }
+  };
+  return (
+    <Fenetre titre={`Valider ${demandes.length} demande${demandes.length > 1 ? "s" : ""}`} onClose={onClose}>
+      <ul className="max-h-60 overflow-y-auto divide-y divide-slate-100 text-sm">
+        {demandes.map((d) => (
+          <li key={d.id} className="py-1.5 flex justify-between gap-2">
+            <span className="min-w-0 truncate"><span className="font-mono text-xs text-slate-500">{d.num}</span> {d.objet}</span>
+            <b className="whitespace-nowrap">{formatF(d.total)}</b>
+          </li>
+        ))}
+      </ul>
+      <div className="flex justify-between text-sm font-black text-slate-900 border-t-2 border-slate-200 pt-2"><span>Total</span><span>{formatF(total)}</span></div>
+      <Champ label="Note (facultatif, ajoutée à chaque demande)">
+        <input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} />
+      </Champ>
+      <p className="text-xs text-slate-500">Chaque demande est validée séparément, avec les mêmes contrôles qu’une à une. Pour refuser, ouvrez la demande (motif obligatoire).</p>
+      <button onClick={valider} disabled={enCours}
+        className="w-full py-3 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
+        {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} {enCours ? "Validation en cours…" : `Valider les ${demandes.length} demandes`}
+      </button>
+    </Fenetre>
+  );
+}
+
 /** Carte d'une demande dans les listes : bordure et étiquette à la couleur de l'état */
 function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
   const t = typeDe(d.type, config);
@@ -436,6 +480,12 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   const titres = titresGroupes(utilisateur);
   const groupes = [1, 2, 3].map((g) => ({ g, l: classees.filter((x) => x.g === g).map((x) => x.d) })).filter((x) => x.l.length);
   const avecTitres = groupes.some((x) => x.g < 3);
+  // Validation groupée : demandes que la personne peut valider maintenant (même règle que le serveur)
+  const validables = classees.map((x) => x.d).filter((d) => peutValider(d, utilisateur, config) && !fournisseurManquant(d));
+  const [choix, setChoix] = useState([]);
+  const [confirmer, setConfirmer] = useState(false);
+  const choisies = validables.filter((d) => choix.includes(d.id));
+  const basculer = (id) => setChoix((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   const filtrer = (statut) => setFiltre((f) => ({ ...f, statut: f.statut === statut && statut !== "tous" ? "tous" : statut }));
 
   const exporter = () => {
@@ -548,10 +598,39 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
                   {g === 1 && <Clock className="w-4 h-4" />} {titres[g]} ({l.length})
                 </h3>
               )}
-              {l.map((d) => <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />)}
+              {g === 1 && validables.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <button onClick={() => setChoix(choisies.length === validables.length ? [] : validables.map((d) => d.id))}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border-2 border-ls-orange-300 font-bold text-ls-orange-800">
+                    {choisies.length === validables.length ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
+                    {choisies.length === validables.length ? "Tout décocher" : `Tout cocher (${validables.length})`}
+                  </button>
+                  <span className="text-slate-600">Cochez les demandes à valider en une seule fois.</span>
+                </div>
+              )}
+              {l.map((d) => (validables.length > 1 && validables.includes(d) ? (
+                <div key={d.id} className="flex items-stretch gap-2">
+                  <button onClick={() => basculer(d.id)} aria-label={`Choisir ${d.num}`}
+                    className={`shrink-0 w-11 rounded-xl border-2 flex items-center justify-center ${choix.includes(d.id) ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-300 text-slate-400"}`}>
+                    <Check className="w-5 h-5" />
+                  </button>
+                  <div className="flex-1 min-w-0"><CarteDemande d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} /></div>
+                </div>
+              ) : <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />))}
             </section>
           ))}
         </div>
+      )}
+      {choisies.length > 0 && (
+        <div className="sticky bottom-20 z-20 rounded-xl bg-emerald-700 text-white p-3 shadow-xl flex items-center justify-between gap-2">
+          <span className="text-sm"><b>{choisies.length}</b> demande{choisies.length > 1 ? "s" : ""} · <b>{formatF(choisies.reduce((s, d) => s + (d.total || 0), 0))}</b></span>
+          <button onClick={() => setConfirmer(true)} disabled={!navigator.onLine}
+            className="px-4 py-2 rounded-lg bg-white text-emerald-800 font-black text-sm disabled:opacity-50">Valider la sélection</button>
+        </div>
+      )}
+      {confirmer && (
+        <ValidationGroupee demandes={choisies} onToast={onToast}
+          onClose={() => setConfirmer(false)} onFini={() => { setConfirmer(false); setChoix([]); }} />
       )}
 
       <BoutonPdf label="Exporter cette liste (PDF)" disabled={!items.length} onToast={onToast}

@@ -129,6 +129,28 @@ const texte = (s, max = 300) => String(s || "").trim().slice(0, max);
 const validerDemande = (request) => agir(request, (d, u, config, now) =>
   valider(d, u, config, { now, note: texte(request.data?.note) }));
 
+/** Validation groupée (demande de Léonie, 14/10/2026) : 50 demandes au plus, chacune validée séparément
+ *  avec les mêmes contrôles qu'une validation une à une ; une demande refusée n'empêche pas les autres. */
+export const MAX_VALIDATION_GROUPEE = 50;
+async function validerDemandesGroupe(request) {
+  const ids = [...new Set((Array.isArray(request.data?.ids) ? request.data.ids : []).map(String).filter(Boolean))];
+  if (!ids.length) throw new ErreurCaisse("invalid-argument", "Aucune demande choisie.");
+  if (ids.length > MAX_VALIDATION_GROUPEE) throw new ErreurCaisse("invalid-argument", `${MAX_VALIDATION_GROUPEE} demandes au plus à la fois.`);
+  const u = utilisateurCaisse(request);
+  const note = texte(request.data?.note);
+  const validees = [];
+  const erreurs = [];
+  for (const id of ids) {
+    try {
+      const r = await agir({ ...request, data: { id } }, (d, x, config, now) => valider(d, x, config, { now, note }), null, u);
+      validees.push(r.num);
+    } catch (e) {
+      erreurs.push({ id, message: e.message || "Erreur" });
+    }
+  }
+  return { validees, erreurs };
+}
+
 const refuserDemande = (request) => agir(request, (d, u, config, now) =>
   refuser(d, u, config, { now, motif: texte(request.data?.motif) }));
 
@@ -509,7 +531,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
   retourAuDepot(pneu, { depot: config.depot, motif: texte(request.data?.motif) }));
 
 export const COMMANDES_CAISSE = {
-  creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
+  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
   recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,
