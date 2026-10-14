@@ -11,7 +11,7 @@ import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../sessio
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   SITUATIONS, MOTIFS_SANS_CAMION, ETATS_JOUR, situationDe, controlerDeclaration, horloge, clePersonne,
-  cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe,
+  cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, controlerFinDeJournee, ecartCompteur,
 } from "../../functions/shared/pointage/index.js";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, suivrePersonnel } from "../caisse/caisse-service";
@@ -39,7 +39,7 @@ export function accesPointage(session, config, equipes) {
   if (!session) return false;
   if (session.roleCaisse === "DG" || session.support) return true;
   return equipes.some((e) => (config?.sitesActifs || []).includes(e.site)
-    && ((e.superviseurUids || []).includes(session.uid) || (e.membres || []).some((m) => m.uid === session.uid)));
+    && ((config?.superviseurUids || []).includes(session.uid) || (e.membres || []).some((m) => m.uid === session.uid)));
 }
 
 export default function PointageApp({ session, onMenu, onToast }) {
@@ -50,7 +50,8 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const admin = session.roleCaisse === "DG" || !!session.support;
   const actives = useMemo(() => equipes.filter((e) => config?.sitesActifs.includes(e.site)), [equipes, config]);
   const monEquipe = actives.find((e) => (e.membres || []).some((m) => m.uid === session.uid)) || null;
-  const mesEquipesResp = admin ? actives : actives.filter((e) => (e.superviseurUids || []).includes(session.uid));
+  // Responsables : tous les superviseurs pour tous les sites (ils changent de site)
+  const mesEquipesResp = admin || config?.superviseurUids.includes(session.uid) ? actives : [];
   const vues = [monEquipe && "jour", mesEquipesResp.length > 0 && "equipe", admin && "reglages"].filter(Boolean);
   const [vue, setVue] = useState(null);
   const vueActive = vues.includes(vue) ? vue : vues[0] || null;
@@ -114,6 +115,9 @@ function MaJournee({ session, config, equipe, onToast }) {
   const [modifier, setModifier] = useState(false);
   const [notif, setNotif] = useState(() => pushActifPour(session.uid));
   const debut = heureDe(cadenceRappels(config)[0]);
+  const soir = heureDe(cadenceRappels(config, "soir")[0]);
+  const etatSoir = jour?.soir?.etat || "attendu";
+  const [modifierSoir, setModifierSoir] = useState(false);
 
   const activer = async () => {
     try { await activerPushTelephone({ uid: session.uid, nom: session.nom, sujets: ["pointage"] }); setNotif(true); onToast("✅ Rappels de pointage activés sur ce téléphone"); }
@@ -126,7 +130,7 @@ function MaJournee({ session, config, equipe, onToast }) {
         <div className="rounded-2xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 flex items-start gap-3">
           <Bell className="w-5 h-5 text-ls-blue-700 shrink-0 mt-0.5" />
           <div className="flex-1 space-y-2">
-            <p className="text-sm text-ls-blue-900">Recevez le rappel de pointage chaque matin à {debut} sur ce téléphone.</p>
+            <p className="text-sm text-ls-blue-900">Recevez les rappels de pointage sur ce téléphone : le matin à {debut} et le soir à {soir}.</p>
             <button onClick={activer} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-sm font-bold">Activer les rappels</button>
           </div>
         </div>
@@ -148,6 +152,19 @@ function MaJournee({ session, config, equipe, onToast }) {
           Corriger ma déclaration
         </button>
       ) : null}
+      {soirAttendu(jour) && (
+        <Carte titre={`Fin de journée (pointage du soir, à partir de ${soir})`}>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-sm text-slate-700">{jour.soir?.etat === "declaree" ? resumeJour(jour) : "Pas encore pointée"}</span>
+            <EtatSoir etat={etatSoir} />
+          </div>
+          {etatSoir !== "declaree" || modifierSoir ? (
+            <FormFinDeJournee jour={jour} donnees={{ cle }} onToast={onToast} onFini={() => setModifierSoir(false)} />
+          ) : (
+            <button onClick={() => setModifierSoir(true)} className="w-full py-2 rounded-lg border-2 border-slate-300 bg-white font-bold text-sm text-slate-700">Corriger ma fin de journée</button>
+          )}
+        </Carte>
+      )}
       <Carte titre="Mes derniers jours">
         {jours === null ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : !jours.length ? <p className="text-xs text-slate-500">Aucun pointage pour l’instant.</p> : (
           <ul className="divide-y divide-slate-100">
@@ -160,6 +177,81 @@ function MaJournee({ session, config, equipe, onToast }) {
           </ul>
         )}
       </Carte>
+    </div>
+  );
+}
+
+/** Étiquette de l'état du pointage du soir */
+function EtatSoir({ etat }) {
+  const e = ETATS_SOIR[etat] || ETATS_SOIR.attendu;
+  return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style={{ backgroundColor: e.couleur }}>{e.libelle}</span>;
+}
+
+/**
+ * Pointage du soir : compteur de fin pour un véhicule (≥ départ ; inchangé avec un motif), photo
+ * obligatoire. Par la personne, ou par un responsable (motif obligatoire).
+ */
+function FormFinDeJournee({ jour, donnees, assiste = false, nomPersonne = "", onToast, onFini }) {
+  const [v, setV] = useState({ compteurFin: "", motifEcart: "", commentaire: "", motifAssistance: "" });
+  const [photo, setPhoto] = useState(null);
+  const [apercu, setApercu] = useState(null);
+  const [gps, setGps] = useState(undefined);
+  const [envoi, setEnvoi] = useState("");
+  const set = (k, x) => setV((y) => ({ ...y, [k]: x }));
+  const s = situationDe(jour?.situation);
+  const h = jour?.details?.unite === "h";
+  useEffect(() => { positionPonctuelle().then(setGps); }, []);
+  const choisirPhoto = async (file) => {
+    if (!file) return;
+    try { const b = await compresserImage(file); setPhoto(b); setApercu(URL.createObjectURL(b)); } catch { onToast("Photo illisible", "err"); }
+  };
+  const erreurs = controlerFinDeJournee({ ...v, photo: photo ? { url: "x" } : null }, jour, { assiste });
+  const egal = s?.vehicule && v.compteurFin !== "" && Number(v.compteurFin) === Number(jour.details?.compteur);
+  const envoyer = async () => {
+    if (erreurs.length) { onToast(erreurs[0], "err"); return; }
+    try {
+      setEnvoi("Envoi de la photo…");
+      const refPhoto = await envoyerPhotoPointage(photo);
+      setEnvoi("Enregistrement…");
+      await commandePointage("declarerFinDeJournee", { ...donnees, ...v, photo: refPhoto, gps: gps || null, heureAppareil: Date.now() });
+      onToast(assiste ? `Fin de journée de ${nomPersonne} enregistrée` : "✅ Fin de journée enregistrée");
+      onFini?.();
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(""); }
+  };
+  return (
+    <div className="space-y-2">
+      {s?.vehicule && (
+        <>
+          <p className="text-xs text-slate-600">Départ : <b>{jour.details?.compteur} {h ? "h" : "km"}</b> ({jour.details?.vehicule})</p>
+          <Champ label={h ? "Horamètre de fin (h)" : "Kilométrage de fin (km)"} requis>
+            <input type="number" inputMode="numeric" min="0" value={v.compteurFin} onChange={(e) => set("compteurFin", e.target.value)} className={classeChamp} />
+          </Champ>
+          {v.compteurFin !== "" && Number(v.compteurFin) >= Number(jour.details?.compteur) && (
+            <p className="text-xs font-bold text-slate-700">{h ? "Durée" : "Distance"} de la journée : {Number(v.compteurFin) - Number(jour.details?.compteur)} {h ? "h" : "km"}</p>
+          )}
+          {egal && (
+            <Champ label="Compteur inchangé : pourquoi ?" requis>
+              <input value={v.motifEcart} onChange={(e) => set("motifEcart", e.target.value)} placeholder="ex. Attente du chargement, pas de déplacement" className={classeChamp} />
+            </Champ>
+          )}
+        </>
+      )}
+      <Champ label="Commentaire (facultatif)"><input value={v.commentaire} onChange={(e) => set("commentaire", e.target.value)} className={classeChamp} /></Champ>
+      <label className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed font-bold text-sm cursor-pointer ${photo ? "border-emerald-400 text-emerald-700 bg-emerald-50" : "border-red-300 text-red-700 bg-red-50"}`}>
+        <Camera className="w-5 h-5" /> {photo ? "Reprendre la photo" : s?.vehicule ? "Photo du compteur *" : "Photo sur place *"}
+        <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { choisirPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
+      {apercu && <img src={apercu} alt="" className="w-full max-h-48 object-contain rounded-lg bg-slate-100" />}
+      {assiste && (
+        <Champ label="Pourquoi pointez-vous pour cette personne ?" requis>
+          <input value={v.motifAssistance} onChange={(e) => set("motifAssistance", e.target.value)} className={classeChamp} />
+        </Champ>
+      )}
+      {erreurs.length > 0 && <p className="text-xs font-bold text-red-700">{erreurs[0]}</p>}
+      <button onClick={envoyer} disabled={erreurs.length > 0 || !!envoi}
+        className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-blue-700 text-white font-black disabled:opacity-40">
+        {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} {envoi || "Pointer ma fin de journée"}
+      </button>
     </div>
   );
 }
@@ -281,6 +373,7 @@ function EquipeDuJour({ session, admin, equipes, onToast }) {
   const equipe = equipes.find((e) => e.id === siteKey) || equipes[0];
   const [jours, setJours] = useState(null);
   useEffect(() => suivreJoursDuJour(date, admin ? null : session.uid, setJours), [date, admin, session.uid]);
+  const [assisteSoir, setAssisteSoir] = useState(null);
   const duSite = (jours || []).filter((j) => j.siteKey === equipe?.id);
   const parCle = new Map(duSite.map((j) => [j.cle, j]));
   const b = bilanEquipe(equipe?.membres || [], duSite);
@@ -306,6 +399,7 @@ function EquipeDuJour({ session, admin, equipes, onToast }) {
             <div key={l} className="rounded-xl bg-slate-50 p-2"><div className={`text-xl font-black ${c}`}>{n}</div><div className="text-[11px] font-bold text-slate-500">{l}</div></div>
           ))}
         </div>
+        {b.soirAttendus > 0 && <p className="text-xs text-slate-600">Fin de journée : <b>{b.soirPointes}</b> pointée(s) sur {b.soirAttendus}.</p>}
       </Carte>
       {jours === null ? <Loader2 className="w-6 h-6 animate-spin text-slate-400 mx-auto" /> : (
         <ul className="space-y-2">
@@ -334,9 +428,19 @@ function EquipeDuJour({ session, admin, equipes, onToast }) {
                   </div>
                 )}
                 {(j?.rappels || []).length > 0 && etat === "attendu" && <p className="text-[11px] text-orange-700">{j.rappels.length} rappel(s) envoyé(s)</p>}
+                {soirAttendu(j) && (
+                  <div className="flex items-center gap-2 text-xs">
+                    <EtatSoir etat={j.soir?.etat || "attendu"} />
+                    {j.soir?.photo?.url && <button onClick={() => setZoom(j.soir.photo.url)} className="underline text-ls-blue-700">photo</button>}
+                    {ecartCompteur(j) !== null && <span className="text-slate-600">{ecartCompteur(j)} {j.details?.unite === "h" ? "h" : "km"}</span>}
+                  </div>
+                )}
                 <div className="flex gap-2 flex-wrap">
                   {etat !== "validee" && (
                     <button onClick={() => setAssiste(m)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Pointer pour lui / elle</button>
+                  )}
+                  {soirAttendu(j) && j.soir?.etat !== "declaree" && (
+                    <button onClick={() => setAssisteSoir({ m, j })} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Fin de journée pour lui / elle</button>
                   )}
                   {peutDecider && <button onClick={() => decider(j, "valider")} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><Check className="w-4 h-4" /> Confirmer</button>}
                   {peutDecider && <button onClick={() => setRetour(j)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border-2 border-red-300 text-red-700 text-xs font-bold"><Undo2 className="w-4 h-4" /> Retourner</button>}
@@ -349,6 +453,11 @@ function EquipeDuJour({ session, admin, equipes, onToast }) {
       {assiste && (
         <Fenetre titre={`Pointage assisté — ${assiste.nom}`} onClose={() => setAssiste(null)}>
           <FormSituation donnees={{ cle: assiste.cle }} assiste nomPersonne={assiste.nom} onToast={onToast} onFini={() => setAssiste(null)} />
+        </Fenetre>
+      )}
+      {assisteSoir && (
+        <Fenetre titre={`Fin de journée — ${assisteSoir.m.nom}`} onClose={() => setAssisteSoir(null)}>
+          <FormFinDeJournee jour={assisteSoir.j} donnees={{ cle: assisteSoir.m.cle }} assiste nomPersonne={assisteSoir.m.nom} onToast={onToast} onFini={() => setAssisteSoir(null)} />
         </Fenetre>
       )}
       {retour && <FenetreRetour j={retour} onClose={() => setRetour(null)} onRetourner={(motif) => decider(retour, "retourner", motif)} />}
@@ -395,10 +504,36 @@ function Reglages({ config, equipes, onToast }) {
     <div className="space-y-4">
       <Carte titre="Horaires et sites en service">
         <div className="grid grid-cols-2 gap-2">
-          <Champ label="Prise de service"><input type="time" value={c.heure} onChange={(e) => setC({ ...c, heure: e.target.value })} className={classeChamp} /></Champ>
-          <Champ label="Fin des rappels"><input type="time" value={c.fin} onChange={(e) => setC({ ...c, fin: e.target.value })} className={classeChamp} /></Champ>
+          <Champ label="Pointage du matin"><input type="time" value={c.heure} onChange={(e) => setC({ ...c, heure: e.target.value })} className={classeChamp} /></Champ>
+          <Champ label="Fin des rappels du matin"><input type="time" value={c.fin} onChange={(e) => setC({ ...c, fin: e.target.value })} className={classeChamp} /></Champ>
+          <Champ label="Pointage du soir"><input type="time" value={c.heureSoir} onChange={(e) => setC({ ...c, heureSoir: e.target.value })} className={classeChamp} /></Champ>
+          <Champ label="Fin des rappels du soir"><input type="time" value={c.finSoir} onChange={(e) => setC({ ...c, finSoir: e.target.value })} className={classeChamp} /></Champ>
         </div>
-        <p className="text-xs text-slate-500">Rappels : {cadenceRappels(c).map(heureDe).join(", ")}. Alerte au responsable après le 2e rappel ; à la fin, « non renseignée » (jamais une absence).</p>
+        <p className="text-xs text-slate-500">
+          Matin : {cadenceRappels(c).map(heureDe).join(", ")}. Soir : {cadenceRappels(c, "soir").map(heureDe).join(", ")}.
+          Alerte aux responsables après le 2e rappel ; à la fin, « non renseignée » (jamais une absence).
+        </p>
+        <div>
+          <div className="text-xs font-bold text-slate-600 mb-1">Responsables de tous les sites (confirment, pointent pour ceux sans téléphone, reçoivent les alertes)</div>
+          <div className="flex gap-2">
+            <select value="" onChange={(e) => { const u = utilisateurs.find((x) => x.uid === e.target.value); if (u) setC({ ...c, superviseurs: [...c.superviseurs, { uid: u.uid, nom: u.nom }] }); }} className={classeChamp}>
+              <option value="">Ajouter un responsable…</option>
+              {utilisateurs.filter((u) => u.actif !== false && !c.superviseurs.some((s) => s.uid === u.uid)).map((u) => <option key={u.uid} value={u.uid}>{u.nom}{u.poste ? ` — ${u.poste}` : ""}</option>)}
+            </select>
+            <button type="button" onClick={() => setC({ ...c, superviseurs: [...c.superviseurs, ...utilisateurs
+              .filter((u) => u.actif !== false && /SUPERVISEUR/i.test(u.poste || "") && !c.superviseurs.some((s) => s.uid === u.uid))
+              .map((u) => ({ uid: u.uid, nom: u.nom }))] })}
+              className="shrink-0 px-3 rounded-lg bg-ls-blue-50 text-ls-blue-700 text-xs font-bold">Tous les superviseurs</button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 mt-1.5">
+            {c.superviseurs.map((s) => (
+              <span key={s.uid} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-ls-orange-50 text-ls-orange-800 text-xs font-bold">
+                {s.nom}<button onClick={() => setC({ ...c, superviseurs: c.superviseurs.filter((x) => x.uid !== s.uid) })} className="p-0.5"><X className="w-3 h-3" /></button>
+              </span>
+            ))}
+            {!c.superviseurs.length && <span className="text-xs text-red-700 font-bold">Aucun responsable : personne ne pourra confirmer ni pointer pour les autres.</span>}
+          </div>
+        </div>
         <div>
           <div className="text-xs font-bold text-slate-600 mb-1">Sites où le pointage est en service</div>
           <div className="grid grid-cols-2 gap-1 max-h-56 overflow-y-auto">
@@ -439,9 +574,8 @@ function Reglages({ config, equipes, onToast }) {
   );
 }
 
-/** Équipe d'un site : responsables (comptes) et membres (personnel ; le compte est rattaché par le nom) */
+/** Équipe d'un site : membres (personnel ; le compte est rattaché par le nom). Responsables : communs (Réglages). */
 function EditeurEquipe({ site, equipe, utilisateurs, personnel, onToast }) {
-  const [superviseurs, setSuperviseurs] = useState(equipe?.superviseurs || []);
   const [membres, setMembres] = useState(equipe?.membres || []);
   const [filtre, setFiltre] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -455,27 +589,13 @@ function EditeurEquipe({ site, equipe, utilisateurs, personnel, onToast }) {
   const enregistrer = async () => {
     setEnCours(true);
     try {
-      const e = nettoyerEquipe({ site, superviseurs, membres });
+      const e = nettoyerEquipe({ site, membres });
       await commandePointage("enregistrerEquipePointage", e);
       onToast(`Équipe de ${site} enregistrée (${e.membres.length} personne(s))`);
     } catch (err) { onToast("❌ " + messageErreur(err), "err"); } finally { setEnCours(false); }
   };
   return (
     <div className="space-y-3">
-      <div>
-        <div className="text-xs font-bold text-slate-600 mb-1">Responsables (confirment les pointages, pointent pour ceux sans téléphone)</div>
-        <select value="" onChange={(e) => { const u = utilisateurs.find((x) => x.uid === e.target.value); if (u) setSuperviseurs((l) => [...l, { uid: u.uid, nom: u.nom }]); }} className={classeChamp}>
-          <option value="">Ajouter un responsable…</option>
-          {utilisateurs.filter((u) => u.actif !== false && !superviseurs.some((s) => s.uid === u.uid)).map((u) => <option key={u.uid} value={u.uid}>{u.nom}{u.poste ? ` — ${u.poste}` : ""}</option>)}
-        </select>
-        <div className="flex flex-wrap gap-1.5 mt-1.5">
-          {superviseurs.map((s) => (
-            <span key={s.uid} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-ls-orange-50 text-ls-orange-800 text-xs font-bold">
-              {s.nom}<button onClick={() => setSuperviseurs((l) => l.filter((x) => x.uid !== s.uid))} className="p-0.5"><X className="w-3 h-3" /></button>
-            </span>
-          ))}
-        </div>
-      </div>
       <div>
         <div className="text-xs font-bold text-slate-600 mb-1">Personnes attendues au pointage ({membres.length})</div>
         <ul className="divide-y divide-slate-100 max-h-64 overflow-y-auto border-2 border-slate-100 rounded-lg">

@@ -1,0 +1,101 @@
+// Planificateur et commandes du pointage, avec une base Firestore simulée en mémoire.
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const base = new Map(); // chemin → données
+const envoyes = [];
+const fusion = (a, b) => {
+  const r = { ...(a || {}) };
+  for (const [k, v] of Object.entries(b || {})) r[k] = v && typeof v === "object" && v.__union ? [...(r[k] || []), ...v.__union] : v;
+  return r;
+};
+const docRef = (chemin) => ({
+  path: chemin,
+  get: async () => ({ exists: base.has(chemin), data: () => base.get(chemin), id: chemin.split("/").pop() }),
+  set: async (d, o) => { base.set(chemin, o?.merge ? fusion(base.get(chemin), d) : fusion({}, d)); },
+  update: async (d) => { base.set(chemin, fusion(base.get(chemin), d)); },
+  delete: async () => { base.delete(chemin); },
+});
+const collectionRef = (nom) => ({
+  get: async () => ({ docs: [...base.keys()].filter((k) => k.startsWith(`${nom}/`)).map((k) => ({ id: k.slice(nom.length + 1), data: () => base.get(k), ref: docRef(k) })) }),
+  where: (champ, op, valeurs) => ({
+    get: async () => ({ docs: [...base.keys()].filter((k) => k.startsWith(`${nom}/`) && valeurs.includes(base.get(k)[champ]))
+      .map((k) => ({ id: k, data: () => base.get(k), ref: docRef(k) })) }),
+  }),
+});
+const db = {
+  doc: docRef,
+  collection: collectionRef,
+  runTransaction: async (fn) => fn({ get: (r) => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) }),
+};
+vi.mock("firebase-admin/firestore", () => ({
+  getFirestore: () => db,
+  FieldValue: { serverTimestamp: () => "maintenant", arrayUnion: (...x) => ({ __union: x }) },
+}));
+vi.mock("firebase-admin/messaging", () => ({
+  getMessaging: () => ({ sendEachForMulticast: async (m) => { envoyes.push(m); return { successCount: m.tokens.length, responses: m.tokens.map(() => ({ success: true })) }; } }),
+}));
+vi.mock("firebase-functions/v2/scheduler", () => ({ onSchedule: (o, f) => f }));
+
+const { tournerRappels, COMMANDES_POINTAGE } = await import("./pointage.js");
+
+const t = (h, m = 0) => Date.UTC(2026, 9, 14, h, m);
+const PHOTO = { id: "p", path: "photos/pointage/p.jpg", url: "https://firebasestorage.googleapis.com/p" };
+const req = (uid, data, c = "SUP") => ({ auth: { uid, nom: uid.toUpperCase(), token: { actif: true, c } }, data });
+
+beforeEach(() => {
+  // Les déclarations prennent la date du jour : on fixe l'horloge au 14/10/2026
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(Date.UTC(2026, 9, 14, 12, 0)));
+  base.clear(); envoyes.length = 0;
+  base.set("pointage_config/config", { sitesActifs: ["Tongon"], superviseurs: [{ uid: "sup1", nom: "ASSEKE" }, { uid: "sup2", nom: "SEKA" }] });
+  base.set("pointage_equipes/tongon", { site: "Tongon", membres: [{ cle: "u:ch1", nom: "KOUASSI JEAN", uid: "ch1" }, { cle: "n:yao-paul", nom: "YAO PAUL", uid: null }] });
+  for (const uid of ["ch1", "sup1", "sup2"]) base.set(`push_tokens/${uid}`, { uid, token: `jeton-${uid}` });
+});
+
+describe("planificateur du pointage (matin 8 h, soir 21 h)", () => {
+  it("rien avant 8 h ; à 8 h : notification au chauffeur, alerte aux deux responsables pour la personne sans compte", async () => {
+    expect((await tournerRappels(t(7, 50))).sites).toBe(0);
+    await tournerRappels(t(8, 0));
+    expect(envoyes.map((e) => e.tokens)).toEqual([["jeton-ch1"], ["jeton-sup1", "jeton-sup2"]]);
+    expect(envoyes[1].data.corps).toContain("YAO PAUL");
+    expect(base.get("pointage_jours/2026-10-14_u:ch1").rappels).toHaveLength(1);
+  });
+  it("un seul envoi par rang ; une réponse arrête les rappels", async () => {
+    await tournerRappels(t(8, 0));
+    await tournerRappels(t(8, 10));
+    expect(envoyes).toHaveLength(2);
+    await COMMANDES_POINTAGE.declarerSituation({ ...req("ch1", { situation: "repos", photo: PHOTO }), data: { situation: "repos", photo: PHOTO } });
+    await tournerRappels(t(8, 30));
+    expect(envoyes.some((e) => e.tokens.includes("jeton-ch1") && e.data.titre.includes("Rappel"))).toBe(false);
+  });
+  it("à 20 h : « non renseignée » (jamais une absence) et point aux responsables", async () => {
+    await tournerRappels(t(20, 5));
+    expect(base.get("pointage_jours/2026-10-14_u:ch1").etat).toBe("non_renseignee");
+    expect(envoyes.at(-1).data.titre).toContain("non renseignée");
+  });
+  it("soir : rappel seulement après une situation de travail, arrêt après la fin de journée", async () => {
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120000, unite: "km", photo: PHOTO }));
+    await COMMANDES_POINTAGE.declarerSituation(req("sup1", { cle: "n:yao-paul", situation: "malade", motifAssistance: "Pas de téléphone" }));
+    envoyes.length = 0;
+    await tournerRappels(t(21, 0));
+    expect(envoyes.map((e) => e.tokens)).toEqual([["jeton-ch1"]]);
+    expect(envoyes[0].data.titre).toContain("soir");
+    await expect(COMMANDES_POINTAGE.declarerFinDeJournee(req("ch1", { compteurFin: 119000, photo: PHOTO }))).rejects.toThrow(/inférieur/);
+    await COMMANDES_POINTAGE.declarerFinDeJournee(req("ch1", { compteurFin: 120180, photo: PHOTO }));
+    expect(base.get("pointage_jours/2026-10-14_u:ch1").soir.compteurFin).toBe(120180);
+    expect(base.get("pointage_compteurs/1791LR01").valeur).toBe(120180);
+    envoyes.length = 0;
+    await tournerRappels(t(21, 30));
+    expect(envoyes).toHaveLength(0);
+  });
+  it("tous les superviseurs sont responsables de tous les sites ; un autre compte ne peut pas pointer pour quelqu'un", async () => {
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { cle: "n:yao-paul", situation: "repos", photo: PHOTO, motifAssistance: "test test" })))
+      .rejects.toThrow(/responsable/);
+    await COMMANDES_POINTAGE.declarerSituation(req("sup2", { cle: "n:yao-paul", situation: "repos", photo: PHOTO, motifAssistance: "Pas de téléphone" }));
+    const j = base.get("pointage_jours/2026-10-14_n:yao-paul");
+    expect(j.superviseurUids).toEqual(["sup1", "sup2"]);
+    expect(j.declaration.assiste).toBe(true);
+    await COMMANDES_POINTAGE.decisionPointage(req("sup1", { id: "2026-10-14_n:yao-paul", decision: "valider" }));
+    expect(base.get("pointage_jours/2026-10-14_n:yao-paul").etat).toBe("validee");
+  });
+});

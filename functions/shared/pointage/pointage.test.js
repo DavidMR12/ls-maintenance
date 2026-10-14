@@ -1,17 +1,24 @@
 import { describe, it, expect } from "vitest";
 import {
   cadenceRappels, rangDu, fenetreClose, horloge, controlerDeclaration, nettoyerEquipe, clePersonne, cleSite, idJour,
-  fusionnerConfigPointage, bilanEquipe, resumeJour, RANG_ESCALADE,
+  fusionnerConfigPointage, bilanEquipe, resumeJour, RANG_ESCALADE, controlerFinDeJournee, ecartCompteur, soirAttendu,
 } from "./index.js";
 
 const PHOTO = { id: "p", path: "photos/pointage/p.jpg", url: "https://firebasestorage.googleapis.com/p" };
 
-describe("rappels (section 22) : 8 h, +30 min, +1 h, puis toutes les 2 h", () => {
+const hm = (l) => l.map((m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`);
+describe("rappels (section 22) : deux pointages, 8 h et 21 h ; +30 min, +1 h, puis toutes les 2 h", () => {
   const cfg = fusionnerConfigPointage(null);
-  it("cadence par défaut de 8 h à 18 h", () => {
-    expect(cadenceRappels(cfg).map((m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`))
-      .toEqual(["8:00", "8:30", "9:00", "11:00", "13:00", "15:00", "17:00"]);
+  it("matin de 8 h à 20 h, soir de 21 h à 23 h 30", () => {
+    expect(hm(cadenceRappels(cfg))).toEqual(["8:00", "8:30", "9:00", "11:00", "13:00", "15:00", "17:00", "19:00"]);
+    expect(hm(cadenceRappels(cfg, "soir"))).toEqual(["21:00", "21:30", "22:00"]);
     expect(RANG_ESCALADE).toBe(2);
+    expect(rangDu(cfg, 21 * 60 + 35, [0], "soir")).toBe(1);
+    expect(fenetreClose(cfg, 23 * 60 + 30, "soir")).toBe(true);
+  });
+  it("responsables communs à tous les sites", () => {
+    const c = fusionnerConfigPointage({ superviseurs: [{ uid: "s1", nom: "ASSEKE" }, { uid: "s2", nom: "SEKA" }, { uid: "s1" }] });
+    expect(c.superviseurUids).toEqual(["s1", "s2"]);
   });
   it("un seul envoi par rang, jamais avant l'heure prévue", () => {
     expect(rangDu(cfg, 7 * 60 + 59)).toBeNull();
@@ -23,9 +30,9 @@ describe("rappels (section 22) : 8 h, +30 min, +1 h, puis toutes les 2 h", () =>
   it("après une longue panne du serveur, on n'envoie que le dernier rang dû", () => {
     expect(rangDu(cfg, 14 * 60, [0])).toBe(4);
   });
-  it("fenêtre close à 18 h ; heure d'Abidjan = UTC", () => {
-    expect(fenetreClose(cfg, 18 * 60)).toBe(true);
-    expect(fenetreClose(cfg, 17 * 60 + 59)).toBe(false);
+  it("fenêtre du matin close à 20 h ; heure d'Abidjan = UTC", () => {
+    expect(fenetreClose(cfg, 20 * 60)).toBe(true);
+    expect(fenetreClose(cfg, 19 * 60 + 59)).toBe(false);
     expect(horloge(Date.UTC(2026, 9, 14, 8, 15))).toEqual({ date: "2026-10-14", minutes: 495 });
   });
 });
@@ -60,10 +67,9 @@ describe("déclaration de la situation du jour (PNT-09, VEH-01 à 04, photo obli
 
 describe("équipes et clés", () => {
   it("membres avec ou sans compte, sans doublon ; superviseurs", () => {
-    const e = nettoyerEquipe({ site: "Tongon", superviseurs: [{ uid: "s1", nom: "ASSEKE" }, { uid: "s1" }],
+    const e = nettoyerEquipe({ site: "Tongon",
       membres: [{ nom: "Kouassi  Jean" }, { nom: "KOUASSI JEAN" }, { nom: "Yao Paul", uid: "u2" }, { nom: "x" }] });
     expect(e.membres.map((m) => m.cle)).toEqual(["n:kouassi-jean", "u:u2"]);
-    expect(e.superviseurUids).toEqual(["s1"]);
   });
   it("identifiants de documents", () => {
     expect(cleSite("PFO Grand-Béréby")).toBe("pfo-grand-bereby");
@@ -73,8 +79,30 @@ describe("équipes et clés", () => {
   it("bilan de l'équipe du jour et résumé d'une journée", () => {
     const membres = [{ cle: "a" }, { cle: "b" }, { cle: "c" }];
     expect(bilanEquipe(membres, [{ cle: "a", etat: "validee" }, { cle: "b", etat: "declaree" }]))
-      .toEqual({ attendus: 3, declares: 2, valides: 1, manquants: 1, aCorriger: 0 });
+      .toEqual({ attendus: 3, declares: 2, valides: 1, manquants: 1, aCorriger: 0, soirAttendus: 0, soirPointes: 0 });
     expect(resumeJour({ situation: "en_fonction_camion", details: { vehicule: "1791LR01", compteur: 120000, unite: "km" } }))
       .toBe("Avec camion · 1791LR01 · 120000 km");
+  });
+});
+
+describe("pointage du soir (fin de journée)", () => {
+  const PH = { id: "p", url: "u" };
+  const matin = { situation: "en_fonction_camion", etat: "declaree", details: { vehicule: "1791LR01", compteur: 120000, unite: "km" } };
+  it("attendu pour les situations de travail ou de présence, pas pour malade ni congé", () => {
+    expect(soirAttendu(matin)).toBe(true);
+    expect(soirAttendu({ situation: "malade", etat: "declaree" })).toBe(false);
+    expect(soirAttendu({ situation: "repos", etat: "attendu" })).toBe(false);
+  });
+  it("compteur de fin ≥ départ ; inchangé seulement avec motif ; photo obligatoire", () => {
+    expect(controlerFinDeJournee({ compteurFin: 120180, photo: PH }, matin)).toEqual([]);
+    expect(controlerFinDeJournee({ compteurFin: 119000, photo: PH }, matin)[0]).toMatch(/inférieur/);
+    expect(controlerFinDeJournee({ compteurFin: 120000, photo: PH }, matin)[0]).toMatch(/inchangé/);
+    expect(controlerFinDeJournee({ compteurFin: 120000, motifEcart: "Attente chargement", photo: PH }, matin)).toEqual([]);
+    expect(controlerFinDeJournee({ compteurFin: 120180 }, matin)[0]).toMatch(/Photo/);
+    expect(controlerFinDeJournee({ photo: PH }, { situation: "repos", etat: "declaree" })).toEqual([]);
+  });
+  it("distance calculée, jamais saisie", () => {
+    expect(ecartCompteur({ ...matin, soir: { compteurFin: 120180 } })).toBe(180);
+    expect(resumeJour({ ...matin, soir: { compteurFin: 120180 } })).toBe("Avec camion · 1791LR01 · 120000 km → 120180 (180 km)");
   });
 });

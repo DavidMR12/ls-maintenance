@@ -1,21 +1,24 @@
 // Module Pointage — logique métier pure (aucune dépendance Firebase), partagée entre l'application
 // et les Cloud Functions. Cahier des charges « Pointage et rapport d'activité » V1.1 du 13/10/2026,
-// étape 1 (pointage sans argent) ; réponses de la Direction du 14/10/2026 : prise de service à 8 h
-// pour toute l'entreprise, photo obligatoire, GPS facultatif.
+// étape 1 (pointage sans argent) ; réponses de la Direction du 14/10/2026 : photo obligatoire, GPS
+// facultatif ; précisions de David : pas d'horaires de service, DEUX pointages par jour — le matin
+// (8 h : situation du jour, compteur de départ) et le soir (21 h : fin de journée, compteur de fin) ;
+// les superviseurs changent de site : tous les superviseurs sont responsables de tous les sites.
 //
 // Une « journée » = une personne × une date (heure d'Abidjan = UTC, sans changement d'heure) :
 //   attendu → declaree → validee | retournee (re-déclarable) ; non_renseignee à la clôture de la fenêtre.
 // Le silence ne vaut jamais absence (NTF-06) : « non renseignée » reste une anomalie à traiter.
 
 /** Situations du jour (PNT-09, NTF-02) */
+// `soir` : la situation appelle le pointage de fin de journée (pas pour malade ni congé)
 export const SITUATIONS = [
-  { k: "en_fonction_camion", libelle: "En fonction avec camion / engin", court: "Avec camion", surSite: true, vehicule: true, photo: true },
-  { k: "sans_camion", libelle: "Sur site sans camion", court: "Sans camion", surSite: true, motif: true, photo: true },
-  { k: "repos", libelle: "Repos sur site", court: "Repos", surSite: true, photo: true },
-  { k: "malade", libelle: "Malade", court: "Malade", surSite: false, photo: false },
-  { k: "conge", libelle: "Congé / permission", court: "Congé", surSite: false, photo: false },
-  { k: "mission", libelle: "Mission / déplacement", court: "Mission", surSite: false, lieu: true, photo: true },
-  { k: "autre", libelle: "Autre (préciser)", court: "Autre", surSite: false, commentaire: true, photo: true },
+  { k: "en_fonction_camion", libelle: "En fonction avec camion / engin", court: "Avec camion", surSite: true, vehicule: true, photo: true, soir: true },
+  { k: "sans_camion", libelle: "Sur site sans camion", court: "Sans camion", surSite: true, motif: true, photo: true, soir: true },
+  { k: "repos", libelle: "Repos sur site", court: "Repos", surSite: true, photo: true, soir: true },
+  { k: "malade", libelle: "Malade", court: "Malade", surSite: false, photo: false, soir: false },
+  { k: "conge", libelle: "Congé / permission", court: "Congé", surSite: false, photo: false, soir: false },
+  { k: "mission", libelle: "Mission / déplacement", court: "Mission", surSite: false, lieu: true, photo: true, soir: true },
+  { k: "autre", libelle: "Autre (préciser)", court: "Autre", surSite: false, commentaire: true, photo: true, soir: true },
 ];
 export const situationDe = (k) => SITUATIONS.find((s) => s.k === k) || null;
 
@@ -30,10 +33,22 @@ export const ETATS_JOUR = {
   non_renseignee: { libelle: "Non renseignée (fin de journée)", couleur: "#C00000" },
 };
 
+/** États du pointage du soir */
+export const ETATS_SOIR = {
+  attendu: { libelle: "Fin de journée non pointée", couleur: "#ED7D31" },
+  declaree: { libelle: "Fin de journée pointée", couleur: "#00B050" },
+  non_renseignee: { libelle: "Fin de journée non renseignée", couleur: "#C00000" },
+};
+
+export const MOMENTS = ["matin", "soir"];
+
 export const CONFIG_POINTAGE_DEFAUT = {
-  heure: "08:00", // prise de service (décision du 14/10/2026)
-  fin: "18:00", // clôture de la fenêtre de rappels
+  heure: "08:00", // pointage du matin
+  fin: "20:00", // clôture des rappels du matin
+  heureSoir: "21:00", // pointage du soir (fin de journée)
+  finSoir: "23:30", // clôture des rappels du soir
   sitesActifs: [], // sites où le pointage est en service (pilote)
+  superviseurs: [], // responsables de TOUS les sites [{ uid, nom }] : les superviseurs changent de site
   rhUids: [], // destinataires RH du point de fin de journée
 };
 
@@ -46,20 +61,33 @@ export function fusionnerConfigPointage(c) {
   x.heure = hhmm(x.heure, CONFIG_POINTAGE_DEFAUT.heure);
   x.fin = hhmm(x.fin, CONFIG_POINTAGE_DEFAUT.fin);
   if (minutes(x.fin) <= minutes(x.heure)) x.fin = CONFIG_POINTAGE_DEFAUT.fin;
+  x.heureSoir = hhmm(x.heureSoir, CONFIG_POINTAGE_DEFAUT.heureSoir);
+  x.finSoir = hhmm(x.finSoir, CONFIG_POINTAGE_DEFAUT.finSoir);
+  if (minutes(x.heureSoir) < minutes(x.fin)) x.heureSoir = CONFIG_POINTAGE_DEFAUT.heureSoir;
+  if (minutes(x.finSoir) <= minutes(x.heureSoir)) x.finSoir = CONFIG_POINTAGE_DEFAUT.finSoir;
   x.sitesActifs = [...new Set((Array.isArray(x.sitesActifs) ? x.sitesActifs : []).map(String).filter(Boolean))];
+  const vus = new Set();
+  x.superviseurs = (Array.isArray(x.superviseurs) ? x.superviseurs : [])
+    .filter((s) => s?.uid && !vus.has(s.uid) && vus.add(s.uid))
+    .map((s) => ({ uid: String(s.uid), nom: String(s.nom || "").trim().slice(0, 80) }));
+  x.superviseurUids = x.superviseurs.map((s) => s.uid);
   x.rhUids = [...new Set((Array.isArray(x.rhUids) ? x.rhUids : []).map(String).filter(Boolean))];
   return x;
 }
 
+/** Fenêtre d'un pointage (matin ou soir) en minutes depuis minuit */
+export function fenetre(config, moment = "matin") {
+  const c = fusionnerConfigPointage(config);
+  return moment === "soir" ? { debut: minutes(c.heureSoir), fin: minutes(c.finSoir) } : { debut: minutes(c.heure), fin: minutes(c.fin) };
+}
+
 /**
  * Cadence des sollicitations (section 22) : à l'heure prévue, +30 min, +1 h, puis toutes les 2 h
- * jusqu'à la fin de la fenêtre. Rang 2 (2e rappel) : alerte nominative au responsable.
+ * jusqu'à la fin de la fenêtre. Rang 2 (2e rappel) : alerte nominative aux responsables.
  * @returns minutes depuis minuit de chaque envoi
  */
-export function cadenceRappels(config) {
-  const c = fusionnerConfigPointage(config);
-  const debut = minutes(c.heure);
-  const fin = minutes(c.fin);
+export function cadenceRappels(config, moment = "matin") {
+  const { debut, fin } = fenetre(config, moment);
   const l = [debut, debut + 30, debut + 60];
   for (let t = debut + 180; t < fin; t += 120) l.push(t);
   return l.filter((t) => t < fin);
@@ -74,16 +102,16 @@ export function horloge(ms = Date.now()) {
 }
 
 /** Prochain rang de sollicitation dû (ou null), sachant les rangs déjà envoyés */
-export function rangDu(config, minutesMaintenant, dejaEnvoyes = []) {
-  const cad = cadenceRappels(config);
+export function rangDu(config, minutesMaintenant, dejaEnvoyes = [], moment = "matin") {
+  const cad = cadenceRappels(config, moment);
   let dernier = -1;
   cad.forEach((t, i) => { if (t <= minutesMaintenant) dernier = i; });
   if (dernier < 0 || dejaEnvoyes.includes(dernier)) return null;
   return dernier;
 }
 
-/** La fenêtre du jour est-elle close ? */
-export const fenetreClose = (config, minutesMaintenant) => minutesMaintenant >= minutes(fusionnerConfigPointage(config).fin);
+/** La fenêtre (matin ou soir) est-elle close ? */
+export const fenetreClose = (config, minutesMaintenant, moment = "matin") => minutesMaintenant >= fenetre(config, moment).fin;
 
 const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 
@@ -94,7 +122,8 @@ export const cleSite = (site) => norm(site).replace(/[^a-z0-9]+/g, "-").replace(
 /** Identifiant du document d'une journée */
 export const idJour = (date, cle) => `${date}_${cle}`.replace(/[^\w:.-]/g, "-");
 
-/** Équipe nettoyée : superviseurs (comptes) et membres (personnel, avec ou sans compte), sans doublon */
+/** Équipe d'un site nettoyée : membres (personnel, avec ou sans compte), sans doublon. Les responsables
+ *  sont communs à tous les sites (configuration). */
 export function nettoyerEquipe(e) {
   const vus = new Set();
   const membres = (Array.isArray(e?.membres) ? e.membres : [])
@@ -102,11 +131,7 @@ export function nettoyerEquipe(e) {
     .filter((m) => m.nom.length >= 3)
     .map((m) => ({ ...m, cle: clePersonne(m) }))
     .filter((m) => !vus.has(m.cle) && vus.add(m.cle));
-  const sv = new Set();
-  const superviseurs = (Array.isArray(e?.superviseurs) ? e.superviseurs : [])
-    .filter((s) => s?.uid && !sv.has(s.uid) && sv.add(s.uid))
-    .map((s) => ({ uid: String(s.uid), nom: String(s.nom || "").trim().slice(0, 80) }));
-  return { site: String(e?.site || "").trim(), superviseurs, superviseurUids: superviseurs.map((s) => s.uid), membres };
+  return { site: String(e?.site || "").trim(), membres };
 }
 
 /**
@@ -134,12 +159,46 @@ export function controlerDeclaration(v, { dernierCompteur = null, assiste = fals
   return e;
 }
 
+/** Le pointage du soir est-il attendu pour cette journée ? (situation du matin déclarée, hors malade / congé) */
+export const soirAttendu = (j) => !!situationDe(j?.situation)?.soir && ["declaree", "validee", "retournee"].includes(j?.etat);
+
+/**
+ * Contrôle du pointage du soir (PNT-04, VEH-02) : compteur de fin ≥ départ (même valeur acceptée avec
+ * un motif : attente, pas de déplacement), photo obligatoire. @returns liste d'erreurs
+ */
+export function controlerFinDeJournee(v, jour, { assiste = false } = {}) {
+  const e = [];
+  const s = situationDe(jour?.situation);
+  if (!s?.soir) return ["Aucun pointage du soir pour cette situation."];
+  if (s.vehicule) {
+    const depart = Number(jour.details?.compteur);
+    const n = Number(v.compteurFin);
+    const h = jour.details?.unite === "h";
+    if (v.compteurFin === "" || v.compteurFin == null || !Number.isFinite(n) || n < 0) e.push(h ? "Saisir l'horamètre de fin." : "Saisir le kilométrage de fin.");
+    else if (Number.isFinite(depart) && n < depart) e.push(`Le compteur de fin ne peut pas être inférieur au départ (${depart} ${h ? "h" : "km"}).`);
+    else if (Number.isFinite(depart) && n === depart && String(v.motifEcart || "").trim().length < 4) e.push("Compteur inchangé : indiquez pourquoi (attente, pas de déplacement…).");
+  }
+  if (!v.photo) e.push(s.vehicule ? "Photo du compteur obligatoire." : "Photo obligatoire.");
+  if (assiste && String(v.motifAssistance || "").trim().length < 4) e.push("Indiquer pourquoi vous pointez à la place de la personne.");
+  return e;
+}
+
+/** Distance (km) ou durée (h) de la journée, calculée, jamais saisie (VEH-02) */
+export function ecartCompteur(j) {
+  const a = Number(j?.details?.compteur);
+  const b = Number(j?.soir?.compteurFin);
+  return Number.isFinite(a) && Number.isFinite(b) && b >= a ? b - a : null;
+}
+
 /** Résumé d'une journée pour la liste de l'équipe */
 export function resumeJour(j) {
   const s = situationDe(j?.situation);
   if (!s) return "";
   const d = j.details || {};
-  if (s.vehicule) return `${s.court} · ${d.vehicule || ""} · ${d.compteur ?? ""} ${d.unite === "h" ? "h" : "km"}`;
+  if (s.vehicule) {
+    const ecart = ecartCompteur(j);
+    return `${s.court} · ${d.vehicule || ""} · ${d.compteur ?? ""} ${d.unite === "h" ? "h" : "km"}${ecart !== null ? ` → ${j.soir.compteurFin} (${ecart} ${d.unite === "h" ? "h" : "km"})` : ""}`;
+  }
   if (s.motif) return `${s.court} · ${d.motif || ""}`;
   if (s.lieu) return `${s.court} · ${d.lieu || ""}`;
   if (s.commentaire) return `${s.court} · ${d.commentaire || ""}`;
@@ -149,9 +208,10 @@ export function resumeJour(j) {
 /** Comptes de l'équipe du jour : attendus, déclarés, confirmés, manquants */
 export function bilanEquipe(membres, jours) {
   const parCle = new Map((jours || []).map((j) => [j.cle, j]));
-  const b = { attendus: membres.length, declares: 0, valides: 0, manquants: 0, aCorriger: 0 };
+  const b = { attendus: membres.length, declares: 0, valides: 0, manquants: 0, aCorriger: 0, soirAttendus: 0, soirPointes: 0 };
   for (const m of membres) {
     const j = parCle.get(m.cle);
+    if (soirAttendu(j)) { b.soirAttendus += 1; if (j.soir?.etat === "declaree") b.soirPointes += 1; }
     const etat = j?.etat || "attendu";
     if (etat === "validee") { b.valides += 1; b.declares += 1; } else if (etat === "declaree") b.declares += 1;
     else if (etat === "retournee") { b.aCorriger += 1; b.declares += 1; } else b.manquants += 1;

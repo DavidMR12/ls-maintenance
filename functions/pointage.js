@@ -2,19 +2,22 @@
 // Module Pointage — commandes serveur et rappels (cahier des charges V1.1, étape 1 : sans argent)
 //
 // Collections (écrites uniquement ici) :
-//   pointage_config/config        { heure, fin, sitesActifs, rhUids }
-//   pointage_equipes/{cleSite}    { site, superviseurs, superviseurUids, membres: [{ cle, nom, uid, fonction }] }
-//   pointage_jours/{date}_{cle}   une journée par personne : situation, détails, photo, GPS, état, rappels, historique
+//   pointage_config/config        { heure, fin, heureSoir, finSoir, sitesActifs, superviseurs, superviseurUids, rhUids }
+//   pointage_equipes/{cleSite}    { site, membres: [{ cle, nom, uid, fonction }] }
+//   pointage_jours/{date}_{cle}   une journée par personne : situation du matin, détails, photo, GPS, état,
+//                                 rappels, historique ; `soir` = pointage de fin de journée (compteur de fin)
 //   pointage_compteurs/{vehicule} dernier compteur déclaré (contrôle VEH-04)
-// Commandes (branchées dans traiterCommande) : declarerSituation, decisionPointage,
+// Deux pointages par jour (précision de David du 14/10/2026) : matin (8 h) et soir (21 h). Les responsables
+// (superviseurs) sont communs à tous les sites, car ils changent de site.
+// Commandes (branchées dans traiterCommande) : declarerSituation, declarerFinDeJournee, decisionPointage,
 // enregistrerEquipePointage, enregistrerConfigPointage. Planificateur : rappelsPointage (toutes les 15 min).
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import {
-  situationDe, controlerDeclaration, fusionnerConfigPointage, nettoyerEquipe, cleSite, idJour, horloge, cadenceRappels,
-  rangDu, fenetreClose, RANG_ESCALADE, MOTIFS_SANS_CAMION,
+  situationDe, controlerDeclaration, fusionnerConfigPointage, nettoyerEquipe, cleSite, idJour, horloge,
+  rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu,
 } from "./shared/pointage/index.js";
 import { tousLesSites } from "./shared/sites.js";
 
@@ -61,9 +64,12 @@ async function equipeDe(cle, config) {
   return null;
 }
 
+/** Un responsable (superviseur, commun à tous les sites) ou la Direction */
+const estResponsable = (u, config) => u.admin || config.superviseurUids.includes(u.uid);
+
 /**
  * Déclaration de la situation du jour, par la personne elle-même ou, en pointage assisté (PNT-05),
- * par un superviseur de son équipe (ou la Direction) : auteur, motif et heure sont conservés.
+ * par un responsable (ou la Direction) : auteur, motif et heure sont conservés.
  * Une seule journée par personne et par date ; une journée confirmée ne se modifie plus ici.
  */
 async function declarerSituation(request) {
@@ -75,8 +81,8 @@ async function declarerSituation(request) {
   const assiste = cle !== `u:${u.uid}`;
   const equipe = await equipeDe(cle, config);
   if (!equipe) refus("Cette personne n'est inscrite dans aucune équipe d'un site où le pointage est en service.");
-  if (assiste && !u.admin && !(equipe.superviseurUids || []).includes(u.uid)) {
-    refus("Seul un responsable de l'équipe peut pointer pour une autre personne.", "permission-denied");
+  if (assiste && !estResponsable(u, config)) {
+    refus("Seul un responsable peut pointer pour une autre personne.", "permission-denied");
   }
   const membre = equipe.membres.find((m) => m.cle === cle);
   const s = situationDe(v.situation);
@@ -108,7 +114,7 @@ async function declarerSituation(request) {
     }]);
     tx.set(refJour, {
       date, cle, nom: membre.nom, uid: membre.uid || null, fonction: membre.fonction || "",
-      site: equipe.site, siteKey: equipe.id, superviseurUids: equipe.superviseurUids || [],
+      site: equipe.site, siteKey: equipe.id, superviseurUids: config.superviseurUids,
       etat: "declaree", situation: s.k, details, photo: photo || null, gps: gpsPropre(v.gps),
       declaration: {
         par: auteur, assiste, motifAssistance: assiste ? texte(v.motifAssistance, 200) : "",
@@ -125,6 +131,51 @@ async function declarerSituation(request) {
   return { ok: true, date };
 }
 
+/**
+ * Pointage du soir (fin de journée, PNT-04 / VEH-02) : compteur de fin pour un véhicule (≥ départ ; même
+ * valeur avec un motif), photo obligatoire. Par la personne, ou par un responsable en pointage assisté.
+ */
+async function declarerFinDeJournee(request) {
+  const u = utilisateur(request);
+  const config = await lireConfig();
+  const v = request.data || {};
+  const { date } = horloge();
+  const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
+  const assiste = cle !== `u:${u.uid}`;
+  if (assiste && !estResponsable(u, config)) refus("Seul un responsable peut pointer pour une autre personne.", "permission-denied");
+  const photo = photoPropre(v.photo);
+  const ref = db().doc(`pointage_jours/${idJour(date, cle)}`);
+  const now = Date.now();
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists || !soirAttendu(s.data())) refus("Déclarez d'abord la situation du matin.");
+    const j = s.data();
+    const erreurs = controlerFinDeJournee({ ...v, photo }, j, { assiste });
+    if (erreurs.length) refus(erreurs[0], "invalid-argument");
+    const auteur = { uid: u.uid, nom: u.nom };
+    const vehicule = situationDe(j.situation)?.vehicule;
+    const soir = {
+      etat: "declaree",
+      ...(vehicule ? { compteurFin: Number(v.compteurFin), motifEcart: texte(v.motifEcart, 200) } : {}),
+      commentaire: texte(v.commentaire, 300), photo, gps: gpsPropre(v.gps),
+      declaration: { par: auteur, assiste, motifAssistance: assiste ? texte(v.motifAssistance, 200) : "", heureAppareil: Number(v.heureAppareil) || null, recuLe: now },
+      rappels: j.soir?.rappels || [], escalade: j.soir?.escalade || null,
+    };
+    tx.update(ref, {
+      soir,
+      histo: FieldValue.arrayUnion({ at: now, par: auteur, action: j.soir?.etat === "declaree" ? "Fin de journée corrigée" : "Fin de journée pointée",
+        ...(assiste ? { assiste: true, motif: soir.declaration.motifAssistance } : {}) }),
+      majLe: FieldValue.serverTimestamp(),
+    });
+    if (vehicule && j.details?.vehicule) {
+      tx.set(db().doc(`pointage_compteurs/${cleVehicule(j.details.vehicule)}`), {
+        vehicule: j.details.vehicule, valeur: Number(v.compteurFin), unite: j.details.unite, date, cle, fin: true, majLe: FieldValue.serverTimestamp(),
+      }, { merge: true });
+    }
+  });
+  return { ok: true };
+}
+
 /** Le responsable confirme une journée, ou la retourne avec motif (VAL-01) */
 async function decisionPointage(request) {
   const u = utilisateur(request);
@@ -133,11 +184,12 @@ async function decisionPointage(request) {
   const motif = texte(request.data?.motif, 200);
   if (!valider && motif.length < 4) refus("Indiquez le motif du retour.", "invalid-argument");
   const ref = db().doc(`pointage_jours/${id}`);
+  const config = await lireConfig();
   await db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
     if (!s.exists) refus("Journée introuvable.", "not-found");
     const j = s.data();
-    if (!u.admin && !(j.superviseurUids || []).includes(u.uid)) refus("Réservé au responsable de l'équipe.", "permission-denied");
+    if (!estResponsable(u, config)) refus("Réservé aux responsables.", "permission-denied");
     if (j.uid && j.uid === u.uid) refus("Vous ne pouvez pas confirmer votre propre journée.", "permission-denied");
     if (!["declaree", "retournee", "validee"].includes(j.etat)) refus("Aucune situation déclarée à confirmer.");
     const decision = { par: { uid: u.uid, nom: u.nom }, at: Date.now(), valide: valider, motif };
@@ -150,7 +202,7 @@ async function decisionPointage(request) {
   return { ok: true };
 }
 
-/** Direction (ou support) : équipe d'un site — superviseurs et membres */
+/** Direction (ou support) : équipe d'un site (membres ; les responsables sont dans la configuration) */
 async function enregistrerEquipePointage(request) {
   const u = utilisateur(request);
   if (!u.admin) refus("Réservé à la Direction.", "permission-denied");
@@ -161,7 +213,7 @@ async function enregistrerEquipePointage(request) {
   return { ok: true, membres: e.membres.length };
 }
 
-/** Direction (ou support) : heures, sites en service, destinataires RH */
+/** Direction (ou support) : heures des deux pointages, sites en service, responsables, destinataires RH */
 async function enregistrerConfigPointage(request) {
   const u = utilisateur(request);
   if (!u.admin) refus("Réservé à la Direction.", "permission-denied");
@@ -170,7 +222,7 @@ async function enregistrerConfigPointage(request) {
   return { ok: true };
 }
 
-export const COMMANDES_POINTAGE = { declarerSituation, decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage };
+export const COMMANDES_POINTAGE = { declarerSituation, declarerFinDeJournee, decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage };
 
 // ---------------------------------------------------------------
 // Rappels (sections 21 à 23) : une sollicitation par personne attendue et par jour ; rappels selon la
@@ -194,56 +246,72 @@ async function envoyer(uids, message) {
   return res.successCount;
 }
 
+/** Champs communs d'une journée créée ou complétée par le planificateur */
+const baseJour = (date, m, e, config) => ({
+  date, cle: m.cle, nom: m.nom, uid: m.uid || null, fonction: m.fonction || "", site: e.site, siteKey: e.id,
+  superviseurUids: config.superviseurUids,
+});
+
 export async function tournerRappels(maintenant = Date.now()) {
   const config = await lireConfig();
   if (!config.sitesActifs.length) return { sites: 0 };
   const { date, minutes } = horloge(maintenant);
-  // Rien avant la prise de service ; après la clôture, un seul passage (marquage et point du soir)
-  const [hf, mf] = config.fin.split(":").map(Number);
-  if (minutes < cadenceRappels(config)[0] || minutes >= hf * 60 + mf + 30) return { sites: 0 };
+  // Un passage utile seulement pendant une fenêtre (matin ou soir) ou juste après sa clôture
+  const dans = (moment) => { const f = fenetre(config, moment); return minutes >= f.debut && minutes < f.fin + 30; };
+  const moments = ["matin", "soir"].filter(dans);
+  if (!moments.length) return { sites: 0 };
   const equipes = (await db().collection("pointage_equipes").get()).docs.map((d) => ({ id: d.id, ...d.data() }))
     .filter((e) => config.sitesActifs.includes(e.site));
-  const close = fenetreClose(config, minutes);
   let envois = 0;
-  for (const e of equipes) {
-    const manquants = [];
-    for (const m of e.membres || []) {
-      const ref = db().doc(`pointage_jours/${idJour(date, m.cle)}`);
-      const j = await ref.get();
-      const etat = j.exists ? j.data().etat : "attendu";
-      if (etat !== "attendu") continue; // réponse reçue : plus aucun rappel (NTF-03)
-      if (close) {
-        await ref.set({ date, cle: m.cle, nom: m.nom, uid: m.uid || null, fonction: m.fonction || "", site: e.site, siteKey: e.id,
-          superviseurUids: e.superviseurUids || [], etat: "non_renseignee", clotureLe: maintenant, majLe: FieldValue.serverTimestamp() }, { merge: true });
-        manquants.push(m.nom);
-        continue;
+  for (const moment of moments) {
+    const soirMoment = moment === "soir";
+    const close = fenetreClose(config, minutes, moment);
+    for (const e of equipes) {
+      const manquants = [];
+      for (const m of e.membres || []) {
+        const ref = db().doc(`pointage_jours/${idJour(date, m.cle)}`);
+        const snap = await ref.get();
+        const j = snap.exists ? snap.data() : null;
+        // Matin : tant que la situation n'est pas déclarée. Soir : seulement après une situation de travail
+        // ou de présence, tant que la fin de journée n'est pas pointée. Une réponse arrête tout (NTF-03).
+        const enAttente = soirMoment ? soirAttendu(j) && j.soir?.etat !== "declaree" && j.soir?.etat !== "non_renseignee"
+          : (j?.etat || "attendu") === "attendu";
+        if (!enAttente) continue;
+        const suivi = soirMoment ? j.soir || {} : j || {};
+        if (close) {
+          await ref.set(soirMoment
+            ? { soir: { ...suivi, etat: "non_renseignee", clotureLe: maintenant }, majLe: FieldValue.serverTimestamp() }
+            : { ...baseJour(date, m, e, config), etat: "non_renseignee", clotureLe: maintenant, majLe: FieldValue.serverTimestamp() }, { merge: true });
+          manquants.push(m.nom);
+          continue;
+        }
+        const rang = rangDu(config, minutes, (suivi.rappels || []).map((r) => r.rang), moment);
+        if (rang === null) continue;
+        const titre = soirMoment
+          ? (rang === 0 ? "🌙 Pointage du soir : fin de journée" : `⏰ Rappel ${rang} : fin de journée non pointée`)
+          : (rang === 0 ? "🕗 Pointage : déclarez votre situation du jour" : `⏰ Rappel ${rang} : situation du jour non déclarée`);
+        const n = m.uid ? await envoyer([m.uid], { titre, corps: `${e.site} — touchez pour pointer`, tag: `pointage-${moment}-${date}` }) : 0;
+        envois += n;
+        const rappels = [...(suivi.rappels || []), { rang, at: maintenant, remis: n > 0 }];
+        // Après le 2e rappel (ou tout de suite pour une personne sans compte) : alerte aux responsables
+        const escalader = (rang >= RANG_ESCALADE || !m.uid) && !suivi.escalade;
+        const escalade = escalader ? { at: maintenant, rang } : suivi.escalade || null;
+        await ref.set(soirMoment
+          ? { soir: { ...suivi, etat: "attendu", rappels, escalade }, majLe: FieldValue.serverTimestamp() }
+          : { ...baseJour(date, m, e, config), etat: "attendu", rappels, escalade, majLe: FieldValue.serverTimestamp() }, { merge: true });
+        if (escalader) manquants.push(m.nom);
       }
-      const deja = j.exists ? (j.data().rappels || []).map((r) => r.rang) : [];
-      const rang = rangDu(config, minutes, deja);
-      if (rang === null) continue;
-      const titre = rang === 0 ? "🕗 Pointage : déclarez votre situation du jour" : `⏰ Rappel ${rang} : situation du jour non déclarée`;
-      const n = m.uid ? await envoyer([m.uid], { titre, corps: `${e.site} — touchez pour pointer`, tag: `pointage-${date}` }) : 0;
-      envois += n;
-      await ref.set({
-        date, cle: m.cle, nom: m.nom, uid: m.uid || null, fonction: m.fonction || "", site: e.site, siteKey: e.id,
-        superviseurUids: e.superviseurUids || [], etat: "attendu",
-        rappels: FieldValue.arrayUnion({ rang, at: maintenant, remis: n > 0 }), majLe: FieldValue.serverTimestamp(),
-      }, { merge: true });
-      // Après le 2e rappel (ou tout de suite pour une personne sans compte) : alerte au responsable
-      if ((rang >= RANG_ESCALADE || !m.uid) && !(j.exists && j.data().escalade)) {
-        await ref.set({ escalade: { at: maintenant, rang } }, { merge: true });
-        manquants.push(m.nom);
+      if (manquants.length) {
+        const quoi = soirMoment ? "fin(s) de journée" : "situation(s) du jour";
+        envois += await envoyer([...config.superviseurUids, ...(close ? config.rhUids : [])], {
+          titre: close ? `📋 ${e.site} : ${manquants.length} ${quoi} non renseignée(s)` : `⚠️ ${e.site} : ${manquants.length} ${quoi} non pointée(s)`,
+          corps: manquants.slice(0, 8).join(", ") + (manquants.length > 8 ? "…" : "") + (close ? "" : " — relancez ou pointez pour eux"),
+          tag: `pointage-equipe-${e.id}-${date}-${moment}${close ? "-fin" : ""}`,
+        });
       }
-    }
-    if (manquants.length) {
-      envois += await envoyer([...(e.superviseurUids || []), ...(close ? config.rhUids : [])], {
-        titre: close ? `📋 ${e.site} : ${manquants.length} situation(s) non renseignée(s) ce soir` : `⚠️ ${e.site} : ${manquants.length} pointage(s) en attente`,
-        corps: manquants.slice(0, 8).join(", ") + (manquants.length > 8 ? "…" : "") + (close ? "" : " — relancez ou pointez pour eux"),
-        tag: `pointage-equipe-${e.id}-${date}${close ? "-fin" : ""}`,
-      });
     }
   }
-  return { sites: equipes.length, envois };
+  return { sites: equipes.length, moments, envois };
 }
 
 export const rappelsPointage = onSchedule(
