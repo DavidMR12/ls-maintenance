@@ -24,6 +24,8 @@ const db = getFirestore();
 export { traiterCommande } from "./comptes.js";
 // Caisse : notification au valideur suivant (rations, transport du personnel)
 export { onDemandeCaisseEcrite } from "./notifications-caisse.js";
+// Pointage : rappels de la situation du jour (toutes les 15 minutes)
+export { rappelsPointage } from "./pointage.js";
 
 const REGION = "europe-west1";
 const JETON_INVALIDE = new Set([

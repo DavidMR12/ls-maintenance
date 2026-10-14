@@ -42,6 +42,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomInt, randomBytes } from "node:crypto";
 import comptesInitiaux from "./shared/comptes-initiaux.json" with { type: "json" };
 import { COMMANDES_CAISSE } from "./caisse.js";
+import { COMMANDES_POINTAGE } from "./pointage.js";
 
 const REGION = "europe-west1";
 const DOMAINE = "comptes.lslogistic-transport.com";
@@ -368,6 +369,7 @@ const COMMANDES = {
   initialiserComptes, migrerProfilsCaisse, connexionSansMotDePasse, definirPremierMotDePasse, reinitialiserMotDePasse, supprimerMotDePasseCommun, definirMotDePasseCompte, creerComptesInitiaux, creerCompte,
   modifierCompte, activerSupport, changerRoleTest,
   ...COMMANDES_CAISSE,
+  ...COMMANDES_POINTAGE,
 };
 /** Commandes possibles sans connexion (les règles Firestore appliquent la même liste) */
 const SANS_CONNEXION = ["initialiserComptes", "connexionSansMotDePasse", "definirPremierMotDePasse"];

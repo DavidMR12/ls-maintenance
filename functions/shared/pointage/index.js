@@ -1,0 +1,160 @@
+// Module Pointage — logique métier pure (aucune dépendance Firebase), partagée entre l'application
+// et les Cloud Functions. Cahier des charges « Pointage et rapport d'activité » V1.1 du 13/10/2026,
+// étape 1 (pointage sans argent) ; réponses de la Direction du 14/10/2026 : prise de service à 8 h
+// pour toute l'entreprise, photo obligatoire, GPS facultatif.
+//
+// Une « journée » = une personne × une date (heure d'Abidjan = UTC, sans changement d'heure) :
+//   attendu → declaree → validee | retournee (re-déclarable) ; non_renseignee à la clôture de la fenêtre.
+// Le silence ne vaut jamais absence (NTF-06) : « non renseignée » reste une anomalie à traiter.
+
+/** Situations du jour (PNT-09, NTF-02) */
+export const SITUATIONS = [
+  { k: "en_fonction_camion", libelle: "En fonction avec camion / engin", court: "Avec camion", surSite: true, vehicule: true, photo: true },
+  { k: "sans_camion", libelle: "Sur site sans camion", court: "Sans camion", surSite: true, motif: true, photo: true },
+  { k: "repos", libelle: "Repos sur site", court: "Repos", surSite: true, photo: true },
+  { k: "malade", libelle: "Malade", court: "Malade", surSite: false, photo: false },
+  { k: "conge", libelle: "Congé / permission", court: "Congé", surSite: false, photo: false },
+  { k: "mission", libelle: "Mission / déplacement", court: "Mission", surSite: false, lieu: true, photo: true },
+  { k: "autre", libelle: "Autre (préciser)", court: "Autre", surSite: false, commentaire: true, photo: true },
+];
+export const situationDe = (k) => SITUATIONS.find((s) => s.k === k) || null;
+
+/** Motifs « sur site sans camion » (VEH-03) */
+export const MOTIFS_SANS_CAMION = ["Travail sans camion", "Attente", "Aide", "Formation", "Entretien"];
+
+export const ETATS_JOUR = {
+  attendu: { libelle: "Situation non déclarée", couleur: "#ED7D31" },
+  declaree: { libelle: "Déclarée – à confirmer", couleur: "#FFC000" },
+  validee: { libelle: "Confirmée par le responsable", couleur: "#00B050" },
+  retournee: { libelle: "Retournée – à corriger", couleur: "#C00000" },
+  non_renseignee: { libelle: "Non renseignée (fin de journée)", couleur: "#C00000" },
+};
+
+export const CONFIG_POINTAGE_DEFAUT = {
+  heure: "08:00", // prise de service (décision du 14/10/2026)
+  fin: "18:00", // clôture de la fenêtre de rappels
+  sitesActifs: [], // sites où le pointage est en service (pilote)
+  rhUids: [], // destinataires RH du point de fin de journée
+};
+
+const hhmm = (s, defaut) => (/^\d{2}:\d{2}$/.test(String(s || "")) ? String(s) : defaut);
+const minutes = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+
+/** Configuration complète et propre */
+export function fusionnerConfigPointage(c) {
+  const x = { ...CONFIG_POINTAGE_DEFAUT, ...(c || {}) };
+  x.heure = hhmm(x.heure, CONFIG_POINTAGE_DEFAUT.heure);
+  x.fin = hhmm(x.fin, CONFIG_POINTAGE_DEFAUT.fin);
+  if (minutes(x.fin) <= minutes(x.heure)) x.fin = CONFIG_POINTAGE_DEFAUT.fin;
+  x.sitesActifs = [...new Set((Array.isArray(x.sitesActifs) ? x.sitesActifs : []).map(String).filter(Boolean))];
+  x.rhUids = [...new Set((Array.isArray(x.rhUids) ? x.rhUids : []).map(String).filter(Boolean))];
+  return x;
+}
+
+/**
+ * Cadence des sollicitations (section 22) : à l'heure prévue, +30 min, +1 h, puis toutes les 2 h
+ * jusqu'à la fin de la fenêtre. Rang 2 (2e rappel) : alerte nominative au responsable.
+ * @returns minutes depuis minuit de chaque envoi
+ */
+export function cadenceRappels(config) {
+  const c = fusionnerConfigPointage(config);
+  const debut = minutes(c.heure);
+  const fin = minutes(c.fin);
+  const l = [debut, debut + 30, debut + 60];
+  for (let t = debut + 180; t < fin; t += 120) l.push(t);
+  return l.filter((t) => t < fin);
+}
+export const RANG_ESCALADE = 2;
+
+/** Date métier (AAAA-MM-JJ) et minutes depuis minuit, heure d'Abidjan (UTC+0) */
+export function horloge(ms = Date.now()) {
+  const d = new Date(ms);
+  const date = d.toISOString().slice(0, 10);
+  return { date, minutes: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+
+/** Prochain rang de sollicitation dû (ou null), sachant les rangs déjà envoyés */
+export function rangDu(config, minutesMaintenant, dejaEnvoyes = []) {
+  const cad = cadenceRappels(config);
+  let dernier = -1;
+  cad.forEach((t, i) => { if (t <= minutesMaintenant) dernier = i; });
+  if (dernier < 0 || dejaEnvoyes.includes(dernier)) return null;
+  return dernier;
+}
+
+/** La fenêtre du jour est-elle close ? */
+export const fenetreClose = (config, minutesMaintenant) => minutesMaintenant >= minutes(fusionnerConfigPointage(config).fin);
+
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+
+/** Clé d'une personne : son compte, sinon son nom (personnel sans compte, pointé par son responsable) */
+export const clePersonne = (m) => (m?.uid ? `u:${m.uid}` : `n:${norm(m?.nom).replace(/[^a-z0-9]+/g, "-")}`);
+/** Clé d'un site (identifiant de document) */
+export const cleSite = (site) => norm(site).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site";
+/** Identifiant du document d'une journée */
+export const idJour = (date, cle) => `${date}_${cle}`.replace(/[^\w:.-]/g, "-");
+
+/** Équipe nettoyée : superviseurs (comptes) et membres (personnel, avec ou sans compte), sans doublon */
+export function nettoyerEquipe(e) {
+  const vus = new Set();
+  const membres = (Array.isArray(e?.membres) ? e.membres : [])
+    .map((m) => ({ nom: String(m?.nom || "").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 80), uid: m?.uid ? String(m.uid) : null, fonction: String(m?.fonction || "").trim().slice(0, 60) }))
+    .filter((m) => m.nom.length >= 3)
+    .map((m) => ({ ...m, cle: clePersonne(m) }))
+    .filter((m) => !vus.has(m.cle) && vus.add(m.cle));
+  const sv = new Set();
+  const superviseurs = (Array.isArray(e?.superviseurs) ? e.superviseurs : [])
+    .filter((s) => s?.uid && !sv.has(s.uid) && sv.add(s.uid))
+    .map((s) => ({ uid: String(s.uid), nom: String(s.nom || "").trim().slice(0, 80) }));
+  return { site: String(e?.site || "").trim(), superviseurs, superviseurUids: superviseurs.map((s) => s.uid), membres };
+}
+
+/**
+ * Contrôle d'une déclaration (PNT-09, VEH-01 à VEH-03, NTF-07) ; `dernierCompteur` = dernière valeur
+ * connue du véhicule (VEH-04). @returns liste d'erreurs (vide = recevable)
+ */
+export function controlerDeclaration(v, { dernierCompteur = null, assiste = false } = {}) {
+  const e = [];
+  const s = situationDe(v?.situation);
+  if (!s) return ["Choisir la situation du jour."];
+  if (s.vehicule) {
+    if (!String(v.vehicule || "").trim()) e.push("Choisir le camion ou l'engin.");
+    const n = Number(v.compteur);
+    if (v.compteur === "" || v.compteur === null || v.compteur === undefined || !Number.isFinite(n) || n < 0) {
+      e.push(v.unite === "h" ? "Saisir l'horamètre de départ." : "Saisir le kilométrage de départ.");
+    } else if (dernierCompteur !== null && n < dernierCompteur) {
+      e.push(`Compteur inférieur au dernier relevé de ce véhicule (${dernierCompteur} ${v.unite === "h" ? "h" : "km"}) : vérifiez, ou déclarez un incident compteur à la maintenance.`);
+    }
+  }
+  if (s.motif && !MOTIFS_SANS_CAMION.includes(v.motif)) e.push("Indiquer ce que vous faites sans camion (travail, attente, aide…).");
+  if (s.lieu && String(v.lieu || "").trim().length < 3) e.push("Indiquer le lieu de la mission.");
+  if (s.commentaire && String(v.commentaire || "").trim().length < 4) e.push("Préciser la situation (commentaire obligatoire).");
+  if (s.photo && !v.photo) e.push(s.vehicule ? "Photo du compteur obligatoire." : "Photo obligatoire.");
+  if (assiste && String(v.motifAssistance || "").trim().length < 4) e.push("Indiquer pourquoi vous pointez à la place de la personne.");
+  return e;
+}
+
+/** Résumé d'une journée pour la liste de l'équipe */
+export function resumeJour(j) {
+  const s = situationDe(j?.situation);
+  if (!s) return "";
+  const d = j.details || {};
+  if (s.vehicule) return `${s.court} · ${d.vehicule || ""} · ${d.compteur ?? ""} ${d.unite === "h" ? "h" : "km"}`;
+  if (s.motif) return `${s.court} · ${d.motif || ""}`;
+  if (s.lieu) return `${s.court} · ${d.lieu || ""}`;
+  if (s.commentaire) return `${s.court} · ${d.commentaire || ""}`;
+  return s.court;
+}
+
+/** Comptes de l'équipe du jour : attendus, déclarés, confirmés, manquants */
+export function bilanEquipe(membres, jours) {
+  const parCle = new Map((jours || []).map((j) => [j.cle, j]));
+  const b = { attendus: membres.length, declares: 0, valides: 0, manquants: 0, aCorriger: 0 };
+  for (const m of membres) {
+    const j = parCle.get(m.cle);
+    const etat = j?.etat || "attendu";
+    if (etat === "validee") { b.valides += 1; b.declares += 1; } else if (etat === "declaree") b.declares += 1;
+    else if (etat === "retournee") { b.aCorriger += 1; b.declares += 1; } else b.manquants += 1;
+  }
+  return b;
+}

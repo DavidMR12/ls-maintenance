@@ -8,6 +8,8 @@ import Logo from "./Logo";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
+import PointageApp, { accesPointage } from "./pointage/PointageApp";
+import { suivreConfigPointage, suivreEquipes } from "./pointage/pointage-service";
 import VignetteArticle from "./IconeArticle";
 import {
   suivreSession, suivreAnnuaire, seDeconnecter, changerMonCode, messageErreur, appeler, rafraichirSession, LONGUEUR_MIN_MDP,
@@ -486,8 +488,14 @@ export default function App() {
   const [annuaire, setAnnuaire] = useState(undefined);
   const [activation, setActivation] = useState(false);
   const [module, setModule] = useState(() => {
+    // Lien d'une notification (ex. « /?module=pointage ») : ouvre directement le module
+    const demande = new URLSearchParams(window.location.search).get("module");
+    if (demande) return demande;
     try { return sessionStorage.getItem("ls-module"); } catch { return null; }
   });
+  // Pointage : accès selon les équipes des sites en service (lu après connexion)
+  const [configPointage, setConfigPointage] = useState(null);
+  const [equipesPointage, setEquipesPointage] = useState([]);
   const [menuOuvert, setMenuOuvert] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState(0);
   const [majDisponible, setMajDisponible] = useState(() => !!window.__lsMajDisponible);
@@ -509,6 +517,9 @@ export default function App() {
     try { m ? sessionStorage.setItem("ls-module", m) : sessionStorage.removeItem("ls-module"); } catch {}
   };
 
+  const uidSession = session?.uid;
+  useEffect(() => (uidSession ? suivreConfigPointage(setConfigPointage) : undefined), [uidSession]);
+  useEffect(() => (uidSession ? suivreEquipes(setEquipesPointage) : undefined), [uidSession]);
   useEffect(() => {
     const onMaj = () => setMajDisponible(true);
     window.addEventListener("ls-maj-disponible", onMaj);
@@ -1018,7 +1029,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 61 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 62 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1049,18 +1060,21 @@ export default function App() {
   }
   if (!me) return <Onboarding onSelect={saveMe} onActiverComptes={() => setActivation(true)} />;
 
-  // Portail : choix du module quand la personne a accès à la Maintenance et à la Caisse
+  // Portail : choix du module (Maintenance, Caisse, Pointage) selon les accès de la personne
   const modules = modeComptes
-    ? [session.roleMaintenance && "maintenance", session.roleCaisse && "caisse"].filter(Boolean)
+    ? [session.roleMaintenance && "maintenance", session.roleCaisse && "caisse",
+      accesPointage(session, configPointage, equipesPointage) && "pointage"].filter(Boolean)
     : ["maintenance"];
   const moduleActif = modules.includes(module) ? module : modules.length === 1 ? modules[0] : null;
   if (modeComptes && !moduleActif) {
     return <Portail session={session} modules={modules} onChoisir={choisirModule} onDeconnexion={seDeconnecter} version={VERSION} />;
   }
-  if (moduleActif === "caisse") {
+  if (moduleActif === "caisse" || moduleActif === "pointage") {
     return (
       <>
-        <CaisseApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
+        {moduleActif === "caisse"
+          ? <CaisseApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
+          : <PointageApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />}
         {menuOuvert && (
           <MenuUtilisateur session={session} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
             onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
@@ -1262,7 +1276,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
           </p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-              VERSION 61 — {new Date().toISOString().slice(0, 10)}
+              VERSION 62 — {new Date().toISOString().slice(0, 10)}
             </span>
           </div>
         </div>
@@ -1323,6 +1337,7 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version }) {
   const tuiles = {
     maintenance: { titre: "Maintenance", sous: "Pannes, interventions, parc, pneus, stock", icon: Wrench, couleur: "from-ls-blue-700 to-ls-blue-800" },
     caisse: { titre: "Caisse", sous: "Demandes de dépenses, validations, paiements", icon: Wallet, couleur: "from-ls-orange-500 to-ls-orange-600" },
+    pointage: { titre: "Pointage", sous: "Situation du jour, équipe, présence sur site", icon: CalendarCheck, couleur: "from-emerald-600 to-emerald-700" },
   };
   return (
     <div className="min-h-screen bg-gradient-to-br from-ls-blue-700 via-ls-blue-600 to-ls-blue-800 flex items-center justify-center p-4">
@@ -1578,7 +1593,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
     <div className="p-4 space-y-4">
       <div className="text-center">
         <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 61 — {new Date().toISOString().slice(0, 10)}
+          VERSION 62 — {new Date().toISOString().slice(0, 10)}
         </span>
       </div>
 
