@@ -25,6 +25,51 @@ export function etapesDuPalier(palier) {
   return roles.map((r) => ({ label: `Validation ${ROLE_COURT[r]}`, roles: [r] }));
 }
 
+// Validation finale de M. ou Mme SOULAMA (demande du SAF du 14/10/2026) : dernière étape de TOUTES les
+// demandes, après tous les autres valideurs ; un seul des deux suffit (rôle DG) ; personne d'autre ne
+// peut la donner, ni la Caisse, ni le compte support (permissions.js).
+export const ETAPE_FINALE = {
+  label: "Validation finale M. ou Mme SOULAMA", roles: ["DG"], niveau: "SOULAMA", strict: true, finale: true,
+};
+export const estEtapeFinale = (e) => !!e?.finale;
+
+/**
+ * Étapes terminées par la validation finale : la Direction est retirée des étapes précédentes (elle valide
+ * en dernier), une étape qui ne contenait que la Direction disparaît, puis l'étape finale est ajoutée.
+ */
+export function avecValidationFinale(etapes) {
+  const avant = (etapes || []).filter((e) => !e.finale)
+    .map((e) => ({ ...e, roles: (e.roles || []).filter((r) => r !== "DG") }))
+    .filter((e) => e.roles.length)
+    .map((e) => (e.label === "Validation financière" && e.roles.length === 1 ? { ...e, label: `Validation ${ROLE_COURT[e.roles[0]]}` } : e));
+  return [...avant, { ...ETAPE_FINALE, roles: [...ETAPE_FINALE.roles], fait: null }];
+}
+
+/**
+ * Demande écrite avant la validation finale (migration, une seule fois) : étape finale ajoutée aux demandes
+ * en attente ; une demande validée mais pas encore payée revient en attente de la validation finale, sauf si
+ * sa dernière étape (Direction seule) est déjà validée. Renvoie la demande modifiée, ou null.
+ */
+export function ajouterValidationFinale(d, now) {
+  if (!d || d.paiement || !["attente", "valide"].includes(d.statut)) return null;
+  const c = d.circuit || [];
+  if (c.some((e) => e.finale)) return null;
+  const note = (action) => ({ at: now, by: { uid: null, nom: "Application" }, action, note: "Demande du SAF du 14/10/2026" });
+  const derniere = c[c.length - 1];
+  const parDirection = (e) => (e?.roles || []).length === 1 && e.roles[0] === "DG";
+  if (d.statut === "valide") {
+    if (parDirection(derniere) && derniere.fait) {
+      return { ...d, circuit: c.map((e, i) => (i === c.length - 1 ? { ...e, ...ETAPE_FINALE, fait: e.fait } : e)) };
+    }
+    return { ...d, statut: "attente", etape: c.length, updatedAt: now,
+      circuit: [...c, { ...ETAPE_FINALE, roles: ["DG"], fait: null }],
+      histo: [...(d.histo || []), note("Remise en attente de la validation finale M. ou Mme SOULAMA")] };
+  }
+  const faites = c.slice(0, d.etape || 0);
+  return { ...d, circuit: [...faites, ...avecValidationFinale(c.slice(d.etape || 0))], updatedAt: now,
+    histo: [...(d.histo || []), note("Validation finale M. ou Mme SOULAMA ajoutée au circuit")] };
+}
+
 /**
  * Circuit complet, figé dans la demande à la création (ou à la ré-soumission).
  * @returns {{ palier: object, etapes: Array<{label, roles, fait: null}> }}
@@ -37,10 +82,10 @@ export function circuitPour(service, total, config, typeK = null) {
   if (t && Array.isArray(t.circuit) && t.circuit.length) {
     return {
       palier,
-      etapes: t.circuit.filter((c) => ROLES[c.role]).map((c) => ({
+      etapes: avecValidationFinale(t.circuit.filter((c) => ROLES[c.role]).map((c) => ({
         label: `Validation ${c.niveau || ROLE_COURT[c.role]}${c.nom ? ` (${c.nom})` : ""}`, roles: [c.role],
         ...(c.nom ? { nom: c.nom } : {}), ...(c.niveau ? { niveau: c.niveau } : {}), strict: true, fait: null,
-      })),
+      }))),
     };
   }
   const etapes = [];
@@ -49,5 +94,5 @@ export function circuitPour(service, total, config, typeK = null) {
     etapes.push({ label: `Accord ${ROLE_COURT[svc.role]} (${svc.nom.toLowerCase()})`, roles: [svc.role] });
   }
   etapesDuPalier(palier).forEach((e) => etapes.push(e));
-  return { palier, etapes: etapes.map((e) => ({ label: e.label, roles: e.roles, fait: null })) };
+  return { palier, etapes: avecValidationFinale(etapes.map((e) => ({ label: e.label, roles: e.roles, fait: null }))) };
 }

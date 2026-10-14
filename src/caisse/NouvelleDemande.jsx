@@ -6,7 +6,7 @@ import {
   CONSTANTES, ROLE_COURT, executantsPossibles, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
   controlerDemande, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock,
-  peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
+  peutEtreGroupe, groupeParTrajet, waveValide, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
   listeCamions, nettoyerCamions, listeSites, nettoyerSites,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN,
@@ -65,7 +65,7 @@ function valeurs(f, config, executants) {
   const pieces = estTypePieces(f.type);
   const sorte = sorteLignes({ type: f.type, service: f.service });
   // Paiement groupé : une ligne par personne (même calcul que le serveur)
-  const groupe = peutEtreGroupe(f.type) && f.groupeActif ? nettoyerGroupe(f.groupe) : null;
+  const groupe = peutEtreGroupe(f.type) && (f.groupeActif || groupeParTrajet(f.type)) ? nettoyerGroupe(f.groupe) : null;
   const lignes = groupe ? lignesDuGroupe(groupe, typeDe(f.type, config).nom) : f.lignes
     .map((l) => (pieces
       ? lignePiece({ ...l.piece, nom: l.piece.choix === "__autre" ? l.piece.libre.trim() : l.piece.choix, pos: localisationSaisie(l.piece) })
@@ -120,7 +120,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   useEffect(() => { if (!modif) ecrireBrouillon(f); }, [f, modif]);
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const groupeActif = peutEtreGroupe(f.type) && !!f.groupeActif;
+  // Transport du personnel : toujours une ligne par trajet (libellé, chauffeur, numéro Wave, montant)
+  const parTrajet = groupeParTrajet(f.type);
+  const groupeActif = peutEtreGroupe(f.type) && (!!f.groupeActif || parTrajet);
   // Fournisseurs déjà utilisés (suggestions pendant la saisie)
   const fournisseursConnus = useMemo(() => [...new Set(toutes.map((d) => String(d.fournisseur || "").trim()).filter(Boolean))].sort(), [toutes]);
   const optionsPersonnes = useMemo(() => personnes.map((p) => ({
@@ -278,14 +280,16 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           </>
         )}
 
-        {peutEtreGroupe(f.type) && (
+        {peutEtreGroupe(f.type) && !parTrajet && (
           <label className="flex items-start gap-2 rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 text-sm">
             <input type="checkbox" checked={!!f.groupeActif} onChange={(e) => set("groupeActif", e.target.checked)} className="w-5 h-5 mt-0.5" />
             <span><b>Paiement groupé</b> : plusieurs personnes payées d’un coup, chacune avec son numéro et son montant.</span>
           </label>
         )}
         {groupeActif ? (
-          <EditeurGroupe groupe={f.groupe || []} personnes={personnes} mobile={estMobileMoney(f.mode)} onChange={(g) => set("groupe", g)} />
+          parTrajet
+            ? <EditeurTrajets groupe={f.groupe || []} personnes={personnes} onChange={(g) => set("groupe", g)} />
+            : <EditeurGroupe groupe={f.groupe || []} personnes={personnes} mobile={estMobileMoney(f.mode)} onChange={(g) => set("groupe", g)} />
         ) : (<>
         <div className="space-y-2">
           {sorte === "ration" && <p className="text-xs text-slate-500">Une ligne par chauffeur. <b className="text-red-700">Date, chauffeur, immatriculation et montant sont obligatoires</b> : la demande ne part pas tant qu’un champ en rouge est vide.</p>}
@@ -989,6 +993,50 @@ function EditeurGroupe({ groupe, personnes, mobile, onChange }) {
           className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold disabled:opacity-40">Appliquer à tous</button>
       </div>
       <p className="text-sm font-bold text-ls-blue-800">{groupe.length} personne(s) · {formatF(total)}</p>
+    </div>
+  );
+}
+
+/**
+ * Transport du personnel (demande du SAF du 13/10/2026) : une ligne par trajet, dans l'ordre
+ * 1. libellé (trajet et motif), 2. chauffeur (liste), 3. numéro Wave (10 chiffres), 4. montant ; tous obligatoires.
+ */
+function EditeurTrajets({ groupe, personnes, onChange }) {
+  const maj = (i, champs) => onChange(lignes.map((p, j) => (j === i ? { ...p, ...champs } : p)));
+  const lignes = groupe.length ? groupe : [{ lib: "", nom: "", wave: "", montant: "" }];
+  const total = lignes.reduce((s, p) => s + (Math.round(Number(p.montant)) || 0), 0);
+  // Chauffeurs d'abord (conducteurs de la paie) ; toute la liste si aucun n'est reconnu
+  const chauffeurs = personnes.filter((p) => /CONDUC|CHAUFF/i.test(`${p.categorie} ${p.poste}`));
+  const liste = chauffeurs.length ? chauffeurs : personnes;
+  const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
+  const waveOk = (w) => waveValide(w);
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-slate-500">Une ligne par trajet. <b className="text-red-700">Libellé, chauffeur, numéro Wave (10 chiffres) et montant sont obligatoires.</b></p>
+      {lignes.map((p, i) => (
+        <div key={i} className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 grid grid-cols-2 sm:grid-cols-[1fr_14rem_9rem_7rem_auto] gap-2 items-end">
+          <Champ label="1. Libellé" requis className="col-span-2 sm:col-span-1">
+            <input value={p.lib || ""} onChange={(e) => maj(i, { lib: e.target.value })} placeholder="ex. Transport Tongon → Abidjan pour repos"
+              className={`${classeSaisie} w-full ${manque(p.lib)}`} />
+          </Champ>
+          <Champ label="2. Chauffeur" requis className="col-span-2 sm:col-span-1">
+            <SelectPersonne valeur={p.nom || ""} personnes={liste} vide="Choisir le chauffeur" className={manque(p.nom)} onChange={(nom) => maj(i, { nom })} />
+          </Champ>
+          <Champ label="3. N° Wave" requis>
+            <input type="tel" inputMode="numeric" value={p.wave || ""} onChange={(e) => maj(i, { wave: e.target.value })} placeholder="07 07 12 34 56"
+              className={`${classeSaisie} w-full ${waveOk(p.wave) ? "" : "!border-red-400 !bg-red-50"}`} />
+          </Champ>
+          <Champ label="4. Montant" requis>
+            <input type="number" inputMode="numeric" min="0" step="1" value={p.montant ?? ""} onChange={(e) => maj(i, { montant: e.target.value })} placeholder="FCFA"
+              className={`${classeSaisie} w-full ${manque(p.montant)}`} />
+          </Champ>
+          <button type="button" onClick={() => onChange(lignes.filter((_, j) => j !== i))} aria-label="Retirer la ligne"
+            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 justify-self-end"><X className="w-4 h-4" /></button>
+        </div>
+      ))}
+      <button type="button" onClick={() => onChange([...lignes, { lib: "", nom: "", wave: "", montant: "" }])}
+        className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter un trajet</button>
+      <p className="text-sm font-bold text-ls-blue-800">{groupe.length} ligne(s) · {formatF(total)}</p>
     </div>
   );
 }

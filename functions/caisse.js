@@ -20,7 +20,7 @@ import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
-  validerPersonnel, avecEtat, etatDe,
+  validerPersonnel, avecEtat, etatDe, ajouterValidationFinale,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   COMPTES, compteDuMode, soldeWaveInsuffisant,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
@@ -38,7 +38,7 @@ function utilisateurCaisse(request) {
   if (!request.auth) throw new ErreurCaisse("unauthenticated", "Connexion requise.");
   const t = request.auth.token;
   if (t.actif !== true || !ROLES[t.c]) throw new ErreurCaisse("permission-denied", "Accès à la Caisse requis.");
-  return { uid: request.auth.uid, nom: request.auth.nom || "", roles: [t.c] };
+  return { uid: request.auth.uid, nom: request.auth.nom || "", roles: [t.c], support: t.t === true };
 }
 
 async function lireConfig() {
@@ -341,6 +341,28 @@ async function recalculerEtatsDemandes(request) {
 }
 
 /**
+ * Validation finale de M. ou Mme SOULAMA (v67) ajoutée aux demandes déjà en circuit, une seule fois :
+ * lancé automatiquement par le premier compte DG qui ouvre la Caisse. Marqueur : caisse_config/migrations.finale
+ */
+async function migrerValidationFinale(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.includes("DG")) throw new ErreurCaisse("permission-denied", "Réservé à la Direction.");
+  const snap = await db().collection("demandes").where("statut", "in", ["attente", "valide"]).get();
+  const now = Date.now();
+  let n = 0;
+  let batch = db().batch();
+  for (const doc of snap.docs) {
+    const d = ajouterValidationFinale(doc.data(), now);
+    if (!d) continue;
+    batch.set(doc.ref, avecEtat(d));
+    if (++n % 400 === 0) { await batch.commit(); batch = db().batch(); }
+  }
+  batch.set(db().doc("caisse_config/migrations"), { finale: now }, { merge: true });
+  await batch.commit();
+  return { ok: true, n };
+}
+
+/**
  * Mouvements écrits avant la v57 : compte (tous sur le solde Wave) et résumé de la demande complétés
  * (filtres des opérations journalières, lecture par le N1). Une seule fois : migrations.mouvements
  */
@@ -526,7 +548,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
 
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, refuserDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
-  recalculerEtatsDemandes, completerMouvements, definirCodeCaisse, reinitialiserCodeCaisse, habiliterPayeur,
+  recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,
   receptionnerLotPneus, transfererPneus, retournerPneusAuDepot,

@@ -196,11 +196,15 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       </Carte>
 
       {d.groupe?.length > 0 && (
-        <Carte titre={`Paiement groupé (${d.groupe.length} personnes)`}>
+        <Carte titre={d.groupe.some((p) => p.lib) ? `Détail du transport (${d.groupe.length} ligne${d.groupe.length > 1 ? "s" : ""})` : `Paiement groupé (${d.groupe.length} personnes)`}>
           <table className="w-full text-sm">
+            {d.groupe.some((p) => p.lib) && (
+              <thead><tr className="text-left text-[11px] uppercase text-slate-500"><th className="pr-2">Libellé</th><th className="pr-2">Chauffeur</th><th className="pr-2">N° Wave</th><th className="text-right">Montant</th></tr></thead>
+            )}
             <tbody>
               {d.groupe.map((p, i) => (
                 <tr key={i} className="border-b border-slate-100">
+                  {d.groupe.some((x) => x.lib) && <td className="py-1.5 pr-2">{p.lib || "—"}</td>}
                   <td className="py-1.5 pr-2">{p.nom}</td>
                   <td className="py-1.5 pr-2 font-mono text-xs text-slate-600 whitespace-nowrap">{p.wave || "—"}</td>
                   <td className="py-1.5 text-right whitespace-nowrap">{formatF(p.montant)}</td>

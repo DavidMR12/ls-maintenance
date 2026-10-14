@@ -3,7 +3,7 @@
 import { CONSTANTES } from "./config-defaut.js";
 import { circuitPour, plafondPrecedent } from "./circuit.js";
 import { estMobileMoney } from "./montants.js";
-import { waveValide } from "./groupe.js";
+import { waveValide, groupeParTrajet } from "./groupe.js";
 import { norm, formatF, formatDate, aujourdhui } from "./outils.js";
 import { controlerProformas } from "./proformas.js";
 import { controlerLignes, enginsParLigne, camionsDesLignes, sorteLignes } from "./lignes.js";
@@ -101,13 +101,16 @@ export function controlerDemande(v, ctx) {
   lignes.length && v.montant > 0 ? ok(`${lignes.length} ligne(s) · total ${formatF(v.total)}`) : ko("Saisir au moins une ligne avec un montant");
   // Rations et transport administratif : libellé fabriqué à partir de la date, du nom et de la nature
   if (!["ration", "admin"].includes(sorteLignes(v)) && lignes.some((l) => l.mt > 0 && !l.lib)) ko("Chaque montant doit avoir un libellé");
+  const trajets = groupeParTrajet(v.type);
+  if (trajets && !groupe) ko("Transport du personnel : au moins une ligne (libellé, chauffeur, numéro Wave, montant)");
   if (groupe) {
-    ok(`Paiement groupé : ${groupe.length} personne(s)`);
+    ok(trajets ? `Transport du personnel : ${groupe.length} ligne(s)` : `Paiement groupé : ${groupe.length} personne(s)`);
     groupe.forEach((p, i) => {
-      const n = `Personne ${i + 1}${p.nom ? ` (${p.nom})` : ""}`;
-      if (String(p.nom || "").trim().length < 3) ko(`${n} : nom manquant`);
+      const n = `${trajets ? "Ligne" : "Personne"} ${i + 1}${p.nom ? ` (${p.nom})` : ""}`;
+      if (trajets && String(p.lib || "").trim().length < 3) ko(`${n} : libellé du trajet manquant`);
+      if (String(p.nom || "").trim().length < 3) ko(`${n} : ${trajets ? "chauffeur" : "nom"} manquant`);
+      if ((trajets || estMobileMoney(v.mode)) && !waveValide(p.wave)) ko(`${n} : numéro Wave à 10 chiffres obligatoire`);
       if (!(p.montant > 0)) ko(`${n} : montant manquant`);
-      if (estMobileMoney(v.mode) && !waveValide(p.wave)) ko(`${n} : numéro Wave à 10 chiffres obligatoire`);
     });
   } else {
     (v.benef || "").length >= 3 ? ok(`Bénéficiaire nommé : ${v.benef}`) : ko("Indiquer le nom de la personne autorisée à recevoir les fonds");

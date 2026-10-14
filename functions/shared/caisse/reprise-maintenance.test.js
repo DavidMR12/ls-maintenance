@@ -80,7 +80,8 @@ describe("Reprise des achats de la Maintenance", () => {
     expect(v.statut).toBe("attente");
     expect(peutValider(v, RAF, config)).toBe(true);
     expect(groupePriorite(v, RAF)).toBe(1);
-    const apresRaf = avecEtat(valider(v, RAF, config, { now: NOW }));
+    const apresRaf = avecEtat(valider(avecEtat(valider(v, RAF, config, { now: NOW })), DG, config, { now: NOW }));
+    expect(apresRaf.circuit.at(-1).finale).toBe(true);
     expect(apresRaf.etat).toBe("a_payer");
     const paye = avecEtat(payer(apresRaf, RAF, config, { now: NOW, mode: "Espèces" }));
     expect(paye.etat).toBe("paye_attente");

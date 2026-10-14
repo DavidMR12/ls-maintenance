@@ -7,7 +7,7 @@
 // Première étape du circuit : l'accord du responsable maintenance, donné seulement dans le module
 // Maintenance (Contrôle) ; ensuite les étapes habituelles du palier (RAF, Direction), puis le paiement.
 // La demande suit la saisie tant que cet accord n'est pas donné ; ensuite elle vit dans la Caisse.
-import { palierPour, etapesDuPalier } from "./circuit.js";
+import { palierPour, etapesDuPalier, avecValidationFinale } from "./circuit.js";
 import { calculerTotaux } from "./montants.js";
 import { typeDe, POUR_STOCK, nettoyerSites } from "./controles.js";
 import { moisDe } from "./outils.js";
@@ -116,8 +116,8 @@ function champsDepuisSaisie(e, idSaisie, config) {
   };
 }
 
-const circuitDe = (total, config) =>
-  [{ ...ETAPE_MAINTENANCE }, ...etapesDuPalier(palierPour(total, config.seuils)).map((x) => ({ label: x.label, roles: x.roles, fait: null }))];
+const circuitDe = (total, config) => avecValidationFinale(
+  [{ ...ETAPE_MAINTENANCE }, ...etapesDuPalier(palierPour(total, config.seuils)).map((x) => ({ label: x.label, roles: x.roles, fait: null }))]);
 
 const histo = (nom, at, action, note = "") => ({ at, by: { uid: null, nom }, action, note });
 

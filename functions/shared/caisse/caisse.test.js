@@ -78,11 +78,11 @@ describe("Circuit de validation", () => {
   });
   it("accord préalable du responsable technique pour la Maintenance", () => {
     const c = circuitPour("Maintenance", 20000, config);
-    expect(c.etapes.map((e) => e.label)).toEqual(["Accord Resp. technique (maintenance)", "Validation financière"]);
+    expect(c.etapes.map((e) => e.label)).toEqual(["Accord Resp. technique (maintenance)", "Validation RAF", "Validation finale M. ou Mme SOULAMA"]);
     expect(c.etapes[0].roles).toEqual(["TECH"]);
   });
   it("pas d'accord préalable pour l'Opération", () => {
-    expect(circuitPour("Opération", 20000, config).etapes).toHaveLength(1);
+    expect(circuitPour("Opération", 20000, config).etapes).toHaveLength(2);
   });
   it("palier sans rôle valide : repli sur la DG", () => {
     expect(etapesDuPalier({ mode: "tous", roles: ["XXX"] })).toEqual([{ label: "Validation", roles: ["DG"] }]);
@@ -293,7 +293,7 @@ describe("Transitions", () => {
       { now: NOW + 1, nouvellesPhotos: [{ id: "b" }] });
     expect(m.statut).toBe("attente");
     expect(m.etape).toBe(0);
-    expect(m.circuit).toHaveLength(1);
+    expect(m.circuit).toHaveLength(2);
     expect(m.photos.map((p) => p.id)).toEqual(["a", "b"]);
     expect(m.paiement).toBeNull();
     expect(m.histo.at(-1).action).toBe("Modifiée et renvoyée en validation");
@@ -534,7 +534,7 @@ describe("salaire : circuit RAF → DG (Mme Koné ne valide plus)", () => {
   const salaire = () => nouvelle({ type: "salaire", service: "Administration", lignes: [{ lib: "Salaire octobre", mt: 250000 }] });
   it("deux étapes dans l'ordre, quel que soit le montant ; la DG ne peut pas sauter l'ordre", () => {
     const d = salaire();
-    expect(d.circuit.map((e) => e.label)).toEqual(["Validation RAF", "Validation DG"]);
+    expect(d.circuit.map((e) => e.label)).toEqual(["Validation RAF", "Validation finale M. ou Mme SOULAMA"]);
     expect(peutValider(d, DG, config)).toBe(false);
     expect(peutValider(d, TILO, config)).toBe(false);
     let x = valider(d, RAF, config, { now: NOW });
@@ -575,14 +575,14 @@ describe("la RAF habilitée valide et paie (elle supplée la caisse)", () => {
 describe("paiement groupé (plusieurs personnes et numéros)", () => {
   const groupe = [{ nom: "KOUAME YAO", wave: "0700000001", montant: 5000 }, { nom: "TRAORE MOUSSA", wave: "0700000002", montant: 3000 }];
   it("génère une ligne par personne et le bénéficiaire", () => {
-    const d = nouvelle({ type: "transport", groupe, lignes: [{ lib: "ignorée", mt: 1 }], benef: "" });
-    expect(d.lignes).toEqual([{ lib: "Transport personnel — KOUAME YAO", mt: 5000 }, { lib: "Transport personnel — TRAORE MOUSSA", mt: 3000 }]);
+    const d = nouvelle({ type: "heures_sup", service: "Administration", groupe, lignes: [{ lib: "ignorée", mt: 1 }], benef: "" });
+    expect(d.lignes).toEqual([{ lib: "Heures supplémentaires — KOUAME YAO", mt: 5000 }, { lib: "Heures supplémentaires — TRAORE MOUSSA", mt: 3000 }]);
     expect(d.total).toBe(8000);
     expect(d.benef).toBe("Paiement groupé — 2 personne(s)");
     expect(d.groupe).toHaveLength(2);
   });
   it("mobile money : chaque personne doit avoir un numéro valide", () => {
-    const v = { ...form({ type: "transport", mode: "Mobile money (Wave)" }), groupe: [{ ...groupe[0], wave: "07" }] };
+    const v = { ...form({ type: "heures_sup", service: "Administration", mode: "Mobile money (Wave)" }), groupe: [{ ...groupe[0], wave: "07" }] };
     expect(() => creerDemande(v, SUP, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow("numéro Wave");
   });
   it("ignoré pour un type qui ne se paie pas en groupe", () => {
@@ -595,6 +595,24 @@ describe("paiement groupé (plusieurs personnes et numéros)", () => {
       { nom: "BAMBA ISSA", wave: "0700000003", montant: "2500" },
     ]);
     expect(nettoyerGroupe([{ nom: " a  b ", wave: "07 00", montant: "1 500" }, {}])).toEqual([{ nom: "a b", wave: "0700", montant: 1500 }]);
+  });
+});
+
+describe("transport du personnel : une ligne par trajet (SAF, 13/10/2026)", () => {
+  const T = (o = {}) => ({ lib: "Transport Tongon → Abidjan pour repos", nom: "KOUASSI JEAN", wave: "07 07 12 34 56", montant: 15000, ...o });
+  const v = (groupe, mode = "Espèces") => ({ ...form({ type: "transport", mode }), groupe });
+  it("libellé, chauffeur, numéro Wave et montant sur chaque ligne", () => {
+    const d = creerDemande(v([T(), T({ lib: "Transport Abidjan → Tongon retour de repos", nom: "YAO PAUL", wave: "0505987654" })]), SUP, config, { now: NOW, num: "n", photos: [PHOTO] });
+    expect(d.lignes.map((l) => l.lib)).toEqual(["Transport Tongon → Abidjan pour repos — KOUASSI JEAN", "Transport Abidjan → Tongon retour de repos — YAO PAUL"]);
+    expect(d.groupe[0]).toEqual({ lib: "Transport Tongon → Abidjan pour repos", nom: "KOUASSI JEAN", wave: "0707123456", montant: 15000 });
+    expect(d.total).toBe(30000);
+  });
+  it("chaque champ manquant bloque, numéro Wave exigé même hors mobile money", () => {
+    expect(() => creerDemande(v([T({ lib: "" })]), SUP, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow("libellé du trajet");
+    expect(() => creerDemande(v([T({ nom: "" })]), SUP, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow("chauffeur manquant");
+    expect(() => creerDemande(v([T({ wave: "07 07 12" })]), SUP, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow("numéro Wave");
+    expect(() => creerDemande(v([T({ montant: 0 })]), SUP, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow(/montant/);
+    expect(() => creerDemande(v([]), SUP, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow();
   });
 });
 
@@ -644,8 +662,8 @@ describe("statuts, couleurs et justificatifs (cahier SAF, points 1, 2, 13)", () 
     d = valider(d, TECH, config, { now: NOW });
     expect(niveauAttendu(d)).toBe("RAF");
     d = valider(d, RAF, config, { now: NOW });
-    expect(libelleEtat(d)).toBe("En attente de validation – Direction");
-    expect(niveauAttendu(nouvelle())).toBe("RAF / Direction");
+    expect(libelleEtat(d)).toBe("En attente de validation – SOULAMA");
+    expect(niveauAttendu(nouvelle())).toBe("RAF");
   });
   it("validée → à payer → payée, justificatif en attente → justifiée", () => {
     let d = { ...nouvelle(), statut: "valide" };
@@ -770,8 +788,8 @@ describe("circuit transport et ration : N1 TRAORE IBRAHIMA → RAF → Direction
   const KAMARA = { uid: "k", nom: "KAMARA JAMES IBRAHIM", roles: ["OPS"] };
   const d = (o = {}) => creerDemande(form(o), SUP, cfg, { now: NOW, num: "LS-2610-009", photos: [PHOTO] });
   it("rations et transport du personnel : trois niveaux, quel que soit le montant", () => {
-    expect(d().circuit.map((e) => e.label)).toEqual(["Validation N1", "Validation RAF", "Validation DG"]);
-    expect(d({ type: "transport", lignes: [{ lib: "Transport", mt: 900000 }] }).circuit).toHaveLength(3);
+    expect(d().circuit.map((e) => e.label)).toEqual(["Validation N1", "Validation RAF", "Validation finale M. ou Mme SOULAMA"]);
+    expect(d({ type: "transport", groupe: [{ lib: "Tongon → Abidjan", nom: "KOUAME YAO", wave: "0700000001", montant: 900000 }] }).circuit).toHaveLength(3);
     expect(libelleEtat(d())).toBe("En attente de validation – N1");
     expect(validerConfig({ ...CONFIG_DEFAUT }).config.types.find((t) => t.k === "transport").circuit).toEqual(CIRCUIT_TRANSPORT_RATION);
   });
@@ -783,7 +801,7 @@ describe("circuit transport et ration : N1 TRAORE IBRAHIMA → RAF → Direction
     expect(libelleEtat(x)).toBe("En attente de validation – RAF");
     expect(peutValider(x, DG, cfg)).toBe(false);
     x = valider(x, RAF, cfg, { now: NOW });
-    expect(libelleEtat(x)).toBe("En attente de validation – Direction");
+    expect(libelleEtat(x)).toBe("En attente de validation – SOULAMA");
     x = valider(x, DG, cfg, { now: NOW });
     expect(libelleEtat(x)).toBe("Validée – à payer");
   });
@@ -797,7 +815,7 @@ describe("circuit transport et ration : N1 TRAORE IBRAHIMA → RAF → Direction
     expect(niveauAttendu(m)).toBe("N1");
   });
   it("les autres types gardent leur circuit", () => {
-    expect(d({ type: "route", lignes: [{ lib: "Route", mt: 5000 }] }).circuit.some((e) => e.niveau)).toBe(false);
+    expect(d({ type: "route", lignes: [{ lib: "Route", mt: 5000 }] }).circuit.some((e) => e.niveau && !e.finale)).toBe(false);
   });
   it("notification au valideur suivant : création, validation, renvoi ; rien pour les autres types", () => {
     const c = d();
@@ -963,7 +981,7 @@ describe("lignes : rations, transport administratif, immatriculation en maintena
     expect(controlerDemande(avecTotaux(v([A()])), { config: cfg, photos: [PHOTO], aujourdhui: "2026-10-13" }).bloquant).toBe(false);
     expect(controlerDemande(avecTotaux(v([A({ nature: "" })])), { config: cfg, photos: [PHOTO], aujourdhui: "2026-10-13" }).bloquant).toBe(true);
     const d = creerDemande(v([A(), A({ nature: "Ration", mt: 3000 })]), SUP, cfg, { now: NOW, num: "n", photos: [PHOTO] });
-    expect(d.circuit.map((e) => e.label)).toEqual(["Validation RAF", "Validation DG"]);
+    expect(d.circuit.map((e) => e.label)).toEqual(["Validation RAF", "Validation finale M. ou Mme SOULAMA"]);
     expect(d.lignes[1].lib).toBe("13/10/2026 · Ration · NOMEL AKPESS ANDRE");
     expect(cfg.types.some((t) => t.k === "transport_admin")).toBe(true);
     expect(peutVoirDemande(d, { uid: "n1", roles: ["N1"] })).toBe(false);

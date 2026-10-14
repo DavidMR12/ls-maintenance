@@ -140,8 +140,14 @@ export async function exporterFicheDemande(d, { config, auteur, autres = [] }) {
     tableau({ body: doublons.map((m) => [m]) });
   }
   if (d.groupe?.length) {
-    section(`Paiement groupé (${d.groupe.length} personnes)`);
-    tableau({ head: [["Nom", "N° Wave", "Montant"]], columnStyles: { 2: { halign: "right" } }, body: d.groupe.map((p) => [p.nom, p.wave || "", formatF(p.montant)]) });
+    if (d.groupe.some((p) => p.lib)) {
+      section(`Détail du transport (${d.groupe.length} ligne(s))`);
+      tableau({ head: [["Libellé", "Chauffeur", "N° Wave", "Montant"]], columnStyles: { 3: { halign: "right" } },
+        body: d.groupe.map((p) => [p.lib || "", p.nom, p.wave || "", formatF(p.montant)]) });
+    } else {
+      section(`Paiement groupé (${d.groupe.length} personnes)`);
+      tableau({ head: [["Nom", "N° Wave", "Montant"]], columnStyles: { 2: { halign: "right" } }, body: d.groupe.map((p) => [p.nom, p.wave || "", formatF(p.montant)]) });
+    }
   }
   if (d.proformas?.length) {
     const r = proformaRetenue(d);

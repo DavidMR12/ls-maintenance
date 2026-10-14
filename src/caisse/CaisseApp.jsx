@@ -106,12 +106,14 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const profilsLances = React.useRef(false);
   useEffect(() => {
     if (!migrations || profilsLances.current || !navigator.onLine) return;
-    if (migrations.profils && migrations.mouvements) return;
+    if (migrations.profils && migrations.mouvements && migrations.finale) return;
     if (session.roleCaisse !== "DG") return;
     profilsLances.current = true;
     if (!migrations.profils) commandeCaisse("migrerProfilsCaisse", {}).catch((e) => console.error("Profils Caisse :", e));
     // Lot 4 : compte et résumé de la demande dans les anciens mouvements (opérations journalières)
     if (!migrations.mouvements) commandeCaisse("completerMouvements", {}).catch((e) => console.error("Mouvements :", e));
+    // v67 : validation finale de M. ou Mme SOULAMA ajoutée aux demandes déjà en circuit
+    if (!migrations.finale) commandeCaisse("migrerValidationFinale", {}).catch((e) => console.error("Validation finale :", e));
   }, [migrations, session.roleCaisse]);
   useEffect(() => {
     setDuMois(null);

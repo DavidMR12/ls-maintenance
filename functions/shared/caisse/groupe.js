@@ -5,6 +5,10 @@
 
 export const TYPES_GROUPES = ["transport", "salaire", "heures_sup", "repas", "avance", "sante"];
 export const peutEtreGroupe = (k) => TYPES_GROUPES.includes(k);
+// Transport du personnel (demande du SAF du 13/10/2026) : toujours une ligne par trajet, dans cet ordre :
+// libellé (trajet et motif), chauffeur (liste du personnel), numéro Wave (10 chiffres), montant ; tous obligatoires.
+export const TYPES_PAR_TRAJET = ["transport"];
+export const groupeParTrajet = (k) => TYPES_PAR_TRAJET.includes(k);
 
 /** Numéro mobile money valide : 10 chiffres, ou 13 chiffres commençant par 225 */
 export function waveValide(w) {
@@ -12,22 +16,23 @@ export function waveValide(w) {
   return ch.length === 10 || (ch.length === 13 && ch.startsWith("225"));
 }
 
-/** Liste nettoyée : [{ nom, wave, montant }] (lignes vides retirées, 500 au maximum) */
+/** Liste nettoyée : [{ lib?, nom, wave, montant }] (lignes vides retirées, 500 au maximum) */
 export function nettoyerGroupe(liste) {
   if (!Array.isArray(liste)) return [];
   return liste
     .map((p) => ({
+      ...(String(p?.lib || "").trim() ? { lib: String(p.lib).replace(/\s+/g, " ").trim().slice(0, 160) } : {}),
       nom: String(p?.nom || "").replace(/\s+/g, " ").trim().slice(0, 80),
       wave: String(p?.wave || "").replace(/[^\d+]/g, "").slice(0, 16),
       montant: Math.max(0, Math.round(Number(String(p?.montant ?? "").replace(/[\s ]/g, "")) || 0)),
     }))
-    .filter((p) => p.nom || p.montant || p.wave)
+    .filter((p) => p.lib || p.nom || p.montant || p.wave)
     .slice(0, 500);
 }
 
-/** Une ligne de montant par personne : « Transport personnel — KONE ALI » */
+/** Une ligne de montant par personne : « Transport personnel — KONE ALI », ou « [trajet] — KONE ALI » */
 export const lignesDuGroupe = (groupe, typeNom) =>
-  groupe.map((p) => ({ lib: `${typeNom} — ${p.nom || "?"}`, mt: p.montant }));
+  groupe.map((p) => ({ lib: `${p.lib || typeNom} — ${p.nom || "?"}`, mt: p.montant }));
 
 /** Libellé du bénéficiaire d'un paiement groupé */
 export const libelleGroupe = (groupe) => `Paiement groupé — ${groupe.length} personne(s)`;

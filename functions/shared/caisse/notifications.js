@@ -12,10 +12,11 @@ export const TYPES_NOTIFIES = ["ration", "transport"];
  * @returns {{ roles: string[], nom: string|null, titre: string, corps: string, tag: string }|null}
  */
 export function notificationValidation(avant, apres, id = "") {
-  if (!apres || apres.statut !== "attente" || !TYPES_NOTIFIES.includes(apres.type)) return null;
+  if (!apres || apres.statut !== "attente") return null;
   if (avant && avant.statut === "attente" && avant.etape === apres.etape) return null;
   const e = (apres.circuit || [])[apres.etape];
-  if (!e) return null;
+  // Validation finale SOULAMA : M. et Mme SOULAMA sont prévenus pour toutes les demandes
+  if (!e || (!TYPES_NOTIFIES.includes(apres.type) && !e.finale)) return null;
   return {
     roles: rolesEtape(e), nom: e.nom || null,
     titre: `🧾 À valider (${niveauAttendu(apres)}) : ${apres.typeNom || apres.type} ${formatF(apres.total)}`,

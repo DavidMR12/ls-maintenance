@@ -57,6 +57,8 @@ export function peutValider(d, u, config) {
   if (!e) return false;
   // Accord du responsable maintenance d'une demande reprise : donné seulement dans le module Maintenance
   if (e.maintenance) return false;
+  // Validation finale SOULAMA : la Direction seulement, jamais le compte support (demande du SAF du 14/10/2026)
+  if (e.finale) return a(u, "DG") && u?.support !== true;
   const parRole = rolesEtape(e).some((r) => a(u, r));
   // Ancienne première étape des salaires (Caisse, KONE TILOKENI) : Mme Koné ne valide plus, la RAF la supplée
   if (e.nom && (e.roles || []).includes("CAISSE")) return a(u, "RAF");
