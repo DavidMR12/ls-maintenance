@@ -20,7 +20,7 @@ import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
-  validerPersonnel, avecEtat, etatDe, ajouterValidationFinale,
+  validerPersonnel, avecEtat, etatDe, ajouterValidationFinale, decalerJours, JOURS_REPETITION,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   COMPTES, compteDuMode, soldeWaveInsuffisant,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
@@ -78,6 +78,13 @@ const proformasPropres = (l, now) => (Array.isArray(l) ? l : []).slice(0, MAX_PR
 /** Valeurs du formulaire avec des proformas vérifiées */
 const valeursPropres = (v, now) => ({ ...(v || {}), proformas: proformasPropres(v?.proformas, now) });
 
+/** Demandes datées des 90 jours qui précèdent `date` (contrôle des achats répétés) */
+async function demandesRecentes(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ""))) return [];
+  const snap = await db().collection("demandes").where("date", ">=", decalerJours(date, -JOURS_REPETITION)).get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
 /** Nouvelle demande : numéro LS-AAMM-NNN attribué dans la même transaction que l'écriture */
 async function creerDemande(request) {
   const u = utilisateurCaisse(request);
@@ -85,8 +92,9 @@ async function creerDemande(request) {
   const v = valeursPropres(request.data?.v, now);
   const config = await lireConfig();
   const photos = photosPropres(request.data?.photos, now);
+  const autres = await demandesRecentes(v.date);
   // Contrôles avant de consommer un numéro (lève une erreur si un contrôle bloque)
-  metier(() => transitionCreer(v, u, config, { now, num: "", photos }));
+  metier(() => transitionCreer(v, u, config, { now, num: "", photos, autres }));
   const mois = moisDe(v.date);
   if (!/^\d{4}-\d{2}$/.test(mois)) throw new ErreurCaisse("invalid-argument", "Date invalide.");
   const refCompteur = db().doc(`compteurs/${cleCompteur("LS", mois)}`);
@@ -95,7 +103,7 @@ async function creerDemande(request) {
     const c = await tx.get(refCompteur);
     const n = ((c.exists && c.data().n) || 0) + 1;
     const num = formaterNumero("LS", mois, n);
-    const d = metier(() => transitionCreer(v, u, config, { now, num, photos }));
+    const d = metier(() => transitionCreer(v, u, config, { now, num, photos, autres }));
     tx.set(refCompteur, { n, at: FieldValue.serverTimestamp() });
     tx.set(refDemande, d);
     return { id: refDemande.id, num, etape: d.circuit[0]?.label || "" };
@@ -375,8 +383,11 @@ async function completerMouvements(request) {
   return { ok: true, n };
 }
 
-const modifierDemande = (request) => agir(request, (d, u, config, now) =>
-  modifier(d, valeursPropres(request.data?.v, now), u, config, { now, nouvellesPhotos: photosPropres(request.data?.photos, now) }));
+const modifierDemande = async (request) => {
+  const autres = await demandesRecentes(request.data?.v?.date);
+  return agir(request, (d, u, config, now) =>
+    modifier(d, valeursPropres(request.data?.v, now), u, config, { now, nouvellesPhotos: photosPropres(request.data?.photos, now), autres }));
+};
 
 const annulerDemande = (request) => agir(request, (d, u, config, now) =>
   annuler(d, u, config, { now, motif: texte(request.data?.motif) }));

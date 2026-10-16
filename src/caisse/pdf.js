@@ -4,7 +4,7 @@
 // ce qu'il a le droit de voir.
 import {
   formatF, formatDate, typeDe, libelleEtat, etatDe, ETATS, COMPTES, compteDe, libelleMouvement, listeCamions,
-  proformaRetenue, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, justificatifsManquants, enginDeLigne, doublonsRations,
+  proformaRetenue, alerteAchatMaintenance, texteRepetition, TEXTE_ALERTE_MAINTENANCE, justificatifsManquants, enginDeLigne, doublonsRations,
 } from "../../functions/shared/caisse/index.js";
 import { formatDateHeure } from "./ui";
 
@@ -117,6 +117,7 @@ export async function exporterFicheDemande(d, { config, auteur, autres = [] }) {
       camions.length && ["Camion(s) / engin(s)", camions.join(", ")], d.modele && ["Véhicule", d.modele], d.cause && ["Cause", d.cause],
       d.beneficiaires?.length && ["Bénéficiaires des rations", d.beneficiaires.join(", ")],
       d.sansProforma && ["Sans proforma", d.motifSansProforma || "motif non précisé"],
+      d.repetition?.achats?.length && ["Achat répété (90 jours)", `${d.repetition.achats.map(texteRepetition).join(" ; ")} — motif : ${d.repetition.motif || "non indiqué"}`],
       d.obs && ["Observations", d.obs], d.refus && ["Motif du rejet", `${d.refus.motif} (${d.refus.by?.nom || ""}, ${formatDateHeure(d.refus.at)})`],
       d.annulation && ["Annulation", `${d.annulation.motif || "sans motif"} (${d.annulation.by?.nom || ""}, ${formatDateHeure(d.annulation.at)})`],
     ].filter(Boolean),

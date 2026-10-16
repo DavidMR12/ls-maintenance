@@ -4,7 +4,8 @@ import { CONSTANTES } from "./config-defaut.js";
 import { circuitPour, plafondPrecedent } from "./circuit.js";
 import { estMobileMoney } from "./montants.js";
 import { waveValide, groupeParTrajet } from "./groupe.js";
-import { norm, formatF, formatDate, aujourdhui } from "./outils.js";
+import { achatsDePieces } from "./historique.js";
+import { norm, formatF, formatDate, aujourdhui, decalerJours } from "./outils.js";
 import { controlerProformas } from "./proformas.js";
 import { controlerLignes, enginsParLigne, camionsDesLignes, sorteLignes } from "./lignes.js";
 
@@ -43,6 +44,37 @@ export function nettoyerSites(liste) {
     .filter((s) => s && !vus.has(s.toUpperCase()) && vus.add(s.toUpperCase()))
     .slice(0, 50);
 }
+
+// Achats répétés (rapport d'évolution du 15/10/2026, réponses de David du 16/10/2026) : une pièce déjà achetée pour
+// la même immatriculation dans les 90 derniers jours exige un motif ; la Direction technique (Boris) et le HSE sont
+// prévenus. Les éléments filtrants (filtres, décanteurs) ne sont pas concernés : ils se changent souvent.
+export const JOURS_REPETITION = 90;
+export const estElementFiltrant = (piece) => /filtr|d[ée]canteur/i.test(`${piece?.fam || ""} ${piece?.nom || ""}`);
+const cleEngin = (s) => norm(s).replace(/[^a-z0-9]/g, "");
+
+/**
+ * Pièces de la demande déjà achetées pour le même engin dans les 90 jours qui précèdent sa date (demandes
+ * refusées ou annulées non comptées) : [{ piece, engin, achats: [{ id, num, date }] }]
+ */
+export function achatsRepetes(v, autres = [], jours = JOURS_REPETITION) {
+  if (!v?.date) return [];
+  const debut = decalerJours(v.date, -jours);
+  const precedents = achatsDePieces((autres || []).filter((d) => !(v.id && d.id === v.id) && !(v.num && d.num === v.num)))
+    .filter((a) => a.date >= debut && a.date <= v.date);
+  const out = [];
+  for (const l of v.lignes || []) {
+    const p = l.piece;
+    const engin = String(p?.engin || l.engin || "").trim();
+    if (!p?.nom || estElementFiltrant(p) || !engin || estPourStock(engin)) continue;
+    const achats = precedents.filter((a) => a.cle === norm(p.nom) && cleEngin(a.engin) === cleEngin(engin));
+    if (achats.length && !out.some((x) => norm(x.piece) === norm(p.nom) && cleEngin(x.engin) === cleEngin(engin))) {
+      out.push({ piece: p.nom, engin, achats: achats.map((a) => ({ id: a.id, num: a.num, date: a.date })) });
+    }
+  }
+  return out;
+}
+export const texteRepetition = (r) => `${r.piece} déjà achetée pour ${r.engin} dans les ${JOURS_REPETITION} derniers jours (${r.achats.map((a) => `${a.num} du ${formatDate(a.date)}`).join(", ")})`;
+export const MOTIF_REPETITION_MIN = 4;
 
 /** Liste nettoyée : majuscules, sans doublon ; un cas particulier coché reste seul */
 export function nettoyerCamions(liste) {
@@ -190,6 +222,13 @@ export function controlerDemande(v, ctx) {
     });
     if (v.devis === "1" && circ.palier !== config.seuils[0]) warn("Un seul devis pour ce montant : comparer au moins 2 fournisseurs");
     if (!photoPiece) warn("Photo de l’ancienne pièce ou de sa plaque recommandée");
+  }
+
+  // Achat répété pour le même engin dans les 90 jours : motif obligatoire
+  for (const r of achatsRepetes(v, ctx.autres || [])) {
+    String(v.motifRepetition || "").trim().length >= MOTIF_REPETITION_MIN
+      ? warn(`${texteRepetition(r)} — motif : ${String(v.motifRepetition).trim()}`)
+      : ko(`${texteRepetition(r)} : indiquer le motif de ce nouvel achat`);
   }
 
   // Doublon possible : même bénéficiaire, même total, à ±3 jours

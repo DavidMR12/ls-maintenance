@@ -287,6 +287,11 @@ export const CONFIG_DEFAUT = {
     "Hors site",
     "Korhogo"
   ],
+  "destinatairesRepetition": [
+    "ANOMAN ASSEMIEN BORIS DIDIER",
+    "DJIROBO ALEXANDRA",
+    "ANKRA KOMET YVES EMMANUEL"
+  ],
   "postesRation": [
     "Superviseur",
     "Maintenancier",

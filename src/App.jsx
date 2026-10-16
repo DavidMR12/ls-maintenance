@@ -220,6 +220,20 @@ const COUNTER_TYPES = ["releve_compteur", "panne", "reparation", "maintenance_jo
 
 const OT_NATURES = ["Correctif", "Préventif"];
 
+// Achat répété (rapport d'évolution du 15/10/2026) : même pièce pour le même engin dans les 90 jours → motif obligatoire,
+// repris dans la Caisse (la Direction technique et le HSE sont prévenus) ; les éléments filtrants ne sont pas concernés
+const JOURS_REPETITION_ACHAT = 90;
+const estFiltrant = (piece) => /filtr|d[ée]canteur/i.test(String(piece || ""));
+function achatsRepetesMaintenance(entries, { piece, camion, id }) {
+  if (!piece || !camion || estFiltrant(piece)) return [];
+  const debut = Date.now() - JOURS_REPETITION_ACHAT * 86400000;
+  const ms = (t) => (typeof t === "string" ? Date.parse(t) || 0 : typeof t?.seconds === "number" ? t.seconds * 1000 : 0);
+  const cle = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  return entries.filter((e) => e.id !== id && cle(e.piece) === cle(piece) && enginId(e.camion) === enginId(camion)
+    && (e.type === "achat" || (e.type === "piece_changee" && e.provenance === "achat_direct"))
+    && e.validation_achat !== "rejetee" && e.validation !== "rejetee" && ms(e.ts) >= debut);
+}
+
 // Appoint pendant la maintenance journalière (rapport d'évolution du 15/10/2026) : liquide à choisir, quantité en litres facultative
 const LIQUIDES_APPOINT = ["Huile moteur", "Huile hydraulique", "Huile de boîte / pont", "Liquide de refroidissement", "Liquide de frein", "AdBlue", "Autre"];
 const litres = (v) => {
@@ -1043,7 +1057,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 74 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 75 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2237,6 +2251,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const [otLink, setOtLink] = useState("");
   const [emplacement, setEmplacement] = useState("");
   const [prixUnitaire, setPrixUnitaire] = useState("");
+  const [motifRepetition, setMotifRepetition] = useState("");
   // Maintenance journalière : appoints (liquide + litres)
   const [appoints, setAppoints] = useState([]);
   // Document administratif
@@ -2295,6 +2310,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const needsMontant = type === "achat" || (type === "piece_changee" && provenance === "achat_direct");
   const needsDuree = type === "reparation";
   const finalPiece = pickFromStock ? (stockItem?.part || "") : piece === "Autre pièce" ? pieceCustom : piece;
+  // Achat répété : même pièce pour le même engin dans les 90 jours (éléments filtrants exclus) → motif obligatoire
+  const repetitions = useMemo(() => (estAchat && camion ? achatsRepetesMaintenance(entries, { piece: finalPiece, camion }) : []),
+    [estAchat, camion, finalPiece, entries]);
   const requiresClosure = typeObj?.requiresClosure;
   const engin = getEngin(camion);
   // Un attelage n'a pas de compteur ; sinon on n'affiche que le compteur de l'engin (km ou heures)
@@ -2328,6 +2346,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     && (isReleve ? (camion && (km || heures)) : true)
     && (isDocAdmin ? (camion && dateExpiration) : true)
     && (estAchat ? fournisseur.trim().length > 0 : true)
+    && (repetitions.length ? motifRepetition.trim().length >= 4 : true)
     && (type === "achat" ? ((camion || achatGeneral) && site) : true)
     && (isAttente ? (finalPiece && fournisseur.trim().length > 0 && datePrevue && camion) : true)
     && !saving;
@@ -2367,6 +2386,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
       resolution_note: null,
       duration_ms: null,
       checklist: hasChecklist ? checklist : null,
+      motif_repetition: repetitions.length ? motifRepetition.trim() : undefined,
       appoints: isDaily ? appoints.filter((a) => a.liquide).map((a) => ({ liquide: a.liquide, litres: litres(a.litres) })) : undefined,
       fournisseur: isAttente || isRecue || needsMontant ? fournisseur.trim() || null : null,
       // Paiement (séparation demandeur / payeur / validateur)
@@ -2765,6 +2785,19 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
                 className={`w-full mt-2 px-3 py-3 rounded-xl border-2 bg-white font-medium ${
                   !fournisseur.trim() ? "border-red-300" : "border-slate-200"
                 }`} />
+            </section>
+          )}
+
+          {estAchat && repetitions.length > 0 && (
+            <section className="rounded-xl border-2 border-orange-300 bg-orange-50 p-3 space-y-2">
+              <div className="text-sm font-bold text-orange-900">
+                {finalPiece} déjà acheté(e) pour {enginId(camion)} dans les {JOURS_REPETITION_ACHAT} derniers jours ({repetitions.length} fois : {repetitions.map((e) => fmtDateShort(e.ts)).join(", ")})
+              </div>
+              <SectionLabel>Motif de ce nouvel achat <span className="text-red-600">*</span></SectionLabel>
+              <textarea rows={2} value={motifRepetition} onChange={(e) => setMotifRepetition(e.target.value)}
+                placeholder="ex. Pièce défectueuse, casse sur le chantier…"
+                className={`w-full px-3 py-2.5 rounded-lg border-2 bg-white ${motifRepetition.trim().length >= 4 ? "border-slate-200" : "border-red-300"}`} />
+              <p className="text-xs text-orange-800">La Direction technique et le HSE seront prévenus.</p>
             </section>
           )}
 

@@ -1,15 +1,17 @@
 // =============================================================
-// Caisse — notification au valideur suivant (cahier SAF, point 7)
+// Caisse — notifications sur les téléphones à chaque écriture d'une demande
 //
-// À chaque écriture d'une demande de ration ou de transport du personnel qui arrive à une
-// nouvelle étape, les téléphones des personnes de cette étape reçoivent une notification :
-// comptes actifs ayant le rôle de l'étape (et le nom, pour une étape nominative), jetons
-// `push_tokens` portant leur `uid` (enregistrés depuis l'application, Caisse ou Maintenance).
+// 1. Valideur suivant (cahier SAF, point 7) : quand une demande de ration ou de transport du personnel (ou toute
+//    demande à l'étape de validation finale SOULAMA) arrive à une nouvelle étape, les personnes de cette étape
+//    sont prévenues : comptes actifs ayant le rôle de l'étape (et le nom, pour une étape nominative).
+// 2. Achat répété (rapport d'évolution du 15/10/2026) : une pièce déjà achetée pour le même engin dans les
+//    90 jours → la Direction technique (Boris) et le HSE, nommés dans `config.destinatairesRepetition`.
+// Envoi aux jetons `push_tokens` portant l'uid de ces comptes (enregistrés depuis la Caisse ou la Maintenance).
 // =============================================================
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
-import { notificationValidation, nomCle } from "./shared/caisse/index.js";
+import { notificationValidation, notificationRepetition, nomCle, fusionnerConfig } from "./shared/caisse/index.js";
 
 const JETON_INVALIDE = new Set([
   "messaging/registration-token-not-registered",
@@ -17,29 +19,47 @@ const JETON_INVALIDE = new Set([
   "messaging/invalid-argument",
 ]);
 
+/** Envoie la notification aux téléphones des comptes `uids` */
+async function envoyer(db, uids, n) {
+  if (!uids.length) return;
+  const jetons = (await Promise.all(
+    Array.from({ length: Math.ceil(uids.length / 30) }, (_, i) =>
+      db.collection("push_tokens").where("uid", "in", uids.slice(i * 30, i * 30 + 30)).get())
+  )).flatMap((s) => s.docs);
+  if (!jetons.length) { console.log(`${n.tag} : aucun téléphone abonné pour ${uids.length} compte(s)`); return; }
+  const res = await getMessaging().sendEachForMulticast({
+    tokens: jetons.map((d) => d.data().token),
+    data: { titre: n.titre, corps: n.corps, url: "/", tag: n.tag },
+    webpush: { headers: { Urgency: "high", TTL: "86400" } },
+  });
+  await Promise.all(res.responses.map((r, i) =>
+    (!r.success && JETON_INVALIDE.has(r.error?.code) ? jetons[i].ref.delete() : null)));
+  console.log(`${n.tag} : ${res.successCount}/${jetons.length} notification(s) envoyée(s)`);
+}
+
 export const onDemandeCaisseEcrite = onDocumentWritten(
   { document: "demandes/{id}", region: "europe-west1" },
   async (event) => {
-    const n = notificationValidation(event.data?.before?.data(), event.data?.after?.data(), event.params.id);
-    if (!n || !n.roles.length) return;
+    const avant = event.data?.before?.data();
+    const apres = event.data?.after?.data();
     const db = getFirestore();
-    const comptes = await db.collection("utilisateurs").where("roleCaisse", "in", n.roles.slice(0, 30)).get();
-    const uids = comptes.docs
-      .filter((c) => c.data().actif !== false && (!n.nom || nomCle(c.data().nom) === nomCle(n.nom)))
-      .map((c) => c.id);
-    if (!uids.length) return;
-    const jetons = (await Promise.all(
-      Array.from({ length: Math.ceil(uids.length / 30) }, (_, i) =>
-        db.collection("push_tokens").where("uid", "in", uids.slice(i * 30, i * 30 + 30)).get())
-    )).flatMap((s) => s.docs);
-    if (!jetons.length) { console.log(`${n.tag} : aucun téléphone abonné pour ${uids.length} valideur(s)`); return; }
-    const res = await getMessaging().sendEachForMulticast({
-      tokens: jetons.map((d) => d.data().token),
-      data: { titre: n.titre, corps: n.corps, url: "/", tag: n.tag },
-      webpush: { headers: { Urgency: "high", TTL: "86400" } },
-    });
-    await Promise.all(res.responses.map((r, i) =>
-      (!r.success && JETON_INVALIDE.has(r.error?.code) ? jetons[i].ref.delete() : null)));
-    console.log(`${n.tag} : ${res.successCount}/${jetons.length} notification(s) envoyée(s)`);
+
+    const n = notificationValidation(avant, apres, event.params.id);
+    if (n && n.roles.length) {
+      const comptes = await db.collection("utilisateurs").where("roleCaisse", "in", n.roles.slice(0, 30)).get();
+      const uids = comptes.docs
+        .filter((c) => c.data().actif !== false && (!n.nom || nomCle(c.data().nom) === nomCle(n.nom)))
+        .map((c) => c.id);
+      await envoyer(db, uids, n);
+    }
+
+    const r = notificationRepetition(avant, apres, event.params.id);
+    if (r) {
+      const config = fusionnerConfig((await db.doc("caisse_config/config").get()).data() || null);
+      const noms = new Set((config.destinatairesRepetition || []).map(nomCle));
+      const comptes = await db.collection("utilisateurs").get();
+      const uids = comptes.docs.filter((c) => c.data().actif !== false && noms.has(nomCle(c.data().nom))).map((c) => c.id);
+      await envoyer(db, uids, r);
+    }
   }
 );

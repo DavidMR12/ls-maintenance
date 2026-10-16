@@ -5,7 +5,7 @@
 // utilisateur = { uid, nom, roles: [...] } ; horodatage `now` en millisecondes.
 import { circuitPour } from "./circuit.js";
 import { calculerTotaux } from "./montants.js";
-import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, nettoyerSites } from "./controles.js";
+import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, nettoyerSites, achatsRepetes, JOURS_REPETITION } from "./controles.js";
 import { moisDe } from "./outils.js";
 import { peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe } from "./groupe.js";
 import {
@@ -75,12 +75,18 @@ function champsSaisis(v, config) {
  * @param v       valeurs du formulaire
  * @param photos  [{id, label, at}] déjà envoyées dans Storage
  */
+/** Achats répétés (90 jours) gardés dans la demande avec leur motif, ou null */
+function repetitionDe(valeurs, autres) {
+  const achats = achatsRepetes(valeurs, autres);
+  return achats.length ? { jours: JOURS_REPETITION, motif: String(valeurs.motifRepetition || "").trim().slice(0, 300), achats } : null;
+}
+
 export function creerDemande(v, u, config, { now, num, photos = [], autres = [] }) {
   const { champs, valeurs } = champsSaisis(v, config);
   const ctl = controlerDemande(valeurs, { config, photos, autres });
   if (ctl.bloquant) refus(ctl.checks.find((c) => c.s === "ko").m);
   return {
-    ...champs, num, photos,
+    ...champs, num, photos, repetition: repetitionDe(valeurs, autres),
     demandeur: { uid: u.uid || null, nom: String(v.demandeurNom || u.nom || "").trim() },
     paiement: null, recuPaiement: null, justificatif: null, annulation: null, etat: "attente",
     createdAt: now, updatedAt: now,
@@ -158,11 +164,11 @@ export function modifier(d, v, u, config, { now, nouvellesPhotos = [], autres = 
   if (!peutModifier(d, u)) refus("Vous ne pouvez pas modifier cette demande.");
   const photos = (d.photos || []).concat(nouvellesPhotos);
   const { champs, valeurs } = champsSaisis(v, config);
-  const ctl = controlerDemande(valeurs, { config, photos, autres });
+  const ctl = controlerDemande({ ...valeurs, id: d.id, num: d.num }, { config, photos, autres });
   if (ctl.bloquant) refus(ctl.checks.find((c) => c.s === "ko").m);
   const nomDemandeur = String(v.demandeurNom || "").trim();
   const c = {
-    ...copie(d), ...champs, photos,
+    ...copie(d), ...champs, photos, repetition: repetitionDe({ ...valeurs, id: d.id, num: d.num }, autres),
     demandeur: d.demandeur && d.demandeur.nom === nomDemandeur ? d.demandeur : { uid: u.uid || null, nom: nomDemandeur },
     paiement: null, recu: null, recuPaiement: null, justificatif: null, updatedAt: now,
   };

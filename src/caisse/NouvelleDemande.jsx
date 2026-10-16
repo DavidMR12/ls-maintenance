@@ -10,6 +10,7 @@ import {
   listeCamions, nettoyerCamions, listeSites, nettoyerSites,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
+  achatsRepetes, texteRepetition,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
@@ -34,7 +35,7 @@ function formulaireVide(config, nom) {
   return {
     type: t.k, service: t.service, sites: [], date: aujourdhui(), objet: "", camions: [], lignes: [ligneVide(t.k, config)],
     benef: "", beneficiaires: [], groupeActif: false, groupe: [], wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
-    modele: "", fournisseur: "", cause: "", devis: "1", proformas: [], sansProforma: false, motifSansProforma: "",
+    modele: "", fournisseur: "", cause: "", devis: "1", proformas: [], sansProforma: false, motifSansProforma: "", motifRepetition: "",
   };
 }
 
@@ -57,6 +58,7 @@ function formulaireDe(d, config, executants) {
     obs: d.obs || "", modele: d.modele || "", fournisseur: d.fournisseur || "", cause: d.cause || "", devis: d.devis || "1",
     proformas: (d.proformas || []).map((p) => ({ ...p, montant: String(p.montant || "") })),
     sansProforma: !!d.sansProforma, motifSansProforma: d.motifSansProforma || "",
+    motifRepetition: d.repetition?.motif || "",
   };
 }
 
@@ -91,6 +93,7 @@ function valeurs(f, config, executants) {
     proformas: f.service === "Maintenance" ? (f.proformas || []).map((p) => ({ ...p, montant: Math.round(Number(p.montant)) || 0 })) : [],
     sansProforma: f.service === "Maintenance" && !(f.proformas || []).length && !!f.sansProforma,
     motifSansProforma: (f.motifSansProforma || "").trim(),
+    motifRepetition: (f.motifRepetition || "").trim(),
   };
 }
 
@@ -136,6 +139,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     config, photos: [...photos, ...anciennesPhotos], autres: toutes.filter((d) => d.id !== modif?.id),
   });
   const palier = ctl.circuit.palier;
+  // Achat répété pour le même engin dans les 90 jours (vu dans les demandes chargées, ou signalé par le serveur)
+  const repetes = achatsRepetes(v, toutes.filter((d) => d.id !== modif?.id));
+  const [repetitionServeur, setRepetitionServeur] = useState(false);
 
   if (modif && !peutModifier(modif, utilisateur)) {
     return <Carte><p className="text-sm text-slate-700">Cette demande ne peut plus être modifiée.</p></Carte>;
@@ -199,6 +205,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         onEnvoyee(r.id);
       }
     } catch (e) {
+      if (/derniers jours/.test(messageErreur(e))) setRepetitionServeur(true);
       onToast("❌ Échec de l'envoi : " + messageErreur(e), "err");
     } finally {
       setEnvoi("");
@@ -427,6 +434,18 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             <div><div className="text-sm font-bold">Paiement par {v.executantNom || "l’exécutant"}</div><div className="text-xs text-slate-500">puis photo du reçu</div></div>
           </li>
         </ol>
+
+        {(repetes.length > 0 || repetitionServeur || !!f.motifRepetition) && (
+          <div className="rounded-xl border-2 border-orange-300 bg-orange-50 p-3 space-y-2">
+            <b className="text-sm text-orange-900">Pièce déjà achetée pour le même engin dans les 90 derniers jours</b>
+            {repetes.map((r, i) => <div key={i} className="text-xs text-orange-900">• {texteRepetition(r)}</div>)}
+            <Champ label="Motif de ce nouvel achat" requis>
+              <textarea rows={2} value={f.motifRepetition || ""} onChange={(e) => set("motifRepetition", e.target.value)}
+                placeholder="ex. Pièce défectueuse sous garantie, casse sur le chantier…" className={classeChamp} />
+            </Champ>
+            <p className="text-xs text-orange-800">La Direction technique et le HSE seront prévenus. Les éléments filtrants (filtres) ne sont pas concernés.</p>
+          </div>
+        )}
 
         <h3 className="text-xs font-black uppercase tracking-wide text-ls-blue-700 pt-2">Contrôles avant envoi</h3>
         <ul className="space-y-1">

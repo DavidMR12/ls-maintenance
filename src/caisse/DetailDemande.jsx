@@ -6,7 +6,7 @@ import {
   peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
-  annulationParDemandeur, codeCaisseValide, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
+  annulationParDemandeur, codeCaisseValide, texteRepetition, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
 } from "../../functions/shared/caisse/index.js";
 import { ChampCode } from "./CodeCaisse";
 import { messageErreur } from "../session";
@@ -105,6 +105,13 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       </div>
 
       {estRepriseMaintenance(d) && <OrigineMaintenance o={d.origine} onZoom={setZoom} />}
+      {d.repetition?.achats?.length > 0 && (
+        <div className="rounded-xl border-2 border-orange-300 bg-orange-50 p-3 text-sm text-orange-900 space-y-1">
+          <b>Achat répété ({d.repetition.jours} jours)</b>
+          {d.repetition.achats.map((r, i) => <div key={i}>• {texteRepetition(r)}</div>)}
+          <div><b>Motif :</b> {d.repetition.motif || "non indiqué (achat saisi dans la Maintenance)"}</div>
+        </div>
+      )}
 
       {/* Point 6 : simple information, la validation reste possible ; le paiement Wave attendra un approvisionnement */}
       {(d.statut === "attente" || (d.statut === "valide" && !d.paiement)) && compteDuMode(d.mode) === "wave" && soldeWaveInsuffisant(soldeWave, d.total) && (

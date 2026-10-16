@@ -16,7 +16,7 @@ const TYPES_CIRCUIT_N1 = ["ration", "transport"];
 const circuitImpose = (k) => (k === "salaire" || k === "transport_admin" ? CIRCUIT_SALAIRE
   : TYPES_CIRCUIT_N1.includes(k) ? CIRCUIT_TRANSPORT_RATION : null);
 
-const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques", "postesRation"];
+const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques", "postesRation", "destinatairesRepetition"];
 
 /** Configuration complète : valeurs enregistrées, complétées par les valeurs par défaut */
 export function fusionnerConfig(enregistree) {
@@ -98,6 +98,7 @@ export function validerConfig(saisie) {
     fraisPct, dgPartout: !!c.dgPartout, seuilSolde, seuils, services, types,
     sites: [...SITES], modes: listeTextes(c.modes), modeles: listeTextes(c.modeles),
     catalogue, depot: texte(c.depot), pneuDims: listeTextes(c.pneuDims), pneuMarques: listeTextes(c.pneuMarques),
+    destinatairesRepetition: listeTextes(c.destinatairesRepetition).map((x) => x.toUpperCase()),
     postesRation: listeTextes(c.postesRation).filter((x) => !/^autre/i.test(x)).length
       ? listeTextes(c.postesRation).filter((x) => !/^autre/i.test(x)) : [...CONFIG_DEFAUT.postesRation],
     equipe: [],

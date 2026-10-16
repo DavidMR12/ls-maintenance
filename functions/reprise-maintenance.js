@@ -11,7 +11,7 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import {
-  fusionnerConfig, cleCompteur, formaterNumero, avecEtat, nomCle,
+  fusionnerConfig, cleCompteur, formaterNumero, avecEtat, nomCle, decalerJours, JOURS_REPETITION, msDe,
   estAchatMaintenance, synchroniserDemande, idDemandeMaintenance, estRepriseMaintenance, resumePourMaintenance, stable,
 } from "./shared/caisse/index.js";
 
@@ -47,11 +47,16 @@ export const onEntreeMaintenanceEcrite = onDocumentWritten(
     const config = fusionnerConfig(configSnap.exists ? configSnap.data() : null);
     const demandeurUid = e ? await uidDuNom(db, String(e.maintenancier || "").split(" (")[0]) : null;
     const idDemande = idDemandeMaintenance(idSaisie);
+    // Demandes des 90 jours précédents : achat répété pour le même engin (signalé, motif de la saisie)
+    const jour = e ? new Date(msDe(e.ts) || Date.now()).toISOString().slice(0, 10) : null;
+    const autres = jour
+      ? (await db.collection("demandes").where("date", ">=", decalerJours(jour, -JOURS_REPETITION)).get()).docs.map((x) => ({ id: x.id, ...x.data() }))
+      : [];
     const ref = db.doc(`demandes/${idDemande}`);
     const ecrite = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const now = Date.now();
-      const r = synchroniserDemande(e, snap.exists ? snap.data() : null, { idSaisie, config, now, demandeurUid });
+      const r = synchroniserDemande(e, snap.exists ? snap.data() : null, { idSaisie, config, now, demandeurUid, autres });
       if (!r) return snap.exists ? snap.data() : null;
       const d = r.demande;
       if (r.creer) {

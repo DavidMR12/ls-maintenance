@@ -9,7 +9,7 @@
 // La demande suit la saisie tant que cet accord n'est pas donné ; ensuite elle vit dans la Caisse.
 import { palierPour, etapesDuPalier, avecValidationFinale } from "./circuit.js";
 import { calculerTotaux } from "./montants.js";
-import { typeDe, POUR_STOCK, nettoyerSites } from "./controles.js";
+import { typeDe, POUR_STOCK, nettoyerSites, achatsRepetes, JOURS_REPETITION } from "./controles.js";
 import { moisDe } from "./outils.js";
 import { etatDe, libelleEtat } from "./etat.js";
 import { ORIGINE_MAINTENANCE, estRepriseMaintenance } from "./permissions.js";
@@ -155,12 +155,19 @@ const pareil = (a, b) => {
  * @param e  la saisie (null si elle a été supprimée) ; @param d  la demande existante (ou null)
  * @returns null (rien à faire) | { creer: true, demande } (numéro à attribuer) | { demande }
  */
-export function synchroniserDemande(e, d, { idSaisie, config, now, demandeurUid = null }) {
+/** Achat répété (90 jours) : signalé avec le motif saisi dans la Maintenance (la saisie est déjà faite, pas de blocage) */
+function repetitionReprise(champs, e, idSaisie, autres) {
+  const achats = achatsRepetes({ ...champs, id: idDemandeMaintenance(idSaisie) }, autres);
+  return achats.length ? { jours: JOURS_REPETITION, motif: texte(e.motif_repetition, 300), achats } : null;
+}
+
+export function synchroniserDemande(e, d, { idSaisie, config, now, demandeurUid = null, autres = [] }) {
   if (!d) {
     if (!aReprendre(e)) return null;
     const v = validationMaintenance(e);
     if (v.etat === "rejetee") return null; // refusée avant d'arriver dans la Caisse
     const champs = champsDepuisSaisie(e, idSaisie, config);
+    champs.repetition = repetitionReprise(champs, e, idSaisie, autres);
     const auteur = champs.origine.maintenancier;
     const base = {
       ...champs, num: "", photos: [], circuit: circuitDe(champs.total, config), etape: 0, statut: "attente", refus: null,
@@ -184,6 +191,7 @@ export function synchroniserDemande(e, d, { idSaisie, config, now, demandeurUid 
   if (d.statut === "attente" && !d.etape) {
     // Pas encore d'accord du responsable maintenance : la demande suit la saisie
     const champs = champsDepuisSaisie(e, idSaisie, config);
+    champs.repetition = repetitionReprise(champs, e, idSaisie, autres);
     n = { ...d, ...champs, circuit: circuitDe(champs.total, config),
       demandeur: d.demandeur?.uid ? d.demandeur : { uid: demandeurUid, nom: champs.origine.maintenancier } };
     if (!pareil(n, d)) n.histo = [...(d.histo || []), histo("Module Maintenance", now, "Mise à jour depuis la saisie de la Maintenance")];

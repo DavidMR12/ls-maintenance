@@ -7,6 +7,20 @@ import { rolesEtape } from "./permissions.js";
 
 export const TYPES_NOTIFIES = ["ration", "transport"];
 
+/** Achat répété (90 jours) : notification à la Direction technique et au HSE, une seule fois par demande */
+export function notificationRepetition(avant, apres, id = "") {
+  if (!apres?.repetition?.achats?.length || avant?.repetition?.achats?.length) return null;
+  if (apres.statut === "annule" || apres.statut === "refuse") return null;
+  const r = apres.repetition.achats[0];
+  const autres = apres.repetition.achats.length - 1;
+  return {
+    titre: `⚠️ Achat répété : ${r.piece} pour ${r.engin}${autres > 0 ? ` (+${autres})` : ""}`,
+    corps: [apres.num, `déjà acheté dans les ${apres.repetition.jours} jours (${r.achats.map((a) => a.num).join(", ")})`,
+      apres.repetition.motif && `Motif : ${apres.repetition.motif}`, apres.demandeur?.nom && `Demandé par ${apres.demandeur.nom}`].filter(Boolean).join(" · "),
+    tag: `caisse-repetition-${id || apres.num}`,
+  };
+}
+
 /**
  * Notification à envoyer après l'écriture d'une demande, ou null.
  * @returns {{ roles: string[], nom: string|null, titre: string, corps: string, tag: string }|null}

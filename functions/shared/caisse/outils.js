@@ -15,6 +15,9 @@ export function correspondRecherche(option, recherche) {
   return norm(recherche).split(" ").filter(Boolean).every((m) => texte.includes(m) || compact(texte).includes(compact(m)));
 }
 
+/** Date AAAA-MM-JJ décalée de n jours */
+export const decalerJours = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
 export const pad = (n, l = 2) => String(n).padStart(l, "0");
 
 /** Montant en FCFA : « 150 000 F » (argent en entiers) */

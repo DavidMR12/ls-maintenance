@@ -394,6 +394,7 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
         {manque.length > 0 && <div className="text-xs font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>}
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
           {estRepriseMaintenance(d) && <span className="font-bold text-purple-700">Saisie Maintenance · {d.origine.maintenancier}</span>}
+          {d.repetition?.achats?.length > 0 && <span className="font-bold text-orange-700">Achat répété (90 j)</span>}
           {estDemandeMaintenance(d) && !estRepriseMaintenance(d) && (d.sansProforma
             ? <span className="font-bold text-red-700">Sans proforma</span>
             : (d.proformas?.length > 0 && <span className="font-bold text-slate-700">Proformas : {d.proformas.length}</span>))}
