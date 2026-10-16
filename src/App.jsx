@@ -5,6 +5,8 @@ import { FAMILLES, ENGINS, getEngin, enginId } from "./data/parc";
 import { normaliserSerie } from "../functions/shared/caisse/pneus.js";
 import { ETATS as ETATS_CAISSE } from "../functions/shared/caisse/etat.js";
 import SignaturePad, { SignatureAffichee } from "./SignaturePad";
+import Scanner, { lireQr } from "./qr/Scanner";
+import Etiquettes from "./qr/Etiquettes";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
 import Connexion from "./Connexion";
@@ -27,7 +29,7 @@ import {
   CheckCircle2, Clock, Hourglass, ChevronRight, Trash2, Filter,
   Download, Search, ListChecks, BarChart3, User, Calendar,
   Truck as TruckIcon, MapPin, Plus, Save, History as HistoryIcon,
-  Camera, WifiOff, Wifi, X, Loader2, Lock, AlertCircle, Timer,
+  Camera, WifiOff, Wifi, X, Loader2, Lock, AlertCircle, Timer, QrCode, ScanLine,
   Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck,
   TrendingUp, TrendingDown, ArrowLeft, Layers,
   CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell, LogOut, KeyRound, Users, Wallet, LayoutGrid,
@@ -1065,7 +1067,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 76 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 77 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2663,7 +2665,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
               <div className="text-xs font-bold uppercase text-emerald-800 tracking-wider">Entrée en stock</div>
               <div>
                 <SectionLabel>Localisation de la pièce <span className="text-slate-400 normal-case font-normal">(dans le magasin, optionnel)</span></SectionLabel>
-                <EmplacementInput value={emplacement} onChange={setEmplacement} stock={stock} site={site} />
+                <EmplacementInput value={emplacement} onChange={setEmplacement} stock={stock} site={site} onSite={setSite} />
               </div>
               <div>
                 <SectionLabel>Prix unitaire (FCFA) <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
@@ -3174,7 +3176,15 @@ function SectionAppoint({ appoints, onChange }) {
 }
 
 /** Localisation de la pièce dans le magasin (texte libre), avec suggestions des localisations déjà utilisées */
-function EmplacementInput({ value, onChange, stock, site }) {
+function EmplacementInput({ value, onChange, stock, site, onSite }) {
+  const [scan, setScan] = useState(false);
+  const scanne = (texte) => {
+    setScan(false);
+    const q = lireQr(texte);
+    if (q.sorte !== "localisation") { alert("Ce n'est pas une étiquette de localisation LS."); return; }
+    onChange(q.localisation);
+    if (onSite && q.site && q.site !== site) onSite(q.site);
+  };
   const suggestions = useMemo(() => {
     const set = new Set();
     stock.forEach((s) => { if (s.emplacement && (!site || s.site === site)) set.add(s.emplacement); });
@@ -3182,10 +3192,15 @@ function EmplacementInput({ value, onChange, stock, site }) {
   }, [stock, site]);
   return (
     <>
-      <input type="text" value={value} onChange={(e) => onChange(e.target.value)}
-        list="ls-emplacements"
-        placeholder="Ex : Magasin principal — Étagère B3"
-        className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+      <div className="flex gap-2">
+        <input type="text" value={value} onChange={(e) => onChange(e.target.value)}
+          list="ls-emplacements"
+          placeholder="Ex : Magasin principal — Étagère B3"
+          className="flex-1 min-w-0 px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+        <button type="button" onClick={() => setScan(true)} aria-label="Scanner une étiquette de localisation"
+          className="shrink-0 px-3 rounded-xl bg-ls-blue-700 text-white"><ScanLine className="w-5 h-5" /></button>
+      </div>
+      {scan && <Scanner titre="Scanner l'étiquette de la localisation" onResultat={scanne} onClose={() => setScan(false)} />}
       <datalist id="ls-emplacements">
         {suggestions.map((s) => <option key={s} value={s} />)}
       </datalist>
@@ -3196,6 +3211,16 @@ function EmplacementInput({ value, onChange, stock, site }) {
 /** Choix d'un article dans le stock de n'importe quel magasin (le site de l'intervention en premier) */
 function StockPicker({ stock, value, onChange, preferSite }) {
   const [search, setSearch] = useState("");
+  const [scan, setScan] = useState(false);
+  const scanne = (texte) => {
+    setScan(false);
+    const q = lireQr(texte);
+    if (q.sorte === "localisation") { setSearch(q.localisation); return; }
+    const it = q.sorte === "article" ? stock.find((x) => x.id === q.id) : null;
+    if (!it) { alert("Étiquette non reconnue : ce n'est pas un article du stock LS."); return; }
+    if (it.destination === "Camion" || !((Number(it.quantity) || 0) > 0)) { alert(`${it.part} (${it.site}) : plus de quantité disponible dans le stock.`); return; }
+    onChange(it.id);
+  };
   const items = useMemo(() => {
     const s = search.trim().toLowerCase();
     return stock
@@ -3236,7 +3261,12 @@ function StockPicker({ stock, value, onChange, preferSite }) {
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Chercher une pièce dans tous les magasins…"
-          className="w-full pl-9 pr-3 py-3 bg-white" />
+          className="w-full pl-9 pr-24 py-3 bg-white" />
+        <button type="button" onClick={() => setScan(true)}
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">
+          <ScanLine className="w-4 h-4" /> Scanner
+        </button>
+        {scan && <Scanner titre="Scanner l'étiquette de la pièce" onResultat={scanne} onClose={() => setScan(false)} />}
       </div>
       <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
         {items.length === 0 ? (
@@ -5495,6 +5525,19 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
   const [tab, setTab] = useState("articles");
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [scanStock, setScanStock] = useState(false);
+  const [etiquettes, setEtiquettes] = useState(false);
+  const scanne = (texte) => {
+    setScanStock(false);
+    const q = lireQr(texte);
+    if (q.sorte === "article") {
+      const it = stock.find((x) => x.id === q.id);
+      if (!it) { alert("Article introuvable : il a peut-être été retiré du stock."); return; }
+      setSite(it.site); setTab("articles"); setSearch(it.part);
+    } else if (q.sorte === "localisation") {
+      setSite(q.site); setTab("articles"); setSearch(q.localisation);
+    } else alert("Ce QR code n'est pas une étiquette LS.");
+  };
 
   // Champs du formulaire de réception
   const today = new Date().toISOString().slice(0, 10);
@@ -5755,6 +5798,18 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
         </div>
       </div>
 
+      {/* QR codes : trouver un article ou une localisation, imprimer les étiquettes */}
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={() => setScanStock(true)} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2">
+          <ScanLine className="w-5 h-5" /> Scanner
+        </button>
+        <button onClick={() => setEtiquettes(true)} className="py-2.5 rounded-xl bg-white border-2 border-ls-blue-200 text-ls-blue-700 font-bold text-sm flex items-center justify-center gap-2">
+          <QrCode className="w-5 h-5" /> Étiquettes QR
+        </button>
+      </div>
+      {scanStock && <Scanner titre="Scanner une pièce ou une localisation" onResultat={scanne} onClose={() => setScanStock(false)} />}
+      {etiquettes && <Etiquettes stock={allSites ? stock : stock.filter((it) => it.site === site)} onClose={() => setEtiquettes(false)} />}
+
       {/* Bouton ajouter */}
       <button onClick={() => { setShowAdd(!showAdd); if (!showAdd) resetForm(); }}
         className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white font-bold flex items-center justify-center gap-2">
@@ -5860,7 +5915,7 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
               Localisation de la pièce <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
             </label>
-            <EmplacementInput value={form.emplacement} onChange={(v) => set("emplacement", v)}
+            <EmplacementInput value={form.emplacement} onChange={(v) => set("emplacement", v)} onSite={(s) => set("magasin", s)}
               stock={stock} site={form.magasin} />
           </div>
 
