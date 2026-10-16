@@ -4,6 +4,7 @@ import fichesInitiales from "./data/fiches-engins-initial.json";
 import { FAMILLES, ENGINS, getEngin, enginId } from "./data/parc";
 import { normaliserSerie } from "../functions/shared/caisse/pneus.js";
 import { ETATS as ETATS_CAISSE } from "../functions/shared/caisse/etat.js";
+import SignaturePad, { SignatureAffichee } from "./SignaturePad";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
 import Connexion from "./Connexion";
@@ -219,6 +220,11 @@ const OUTFLOW_TYPES = ["piece_changee", "rebut"];
 const COUNTER_TYPES = ["releve_compteur", "panne", "reparation", "maintenance_journaliere", "vidange", "attente_piece", "piece_changee"];
 
 const OT_NATURES = ["Correctif", "Préventif"];
+
+// Signature tracée au doigt (réponse de David du 16/10/2026) : fermeture d'une intervention (`signature_fermeture`)
+// et mouvements de stock (`signature` : pièce changée, mise au rebut, pièce reçue, réception dans l'onglet Stock)
+const TYPES_SIGNES = ["piece_changee", "rebut", "piece_recue"];
+const signatureDe = (image, nom) => (image ? { image, nom, at: new Date().toISOString() } : null);
 
 // Achat répété (rapport d'évolution du 15/10/2026) : même pièce pour le même engin dans les 90 jours → motif obligatoire,
 // repris dans la Caisse (la Direction technique et le HSE sont prévenus) ; les éléments filtrants ne sont pas concernés
@@ -921,6 +927,7 @@ export default function App() {
       closed_at: closeData.closed_at,
       closed_by: closeData.closed_by,
       resolution_note: closeData.resolution_note,
+      signature_fermeture: closeData.signature || null,
       duration_ms: new Date(closeData.closed_at).getTime() - new Date(entry.ts).getTime(),
     };
     try {
@@ -1015,7 +1022,8 @@ export default function App() {
         try { await queuePhoto("stock", id, photoFile); photoPending = true; refreshPending(); } catch {}
       }
     }
-    createStockItem({ ...data, id, photoURL, photoPending, updatedBy: me }).catch(() => {});
+    const { signature: imageSignature, ...article } = data;
+    createStockItem({ ...article, id, photoURL, photoPending, updatedBy: me }).catch(() => {});
     // Trace de l'entrée en stock dans le journal des mouvements (le stock est déjà à jour)
     saveEntryFS({
       ts: data.receivedAt || new Date().toISOString(),
@@ -1023,7 +1031,7 @@ export default function App() {
       site: data.site, piece: data.part, quantite: Number(data.quantity) || 0,
       emplacement: data.emplacement || null, prix_unitaire: data.prix_unitaire || null,
       montant: data.prix_unitaire ? data.prix_unitaire * (Number(data.quantity) || 0) : null,
-      camion: data.camion || null, stockId: id, origine: "reception_stock",
+      camion: data.camion || null, stockId: id, origine: "reception_stock", signature: signatureDe(imageSignature, me),
     }).catch(() => {});
     showToast(
       photoPending ? "Ajouté hors-ligne — photo envoyée au retour du réseau"
@@ -1057,7 +1065,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 75 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 76 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1846,15 +1854,17 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
     return endMs - startMs;
   }, [entry.ts, closedAt]);
 
+  const [signature, setSignature] = useState("");
   const canSave = closedAt && (
     previewDuration === null || previewDuration >= 0
-  );
+  ) && !!signature;
 
   const handleSave = () => {
     onSave({
       closed_at: new Date(closedAt).toISOString(),
       closed_by: me,
       resolution_note: resolutionNote.trim() || null,
+      signature: signatureDe(signature, me),
     });
   };
 
@@ -1940,6 +1950,8 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
               rows={3}
               className="w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-white resize-none" />
           </div>
+
+          <SignaturePad value={signature} onChange={setSignature} label="Signature de l'intervenant" nom={String(me || "").split(" (")[0]} />
 
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900">
             <strong>Info :</strong> En fermant la tâche, vous validez qu'elle est terminée et le temps écoulé sera enregistré comme durée d'intervention.
@@ -2065,6 +2077,12 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
               <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 px-2 py-1 rounded-lg">
                 <ClipboardCheck className="w-3.5 h-3.5" />
                 Check-list : {entry.checklist.length} étape{entry.checklist.length > 1 ? "s" : ""} vérifiée{entry.checklist.length > 1 ? "s" : ""}
+              </div>
+            )}
+            {(entry.signature?.image || entry.signature_fermeture?.image) && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <SignatureAffichee s={entry.signature} />
+                <SignatureAffichee s={entry.signature_fermeture} titre="Intervention signée par" />
               </div>
             )}
             {Array.isArray(entry.appoints) && entry.appoints.length > 0 && (
@@ -2252,6 +2270,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const [emplacement, setEmplacement] = useState("");
   const [prixUnitaire, setPrixUnitaire] = useState("");
   const [motifRepetition, setMotifRepetition] = useState("");
+  const [signature, setSignature] = useState("");
   // Maintenance journalière : appoints (liquide + litres)
   const [appoints, setAppoints] = useState([]);
   // Document administratif
@@ -2347,6 +2366,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     && (isDocAdmin ? (camion && dateExpiration) : true)
     && (estAchat ? fournisseur.trim().length > 0 : true)
     && (repetitions.length ? motifRepetition.trim().length >= 4 : true)
+    && (TYPES_SIGNES.includes(type) ? !!signature : true)
     && (type === "achat" ? ((camion || achatGeneral) && site) : true)
     && (isAttente ? (finalPiece && fournisseur.trim().length > 0 && datePrevue && camion) : true)
     && !saving;
@@ -2387,6 +2407,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
       duration_ms: null,
       checklist: hasChecklist ? checklist : null,
       motif_repetition: repetitions.length ? motifRepetition.trim() : undefined,
+      signature: TYPES_SIGNES.includes(type) ? signatureDe(signature, me) : undefined,
       appoints: isDaily ? appoints.filter((a) => a.liquide).map((a) => ({ liquide: a.liquide, litres: litres(a.litres) })) : undefined,
       fournisseur: isAttente || isRecue || needsMontant ? fournisseur.trim() || null : null,
       // Paiement (séparation demandeur / payeur / validateur)
@@ -3028,6 +3049,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
         </>
       )}
 
+      {TYPES_SIGNES.includes(type) && (
+        <section className="pt-2">
+          <SignaturePad value={signature} onChange={setSignature} label="Signature (mouvement de stock)" nom={String(me || "").split(" (")[0]} />
+        </section>
+      )}
+
       <div className="sticky bottom-20 pt-2 flex gap-2 bg-slate-50/90 backdrop-blur -mx-4 px-4 py-2">
         <button onClick={onCancel}
           className="flex-1 px-4 py-4 rounded-xl bg-white border-2 border-slate-200 font-bold text-slate-700">
@@ -3508,8 +3535,16 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 
           {/* Signatures (utile à l'impression) */}
           <div className="grid grid-cols-2 gap-3 pt-2">
-            {["Signature intervenant", "Visa responsable maintenance"].map((s) => (
-              <div key={s} className="rounded-xl border-2 border-dashed border-slate-300 h-20 p-2 text-[11px] font-bold uppercase text-slate-400">{s}</div>
+            {["Signature intervenant", "Visa responsable maintenance"].map((s, i) => (
+              <div key={s} className="rounded-xl border-2 border-dashed border-slate-300 h-20 p-2 text-[11px] font-bold uppercase text-slate-400 relative">
+                {s}
+                {i === 0 && ot.signature_fermeture?.image && (
+                  <>
+                    <img src={ot.signature_fermeture.image} alt="Signature" className="absolute inset-x-2 bottom-4 h-10 mx-auto" />
+                    <span className="absolute left-2 bottom-1 normal-case font-normal text-slate-600">{String(ot.signature_fermeture.nom || "").split(" (")[0]} · {fmtDate(ot.signature_fermeture.at)}</span>
+                  </>
+                )}
+              </div>
             ))}
           </div>
         </div>
@@ -5478,6 +5513,7 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
     prixUnitaire: "",
   };
   const [form, setForm] = useState(blank);
+  const [signatureRecep, setSignatureRecep] = useState("");
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -5535,7 +5571,7 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
   const ruptures = siteStock.filter((it) => (Number(it.quantity) || 0) === 0).length;
 
   const finalPart = form.part === "Autre pièce" ? form.partCustom.trim() : form.part;
-  const canSave = finalPart && form.magasin && (form.destination !== "Camion" || form.camion);
+  const canSave = finalPart && form.magasin && (form.destination !== "Camion" || form.camion) && !!signatureRecep;
 
   const onPhoto = (e) => {
     const f = e.target.files?.[0];
@@ -5565,9 +5601,11 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
         receivedAt: form.receivedAt ? new Date(form.receivedAt).toISOString() : null,
         destination: form.destination,
         camion: form.destination === "Camion" ? form.camion : null,
+        signature: signatureRecep,
       },
       photoFile
     );
+    setSignatureRecep("");
     resetForm();
     setShowAdd(false);
   };
@@ -5892,6 +5930,8 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
               </div>
             )}
           </div>
+
+          <SignaturePad value={signatureRecep} onChange={setSignatureRecep} label="Signature (réception)" />
 
           {/* Boutons */}
           <div className="flex gap-2 pt-1">
