@@ -219,6 +219,14 @@ const OUTFLOW_TYPES = ["piece_changee", "rebut"];
 const COUNTER_TYPES = ["releve_compteur", "panne", "reparation", "maintenance_journaliere", "vidange", "attente_piece", "piece_changee"];
 
 const OT_NATURES = ["Correctif", "Préventif"];
+
+// Appoint pendant la maintenance journalière (rapport d'évolution du 15/10/2026) : liquide à choisir, quantité en litres facultative
+const LIQUIDES_APPOINT = ["Huile moteur", "Huile hydraulique", "Huile de boîte / pont", "Liquide de refroidissement", "Liquide de frein", "AdBlue", "Autre"];
+const litres = (v) => {
+  const n = Number(String(v ?? "").replace(",", ".").trim());
+  return v === "" || v == null || !Number.isFinite(n) || n <= 0 ? null : Math.round(n * 100) / 100;
+};
+const libelleAppoints = (l) => (l || []).map((a) => `${a.liquide}${a.litres ? ` ${String(a.litres).replace(".", ",")} L` : ""}`).join(" · ");
 const OT_PRIORITES = ["Normale", "Urgente"];
 
 const DEPENSE_CATEGORIES = [
@@ -1035,7 +1043,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 73 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 74 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2045,6 +2053,11 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
                 Check-list : {entry.checklist.length} étape{entry.checklist.length > 1 ? "s" : ""} vérifiée{entry.checklist.length > 1 ? "s" : ""}
               </div>
             )}
+            {Array.isArray(entry.appoints) && entry.appoints.length > 0 && (
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-lg">
+                <Droplet className="w-3.5 h-3.5" /> Appoint : {libelleAppoints(entry.appoints)}
+              </div>
+            )}
             {entry.type === "attente_piece" && (entry.fournisseur || entry.date_prevue) && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {entry.fournisseur && (
@@ -2224,6 +2237,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const [otLink, setOtLink] = useState("");
   const [emplacement, setEmplacement] = useState("");
   const [prixUnitaire, setPrixUnitaire] = useState("");
+  // Maintenance journalière : appoints (liquide + litres)
+  const [appoints, setAppoints] = useState([]);
   // Document administratif
   // Achat : paiement et rattachement
   const [modePaiement, setModePaiement] = useState("");
@@ -2308,6 +2323,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     && (isRebut ? description.trim().length > 0 : true)
     && (isRecue ? site : true)
     && (isDaily ? (description.trim().length > 0 && checklist.length > 0 && camion) : true)
+    && (isDaily ? appoints.every((a) => a.liquide) : true)
     && (isVidange ? (description.trim().length > 0 && checklist.length > 0 && camion && (km || heures)) : true)
     && (isReleve ? (camion && (km || heures)) : true)
     && (isDocAdmin ? (camion && dateExpiration) : true)
@@ -2351,6 +2367,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
       resolution_note: null,
       duration_ms: null,
       checklist: hasChecklist ? checklist : null,
+      appoints: isDaily ? appoints.filter((a) => a.liquide).map((a) => ({ liquide: a.liquide, litres: litres(a.litres) })) : undefined,
       fournisseur: isAttente || isRecue || needsMontant ? fournisseur.trim() || null : null,
       // Paiement (séparation demandeur / payeur / validateur)
       mode_paiement: estAchat ? modePaiement || null : undefined,
@@ -2604,7 +2621,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
             <section className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3 space-y-3">
               <div className="text-xs font-bold uppercase text-emerald-800 tracking-wider">Entrée en stock</div>
               <div>
-                <SectionLabel>Emplacement dans le magasin <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
+                <SectionLabel>Localisation de la pièce <span className="text-slate-400 normal-case font-normal">(dans le magasin, optionnel)</span></SectionLabel>
                 <EmplacementInput value={emplacement} onChange={setEmplacement} stock={stock} site={site} />
               </div>
               <div>
@@ -2832,6 +2849,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
                 className="hidden" onChange={handlePhoto} />
             </label>
           </section>
+
+          {isDaily && <SectionAppoint appoints={appoints} onChange={setAppoints} />}
 
           {hasChecklist && (
             <section>
@@ -3066,7 +3085,35 @@ function MoneyInput({ value, onChange, placeholder = "0", className = "" }) {
   );
 }
 
-/** Emplacement dans le magasin, avec suggestions des emplacements déjà utilisés */
+/** Appoint (maintenance journalière) : une ligne par liquide ; quantité en litres facultative, décimales acceptées */
+function SectionAppoint({ appoints, onChange }) {
+  const maj = (i, champs) => onChange(appoints.map((a, j) => (j === i ? { ...a, ...champs } : a)));
+  return (
+    <section className="rounded-xl border-2 border-amber-200 bg-amber-50 p-3 space-y-2">
+      <div className="flex items-center gap-2 text-xs font-bold uppercase text-amber-900 tracking-wider"><Droplet className="w-4 h-4" /> Appoint <span className="normal-case font-normal">(si vous avez rajouté un liquide)</span></div>
+      {appoints.map((a, i) => (
+        <div key={i} className="grid grid-cols-[1fr_7rem_auto] gap-2 items-center">
+          <select value={a.liquide} onChange={(e) => maj(i, { liquide: e.target.value })}
+            className={`px-3 py-2.5 rounded-lg border-2 bg-white font-medium ${a.liquide ? "border-slate-200" : "border-red-300"}`}>
+            <option value="">Choisir le liquide</option>
+            {LIQUIDES_APPOINT.map((l) => <option key={l}>{l}</option>)}
+          </select>
+          <div className="relative">
+            <input type="text" inputMode="decimal" value={a.litres} onChange={(e) => maj(i, { litres: e.target.value.replace(/[^\d.,]/g, "") })}
+              placeholder="Quantité" className="w-full px-3 py-2.5 pr-7 rounded-lg border-2 border-slate-200 bg-white font-medium" />
+            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">L</span>
+          </div>
+          <button type="button" onClick={() => onChange(appoints.filter((_, j) => j !== i))} aria-label="Retirer" className="p-2 rounded-lg text-slate-500 hover:bg-white"><X className="w-4 h-4" /></button>
+        </div>
+      ))}
+      <button type="button" onClick={() => onChange([...appoints, { liquide: "", litres: "" }])}
+        className="flex items-center gap-1 px-3 py-2 rounded-lg bg-white border-2 border-amber-300 text-amber-900 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter un appoint</button>
+      <p className="text-xs text-amber-900">Quantité en litres, facultative (ex. 2,5).</p>
+    </section>
+  );
+}
+
+/** Localisation de la pièce dans le magasin (texte libre), avec suggestions des localisations déjà utilisées */
 function EmplacementInput({ value, onChange, stock, site }) {
   const suggestions = useMemo(() => {
     const set = new Set();
@@ -3469,10 +3516,10 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJ
   const exportCSV = () => {
     const headers = ["Date ouverture", "Date fermeture", "Durée totale", "Type", "N° OT", "Maintenancier",
       "Fermée par", "Camion", "Site", "Pièce", "Quantité", "Montant FCFA",
-      "Provenance pièce", "Magasin pièce", "Emplacement", "Ancienne pièce",
+      "Provenance pièce", "Magasin pièce", "Localisation de la pièce", "Ancienne pièce",
       "Durée estimée min", "Kilométrage", "Heures moteur", "Dépenses OT FCFA",
       "Statut", "Description", "Résolution", "URL Photo",
-      "Fournisseur", "Mode de paiement", "Payé par", "Validation achat", "Validé par"];
+      "Fournisseur", "Mode de paiement", "Payé par", "Validation achat", "Validé par", "Appoint"];
     const rows = filtered.map((e) => [
       fmtDate(e.ts), fmtDate(e.closed_at),
       e.duration_ms ? fmtDuration(e.duration_ms) : "",
@@ -3493,6 +3540,7 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJ
       e.fournisseur || "", e.mode_paiement || "", (e.paye_par || "").split(" (")[0],
       isAchat(e) ? (e.validation_achat === "validee" ? "Validé" : e.validation_achat === "rejetee" ? "Refusé" : "À valider") : "",
       (e.achat_valide_par || (e.validatedBy !== "Admin" ? e.validatedBy : "") || "").split(" (")[0],
+      libelleAppoints(e.appoints),
     ]);
     const csv = [headers, ...rows]
       .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
@@ -5423,7 +5471,7 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
   }, [entries, site, allSites, search]);
 
   const exportMouvements = () => {
-    const headers = ["Date", "Sens", "Type", "Pièce", "Quantité", "Magasin", "Emplacement",
+    const headers = ["Date", "Sens", "Type", "Pièce", "Quantité", "Magasin", "Localisation de la pièce",
       "Camion", "OT", "Montant FCFA", "Statut", "Par", "Motif / description"];
     const rows = mouvements.map((e) => [
       fmtDate(e.ts),
@@ -5492,7 +5540,7 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
   };
 
   const exportCSV = () => {
-    const headers = ["Magasin (site)", "Emplacement", "Type", "Catégorie", "Désignation", "N° série",
+    const headers = ["Magasin (site)", "Localisation de la pièce", "Type", "Catégorie", "Désignation", "N° série",
       "Quantité", "Prix unitaire FCFA", "Valeur FCFA", "Date réception", "Destination", "Camion", "Par"];
     const rows = [...stock]
       .sort((a, b) => (a.site || "").localeCompare(b.site || ""))
@@ -5739,7 +5787,7 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
           </div>
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-              Emplacement <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
+              Localisation de la pièce <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
             </label>
             <EmplacementInput value={form.emplacement} onChange={(v) => set("emplacement", v)}
               stock={stock} site={form.magasin} />
@@ -5859,7 +5907,7 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
                     <div className="text-xs text-slate-500 mt-1 space-y-0.5">
                       <div className="flex items-center gap-1 font-medium text-ls-blue-700">
                         <Warehouse className="w-3 h-3 shrink-0" />
-                        {allSites ? it.site : ""}{allSites && it.emplacement ? " · " : ""}{it.emplacement || (allSites ? "" : "Emplacement non précisé")}
+                        {allSites ? it.site : ""}{allSites && it.emplacement ? " · " : ""}{it.emplacement || (allSites ? "" : "Localisation non précisée")}
                       </div>
                       {it.prix_unitaire ? <div>Prix unitaire : <span className="font-medium text-slate-700">{fmtFCFA(it.prix_unitaire)}</span></div> : null}
                       {it.serial && <div>N° série : <span className="font-medium text-slate-700">{it.serial}</span></div>}

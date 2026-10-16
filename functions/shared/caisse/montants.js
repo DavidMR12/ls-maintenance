@@ -17,7 +17,7 @@ export function lignePiece(piece) {
   const lib = `${p.qte} × ${p.nom || "pièce à préciser"}`
     + (p.spec ? ` · ${p.spec}` : "")
     + (p.ref ? ` · réf. ${p.ref}` : "")
-    + (p.pos ? ` · localisation : ${p.pos}` : "")
+    + (p.pos ? ` · localisation de la pièce : ${p.pos}` : "")
     + ` · ${p.qual} · PU ${formatF(p.pu)}`;
   return { lib, mt: Math.round(p.qte * p.pu), piece: p };
 }

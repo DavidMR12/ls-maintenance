@@ -1195,14 +1195,14 @@ function LignePiece({ l, config, onChange, onRetirer }) {
         <Champ label={ex.label} requis={ex.req}>
           <input value={p.spec} onChange={(e) => onChange({ spec: e.target.value })} placeholder={ex.ph} className={classeChamp} />
         </Champ>
-        <Champ label="Localisation" requis>
+        <Champ label="Localisation de la pièce" requis>
           <select value={choixLocalisation(p.pos, p.posLibre).pos} onChange={(e) => onChange({ pos: e.target.value, posLibre: "" })} className={classeChamp}>
             <option value="">— choisir —</option>
             {CONSTANTES.positionsPiece.map((x) => <option key={x}>{x}</option>)}
           </select>
         </Champ>
         {choixLocalisation(p.pos, p.posLibre).pos === AUTRE_LOCALISATION && (
-          <Champ label="Localisation précise" requis>
+          <Champ label="Localisation de la pièce (à préciser)" requis>
             <input value={choixLocalisation(p.pos, p.posLibre).posLibre} onChange={(e) => onChange({ pos: AUTRE_LOCALISATION, posLibre: e.target.value })}
               placeholder="ex. Essieu 2 droit, remorque" className={classeChamp} />
           </Champ>

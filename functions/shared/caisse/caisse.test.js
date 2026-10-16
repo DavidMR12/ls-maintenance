@@ -744,7 +744,7 @@ describe("localisation des pièces (point 16)", () => {
     expect(ctl([piece({ fam: "Freinage", nom: "Tambour", pos: "Essieu 2 droit" })]).bloquant).toBe(false);
   });
   it("affichée dans le libellé de la ligne", () => {
-    expect(piece({ pos: "Avant gauche" }).lib).toContain("localisation : Avant gauche");
+    expect(piece({ pos: "Avant gauche" }).lib).toContain("localisation de la pièce : Avant gauche");
   });
 });
 

@@ -168,8 +168,8 @@ export function controlerDemande(v, ctx) {
       let bad = false;
       if (!(p.qte > 0) || !(p.pu > 0)) { ko(`${n} : quantité et prix unitaire obligatoires`); bad = true; }
       if (ex.req && !p.spec) { ko(`${n} : « ${ex.label} » obligatoire`); bad = true; }
-      if (!String(p.pos || "").trim()) { ko(`${n} : localisation obligatoire (avant gauche… ou « Sans objet »)`); bad = true; }
-      else if (ex.pos && p.pos === "Sans objet") { ko(`${n} : préciser la localisation (côté, essieu…)`); bad = true; }
+      if (!String(p.pos || "").trim()) { ko(`${n} : localisation de la pièce obligatoire (avant gauche… ou « Sans objet »)`); bad = true; }
+      else if (ex.pos && p.pos === "Sans objet") { ko(`${n} : préciser la localisation de la pièce (côté, essieu…)`); bad = true; }
       if (ex.ref && !p.ref) {
         if (photoPiece) warn(`${n} : référence non saisie, identification par la photo seulement`);
         else { ko(`${n} : référence de la pièce ou photo de l’ancienne pièce obligatoire`); bad = true; }
