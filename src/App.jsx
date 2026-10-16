@@ -15,6 +15,8 @@ import CaisseApp from "./caisse/CaisseApp";
 import PointageApp, { accesPointage } from "./pointage/PointageApp";
 import { suivreConfigPointage, suivreEquipes } from "./pointage/pointage-service";
 import RhApp, { accesRH } from "./rh/RhApp";
+import OperationsApp, { accesOps } from "./operations/OperationsApp";
+import { suivreConfigOps } from "./operations/operations-service";
 import { suivreConfigRH } from "./rh/rh-service";
 import VignetteArticle from "./IconeArticle";
 import {
@@ -531,6 +533,8 @@ export default function App() {
   const [equipesPointage, setEquipesPointage] = useState([]);
   // RH : RAF, Direction, support et personnes habilitées (rh_config/config)
   const [configRH, setConfigRH] = useState(null);
+  // Opérations : Direction, RAF, support et rôles Opérations (ops_config/config)
+  const [configOps, setConfigOps] = useState(null);
   const [menuOuvert, setMenuOuvert] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState(0);
   const [majDisponible, setMajDisponible] = useState(() => !!window.__lsMajDisponible);
@@ -556,6 +560,7 @@ export default function App() {
   useEffect(() => (uidSession ? suivreConfigPointage(setConfigPointage) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreEquipes(setEquipesPointage) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreConfigRH(setConfigRH) : undefined), [uidSession]);
+  useEffect(() => (uidSession ? suivreConfigOps(setConfigOps) : undefined), [uidSession]);
   useEffect(() => {
     const onMaj = () => setMajDisponible(true);
     window.addEventListener("ls-maj-disponible", onMaj);
@@ -1067,7 +1072,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 78 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 79 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1101,18 +1106,19 @@ export default function App() {
   // Portail : choix du module (Maintenance, Caisse, Pointage) selon les accès de la personne
   const modules = modeComptes
     ? [session.roleMaintenance && "maintenance", session.roleCaisse && "caisse",
-      accesPointage(session, configPointage, equipesPointage) && "pointage", configRH && accesRH(session, configRH) && "rh"].filter(Boolean)
+      accesPointage(session, configPointage, equipesPointage) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations"].filter(Boolean)
     : ["maintenance"];
   const moduleActif = modules.includes(module) ? module : modules.length === 1 ? modules[0] : null;
   if (modeComptes && !moduleActif) {
     return <Portail session={session} modules={modules} onChoisir={choisirModule} onDeconnexion={seDeconnecter} version={VERSION} />;
   }
-  if (moduleActif === "caisse" || moduleActif === "pointage" || moduleActif === "rh") {
+  if (moduleActif === "caisse" || moduleActif === "pointage" || moduleActif === "rh" || moduleActif === "operations") {
     return (
       <>
         {moduleActif === "caisse"
           ? <CaisseApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : moduleActif === "rh" ? <RhApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
+          : moduleActif === "operations" ? <OperationsApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : <PointageApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />}
         {menuOuvert && (
           <MenuUtilisateur session={session} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
@@ -1377,6 +1383,7 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version }) {
     maintenance: { titre: "Maintenance", sous: "Pannes, interventions, parc, pneus, stock", icon: Wrench, couleur: "from-ls-blue-700 to-ls-blue-800" },
     caisse: { titre: "Caisse", sous: "Demandes de dépenses, validations, paiements", icon: Wallet, couleur: "from-ls-orange-500 to-ls-orange-600" },
     pointage: { titre: "Pointage", sous: "Situation du jour, équipe, présence sur site", icon: CalendarCheck, couleur: "from-emerald-600 to-emerald-700" },
+    operations: { titre: "Opérations", sous: "Départs, arrivées, affectations par site et Hors site", icon: TruckIcon, couleur: "from-slate-700 to-slate-800" },
     rh: { titre: "RH", sous: "Absences, congés et alertes du personnel administratif", icon: Users, couleur: "from-indigo-600 to-indigo-700" },
   };
   return (

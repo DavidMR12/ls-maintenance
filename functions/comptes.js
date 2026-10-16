@@ -44,6 +44,7 @@ import comptesInitiaux from "./shared/comptes-initiaux.json" with { type: "json"
 import { COMMANDES_CAISSE } from "./caisse.js";
 import { COMMANDES_POINTAGE } from "./pointage.js";
 import { COMMANDES_RH } from "./rh.js";
+import { COMMANDES_OPERATIONS } from "./operations.js";
 import { COMMANDES_CODE } from "./code-personnel.js";
 import { motDePasseAleatoire, sorteMotDePasse, appliquerMotDePasse } from "./mot-de-passe.js";
 
@@ -346,6 +347,7 @@ const COMMANDES = {
   ...COMMANDES_CAISSE,
   ...COMMANDES_POINTAGE,
   ...COMMANDES_RH,
+  ...COMMANDES_OPERATIONS,
   ...COMMANDES_CODE,
 };
 /** Commandes possibles sans connexion (les règles Firestore appliquent la même liste) */

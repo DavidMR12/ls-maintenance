@@ -197,6 +197,24 @@ service cloud.firestore {
       allow read: if accesRH() && deverrouille('rh');
       allow write: if false;
     }
+    // Module Opérations (functions/operations.js) : écrit uniquement par les fonctions. Lecture : Direction, RAF,
+    // support et comptes ayant un rôle Opérations (ops_config/config.acteurUids).
+    function opsActeur() {
+      return compteActif() && (request.auth.token.get('c', '') in ['DG', 'RAF'] || request.auth.token.get('t', false) == true
+        || request.auth.uid in get(/databases/$(database)/documents/ops_config/config).data.get('acteurUids', []));
+    }
+    match /ops_config/{doc} {
+      allow read: if compteActif();
+      allow write: if false;
+    }
+    match /ops_affectations/{id} { allow read: if opsActeur(); allow write: if false; }
+    match /ops_mouvements/{id} { allow read: if opsActeur(); allow write: if false; }
+    match /ops_preenregistrements/{id} { allow read: if opsActeur(); allow write: if false; }
+    match /ops_sejours/{id} { allow read: if opsActeur(); allow write: if false; }
+    match /ops_tentatives/{id} { allow read: if opsActeur(); allow write: if false; }
+    match /ops_journal/{id} { allow read: if opsActeur(); allow write: if false; }
+    // Liste du personnel (menus du module) : aussi pour les acteurs Opérations qui n'ont pas la Caisse
+    match /caisse_config/personnel { allow read: if opsActeur(); }
     match /rh_certificats/{id} {
       allow read: if compteActif() && (request.auth.token.get('c', '') in ['DG', 'RAF'] || request.auth.token.get('t', false) == true)
         && deverrouille('rh');
