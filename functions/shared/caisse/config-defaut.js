@@ -245,6 +245,15 @@ export const CONFIG_DEFAUT = {
       "camion": false
     },
     {
+      "k": "prestation",
+      "nom": "Prestation de service",
+      "icon": "prestation",
+      "service": "Maintenance",
+      "poste": "Prestation de service",
+      "photo": false,
+      "camion": false
+    },
+    {
       "k": "autre",
       "nom": "Autre",
       "icon": "dots",

@@ -4,7 +4,8 @@ import { CONFIG_DEFAUT, ROLES } from "./config-defaut.js";
 import { SITES } from "../sites.js";
 import { SEUIL_SOLDE_DEFAUT } from "./solde.js";
 
-const TYPES_IMPOSES = ["salaire", "heures_sup", "repas", "avance", "sante", "transport_admin"];
+// Prestation de service : rapport d'évolution du 15/10/2026 (ajoutée aux configurations déjà enregistrées)
+const TYPES_IMPOSES = ["salaire", "heures_sup", "repas", "avance", "sante", "transport_admin", "prestation"];
 // Salaire : RAF puis Direction (Mme Koné ne valide plus aucune demande, décision du 12/10/2026)
 export const CIRCUIT_SALAIRE = [{ role: "RAF" }, { role: "DG" }];
 // Rations et transport du personnel (cahier SAF, point 7) : valideur N1 (TRAORE IBRAHIMA), puis RAF, puis Direction

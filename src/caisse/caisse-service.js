@@ -4,7 +4,7 @@
 // configuration). Écriture : jamais directe, toujours par une commande serveur
 // (appeler → traiterCommande → functions/caisse.js).
 // =============================================================
-import { collection, doc, getDoc, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../firebase";
 import { appeler } from "../session";
@@ -82,6 +82,12 @@ export function suivreJournalPneu(serial, callback) {
   return onSnapshot(query(collection(db, "journal_pneus"), where("seriePose", "==", serial)),
     (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.ts || "").localeCompare(String(a.ts || "")))),
     (err) => { console.error("Journal pneu :", err); callback([]); });
+}
+
+/** Toutes les demandes, lues une fois (historique des pièces, fournisseurs) : DG, RAF, CAISSE, TECH, OPS */
+export async function lireToutesLesDemandes() {
+  const snap = await getDocs(collection(db, "demandes"));
+  return snap.docs.map(lireDemande);
 }
 
 /** Liste du personnel (bénéficiaires) : null tant qu'elle n'a pas été chargée */

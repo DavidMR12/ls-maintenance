@@ -208,6 +208,33 @@ export async function exporterListeDemandes(liste, { titre, filtres, auteur }) {
   enregistrer(`Demandes_${titre}.pdf`);
 }
 
+/** Historique des achats de pièces (rapport d'évolution du 15/10/2026) */
+export async function exporterHistoriquePieces(pieces, { filtres, auteur }) {
+  const { tableau, section, enregistrer } = await nouveauDocument("Historique des achats de pièces", filtres, auteur, true);
+  tableau({
+    head: [["Pièce", "Achats", "Quantité", "Montant", "Dernier achat", "Dernier PU", "PU min - max", "Engins (nombre d'achats)", "Fournisseurs"]],
+    body: pieces.map((p) => [p.nom, String(p.nombre), String(p.quantite), formatF(p.montant), formatDate(p.dernier), formatF(p.dernierPrix),
+      `${formatF(p.prixMin)} - ${formatF(p.prixMax)}`, p.engins.map((e) => `${e.engin} (${e.n})`).join(", "), p.fournisseurs.join(", ")]),
+  });
+  for (const p of pieces.filter((x) => x.nombre > 1)) {
+    section(`${p.nom} — ${p.nombre} achats`);
+    tableau({ head: [["Date", "N°", "Immatriculation", "Qté", "PU", "Montant", "Fournisseur", "Statut"]],
+      body: p.achats.map((a) => [formatDate(a.date), a.num, a.engin, String(a.qte), formatF(a.pu), formatF(a.mt), a.fournisseur, ETATS[a.etat]?.court || ""]) });
+  }
+  enregistrer("Historique_achats_pieces.pdf");
+}
+
+/** Liste des fournisseurs (rapport d'évolution du 15/10/2026) */
+export async function exporterFournisseurs(fournisseurs, { filtres, auteur }) {
+  const { tableau, enregistrer } = await nouveauDocument("Fournisseurs", filtres, auteur, true);
+  tableau({
+    head: [["Fournisseur", "Demandes", "Montant engagé", "Montant payé", "Dernière demande", "Natures", "Sites"]],
+    columnStyles: { 2: { halign: "right" }, 3: { halign: "right" } },
+    body: fournisseurs.map((f) => [f.nom, String(f.nombre), formatF(f.engage), formatF(f.paye), formatDate(f.dernier), f.types.join(", "), f.sites.join(", ")]),
+  });
+  enregistrer("Fournisseurs.pdf");
+}
+
 /** Opérations journalières filtrées, avec totaux */
 export async function exporterOperations(ops, { periode, filtres, totaux, auteur }) {
   const titre = `Opérations du ${formatDate(periode.debut)} au ${formatDate(periode.fin)}`;

@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, User, Banknote, CalendarDays,
-  Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell, CheckSquare, Square,
+  Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell, CheckSquare, Square, History,
 } from "lucide-react";
 import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
@@ -31,6 +31,7 @@ import Parametres from "./Parametres";
 import Pneus from "./Pneus";
 import Solde, { AlerteSolde } from "./Solde";
 import Operations from "./Operations";
+import Historique from "./Historique";
 import { activerPushTelephone, pushActifPour } from "../push";
 
 export default function CaisseApp({ session, onMenu, onToast }) {
@@ -223,6 +224,15 @@ export default function CaisseApp({ session, onMenu, onToast }) {
         )}
         {vue === "liste" && ["OPS", "RAF", "DG"].includes(session.roleCaisse) && (
           <ProposerNotifications session={session} onToast={onToast} />
+        )}
+        {vue === "liste" && voitToutesLesDemandes(utilisateur) && (
+          <button onClick={() => aller("historique")}
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-ls-blue-200 bg-white text-ls-blue-700 font-bold text-sm">
+            <History className="w-4 h-4" /> Historique des achats de pièces · Fournisseurs
+          </button>
+        )}
+        {vue === "historique" && voitToutesLesDemandes(utilisateur) && (
+          <Historique utilisateur={utilisateur} onOuvrir={ouvrir} onRetour={() => aller("liste")} onToast={onToast} />
         )}
         {vue === "liste" && (
           <ListeDemandes {...contexte} mois={mois} setMois={setMois} duMois={duMoisVu} filtre={filtre} setFiltre={setFiltre}

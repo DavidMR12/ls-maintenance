@@ -3,14 +3,14 @@ import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
   Soup, Route, Fuel, Bus, Wrench, CircleDot, HardHat, BedDouble, Home, FileText, Brush, MoreHorizontal, X,
-  Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse, FileDown, Loader2,
+  Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse, FileDown, Loader2, Handshake,
 } from "lucide-react";
 import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
 
 const ICONES = {
   bowl: Soup, road: Route, fuel: Fuel, bus: Bus, wrench: Wrench, tire: CircleDot, worker: HardHat,
   bed: BedDouble, home: Home, doc: FileText, broom: Brush, dots: MoreHorizontal,
-  salaire: Banknote, heures: Clock, repas: UtensilsCrossed, avance: HandCoins, sante: HeartPulse,
+  salaire: Banknote, heures: Clock, repas: UtensilsCrossed, avance: HandCoins, sante: HeartPulse, prestation: Handshake,
 };
 export const IconeType = ({ nom, className = "w-5 h-5" }) => {
   const I = ICONES[nom] || MoreHorizontal;
