@@ -21,6 +21,7 @@ import {
   rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu,
 } from "./shared/pointage/index.js";
 import { tousLesSites } from "./shared/sites.js";
+import { clePersonneOps, rapprochementPointage } from "./shared/operations/index.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
 import { exigerMotDePasse } from "./mot-de-passe.js";
 
@@ -96,6 +97,9 @@ async function declarerSituation(request) {
     ...(s?.commentaire || v.commentaire ? { commentaire: texte(v.commentaire, 300) } : {}),
   };
   const photo = photoPropre(v.photo);
+  // Lien avec les Opérations : site d'affectation et écart avec le site déclaré (cahier Opérations V5, §5.2 et §7.3)
+  const affectation = (await db().doc(`ops_affectations/${clePersonneOps(membre.nom)}`).get()).data();
+  const rappro = rapprochementPointage(affectation, site);
   const refJour = db().doc(`pointage_jours/${idJour(date, cle)}`);
   const refCompteur = s?.vehicule ? db().doc(`pointage_compteurs/${cleVehicule(details.vehicule)}`) : null;
   const now = Date.now();
@@ -118,6 +122,7 @@ async function declarerSituation(request) {
     tx.set(refJour, {
       date, cle, nom: membre.nom, uid: membre.uid || null, fonction: membre.fonction || "",
       site, siteKey: cleSite(site), superviseurUids: config.superviseurUids,
+      affectationOps: rappro ? { site: rappro.siteAffecte, transit: rappro.transit } : null, ecartSite: !!rappro?.ecart,
       etat: "declaree", situation: s.k, details, photo: photo || null, gps: gpsPropre(v.gps),
       declaration: {
         par: auteur, assiste, motifAssistance: assiste ? texte(v.motifAssistance, 200) : "",

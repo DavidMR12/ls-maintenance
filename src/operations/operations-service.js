@@ -3,7 +3,7 @@
 // Lecture : abonnements Firestore. Écriture : jamais directe, toujours par une commande serveur
 // (appeler → traiterCommande → functions/operations.js).
 // =============================================================
-import { collection, doc, onSnapshot, query, orderBy, limit, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, query, orderBy, limit, where, getDocs } from "firebase/firestore";
 import { db } from "../firebase";
 import { appeler } from "../session";
 import { fusionnerConfigOps } from "../../functions/shared/operations/index.js";
@@ -42,5 +42,28 @@ export const suivreAttestations = (callback) => suivre(query(collection(db, "ops
 /** Boîte d'alertes (les 150 plus récentes) et tickets Maintenance */
 export const suivreAlertesOps = (callback) => suivre(query(collection(db, "ops_alertes"), orderBy("at", "desc"), limit(150)), "Alertes", callback);
 export const suivreTickets = (callback) => suivre(query(collection(db, "ops_tickets"), orderBy("at", "desc"), limit(100)), "Tickets", callback);
+
+/**
+ * Lecture ponctuelle d'une période [du, au] (AAAA-MM-JJ) pour le tableau de bord et les exports (lot O4) : une requête par
+ * collection sur un seul champ (pas d'index composé). Les créneaux des camions sont lus depuis 31 jours avant la période.
+ */
+export async function lirePeriodeOps({ du, au }) {
+  const d = Date.parse(`${du}T00:00:00Z`); const f = Date.parse(`${au}T00:00:00Z`) + 86400000;
+  const lire = async (nom, q) => { try { return versListe(await getDocs(q)); } catch (e) { console.error(`${nom} :`, e); return []; } };
+  const c = (nom) => collection(db, nom);
+  const [convois, preenregistrements, mouvements, etats, rapports, attestations, equipes, alertes, tickets, tentatives] = await Promise.all([
+    lire("Convois", query(c("ops_convois"), where("date", ">=", du), where("date", "<=", au))),
+    lire("Pré-enregistrements", query(c("ops_preenregistrements"), where("departPrevu", ">=", du), where("departPrevu", "<=", `${au}T99`))),
+    lire("Mouvements", query(c("ops_mouvements"), where("jusqu", ">=", d))),
+    lire("États camions", query(c("ops_etats_camions"), where("debut", ">=", d - 31 * 86400000), where("debut", "<", f))),
+    lire("Rapports", query(c("ops_rapports"), where("date", ">=", du), where("date", "<=", au))),
+    lire("Attestations", query(c("ops_attestations"), where("date", ">=", du), where("date", "<=", au))),
+    lire("Équipes", query(c("ops_equipes"), where("date", ">=", du), where("date", "<=", au))),
+    lire("Alertes", query(c("ops_alertes"), where("at", ">=", d), where("at", "<", f))),
+    lire("Tickets", query(c("ops_tickets"), where("at", ">=", d), where("at", "<", f))),
+    lire("Tentatives", query(c("ops_tentatives"), where("at", ">=", d), where("at", "<", f))),
+  ]);
+  return { convois, preenregistrements, mouvements, etats, rapports, attestations, equipes, alertes, tickets, tentatives };
+}
 
 export const commandeOps = (type, data) => appeler(type, data);

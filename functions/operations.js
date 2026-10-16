@@ -117,7 +117,7 @@ async function activer(u, cfg, ressource, cible, { fermerAvant = false, motif = 
     const sejourRef = ressource.type === "personne" && cible.contexte !== HORS_SITE && !cible.transit ? db().collection("ops_sejours").doc() : null;
     if (sejourRef) tx.set(sejourRef, { cle: ressource.cle, nom: ressource.nom, site: cible.contexte, arriveeAt: at, departAt: null, clos: false, par: signature(u) });
     tx.set(ref, {
-      cle: ressource.cle, type: ressource.type, nom: ressource.nom, poste: ressource.poste || "", statut: "actif",
+      cle: ressource.cle, type: ressource.type, nom: ressource.nom, poste: ressource.poste || "", uid: ressource.uid || null, statut: "actif",
       contexte: cible.contexte, lieu: cible.lieu || "", mission: cible.mission || "", transit: !!cible.transit,
       preenregistrementId: cible.preenregistrementId || null, depuis: at, sejourId: sejourRef?.id || null,
       par: signature(u), majLe: Date.now(),
@@ -167,7 +167,7 @@ async function creerPreenregistrement(request) {
   if (deja) refus(`${personne.nom} a déjà un pré-enregistrement ouvert vers ${deja.destination}. Modifiez-le ou annulez-le.`);
   const now = Date.now();
   const ref = await db().collection("ops_preenregistrements").add({
-    ...p, nom: personne.nom, poste: personne.poste, etat: "prevu", par: signature(u), at: now, departAt: null, arriveeAt: null,
+    ...p, nom: personne.nom, poste: personne.poste, uid: personne.uid || null, etat: "prevu", par: signature(u), at: now, departAt: null, arriveeAt: null,
     histo: [{ at: now, par: signature(u), action: `Pré-enregistré vers ${p.destination}` }],
   });
   await db().collection("ops_journal").add({ at: now, par: signature(u), action: "Pré-enregistrement", cle: p.cle, nom: personne.nom, contexte: p.destination });
@@ -233,7 +233,7 @@ async function declarerDepart(request) {
   const at = texte(v.at, 30);
   const erreur = controlerHeureReelle(at);
   if (erreur) refus(erreur);
-  const ressource = { type: "personne", cle: pre.cle, nom: pre.nom, poste: pre.poste };
+  const ressource = { type: "personne", cle: pre.cle, nom: pre.nom, poste: pre.poste, uid: pre.uid || null };
   await activer(u, cfg, ressource, { contexte: HORS_SITE, lieu: `En transit vers ${pre.destination}`, mission: "Transit", transit: true, preenregistrementId: ref.id, depuis: Date.parse(at) },
     { fermerAvant: true, motif: `Départ vers ${pre.destination}` });
   await ref.update({ etat: "parti", departAt: Date.parse(at), provenanceReelle: lieuActuel || "", histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `Parti${lieuActuel ? ` de ${lieuActuel}` : ""} le ${quand(at)}` }) });
@@ -263,7 +263,7 @@ async function confirmerArrivee(request) {
   if (!peutEcrireSur(u, cfg, site)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${site}.`, "permission-denied");
   const erreur = controlerHeureReelle(at, { apres: pre?.departAt ? new Date(pre.departAt).toISOString() : null });
   if (erreur) refus(erreur);
-  const ressource = pre ? { type: "personne", cle: pre.cle, nom: pre.nom, poste: pre.poste } : await ressourceDe({ type: "personne", cle: texte(v.cle, 90) });
+  const ressource = pre ? { type: "personne", cle: pre.cle, nom: pre.nom, poste: pre.poste, uid: pre.uid || null } : await ressourceDe({ type: "personne", cle: texte(v.cle, 90) });
   const exception = !pre && ressource.chauffeur;
   if (exception) {
     if (!ecritPartout(u, cfg)) refus("Chauffeur non pré-enregistré : arrivée refusée. Seuls le responsable des opérations ou le coordinateur peuvent régulariser, avec un motif.");
@@ -777,8 +777,16 @@ export async function tournerAlertesOps(maintenant = Date.now()) {
   const bilan = { sejours: 0, camions: 0, pannes: 0, resolues: 0, rappels: 0 };
   const aujourdhui = jourLocal(maintenant);
 
+  // 0. Compte de la personne sur les affectations qui n'en ont pas (affectations d'avant la v82) : la personne peut lire la
+  //    sienne, et le pointage du matin lui propose son site
+  const docsActifs = (await db().collection("ops_affectations").where("statut", "==", "actif").get()).docs;
+  const sansCompte = docsActifs.filter((d) => d.data().type === "personne" && !d.data().uid);
+  if (sansCompte.length) {
+    const personnes = await lirePersonnes();
+    await Promise.all(sansCompte.map((d) => { const p = personnes.find((x) => x.cle === d.id); return p?.uid ? d.ref.update({ uid: p.uid }) : null; }));
+  }
   // 1. Séjours prolongés (SEJ-001) : orange au 21e jour, rouge au 31e ; une alerte par séjour et par niveau
-  const affectations = (await db().collection("ops_affectations").where("statut", "==", "actif").get()).docs.map((d) => d.data());
+  const affectations = docsActifs.map((d) => d.data());
   for (const a of affectations.filter((x) => x.type === "personne" && !x.transit && x.contexte !== HORS_SITE)) {
     const jours = joursDeSejour(a.depuis, maintenant);
     const niveau = niveauSejour(jours);

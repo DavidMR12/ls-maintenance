@@ -1,11 +1,11 @@
 // =============================================================
-// Module OPÉRATIONS — lot O1 (cahier des charges V5.0 du 16/10/2026) : accueil par site, pré-enregistrement des
+// Module OPÉRATIONS — lots O1 à O4 (cahier des charges V5.0 du 16/10/2026) : accueil par site, pré-enregistrement des
 // chauffeurs avant départ, départ / transit, arrivées à confirmer, affectations exclusives (personnel, véhicules,
 // Hors site), sorties, rôles nominatifs. Logique : functions/shared/operations ; écritures : functions/operations.js.
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  User, Loader2, LayoutDashboard, Send, Users, Settings, AlertTriangle, Truck, LogOut, ArrowRightLeft, Check, X, Plus, FileCheck2, Bell,
+  User, Loader2, LayoutDashboard, Send, Users, Settings, AlertTriangle, Truck, LogOut, ArrowRightLeft, Check, X, Plus, FileCheck2, Bell, BarChart3,
 } from "lucide-react";
 import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
@@ -21,6 +21,7 @@ import { suivreConfigOps, suivreAffectations, suivrePreenregistrements, suivreTe
 import { Rapports, Alertes, nonLues } from "./ControleOps";
 import { maintenantLocal, versIso, fmt, lancer, Bouton, FenetreMotif, ChoixContexte } from "./ui-ops";
 import { Convois, Camions, Equipes } from "./ExploitationOps";
+import { TableauBord } from "./TableauBordOps";
 
 export { accesOps };
 
@@ -91,6 +92,10 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         {!ecriture.length && !peutPreenregistrer(u, cfg) && (
           <div className="rounded-xl border-2 border-slate-200 bg-white p-3 text-sm text-slate-600">Consultation seulement : la saisie est réservée aux rôles Opérations attribués par la Direction.</div>
         )}
+        {vue === "accueil" && (
+          <button onClick={() => setVue("tableau")} className="w-full py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2"><BarChart3 className="w-4 h-4" /> Tableau de bord et exports</button>
+        )}
+        {vue === "tableau" && <TableauBord {...ctx} />}
         {vue === "accueil" && peutParametrerOps(u) && (
           <button onClick={() => setVue("reglages")} className="w-full py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2"><Settings className="w-4 h-4" /> Réglages : rôles Opérations</button>
         )}

@@ -379,3 +379,74 @@ export const REGLES = {
 /** Clé d'idempotence : une alerte par règle, épisode et niveau (une escalade orange → rouge est un nouvel événement) */
 export const cleAlerte = (regle, episode, niveau) => `${regle}_${String(episode).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 120)}_${niveau}`;
 export const STATUTS_TICKET = { a_traiter: "À traiter", pris_en_charge: "Pris en charge", attente_justificatif: "En attente justificatif", cloture: "Clôturé" };
+
+// =============================================================================================== Lot O4
+// ---------------------------------------------------------------- Lien avec le Pointage (§5.2, §7.3)
+/**
+ * Site proposé au pointage du matin d'après l'affectation Opérations, et écart entre le site déclaré et l'affectation :
+ * { siteAffecte, transit, ecart } ; sans affectation active : null (rien à comparer).
+ */
+export function rapprochementPointage(affectation, siteDeclare) {
+  if (!affectation || affectation.statut !== "actif") return null;
+  if (affectation.transit) return { siteAffecte: HORS_SITE, transit: true, ecart: !!siteDeclare && siteDeclare !== HORS_SITE };
+  return { siteAffecte: affectation.contexte, transit: false, ecart: !!siteDeclare && siteDeclare !== affectation.contexte };
+}
+
+// ---------------------------------------------------------------- Tableau de bord (§13.1)
+const dansPeriode = (date, du, au) => !!date && date >= du && date <= au;
+const finDe = (au) => debutJour(au) + JOUR_MS;
+/**
+ * Indicateurs d'une période [du, au] (dates AAAA-MM-JJ), pour un site ou tous (contexte vide).
+ * Les données de production (distance, tonnage, BL) ne viennent que des lignes des convois réellement partis :
+ * chaque voyage n'est compté qu'une fois.
+ */
+export function indicateursOps({ du, au, contexte = "", convois = [], etats = [], alertes = [], tentatives = [], rapports = [], attestations = [],
+  preenregistrements = [], affectations = [], equipes = [], maintenant = Date.now() }) {
+  const duSite = (c) => !contexte || c === contexte;
+  const cv = convois.filter((c) => dansPeriode(c.date, du, au) && duSite(c.contexte));
+  const partis = cv.filter((c) => ["en_route", "arrive"].includes(c.statut));
+  const lignes = partis.flatMap((c) => (c.vehicules || []).map((l) => ({ ...l, convoi: c.id })));
+  const bls = new Set(lignes.map((l) => String(l.bl || "").trim()).filter(Boolean));
+  const debutP = debutJour(du); const finP = Math.min(finDe(au), maintenant);
+  // Heures par état des camions dans la période (créneaux coupés aux bornes)
+  const heures = {};
+  for (const e of etats.filter((x) => duSite(x.contexte))) {
+    const d = Math.max(e.debut, debutP); const f = Math.min(e.fin ?? maintenant, finP);
+    if (f > d) heures[e.etat] = (heures[e.etat] || 0) + (f - d) / 3600000;
+  }
+  const actives = affectations.filter((a) => a.statut === "actif" && duSite(a.contexte));
+  const sejours = actives.filter((a) => a.type === "personne" && !a.transit && a.contexte !== HORS_SITE).map((a) => niveauSejour(joursDeSejour(a.depuis, maintenant)));
+  const alertesP = alertes.filter((a) => duSite(a.contexte) && a.at >= debutP && a.at < finDe(au));
+  const rapportsP = rapports.filter((r) => dansPeriode(r.date, du, au) && duSite(r.contexte));
+  const lectures = { lu: 0, a_lire: 0, a_relire: 0 };
+  rapportsP.forEach((r) => { lectures[etatLecture(r, attestations)]++; });
+  // Non soumis : pour chaque jour de la période, les sites où un convoi a eu lieu (passé) ou du personnel est affecté (aujourd'hui)
+  let nonSoumis = 0;
+  for (let t = debutP; t < finP; t += JOUR_MS) {
+    const j = jourLocal(t);
+    const actifs = contextesActifs(j, { affectations: j === jourLocal(maintenant) ? affectations : [], convois }).filter(duSite);
+    nonSoumis += actifs.filter((c) => !rapports.some((r) => r.contexte === c && r.date === j)).length;
+  }
+  const pre = preenregistrements.filter((p) => dansPeriode(String(p.departPrevu || "").slice(0, 10), du, au) && (!contexte || p.destination === contexte));
+  const eqP = equipes.filter((e) => dansPeriode(e.date, du, au) && duSite(e.contexte));
+  return {
+    convois: { total: cv.length, prevu: cv.filter((c) => c.statut === "prevu").length, en_route: cv.filter((c) => c.statut === "en_route").length,
+      arrive: cv.filter((c) => c.statut === "arrive").length, annule: cv.filter((c) => c.statut === "annule").length,
+      aCompleter: cv.filter((c) => c.statut === "prevu" && c.aCompleter?.length).length },
+    camionsActifs: new Set(lignes.map((l) => l.cleVehicule || l.immat)).size,
+    production: { voyages: lignes.length, distance: lignes.reduce((s, l) => s + (l.distance > 0 ? l.distance : 0), 0),
+      tonnage: Math.round(lignes.reduce((s, l) => s + (Number(l.tonnage) || 0), 0) * 10) / 10, bl: bls.size },
+    sejours: { orange: sejours.filter((n) => n === "orange").length, rouge: sejours.filter((n) => n === "rouge").length },
+    affectationsRefusees: tentatives.filter((t) => t.at >= debutP && t.at < finDe(au) && (!contexte || t.demande === contexte || String(t.origine).startsWith(contexte))).length,
+    camions9j: alertesP.filter((a) => a.regle === "CAM-001").length,
+    pannes48: alertes.filter((a) => a.regle === "PAN-001" && a.statut === "active" && duSite(a.contexte)).length,
+    couverture: { maintenance: eqP.filter((e) => e.service === "maintenance").length, hse: eqP.filter((e) => e.service === "hse").length },
+    lectures: { ...lectures, nonSoumis },
+    preenregistrements: { prevu: pre.filter((p) => p.etat === "prevu").length, parti: pre.filter((p) => p.etat === "parti").length,
+      arrive: pre.filter((p) => p.etat === "arrive").length, annule: pre.filter((p) => p.etat === "annule").length },
+    heuresEtats: Object.fromEntries(Object.entries(heures).map(([k, v]) => [k, Math.round(v * 10) / 10])),
+    horsSite: { personnes: actives.filter((a) => a.type === "personne" && a.contexte === HORS_SITE && !a.transit).length,
+      transit: actives.filter((a) => a.transit).length, vehicules: actives.filter((a) => a.type === "vehicule" && a.contexte === HORS_SITE).length,
+      convois: cv.filter((c) => c.contexte === HORS_SITE).length },
+  };
+}

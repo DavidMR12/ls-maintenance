@@ -3,11 +3,20 @@
 // Lecture : abonnements Firestore (configuration, équipes, journées). Écriture : jamais directe,
 // toujours par une commande serveur (appeler → traiterCommande → functions/pointage.js).
 // =============================================================
-import { collection, doc, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../firebase";
 import { appeler } from "../session";
 import { fusionnerConfigPointage } from "../../functions/shared/pointage/index.js";
+import { clePersonneOps } from "../../functions/shared/operations/index.js";
+
+/** Affectation Opérations de la personne (site proposé au pointage du matin) ; null si aucune ou illisible */
+export async function lireAffectationOps(nom) {
+  try {
+    const s = await getDoc(doc(db, "ops_affectations", clePersonneOps(nom)));
+    return s.exists() ? s.data() : null;
+  } catch { return null; }
+}
 
 export function suivreConfigPointage(callback) {
   return onSnapshot(doc(db, "pointage_config", "config"),

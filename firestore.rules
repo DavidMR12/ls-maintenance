@@ -156,7 +156,8 @@ service cloud.firestore {
       allow read: if compteActif();
       allow write: if false;
     }
-    match /ops_affectations/{id} { allow read: if opsActeur(); allow write: if false; }
+    // Sa propre affectation est lisible par la personne (site proposé au pointage du matin)
+    match /ops_affectations/{id} { allow read: if opsActeur() || (compteActif() && resource.data.uid == request.auth.uid); allow write: if false; }
     match /ops_mouvements/{id} { allow read: if opsActeur(); allow write: if false; }
     match /ops_preenregistrements/{id} { allow read: if opsActeur(); allow write: if false; }
     match /ops_sejours/{id} { allow read: if opsActeur(); allow write: if false; }

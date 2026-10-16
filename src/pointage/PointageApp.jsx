@@ -15,12 +15,14 @@ import {
   cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, controlerFinDeJournee, ecartCompteur,
   participantsDe, dernierSite,
 } from "../../functions/shared/pointage/index.js";
+import { rapprochementPointage } from "../../functions/shared/operations/index.js";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, suivrePersonnel } from "../caisse/caisse-service";
 import { Carte, Champ, Fenetre, Visionneuse, classeChamp, formatDateHeure } from "../caisse/ui";
 import { activerPushTelephone, pushActifPour } from "../push";
 import {
   suivreConfigPointage, suivreEquipes, suivreMesJours, suivreJoursDuJour, envoyerPhotoPointage, positionPonctuelle, commandePointage,
+  lireAffectationOps,
 } from "./pointage-service";
 
 const heureDe = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -131,6 +133,10 @@ function MaJournee({ session, config, sites, onToast }) {
   const etat = jour?.etat || "attendu";
   const [modifier, setModifier] = useState(false);
   const [notif, setNotif] = useState(() => pushActifPour(session.uid));
+  // Lien avec les Opérations : le site d'affectation est proposé ; un écart sera signalé au responsable
+  const [affOps, setAffOps] = useState(null);
+  useEffect(() => { lireAffectationOps(session.nom).then(setAffOps); }, [session.nom]);
+  const rappro = rapprochementPointage(affOps, null);
   const debut = heureDe(cadenceRappels(config)[0]);
   const soir = heureDe(cadenceRappels(config, "soir")[0]);
   const etatSoir = jour?.soir?.etat || "attendu";
@@ -163,7 +169,8 @@ function MaJournee({ session, config, sites, onToast }) {
         {etat === "validee" && <p className="text-sm text-emerald-700 font-bold">Confirmée par {jour.decision?.par?.nom}.</p>}
       </Carte>
       {(etat === "attendu" || etat === "non_renseignee" || etat === "retournee" || modifier) && etat !== "validee" ? (
-        <FormSituation onToast={onToast} onFini={() => setModifier(false)} donnees={{ cle }} sites={sites} siteParDefaut={jour?.site || dernierSite(jours)} />
+        <FormSituation onToast={onToast} onFini={() => setModifier(false)} donnees={{ cle }} sites={sites}
+          siteParDefaut={jour?.site || (rappro && !rappro.transit ? rappro.siteAffecte : "") || dernierSite(jours)} siteAffecte={rappro && !rappro.transit ? rappro.siteAffecte : ""} />
       ) : etat === "declaree" ? (
         <button onClick={() => setModifier(true)} className="w-full py-2.5 rounded-lg border-2 border-slate-300 bg-white font-bold text-sm text-slate-700">
           Corriger ma déclaration
@@ -280,7 +287,7 @@ const OPTIONS_ENGINS = FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.f
  * Déclaration de la situation du jour. `donnees.cle` = personne pointée ; `assiste` = le responsable
  * pointe pour elle (motif obligatoire). Photo obligatoire (décision du 14/10/2026), GPS facultatif.
  */
-export function FormSituation({ donnees, assiste = false, nomPersonne = "", sites = [], siteParDefaut = "", onToast, onFini }) {
+export function FormSituation({ donnees, assiste = false, nomPersonne = "", sites = [], siteParDefaut = "", siteAffecte = "", onToast, onFini }) {
   const [v, setV] = useState({ site: siteParDefaut, situation: "", vehicule: "", compteur: "", motif: "", lieu: "", commentaire: "", motifAssistance: "" });
   const [photo, setPhoto] = useState(null);
   const [apercu, setApercu] = useState(null);
@@ -322,6 +329,10 @@ export function FormSituation({ donnees, assiste = false, nomPersonne = "", site
           <option value="">Choisir le site…</option>
           {sites.map((x) => <option key={x}>{x}</option>)}
         </select>
+        {siteAffecte && <span className="block text-[11px] font-normal text-slate-500">Site d'affectation (Opérations) : {siteAffecte}</span>}
+        {siteAffecte && v.site && v.site !== siteAffecte && (
+          <span className="block text-xs font-bold text-amber-800">Différent de votre affectation : l'écart sera signalé à votre responsable.</span>
+        )}
       </Champ>
       <div className="grid grid-cols-2 gap-2">
         {SITUATIONS.map((x) => (
@@ -441,6 +452,7 @@ function EquipeDuJour({ session, admin, participants, sites, onToast }) {
                   <div className="min-w-0">
                     <div className="font-bold text-slate-900 text-sm">{m.nom}</div>
                     <div className="text-xs text-slate-500">{m.fonction || ""}{!m.uid ? " · sans compte" : ""}{j?.site ? ` · ${j.site}` : ""}</div>
+                    {j?.ecartSite && <div className="text-xs font-bold text-amber-800">⚠ Affecté(e) à {j.affectationOps?.site} dans les Opérations</div>}
                   </div>
                   <EtatJour etat={etat} />
                 </div>
