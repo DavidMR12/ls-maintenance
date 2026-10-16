@@ -137,3 +137,138 @@ export function joursDeSejour(arriveeAt, maintenant = Date.now()) {
   return j(maintenant) - j(arriveeAt) + 1;
 }
 export const niveauSejour = (jours) => (jours == null ? "a_documenter" : jours >= 31 ? "rouge" : jours >= 21 ? "orange" : "ok");
+
+// =============================================================================================== Lot O2
+// ---------------------------------------------------------------- Convois (CNV-001 à CNV-003)
+export const STATUTS_CONVOI = { prevu: "Prévu", en_route: "En route", arrive: "Arrivé", annule: "Annulé" };
+const slugSite = (s) => cleNom(s).replace(/_/g, "").slice(0, 12) || "SITE";
+/** Identifiant lisible et immuable : CV-AAAAMMJJ-SITE-NN (numéro propre au site et à la journée) */
+export const idConvoi = (contexte, date, n) => `CV-${String(date).replace(/-/g, "")}-${slugSite(contexte)}-${String(n).padStart(2, "0")}`;
+
+/** Ligne « véhicule du convoi » nettoyée */
+export function nettoyerLigneConvoi(l) {
+  const nombre = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+  return {
+    immat: texte(l?.immat, 30).toUpperCase(), cleVehicule: cleVehiculeOps(l?.immat),
+    chauffeur: texte(l?.chauffeur, 90), chauffeurNom: texte(l?.chauffeurNom, 80),
+    suppleant: texte(l?.suppleant, 90), suppleantNom: texte(l?.suppleantNom, 80), motifSuppleant: texte(l?.motifSuppleant, 200),
+    kmDepart: nombre(l?.kmDepart), kmArrivee: nombre(l?.kmArrivee), tonnage: nombre(l?.tonnage),
+    bl: texte(l?.bl, 120), etatDepart: texte(l?.etatDepart, 120), controleHse: texte(l?.controleHse, 120), observations: texte(l?.observations, 300),
+  };
+}
+
+/** Convoi saisi : contexte, date, mission, trajet, au moins un véhicule ; pas deux fois le même camion ni le même chauffeur */
+export function controlerConvoi(c, { contextes }) {
+  if (!contextes.includes(c.contexte)) return "Choisir le site (ou Hors site).";
+  if (c.contexte === HORS_SITE && texte(c.lieu).length < 2) return "Hors site : indiquer le lieu réel ou l'itinéraire.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(c.date || ""))) return "Date du convoi obligatoire.";
+  if (texte(c.mission).length < 3) return "Indiquer l'objet / la mission du convoi.";
+  if (texte(c.destination).length < 2) return "Indiquer la destination.";
+  const lignes = c.vehicules || [];
+  if (!lignes.length) return "Ajouter au moins un véhicule.";
+  for (const [i, l] of lignes.entries()) {
+    if (!l.immat) return `Véhicule ${i + 1} : immatriculation obligatoire.`;
+    if (!l.chauffeur) return `Véhicule ${i + 1} : chauffeur obligatoire.`;
+    if (l.suppleant && texte(l.motifSuppleant).length < 3) return `Véhicule ${i + 1} : motif du remplacement obligatoire.`;
+  }
+  const camions = lignes.map((l) => l.cleVehicule);
+  if (new Set(camions).size !== camions.length) return "Le même camion figure deux fois dans le convoi.";
+  const chauffeurs = lignes.map((l) => l.suppleant || l.chauffeur);
+  if (new Set(chauffeurs).size !== chauffeurs.length) return "Le même chauffeur est sur deux véhicules du convoi.";
+  return null;
+}
+/** Conducteur effectif d'une ligne (le suppléant s'il remplace le titulaire) */
+export const conducteurDe = (l) => (l.suppleant ? { cle: l.suppleant, nom: l.suppleantNom } : { cle: l.chauffeur, nom: l.chauffeurNom });
+
+/** Arrivée : après le départ, compteur d'arrivée ≥ départ (sauf motif de correction) */
+export function controlerArriveeConvoi(convoi, { at, vehicules = [], motifCompteur = "" }) {
+  if (!estDateHeure(at)) return "Date et heure d'arrivée obligatoires.";
+  if (Date.parse(at) < convoi.departAt) return "L'arrivée ne peut pas précéder le départ.";
+  for (const l of vehicules) {
+    if (l.kmArrivee != null && l.kmDepart != null && l.kmArrivee < l.kmDepart && texte(motifCompteur).length < 4) {
+      return `${l.immat} : kilométrage d'arrivée inférieur au départ (indiquer le motif : changement de compteur…).`;
+    }
+  }
+  return null;
+}
+/** Durée d'un convoi (minutes), calculée à partir des deux horodatages complets : 23:20 → 01:10 = 110 min */
+export const dureeConvoi = (departAt, arriveeAt) => (departAt && arriveeAt ? Math.round((arriveeAt - departAt) / 60000) : null);
+export const formatDuree = (min) => (min == null ? "—" : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`);
+
+/** Chevauchement d'intervalles [début, fin) ; fin absente = toujours en cours */
+export const chevauche = (a1, a2, b1, b2) => a1 < (b2 ?? Infinity) && b1 < (a2 ?? Infinity);
+
+// ---------------------------------------------------------------- États des camions (CAM-002)
+export const ETATS_CAMION = {
+  service: "En service", maintenance: "Maintenance quotidienne", lavage: "Lavage", panne: "Panne", arret: "Arrêt complet / repos",
+};
+/** États qui rendent le camion indisponible pendant leur créneau (départ interdit) */
+export const ETATS_INDISPONIBLES = ["maintenance", "lavage", "panne", "arret"];
+
+export function controlerEtatCamion(e, { contextes }) {
+  if (!ETATS_CAMION[e.etat]) return "Choisir l'état du camion.";
+  if (!e.immat) return "Choisir le camion.";
+  if (!contextes.includes(e.contexte)) return "Choisir le site (ou Hors site).";
+  if (!estDateHeure(e.debut)) return "Date et heure de début obligatoires.";
+  if (e.fin && Date.parse(e.fin) <= Date.parse(e.debut)) return "La fin doit être après le début.";
+  if (e.etat === "panne" && texte(e.motif).length < 4) return "Panne : décrire la défaillance constatée.";
+  if (e.etat === "arret" && !e.fin) return "Arrêt complet : indiquer la fin (journée entière).";
+  return null;
+}
+/** Créneaux incompatibles d'un même camion : deux états d'indisponibilité ne se chevauchent pas */
+export function conflitEtat(e, existants) {
+  if (!ETATS_INDISPONIBLES.includes(e.etat)) return null;
+  const d = Date.parse(e.debut); const f = e.fin ? Date.parse(e.fin) : null;
+  return existants.find((x) => x.id !== e.id && ETATS_INDISPONIBLES.includes(x.etat) && chevauche(d, f, x.debut, x.fin)) || null;
+}
+/** Indisponibilité en cours à l'instant `t` (créneau déclaré qui le contient) */
+export const indisponibiliteA = (etats, t) => etats.find((x) => ETATS_INDISPONIBLES.includes(x.etat) && x.debut <= t && (x.fin == null || t < x.fin)) || null;
+
+// ---------------------------------------------------------------- Équipes Maintenance et HSE (EQP-001, EQP-002)
+export const SERVICES_EQUIPE = { maintenance: "Maintenance", hse: "HSE" };
+export const PRESENCES = { present: "Présent", repos: "Repos", malade: "Malade", mission: "En mission", absent: "Absent" };
+export const ACTIVITES_EQUIPE = {
+  maintenance: ["Inspection", "Dépannage", "Entretien préventif", "Panne"],
+  hse: ["EPI", "Pneus", "Chargement", "Départ", "Anomalies", "Habilitations"],
+};
+const heureValide = (s) => /^\d{2}:\d{2}$/.test(String(s || ""));
+
+export function controlerEquipe(eq, { contextes, affectes }) {
+  if (!SERVICES_EQUIPE[eq.service]) return "Choisir le service : Maintenance ou HSE.";
+  if (!contextes.includes(eq.contexte) || eq.contexte === HORS_SITE) return "Choisir le site.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(eq.date || ""))) return "Date obligatoire.";
+  if (!eq.membres?.length) return "Ajouter au moins un membre.";
+  const vus = new Set();
+  for (const m of eq.membres) {
+    if (!PRESENCES[m.presence]) return `${m.nom || "Membre"} : choisir la présence.`;
+    if (m.presence === "present" && (!heureValide(m.debut) || !heureValide(m.fin))) return `${m.nom} : heures de début et de fin obligatoires.`;
+    if (vus.has(m.cle)) return `${m.nom} figure deux fois dans l'équipe.`;
+    vus.add(m.cle);
+    // AFF-001 : un membre vient du personnel affecté au site (pas d'un autre site)
+    if (!affectes.includes(m.cle)) return `${m.nom} n'est pas affecté(e) à ${eq.contexte} : enregistrer d'abord son arrivée (ou son transfert).`;
+  }
+  return null;
+}
+/** Créneau d'un membre présent (ms) ; une fin avant le début passe au lendemain (rotation de nuit) */
+export function creneauMembre(date, m) {
+  const d = Date.parse(`${date}T${m.debut}:00Z`); let f = Date.parse(`${date}T${m.fin}:00Z`);
+  if (f <= d) f += 86400000;
+  return [d, f];
+}
+/**
+ * Couverture d'un départ (EQP-002) : pour chaque service, une équipe déclarée du site dont un membre présent couvre
+ * l'heure de départ (équipe du jour, ou de la veille pour une rotation de nuit). Hors site : non exigé.
+ * @returns services manquants ([] = couvert)
+ */
+export function servicesManquants(equipes, contexte, departAt) {
+  if (contexte === HORS_SITE) return [];
+  const jour = new Date(departAt).toISOString().slice(0, 10);
+  const veille = new Date(departAt - 86400000).toISOString().slice(0, 10);
+  const couvre = (eq) => (eq.membres || []).some((m) => {
+    if (m.presence !== "present") return false;
+    const [d, f] = creneauMembre(eq.date, m);
+    return d <= departAt && departAt < f;
+  });
+  return Object.keys(SERVICES_EQUIPE).filter((service) => !equipes.some((eq) => eq.contexte === contexte && eq.service === service
+    && [jour, veille].includes(eq.date) && couvre(eq)));
+}

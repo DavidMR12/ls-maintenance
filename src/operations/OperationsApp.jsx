@@ -5,10 +5,10 @@
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  User, Loader2, LayoutDashboard, Send, MapPinned, Users, Settings, AlertTriangle, Truck, LogOut, ArrowRightLeft, Check, X, Plus,
+  User, Loader2, LayoutDashboard, Send, MapPinned, Users, Settings, AlertTriangle, Truck, LogOut, ArrowRightLeft, Check, X, Plus, HardHat,
 } from "lucide-react";
 import Logo from "../Logo";
-import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
+import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { suivrePersonnel } from "../caisse/caisse-service";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { ENGINS } from "../data/parc";
@@ -17,15 +17,12 @@ import {
   HORS_SITE, contextesOps, personnesOps, estChauffeur, cleVehiculeOps, ETATS_PRE,
   peutEcrireSur, peutPreenregistrer, ecritPartout, peutParametrerOps, contextesEcriture, accesOps, joursDeSejour, niveauSejour,
 } from "../../functions/shared/operations/index.js";
-import { suivreConfigOps, suivreAffectations, suivrePreenregistrements, suivreTentatives, suivreJournalOps, commandeOps } from "./operations-service";
+import { suivreConfigOps, suivreAffectations, suivrePreenregistrements, suivreTentatives, suivreJournalOps, suivreConvois, suivreEtatsCamions, suivreEquipesOps } from "./operations-service";
+import { maintenantLocal, versIso, fmt, lancer, Bouton, FenetreMotif, ChoixContexte } from "./ui-ops";
+import { Convois, Camions, Equipes } from "./ExploitationOps";
 
 export { accesOps };
 
-const pad = (n) => String(n).padStart(2, "0");
-/** Valeur d'un champ date-heure local (maintenant par défaut) */
-const maintenantLocal = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const versIso = (local) => (local ? new Date(local).toISOString() : "");
-const fmt = (t) => (t ? new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 const COULEUR_SEJOUR = { ok: "bg-slate-100 text-slate-700", orange: "bg-orange-100 text-orange-800", rouge: "bg-red-600 text-white", a_documenter: "bg-amber-100 text-amber-900" };
 
 export default function OperationsApp({ session, onMenu, onToast }) {
@@ -37,6 +34,12 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const [personnel, setPersonnel] = useState(null);
   const [utilisateurs, setUtilisateurs] = useState([]);
   const [sitesAjoutes, setSitesAjoutes] = useState([]);
+  const [convois, setConvois] = useState([]);
+  const [etats, setEtats] = useState([]);
+  const [equipes, setEquipes] = useState([]);
+  useEffect(() => suivreConvois(setConvois), []);
+  useEffect(() => suivreEtatsCamions(setEtats), []);
+  useEffect(() => suivreEquipesOps(setEquipes), []);
   useEffect(() => suivreConfigOps(setCfg), []);
   useEffect(() => suivreAffectations(setAffectations), []);
   useEffect(() => suivrePreenregistrements(setPres), []);
@@ -50,10 +53,12 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const personnes = useMemo(() => personnesOps(personnel?.personnel || [], utilisateurs), [personnel, utilisateurs]);
   const actives = affectations.filter((a) => a.statut === "actif");
   const [vue, setVue] = useState("accueil");
+  const [sousVue, setSousVue] = useState("departs");
   if (!cfg) return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
   const ecriture = contextesEcriture(u, cfg, contextes);
-  const vues = ["accueil", "departs", "arrivees", "affectations", peutParametrerOps(u) && "reglages"].filter(Boolean);
-  const ctx = { u, cfg, contextes, personnes, actives, pres, tentatives, journal, utilisateurs, ecriture, onToast };
+  // Navigation : Accueil, Personnel (départs, arrivées, affectations), Convois, Camions, Équipes ; Réglages depuis l'Accueil
+  const vues = ["accueil", "personnel", "convois", "camions", "equipes"];
+  const ctx = { u, cfg, contextes, personnes, actives, pres, tentatives, journal, utilisateurs, ecriture, convois, etats, equipes, onToast };
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
       <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
@@ -74,16 +79,29 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         {!ecriture.length && !peutPreenregistrer(u, cfg) && (
           <div className="rounded-xl border-2 border-slate-200 bg-white p-3 text-sm text-slate-600">Consultation seulement : la saisie est réservée aux rôles Opérations attribués par la Direction.</div>
         )}
+        {vue === "accueil" && peutParametrerOps(u) && (
+          <button onClick={() => setVue("reglages")} className="w-full py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2"><Settings className="w-4 h-4" /> Réglages : rôles Opérations</button>
+        )}
         {vue === "accueil" && <Accueil {...ctx} />}
-        {vue === "departs" && <Departs {...ctx} />}
-        {vue === "arrivees" && <Arrivees {...ctx} />}
-        {vue === "affectations" && <Affectations {...ctx} />}
+        {vue === "personnel" && (
+          <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+            {[["departs", "Départs"], ["arrivees", "Arrivées"], ["affectations", "Affectations"]].map(([k, l]) => (
+              <button key={k} onClick={() => setSousVue(k)} className={`py-2 rounded-lg font-bold text-sm ${sousVue === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
+            ))}
+          </div>
+        )}
+        {vue === "personnel" && sousVue === "departs" && <Departs {...ctx} />}
+        {vue === "personnel" && sousVue === "arrivees" && <Arrivees {...ctx} />}
+        {vue === "personnel" && sousVue === "affectations" && <Affectations {...ctx} />}
+        {vue === "convois" && <Convois {...ctx} />}
+        {vue === "camions" && <Camions {...ctx} />}
+        {vue === "equipes" && <Equipes {...ctx} />}
         {vue === "reglages" && <Reglages {...ctx} />}
       </main>
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-        <div className={`max-w-3xl mx-auto grid ${vues.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+        <div className="max-w-3xl mx-auto grid grid-cols-5">
           {vues.map((v) => {
-            const [I, l] = { accueil: [LayoutDashboard, "Accueil"], departs: [Send, "Départs"], arrivees: [MapPinned, "Arrivées"], affectations: [Users, "Affectations"], reglages: [Settings, "Réglages"] }[v];
+            const [I, l] = { accueil: [LayoutDashboard, "Accueil"], personnel: [Users, "Personnel"], convois: [Send, "Convois"], camions: [Truck, "Camions"], equipes: [HardHat, "Équipes"] }[v];
             return (
               <button key={v} onClick={() => setVue(v)} className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>
                 <I className="w-5 h-5" />{l}
@@ -96,14 +114,10 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   );
 }
 
-/** Exécute une commande serveur et affiche le résultat ; un refus de double affectation s'affiche en rouge */
-async function lancer(onToast, type, data, message) {
-  try { await commandeOps(type, data); onToast("✅ " + message); return true; }
-  catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
-}
-
 // ---------------------------------------------------------------- Accueil
-function Accueil({ contextes, actives, pres, tentatives, journal }) {
+function Accueil({ contextes, actives, pres, tentatives, journal, convois }) {
+  const enRoute = convois.filter((c) => c.statut === "en_route");
+  const aCompleter = convois.filter((c) => c.statut === "prevu" && c.aCompleter?.length);
   const parContexte = contextes.map((c) => ({
     c, personnes: actives.filter((a) => a.type === "personne" && a.contexte === c && !a.transit),
     vehicules: actives.filter((a) => a.type === "vehicule" && a.contexte === c),
@@ -126,6 +140,16 @@ function Accueil({ contextes, actives, pres, tentatives, journal }) {
         <Chiffre n={transit.length} l="En transit" couleur="bg-amber-500" />
         <Chiffre n={pres.length} l="Chauffeurs attendus" couleur="bg-ls-orange-500" />
       </div>
+      {aCompleter.map((c) => (
+        <div key={c.id} className="rounded-xl bg-amber-100 border-2 border-amber-300 text-amber-900 p-3 text-sm">
+          <b>À compléter — {c.id}</b> : équipe {c.aCompleter.map((x) => (x === "hse" ? "HSE" : "Maintenance")).join(" et ")} non déclarée au départ ({c.contexte}).
+        </div>
+      ))}
+      {enRoute.length > 0 && (
+        <Carte titre={`Convois en route (${enRoute.length})`}>
+          {enRoute.map((c) => <div key={c.id} className="text-sm py-1 border-b border-slate-100 last:border-0"><b>{c.id}</b> · {c.contexte} → {c.destination} · parti {fmt(c.departAt)} · {c.vehicules.length} véhicule(s)</div>)}
+        </Carte>
+      )}
       {longs.length > 0 && (
         <Carte titre="Séjours longs (21 jours et plus)">
           {longs.map(({ a, j }) => <LigneRessource key={a.cle} a={a} jours={j} />)}
@@ -207,10 +231,6 @@ function Departs({ u, cfg, contextes, personnes, pres, actives, onToast }) {
     </div>
   );
 }
-const Bouton = ({ children, onClick, gris, rouge }) => (
-  <button onClick={onClick} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${rouge ? "bg-red-600 text-white" : gris ? "bg-slate-100 text-slate-700" : "bg-ls-blue-700 text-white"}`}>{children}</button>
-);
-
 function FormPre({ contextes, personnes, actives, onToast, onFin }) {
   const chauffeurs = personnes.filter(estChauffeur);
   const [p, setP] = useState({ cle: "", origine: "", destination: "", departPrevu: maintenantLocal(), arriveePrevue: "", vehicule: "" });
@@ -257,17 +277,6 @@ function FenetreHeure({ titre, libelle, onClose, onValider }) {
     <Fenetre titre={titre} onClose={onClose}>
       <Champ label={libelle} requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!at || envoi} onClick={async () => { setEnvoi(true); if (await onValider(versIso(at))) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
-    </Fenetre>
-  );
-}
-function FenetreMotif({ titre, onClose, onValider, libelle = "Motif" }) {
-  const [m, setM] = useState("");
-  const [envoi, setEnvoi] = useState(false);
-  return (
-    <Fenetre titre={titre} onClose={onClose}>
-      <Champ label={libelle} requis><input value={m} onChange={(e) => setM(e.target.value)} className={classeChamp} /></Champ>
-      <button disabled={m.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await onValider(m)) onClose(); else setEnvoi(false); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );

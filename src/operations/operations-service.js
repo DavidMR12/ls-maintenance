@@ -27,4 +27,13 @@ export const suivreTentatives = (callback) =>
 export const suivreJournalOps = (callback) =>
   suivre(query(collection(db, "ops_journal"), orderBy("at", "desc"), limit(40)), "Journal Opérations", callback);
 
+const ilYA = (jours) => new Date(Date.now() - jours * 86400000).toISOString().slice(0, 10);
+/** Convois des 14 derniers jours (et à venir) */
+export const suivreConvois = (callback) => suivre(query(collection(db, "ops_convois"), where("date", ">=", ilYA(14))), "Convois", callback);
+/** Créneaux des camions des 14 derniers jours */
+export const suivreEtatsCamions = (callback) =>
+  suivre(query(collection(db, "ops_etats_camions"), where("debut", ">=", Date.now() - 14 * 86400000)), "États camions", callback);
+/** Équipes Maintenance / HSE des 7 derniers jours */
+export const suivreEquipesOps = (callback) => suivre(query(collection(db, "ops_equipes"), where("date", ">=", ilYA(7))), "Équipes", callback);
+
 export const commandeOps = (type, data) => appeler(type, data);

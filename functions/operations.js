@@ -12,12 +12,15 @@
 //   ops_tentatives/{id}          affectations refusées (double affectation), avec alerte rouge
 //   ops_journal/{id}             journal d'audit de toutes les actions
 // =============================================================
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import {
   HORS_SITE, contextesOps, fusionnerConfigOps, personnesOps, clePersonneOps, cleVehiculeOps, estChauffeur,
   peutEcrireSur, peutPreenregistrer, ecritPartout, peutParametrerOps,
   conflitAffectation, messageConflit, controlerHorsSite, controlerPreenregistrement, preOuvert, controlerHeureReelle,
+  idConvoi, nettoyerLigneConvoi, controlerConvoi, conducteurDe, controlerArriveeConvoi, dureeConvoi, chevauche,
+  ETATS_CAMION, controlerEtatCamion, conflitEtat, indisponibiliteA, SERVICES_EQUIPE, controlerEquipe, servicesManquants,
 } from "./shared/operations/index.js";
 import { tousLesSites } from "./shared/sites.js";
 
@@ -319,7 +322,322 @@ async function sortirRessource(request) {
   return { ok: true };
 }
 
+// =============================================================================================== Lot O2
+// Collections : ops_convois/{CV-AAAAMMJJ-SITE-NN} (numéro par ops_compteurs/{site}_{date}), ops_occupations/{cle}
+// (camion ou chauffeur engagé dans un convoi en route : verrou pris dans la transaction du départ, levé à l'arrivée),
+// ops_etats_camions (créneaux horodatés ; une PANNE crée la panne dans la Maintenance, seule à la clôturer),
+// ops_equipes (déclarations Maintenance / HSE par site, date, rotation).
+
+/** Pannes ouvertes d'un camion dans la Maintenance (la clôture est un acte de la Maintenance) */
+async function panneOuverte(immat) {
+  const snap = await db().collection("entries").where("camion", "==", immat).get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((e) => e.type === "panne" && e.statut !== "termine") || null;
+}
+/**
+ * Créneaux d'un camion ; la fin d'une PANNE est celle de la Maintenance (fermeture de la tâche) : tant qu'elle
+ * n'est pas clôturée là-bas, la panne reste ouverte.
+ */
+async function lireEtats(cle) {
+  const etats = (await db().collection("ops_etats_camions").where("cle", "==", cle).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  return Promise.all(etats.map(async (e) => {
+    if (e.etat !== "panne" || !e.entreeMaintenance) return e;
+    const m = (await db().doc(`entries/${e.entreeMaintenance}`).get()).data();
+    return m?.statut === "termine" ? { ...e, fin: Date.parse(m.closed_at || "") || Date.now() } : e;
+  }));
+}
+
+/** Lignes du convoi : chauffeurs et suppléants pris dans la liste du personnel */
+function lignesConvoi(vehicules, personnes) {
+  return (Array.isArray(vehicules) ? vehicules : []).slice(0, 30).map((x) => {
+    const l = nettoyerLigneConvoi(x);
+    const p = personnes.find((y) => y.cle === l.chauffeur);
+    const s = l.suppleant ? personnes.find((y) => y.cle === l.suppleant) : null;
+    if (l.chauffeur && !p) refus(`${l.immat || "Véhicule"} : chauffeur introuvable dans la liste du personnel.`, "invalid-argument");
+    if (l.suppleant && !s) refus(`${l.immat || "Véhicule"} : suppléant introuvable dans la liste du personnel.`, "invalid-argument");
+    return { ...l, chauffeurNom: p?.nom || "", suppleantNom: s?.nom || "" };
+  });
+}
+
+async function creerConvoi(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const v = request.data || {};
+  const c = {
+    contexte: texte(v.contexte, 60), lieu: texte(v.lieu, 120), date: texte(v.date, 10), mission: texte(v.mission, 200),
+    depart: texte(v.depart, 120), destination: texte(v.destination, 120), vehicules: lignesConvoi(v.vehicules, await lirePersonnes()),
+  };
+  const erreur = controlerConvoi(c, { contextes: await lireContextes() });
+  if (erreur) refus(erreur);
+  if (!peutEcrireSur(u, cfg, c.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${c.contexte}.`, "permission-denied");
+  const refCompteur = db().doc(`ops_compteurs/${cleVehiculeOps(c.contexte)}_${c.date}`);
+  const now = Date.now();
+  const id = await db().runTransaction(async (tx) => {
+    const s = await tx.get(refCompteur);
+    const n = ((s.exists && s.data().n) || 0) + 1;
+    const ident = idConvoi(c.contexte, c.date, n);
+    tx.set(refCompteur, { n });
+    tx.set(db().doc(`ops_convois/${ident}`), {
+      ...c, id: ident, statut: "prevu", departAt: null, arriveeAt: null, duree: null, aCompleter: [], par: signature(u), at: now,
+      histo: [{ at: now, par: signature(u), action: "Convoi créé (prévu)" }],
+    });
+    journal(tx, u, "Convoi créé", { convoi: ident, contexte: c.contexte });
+    return ident;
+  });
+  return { ok: true, id };
+}
+
+/** Modification d'un convoi encore prévu (véhicules, chauffeurs, mission, trajet) */
+async function modifierConvoi(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const v = request.data || {};
+  const ref = db().doc(`ops_convois/${texte(v.id, 60)}`);
+  const s = await ref.get();
+  if (!s.exists) refus("Convoi introuvable.", "not-found");
+  const avant = s.data();
+  if (avant.statut !== "prevu") refus("Seul un convoi « Prévu » se modifie ; après le départ, saisir l'arrivée.");
+  if (!peutEcrireSur(u, cfg, avant.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${avant.contexte}.`, "permission-denied");
+  const c = { ...avant, mission: texte(v.mission ?? avant.mission, 200), depart: texte(v.depart ?? avant.depart, 120), destination: texte(v.destination ?? avant.destination, 120),
+    lieu: texte(v.lieu ?? avant.lieu, 120), vehicules: v.vehicules ? lignesConvoi(v.vehicules, await lirePersonnes()) : avant.vehicules };
+  const erreur = controlerConvoi(c, { contextes: await lireContextes() });
+  if (erreur) refus(erreur);
+  await ref.update({ mission: c.mission, depart: c.depart, destination: c.destination, lieu: c.lieu, vehicules: c.vehicules, aCompleter: [],
+    histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: "Modifié", note: texte(v.motif) }) });
+  return { ok: true };
+}
+
+/**
+ * Départ réel (CNV-003) : chauffeur effectivement arrivé et affecté au site (pré-enregistrement insuffisant), camion
+ * disponible (ni panne ouverte, ni maintenance, lavage ou arrêt en cours), équipes Maintenance et HSE déclarées et
+ * présentes (sinon « À compléter », le convoi reste prévu), aucun chevauchement : chaque camion et chaque chauffeur
+ * est verrouillé (ops_occupations) dans la même transaction que le départ.
+ */
+async function departConvoi(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const v = request.data || {};
+  const ref = db().doc(`ops_convois/${texte(v.id, 60)}`);
+  const s = await ref.get();
+  if (!s.exists) refus("Convoi introuvable.", "not-found");
+  const convoi = s.data();
+  if (convoi.statut !== "prevu") refus("Ce convoi est déjà parti (ou annulé).");
+  if (!peutEcrireSur(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
+  const at = texte(v.at, 30);
+  const erreurHeure = controlerHeureReelle(at);
+  if (erreurHeure) refus(erreurHeure);
+  const t = Date.parse(at);
+  // Compléments saisis au départ (kilométrage, BL, tonnage, état, contrôle HSE)
+  const complements = new Map((Array.isArray(v.vehicules) ? v.vehicules : []).map((x) => [cleVehiculeOps(x.immat), nettoyerLigneConvoi(x)]));
+  const lignes = convoi.vehicules.map((l) => {
+    const x = complements.get(l.cleVehicule);
+    return x ? { ...l, kmDepart: x.kmDepart ?? l.kmDepart, tonnage: x.tonnage ?? l.tonnage, bl: x.bl || l.bl, etatDepart: x.etatDepart || l.etatDepart, controleHse: x.controleHse || l.controleHse } : l;
+  });
+  const problemes = [];
+  for (const l of lignes) {
+    const cond = conducteurDe(l);
+    const a = (await db().doc(`ops_affectations/${cond.cle}`).get()).data();
+    if (!a || a.statut !== "actif" || a.transit || a.contexte !== convoi.contexte) {
+      problemes.push(`${cond.nom} n'est pas arrivé(e) et affecté(e) à ${convoi.contexte}${a?.statut === "actif" ? ` (actuellement : ${a.contexte}${a.transit ? ", en transit" : ""})` : ""}.`);
+    }
+    const panne = await panneOuverte(l.immat);
+    if (panne) problemes.push(`${l.immat} : panne ouverte dans la Maintenance — remise en service à faire dans la Maintenance.`);
+    const indispo = indisponibiliteA(await lireEtats(l.cleVehicule), t);
+    if (indispo) problemes.push(`${l.immat} : ${ETATS_CAMION[indispo.etat].toLowerCase()} en cours (${quand(indispo.debut)} → ${indispo.fin ? quand(indispo.fin) : "…"}).`);
+  }
+  // Convois déjà arrivés qui chevauchent un départ antidaté
+  const recents = (await db().collection("ops_convois").where("date", ">=", new Date(t - 3 * 86400000).toISOString().slice(0, 10)).get()).docs
+    .map((d) => d.data()).filter((x) => x.id !== convoi.id && x.statut === "arrive" && chevauche(t, null, x.departAt, x.arriveeAt));
+  for (const x of recents) {
+    for (const l of lignes) {
+      if (x.vehicules.some((y) => y.cleVehicule === l.cleVehicule)) problemes.push(`${l.immat} : déjà dans le convoi ${x.id} à ce moment-là.`);
+      if (x.vehicules.some((y) => conducteurDe(y).cle === conducteurDe(l).cle)) problemes.push(`${conducteurDe(l).nom} : déjà dans le convoi ${x.id} à ce moment-là.`);
+    }
+  }
+  if (problemes.length) refus(`Départ refusé : ${problemes.join(" ")}`);
+  // Équipes Maintenance et HSE (EQP-002)
+  const equipes = (await db().collection("ops_equipes").where("contexte", "==", convoi.contexte).get()).docs.map((d) => d.data());
+  const manquants = servicesManquants(equipes, convoi.contexte, t);
+  if (manquants.length) {
+    const noms = manquants.map((m) => SERVICES_EQUIPE[m]).join(" et ");
+    await ref.update({ aCompleter: manquants, histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `À compléter : équipe ${noms} non déclarée ou absente au départ` }) });
+    await prevenir(responsablesDe(cfg, [convoi.contexte]), { titre: `À compléter : ${convoi.id}`, corps: `Équipe ${noms} non déclarée ou absente à ${quand(at)} (${convoi.contexte})`, tag: `ops-convoi-${convoi.id}` }).catch(() => {});
+    refus(`À COMPLÉTER : équipe ${noms} non déclarée (ou aucun membre présent) à ${convoi.contexte} à ${quand(at)}. Le convoi reste prévu.`);
+  }
+  // Verrous : chaque camion et chaque chauffeur ne peut être que dans un seul convoi en route
+  const cles = [...lignes.map((l) => l.cleVehicule), ...lignes.map((l) => conducteurDe(l).cle)];
+  await db().runTransaction(async (tx) => {
+    const snaps = await Promise.all(cles.map((cle) => tx.get(db().doc(`ops_occupations/${cle}`))));
+    const pris = snaps.map((x, i) => (x.exists && x.data().convoi && x.data().convoi !== convoi.id ? `${cles[i].replace(/^[PV]_/, "").replace(/_/g, " ")} (convoi ${x.data().convoi})` : null)).filter(Boolean);
+    if (pris.length) refus(`Départ refusé : déjà en route dans un autre convoi — ${pris.join(", ")}.`, "aborted");
+    const c = await tx.get(ref);
+    if (c.data().statut !== "prevu") refus("Ce convoi est déjà parti.");
+    cles.forEach((cle) => tx.set(db().doc(`ops_occupations/${cle}`), { convoi: convoi.id, depuis: t }));
+    tx.update(ref, { statut: "en_route", departAt: t, vehicules: lignes, aCompleter: [],
+      histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `Parti le ${quand(at)}` }) });
+    journal(tx, u, "Départ du convoi", { convoi: convoi.id, contexte: convoi.contexte });
+  });
+  return { ok: true };
+}
+
+/** Arrivée réelle : durée calculée, kilométrages, verrous levés */
+async function arriveeConvoi(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const v = request.data || {};
+  const ref = db().doc(`ops_convois/${texte(v.id, 60)}`);
+  const at = texte(v.at, 30);
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Convoi introuvable.", "not-found");
+    const convoi = s.data();
+    if (convoi.statut !== "en_route") refus("Ce convoi n'est pas en route.");
+    if (!peutEcrireSur(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
+    const kms = new Map((Array.isArray(v.vehicules) ? v.vehicules : []).map((x) => [cleVehiculeOps(x.immat), nettoyerLigneConvoi(x).kmArrivee]));
+    const lignes = convoi.vehicules.map((l) => {
+      const kmArrivee = kms.get(l.cleVehicule) ?? l.kmArrivee;
+      return { ...l, kmArrivee, distance: kmArrivee != null && l.kmDepart != null ? kmArrivee - l.kmDepart : null };
+    });
+    const erreur = controlerHeureReelle(at) || controlerArriveeConvoi(convoi, { at, vehicules: lignes, motifCompteur: v.motifCompteur });
+    if (erreur) refus(erreur);
+    const t = Date.parse(at);
+    const cles = [...lignes.map((l) => l.cleVehicule), ...lignes.map((l) => conducteurDe(l).cle)];
+    const occs = await Promise.all(cles.map((cle) => tx.get(db().doc(`ops_occupations/${cle}`))));
+    occs.forEach((o) => { if (o.exists && o.data().convoi === convoi.id) tx.delete(o.ref); });
+    tx.update(ref, { statut: "arrive", arriveeAt: t, duree: dureeConvoi(convoi.departAt, t), vehicules: lignes, motifCompteur: texte(v.motifCompteur),
+      histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `Arrivé le ${quand(at)}` }) });
+    journal(tx, u, "Arrivée du convoi", { convoi: convoi.id, contexte: convoi.contexte });
+  });
+  return { ok: true };
+}
+
+async function annulerConvoi(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const ref = db().doc(`ops_convois/${texte(request.data?.id, 60)}`);
+  const motif = texte(request.data?.motif);
+  if (motif.length < 4) refus("Indiquer le motif de l'annulation.");
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Convoi introuvable.", "not-found");
+    const convoi = s.data();
+    if (!["prevu", "en_route"].includes(convoi.statut)) refus("Ce convoi est déjà arrivé ou annulé.");
+    if (!peutEcrireSur(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
+    const cles = [...convoi.vehicules.map((l) => l.cleVehicule), ...convoi.vehicules.map((l) => conducteurDe(l).cle)];
+    const occs = await Promise.all(cles.map((cle) => tx.get(db().doc(`ops_occupations/${cle}`))));
+    occs.forEach((o) => { if (o.exists && o.data().convoi === convoi.id) tx.delete(o.ref); });
+    tx.update(ref, { statut: "annule", annulation: { at: Date.now(), par: signature(u), motif }, histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: "Annulé", note: motif }) });
+    journal(tx, u, "Convoi annulé", { convoi: convoi.id, contexte: convoi.contexte, motif });
+  });
+  return { ok: true };
+}
+
+/**
+ * État d'un camion par créneau (CAM-002) : en service, maintenance quotidienne, lavage, arrêt complet, panne.
+ * Les créneaux d'indisponibilité d'un même camion ne se chevauchent pas. Une PANNE crée la panne dans la
+ * Maintenance (début réel, description) : sa clôture et la remise en service se font dans la Maintenance.
+ */
+async function declarerEtatCamion(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const v = request.data || {};
+  const e = { immat: texte(v.immat, 30).toUpperCase(), contexte: texte(v.contexte, 60), etat: texte(v.etat, 20), debut: texte(v.debut, 30),
+    fin: v.etat === "panne" ? "" : texte(v.fin, 30), motif: texte(v.motif, 300), observations: texte(v.observations, 300) };
+  const erreur = controlerEtatCamion(e, { contextes: await lireContextes() });
+  if (erreur) refus(erreur);
+  if (!peutEcrireSur(u, cfg, e.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${e.contexte}.`, "permission-denied");
+  const cle = cleVehiculeOps(e.immat);
+  const existants = await lireEtats(cle);
+  const conflit = conflitEtat(e, existants);
+  if (conflit) refus(`${e.immat} : chevauche « ${ETATS_CAMION[conflit.etat]} » du ${quand(conflit.debut)}${conflit.fin ? ` au ${quand(conflit.fin)}` : ""}.`);
+  if (e.etat === "panne" && await panneOuverte(e.immat)) refus(`${e.immat} : une panne est déjà ouverte dans la Maintenance.`);
+  const now = Date.now();
+  let entree = null;
+  if (e.etat === "panne") {
+    // Panne réelle : enregistrée dans la Maintenance (source unique), avec l'heure réelle du constat
+    const refEntree = db().collection("entries").doc();
+    await refEntree.set({
+      ts: Timestamp.fromMillis(Date.parse(e.debut)), type: "panne", maintenancier: u.nom, camion: e.immat,
+      site: e.contexte === HORS_SITE ? "Hors site" : e.contexte, description: e.motif, statut: "en_cours",
+      closed_at: null, closed_by: null, resolution_note: null, duration_ms: null, origine: "operations", photoURL: null,
+    });
+    entree = refEntree.id;
+  }
+  const ref = await db().collection("ops_etats_camions").add({
+    cle, immat: e.immat, contexte: e.contexte, etat: e.etat, debut: Date.parse(e.debut), fin: e.fin ? Date.parse(e.fin) : null,
+    motif: e.motif, observations: e.observations, entreeMaintenance: entree, par: signature(u), at: now,
+  });
+  await db().collection("ops_journal").add({ at: now, par: signature(u), action: `État camion : ${ETATS_CAMION[e.etat]}`, nom: e.immat, contexte: e.contexte });
+  return { ok: true, id: ref.id, entreeMaintenance: entree };
+}
+
+/** Fin d'un créneau (lavage, maintenance quotidienne, en service) ; une panne se clôture dans la Maintenance */
+async function terminerEtatCamion(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const ref = db().doc(`ops_etats_camions/${texte(request.data?.id, 60)}`);
+  const s = await ref.get();
+  if (!s.exists) refus("Créneau introuvable.", "not-found");
+  const e = s.data();
+  if (e.etat === "panne") refus("Une panne se clôture dans la Maintenance (fermeture de la tâche et remise en service).");
+  if (e.fin) refus("Ce créneau est déjà terminé.");
+  if (!peutEcrireSur(u, cfg, e.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${e.contexte}.`, "permission-denied");
+  const fin = texte(request.data?.fin, 30);
+  const erreur = controlerHeureReelle(fin, { apres: new Date(e.debut).toISOString() });
+  if (erreur) refus(erreur);
+  await ref.update({ fin: Date.parse(fin), finPar: signature(u) });
+  await db().collection("ops_journal").add({ at: Date.now(), par: signature(u), action: `Fin : ${ETATS_CAMION[e.etat]}`, nom: e.immat, contexte: e.contexte });
+  return { ok: true };
+}
+
+/** Déclaration d'équipe Maintenance ou HSE (EQP-001) : membres issus du personnel affecté au site */
+async function declarerEquipe(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const v = request.data || {};
+  const personnes = await lirePersonnes();
+  const eq = {
+    contexte: texte(v.contexte, 60), date: texte(v.date, 10), service: texte(v.service, 20), rotation: texte(v.rotation, 40),
+    chef: texte(v.chef, 90), activites: (Array.isArray(v.activites) ? v.activites : []).map((x) => texte(x, 40)).filter(Boolean).slice(0, 20),
+    observations: texte(v.observations, 500),
+    membres: (Array.isArray(v.membres) ? v.membres : []).slice(0, 60).map((m) => {
+      const p = personnes.find((y) => y.cle === m.cle);
+      return { cle: texte(m.cle, 90), nom: p?.nom || "?", fonction: p?.poste || "", presence: texte(m.presence, 20), debut: texte(m.debut, 5), fin: texte(m.fin, 5) };
+    }),
+  };
+  if (!peutEcrireSur(u, cfg, eq.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${eq.contexte}.`, "permission-denied");
+  const affectes = (await db().collection("ops_affectations").where("contexte", "==", eq.contexte).get()).docs
+    .map((d) => d.data()).filter((a) => a.statut === "actif" && !a.transit).map((a) => a.cle);
+  const erreur = controlerEquipe(eq, { contextes: await lireContextes(), affectes });
+  if (erreur) refus(erreur);
+  const chef = eq.membres.find((m) => m.cle === eq.chef);
+  const now = Date.now();
+  const id = texte(v.id, 60);
+  if (id) {
+    const ref = db().doc(`ops_equipes/${id}`);
+    const s = await ref.get();
+    if (!s.exists) refus("Équipe introuvable.", "not-found");
+    await ref.update({ ...eq, chefNom: chef?.nom || "", histo: FieldValue.arrayUnion({ at: now, par: signature(u), action: "Modifiée" }) });
+    return { ok: true, id };
+  }
+  const ref = await db().collection("ops_equipes").add({ ...eq, chefNom: chef?.nom || "", par: signature(u), at: now, histo: [{ at: now, par: signature(u), action: "Déclarée" }] });
+  await db().collection("ops_journal").add({ at: now, par: signature(u), action: `Équipe ${SERVICES_EQUIPE[eq.service]} déclarée`, contexte: eq.contexte });
+  return { ok: true, id: ref.id };
+}
+
 export const COMMANDES_OPERATIONS = {
   enregistrerConfigOps, creerPreenregistrement, modifierPreenregistrement, annulerPreenregistrement,
   declarerDepart, confirmerArrivee, affecterRessource, sortirRessource,
+  creerConvoi, modifierConvoi, departConvoi, arriveeConvoi, annulerConvoi, declarerEtatCamion, terminerEtatCamion, declarerEquipe,
 };
+
+/**
+ * Panne déclarée dans les Opérations puis clôturée dans la Maintenance (fermeture de la tâche, remise en service) :
+ * la fin est reportée sur le créneau du camion, pour que l'écran Camions le montre de nouveau disponible.
+ */
+export const onPanneOperationsEcrite = onDocumentWritten({ document: "entries/{id}", region: "europe-west1" }, async (event) => {
+  const e = event.data?.after?.exists ? event.data.after.data() : null;
+  if (!e || e.type !== "panne" || e.origine !== "operations" || e.statut !== "termine") return;
+  const snap = await db().collection("ops_etats_camions").where("entreeMaintenance", "==", event.params.id).get();
+  const fin = Date.parse(e.closed_at || "") || Date.now();
+  await Promise.all(snap.docs.filter((d) => !d.data().fin).map((d) => d.ref.update({ fin, finPar: { uid: null, nom: e.closed_by || "Maintenance" }, clotureMaintenance: true })));
+});

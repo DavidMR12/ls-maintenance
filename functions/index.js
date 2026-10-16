@@ -26,6 +26,8 @@ export { traiterCommande } from "./comptes.js";
 export { onDemandeCaisseEcrite } from "./notifications-caisse.js";
 // Caisse : reprise automatique des achats saisis dans la Maintenance
 export { onEntreeMaintenanceEcrite, onDemandeRepriseEcrite } from "./reprise-maintenance.js";
+// Opérations : clôture dans la Maintenance d'une panne déclarée dans les Opérations
+export { onPanneOperationsEcrite } from "./operations.js";
 // Pointage : rappels de la situation du jour (toutes les 15 minutes)
 export { rappelsPointage } from "./pointage.js";
 
