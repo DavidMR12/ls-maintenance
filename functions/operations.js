@@ -15,12 +15,17 @@
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import { createHash } from "node:crypto";
+import { msDe } from "./shared/caisse/index.js";
 import {
   HORS_SITE, contextesOps, fusionnerConfigOps, personnesOps, clePersonneOps, cleVehiculeOps, estChauffeur,
   peutEcrireSur, peutPreenregistrer, ecritPartout, peutParametrerOps,
   conflitAffectation, messageConflit, controlerHorsSite, controlerPreenregistrement, preOuvert, controlerHeureReelle,
   idConvoi, nettoyerLigneConvoi, controlerConvoi, conducteurDe, controlerArriveeConvoi, dureeConvoi, chevauche,
   ETATS_CAMION, controlerEtatCamion, conflitEtat, indisponibiliteA, SERVICES_EQUIPE, controlerEquipe, servicesManquants,
+  jourLocal, jsonStable, contenuRapport, estResponsableOps, peutTraiterTicket, STATUTS_TICKET, joursDeSejour, niveauSejour,
+  serieService, SEUIL_CAMION, panneDepasse, cleAlerte,
 } from "./shared/operations/index.js";
 import { tousLesSites } from "./shared/sites.js";
 
@@ -125,6 +130,8 @@ async function activer(u, cfg, ressource, cible, { fermerAvant = false, motif = 
   const now = Date.now();
   const tentative = { cle: ressource.cle, nom: ressource.nom, type: ressource.type, origine: conflit.origine, demande: conflit.demande, par: signature(u), at: now, motif: texte(motif) };
   await db().collection("ops_tentatives").add(tentative);
+  await db().collection("ops_alertes").add({ regle: "AFF-001", niveau: "rouge", contexte: conflit.demande, contexteOrigine: conflit.origine, ressource: ressource.nom,
+    titre: `⛔ Affectation refusée : ${ressource.nom}`, corps: `Déjà à ${conflit.origine} ; tentative sur ${conflit.demande} par ${u.nom}`, statut: "active", at: now, lus: {}, ticket: null });
   await db().collection("ops_journal").add({ at: now, par: signature(u), action: "Affectation refusée (double affectation)", cle: ressource.cle, nom: ressource.nom, contexte: conflit.demande, origine: conflit.origine });
   const origineSite = conflit.origine.split(" (")[0];
   await prevenir([...responsablesDe(cfg, [origineSite, conflit.demande]), ...(await uidsParRole(["DG", "RAF"]))], {
@@ -624,10 +631,232 @@ async function declarerEquipe(request) {
   return { ok: true, id: ref.id };
 }
 
+// =============================================================================================== Lot O3
+// Collections : ops_rapports/{site}_{date} (version courante, empreinte, contenu, versions), ops_attestations/{rapport}_v{n}
+// (preuve de lecture par version), ops_alertes/{clé d'idempotence} (boîte d'alertes : niveau, statut, lectures),
+// ops_tickets/{id} (tickets Maintenance des alertes camion 9 jours et panne > 48 h). Planificateur : alertesOperations.
+
+const empreinte = (contenu) => createHash("sha256").update(jsonStable(contenu)).digest("hex");
+const idRapport = (contexte, date) => `${cleVehiculeOps(contexte).slice(2)}_${date}`;
+const listeDe = async (col, champ, valeur) => (await db().collection(col).where(champ, "==", valeur).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+
+/** Soumission (ou nouvelle version) du rapport d'un site pour une date : photographie du jour et empreinte */
+async function soumettreRapport(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const v = request.data || {};
+  const contexte = texte(v.contexte, 60); const date = texte(v.date, 10);
+  if (!(await lireContextes()).includes(contexte)) refus("Site inconnu.", "invalid-argument");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > jourLocal(Date.now())) refus("Date du rapport invalide (pas dans le futur).");
+  if (!peutEcrireSur(u, cfg, contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${contexte}.`, "permission-denied");
+  if (v.neant && texte(v.motifNeant).length < 4) refus("Rapport « Aucune activité » : indiquer le motif.");
+  const [convois, affectations, equipes, etats, alertes] = await Promise.all([
+    listeDe("ops_convois", "contexte", contexte), listeDe("ops_affectations", "contexte", contexte), listeDe("ops_equipes", "contexte", contexte),
+    listeDe("ops_etats_camions", "contexte", contexte), listeDe("ops_alertes", "contexte", contexte),
+  ]);
+  const contenu = contenuRapport({ contexte, date, convois, affectations: affectations.filter((a) => a.statut === "actif"), equipes, etats, alertes,
+    observations: v.observations, neant: !!v.neant, motifNeant: v.motifNeant });
+  const hash = empreinte(contenu);
+  const ref = db().doc(`ops_rapports/${idRapport(contexte, date)}`);
+  const now = Date.now();
+  const version = await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const avant = s.exists ? s.data() : null;
+    if (avant && avant.hash === hash) refus(`Aucun changement depuis la version ${avant.version} : rien à soumettre.`);
+    const n = (avant?.version || 0) + 1;
+    tx.set(ref, {
+      id: ref.id, contexte, date, version: n, hash, contenu, statut: "soumis", soumisPar: signature(u), soumisAt: now,
+      versions: [...(avant?.versions || []), { version: n, hash, at: now, par: signature(u) }], rappelAt: null,
+    });
+    journal(tx, u, `Rapport soumis (version ${n})`, { contexte, date });
+    return n;
+  });
+  await prevenir(cfg.responsables.map((x) => x.uid), {
+    titre: `📋 Rapport à lire : ${contexte} — ${date.split("-").reverse().join("/")}`, corps: `Version ${version}${v.neant ? " (aucune activité)" : ""} · soumis par ${u.nom}`, tag: `ops-rapport-${ref.id}`,
+  }).catch(() => {});
+  return { ok: true, id: ref.id, version };
+}
+
+/**
+ * Attestation personnelle de lecture (LCT-001) : seul le responsable des opérations, pour la version et l'empreinte
+ * actuelles ; une attestation par rapport, site et version (jamais plusieurs sites d'un coup).
+ */
+async function attesterLecture(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  if (!estResponsableOps(u, cfg)) refus("Seul le responsable des opérations peut attester la lecture d'un rapport.", "permission-denied");
+  const id = texte(request.data?.id, 120);
+  const version = Number(request.data?.version);
+  const s = await db().doc(`ops_rapports/${id}`).get();
+  if (!s.exists) refus("Rapport introuvable.", "not-found");
+  const r = s.data();
+  if (r.version !== version) refus(`Une nouvelle version (${r.version}) a été soumise : relisez-la avant d'attester.`);
+  const now = Date.now();
+  const refA = db().doc(`ops_attestations/${id}_v${version}`);
+  await db().runTransaction(async (tx) => {
+    const a = await tx.get(refA);
+    if (a.exists) refus("Cette version est déjà attestée.");
+    tx.set(refA, { rapport: id, version, hash: r.hash, contexte: r.contexte, date: r.date, par: signature(u), role: "RESPONSABLE_OPERATIONS", at: now });
+    tx.update(db().doc(`ops_rapports/${id}`), { statut: "lu", luVersion: version, luAt: now });
+    journal(tx, u, `Lecture attestée (version ${version})`, { contexte: r.contexte, date: r.date });
+  });
+  return { ok: true };
+}
+
+/** Accusé de lecture d'une alerte (prise de connaissance, sans la fermer) */
+async function accuserAlerte(request) {
+  const u = utilisateur(request);
+  const ref = db().doc(`ops_alertes/${texte(request.data?.id, 200)}`);
+  if (!(await ref.get()).exists) refus("Alerte introuvable.", "not-found");
+  await ref.update({ [`lus.${u.uid}`]: { nom: u.nom, at: Date.now() } });
+  return { ok: true };
+}
+
+/** Résolution d'une alerte par un responsable habilité, avec justification (historique conservé) */
+async function resoudreAlerte(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const ref = db().doc(`ops_alertes/${texte(request.data?.id, 200)}`);
+  const s = await ref.get();
+  if (!s.exists) refus("Alerte introuvable.", "not-found");
+  const a = s.data();
+  const autorise = ecritPartout(u, cfg) || (["CAM-001", "PAN-001"].includes(a.regle) && peutTraiterTicket(u, cfg)) || (a.contexte && peutEcrireSur(u, cfg, a.contexte));
+  if (!autorise) refus("Vous ne pouvez pas résoudre cette alerte.", "permission-denied");
+  const motif = texte(request.data?.motif);
+  if (motif.length < 4) refus("Indiquer la justification de la résolution.");
+  if (a.statut !== "active") refus("Cette alerte n'est plus active.");
+  await ref.update({ statut: "resolue", resolution: { at: Date.now(), par: signature(u), motif } });
+  return { ok: true };
+}
+
+/** Suivi d'un ticket Maintenance : à traiter → pris en charge → en attente de justificatif → clôturé (motif et action) */
+async function majTicket(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  if (!peutTraiterTicket(u, cfg)) refus("Réservé aux responsables Maintenance et au responsable des opérations.", "permission-denied");
+  const ref = db().doc(`ops_tickets/${texte(request.data?.id, 200)}`);
+  const s = await ref.get();
+  if (!s.exists) refus("Ticket introuvable.", "not-found");
+  const statut = texte(request.data?.statut, 30);
+  if (!STATUTS_TICKET[statut]) refus("Statut inconnu.", "invalid-argument");
+  const note = texte(request.data?.note);
+  if (statut === "cloture" && note.length < 4) refus("Clôture : indiquer le motif et l'action réalisée.");
+  if (s.data().statut === "cloture") refus("Ce ticket est déjà clôturé.");
+  await ref.update({ statut, ...(statut === "cloture" ? { cloture: { at: Date.now(), par: signature(u), note } } : {}),
+    histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: STATUTS_TICKET[statut], note }) });
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- Moteur d'alertes (planificateur horaire)
+/** Crée l'alerte si sa clé n'existe pas encore (une seule notification par épisode et par niveau) ; renvoie true si créée */
+async function creerAlerte(cle, alerte, destinataires, ticket = null) {
+  const ref = db().doc(`ops_alertes/${cle}`);
+  const creee = await db().runTransaction(async (tx) => {
+    if ((await tx.get(ref)).exists) return false;
+    let ticketId = null;
+    if (ticket) {
+      const refT = db().collection("ops_tickets").doc();
+      ticketId = refT.id;
+      tx.set(refT, { ...ticket, alerte: cle, statut: "a_traiter", at: Date.now(), histo: [{ at: Date.now(), par: { uid: null, nom: "Système" }, action: "Ticket ouvert" }] });
+    }
+    tx.set(ref, { ...alerte, cle, statut: "active", at: Date.now(), lus: {}, ticket: ticketId });
+    return true;
+  });
+  if (creee) {
+    await prevenir(destinataires, { titre: alerte.titre, corps: alerte.corps, tag: `ops-alerte-${cle}` }).catch((e) => console.error("Notification alerte :", e));
+  }
+  return creee;
+}
+
+export async function tournerAlertesOps(maintenant = Date.now()) {
+  const debut = Date.now();
+  const cfg = await lireConfig();
+  const [dg, raf, rhCfg] = await Promise.all([uidsParRole(["DG"]), uidsParRole(["RAF"]), db().doc("rh_config/config").get()]);
+  const rh = [...raf, ...(rhCfg.data()?.habiliteUids || [])];
+  const maint = (cfg.maintenance || []).map((x) => x.uid);
+  const bilan = { sejours: 0, camions: 0, pannes: 0, resolues: 0, rappels: 0 };
+  const aujourdhui = jourLocal(maintenant);
+
+  // 1. Séjours prolongés (SEJ-001) : orange au 21e jour, rouge au 31e ; une alerte par séjour et par niveau
+  const affectations = (await db().collection("ops_affectations").where("statut", "==", "actif").get()).docs.map((d) => d.data());
+  for (const a of affectations.filter((x) => x.type === "personne" && !x.transit && x.contexte !== HORS_SITE)) {
+    const jours = joursDeSejour(a.depuis, maintenant);
+    const niveau = niveauSejour(jours);
+    if (niveau !== "orange" && niveau !== "rouge") continue;
+    const episode = a.sejourId || `${a.cle}_${a.depuis}`;
+    const ok = await creerAlerte(cleAlerte("SEJ-001", episode, niveau), {
+      regle: "SEJ-001", niveau, contexte: a.contexte, ressource: a.nom, episode,
+      titre: `${niveau === "rouge" ? "🔴" : "🟠"} Séjour prolongé : ${a.nom} (${jours} jours)`, corps: `${a.contexte} depuis le ${jourLocal(a.depuis).split("-").reverse().join("/")} — ${niveau === "rouge" ? "escalade Direction" : "préparer la relève"}`,
+    }, [...responsablesDe(cfg, [a.contexte]), ...rh, ...(niveau === "rouge" ? dg : [])]);
+    if (ok) bilan.sejours++;
+  }
+  // Séjours terminés : leurs alertes sont archivées (résolues par la sortie du site)
+  const actifsSejours = new Set(affectations.map((a) => a.sejourId || `${a.cle}_${a.depuis}`));
+  const alertesActives = (await db().collection("ops_alertes").where("statut", "==", "active").get()).docs;
+  for (const d of alertesActives) {
+    const a = d.data();
+    if (a.regle === "SEJ-001" && !actifsSejours.has(a.episode)) { await d.ref.update({ statut: "resolue", resolution: { at: maintenant, par: { uid: null, nom: "Système" }, motif: "Sortie du site (séjour clos)" } }); bilan.resolues++; }
+  }
+
+  // 2. Camions au 9e jour consécutif en service (CAM-001) : alerte orange + ticket, une fois par série
+  const depuis60 = jourLocal(maintenant - 60 * 86400000);
+  const convois = (await db().collection("ops_convois").where("date", ">=", depuis60).get()).docs.map((d) => d.data());
+  const etats = (await db().collection("ops_etats_camions").where("debut", ">=", maintenant - 60 * 86400000).get()).docs.map((d) => d.data());
+  const camions = new Set([...convois.flatMap((c) => (c.vehicules || []).map((l) => l.immat)), ...etats.map((e) => e.immat)]);
+  for (const immat of camions) {
+    const donnees = { convois: convois.filter((c) => (c.vehicules || []).some((l) => l.immat === immat)), etats: etats.filter((e) => e.immat === immat), maintenant };
+    const serie = serieService(aujourdhui, donnees);
+    if (serie.jours < SEUIL_CAMION) continue;
+    const dernier = [...donnees.convois].sort((x, y) => (y.departAt || 0) - (x.departAt || 0))[0];
+    const contexte = dernier?.contexte || donnees.etats[0]?.contexte || "";
+    const ok = await creerAlerte(cleAlerte("CAM-001", `${immat}_${serie.debut}`, "orange"), {
+      regle: "CAM-001", niveau: "orange", contexte, ressource: immat, episode: `${immat}_${serie.debut}`,
+      titre: `🟠 ${immat} : ${serie.jours} jours en service sans arrêt`, corps: `Depuis le ${serie.debut.split("-").reverse().join("/")} — ticket Maintenance ouvert`,
+    }, [...maint, ...responsablesDe(cfg, [contexte])], { regle: "CAM-001", ressource: immat, contexte, priorite: "Normale", titre: `Camion ${immat} : ${SEUIL_CAMION}e jour sans journée d'arrêt` });
+    if (ok) bilan.camions++;
+  }
+
+  // 3. Pannes de la Maintenance ouvertes depuis plus de 48 h (PAN-001) : alerte rouge + ticket ; résolues à la clôture
+  const pannes = (await db().collection("entries").where("type", "==", "panne").get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const ouvertes = new Set();
+  for (const p of pannes.filter((x) => x.statut !== "termine")) {
+    ouvertes.add(p.id);
+    const debutPanne = msDe(p.ts);
+    if (!debutPanne || !panneDepasse(debutPanne, maintenant)) continue;
+    const heures = Math.floor((maintenant - debutPanne) / 3600000);
+    const ok = await creerAlerte(cleAlerte("PAN-001", p.id, "rouge"), {
+      regle: "PAN-001", niveau: "rouge", contexte: p.site || "", ressource: p.camion || "", episode: p.id,
+      titre: `🔴 Panne de plus de 48 h : ${p.camion || "engin"}`, corps: `${p.site || ""} · depuis ${heures} h · ${String(p.description || "").slice(0, 80)}`,
+    }, [...maint, ...responsablesDe(cfg, [p.site]), ...dg], { regle: "PAN-001", ressource: p.camion || "", contexte: p.site || "", priorite: "Urgente", titre: `Panne ouverte depuis plus de 48 h : ${p.camion || ""}`, panne: p.id });
+    if (ok) bilan.pannes++;
+  }
+  for (const d of alertesActives) {
+    const a = d.data();
+    if (a.regle === "PAN-001" && !ouvertes.has(a.episode)) { await d.ref.update({ statut: "resolue", resolution: { at: maintenant, par: { uid: null, nom: "Système" }, motif: "Panne clôturée dans la Maintenance (remise en service)" } }); bilan.resolues++; }
+  }
+
+  // 4. Rapports soumis non attestés depuis plus de 12 h : relance du responsable (au plus une par jour)
+  const soumis = (await db().collection("ops_rapports").where("statut", "==", "soumis").get()).docs;
+  for (const d of soumis) {
+    const r = d.data();
+    if (maintenant - r.soumisAt < 12 * 3600000 || (r.rappelAt && maintenant - r.rappelAt < 24 * 3600000)) continue;
+    await prevenir(cfg.responsables.map((x) => x.uid), { titre: `📋 Rapport toujours à lire : ${r.contexte}`, corps: `${r.date.split("-").reverse().join("/")} · version ${r.version}`, tag: `ops-rapport-${d.id}` }).catch(() => {});
+    await d.ref.update({ rappelAt: maintenant });
+    bilan.rappels++;
+  }
+  console.log(`Alertes Opérations : ${JSON.stringify(bilan)} en ${Date.now() - debut} ms`);
+  return bilan;
+}
+
+export const alertesOperations = onSchedule({ schedule: "every 60 minutes", timeZone: "Africa/Abidjan", region: "europe-west1" }, async () => {
+  await tournerAlertesOps();
+});
+
 export const COMMANDES_OPERATIONS = {
   enregistrerConfigOps, creerPreenregistrement, modifierPreenregistrement, annulerPreenregistrement,
   declarerDepart, confirmerArrivee, affecterRessource, sortirRessource,
   creerConvoi, modifierConvoi, departConvoi, arriveeConvoi, annulerConvoi, declarerEtatCamion, terminerEtatCamion, declarerEquipe,
+  soumettreRapport, attesterLecture, accuserAlerte, resoudreAlerte, majTicket,
 };
 
 /**

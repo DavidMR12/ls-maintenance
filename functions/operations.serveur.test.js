@@ -29,7 +29,10 @@ const collectionRef = (nom) => ({
   add: async (d) => { const r = docRef(`${nom}/auto${++compteur}`); await r.set(d); return r; },
   get: async () => ({ docs: dansCollection(nom).map(snap) }),
   where: (champ, op, val) => ({
-    get: async () => ({ docs: dansCollection(nom).filter((k) => (op === "in" ? val.includes(base.get(k).data[champ]) : base.get(k).data[champ] === val)).map(snap) }),
+    get: async () => ({ docs: dansCollection(nom).filter((k) => {
+      const x = base.get(k).data[champ];
+      return op === "in" ? val.includes(x) : op === ">=" ? x != null && x >= val : x === val;
+    }).map(snap) }),
   }),
 });
 const db = {
@@ -60,6 +63,7 @@ vi.mock("firebase-admin/messaging", () => ({
   getMessaging: () => ({ sendEachForMulticast: async (m) => { envoyes.push(m); return { successCount: m.tokens.length, responses: m.tokens.map(() => ({ success: true })) }; } }),
 }));
 
+vi.mock("firebase-functions/v2/scheduler", () => ({ onSchedule: (o, f) => f }));
 const { COMMANDES_OPERATIONS: C } = await import("./operations.js");
 const req = (uid, data, c = "SUP") => ({ auth: { uid, nom: uid.toUpperCase(), token: { actif: true, c } }, data });
 const actif = (cle) => base.get(`ops_affectations/${cle}`)?.data;
@@ -283,5 +287,122 @@ describe("Opérations O2 — convois, états des camions, équipes", () => {
     await expect(C.declarerEquipe(req("supT", { contexte: "Tongon", date: "2026-10-15", service: "hse", membres: [{ cle: P("KONE ALI"), presence: "present" }] }))).rejects.toThrow(/heures/);
     await C.affecterRessource(req("supC", { type: "vehicule", immat: "AA1", contexte: "CML", at: H(1) }));
     await expect(C.declarerEquipe(req("supC", { contexte: "CML", date: "2026-10-15", service: "hse", membres: [{ cle: P("KONE ALI"), presence: "present", debut: "06:00", fin: "18:00" }] }))).rejects.toThrow(/n'est pas affecté/);
+  });
+});
+
+describe("Opérations O3 — rapports et attestation de lecture (LCT-001)", () => {
+  const AUJ = new Date().toISOString().slice(0, 10);
+  beforeEach(async () => {
+    await C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(3) }));
+  });
+  it("T38 / T41 : trois rapports pour trois sites = trois attestations ; superviseur et coordinateur ne peuvent pas attester", async () => {
+    const a = await C.soumettreRapport(req("supT", { contexte: "Tongon", date: AUJ }));
+    const b = await C.soumettreRapport(req("supC", { contexte: "CML", date: AUJ, neant: true, motifNeant: "Site à l'arrêt" }));
+    const c = await C.soumettreRapport(req("resp", { contexte: "Hors site", date: AUJ, neant: true, motifNeant: "Aucune mission" }));
+    for (const qui of ["supT", "coord"]) await expect(C.attesterLecture(req(qui, { id: a.id, version: 1 }))).rejects.toMatchObject({ code: "permission-denied" });
+    for (const r of [a, b, c]) await C.attesterLecture(req("resp", { id: r.id, version: 1 }));
+    expect(dansCollection("ops_attestations")).toHaveLength(3);
+    expect(base.get(`ops_rapports/${a.id}`).data.statut).toBe("lu");
+    expect(base.get(`ops_rapports/${a.id}`).data.contenu.personnel.map((p) => p.nom)).toEqual(["KONE ALI"]);
+  });
+  it("T39 : soumis sans attestation → reste à lire", async () => {
+    const a = await C.soumettreRapport(req("supT", { contexte: "Tongon", date: AUJ }));
+    expect(base.get(`ops_rapports/${a.id}`).data.statut).toBe("soumis");
+    expect(envoyes.at(-1).tokens).toEqual(["jeton-resp"]);
+  });
+  it("T40 : V1 attestée puis corrigée en V2 → V1 gardée, V2 à relire, attestation de V1 refusée", async () => {
+    const a = await C.soumettreRapport(req("supT", { contexte: "Tongon", date: AUJ }));
+    await C.attesterLecture(req("resp", { id: a.id, version: 1 }));
+    await expect(C.soumettreRapport(req("supT", { contexte: "Tongon", date: AUJ }))).rejects.toThrow(/Aucun changement/);
+    const b = await C.soumettreRapport(req("supT", { contexte: "Tongon", date: AUJ, observations: "Pluie, piste glissante" }));
+    expect(b.version).toBe(2);
+    const r = base.get(`ops_rapports/${a.id}`).data;
+    expect(r).toMatchObject({ statut: "soumis", version: 2 });
+    expect(r.versions.map((x) => x.version)).toEqual([1, 2]);
+    await expect(C.attesterLecture(req("resp", { id: a.id, version: 1 }))).rejects.toThrow(/nouvelle version/);
+    await C.attesterLecture(req("resp", { id: a.id, version: 2 }));
+    expect(dansCollection("ops_attestations").map((k) => base.get(k).data.version).sort()).toEqual([1, 2]);
+  });
+  it("T43 : rapport « Aucune activité » avec motif ; un superviseur ne soumet pas pour un autre site", async () => {
+    await expect(C.soumettreRapport(req("supT", { contexte: "Tongon", date: AUJ, neant: true }))).rejects.toThrow(/motif/);
+    await expect(C.soumettreRapport(req("supT", { contexte: "CML", date: AUJ }))).rejects.toMatchObject({ code: "permission-denied" });
+  });
+});
+
+describe("Opérations O3 — moteur d'alertes (planificateur)", () => {
+  let tournerAlertesOps;
+  beforeEach(async () => { ({ tournerAlertesOps } = await import("./operations.js")); });
+  const JOUR = 86400000;
+  const midi = (n) => Date.parse(`${new Date(Date.now() - n * JOUR).toISOString().slice(0, 10)}T10:00:00Z`);
+  const alertes = (regle) => dansCollection("ops_alertes").map((k) => base.get(k).data).filter((a) => a.regle === regle);
+  beforeEach(() => {
+    ecrire("ops_config/config", { ...base.get("ops_config/config").data, maintenance: [{ uid: "boris", nom: "BORIS" }] });
+    ecrire("push_tokens/boris", { uid: "boris", token: "jeton-boris" });
+    ecrire("utilisateurs/dg1", { nom: "LEONIE", roleCaisse: "DG" });
+    ecrire("push_tokens/dg1", { uid: "dg1", token: "jeton-dg1" });
+  });
+
+  it("T05 à T08, T26 : séjour 20 j rien, 21 j orange, 31 j rouge + Direction ; relancé 5 fois → une seule alerte par niveau", async () => {
+    ecrire("ops_affectations/P_A", { cle: "P_A", nom: "AGENT A", type: "personne", statut: "actif", contexte: "Tongon", depuis: Date.now() - 19 * JOUR, sejourId: "s1" });
+    await tournerAlertesOps();
+    expect(alertes("SEJ-001")).toHaveLength(0);
+    ecrire("ops_affectations/P_A", { depuis: Date.now() - 20 * JOUR }, true);
+    for (let i = 0; i < 5; i++) await tournerAlertesOps();
+    expect(alertes("SEJ-001").map((a) => a.niveau)).toEqual(["orange"]);
+    ecrire("ops_affectations/P_A", { depuis: Date.now() - 30 * JOUR }, true);
+    await tournerAlertesOps();
+    expect(alertes("SEJ-001").map((a) => a.niveau).sort()).toEqual(["orange", "rouge"]);
+    expect(envoyes.at(-1).tokens).toContain("jeton-dg1");
+  });
+
+  const convoiDuJour = (n, immat = "1791LR01", o = {}) => ecrire(`ops_convois/CV-${n}-${immat}${o.suffixe || ""}`, {
+    id: `CV-${n}`, contexte: "Tongon", date: new Date(midi(n)).toISOString().slice(0, 10), statut: "arrive",
+    departAt: midi(n), arriveeAt: midi(n) + 3 * 3600000, vehicules: [{ immat, cleVehicule: `V_${immat}`, chauffeur: "P_X", chauffeurNom: "X" }],
+  });
+  it("T18 / T19 / T20 / T26 : 8 jours rien ; 9e jour → une alerte + un ticket ; deux convois le même jour comptent une fois", async () => {
+    for (let n = 0; n < 8; n++) convoiDuJour(n);
+    convoiDuJour(3, "1791LR01", { suffixe: "-bis" });
+    await tournerAlertesOps();
+    expect(alertes("CAM-001")).toHaveLength(0);
+    convoiDuJour(8);
+    for (let i = 0; i < 3; i++) await tournerAlertesOps();
+    expect(alertes("CAM-001")).toHaveLength(1);
+    expect(dansCollection("ops_tickets").map((k) => base.get(k).data)).toMatchObject([{ regle: "CAM-001", ressource: "1791LR01", statut: "a_traiter" }]);
+    expect(envoyes.some((e) => e.tokens.includes("jeton-boris"))).toBe(true);
+  });
+  it("T21 / T22 / T46 / T49 : un jour d'arrêt complet ou sans données interrompt la série ; un lavage d'1 h un jour de convoi ne l'interrompt pas", async () => {
+    for (let n = 0; n < 9; n++) if (n !== 4) convoiDuJour(n);
+    await tournerAlertesOps();
+    expect(alertes("CAM-001")).toHaveLength(0); // jour 4 inconnu : pas de fausse continuité
+    convoiDuJour(4);
+    ecrire("ops_etats_camions/l1", { cle: "V_1791LR01", immat: "1791LR01", contexte: "Tongon", etat: "lavage", debut: midi(4) + 4 * 3600000, fin: midi(4) + 5 * 3600000 });
+    await tournerAlertesOps();
+    expect(alertes("CAM-001")).toHaveLength(1);
+  });
+  it("T23 / T24 / T27 : panne ouverte 47 h 59 rien ; au-delà de 48 h rouge + ticket (sans application ouverte) ; résolue à la clôture", async () => {
+    ecrire("entries/p1", { type: "panne", camion: "1745KE01", site: "Tongon", statut: "en_cours", description: "Moteur", ts: { seconds: (Date.now() - (47 * 60 + 59) * 60000) / 1000 } });
+    await tournerAlertesOps();
+    expect(alertes("PAN-001")).toHaveLength(0);
+    ecrire("entries/p1", { ts: { seconds: (Date.now() - (48 * 60 + 1) * 60000) / 1000 } }, true);
+    await tournerAlertesOps(); await tournerAlertesOps();
+    expect(alertes("PAN-001")).toMatchObject([{ niveau: "rouge", statut: "active", ressource: "1745KE01" }]);
+    expect(dansCollection("ops_tickets").map((k) => base.get(k).data.regle)).toEqual(["PAN-001"]);
+    ecrire("entries/p1", { statut: "termine" }, true);
+    await tournerAlertesOps();
+    expect(alertes("PAN-001")[0].statut).toBe("resolue");
+    expect(dansCollection("ops_tickets").map((k) => base.get(k).data.statut)).toEqual(["a_traiter"]); // le ticket est conservé
+  });
+  it("tickets : suivi par le responsable Maintenance, clôture avec motif ; accusé de lecture d'une alerte", async () => {
+    ecrire("entries/p2", { type: "panne", camion: "1745KE01", site: "Tongon", statut: "en_cours", ts: { seconds: (Date.now() - 50 * 3600000) / 1000 } });
+    await tournerAlertesOps();
+    const [idT] = dansCollection("ops_tickets").map((k) => k.split("/")[1]);
+    await expect(C.majTicket(req("supT", { id: idT, statut: "pris_en_charge" }))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.majTicket(req("boris", { id: idT, statut: "pris_en_charge" }));
+    await expect(C.majTicket(req("boris", { id: idT, statut: "cloture" }))).rejects.toThrow(/motif/);
+    await C.majTicket(req("boris", { id: idT, statut: "cloture", note: "Pompe remplacée" }));
+    expect(base.get(`ops_tickets/${idT}`).data.statut).toBe("cloture");
+    const [idA] = dansCollection("ops_alertes").map((k) => k.split("/")[1]);
+    await C.accuserAlerte(req("resp", { id: idA }));
+    expect(base.get(`ops_alertes/${idA}`).data.statut).toBe("active"); // l'accusé ne ferme pas l'alerte
   });
 });

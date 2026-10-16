@@ -5,7 +5,7 @@
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  User, Loader2, LayoutDashboard, Send, MapPinned, Users, Settings, AlertTriangle, Truck, LogOut, ArrowRightLeft, Check, X, Plus, HardHat,
+  User, Loader2, LayoutDashboard, Send, Users, Settings, AlertTriangle, Truck, LogOut, ArrowRightLeft, Check, X, Plus, FileCheck2, Bell,
 } from "lucide-react";
 import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
@@ -17,7 +17,8 @@ import {
   HORS_SITE, contextesOps, personnesOps, estChauffeur, cleVehiculeOps, ETATS_PRE,
   peutEcrireSur, peutPreenregistrer, ecritPartout, peutParametrerOps, contextesEcriture, accesOps, joursDeSejour, niveauSejour,
 } from "../../functions/shared/operations/index.js";
-import { suivreConfigOps, suivreAffectations, suivrePreenregistrements, suivreTentatives, suivreJournalOps, suivreConvois, suivreEtatsCamions, suivreEquipesOps } from "./operations-service";
+import { suivreConfigOps, suivreAffectations, suivrePreenregistrements, suivreTentatives, suivreJournalOps, suivreConvois, suivreEtatsCamions, suivreEquipesOps, suivreRapports, suivreAttestations, suivreAlertesOps, suivreTickets } from "./operations-service";
+import { Rapports, Alertes, nonLues } from "./ControleOps";
 import { maintenantLocal, versIso, fmt, lancer, Bouton, FenetreMotif, ChoixContexte } from "./ui-ops";
 import { Convois, Camions, Equipes } from "./ExploitationOps";
 
@@ -37,6 +38,14 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const [convois, setConvois] = useState([]);
   const [etats, setEtats] = useState([]);
   const [equipes, setEquipes] = useState([]);
+  const [rapports, setRapports] = useState([]);
+  const [attestations, setAttestations] = useState([]);
+  const [alertes, setAlertes] = useState([]);
+  const [tickets, setTickets] = useState([]);
+  useEffect(() => suivreRapports(setRapports), []);
+  useEffect(() => suivreAttestations(setAttestations), []);
+  useEffect(() => suivreAlertesOps(setAlertes), []);
+  useEffect(() => suivreTickets(setTickets), []);
   useEffect(() => suivreConvois(setConvois), []);
   useEffect(() => suivreEtatsCamions(setEtats), []);
   useEffect(() => suivreEquipesOps(setEquipes), []);
@@ -54,11 +63,14 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const actives = affectations.filter((a) => a.statut === "actif");
   const [vue, setVue] = useState("accueil");
   const [sousVue, setSousVue] = useState("departs");
+  const [sousExpl, setSousExpl] = useState("convois");
   if (!cfg) return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
   const ecriture = contextesEcriture(u, cfg, contextes);
-  // Navigation : Accueil, Personnel (départs, arrivées, affectations), Convois, Camions, Équipes ; Réglages depuis l'Accueil
-  const vues = ["accueil", "personnel", "convois", "camions", "equipes"];
-  const ctx = { u, cfg, contextes, personnes, actives, pres, tentatives, journal, utilisateurs, ecriture, convois, etats, equipes, onToast };
+  // Navigation : Accueil, Personnel (départs, arrivées, affectations), Exploitation (convois, camions, équipes), Rapports,
+  // Alertes ; Réglages depuis l'Accueil
+  const vues = ["accueil", "personnel", "exploitation", "rapports", "alertes"];
+  const aLire = nonLues(alertes, u);
+  const ctx = { u, cfg, contextes, personnes, actives, pres, tentatives, journal, utilisateurs, ecriture, convois, etats, equipes, rapports, attestations, alertes, tickets, onToast };
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
       <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
@@ -93,18 +105,28 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         {vue === "personnel" && sousVue === "departs" && <Departs {...ctx} />}
         {vue === "personnel" && sousVue === "arrivees" && <Arrivees {...ctx} />}
         {vue === "personnel" && sousVue === "affectations" && <Affectations {...ctx} />}
-        {vue === "convois" && <Convois {...ctx} />}
-        {vue === "camions" && <Camions {...ctx} />}
-        {vue === "equipes" && <Equipes {...ctx} />}
+        {vue === "exploitation" && (
+          <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+            {[["convois", "Convois"], ["camions", "Camions"], ["equipes", "Équipes"]].map(([k, l]) => (
+              <button key={k} onClick={() => setSousExpl(k)} className={`py-2 rounded-lg font-bold text-sm ${sousExpl === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
+            ))}
+          </div>
+        )}
+        {vue === "exploitation" && sousExpl === "convois" && <Convois {...ctx} />}
+        {vue === "exploitation" && sousExpl === "camions" && <Camions {...ctx} />}
+        {vue === "exploitation" && sousExpl === "equipes" && <Equipes {...ctx} />}
+        {vue === "rapports" && <Rapports {...ctx} />}
+        {vue === "alertes" && <Alertes {...ctx} />}
         {vue === "reglages" && <Reglages {...ctx} />}
       </main>
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
         <div className="max-w-3xl mx-auto grid grid-cols-5">
           {vues.map((v) => {
-            const [I, l] = { accueil: [LayoutDashboard, "Accueil"], personnel: [Users, "Personnel"], convois: [Send, "Convois"], camions: [Truck, "Camions"], equipes: [HardHat, "Équipes"] }[v];
+            const [I, l] = { accueil: [LayoutDashboard, "Accueil"], personnel: [Users, "Personnel"], exploitation: [Truck, "Exploitation"], rapports: [FileCheck2, "Rapports"], alertes: [Bell, "Alertes"] }[v];
             return (
-              <button key={v} onClick={() => setVue(v)} className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>
+              <button key={v} onClick={() => setVue(v)} className={`relative py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>
                 <I className="w-5 h-5" />{l}
+                {v === "alertes" && aLire > 0 && <span className="absolute top-1 right-1/4 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center">{aLire}</span>}
               </button>
             );
           })}
@@ -477,6 +499,7 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
       {liste("responsables", "Responsable des opérations", "Saisit sur tous les sites et Hors site ; seul à attester la lecture des rapports (lot O3).")}
       {liste("coordinateurs", "Coordinateur", "Saisit sur tous les sites et Hors site ; ne peut pas attester à la place du responsable.")}
       {liste("preenregistreurs", "Superviseur des départs (pré-enregistrement)", "Pré-enregistre les chauffeurs avant départ ; cela ne donne pas la saisie quotidienne des sites.")}
+      {liste("maintenance", "Responsable Maintenance (tickets)", "Reçoit les alertes camion 9 jours et panne de plus de 48 h, et suit les tickets Maintenance.")}
       <Carte titre={`Superviseurs de site (${c.superviseurs.length})`}>
         {c.superviseurs.map((s) => <div key={s.uid} className="text-sm py-1 border-b border-slate-100"><b>{s.nom}</b> · {s.sites.join(", ") || "—"}{s.horsSite ? " · Hors site" : ""} <button onClick={() => setQui(s.uid)} className="text-xs text-ls-blue-700 underline ml-1">modifier</button></div>)}
         <Champ label="Ajouter ou modifier un superviseur">

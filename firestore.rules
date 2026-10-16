@@ -166,6 +166,10 @@ service cloud.firestore {
     match /ops_occupations/{id} { allow read: if opsActeur(); allow write: if false; }
     match /ops_etats_camions/{id} { allow read: if opsActeur(); allow write: if false; }
     match /ops_equipes/{id} { allow read: if opsActeur(); allow write: if false; }
+    match /ops_rapports/{id} { allow read: if opsActeur(); allow write: if false; }
+    match /ops_attestations/{id} { allow read: if opsActeur(); allow write: if false; }
+    match /ops_alertes/{id} { allow read: if opsActeur(); allow write: if false; }
+    match /ops_tickets/{id} { allow read: if opsActeur(); allow write: if false; }
     // Liste du personnel (menus du module) : aussi pour les acteurs Opérations qui n'ont pas la Caisse
     match /caisse_config/personnel { allow read: if opsActeur(); }
     match /rh_certificats/{id} {

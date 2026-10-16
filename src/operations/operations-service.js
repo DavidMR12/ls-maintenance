@@ -36,4 +36,11 @@ export const suivreEtatsCamions = (callback) =>
 /** Équipes Maintenance / HSE des 7 derniers jours */
 export const suivreEquipesOps = (callback) => suivre(query(collection(db, "ops_equipes"), where("date", ">=", ilYA(7))), "Équipes", callback);
 
+/** Rapports et attestations des 14 derniers jours */
+export const suivreRapports = (callback) => suivre(query(collection(db, "ops_rapports"), where("date", ">=", ilYA(14))), "Rapports", callback);
+export const suivreAttestations = (callback) => suivre(query(collection(db, "ops_attestations"), where("date", ">=", ilYA(14))), "Attestations", callback);
+/** Boîte d'alertes (les 150 plus récentes) et tickets Maintenance */
+export const suivreAlertesOps = (callback) => suivre(query(collection(db, "ops_alertes"), orderBy("at", "desc"), limit(150)), "Alertes", callback);
+export const suivreTickets = (callback) => suivre(query(collection(db, "ops_tickets"), orderBy("at", "desc"), limit(100)), "Tickets", callback);
+
 export const commandeOps = (type, data) => appeler(type, data);

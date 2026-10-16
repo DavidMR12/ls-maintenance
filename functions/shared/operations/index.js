@@ -51,9 +51,11 @@ export function fusionnerConfigOps(c) {
   const cfg = {
     responsables: personnes(c?.responsables), coordinateurs: personnes(c?.coordinateurs),
     preenregistreurs: personnes(c?.preenregistreurs), superviseurs,
+    // Responsables Maintenance : reçoivent les tickets (camion 9 jours, panne > 48 h) et les suivent
+    maintenance: personnes(c?.maintenance),
   };
   // Comptes qui ont accès au module (règles Firestore)
-  cfg.acteurUids = [...new Set([...cfg.responsables, ...cfg.coordinateurs, ...cfg.preenregistreurs, ...cfg.superviseurs].map((x) => x.uid))];
+  cfg.acteurUids = [...new Set([...cfg.responsables, ...cfg.coordinateurs, ...cfg.preenregistreurs, ...cfg.superviseurs, ...cfg.maintenance].map((x) => x.uid))];
   return cfg;
 }
 
@@ -71,6 +73,9 @@ export function peutEcrireSur(u, cfg, contexte) {
   if (!s) return false;
   return contexte === HORS_SITE ? s.horsSite : s.sites.includes(contexte);
 }
+export const estMaintenanceOps = (u, cfg) => !!u?.uid && (cfg.maintenance || []).some((x) => x.uid === u.uid);
+/** Suivi des tickets Maintenance : responsables Maintenance désignés, responsable des opérations, coordinateur */
+export const peutTraiterTicket = (u, cfg) => estMaintenanceOps(u, cfg) || ecritPartout(u, cfg);
 export const peutPreenregistrer = (u, cfg) => estPreenregistreur(u, cfg) || ecritPartout(u, cfg);
 /** Accès au module (lecture) : acteurs, Direction, RAF, support */
 export const accesOps = (u, cfg) => !!u && (u.support === true || ["DG", "RAF"].includes(roleCaisse(u)) || (cfg?.acteurUids || []).includes(u.uid));
@@ -132,7 +137,7 @@ export function controlerHeureReelle(at, { apres = null, maintenant = Date.now()
 // ---------------------------------------------------------------- Séjours (SEJ-001, alertes au lot O3)
 /** Jours de présence d'un séjour continu, jour d'arrivée compris (dates locales Abidjan = UTC) */
 export function joursDeSejour(arriveeAt, maintenant = Date.now()) {
-  if (!estDateHeure(arriveeAt)) return null;
+  if (arriveeAt == null || arriveeAt === "" || Number.isNaN(new Date(arriveeAt).getTime())) return null;
   const j = (t) => Math.floor(new Date(t).getTime() / 86400000);
   return j(maintenant) - j(arriveeAt) + 1;
 }
@@ -272,3 +277,105 @@ export function servicesManquants(equipes, contexte, departAt) {
   return Object.keys(SERVICES_EQUIPE).filter((service) => !equipes.some((eq) => eq.contexte === contexte && eq.service === service
     && [jour, veille].includes(eq.date) && couvre(eq)));
 }
+
+// =============================================================================================== Lot O3
+const JOUR_MS = 86400000;
+/** Date locale AAAA-MM-JJ (Abidjan = UTC) */
+export const jourLocal = (t) => new Date(t).toISOString().slice(0, 10);
+const debutJour = (d) => Date.parse(`${d}T00:00:00Z`);
+
+// ---------------------------------------------------------------- Rapports journaliers et attestation (LCT-001)
+export const STATUTS_RAPPORT = { soumis: "Soumis — à lire", lu: "Lu (attesté)", non_soumis: "Non soumis" };
+
+/** JSON stable (clés triées) : base de l'empreinte du contenu d'une version */
+export function jsonStable(o) {
+  if (Array.isArray(o)) return `[${o.map(jsonStable).join(",")}]`;
+  if (o && typeof o === "object") return `{${Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => `${JSON.stringify(k)}:${jsonStable(o[k])}`).join(",")}}`;
+  return JSON.stringify(o ?? null);
+}
+
+/**
+ * Contenu d'un rapport (photographie au moment de la soumission) : convois du jour, personnel présent, véhicules,
+ * équipes Maintenance / HSE, créneaux des camions, alertes du site, observations ; ou « AUCUNE ACTIVITÉ / NÉANT ».
+ */
+export function contenuRapport({ contexte, date, convois = [], affectations = [], equipes = [], etats = [], alertes = [], observations = "", neant = false, motifNeant = "" }) {
+  const finJour = debutJour(date) + JOUR_MS;
+  if (neant) return { contexte, date, neant: true, motifNeant: texte(motifNeant, 300), observations: texte(observations, 1000) };
+  return {
+    contexte, date, neant: false, observations: texte(observations, 1000),
+    convois: convois.filter((c) => c.contexte === contexte && c.date === date).map((c) => ({
+      id: c.id, statut: c.statut, mission: c.mission, destination: c.destination, departAt: c.departAt || null, arriveeAt: c.arriveeAt || null,
+      vehicules: (c.vehicules || []).map((l) => ({ immat: l.immat, conducteur: (l.suppleant ? l.suppleantNom : l.chauffeurNom) || "", bl: l.bl || "", tonnage: l.tonnage ?? null })),
+    })),
+    personnel: affectations.filter((a) => a.type === "personne" && a.contexte === contexte && !a.transit && a.depuis < finJour)
+      .map((a) => ({ nom: a.nom, poste: a.poste || "", depuis: a.depuis })).sort((x, y) => x.nom.localeCompare(y.nom)),
+    vehicules: affectations.filter((a) => a.type === "vehicule" && a.contexte === contexte && a.depuis < finJour).map((a) => a.nom).sort(),
+    equipes: equipes.filter((e) => e.contexte === contexte && e.date === date).map((e) => ({
+      service: e.service, rotation: e.rotation || "", chef: e.chefNom || "", membres: (e.membres || []).map((m) => `${m.nom} (${m.presence}${m.presence === "present" ? ` ${m.debut}-${m.fin}` : ""})`),
+    })),
+    camions: etats.filter((e) => e.contexte === contexte && e.debut < finJour && (e.fin == null || e.fin > debutJour(date)))
+      .map((e) => ({ immat: e.immat, etat: e.etat, debut: e.debut, fin: e.fin ?? null, motif: e.motif || "" })),
+    alertes: alertes.filter((a) => a.contexte === contexte && a.statut === "active").map((a) => ({ regle: a.regle, niveau: a.niveau, titre: a.titre })),
+  };
+}
+
+/** État de lecture d'un rapport : lu seulement si l'attestation vise la version ET l'empreinte actuelles */
+export function etatLecture(rapport, attestations = []) {
+  if (!rapport) return "non_soumis";
+  const ok = attestations.some((a) => a.rapport === rapport.id && a.version === rapport.version && a.hash === rapport.hash);
+  if (ok) return "lu";
+  return attestations.some((a) => a.rapport === rapport.id) ? "a_relire" : "a_lire";
+}
+export const LIBELLES_LECTURE = { lu: "Lu", a_lire: "À lire", a_relire: "Nouvelle version à relire", non_soumis: "Non soumis" };
+
+/** Contextes actifs un jour donné (personnel ou véhicule affecté, ou convoi) : un rapport y est attendu */
+export function contextesActifs(date, { affectations = [], convois = [] }) {
+  const finJour = debutJour(date) + JOUR_MS;
+  const s = new Set();
+  affectations.filter((a) => a.statut === "actif" && !a.transit && a.depuis < finJour).forEach((a) => s.add(a.contexte));
+  convois.filter((c) => c.date === date && c.statut !== "annule").forEach((c) => s.add(c.contexte));
+  return [...s].sort();
+}
+
+// ---------------------------------------------------------------- Camion : jours consécutifs en service (CAM-001)
+/**
+ * Statut d'un camion pour une journée : « service » si un convoi réellement parti couvre la journée ou si un
+ * créneau « en service » est déclaré ; « arret » si la journée entière est couverte par des créneaux sans
+ * exploitation (arrêt, lavage, maintenance, panne) ; sinon « inconnu » (ni preuve d'arrêt ni de continuité).
+ */
+export function statutJourCamion(date, { convois = [], etats = [], maintenant = Date.now() }) {
+  const d = debutJour(date); const f = d + JOUR_MS;
+  const enService = convois.some((c) => c.departAt && ["en_route", "arrive"].includes(c.statut) && chevauche(d, f, c.departAt, c.arriveeAt ?? maintenant))
+    || etats.some((e) => e.etat === "service" && chevauche(d, f, e.debut, e.fin ?? maintenant));
+  if (enService) return "service";
+  // Journée entière couverte par des créneaux sans exploitation
+  const creneaux = etats.filter((e) => ETATS_INDISPONIBLES.includes(e.etat)).map((e) => [Math.max(e.debut, d), Math.min(e.fin ?? maintenant, f)])
+    .filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
+  let couvert = d;
+  for (const [a, b] of creneaux) { if (a > couvert) break; couvert = Math.max(couvert, b); }
+  return couvert >= f ? "arret" : "inconnu";
+}
+/** Série de jours consécutifs en service se terminant `date` (incluse) ; un jour d'arrêt ou inconnu l'interrompt */
+export function serieService(date, donnees, max = 60) {
+  let n = 0; let premier = null;
+  for (let i = 0; i < max; i++) {
+    const jour = jourLocal(debutJour(date) - i * JOUR_MS);
+    if (statutJourCamion(jour, donnees) !== "service") break;
+    n++; premier = jour;
+  }
+  return { jours: n, debut: premier };
+}
+export const SEUIL_CAMION = 9;
+
+// ---------------------------------------------------------------- Panne > 48 h (PAN-001)
+export const SEUIL_PANNE_MS = 48 * 3600000;
+/** Strictement plus de 48 h : 48 h 00 exactement ne déclenche pas */
+export const panneDepasse = (debut, maintenant = Date.now()) => maintenant - debut > SEUIL_PANNE_MS;
+
+// ---------------------------------------------------------------- Alertes (ALT-001)
+export const REGLES = {
+  "AFF-001": "Double affectation", "SEJ-001": "Séjour prolongé", "CAM-001": "Camion 9 jours sans arrêt", "PAN-001": "Panne > 48 h",
+};
+/** Clé d'idempotence : une alerte par règle, épisode et niveau (une escalade orange → rouge est un nouvel événement) */
+export const cleAlerte = (regle, episode, niveau) => `${regle}_${String(episode).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 120)}_${niveau}`;
+export const STATUTS_TICKET = { a_traiter: "À traiter", pris_en_charge: "Pris en charge", attente_justificatif: "En attente justificatif", cloture: "Clôturé" };
