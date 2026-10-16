@@ -41,8 +41,8 @@ export default function RhApp({ session, onMenu, onToast }) {
   const [conges, setConges] = useState([]);
   const [personnel, setPersonnel] = useState(null);
   const [utilisateurs, setUtilisateurs] = useState([]);
-  // Module protégé : code personnel à chaque ouverture (le support en est dispensé) ; rien n'est lu avant
-  const [ouvert, setOuvert] = useState(!!session.support);
+  // Module protégé : code personnel à chaque ouverture (Direction et support dispensés) ; rien n'est lu avant
+  const [ouvert, setOuvert] = useState(!!session.support || session.roleCaisse === "DG");
   useEffect(() => suivreConfigRH(setConfig), []);
   useEffect(() => (ouvert ? suivreAbsences(setAbsences) : undefined), [ouvert]);
   useEffect(() => (ouvert ? suivreConges(setConges) : undefined), [ouvert]);

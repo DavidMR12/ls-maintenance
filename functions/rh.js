@@ -41,7 +41,7 @@ async function saisisseur(request) {
   const u = utilisateur(request);
   const config = await lireConfig();
   if (!peutSaisirRH(u, config)) refus("Réservé à la RAF et aux personnes habilitées.", "permission-denied");
-  await exigerDeverrouillage(u.uid, "rh", u.support);
+  await exigerDeverrouillage(u.uid, "rh", u.support || u.roleCaisse === "DG");
   return { u, config };
 }
 
@@ -164,7 +164,7 @@ async function enregistrerCongeRH(request) {
 async function deciderCongeRH(request) {
   const u = utilisateur(request);
   if (!peutAccorderConge(u)) refus("Réservé à la Direction.", "permission-denied");
-  await exigerDeverrouillage(u.uid, "rh", u.support);
+  await exigerDeverrouillage(u.uid, "rh", u.support || u.roleCaisse === "DG");
   const id = texte(request.data?.id, 60);
   const decision = request.data?.decision === "accorde" ? "accorde" : "refuse";
   const note = texte(request.data?.note);
@@ -221,7 +221,7 @@ async function annulerCongeRH(request) {
 async function enregistrerConfigRH(request) {
   const u = utilisateur(request);
   if (!peutParametrerRH(u)) refus("Réservé à la RAF et à la Direction.", "permission-denied");
-  await exigerDeverrouillage(u.uid, "rh", u.support);
+  await exigerDeverrouillage(u.uid, "rh", u.support || u.roleCaisse === "DG");
   const c = fusionnerConfigRH(request.data || {});
   await db().doc("rh_config/config").set({ ...c, majLe: FieldValue.serverTimestamp(), majPar: signature(u) });
   // Personnes habilitées : mot de passe personnel obligatoire (décision de David du 14/10/2026)

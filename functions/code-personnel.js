@@ -76,9 +76,9 @@ async function deverrouillerModule(request) {
   return { ok: true, echeance };
 }
 
-/** Refuse une action d'un module sensible sans déverrouillage en cours (le compte support en est dispensé) */
-export async function exigerDeverrouillage(uid, module, support = false) {
-  if (support) return;
+/** Refuse une action d'un module sensible sans déverrouillage en cours (Direction et support en sont dispensés : `dispense`) */
+export async function exigerDeverrouillage(uid, module, dispense = false) {
+  if (dispense) return;
   const s = await db().doc(`deverrouillages/${uid}`).get();
   const echeance = s.exists ? s.data()[module] : null;
   if (!echeance || echeance.toMillis() <= Date.now()) {

@@ -87,7 +87,7 @@ async function declarerSituation(request) {
   if (assiste && !estResponsable(u, config)) {
     refus("Seul un responsable peut pointer pour une autre personne.", "permission-denied");
   }
-  if (assiste) await exigerDeverrouillage(u.uid, "pointage", u.support);
+  if (assiste) await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
   const s = situationDe(v.situation);
   const details = {
     ...(s?.vehicule ? { vehicule: texte(v.vehicule, 40).toUpperCase(), compteur: v.compteur === "" || v.compteur == null ? "" : Number(v.compteur), unite: v.unite === "h" ? "h" : "km" } : {}),
@@ -146,7 +146,7 @@ async function declarerFinDeJournee(request) {
   const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
   const assiste = cle !== `u:${u.uid}`;
   if (assiste && !estResponsable(u, config)) refus("Seul un responsable peut pointer pour une autre personne.", "permission-denied");
-  if (assiste) await exigerDeverrouillage(u.uid, "pointage", u.support);
+  if (assiste) await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
   const photo = photoPropre(v.photo);
   const ref = db().doc(`pointage_jours/${idJour(date, cle)}`);
   const now = Date.now();
@@ -189,7 +189,7 @@ async function decisionPointage(request) {
   if (!valider && motif.length < 4) refus("Indiquez le motif du retour.", "invalid-argument");
   const ref = db().doc(`pointage_jours/${id}`);
   const config = await lireConfig();
-  await exigerDeverrouillage(u.uid, "pointage", u.support);
+  await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
   await db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
     if (!s.exists) refus("Journée introuvable.", "not-found");
@@ -211,7 +211,7 @@ async function decisionPointage(request) {
 async function enregistrerEquipePointage(request) {
   const u = utilisateur(request);
   if (!u.admin) refus("Réservé à la Direction.", "permission-denied");
-  await exigerDeverrouillage(u.uid, "pointage", u.support);
+  await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
   const e = nettoyerEquipe(request.data || {});
   await db().doc(`pointage_equipes/${ID_PARTICIPANTS}`).set({ ...e, majLe: FieldValue.serverTimestamp(), majPar: { uid: u.uid, nom: u.nom } });
   return { ok: true, membres: e.membres.length };
@@ -221,7 +221,7 @@ async function enregistrerEquipePointage(request) {
 async function enregistrerConfigPointage(request) {
   const u = utilisateur(request);
   if (!u.admin) refus("Réservé à la Direction.", "permission-denied");
-  await exigerDeverrouillage(u.uid, "pointage", u.support);
+  await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
   const c = fusionnerConfigPointage(request.data || {});
   await db().doc("pointage_config/config").set({ ...c, majLe: FieldValue.serverTimestamp(), majPar: { uid: u.uid, nom: u.nom } });
   // Responsables (superviseurs) : mot de passe personnel obligatoire (décision de David du 14/10/2026)

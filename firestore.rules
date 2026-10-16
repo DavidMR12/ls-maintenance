@@ -96,9 +96,10 @@ service cloud.firestore {
     // la Direction, la RAF, les opérations et le support.
     function compteActif() { return request.auth != null && request.auth.token.get('actif', false) == true; }
     // Modules sensibles (RH, Équipe du jour du Pointage) : ouverts avec le code personnel pour 12 h
-    // (functions/code-personnel.js, deverrouillerModule) ; le compte support en est dispensé.
+    // (functions/code-personnel.js, deverrouillerModule) ; la Direction (DG) et le compte support en sont dispensés :
+    // une seule connexion donne accès à toute la plateforme (demande de David du 16/10/2026).
     function deverrouille(module) {
-      return request.auth.token.get('t', false) == true
+      return request.auth.token.get('t', false) == true || request.auth.token.get('c', '') == 'DG'
         || (exists(/databases/$(database)/documents/deverrouillages/$(request.auth.uid))
           && get(/databases/$(database)/documents/deverrouillages/$(request.auth.uid)).data.get(module, timestamp.value(0)) > request.time);
     }

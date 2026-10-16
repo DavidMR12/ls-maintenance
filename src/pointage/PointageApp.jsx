@@ -62,8 +62,8 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const vues = [moi && "jour", (admin || (responsable && config?.actif)) && "equipe", admin && "reglages"].filter(Boolean);
   const [vue, setVue] = useState(null);
   const vueActive = vues.includes(vue) ? vue : vues[0] || null;
-  // Équipe du jour et Réglages : code personnel à chaque ouverture du module (le support en est dispensé)
-  const [ouvert, setOuvert] = useState(!!session.support);
+  // Équipe du jour et Réglages : code personnel à chaque ouverture du module (Direction et support dispensés)
+  const [ouvert, setOuvert] = useState(!!session.support || session.roleCaisse === "DG");
   const verrou = (vueActive === "equipe" || vueActive === "reglages") && !ouvert;
 
   if (!config) {
