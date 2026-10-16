@@ -32,6 +32,8 @@ async function envoyer(db, uids, n) {
     data: { titre: n.titre, corps: n.corps, url: "/", tag: n.tag },
     webpush: { headers: { Urgency: "high", TTL: "86400" } },
   });
+  const echecs = res.responses.map((r, i) => (r.success ? null : `${r.error?.code || "?"} : ${r.error?.message || ""}`)).filter(Boolean);
+  if (echecs.length) console.warn(`Échecs d'envoi (${echecs.length}) :`, [...new Set(echecs)].join(" | "));
   await Promise.all(res.responses.map((r, i) =>
     (!r.success && JETON_INVALIDE.has(r.error?.code) ? jetons[i].ref.delete() : null)));
   console.log(`${n.tag} : ${res.successCount}/${jetons.length} notification(s) envoyée(s)`);

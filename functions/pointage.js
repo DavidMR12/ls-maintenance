@@ -249,6 +249,8 @@ async function envoyer(uids, message) {
     data: { titre: message.titre, corps: message.corps, url: "/?module=pointage", tag: message.tag },
     webpush: { headers: { Urgency: "high", TTL: "21600" } },
   });
+  const echecs = res.responses.map((r, i) => (r.success ? null : `${r.error?.code || "?"} : ${r.error?.message || ""}`)).filter(Boolean);
+  if (echecs.length) console.warn(`Échecs d'envoi (${echecs.length}) :`, [...new Set(echecs)].join(" | "));
   await Promise.all(res.responses.map((r, i) => (!r.success && JETON_INVALIDE.has(r.error?.code) ? jetons[i].ref.delete() : null)));
   return res.successCount;
 }
