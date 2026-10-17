@@ -505,6 +505,7 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
       {liste("coordinateurs", "Coordinateur", "Saisit sur tous les sites et Hors site ; ne peut pas attester à la place du responsable.")}
       {liste("preenregistreurs", "Superviseur des départs (pré-enregistrement)", "Pré-enregistre les chauffeurs avant départ ; cela ne donne pas la saisie quotidienne des sites.")}
       {liste("maintenance", "Responsable Maintenance (tickets)", "Reçoit les alertes camion 9 jours et panne de plus de 48 h, et suit les tickets Maintenance.")}
+      {liste("hse", "Responsable HSE (équipes HSE)", "Déclare les équipes HSE sur tous les sites et consulte le module ; ne saisit ni affectation ni convoi.")}
       <Carte titre={`Superviseurs de site (${c.superviseurs.length})`}>
         {c.superviseurs.map((s) => <div key={s.uid} className="text-sm py-1 border-b border-slate-100"><b>{s.nom}</b> · {s.sites.join(", ") || "—"}{s.horsSite ? " · Hors site" : ""} <button onClick={() => setQui(s.uid)} className="text-xs text-ls-blue-700 underline ml-1">modifier</button></div>)}
         <Champ label="Ajouter ou modifier un superviseur">

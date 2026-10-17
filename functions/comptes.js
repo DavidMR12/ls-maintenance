@@ -15,7 +15,7 @@
 //     L'ancien mot de passe commun est désactivé par supprimerMotDePasseCommun.
 // Les rôles sont posés en « custom claims » (lus par les règles Firestore et l'application) :
 //   m : rôle Maintenance — "responsable" | "saisie" | "consultation" | absent
-//   c : rôle Caisse      — "DG" | "RAF" | "TECH" | "OPS" | "CAISSE" | "SUP" | "COURSIER" | "N1" | absent
+//   c : rôle Caisse      — "DG" | "RAF" | "TECH" | "OPS" | "CAISSE" | "SUP" | "COURSIER" | "N1" | "HSE" | absent
 //   actif : true | false
 //   t : true pour un compte de support technique : accès complet (comptes compris),
 //       change lui-même son rôle Caisse, et INVISIBLE (ni annuaire, ni utilisateurs).
@@ -52,7 +52,7 @@ import { motDePasseAleatoire, sorteMotDePasse, appliquerMotDePasse } from "./mot
 const REGION = "europe-west1";
 const DOMAINE = "comptes.lslogistic-transport.com";
 const ROLES_M = ["responsable", "saisie", "consultation"];
-const ROLES_C = ["DG", "RAF", "TECH", "OPS", "CAISSE", "SUP", "COURSIER", "N1"];
+const ROLES_C = ["DG", "RAF", "TECH", "OPS", "CAISSE", "SUP", "COURSIER", "N1", "HSE"];
 const NOM_SUPPORT = "SUPPORT TECHNIQUE";
 
 const db = () => getFirestore();

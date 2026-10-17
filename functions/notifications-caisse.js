@@ -60,7 +60,8 @@ export const onDemandeCaisseEcrite = onDocumentWritten(
       const config = fusionnerConfig((await db.doc("caisse_config/config").get()).data() || null);
       const noms = new Set((config.destinatairesRepetition || []).map(nomCle));
       const comptes = await db.collection("utilisateurs").get();
-      const uids = comptes.docs.filter((c) => c.data().actif !== false && noms.has(nomCle(c.data().nom))).map((c) => c.id);
+      // Personnes nommées dans la configuration, et tous les comptes du profil HSE (demande du SAF du 16/10/2026)
+      const uids = comptes.docs.filter((c) => c.data().actif !== false && (noms.has(nomCle(c.data().nom)) || c.data().roleCaisse === "HSE")).map((c) => c.id);
       await envoyer(db, uids, r);
     }
   }

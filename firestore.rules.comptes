@@ -6,7 +6,7 @@
 //
 // Rôles lus dans le jeton de connexion (custom claims posés par functions/comptes.js) :
 //   m = rôle Maintenance (responsable | saisie | consultation)
-//   c = rôle Caisse (DG | RAF | TECH | OPS | CAISSE | SUP | COURSIER | N1)
+//   c = rôle Caisse (DG | RAF | TECH | OPS | CAISSE | SUP | COURSIER | N1 | HSE)
 //   actif = compte actif
 //   name = nom de la personne (identique au champ `maintenancier` des saisies)
 // =============================================================
@@ -21,7 +21,7 @@ service cloud.firestore {
     function lecteurMaintenance() { return connecte() && roleM() in ['responsable', 'saisie', 'consultation']; }
     function saisieMaintenance() { return connecte() && roleM() in ['responsable', 'saisie']; }
     function responsable() { return connecte() && roleM() == 'responsable'; }
-    function membreCaisse() { return connecte() && roleC() in ['DG', 'RAF', 'TECH', 'OPS', 'CAISSE', 'SUP', 'COURSIER', 'N1']; }
+    function membreCaisse() { return connecte() && roleC() in ['DG', 'RAF', 'TECH', 'OPS', 'CAISSE', 'SUP', 'COURSIER', 'N1', 'HSE']; }
 
     // Champs de validation / contrôle : réservés aux responsables, jamais sur leur propre saisie
     function champsValidation() {

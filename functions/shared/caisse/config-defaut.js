@@ -10,7 +10,8 @@ export const ROLES = {
   "CAISSE": "Caisse / payeur",
   "SUP": "Superviseur / demandeur",
   "COURSIER": "Coursier",
-  "N1": "Valideur N1 (transport et ration)"
+  "N1": "Valideur N1 (transport et ration)",
+  "HSE": "HSE (hygiène, sécurité, environnement)"
 };
 
 export const STATUTS = {
@@ -290,7 +291,8 @@ export const CONFIG_DEFAUT = {
   "destinatairesRepetition": [
     "ANOMAN ASSEMIEN BORIS DIDIER",
     "DJIROBO ALEXANDRA",
-    "ANKRA KOMET YVES EMMANUEL"
+    "ANKRA KOMET YVES EMMANUEL",
+    "ASSERO MARTIN"
   ],
   "postesRation": [
     "Superviseur",

@@ -53,9 +53,11 @@ export function fusionnerConfigOps(c) {
     preenregistreurs: personnes(c?.preenregistreurs), superviseurs,
     // Responsables Maintenance : reçoivent les tickets (camion 9 jours, panne > 48 h) et les suivent
     maintenance: personnes(c?.maintenance),
+    // Responsables HSE (profil HSE, demande du SAF du 16/10/2026) : déclarent les équipes HSE sur tous les sites
+    hse: personnes(c?.hse),
   };
   // Comptes qui ont accès au module (règles Firestore)
-  cfg.acteurUids = [...new Set([...cfg.responsables, ...cfg.coordinateurs, ...cfg.preenregistreurs, ...cfg.superviseurs, ...cfg.maintenance].map((x) => x.uid))];
+  cfg.acteurUids = [...new Set([...cfg.responsables, ...cfg.coordinateurs, ...cfg.preenregistreurs, ...cfg.superviseurs, ...cfg.maintenance, ...cfg.hse].map((x) => x.uid))];
   return cfg;
 }
 
@@ -73,6 +75,9 @@ export function peutEcrireSur(u, cfg, contexte) {
   if (!s) return false;
   return contexte === HORS_SITE ? s.horsSite : s.sites.includes(contexte);
 }
+export const estHseOps = (u, cfg) => !!u?.uid && (cfg.hse || []).some((x) => x.uid === u.uid);
+/** Déclaration d'une équipe : saisie sur le site, ou responsable HSE pour une équipe HSE (tous les sites) */
+export const peutDeclarerEquipe = (u, cfg, contexte, service) => peutEcrireSur(u, cfg, contexte) || (service === "hse" && estHseOps(u, cfg));
 export const estMaintenanceOps = (u, cfg) => !!u?.uid && (cfg.maintenance || []).some((x) => x.uid === u.uid);
 /** Suivi des tickets Maintenance : responsables Maintenance désignés, responsable des opérations, coordinateur */
 export const peutTraiterTicket = (u, cfg) => estMaintenanceOps(u, cfg) || ecritPartout(u, cfg);

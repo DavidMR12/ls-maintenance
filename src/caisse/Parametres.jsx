@@ -6,7 +6,7 @@ import { messageErreur } from "../session";
 import { commandeCaisse } from "./caisse-service";
 import { Carte, Champ, classeChamp } from "./ui";
 
-const ROLES_VALIDATEURS = Object.keys(ROLES).filter((r) => !["SUP", "CAISSE", "COURSIER", "N1"].includes(r));
+const ROLES_VALIDATEURS = Object.keys(ROLES).filter((r) => !["SUP", "CAISSE", "COURSIER", "N1", "HSE"].includes(r));
 const copie = (c) => JSON.parse(JSON.stringify(c));
 const lignes = (l) => (l || []).join("\n");
 const versListe = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);

@@ -236,4 +236,5 @@ export const LIBELLES_ROLE_CAISSE = {
   SUP: "Demandeur",
   COURSIER: "Coursier",
   N1: "Valideur N1 (transport et ration)",
+  HSE: "HSE (demandeur)",
 };

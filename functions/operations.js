@@ -20,7 +20,7 @@ import { createHash } from "node:crypto";
 import { msDe } from "./shared/caisse/index.js";
 import {
   HORS_SITE, contextesOps, fusionnerConfigOps, personnesOps, clePersonneOps, cleVehiculeOps, estChauffeur,
-  peutEcrireSur, peutPreenregistrer, ecritPartout, peutParametrerOps,
+  peutEcrireSur, peutDeclarerEquipe, peutPreenregistrer, ecritPartout, peutParametrerOps,
   conflitAffectation, messageConflit, controlerHorsSite, controlerPreenregistrement, preOuvert, controlerHeureReelle,
   idConvoi, nettoyerLigneConvoi, controlerConvoi, conducteurDe, controlerArriveeConvoi, dureeConvoi, chevauche,
   ETATS_CAMION, controlerEtatCamion, conflitEtat, indisponibiliteA, SERVICES_EQUIPE, controlerEquipe, servicesManquants,
@@ -611,7 +611,7 @@ async function declarerEquipe(request) {
       return { cle: texte(m.cle, 90), nom: p?.nom || "?", fonction: p?.poste || "", presence: texte(m.presence, 20), debut: texte(m.debut, 5), fin: texte(m.fin, 5) };
     }),
   };
-  if (!peutEcrireSur(u, cfg, eq.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${eq.contexte}.`, "permission-denied");
+  if (!peutDeclarerEquipe(u, cfg, eq.contexte, eq.service)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${eq.contexte}.`, "permission-denied");
   const affectes = (await db().collection("ops_affectations").where("contexte", "==", eq.contexte).get()).docs
     .map((d) => d.data()).filter((a) => a.statut === "actif" && !a.transit).map((a) => a.cle);
   const erreur = controlerEquipe(eq, { contextes: await lireContextes(), affectes });

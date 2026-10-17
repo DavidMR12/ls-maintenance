@@ -46,7 +46,7 @@ service cloud.firestore {
     // écriture uniquement par les Cloud Functions (functions/caisse.js)
     function membreCaisse() {
       return request.auth != null && request.auth.token.get('actif', false) == true
-        && request.auth.token.get('c', '') in ['DG', 'RAF', 'TECH', 'OPS', 'CAISSE', 'SUP', 'COURSIER', 'N1'];
+        && request.auth.token.get('c', '') in ['DG', 'RAF', 'TECH', 'OPS', 'CAISSE', 'SUP', 'COURSIER', 'N1', 'HSE'];
     }
     // Demandes (cahier SAF, point 9) : tout pour la Direction, la RAF, la caisse et les profils Maintenance ;
     // ses propres demandes pour le demandeur et le coursier ; transport et ration pour le valideur N1.
