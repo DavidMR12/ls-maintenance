@@ -33,7 +33,7 @@ const collectionRef = (nom) => ({
 const requete = (nom, filtres) => {
   const docs = () => dansCollection(nom).filter((k) => filtres.every(([champ, op, val]) => {
     const x = base.get(k).data[champ];
-    return op === "in" ? val.includes(x) : op === ">=" ? x != null && x >= val : op === ">" ? x != null && x > val : x === val;
+    return op === "in" ? val.includes(x) : op === ">=" ? x != null && x >= val : op === ">" ? x != null && x > val : op === "<=" ? x != null && x <= val : x === val;
   })).map(snap);
   const q = { estRequete: true, docs, get: async () => { const d = docs(); return { docs: d, empty: !d.length, size: d.length }; },
     where: (c, o, v) => requete(nom, [...filtres, [c, o, v]]), limit: () => q };
@@ -78,7 +78,7 @@ vi.mock("firebase-admin/storage", () => ({
 }));
 vi.mock("firebase-functions/v2/firestore", () => ({ onDocumentWritten: (o, f) => f }));
 vi.mock("./code-personnel.js", () => ({ exigerDeverrouillage: async () => {} }));
-const { COMMANDES_FINANCIER: C, repriseCaisse } = await import("./financier.js");
+const { COMMANDES_FINANCIER: C, repriseCaisse, alertesSeuilDepenses } = await import("./financier.js");
 const req = (uid, data, c) => ({ auth: { uid, nom: uid.toUpperCase(), token: { actif: true, c } }, data });
 const RAF = (d) => req("raf", d, "RAF"); const CPT = (d) => req("compta", d, "CAISSE");
 const docs = (col) => dansCollection(col).map((k) => ({ id: k.split("/")[1], ...base.get(k).data }));
@@ -147,5 +147,19 @@ describe("Financier — reprise des paiements de la Caisse", () => {
     await C.changerStatutFin(CPT({ id: "caisse-d1", action: "debiter", date: "2026-10-18" }));
     await C.modifierOperationFin(RAF({ id: "caisse-d1", numero: "5521", motif: "Numéro du chèque" }));
     expect(op("caisse-d1")).toMatchObject({ statut: "debite", numero: "5521" });
+  });
+});
+
+describe("Financier — alertes de seuil des dépenses", () => {
+  const T = Date.parse("2026-10-17T10:00:00Z");
+  it("le service qui atteint le seuil du jour → une alerte et une notification (comptabilité, Direction), pas deux", async () => {
+    ecrire("utilisateurs/raf", { nom: "TANO", roleCaisse: "RAF" }); ecrire("push_tokens/raf", { uid: "raf", token: "jeton-raf" });
+    ecrire("demandes/a", { service: "Maintenance", total: 900000, statut: "valide", createdAt: T - 3600000 });
+    const n = { num: "LS-2610-050", service: "Maintenance", total: 150000, statut: "attente", createdAt: T };
+    ecrire("demandes/n", n);
+    expect((await alertesSeuilDepenses("n", null, n)).map((x) => x.type)).toEqual(["jour"]);
+    expect(envoyes.at(-1)).toMatchObject({ tokens: ["jeton-raf"], data: { titre: expect.stringMatching(/Seuil journalier atteint : Maintenance/) } });
+    expect(await alertesSeuilDepenses("n", null, n)).toEqual([]);
+    expect(docs("fin_alertes_depenses")).toHaveLength(1);
   });
 });

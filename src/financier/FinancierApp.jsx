@@ -4,7 +4,7 @@
 // banque. Code personnel à l'ouverture. Logique : functions/shared/financier ; écritures : functions/financier.js.
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
-import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft } from "lucide-react";
+import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, PieChart, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft } from "lucide-react";
 import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
 import { messageErreur } from "../session";
@@ -16,6 +16,8 @@ import {
   filtrerOperations, dateOp, tiersOp, accesFinancier, peutGererFin, banqueDe, modeBancaire,
 } from "../../functions/shared/financier/index.js";
 import { suivreConfigFin, suivreOperationsFin, envoyerPieceFin, lienPieceFin, commandeFin } from "./financier-service";
+import { TableauDepenses } from "./Depenses";
+import { PERIODES_DEPENSES } from "../../functions/shared/financier/depenses.js";
 
 export { accesFinancier };
 
@@ -31,7 +33,7 @@ export function Pastille({ op, className = "" }) {
   const s = statutDe(op);
   return <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${className}`} style={{ background: s.couleur, color: s.texteNoir ? "#3D2E00" : "#fff" }}>{s.nom}</span>;
 }
-const ICONES = { client: Users, fournisseur: Truck, cnps: Landmark, impot: Receipt, tableau: LayoutDashboard };
+const ICONES = { client: Users, fournisseur: Truck, cnps: Landmark, impot: Receipt, tableau: LayoutDashboard, depenses: PieChart };
 
 export default function FinancierApp({ session, onMenu, onToast }) {
   const [cfg, setCfg] = useState(null);
@@ -45,7 +47,7 @@ export default function FinancierApp({ session, onMenu, onToast }) {
   if (!cfg || (ouvert && ops === null)) return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
   const opFiche = fiche && ops?.find((o) => o.id === fiche);
   const ctx = { u, cfg, ops: ops || [], onToast, ouvrirFiche: setFiche };
-  const vues = ["client", "fournisseur", "cnps", "impot", "tableau"];
+  const vues = ["client", "fournisseur", "cnps", "impot", "tableau", "depenses"];
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
       <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
@@ -65,6 +67,7 @@ export default function FinancierApp({ session, onMenu, onToast }) {
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {!ouvert && <VerrouModule session={session} module="financier" titre="Financier" onOuvert={() => setOuvert(true)} onToast={onToast} />}
         {ouvert && (<>
+          {vue === "depenses" && <TableauDepenses {...ctx} />}
           {vue === "tableau" && <TableauBord {...ctx} onParametres={peutGererFin(u) ? () => setVue("param") : null} />}
           {CATEGORIES[vue] && <ListeOperations key={vue} categorie={vue} {...ctx} />}
           {vue === "param" && <Parametres {...ctx} onRetour={() => setVue("tableau")} />}
@@ -73,12 +76,12 @@ export default function FinancierApp({ session, onMenu, onToast }) {
       {opFiche && <FicheOperation op={opFiche} {...ctx} onClose={() => setFiche(null)} />}
       {ouvert && (
         <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-          <div className="max-w-3xl mx-auto grid grid-cols-5">
+          <div className="max-w-3xl mx-auto grid grid-cols-6">
             {vues.map((v) => {
               const I = ICONES[v];
               return (
                 <button key={v} onClick={() => setVue(v)} className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>
-                  <I className="w-5 h-5" />{v === "tableau" ? "Tableau" : CATEGORIES[v].nom}
+                  <I className="w-5 h-5" />{v === "tableau" ? "Banque" : v === "depenses" ? "Dépenses" : CATEGORIES[v].nom}
                 </button>
               );
             })}
@@ -438,13 +441,14 @@ function Parametres({ u, cfg, onToast, onRetour }) {
   const [banques, setBanques] = useState(cfg.banques);
   const [clients, setClients] = useState(cfg.clients.join("\n"));
   const [impots, setImpots] = useState(cfg.typesImpot.join("\n"));
+  const [seuils, setSeuils] = useState(cfg.seuilsDepenses);
   const [solde, setSolde] = useState(null);
   const [envoi, setEnvoi] = useState(false);
   useEffect(() => setBanques(cfg.banques), [cfg.banques]);
   if (!peutGererFin(u)) return null;
   const enregistrer = async () => {
     setEnvoi(true);
-    await lancer(onToast, "enregistrerConfigFin", { banques, clients: clients.split("\n"), fournisseurs: cfg.fournisseurs, typesImpot: impots.split("\n") }, "Paramètres enregistrés");
+    await lancer(onToast, "enregistrerConfigFin", { banques, clients: clients.split("\n"), fournisseurs: cfg.fournisseurs, typesImpot: impots.split("\n"), seuilsDepenses: seuils }, "Paramètres enregistrés");
     setEnvoi(false);
   };
   return (
@@ -474,6 +478,14 @@ function Parametres({ u, cfg, onToast, onRetour }) {
       <Carte titre="Clients">
         <p className="text-xs text-slate-500 mb-1">Un client par ligne. Un client saisi dans un chèque est ajouté automatiquement.</p>
         <textarea value={clients} onChange={(e) => setClients(e.target.value)} rows={6} className={classeChamp} />
+      </Carte>
+      <Carte titre="Seuils d'alerte des dépenses (par service)">
+        <p className="text-xs text-slate-500 mb-1">Un service passe en rouge et la comptabilité et la Direction sont prévenues quand ses dépenses atteignent le seuil.</p>
+        <div className="grid grid-cols-3 gap-2">
+          {Object.entries(PERIODES_DEPENSES).map(([k, x]) => (
+            <Champ key={k} label={x.nom}><input value={seuils[k]} inputMode="numeric" onChange={(e) => setSeuils({ ...seuils, [k]: e.target.value.replace(/\D/g, "") })} className={classeChamp} /></Champ>
+          ))}
+        </div>
       </Carte>
       <Carte titre="Types d'impôts et de taxes">
         <textarea value={impots} onChange={(e) => setImpots(e.target.value)} rows={6} className={classeChamp} />

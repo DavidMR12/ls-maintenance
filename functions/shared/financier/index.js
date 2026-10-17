@@ -7,6 +7,8 @@
 // l'ouverture ; CNPS / impôt payés en espèces : retirés de la caisse en espèces.
 // =============================================================
 
+import { fusionnerSeuils } from "./depenses.js";
+
 const texte = (s, max = 200) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 export const estDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || "")) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 export const norm = (s) => String(s || "").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Z0-9]/g, "");
@@ -49,6 +51,8 @@ export function fusionnerConfigFin(c) {
   return {
     banques, clients: liste(c?.clients), fournisseurs: liste(c?.fournisseurs),
     typesImpot: liste(c?.typesImpot).length ? liste(c?.typesImpot) : [...TYPES_IMPOT_DEFAUT],
+    // Seuils d'alerte des dépenses par service (jour, semaine, mois), modifiables par la RAF ou la Direction
+    seuilsDepenses: fusionnerSeuils(c?.seuilsDepenses),
   };
 }
 export const banqueDe = (cfg, id) => cfg.banques.find((b) => b.id === id) || null;

@@ -17,6 +17,7 @@ import { suivreConfigPointage, suivreEquipes } from "./pointage/pointage-service
 import RhApp, { accesRH } from "./rh/RhApp";
 import { MonDossier } from "./rh/DossiersRH";
 import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
+import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
 import OperationsApp, { accesOps } from "./operations/OperationsApp";
 import { suivreConfigOps } from "./operations/operations-service";
 import { suivreConfigRH } from "./rh/rh-service";
@@ -1074,7 +1075,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 85 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 86 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1204,7 +1205,7 @@ export default function App() {
         )}
         {view === "synthese" && (
           <SyntheseView entries={entries} stock={stock} journalPneus={journalPneus} me={me} isAdmin={isAdmin}
-            onUnlock={demanderDroits}
+            onUnlock={demanderDroits} onDepenses={modeComptes && voitDepensesMaintenance(session) ? () => setView("depenses") : null}
             onBack={() => setView("home")} />
         )}
         {view === "new" && (
@@ -1244,6 +1245,7 @@ export default function App() {
             onToggleControlled={handleToggleControlled} />
         )}
         {view === "stats" && <Stats entries={entries} />}
+        {view === "depenses" && <DepensesMaintenance onBack={() => setView("synthese")} />}
         {view === "comptes" && modeComptes && <Comptes session={session} />}
         {view === "alertes" && (
           <AlertesView alertes={alertes} notifStatut={notifStatut} onActiverNotif={activerNotifications}
@@ -6484,7 +6486,7 @@ function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
 // =====================================================================
 // SYNTHÈSE — tableau de bord consultable (lecture seule, protégé par code)
 // =====================================================================
-function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock, onBack }) {
+function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock, onBack, onDepenses }) {
   const [rapportOuvert, setRapportOuvert] = useState(false);
   const todayStr = new Date().toISOString().slice(0, 10);
   const [period, setPeriod] = useState("mois");
@@ -6644,6 +6646,11 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
         className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white font-black flex items-center justify-center gap-2">
         <FileText className="w-5 h-5" /> Rapport mensuel (imprimable / PDF)
       </button>
+      {onDepenses && (
+        <button onClick={onDepenses} className="w-full py-3 rounded-xl bg-ls-blue-700 hover:bg-ls-blue-800 text-white font-black flex items-center justify-center gap-2">
+          <BarChart3 className="w-5 h-5" /> Tableau des dépenses de maintenance
+        </button>
+      )}
       {rapportOuvert && (
         <RapportMensuel entries={entries} stock={stock} journalPneus={journalPneus} me={me}
           onClose={() => setRapportOuvert(false)} />

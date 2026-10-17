@@ -19,6 +19,9 @@ import {
   banqueDe, idBanque, estDate, CATEGORIES, MODES, modeDepuisCaisse, libelleCaisse,
 } from "./shared/financier/index.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
+import { getMessaging } from "firebase-admin/messaging";
+import { seuilsFranchis, cleAlerteDepense, bornesDepenses, dateDepense, msPeriode, PERIODES_DEPENSES } from "./shared/financier/depenses.js";
+import { formatF } from "./shared/caisse/outils.js";
 
 const db = () => getFirestore();
 class ErreurFin extends Error {
@@ -171,9 +174,11 @@ async function enregistrerConfigFin(request) {
     return { id: ancienne?.id || idBanque(b.nom), nom: b.nom, compte: b.compte, entreprise: b.entreprise, actif: b.actif !== false,
       soldeDepart: ancienne?.soldeDepart ?? null, dateDepart: ancienne?.dateDepart || "" };
   });
-  const cfg = fusionnerConfigFin({ ...avant, ...v, banques });
+  const cfg = fusionnerConfigFin({ ...avant, ...v, banques, seuilsDepenses: v.seuilsDepenses || avant.seuilsDepenses });
   if (avant.banques.some((b) => !banqueDe(cfg, b.id))) refus("Une banque déjà utilisée ne se supprime pas : désactivez-la.");
   await db().doc("fin_config/config").set({ ...cfg, majLe: Date.now(), majPar: signature(u) });
+  // Seuils lisibles par tout compte (tableau de bord du module Maintenance)
+  await db().doc("fin_config/seuils").set({ ...cfg.seuilsDepenses, majLe: Date.now(), majPar: signature(u) });
   await db().collection("fin_journal").add({ at: Date.now(), par: signature(u), action: "Configuration", banques: cfg.banques.map((b) => b.nom) });
   return { ok: true };
 }
@@ -227,8 +232,53 @@ export async function repriseCaisse(id, avant, apres) {
   }
   return ref.id;
 }
+// ---------------------------------------------------------------- Alertes de seuil des dépenses par service
+const JETON_INVALIDE = new Set(["messaging/registration-token-not-registered", "messaging/invalid-registration-token", "messaging/invalid-argument"]);
+async function prevenirCompta(message) {
+  const comptes = await db().collection("utilisateurs").where("roleCaisse", "in", ["CAISSE", "RAF", "DG"]).get();
+  const uids = comptes.docs.filter((c) => c.data().actif !== false).map((c) => c.id);
+  const jetons = (await Promise.all(Array.from({ length: Math.ceil(uids.length / 30) }, (_, i) =>
+    db().collection("push_tokens").where("uid", "in", uids.slice(i * 30, i * 30 + 30)).get()))).flatMap((s) => s.docs);
+  if (!jetons.length) return 0;
+  const res = await getMessaging().sendEachForMulticast({ tokens: jetons.map((d) => d.data().token),
+    data: { titre: message.titre, corps: message.corps, url: "/?module=financier", tag: message.tag }, webpush: { headers: { Urgency: "high", TTL: "86400" } } });
+  await Promise.all(res.responses.map((r, i) => (!r.success && JETON_INVALIDE.has(r.error?.code) ? jetons[i].ref.delete() : null)));
+  return res.successCount;
+}
+/**
+ * Une demande créée ou modifiée fait passer le total de son service au-dessus du seuil du jour, de la semaine ou du
+ * mois : alerte enregistrée une seule fois (fin_alertes_depenses/{période}_{début}_{service}) et notification à la
+ * comptabilité et à la Direction. L'alerte ne bloque rien.
+ */
+export async function alertesSeuilDepenses(id, avant, apres) {
+  const d = apres || avant;
+  if (!d || (Number(avant?.total) === Number(apres?.total) && avant?.statut === apres?.statut && avant?.service === apres?.service)) return [];
+  const cfg = await lireConfig();
+  const jour = dateDepense(d);
+  const bornes = Object.keys(PERIODES_DEPENSES).map((t) => bornesDepenses(t, jour));
+  const { de } = msPeriode({ du: bornes.map((b) => b.du).sort()[0], au: jour });
+  const { a } = msPeriode({ du: jour, au: bornes.map((b) => b.au).sort().at(-1) });
+  const autres = (await db().collection("demandes").where("createdAt", ">=", de).where("createdAt", "<=", a).get()).docs
+    .filter((x) => x.id !== id).map((x) => x.data());
+  const franchis = seuilsFranchis(avant, apres, autres, cfg.seuilsDepenses);
+  const creees = [];
+  for (const f of franchis) {
+    const ref = db().doc(`fin_alertes_depenses/${cleAlerteDepense(f)}`);
+    try {
+      await ref.create({ ...f, demande: { id, num: d.num || "" }, at: Date.now() });
+    } catch (e) { if (e.code === 6 || /already exists/i.test(e.message)) continue; throw e; }
+    creees.push(f);
+    await prevenirCompta({ titre: `🔴 ${PERIODES_DEPENSES[f.type].alerte} : ${f.service}`, corps: `${formatF(f.total)} (seuil ${formatF(f.seuil)})`, tag: `depenses-${cleAlerteDepense(f)}` })
+      .catch((e) => console.error("Notification seuil dépenses :", e));
+  }
+  return creees;
+}
+
+// Un seul déclencheur sur les demandes : reprise des paiements par chèque / virement et alertes de seuil
 export const onDemandePayeeFinancier = onDocumentWritten({ document: "demandes/{id}", region: "europe-west1" }, async (event) => {
-  await repriseCaisse(event.params.id, event.data?.before?.data(), event.data?.after?.data());
+  const avant = event.data?.before?.data(); const apres = event.data?.after?.data();
+  await repriseCaisse(event.params.id, avant, apres);
+  await alertesSeuilDepenses(event.params.id, avant, apres);
 });
 
 export const COMMANDES_FINANCIER = {

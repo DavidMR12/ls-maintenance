@@ -1,29 +1,25 @@
 import React from "react";
 
 // =====================================================================
-// LOGO COMPONENT (inline SVG)
+// LOGO LS LOGISTIC & TRANSPORT (SVG inline) — chevrons orange et bleu, d'après le logo officiel transmis
+// par David le 17/10/2026 (public/logo.svg, favicon.svg et icônes PWA générés à partir des mêmes formes).
 // =====================================================================
 export default function Logo({ size = 40, withText = false, light = false }) {
   return (
-    <svg viewBox="0 0 400 480" width={size} height={withText ? size * 1.2 : size}>
-      {/* Orange chevron */}
-      <path d="M 105 110 L 205 110 L 245 170 L 215 195 L 155 195 L 105 270 L 105 110 Z" fill="#B85A1F"/>
-      <path d="M 105 110 L 205 110 L 240 165 L 145 165 L 105 215 L 105 110 Z" fill="#E97A28"/>
-      {/* Blue chevron */}
-      <path d="M 195 200 L 295 200 L 295 365 L 245 290 L 185 290 L 155 240 L 195 200 Z" fill={light ? "#1E4D8B" : "#1E4D8B"}/>
-      <path d="M 195 200 L 295 200 L 295 320 L 255 265 L 165 265 L 155 240 L 195 200 Z" fill="#2E78D0"/>
+    <svg viewBox={withText ? "31 41 960 1210" : "31 41 960 960"} width={size} height={withText ? size * 1.26 : size} role="img" aria-label="LS Logistic & Transport">
+      <path d="M 608 68 L 826 68 L 312 487 L 95 487 Z" fill="#FF7F2B" />
+      <path d="M 95 487 L 312 487 L 553 785 L 432 902 Z" fill="#B1561D" />
+      <path d="M 720 296 L 926 296 L 683 503 L 467 503 Z" fill="#3871C8" />
+      <path d="M 467 503 L 683 503 L 923 801 L 708 801 Z" fill="#234A85" />
+      <path d="M 708 801 L 923 801 L 745 975 L 527 975 Z" fill="#3871C8" />
       {withText && (
         <>
-          <text x="200" y="410" fontFamily="Trebuchet MS, sans-serif"
-                fontSize="58" fontWeight="800"
-                fill={light ? "#FFFFFF" : "#2E78D0"}
-                textAnchor="middle">LOGISTIC</text>
-          <text x="200" y="460" fontFamily="Trebuchet MS, sans-serif"
-                fontSize="38" fontWeight="800" fill="#E97A28"
-                textAnchor="middle">&amp;TRANSPORT</text>
+          <text x="511" y="1130" fontFamily="Trebuchet MS, sans-serif" fontSize="150" fontWeight="800"
+            fill={light ? "#FFFFFF" : "#2E78D0"} textAnchor="middle">LOGISTIC</text>
+          <text x="511" y="1240" fontFamily="Trebuchet MS, sans-serif" fontSize="96" fontWeight="800"
+            fill="#E97A28" textAnchor="middle">&amp;TRANSPORT</text>
         </>
       )}
     </svg>
   );
 }
-

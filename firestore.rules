@@ -152,9 +152,10 @@ service cloud.firestore {
     function accesFinancier() {
       return compteActif() && (request.auth.token.get('c', '') in ['DG', 'RAF', 'CAISSE'] || request.auth.token.get('t', false) == true);
     }
-    match /fin_config/{doc} { allow read: if accesFinancier(); allow write: if false; }
+    match /fin_config/{doc} { allow read: if accesFinancier() || (doc == 'seuils' && compteActif()); allow write: if false; }
     match /fin_operations/{id} { allow read: if accesFinancier() && deverrouille('financier'); allow write: if false; }
     match /fin_journal/{id} { allow read: if accesFinancier() && deverrouille('financier'); allow write: if false; }
+    match /fin_alertes_depenses/{id} { allow read: if accesFinancier(); allow write: if false; }
     match /rh_salaries/{id} {
       allow read: if (accesRH() && deverrouille('rh')) || (monDossier() && resource.data.uid == request.auth.uid);
       allow write: if false;

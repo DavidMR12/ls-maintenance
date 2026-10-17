@@ -1,7 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="12" fill="#1E4D8B"/>
-  <!-- Orange chevron -->
-  <path d="M 13 14 L 27 14 L 33 22 L 29 25 L 21 25 L 14 35 L 13 14 Z" fill="#E97A28"/>
-  <!-- Blue chevron -->
-  <path d="M 26 26 L 40 26 L 40 50 L 33 40 L 25 40 L 20 32 L 26 26 Z" fill="#2E78D0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-29 -19 1080 1080">
+  <rect x="-29" y="-19" width="1080" height="1080" rx="190" fill="#FFFFFF"/>
+  <path d="M 608 68 L 826 68 L 312 487 L 95 487 Z" fill="#FF7F2B"/>
+  <path d="M 95 487 L 312 487 L 553 785 L 432 902 Z" fill="#B1561D"/>
+  <path d="M 720 296 L 926 296 L 683 503 L 467 503 Z" fill="#3871C8"/>
+  <path d="M 467 503 L 683 503 L 923 801 L 708 801 Z" fill="#234A85"/>
+  <path d="M 708 801 L 923 801 L 745 975 L 527 975 Z" fill="#3871C8"/>
 </svg>
