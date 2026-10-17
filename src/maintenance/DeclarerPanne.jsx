@@ -1,0 +1,55 @@
+// =============================================================
+// Avenant V94 (§2, T01) : « Déclarer une panne / un problème » (Pointage, accueil des Opérations). La panne est créée
+// dans la Maintenance, registre unique des pannes (commande declarerPanneTerrain) : un seul ticket et un seul OT.
+// =============================================================
+import React, { useState } from "react";
+import { Camera } from "lucide-react";
+import { appeler, messageErreur } from "../session";
+import { Champ, Fenetre, classeChamp } from "../caisse/ui";
+import { compresserImage } from "../caisse/caisse-service";
+import { envoyerPhotoPointage } from "../pointage/pointage-service";
+import { ENGINS, FAMILLES, getEngin } from "../data/parc";
+import { GRAVITES } from "../../functions/shared/maintenance/etats.js";
+
+const OPTIONS_ENGINS = FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.filter((e) => e.famille === f.id && e.compteur) })).filter((g) => g.engins.length);
+
+/** Déclaration d'une panne ou d'un problème par le conducteur : ticket unique de la Maintenance (responsable prévenu) */
+export function FenetrePanne({ vehicule, site, onToast, onClose }) {
+  const [v, setV] = useState({ immat: vehicule, description: "", gravite: "moyenne", compteur: "" });
+  const [photo, setPhoto] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  const unite = getEngin(v.immat)?.compteur === "h" ? "h" : "km";
+  const envoyer = async () => {
+    setEnvoi(true);
+    try {
+      const refPhoto = photo ? await envoyerPhotoPointage(await compresserImage(photo)) : null;
+      const r = await appeler("declarerPanneTerrain", { ...v, unite, site, photo: refPhoto });
+      onToast(r?.existant ? "✅ Signalement ajouté à la panne déjà ouverte" : "✅ Panne déclarée : la Maintenance est prévenue");
+      onClose();
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+    setEnvoi(false);
+  };
+  return (
+    <Fenetre titre="Déclarer une panne / un problème" onClose={onClose}>
+      <Champ label="Camion / engin" requis>
+        <select value={v.immat} onChange={(e) => setV({ ...v, immat: e.target.value })} className={classeChamp}>
+          <option value="">Choisir…</option>
+          {OPTIONS_ENGINS.map((g) => (
+            <optgroup key={g.famille} label={g.famille}>{g.engins.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</optgroup>
+          ))}
+        </select>
+      </Champ>
+      <Champ label="Ce qui se passe" requis><textarea value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} rows={3} className={classeChamp} placeholder="Bruit, fuite, voyant allumé, ne démarre pas…" /></Champ>
+      <div className="grid grid-cols-2 gap-2">
+        <Champ label="Gravité"><select value={v.gravite} onChange={(e) => setV({ ...v, gravite: e.target.value })} className={classeChamp}>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
+        <Champ label={unite === "h" ? "Horamètre (h)" : "Kilométrage (km)"}><input type="number" inputMode="numeric" min="0" value={v.compteur} onChange={(e) => setV({ ...v, compteur: e.target.value })} className={classeChamp} /></Champ>
+      </div>
+      <label className="mb-3 inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer items-center gap-1">
+        <Camera className="w-4 h-4" /> {photo ? "Photo prise ✓" : "Photo (facultative)"}
+        <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
+      </label>
+      <p className="text-xs text-slate-500 mb-2">La panne est enregistrée dans la Maintenance (un seul ticket par panne). Le responsable Maintenance affecte un maintenancier.</p>
+      <button disabled={envoi || !v.immat || v.description.trim().length < 5} onClick={envoyer} className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Déclarer"}</button>
+    </Fenetre>
+  );
+}

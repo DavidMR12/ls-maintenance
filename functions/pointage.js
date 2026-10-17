@@ -16,6 +16,8 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
   situationDe, controlerDeclaration, fusionnerConfigPointage, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
   rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu,
@@ -330,4 +332,20 @@ export const rappelsPointage = onSchedule(
   { schedule: "every 15 minutes", timeZone: "Africa/Abidjan", region: "europe-west1", timeoutSeconds: 300 },
   async () => { const r = await tournerRappels(); if (r.personnes) console.log("Rappels pointage :", JSON.stringify(r)); }
 );
+
+/**
+ * Synthèse du jour par site (sans nom) pour l'accueil des Opérations : déclarés, au travail, repos, malades, congés.
+ * Recalculée à chaque journée écrite ; lisible par tout compte actif (`pointage_synthese/{date}`).
+ */
+export async function recalculerSynthesePointage(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ""))) return null;
+  const jours = (await db().collection("pointage_jours").where("date", "==", date).get()).docs.map((d) => d.data());
+  const parSite = synthesePointageJour(jours);
+  await db().doc(`pointage_synthese/${date}`).set({ date, parSite, maj: Date.now() });
+  return parSite;
+}
+export const onPointageJourEcrit = onDocumentWritten({ document: "pointage_jours/{id}", region: "europe-west1" }, async (event) => {
+  const d = event.data?.after?.data() || event.data?.before?.data();
+  if (d?.date) await recalculerSynthesePointage(d.date).catch((e) => console.error("Synthèse pointage :", e.message));
+});
 

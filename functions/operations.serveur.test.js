@@ -215,6 +215,16 @@ describe("Opérations O2 — convois, états des camions, équipes", () => {
     await expect(convoi([LIGNE("1791LR01", "KOUASSI JEAN"), LIGNE("1745KE01", "KOUASSI JEAN")])).rejects.toThrow(/même chauffeur/);
   });
 
+  it("Accueil (BL & documents) : BL manquant complété après le départ par le site, jamais avant ni par un autre site", async () => {
+    await equipes();
+    const id = await convoi([LIGNE("1791LR01", "KOUASSI JEAN", { tonnage: 32 })]);
+    await expect(C.completerBLConvoi(req("supT", { id, immat: "1791LR01", bl: "BL-4521" }))).rejects.toThrow(/après le départ/);
+    await C.departConvoi(req("supT", { id, at: H(8) }));
+    await expect(C.completerBLConvoi(req("autre", { id, immat: "1791LR01", bl: "BL-4521" }))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.completerBLConvoi(req("supT", { id, immat: "1791-LR-01", bl: "BL-4521" }));
+    expect(base.get(`ops_convois/${id}`).data.vehicules[0]).toMatchObject({ bl: "BL-4521", tonnage: 32 });
+  });
+
   it("T16 / T17 : départ sans équipe Maintenance ni HSE → À COMPLÉTER, convoi toujours prévu, superviseur prévenu", async () => {
     const id = await convoi([LIGNE("1791LR01", "KOUASSI JEAN")]);
     await expect(C.departConvoi(req("supT", { id, at: H(8) }))).rejects.toThrow(/À COMPLÉTER.*Maintenance et HSE/);

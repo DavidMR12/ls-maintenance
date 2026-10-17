@@ -166,6 +166,8 @@ service cloud.firestore {
       allow read: if compteActif();
       allow write: if false;
     }
+    // Synthèse du Pointage par site (sans nom) : accueil des Opérations
+    match /pointage_synthese/{id} { allow read: if compteActif(); allow write: if false; }
     match /pointage_jours/{id} {
       allow read: if compteActif() && (resource.data.uid == request.auth.uid
         || ((request.auth.uid in resource.data.superviseurUids

@@ -67,3 +67,16 @@ export async function lirePeriodeOps({ du, au }) {
 }
 
 export const commandeOps = (type, data) => appeler(type, data);
+
+// ---------------------------------------------------------------- Accueil « tableau de bord » (sources des autres modules)
+/** État technique de la Maintenance (source unique de la disponibilité) */
+export const suivreParcMaintenance = (callback) => suivre(collection(db, "mnt_parc"), "Parc Maintenance", callback);
+/** Pannes, accidents et incidents de pneus de la Maintenance (ticket unique, OT) */
+export const suivreEvenementsMaintenance = (callback) =>
+  suivre(query(collection(db, "entries"), where("type", "in", ["panne", "accident", "incident_pneu"])), "Pannes", callback);
+/** Anomalies matériel signalées par les Opérations */
+export const suivreAnomaliesMateriel = (callback) => suivre(collection(db, "ops_anomalies_materiel"), "Anomalies matériel", callback);
+/** Demandes d'achat de la Maintenance (dernières mises à jour) */
+export const suivreDemandesAchat = (callback) => suivre(query(collection(db, "mnt_demandes"), orderBy("majLe", "desc"), limit(40)), "Demandes d'achat", callback);
+/** Synthèse du Pointage du jour par site (sans nom) */
+export const suivreSynthesePointage = (date, callback) => onSnapshot(doc(db, "pointage_synthese", date), (s) => callback(s.exists() ? s.data() : null), () => callback(null));

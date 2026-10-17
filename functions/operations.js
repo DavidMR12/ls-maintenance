@@ -517,6 +517,32 @@ async function arriveeConvoi(request) {
   return { ok: true };
 }
 
+/**
+ * BL manquant (accueil, tuile « BL & documents ») : n° de BL d'un véhicule complété après le départ, par une personne
+ * habilitée sur le site du convoi ; tracé dans l'historique du convoi.
+ */
+async function completerBLConvoi(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const v = request.data || {};
+  const bl = texte(v.bl, 120);
+  if (bl.length < 2) refus("Indiquer le n° du bon de livraison.");
+  const ref = db().doc(`ops_convois/${texte(v.id, 60)}`);
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Convoi introuvable.", "not-found");
+    const convoi = s.data();
+    if (!["en_route", "arrive"].includes(convoi.statut)) refus("Le BL se complète après le départ du convoi.");
+    if (!peutEcrireSur(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
+    const cle = cleVehiculeOps(v.immat);
+    if (!convoi.vehicules.some((l) => l.cleVehicule === cle)) refus("Véhicule absent de ce convoi.");
+    const vehicules = convoi.vehicules.map((l) => (l.cleVehicule === cle ? { ...l, bl } : l));
+    tx.update(ref, { vehicules, histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `BL ${bl} : ${String(v.immat || "").toUpperCase()}` }) });
+    journal(tx, u, "BL complété", { convoi: convoi.id, contexte: convoi.contexte });
+  });
+  return { ok: true };
+}
+
 async function annulerConvoi(request) {
   const u = utilisateur(request);
   const cfg = await lireConfig();
@@ -865,7 +891,7 @@ export const alertesOperations = onSchedule({ schedule: "every 60 minutes", time
   await tournerAlertesOps();
 });
 
-export const COMMANDES_OPERATIONS = {
+export const COMMANDES_OPERATIONS = { completerBLConvoi,
   enregistrerConfigOps, creerPreenregistrement, modifierPreenregistrement, annulerPreenregistrement,
   declarerDepart, confirmerArrivee, affecterRessource, sortirRessource,
   creerConvoi, modifierConvoi, departConvoi, arriveeConvoi, annulerConvoi, declarerEtatCamion, terminerEtatCamion, declarerEquipe,

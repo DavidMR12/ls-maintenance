@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   User, Loader2, LayoutDashboard, Send, Users, Settings, AlertTriangle, Truck, LogOut, ArrowRightLeft, Check, X, Plus, FileCheck2, Bell, BarChart3,
+  Home, MapPin, Route, Wrench, Boxes, Wallet, Ellipsis, CalendarDays, ChevronLeft, ShieldCheck, FileText, Fuel, LineChart, MapPinned,
 } from "lucide-react";
 import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
@@ -17,11 +18,16 @@ import {
   HORS_SITE, contextesOps, personnesOps, estChauffeur, cleVehiculeOps, ETATS_PRE,
   peutEcrireSur, peutPreenregistrer, ecritPartout, peutParametrerOps, contextesEcriture, accesOps, joursDeSejour, niveauSejour,
 } from "../../functions/shared/operations/index.js";
-import { suivreConfigOps, suivreAffectations, suivrePreenregistrements, suivreTentatives, suivreJournalOps, suivreConvois, suivreEtatsCamions, suivreEquipesOps, suivreRapports, suivreAttestations, suivreAlertesOps, suivreTickets } from "./operations-service";
+import { suivreConfigOps, suivreAffectations, suivrePreenregistrements, suivreTentatives, suivreJournalOps, suivreConvois, suivreEtatsCamions, suivreEquipesOps, suivreRapports, suivreAttestations, suivreAlertesOps, suivreTickets,
+  suivreParcMaintenance, suivreEvenementsMaintenance, suivreAnomaliesMateriel, suivreDemandesAchat, suivreSynthesePointage } from "./operations-service";
 import { Rapports, Alertes, nonLues } from "./ControleOps";
 import { maintenantLocal, versIso, fmt, lancer, Bouton, FenetreMotif, ChoixContexte } from "./ui-ops";
-import { Convois, Camions, Equipes } from "./ExploitationOps";
+import { Convois, Camions, Equipes, FenetreAnomalie } from "./ExploitationOps";
 import { TableauBord } from "./TableauBordOps";
+import { AccueilOps, SuiviCamions, BLDocuments, MaintenanceOps, HseOps, StockOps, DepensesCaisse, ProductionOps } from "./AccueilOps";
+import { TableauDispo } from "../maintenance/ParcMaintenance";
+import { FenetrePanne } from "../maintenance/DeclarerPanne";
+import { PERIODES_ACCUEIL, bornesAccueil } from "../../functions/shared/operations/accueil.js";
 
 export { accesOps };
 
@@ -58,6 +64,20 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   useEffect(() => suivrePersonnel(setPersonnel), []);
   useEffect(() => suivreUtilisateurs(setUtilisateurs), []);
   useEffect(() => suivreSitesAjoutes(setSitesAjoutes), []);
+  // Accueil « tableau de bord » : état technique (Maintenance), pannes, anomalies, demandes d'achat, synthèse du Pointage
+  const [parc, setParc] = useState([]);
+  const [pannes, setPannes] = useState([]);
+  const [anomalies, setAnomalies] = useState([]);
+  const [demandesAchat, setDemandesAchat] = useState([]);
+  const [pointage, setPointage] = useState(null);
+  useEffect(() => suivreParcMaintenance(setParc), []);
+  useEffect(() => suivreEvenementsMaintenance(setPannes), []);
+  useEffect(() => suivreAnomaliesMateriel(setAnomalies), []);
+  useEffect(() => suivreDemandesAchat(setDemandesAchat), []);
+  useEffect(() => suivreSynthesePointage(bornesAccueil("jour").au, setPointage), []);
+  const [filtre, setFiltre] = useState({ site: "", periode: "jour" });
+  const [panne, setPanne] = useState(false);
+  const [anomalie, setAnomalie] = useState(false);
   const u = session;
   const contextes = useMemo(() => contextesOps(tousLesSites(sitesAjoutes)), [sitesAjoutes]);
   const personnes = useMemo(() => personnesOps(personnel?.personnel || [], utilisateurs), [personnel, utilisateurs]);
@@ -67,39 +87,90 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const [sousExpl, setSousExpl] = useState("convois");
   if (!cfg) return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
   const ecriture = contextesEcriture(u, cfg, contextes);
-  // Navigation : Accueil, Personnel (départs, arrivées, affectations), Exploitation (convois, camions, équipes), Rapports,
-  // Alertes ; Réglages depuis l'Accueil
-  const vues = ["accueil", "personnel", "exploitation", "rapports", "alertes"];
+  // Navigation (maquette du 17/10/2026) : Accueil, Sites, Convois, Chauffeurs, Maintenance, Stock, Dépenses, Rapports, Plus ;
+  // les tuiles de l'accueil ouvrent les autres vues
   const aLire = nonLues(alertes, u);
   const ctx = { u, cfg, contextes, personnes, actives, pres, tentatives, journal, utilisateurs, ecriture, convois, etats, equipes, rapports, attestations, alertes, tickets, onToast };
+  const donnees = { parc, pannes, anomalies, demandesAchat, pointage };
+  const aller = (v) => {
+    if (v === "convois") { setVue("exploitation"); setSousExpl("convois"); }
+    else if (v === "camions" || v === "equipes") { setVue("exploitation"); setSousExpl(v); }
+    else if (v === "chauffeurs") { setVue("personnel"); setSousVue("departs"); }
+    else if (v === "sites") { setVue("personnel"); setSousVue("affectations"); }
+    else setVue(v);
+    window.scrollTo(0, 0);
+  };
+  const navActive = { exploitation: sousExpl === "convois" ? "convois" : "plus", personnel: sousVue === "affectations" ? "sites" : "chauffeurs" }[vue] || vue;
+  const NAV = [["accueil", Home, "Accueil"], ["sites", MapPin, "Sites"], ["convois", Route, "Convois"], ["chauffeurs", Users, "Chauffeurs"], ["maintenance", Wrench, "Maintenance"],
+    ["stock", Boxes, "Stock"], ["depenses", Wallet, "Dépenses"], ["rapports", BarChart3, "Rapports"], ["plus", Ellipsis, "Plus"]];
+  const retour = () => aller("accueil");
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
-      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={32} /></div>
+      <header className="bg-gradient-to-r from-[#14294F] to-ls-blue-800 text-white shadow-lg sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex items-center gap-3 min-w-0 mr-auto">
+            <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={36} /></div>
             <div className="min-w-0">
-              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
-              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">OPÉRATIONS</div>
+              <div className="font-black text-xl tracking-tight leading-none">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
+              <div className="text-white/90 text-[12px] tracking-[0.25em] leading-tight mt-0.5">OPÉRATIONS</div>
             </div>
           </div>
-          <button onClick={onMenu} title="Mon compte" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[55vw]">
-            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
+          <div className="flex items-center gap-2 order-3 sm:order-none w-full sm:w-auto">
+            <select value={filtre.site} onChange={(e) => setFiltre({ ...filtre, site: e.target.value })} aria-label="Site"
+              className="flex-1 sm:flex-none min-w-0 px-3 py-2 rounded-xl bg-ls-blue-900/40 border border-white/40 text-white text-sm font-bold [&>option]:text-slate-900">
+              <option value="">Tous les sites</option>{contextes.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <label className="flex-1 sm:flex-none flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ls-blue-900/40 border border-white/40 text-sm font-bold">
+              <CalendarDays className="w-4 h-4 shrink-0" />
+              <select value={filtre.periode} onChange={(e) => setFiltre({ ...filtre, periode: e.target.value })} aria-label="Période" className="bg-transparent text-white min-w-0 [&>option]:text-slate-900">
+                {Object.entries(PERIODES_ACCUEIL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </label>
+          </div>
+          <button onClick={() => aller("alertes")} title="Alertes" className="relative w-11 h-11 rounded-xl border border-white/40 bg-ls-blue-900/40 flex items-center justify-center">
+            <Bell className="w-5 h-5" />
+            {aLire > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-black flex items-center justify-center">{aLire}</span>}
           </button>
+          <button onClick={onMenu} title={`Mon compte — ${session.nom}`} className="w-11 h-11 rounded-xl border border-white/40 bg-ls-blue-900/40 flex items-center justify-center"><User className="w-5 h-5" /></button>
         </div>
       </header>
-      <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+      <main className={`${vue === "accueil" || vue === "tableau" ? "max-w-6xl" : "max-w-3xl"} mx-auto px-4 py-4 space-y-4`}>
         {!ecriture.length && !peutPreenregistrer(u, cfg) && (
           <div className="rounded-xl border-2 border-slate-200 bg-white p-3 text-sm text-slate-600">Consultation seulement : la saisie est réservée aux rôles Opérations attribués par la Direction.</div>
         )}
-        {vue === "accueil" && (
-          <button onClick={() => setVue("tableau")} className="w-full py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2"><BarChart3 className="w-4 h-4" /> Tableau de bord et exports</button>
-        )}
-        {vue === "tableau" && <TableauBord {...ctx} />}
-        {vue === "accueil" && peutParametrerOps(u) && (
-          <button onClick={() => setVue("reglages")} className="w-full py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2"><Settings className="w-4 h-4" /> Réglages : rôles Opérations</button>
-        )}
+        {vue === "accueil" && <AccueilOps ctx={ctx} filtre={filtre} donnees={donnees} onVue={aller} onPanne={() => setPanne(true)} />}
         {vue === "accueil" && <Accueil {...ctx} />}
+        {vue === "tableau" && (<>
+          {/* 01 — même tableau de bord que la Maintenance : disponibilité du parc par site (état technique unique) */}
+          <div className="-mx-4"><TableauDispo session={u} cfgOps={cfg} sites={contextes.filter((c) => c !== HORS_SITE)} entries={pannes} onBack={retour} onToast={onToast} /></div>
+          <Carte titre="Personnel du jour par site (Pointage)">
+            {Object.entries(pointage?.parSite || {}).filter(([s]) => !filtre.site || s === filtre.site).sort().map(([s, n]) => (
+              <div key={s} className="flex justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm"><b>{s}</b>
+                <span className="text-xs text-slate-600">{n.declares} déclaré(s) · {n.travail} au travail · {n.repos} repos · <b className={n.malades ? "text-red-600" : ""}>{n.malades} malade(s)</b> · {n.conges} congé(s)</span></div>
+            ))}
+            {!Object.keys(pointage?.parSite || {}).length && <p className="text-sm text-slate-500">Aucune journée pointée aujourd'hui.</p>}
+          </Carte>
+          <TableauBord {...ctx} />
+        </>)}
+        {vue === "suivi" && <SuiviCamions ctx={ctx} filtre={filtre} donnees={donnees} onRetour={retour} />}
+        {vue === "bl" && <BLDocuments ctx={ctx} filtre={filtre} onRetour={retour} />}
+        {vue === "maintenance" && <MaintenanceOps ctx={ctx} filtre={filtre} donnees={donnees} onRetour={retour} onPanne={() => setPanne(true)} onAnomalie={() => setAnomalie(true)} />}
+        {vue === "hse" && <HseOps ctx={ctx} filtre={filtre} donnees={donnees} onRetour={retour} onEquipes={() => aller("equipes")} />}
+        {vue === "stock" && <StockOps filtre={filtre} onRetour={retour} />}
+        {vue === "depenses" && <DepensesCaisse sorte="depenses" filtre={filtre} onRetour={retour} />}
+        {vue === "carburant" && <DepensesCaisse sorte="carburant" filtre={filtre} onRetour={retour} />}
+        {vue === "production" && <ProductionOps ctx={ctx} filtre={filtre} donnees={donnees} onRetour={retour} onExports={() => aller("tableau")} />}
+        {vue === "plus" && (
+          <div className="grid grid-cols-2 gap-2">
+            {[["alertes", Bell, "Alertes"], ["tableau", LayoutDashboard, "Tableau de bord"], ["production", LineChart, "Production & rentabilité"], ["suivi", MapPinned, "Suivi des camions"],
+              ["bl", FileText, "BL & documents"], ["hse", ShieldCheck, "HSE & incidents"], ["equipes", Users, "Équipes du jour"], ["camions", Truck, "États des camions"],
+              ["carburant", Fuel, "Carburant"], ...(peutParametrerOps(u) ? [["reglages", Settings, "Paramètres"]] : [])].map(([v, I, l]) => (
+              <button key={v} onClick={() => aller(v)} className="rounded-xl bg-white border border-slate-200 p-3 text-left font-bold text-sm text-slate-800 flex items-center gap-2"><I className="w-5 h-5 text-ls-blue-700" /> {l}</button>
+            ))}
+          </div>
+        )}
+        {panne && <FenetrePanne vehicule="" site={filtre.site} onToast={onToast} onClose={() => setPanne(false)} />}
+        {anomalie && <FenetreAnomalie contexte={filtre.site || ""} onToast={onToast} onClose={() => setAnomalie(false)} />}
         {vue === "personnel" && (
           <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
             {[["departs", "Départs"], ["arrivees", "Arrivées"], ["affectations", "Affectations"]].map(([k, l]) => (
@@ -122,35 +193,26 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         {vue === "exploitation" && sousExpl === "equipes" && <Equipes {...ctx} />}
         {vue === "rapports" && <Rapports {...ctx} />}
         {vue === "alertes" && <Alertes {...ctx} />}
-        {vue === "reglages" && <Reglages {...ctx} />}
+        {vue === "reglages" && (peutParametrerOps(u) ? <Reglages {...ctx} /> : <Carte titre="Paramètres"><p className="text-sm text-slate-600">Les paramètres (rôles, superviseurs, tarifs) sont réglés par la Direction.</p></Carte>)}
       </main>
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-        <div className="max-w-3xl mx-auto grid grid-cols-5">
-          {vues.map((v) => {
-            const [I, l] = { accueil: [LayoutDashboard, "Accueil"], personnel: [Users, "Personnel"], exploitation: [Truck, "Exploitation"], rapports: [FileCheck2, "Rapports"], alertes: [Bell, "Alertes"] }[v];
-            return (
-              <button key={v} onClick={() => setVue(v)} className={`relative py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>
-                <I className="w-5 h-5" />{l}
-                {v === "alertes" && aLire > 0 && <span className="absolute top-1 right-1/4 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center">{aLire}</span>}
-              </button>
-            );
-          })}
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-gradient-to-r from-[#14294F] to-ls-blue-800 text-white" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+        <div className="max-w-6xl mx-auto flex overflow-x-auto sm:grid sm:grid-cols-9">
+          {NAV.map(([v, I, l]) => (
+            <button key={v} onClick={() => aller(v)} className={`relative shrink-0 min-w-[68px] sm:min-w-0 py-2.5 flex flex-col items-center gap-1 text-[10px] font-bold uppercase tracking-wide ${navActive === v ? "text-ls-orange-400" : "text-white/85"}`}>
+              {navActive === v && <span className="absolute top-0 inset-x-3 h-0.5 bg-ls-orange-400 rounded-full" />}
+              <I className="w-5 h-5" />{l}
+            </button>
+          ))}
         </div>
       </nav>
     </div>
   );
 }
 
-// ---------------------------------------------------------------- Accueil
-function Accueil({ contextes, actives, pres, tentatives, journal, convois }) {
+// ---------------------------------------------------------------- Accueil : alertes d'exploitation sous le tableau de bord
+function Accueil({ actives, tentatives, convois }) {
   const enRoute = convois.filter((c) => c.statut === "en_route");
   const aCompleter = convois.filter((c) => c.statut === "prevu" && c.aCompleter?.length);
-  const parContexte = contextes.map((c) => ({
-    c, personnes: actives.filter((a) => a.type === "personne" && a.contexte === c && !a.transit),
-    vehicules: actives.filter((a) => a.type === "vehicule" && a.contexte === c),
-    attendus: pres.filter((p) => p.destination === c),
-  })).filter((x) => x.personnes.length || x.vehicules.length || x.attendus.length);
-  const transit = actives.filter((a) => a.transit);
   const longs = actives.filter((a) => a.type === "personne" && !a.transit && a.contexte !== HORS_SITE)
     .map((a) => ({ a, j: joursDeSejour(a.depuis) })).filter((x) => niveauSejour(x.j) !== "ok").sort((x, y) => y.j - x.j);
   const recentes = tentatives.filter((t) => Date.now() - t.at < 7 * 86400000);
@@ -162,11 +224,6 @@ function Accueil({ contextes, actives, pres, tentatives, journal, convois }) {
           <div>Déjà à {t.origine} ; tentative sur {t.demande} par {t.par?.nom} · {fmt(t.at)}</div>
         </div>
       ))}
-      <div className="grid grid-cols-3 gap-2">
-        <Chiffre n={actives.filter((a) => a.type === "personne" && !a.transit).length} l="Personnes affectées" />
-        <Chiffre n={transit.length} l="En transit" couleur="bg-amber-500" />
-        <Chiffre n={pres.length} l="Chauffeurs attendus" couleur="bg-ls-orange-500" />
-      </div>
       {aCompleter.map((c) => (
         <div key={c.id} className="rounded-xl bg-amber-100 border-2 border-amber-300 text-amber-900 p-3 text-sm">
           <b>À compléter — {c.id}</b> : équipe {c.aCompleter.map((x) => (x === "hse" ? "HSE" : "Maintenance")).join(" et ")} non déclarée au départ ({c.contexte}).
@@ -182,28 +239,9 @@ function Accueil({ contextes, actives, pres, tentatives, journal, convois }) {
           {longs.map(({ a, j }) => <LigneRessource key={a.cle} a={a} jours={j} />)}
         </Carte>
       )}
-      <Carte titre="Par site">
-        {parContexte.length ? parContexte.map((x) => (
-          <div key={x.c} className="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
-            <b className="text-slate-900">{x.c}</b>
-            <span className="text-xs text-slate-600">{x.personnes.length} personne(s) · {x.vehicules.length} véhicule(s){x.attendus.length ? ` · ${x.attendus.length} attendu(s)` : ""}</span>
-          </div>
-        )) : <p className="text-sm text-slate-500">Aucune affectation enregistrée pour l'instant.</p>}
-      </Carte>
-      <Carte titre="Dernières actions">
-        {journal.slice(0, 15).map((j) => (
-          <div key={j.id} className="text-xs text-slate-700 py-1 border-b border-slate-100 last:border-0">
-            <span className="text-slate-500">{fmt(j.at)}</span> · <b>{j.action}</b>{j.nom ? ` · ${j.nom}` : ""}{j.contexte ? ` · ${j.contexte}` : ""} · {j.par?.nom}
-          </div>
-        ))}
-        {!journal.length && <p className="text-sm text-slate-500">Aucune action.</p>}
-      </Carte>
     </div>
   );
 }
-const Chiffre = ({ n, l, couleur = "bg-ls-blue-700" }) => (
-  <div className={`rounded-xl p-3 text-white ${couleur}`}><div className="text-2xl font-black">{n}</div><div className="text-[11px] opacity-90 leading-tight">{l}</div></div>
-);
 function LigneRessource({ a, jours, actions }) {
   const niveau = a.type === "personne" && a.contexte !== HORS_SITE && !a.transit ? niveauSejour(jours) : null;
   return (
@@ -525,7 +563,19 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
           </div>
         )}
       </Carte>
-      <button disabled={envoi} onClick={enregistrer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Enregistrement…" : "Enregistrer les rôles"}</button>
+      <Carte titre="Tarifs de transport par site (CA estimé)">
+        <p className="text-xs text-slate-500">FCFA par tonne. Le CA estimé de l'accueil = tonnage déclaré au départ × tarif du site de départ. Laisser vide si inconnu.</p>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1 max-h-64 overflow-y-auto">
+          {contextes.filter((x) => x !== HORS_SITE).map((site) => (
+            <label key={site} className="flex items-center gap-2 text-xs">
+              <span className="flex-1 truncate">{site}</span>
+              <input inputMode="numeric" value={c.tarifs?.[site] ?? ""} onChange={(e) => setC((v) => ({ ...v, tarifs: { ...(v.tarifs || {}), [site]: e.target.value.replace(/[^0-9]/g, "") } }))}
+                className="w-24 border rounded px-2 py-1 text-right" placeholder="F / t" />
+            </label>
+          ))}
+        </div>
+      </Carte>
+      <button disabled={envoi} onClick={enregistrer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Enregistrement…" : "Enregistrer les paramètres"}</button>
     </div>
   );
 }

@@ -1,0 +1,410 @@
+// =============================================================
+// Module Opérations — accueil « tableau de bord » (maquette transmise par David le 17/10/2026) : 10 chiffres clés,
+// 16 tuiles, activité par site (camions par état, personnel, malades, tonnage, CA estimé) et dernières transactions ;
+// vues des tuiles qui n'existaient pas encore (suivi des camions, BL, maintenance, HSE, stock, dépenses, carburant).
+// Chiffres : functions/shared/operations/accueil.js (sources existantes, rien n'est ressaisi).
+// =============================================================
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Truck, CircleCheck, CirclePause, Wrench, Users, Route, Weight, Coins, FileText, AlertTriangle, LayoutDashboard, FilePlus2, ListChecks,
+  MapPinned, LineChart, ShieldCheck, ShoppingCart, Fuel, Wallet, Boxes, BarChart3, Settings, ChevronRight, ChevronLeft, Search,
+} from "lucide-react";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { db } from "../firebase";
+import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
+import { HORS_SITE, conducteurDe } from "../../functions/shared/operations/index.js";
+import { syntheseAccueil, bornesAccueil, tarifSite } from "../../functions/shared/operations/accueil.js";
+import { ETATS, estIndisponible, cleMateriel } from "../../functions/shared/maintenance/etats.js";
+import { etatTicket } from "../../functions/shared/maintenance/cycle.js";
+import { STATUTS as STATUTS_PDR } from "../../functions/shared/maintenance/pieces.js";
+import { NATURES_ANOMALIE } from "../../functions/shared/maintenance/rapports.js";
+import { fmt, lancer } from "./ui-ops";
+
+const nf = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(Number(n) || 0));
+/** Heure si c'est aujourd'hui, sinon la date (jj/mm) */
+const heure = (t) => (!t ? "" : new Date(t).toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10)
+  ? new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Abidjan" })
+  : new Date(t).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Africa/Abidjan" }));
+const msDe = (t) => (typeof t === "number" ? t : typeof t === "string" ? Date.parse(t) || 0 : t?.seconds ? t.seconds * 1000 : 0);
+/** Ouvre un autre module de l'application (même lien que les notifications) */
+export const ouvrirModule = (module, vue) => window.location.assign(`/?module=${module}${vue ? `&vue=${vue}` : ""}`);
+
+// ---------------------------------------------------------------- Accueil
+export function AccueilOps({ ctx, filtre, donnees, onVue, onPanne }) {
+  const { actives, convois, personnes, alertes, journal, cfg } = ctx;
+  const { du, au } = bornesAccueil(filtre.periode);
+  const s = useMemo(() => syntheseAccueil({ contexte: filtre.site, du, au, actives, parc: donnees.parc || [], convois, personnes,
+    pointage: donnees.pointage, alertes, anomalies: donnees.anomalies, tarifs: cfg.tarifs }), [filtre.site, du, au, actives, donnees, convois, personnes, alertes, cfg.tarifs]);
+  const libPeriode = { jour: "Aujourd'hui", semaine: "7 derniers jours", mois: "Ce mois" }[filtre.periode];
+  const kpis = [
+    [Truck, "bg-blue-600", "bg-blue-50", "text-blue-700", nf(s.camions), "Camions affectés", "En service sur sites", () => onVue("suivi")],
+    [CircleCheck, "bg-emerald-600", "bg-emerald-50", "text-emerald-700", nf(s.production), "En production", `${s.pctProduction} %`.replace(".", ","), () => onVue("suivi")],
+    [CirclePause, "bg-orange-500", "bg-orange-50", "text-orange-700", nf(s.disponibles), "Disponibles", `${s.pctDisponibles} %`.replace(".", ","), () => onVue("suivi")],
+    [Wrench, "bg-red-600", "bg-red-50", "text-red-700", nf(s.immobilises), "Immobilisés", `${s.pctImmobilises} %`.replace(".", ","), () => onVue("maintenance")],
+    [Users, "bg-purple-600", "bg-purple-50", "text-purple-700", nf(s.chauffeurs), "Chauffeurs", `${s.chauffeursEnService} en service`, () => onVue("chauffeurs")],
+    [Route, "bg-blue-600", "bg-blue-50", "text-blue-700", nf(s.convois), "Convois réalisés", libPeriode, () => onVue("convois")],
+    [Weight, "bg-emerald-700", "bg-emerald-50", "text-emerald-800", `${nf(s.tonnage)} t`, "Tonnage transporté", libPeriode, () => onVue("production")],
+    [Coins, "bg-amber-500", "bg-amber-50", "text-amber-800", s.caIncomplet && !s.ca ? "—" : nf(s.ca), "CA estimé", s.caIncomplet ? "FCFA · tarifs à compléter" : "FCFA", () => onVue("production")],
+    [FileText, "bg-fuchsia-600", "bg-fuchsia-50", "text-fuchsia-700", nf(s.blManquants), "BL manquants", "À régulariser", () => onVue("bl")],
+    [AlertTriangle, "bg-red-600", "bg-red-50", "text-red-700", nf(s.anomalies), "Anomalies à traiter", "Voir les alertes", () => onVue("alertes")],
+  ];
+  const tuiles = [
+    ["01", "Tableau de bord", "Vue globale & par site", LayoutDashboard, "from-[#1E3A6E] to-[#14294F]", () => onVue("tableau")],
+    ["02", "Créer une mission", "Affecter camions & chauffeurs", FilePlus2, "from-emerald-600 to-emerald-700", () => onVue("convois")],
+    ["03", "Convois du jour", "Suivi des départs / arrivées", ListChecks, "from-blue-600 to-blue-700", () => onVue("convois")],
+    ["04", "Déclarer une panne", "Signalement rapide", AlertTriangle, "from-red-600 to-red-700", onPanne],
+    ["05", "Suivi en temps réel", "Positions & statuts camions", MapPinned, "from-orange-500 to-orange-600", () => onVue("suivi")],
+    ["06", "Gestion chauffeurs", "Affectations, présences, repos", Users, "from-purple-600 to-purple-700", () => onVue("chauffeurs")],
+    ["07", "Production & rentabilité", "Tonnage, CA, objectifs", LineChart, "from-teal-600 to-emerald-700", () => onVue("production")],
+    ["08", "BL & documents", "Suivi, manquants, validation", FileText, "from-blue-600 to-indigo-700", () => onVue("bl")],
+    ["09", "Entretien & maintenance", "Liaisons pannes / opérations", Wrench, "from-rose-700 to-red-800", () => onVue("maintenance")],
+    ["10", "HSE & incidents", "Sécurité, EPI, rapports", ShieldCheck, "from-indigo-600 to-indigo-700", () => onVue("hse")],
+    ["11", "Demandes pièces", "Vers maintenance & caisse", ShoppingCart, "from-orange-500 to-amber-600", () => ouvrirModule("maintenance", "pieces")],
+    ["12", "Carburant & consommables", "Suivi des approvisionnements", Fuel, "from-violet-600 to-purple-700", () => onVue("carburant")],
+    ["13", "Dépenses opérationnelles", "Toutes les transactions", Wallet, "from-slate-700 to-slate-800", () => onVue("depenses")],
+    ["14", "Stock & consommables", "Disponibilité par site", Boxes, "from-sky-600 to-blue-700", () => onVue("stock")],
+    ["15", "Rapports & historiques", "Export & analyse", BarChart3, "from-green-600 to-emerald-700", () => onVue("rapports")],
+    ["16", "Paramètres", "Sites, tarifs, affectations", Settings, "from-slate-500 to-slate-600", () => onVue("reglages")],
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+        {kpis.map(([I, fondIcone, fond, texteC, v, t, sous, clic]) => (
+          <button key={t} onClick={clic} className={`flex items-stretch rounded-xl overflow-hidden border border-slate-200 text-left ${fond} hover:shadow`}>
+            <span className={`${fondIcone} w-11 shrink-0 flex items-center justify-center text-white`}><I className="w-5 h-5" /></span>
+            <span className="px-2.5 py-2 min-w-0">
+              <span className={`block text-xl font-black leading-tight ${texteC}`}>{v}</span>
+              <span className={`block text-[12px] font-bold leading-tight ${texteC}`}>{t}</span>
+              <span className="block text-[11px] text-slate-500 leading-tight truncate">{sous}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+        {tuiles.map(([n, t, sous, I, fond, clic]) => (
+          <button key={n} onClick={clic} className={`relative rounded-2xl bg-gradient-to-br ${fond} text-white p-3 pt-3.5 text-left min-h-[112px] shadow-sm hover:shadow-lg active:scale-[0.98] transition`}>
+            <span className="absolute top-2.5 right-3 text-[12px] font-bold opacity-80">{n}</span>
+            <I className="w-7 h-7 mb-2" strokeWidth={2.2} />
+            <span className="block font-black text-[15px] leading-tight pr-4">{t}</span>
+            <span className="block text-[11px] opacity-90 leading-tight mt-1 pr-5">{sous}</span>
+            <ChevronRight className="absolute right-2 bottom-3 w-4 h-4 opacity-90" />
+          </button>
+        ))}
+      </div>
+      <div className="grid md:grid-cols-[1.1fr_1fr] gap-3">
+        <ActiviteSites s={s} libPeriode={libPeriode} onVoir={() => onVue("tableau")} />
+        <Transactions ctx={ctx} donnees={donnees} site={filtre.site} />
+      </div>
+    </div>
+  );
+}
+
+const COULEURS_SITES = ["bg-blue-600", "bg-ls-blue-800", "bg-emerald-600", "bg-red-500", "bg-orange-500", "bg-purple-600", "bg-teal-600", "bg-amber-500", "bg-pink-600", "bg-sky-600"];
+function ActiviteSites({ s, libPeriode, onVoir }) {
+  return (
+    <div className="rounded-2xl bg-white border border-slate-200 p-3 min-w-0">
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="font-black text-ls-blue-900">Activité par site <span className="font-normal text-slate-500 text-sm">({libPeriode.toLowerCase()})</span></h3>
+        <button onClick={onVoir} className="text-sm font-bold text-ls-blue-700">Voir tout</button>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[12px] tabular-nums min-w-[520px]">
+          <thead><tr className="bg-slate-50 text-slate-600 text-left">
+            {["Site", "Camions", "En prod.", "Disp.", "Immobilisés", "Personnel", "Malades", "Tonnage", "CA estimé"].map((h) => <th key={h} className="px-2 py-1.5 font-bold">{h}</th>)}
+          </tr></thead>
+          <tbody>
+            {s.sites.map((l, i) => (
+              <tr key={l.site} className="border-t border-slate-100">
+                <td className="px-2 py-1.5 font-bold whitespace-nowrap"><span className={`inline-block w-2.5 h-2.5 rounded-full mr-1.5 ${l.site === HORS_SITE ? "bg-red-700" : COULEURS_SITES[i % COULEURS_SITES.length]}`} />{l.site}</td>
+                <td className="px-2">{l.camions}</td>
+                <td className="px-2 text-emerald-700 font-bold">{l.production}</td>
+                <td className="px-2 text-orange-600 font-bold">{l.disponibles}</td>
+                <td className="px-2 text-red-600 font-bold">{l.immobilises}</td>
+                <td className="px-2">{l.personnel}</td>
+                <td className={`px-2 font-bold ${l.malades ? "text-red-600" : "text-slate-400"}`}>{l.malades}</td>
+                <td className="px-2 whitespace-nowrap">{nf(l.tonnage)} t</td>
+                <td className="px-2 whitespace-nowrap">{l.caInconnu && !l.ca ? "—" : nf(l.ca)}</td>
+              </tr>
+            ))}
+            {!s.sites.length && <tr><td colSpan={9} className="px-2 py-3 text-slate-500">Aucune affectation ni activité pour l'instant.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-slate-500 mt-1">Immobilisés : état de la Maintenance. Malades : pointage du jour. CA estimé : tonnage × tarif du site (Paramètres).</p>
+    </div>
+  );
+}
+
+/** Dernières transactions : convois, pannes, demandes d'achat, affectations (sources des modules, rien n'est recopié) */
+function lignesTransactions({ convois, journal }, { pannes = [], demandesAchat = [] }, site) {
+  const duSite = (c) => !site || c === site;
+  const l = [];
+  for (const c of convois) {
+    if (!duSite(c.contexte) || !["en_route", "arrive"].includes(c.statut)) continue;
+    const t = (c.vehicules || []).reduce((x, v) => x + (Number(v.tonnage) || 0), 0);
+    l.push({ id: `c-${c.id}`, at: c.arriveeAt || c.departAt, I: Route, fond: "bg-emerald-600", titre: `Convoi n°${c.id}`, sous: `Site : ${c.contexte}${t ? ` | ${nf(t)} t` : ""}`,
+      badge: c.statut === "arrive" ? ["Validé", "bg-emerald-50 text-emerald-700 border-emerald-200"] : ["En route", "bg-blue-50 text-blue-700 border-blue-200"] });
+  }
+  for (const p of pannes) {
+    if (p.type !== "panne" || !duSite(p.site)) continue;
+    const e = etatTicket(p);
+    l.push({ id: `p-${p.id}`, at: msDe(p.ts), I: Wrench, fond: "bg-red-600", titre: `Panne – ${p.camion}`, sous: `Site : ${p.site || "?"}${p.ot_numero ? ` | ${p.ot_numero}` : ""}`,
+      badge: p.statut === "termine" ? ["Réparée", "bg-emerald-50 text-emerald-700 border-emerald-200"] : [e?.cle === "attente_affectation" ? "À affecter" : "Ouverte", "bg-red-50 text-red-700 border-red-200"] });
+  }
+  for (const d of demandesAchat) {
+    if (!duSite(d.site) || d.statut === "brouillon") continue;
+    l.push({ id: `d-${d.id}`, at: d.majLe || d.soumiseLe, I: ShoppingCart, fond: "bg-orange-500", titre: `Demande pièce – ${d.lignes?.[0]?.designation || d.id}`, sous: `Site : ${d.site}`,
+      badge: [STATUTS_PDR[d.statut]?.nom?.split(" —")[0] || d.statut, "bg-amber-50 text-amber-700 border-amber-200"] });
+  }
+  for (const j of journal) {
+    if (!duSite(j.contexte) || !/Affect|Arrivée|Départ|Transfert/i.test(j.action || "")) continue;
+    l.push({ id: `j-${j.id}`, at: j.at, I: Users, fond: "bg-purple-600", titre: `${j.action}${j.nom ? ` – ${j.nom}` : ""}`, sous: `Site : ${j.contexte || "?"}`, badge: ["Validé", "bg-emerald-50 text-emerald-700 border-emerald-200"] });
+  }
+  return l.filter((x) => x.at).sort((a, b) => b.at - a.at);
+}
+function Transactions({ ctx, donnees, site }) {
+  const [tout, setTout] = useState(false);
+  const l = lignesTransactions(ctx, donnees, site);
+  return (
+    <div className="rounded-2xl bg-white border border-slate-200 p-3 min-w-0">
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="font-black text-ls-blue-900">Dernières transactions</h3>
+        <button onClick={() => setTout(!tout)} className="text-sm font-bold text-ls-blue-700">{tout ? "Réduire" : "Voir tout"}</button>
+      </div>
+      <div className="divide-y divide-slate-100">
+        {l.slice(0, tout ? 40 : 6).map((x) => (
+          <div key={x.id} className="flex items-center gap-2.5 py-2">
+            <span className={`${x.fond} w-9 h-9 rounded-lg flex items-center justify-center text-white shrink-0`}><x.I className="w-4.5 h-4.5" /></span>
+            <span className="flex-1 min-w-0"><span className="block font-bold text-sm truncate">{x.titre}</span><span className="block text-xs text-slate-500 truncate">{x.sous}</span></span>
+            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${x.badge[1]}`}>{x.badge[0]}</span>
+            <span className="text-xs text-slate-500 w-11 text-right">{heure(x.at)}</span>
+          </div>
+        ))}
+        {!l.length && <p className="text-sm text-slate-500 py-2">Aucune transaction récente.</p>}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Vues des tuiles
+const Retour = ({ onRetour, titre }) => (
+  <div className="flex items-center justify-between gap-2">
+    <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+    <h2 className="text-lg font-black text-ls-blue-700 text-right">{titre}</h2>
+  </div>
+);
+
+/** 05 — Suivi des camions : où est chaque camion (site, en route vers…) et son statut (Maintenance + convois) */
+export function SuiviCamions({ ctx, filtre, donnees, onRetour }) {
+  const { actives, convois } = ctx;
+  const [q, setQ] = useState("");
+  const parc = new Map((donnees.parc || []).map((m) => [m.cle, m]));
+  const enRoute = new Map(convois.filter((c) => c.statut === "en_route").flatMap((c) => (c.vehicules || []).map((v) => [v.cleVehicule, { c, v }])));
+  const aujourdhui = bornesAccueil("jour").au;
+  const partisJour = new Set(convois.filter((c) => c.date === aujourdhui && ["en_route", "arrive"].includes(c.statut)).flatMap((c) => (c.vehicules || []).map((v) => v.cleVehicule)));
+  const lignes = actives.filter((a) => a.statut !== "clos" && a.type === "vehicule" && (!filtre.site || a.contexte === filtre.site))
+    .filter((a) => !q || `${a.nom} ${a.contexte}`.toUpperCase().includes(q.toUpperCase()))
+    .map((a) => {
+      const m = parc.get(cleMateriel(a.nom)); const r = enRoute.get(a.cle);
+      const st = m && estIndisponible(m.etat) ? ["Immobilisé", "bg-red-600 text-white", ETATS[m.etat]?.nom || m.etat] : r ? ["En route", "bg-blue-600 text-white", `vers ${r.c.destination || "?"} · ${conducteurDe(r.v).nom || ""}`]
+        : partisJour.has(a.cle) ? ["En production", "bg-emerald-600 text-white", "convoi du jour"] : ["Disponible", "bg-orange-500 text-white", m?.etat ? ETATS[m.etat]?.nom || "" : "état Maintenance à confirmer"];
+      return { a, st };
+    }).sort((x, y) => x.a.contexte.localeCompare(y.a.contexte) || x.a.nom.localeCompare(y.a.nom));
+  return (
+    <div className="space-y-3">
+      <Retour onRetour={onRetour} titre="Suivi en temps réel" />
+      <div className="relative"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Immatriculation ou site" className={`${classeChamp} pl-9`} /></div>
+      <p className="text-xs text-slate-500">Position = site d'affectation ou convoi en route (pas de GPS). Statut = état de la Maintenance, puis convois.</p>
+      <Carte titre={`${lignes.length} camion(s)`}>
+        {lignes.map(({ a, st }) => (
+          <div key={a.cle} className="flex items-center gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
+            <b className="w-24 shrink-0">{a.nom}</b>
+            <span className="flex-1 min-w-0 text-xs text-slate-600 truncate">{a.contexte}{st[2] ? ` · ${st[2]}` : ""}</span>
+            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${st[1]}`}>{st[0]}</span>
+          </div>
+        ))}
+        {!lignes.length && <p className="text-sm text-slate-500">Aucun camion affecté.</p>}
+      </Carte>
+    </div>
+  );
+}
+
+/** 08 — BL : véhicules partis avec ou sans n° de BL ; BL manquant complété après le départ (habilités du site) */
+export function BLDocuments({ ctx, filtre, onRetour }) {
+  const { convois, ecriture, onToast } = ctx;
+  const [vue, setVue] = useState("manquants");
+  const [saisie, setSaisie] = useState(null);
+  const { du, au } = bornesAccueil(filtre.periode === "jour" ? "semaine" : filtre.periode);
+  const lignes = convois.filter((c) => ["en_route", "arrive"].includes(c.statut) && c.date >= du && c.date <= au && (!filtre.site || c.contexte === filtre.site))
+    .flatMap((c) => (c.vehicules || []).map((v) => ({ c, v }))).filter(({ v }) => (vue === "manquants" ? !String(v.bl || "").trim() : true))
+    .sort((a, b) => b.c.date.localeCompare(a.c.date));
+  return (
+    <div className="space-y-3">
+      <Retour onRetour={onRetour} titre="BL & documents" />
+      <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+        {[["manquants", "BL manquants"], ["tous", "Tous les BL"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={`py-2 rounded-lg font-bold text-sm ${vue === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>)}
+      </div>
+      <Carte titre={`${lignes.length} véhicule(s) · du ${du} au ${au}`}>
+        {lignes.map(({ c, v }) => (
+          <div key={`${c.id}-${v.cleVehicule}`} className="flex items-center gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
+            <span className="flex-1 min-w-0"><b>{v.immat}</b> <span className="text-xs text-slate-500">{c.id} · {c.contexte} → {c.destination || "?"}{v.tonnage ? ` · ${nf(v.tonnage)} t` : ""}</span></span>
+            {String(v.bl || "").trim() ? <span className="text-xs font-bold text-emerald-700">BL {v.bl}</span>
+              : ecriture.includes(c.contexte) ? <button onClick={() => setSaisie({ c, v, bl: "" })} className="px-2 py-1 rounded-lg bg-fuchsia-600 text-white text-xs font-bold">Saisir le BL</button>
+                : <span className="text-xs font-bold text-fuchsia-700">Manquant</span>}
+          </div>
+        ))}
+        {!lignes.length && <p className="text-sm text-slate-500">{vue === "manquants" ? "Aucun BL manquant." : "Aucun véhicule parti sur la période."}</p>}
+      </Carte>
+      {saisie && (
+        <Fenetre titre={`BL — ${saisie.v.immat}`} onClose={() => setSaisie(null)}>
+          <p className="text-xs text-slate-500 mb-2">Convoi {saisie.c.id} du {saisie.c.date}</p>
+          <Champ label="N° du bon de livraison" requis><input value={saisie.bl} onChange={(e) => setSaisie({ ...saisie, bl: e.target.value })} className={classeChamp} /></Champ>
+          <button disabled={saisie.bl.trim().length < 2} onClick={async () => { if (await lancer(onToast, "completerBLConvoi", { id: saisie.c.id, immat: saisie.v.immat, bl: saisie.bl }, "BL enregistré")) setSaisie(null); }}
+            className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
+        </Fenetre>
+      )}
+    </div>
+  );
+}
+
+/** 09 — Entretien & maintenance : immobilisés (Maintenance), pannes ouvertes avec leur OT, anomalies signalées */
+export function MaintenanceOps({ ctx, filtre, donnees, onRetour, onPanne, onAnomalie }) {
+  const site = filtre.site;
+  const immobilises = (donnees.parc || []).filter((m) => estIndisponible(m.etat) && (!site || m.site === site));
+  const pannes = (donnees.pannes || []).filter((p) => p.type === "panne" && p.statut !== "termine" && !p.doublon_de && (!site || p.site === site)).sort((a, b) => msDe(a.ts) - msDe(b.ts));
+  const anomalies = (donnees.anomalies || []).filter((a) => !a.resoluLe && (!site || a.site === site));
+  const jours = (t) => Math.floor((Date.now() - msDe(t)) / 86400000);
+  return (
+    <div className="space-y-3">
+      <Retour onRetour={onRetour} titre="Entretien & maintenance" />
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={onPanne} className="py-2.5 rounded-xl bg-red-600 text-white font-bold text-sm">Déclarer une panne</button>
+        <button onClick={onAnomalie} className="py-2.5 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm">Signaler une anomalie</button>
+      </div>
+      <Carte titre={`Matériels immobilisés (${immobilises.length})`}>
+        {immobilises.map((m) => <div key={m.cle} className="flex justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm"><span><b>{m.immat}</b> <span className="text-xs text-slate-500">{m.site || "?"}</span></span><span className="text-xs font-bold text-red-700">{ETATS[m.etat]?.nom}{m.episode?.debut ? ` · J${jours(m.episode.debut) + 1}` : ""}</span></div>)}
+        {!immobilises.length && <p className="text-sm text-slate-500">Aucun matériel immobilisé.</p>}
+      </Carte>
+      <Carte titre={`Pannes ouvertes (${pannes.length})`}>
+        {pannes.map((p) => { const e = etatTicket(p); return (
+          <div key={p.id} className="py-1.5 border-b border-slate-100 last:border-0 text-sm">
+            <div className="flex justify-between gap-2"><span><b>{p.camion}</b> <span className="text-xs text-slate-500">{p.ot_numero || ""} · {p.site} · depuis {fmt(msDe(p.ts))}</span></span>
+              {e && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md text-white whitespace-nowrap" style={{ background: e.couleur }}>{e.nom}</span>}</div>
+            <div className="text-xs text-slate-600 truncate">{p.description}</div>
+          </div>); })}
+        {!pannes.length && <p className="text-sm text-slate-500">Aucune panne ouverte.</p>}
+      </Carte>
+      <Carte titre={`Anomalies signalées à la Maintenance (${anomalies.length})`}>
+        {anomalies.map((a) => <div key={a.id} className="text-sm py-1 border-b border-slate-100 last:border-0"><b>{a.immat}</b> <span className="text-xs text-slate-500">{a.site} · {NATURES_ANOMALIE[a.nature] || a.nature || ""} · {a.description}</span>{a.comparaison?.niveau === "rouge" ? <span className="ml-1 text-[11px] font-bold text-red-700">divergence</span> : null}</div>)}
+        {!anomalies.length && <p className="text-sm text-slate-500">Aucune anomalie ouverte.</p>}
+      </Carte>
+      <button onClick={() => ouvrirModule("maintenance", "dispo")} className="w-full py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm">Ouvrir la Maintenance (tableau de disponibilité)</button>
+    </div>
+  );
+}
+
+/** 10 — HSE & incidents : accidents / incidents de la Maintenance et équipes HSE déclarées */
+export function HseOps({ ctx, filtre, donnees, onRetour, onEquipes }) {
+  const site = filtre.site;
+  const { du } = bornesAccueil("mois");
+  const incidents = (donnees.pannes || []).filter((p) => ["accident", "incident_pneu"].includes(p.type) && (!site || p.site === site) && new Date(msDe(p.ts)).toISOString().slice(0, 10) >= du)
+    .sort((a, b) => msDe(b.ts) - msDe(a.ts));
+  const equipes = (ctx.equipes || []).filter((e) => e.service === "hse" && (!site || e.contexte === site));
+  return (
+    <div className="space-y-3">
+      <Retour onRetour={onRetour} titre="HSE & incidents" />
+      <Carte titre={`Accidents et incidents du mois (${incidents.length})`}>
+        {incidents.map((p) => <div key={p.id} className="text-sm py-1.5 border-b border-slate-100 last:border-0"><b>{p.type === "accident" ? "Accident" : "Incident pneu"} – {p.camion}</b> <span className="text-xs text-slate-500">{p.site} · {fmt(msDe(p.ts))}{p.accident_gravite || p.gravite ? ` · ${p.accident_gravite || p.gravite}` : ""}</span><div className="text-xs text-slate-600 truncate">{p.description}</div></div>)}
+        {!incidents.length && <p className="text-sm text-slate-500">Aucun accident ni incident ce mois.</p>}
+      </Carte>
+      <Carte titre={`Équipes HSE des 7 derniers jours (${equipes.length})`}>
+        {equipes.slice(0, 20).map((e) => <div key={e.id} className="text-sm py-1 border-b border-slate-100 last:border-0"><b>{e.contexte}</b> · {e.date} · {(e.membres || []).filter((m) => m.presence === "present").length} présent(s)</div>)}
+        {!equipes.length && <p className="text-sm text-slate-500">Aucune équipe HSE déclarée.</p>}
+      </Carte>
+      <button onClick={onEquipes} className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm">Déclarer une équipe HSE</button>
+    </div>
+  );
+}
+
+/** 14 — Stock de la Maintenance par site (lecture seule ; les mouvements se font dans la Maintenance) */
+export function StockOps({ filtre, onRetour }) {
+  const [stock, setStock] = useState(null);
+  const [q, setQ] = useState("");
+  useEffect(() => onSnapshot(collection(db, "stock"), (s) => setStock(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setStock([])), []);
+  const l = (stock || []).filter((a) => (!filtre.site || a.site === filtre.site) && (!q || `${a.part} ${a.ref || ""}`.toUpperCase().includes(q.toUpperCase())))
+    .sort((a, b) => (Number(a.quantity) || 0) - (Number(b.quantity) || 0) || String(a.part).localeCompare(String(b.part)));
+  const ruptures = l.filter((a) => !(Number(a.quantity) > 0)).length;
+  return (
+    <div className="space-y-3">
+      <Retour onRetour={onRetour} titre="Stock & consommables" />
+      <div className="relative"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pièce ou référence" className={`${classeChamp} pl-9`} /></div>
+      <Carte titre={`${l.length} article(s)${filtre.site ? ` · ${filtre.site}` : ""}${ruptures ? ` · ${ruptures} en rupture` : ""}`}>
+        {stock === null ? <p className="text-sm text-slate-500">Chargement…</p> : l.slice(0, 200).map((a) => (
+          <div key={a.id} className="flex justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm">
+            <span className="min-w-0 truncate">{a.part}{a.ref ? <span className="text-xs text-slate-500"> · {a.ref}</span> : null} <span className="text-xs text-slate-400">{a.site}</span></span>
+            <b className={Number(a.quantity) > 0 ? "text-slate-800" : "text-red-600"}>{nf(a.quantity)}</b>
+          </div>
+        ))}
+        {stock !== null && !l.length && <p className="text-sm text-slate-500">Aucun article.</p>}
+      </Carte>
+      <button onClick={() => ouvrirModule("maintenance", "pieces")} className="w-full py-2.5 rounded-xl bg-orange-500 text-white font-bold text-sm">Faire une demande d'achat (Maintenance)</button>
+    </div>
+  );
+}
+
+/** 12 / 13 — Dépenses (service Opération) et carburant : demandes de la Caisse du mois, pour les comptes qui les voient */
+export function DepensesCaisse({ sorte, filtre, onRetour }) {
+  const [l, setL] = useState(null);
+  const [refuse, setRefuse] = useState(false);
+  const mois = new Date().toISOString().slice(0, 7);
+  useEffect(() => onSnapshot(query(collection(db, "demandes"), where("mois", "==", mois)), (s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => { setRefuse(true); setL([]); }), [mois]);
+  const liste = (l || []).filter((d) => (sorte === "carburant" ? d.type === "carburant" : d.service === "Opération") && !["refuse", "annule"].includes(d.statut)
+    && (!filtre.site || (d.sites || [d.site]).includes(filtre.site))).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const total = liste.reduce((s, d) => s + (Number(d.total) || 0), 0);
+  return (
+    <div className="space-y-3">
+      <Retour onRetour={onRetour} titre={sorte === "carburant" ? "Carburant & consommables" : "Dépenses opérationnelles"} />
+      {refuse ? (
+        <Carte titre="Accès"><p className="text-sm text-slate-600">Les demandes de la Caisse ne sont visibles que par les comptes qui voient toutes les demandes (Direction, RAF, comptabilité, opérations). Ouvrez la Caisse pour vos propres demandes.</p></Carte>
+      ) : (
+        <Carte titre={`${liste.length} demande(s) du mois · ${nf(total)} FCFA`}>
+          {l === null ? <p className="text-sm text-slate-500">Chargement…</p> : liste.map((d) => (
+            <div key={d.id} className="flex justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
+              <span className="min-w-0"><b>{d.num}</b> <span className="text-xs text-slate-500">{d.site} · {d.typeNom || d.type} · {d.demandeur?.nom}</span><span className="block text-xs text-slate-600 truncate">{d.objet}</span></span>
+              <span className="text-right"><b className="whitespace-nowrap">{nf(d.total)} F</b><span className="block text-[11px] text-slate-500">{d.paiement ? "Payée" : d.statut === "valide" ? "À payer" : "En validation"}</span></span>
+            </div>
+          ))}
+          {l !== null && !liste.length && <p className="text-sm text-slate-500">Aucune demande ce mois.</p>}
+        </Carte>
+      )}
+      <button onClick={() => ouvrirModule("caisse")} className="w-full py-2.5 rounded-xl bg-slate-700 text-white font-bold text-sm">Ouvrir la Caisse</button>
+    </div>
+  );
+}
+
+/** 07 — Production & rentabilité : par site, tonnage, voyages et CA estimé avec les tarifs */
+export function ProductionOps({ ctx, filtre, donnees, onRetour, onExports }) {
+  const { cfg } = ctx;
+  const [periode, setPeriode] = useState(filtre.periode === "jour" ? "mois" : filtre.periode);
+  const { du, au } = bornesAccueil(periode);
+  const s = syntheseAccueil({ contexte: filtre.site, du, au, actives: ctx.actives, parc: donnees.parc || [], convois: ctx.convois, personnes: ctx.personnes, tarifs: cfg.tarifs });
+  return (
+    <div className="space-y-3">
+      <Retour onRetour={onRetour} titre="Production & rentabilité" />
+      <select value={periode} onChange={(e) => setPeriode(e.target.value)} className={classeChamp}>{[["jour", "Aujourd'hui"], ["semaine", "7 derniers jours"], ["mois", "Ce mois"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      <div className="grid grid-cols-3 gap-2">
+        {[["Convois", nf(s.convois)], ["Tonnage", `${nf(s.tonnage)} t`], ["CA estimé", s.caIncomplet && !s.ca ? "—" : `${nf(s.ca)} F`]].map(([l, v]) => <div key={l} className="rounded-xl bg-white border border-slate-200 p-3"><div className="text-lg font-black text-ls-blue-800">{v}</div><div className="text-xs text-slate-500">{l}</div></div>)}
+      </div>
+      <Carte titre="Par site">
+        {s.sites.filter((l) => l.convois || l.tonnage).map((l) => (
+          <div key={l.site} className="flex justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm">
+            <b>{l.site}</b><span className="text-xs text-slate-600 tabular-nums">{l.convois} convoi(s) · {nf(l.tonnage)} t · {tarifSite(cfg.tarifs, l.site) ? `${nf(l.ca)} F` : "tarif à définir"}</span>
+          </div>
+        ))}
+        {!s.sites.some((l) => l.convois) && <p className="text-sm text-slate-500">Aucun convoi parti sur la période.</p>}
+      </Carte>
+      <p className="text-xs text-slate-500">Le CA est une estimation : tonnage déclaré au départ × tarif par tonne du site (Paramètres, Direction). Les objectifs restent à fixer.</p>
+      <button onClick={onExports} className="w-full py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm">Indicateurs détaillés et exports</button>
+    </div>
+  );
+}

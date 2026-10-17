@@ -55,6 +55,9 @@ export function fusionnerConfigOps(c) {
     maintenance: personnes(c?.maintenance),
     // Responsables HSE (profil HSE, demande du SAF du 16/10/2026) : déclarent les équipes HSE sur tous les sites
     hse: personnes(c?.hse),
+    // Tarif de transport par site (FCFA par tonne), réglé par la Direction : CA estimé de l'accueil (tonnage × tarif)
+    tarifs: Object.fromEntries(Object.entries(c?.tarifs && typeof c.tarifs === "object" ? c.tarifs : {})
+      .map(([k, v]) => [texte(k, 60), Math.round(Number(v))]).filter(([k, v]) => k && Number.isFinite(v) && v > 0).slice(0, 100)),
   };
   // Comptes qui ont accès au module (règles Firestore)
   cfg.acteurUids = [...new Set([...cfg.responsables, ...cfg.coordinateurs, ...cfg.preenregistreurs, ...cfg.superviseurs, ...cfg.maintenance, ...cfg.hse].map((x) => x.uid))];
