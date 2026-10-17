@@ -9,10 +9,12 @@ import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
-import { lireSeries } from "../../functions/shared/caisse/pneus.js";
+import { lireSeries, extraireSeries, cleSerie } from "../../functions/shared/caisse/pneus.js";
+import { estPneu } from "../../functions/shared/maintenance/pieces.js";
 import { etatLot, peutReceptionnerLot, ORIGINES_LOT, QUALITES_LOT, MAX_LOT } from "../../functions/shared/maintenance/lots-pneus.js";
 import { HORS_SITE } from "../../functions/shared/operations/index.js";
 import { commandeMnt } from "./maintenance-service";
+import Tableau, { Pastille } from "../Tableau";
 import { ENGINS, getEngin, enginId } from "../data/parc";
 import { pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../../functions/shared/maintenance/schema-pneus.js";
 
@@ -149,31 +151,42 @@ export function OngletPneumatiques({ session, cfgOps, sites, pneus, site, onToas
         <button onClick={() => setReception(true)} className="w-full py-3 rounded-xl bg-ls-orange-500 text-white font-bold flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> Réception d'un lot de pneus</button>
       )}
       <Carte titre={`Lots à compléter (${aCompleter.length})`}>
-        {lots === null ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : aCompleter.map((l) => {
-          const e = etatLot(l);
-          return (
-            <div key={l.num} className="py-2 border-b border-slate-100 last:border-0">
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0"><b>{l.num}</b> <span className="text-xs text-slate-500">{l.site} · {l.dim} {l.marque} · {ORIGINES_LOT[l.origine] || ""}{l.pdr ? ` ${l.pdr}` : ""}</span></span>
-                {peutReceptionnerLot(session, cfgOps, l.site) && <button onClick={() => setCompleter(l)} className="px-2.5 py-1 rounded-lg bg-ls-blue-700 text-white text-xs font-bold whitespace-nowrap">Saisir les n°</button>}
-              </div>
-              <div className="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-emerald-500" style={{ width: `${Math.round((e.identifies / Math.max(1, e.recus)) * 100)}%` }} /></div>
-              <div className="text-[11px] text-slate-600 mt-0.5">{e.recus} reçus · {e.identifies} identifiés · <b className="text-red-700">{e.reste} à compléter</b></div>
-            </div>
-          );
-        })}
-        {lots !== null && !aCompleter.length && <p className="text-sm text-slate-500">Tous les pneus reçus ont leur numéro de série.</p>}
+        {lots === null ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : (
+          <Tableau lignes={aCompleter} cle={(l) => l.num} vide="Tous les pneus reçus ont leur numéro de série." largeurMin={640}
+            colonnes={[
+              { titre: "Lot", rendu: (l) => <b className="whitespace-nowrap">{l.num}</b> },
+              { titre: "Site", rendu: (l) => l.site },
+              { titre: "Pneus", rendu: (l) => <span className="whitespace-nowrap">{l.dim} {l.marque}</span> },
+              { titre: "Origine", rendu: (l) => <span className="text-xs">{ORIGINES_LOT[l.origine] || ""}{l.pdr ? ` ${l.pdr}` : ""}</span> },
+              { titre: "Avancement", rendu: (l) => { const e = etatLot(l); return (
+                <div className="min-w-[8rem]">
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-emerald-500" style={{ width: `${Math.round((e.identifies / Math.max(1, e.recus)) * 100)}%` }} /></div>
+                  <div className="text-[11px] text-slate-600 mt-0.5 whitespace-nowrap">{e.identifies} / {e.recus} · <b className="text-red-700">reste {e.reste}</b></div>
+                </div>); } },
+              { titre: "", rendu: (l) => (peutReceptionnerLot(session, cfgOps, l.site) ? <button onClick={() => setCompleter(l)} className="px-2.5 py-1 rounded-lg bg-ls-blue-700 text-white text-xs font-bold whitespace-nowrap">Saisir les n°</button> : null) },
+            ]} />
+        )}
       </Carte>
       <Carte titre={`Pneus en stock par site (registre) · ${montes} monté(s)`}>
-        {Object.entries(parSite).sort().map(([s, x]) => (
-          <div key={s} className="flex justify-between py-1 border-b border-slate-100 last:border-0 text-sm"><b>{s}</b><span className="text-xs text-slate-600">{x.stock} en stock{x.reparation ? ` · ${x.reparation} en réparation` : ""}</span></div>
-        ))}
-        {!Object.keys(parSite).length && <p className="text-sm text-slate-500">Aucun pneu en stock{site ? ` à ${site}` : ""}.</p>}
+        <Tableau lignes={Object.entries(parSite).sort()} cle={([s]) => s} vide={`Aucun pneu en stock${site ? ` à ${site}` : ""}.`} largeurMin={320}
+          colonnes={[
+            { titre: "Site", rendu: ([s]) => <b>{s}</b> },
+            { titre: "En stock", classe: "text-right", rendu: ([, x]) => x.stock },
+            { titre: "En réparation", classe: "text-right", rendu: ([, x]) => x.reparation || "—" },
+          ]} />
         <p className="text-[11px] text-slate-500 mt-1">Montage, permutation, réforme : écran Pneumatiques (schéma du camion), toujours par n° de série et position.</p>
       </Carte>
       {recents.length > 0 && (
         <Carte titre="Derniers lots complets">
-          {recents.map((l) => <div key={l.num} className="text-xs py-1 border-b border-slate-100 last:border-0"><b>{l.num}</b> · {l.site} · {l.qte} × {l.dim} {l.marque}{l.fournisseur ? ` · ${l.fournisseur}` : ""}</div>)}
+          <Tableau lignes={recents} cle={(l) => l.num} largeurMin={520}
+            colonnes={[
+              { titre: "Lot", rendu: (l) => <b className="whitespace-nowrap">{l.num}</b> },
+              { titre: "Site", rendu: (l) => l.site },
+              { titre: "Qté", classe: "text-right", rendu: (l) => l.qte },
+              { titre: "Pneus", rendu: (l) => <span className="whitespace-nowrap">{l.dim} {l.marque}</span> },
+              { titre: "Fournisseur", rendu: (l) => l.fournisseur || "—" },
+              { titre: "Origine", rendu: (l) => <span className="text-xs">{ORIGINES_LOT[l.origine] || ""}</span> },
+            ]} />
         </Carte>
       )}
       <PneusEnAttente pneus={liste} registre={pneus} site={site} onToast={onToast} />
@@ -274,14 +287,17 @@ function PneusEnAttente({ pneus, registre, site, onToast }) {
   return (
     <Carte titre={`Pneus en attente de pose (${liste.length})`}>
       <div className="relative mb-1"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="N° de série, dimension, lot" className={`${classeChamp} pl-9`} /></div>
-      {liste.slice(0, 100).map((p) => (
-        <button key={p.serial} onClick={() => setChoix({ p, immat: "" })} className="w-full text-left flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
-          <span className="min-w-0"><b className="font-mono">{p.serial}</b> <span className="text-xs text-slate-500">{p.dimension} {p.marque} · {p.lieu}{p.lot ? ` · ${p.lot}` : ""}</span></span>
-          <span className="text-xs font-bold text-ls-blue-700 whitespace-nowrap">Poser ›</span>
-        </button>
-      ))}
+      <Tableau lignes={liste.slice(0, 100)} cle={(p) => p.serial} vide={`Aucun pneu en attente${site ? ` à ${site}` : ""}.`} largeurMin={560} hauteurMax="55vh"
+        onLigne={(p) => setChoix({ p, immat: "" })}
+        colonnes={[
+          { titre: "N° de série", rendu: (p) => <b className="font-mono whitespace-nowrap">{p.serial}</b> },
+          { titre: "Dimension", rendu: (p) => <span className="whitespace-nowrap">{p.dimension || "—"}</span> },
+          { titre: "Marque", rendu: (p) => p.marque || "—" },
+          { titre: "Site", rendu: (p) => p.lieu || "—" },
+          { titre: "Lot", rendu: (p) => <span className="text-xs text-slate-500 whitespace-nowrap">{p.lot || "—"}</span> },
+          { titre: "", rendu: () => <Pastille classe="bg-ls-blue-700 text-white">Poser ›</Pastille> },
+        ]} />
       {liste.length > 100 && <p className="text-xs text-slate-500 mt-1">100 premiers affichés : précisez la recherche.</p>}
-      {!liste.length && <p className="text-sm text-slate-500">Aucun pneu en attente{site ? ` à ${site}` : ""}.</p>}
       {choix && !schema && (
         <Fenetre titre={`Poser ${choix.p.serial}`} onClose={() => setChoix(null)}>
           <p className="text-sm text-slate-600 mb-2">{choix.p.dimension} {choix.p.marque} · en stock à {choix.p.lieu}</p>
@@ -306,6 +322,45 @@ export function BoutonReceptionLot({ session, cfgOps, sites, pneus, onToast }) {
     <>
       <button onClick={() => setOuvert(true)} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> Réception d'un lot (plusieurs pneus)</button>
       {ouvert && <FenetreReception session={session} cfgOps={cfgOps} sites={sites} siteDefaut="" pneus={pneus} onToast={onToast} onClose={() => setOuvert(false)} />}
+    </>
+  );
+}
+
+/**
+ * Fiche du registre qui contient plusieurs numéros (liste collée dans « Entrée d'un seul pneu ») : séparation en un pneu
+ * par numéro, sur le site choisi ; l'article « pneu » du stock pièces de ce site peut être remis à 0 dans la même opération.
+ */
+export function SeparerFiche({ fiche, stock = [], sites = [], onToast }) {
+  const series = extraireSeries(fiche.serial);
+  const siteDevine = sites.find((s) => String(fiche.lieu || "").toLowerCase().includes(s.toLowerCase())) || "";
+  const [ouvert, setOuvert] = useState(false);
+  const [site, setSite] = useState(siteDevine);
+  const articles = stock.filter((a) => a.site === site && Number(a.quantity) > 0 && estPneu(a.part));
+  const [stockId, setStockId] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => { setStockId(articles.find((a) => Number(a.quantity) === series.length)?.id || ""); }, [site]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <button onClick={(e) => { e.stopPropagation(); setOuvert(true); }} className="mt-1 px-2 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold whitespace-nowrap">Séparer en {series.length} pneus</button>
+      {ouvert && (
+        <Fenetre titre={`Séparer en ${series.length} pneus`} onClose={() => setOuvert(false)}>
+          <p className="text-sm text-slate-700 mb-2">Cette fiche contient <b>{series.length} numéros de série</b> dans un seul pneu. Chaque numéro devient un pneu ({fiche.etat || "NEUF"} {fiche.marque || ""}), en stock sur le site choisi ; la fiche erronée est supprimée et la correction est tracée.</p>
+          <div className="rounded-lg bg-slate-50 border border-slate-200 p-2 mb-2 max-h-32 overflow-y-auto font-mono text-[11px] text-slate-700">{series.join(" · ")}</div>
+          {fiche.lieu && <p className="text-xs text-slate-500 mb-1">Lieu saisi : « {fiche.lieu} » (gardé dans la note du lot).</p>}
+          <Champ label="Site des pneus" requis>
+            <select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}><option value="">Choisir…</option>{sites.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+          </Champ>
+          {articles.length > 0 && (
+            <Champ label="Article « pneu » du stock pièces à remettre à 0 (évite de compter deux fois)">
+              <select value={stockId} onChange={(e) => setStockId(e.target.value)} className={classeChamp}>
+                <option value="">Aucun</option>{articles.map((a) => <option key={a.id} value={a.id}>{a.part} · {a.site} · {a.quantity}</option>)}
+              </select>
+            </Champ>
+          )}
+          <button disabled={!site || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "separerFicheMultiple", { cle: fiche.cle || cleSerie(fiche.serial), site, stockId }, (x) => `${x?.pneus} pneus enregistrés (lot ${x?.num})`); setEnvoi(false); if (r) setOuvert(false); }}
+            className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : `Séparer en ${series.length} pneus`}</button>
+        </Fenetre>
+      )}
     </>
   );
 }

@@ -19,6 +19,7 @@ import { etatTicket } from "../../functions/shared/maintenance/cycle.js";
 import { STATUTS as STATUTS_PDR } from "../../functions/shared/maintenance/pieces.js";
 import { NATURES_ANOMALIE } from "../../functions/shared/maintenance/rapports.js";
 import { fmt, lancer } from "./ui-ops";
+import Tableau, { Pastille } from "../Tableau";
 
 const nf = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(Number(n) || 0));
 /** Heure si c'est aujourd'hui, sinon la date (jj/mm) */
@@ -215,16 +216,13 @@ export function SuiviCamions({ ctx, filtre, donnees, onRetour }) {
       <Retour onRetour={onRetour} titre="Suivi en temps réel" />
       <div className="relative"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Immatriculation ou site" className={`${classeChamp} pl-9`} /></div>
       <p className="text-xs text-slate-500">Position = site d'affectation ou convoi en route (pas de GPS). Statut = état de la Maintenance, puis convois.</p>
-      <Carte titre={`${lignes.length} camion(s)`}>
-        {lignes.map(({ a, st }) => (
-          <div key={a.cle} className="flex items-center gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
-            <b className="w-24 shrink-0">{a.nom}</b>
-            <span className="flex-1 min-w-0 text-xs text-slate-600 truncate">{a.contexte}{st[2] ? ` · ${st[2]}` : ""}</span>
-            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${st[1]}`}>{st[0]}</span>
-          </div>
-        ))}
-        {!lignes.length && <p className="text-sm text-slate-500">Aucun camion affecté.</p>}
-      </Carte>
+      <Tableau lignes={lignes} cle={({ a }) => a.cle} vide="Aucun camion affecté." largeurMin={520}
+        colonnes={[
+          { titre: "Camion", rendu: ({ a }) => <b className="whitespace-nowrap">{a.nom}</b> },
+          { titre: "Site", rendu: ({ a }) => a.contexte },
+          { titre: "Statut", rendu: ({ st }) => <Pastille classe={st[1]}>{st[0]}</Pastille> },
+          { titre: "Détail", rendu: ({ st }) => <span className="text-xs text-slate-600">{st[2] || "—"}</span> },
+        ]} />
     </div>
   );
 }
@@ -244,17 +242,18 @@ export function BLDocuments({ ctx, filtre, onRetour }) {
       <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
         {[["manquants", "BL manquants"], ["tous", "Tous les BL"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={`py-2 rounded-lg font-bold text-sm ${vue === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>)}
       </div>
-      <Carte titre={`${lignes.length} véhicule(s) · du ${du} au ${au}`}>
-        {lignes.map(({ c, v }) => (
-          <div key={`${c.id}-${v.cleVehicule}`} className="flex items-center gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
-            <span className="flex-1 min-w-0"><b>{v.immat}</b> <span className="text-xs text-slate-500">{c.id} · {c.contexte} → {c.destination || "?"}{v.tonnage ? ` · ${nf(v.tonnage)} t` : ""}</span></span>
-            {String(v.bl || "").trim() ? <span className="text-xs font-bold text-emerald-700">BL {v.bl}</span>
-              : ecriture.includes(c.contexte) ? <button onClick={() => setSaisie({ c, v, bl: "" })} className="px-2 py-1 rounded-lg bg-fuchsia-600 text-white text-xs font-bold">Saisir le BL</button>
-                : <span className="text-xs font-bold text-fuchsia-700">Manquant</span>}
-          </div>
-        ))}
-        {!lignes.length && <p className="text-sm text-slate-500">{vue === "manquants" ? "Aucun BL manquant." : "Aucun véhicule parti sur la période."}</p>}
-      </Carte>
+      <p className="text-xs text-slate-500">{lignes.length} véhicule(s) · du {du} au {au}</p>
+      <Tableau lignes={lignes} cle={({ c, v }) => `${c.id}-${v.cleVehicule}`} vide={vue === "manquants" ? "Aucun BL manquant." : "Aucun véhicule parti sur la période."} largeurMin={640}
+        colonnes={[
+          { titre: "Date", rendu: ({ c }) => <span className="whitespace-nowrap">{c.date.split("-").reverse().join("/")}</span> },
+          { titre: "Camion", rendu: ({ v }) => <b className="whitespace-nowrap">{v.immat}</b> },
+          { titre: "Convoi", rendu: ({ c }) => <span className="text-xs whitespace-nowrap">{c.id}</span> },
+          { titre: "Trajet", rendu: ({ c }) => <span className="text-xs">{c.contexte} → {c.destination || "?"}</span> },
+          { titre: "Tonnage", classe: "text-right", rendu: ({ v }) => (v.tonnage ? `${nf(v.tonnage)} t` : "—") },
+          { titre: "BL", rendu: ({ c, v }) => (String(v.bl || "").trim() ? <b className="text-emerald-700 whitespace-nowrap">{v.bl}</b>
+            : ecriture.includes(c.contexte) ? <button onClick={() => setSaisie({ c, v, bl: "" })} className="px-2 py-1 rounded-lg bg-fuchsia-600 text-white text-xs font-bold whitespace-nowrap">Saisir le BL</button>
+              : <Pastille classe="bg-fuchsia-100 text-fuchsia-700">Manquant</Pastille>) },
+        ]} />
       {saisie && (
         <Fenetre titre={`BL — ${saisie.v.immat}`} onClose={() => setSaisie(null)}>
           <p className="text-xs text-slate-500 mb-2">Convoi {saisie.c.id} du {saisie.c.date}</p>
@@ -282,17 +281,24 @@ export function MaintenanceOps({ ctx, filtre, donnees, onRetour, onPanne, onAnom
         <button onClick={onAnomalie} className="py-2.5 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm">Signaler une anomalie</button>
       </div>
       <Carte titre={`Matériels immobilisés (${immobilises.length})`}>
-        {immobilises.map((m) => <div key={m.cle} className="flex justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm"><span><b>{m.immat}</b> <span className="text-xs text-slate-500">{m.site || "?"}</span></span><span className="text-xs font-bold text-red-700">{ETATS[m.etat]?.nom}{m.episode?.debut ? ` · J${jours(m.episode.debut) + 1}` : ""}</span></div>)}
-        {!immobilises.length && <p className="text-sm text-slate-500">Aucun matériel immobilisé.</p>}
+        <Tableau lignes={immobilises} cle={(m) => m.cle} vide="Aucun matériel immobilisé." largeurMin={420}
+          colonnes={[
+            { titre: "Matériel", rendu: (m) => <b>{m.immat}</b> },
+            { titre: "Site", rendu: (m) => m.site || "?" },
+            { titre: "État", rendu: (m) => <Pastille classe="bg-red-100 text-red-700">{ETATS[m.etat]?.nom}</Pastille> },
+            { titre: "Depuis", classe: "text-right", rendu: (m) => (m.episode?.debut ? `J${jours(m.episode.debut) + 1}` : "—") },
+          ]} />
       </Carte>
       <Carte titre={`Pannes ouvertes (${pannes.length})`}>
-        {pannes.map((p) => { const e = etatTicket(p); return (
-          <div key={p.id} className="py-1.5 border-b border-slate-100 last:border-0 text-sm">
-            <div className="flex justify-between gap-2"><span><b>{p.camion}</b> <span className="text-xs text-slate-500">{p.ot_numero || ""} · {p.site} · depuis {fmt(msDe(p.ts))}</span></span>
-              {e && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md text-white whitespace-nowrap" style={{ background: e.couleur }}>{e.nom}</span>}</div>
-            <div className="text-xs text-slate-600 truncate">{p.description}</div>
-          </div>); })}
-        {!pannes.length && <p className="text-sm text-slate-500">Aucune panne ouverte.</p>}
+        <Tableau lignes={pannes} cle={(p) => p.id} vide="Aucune panne ouverte." largeurMin={620}
+          colonnes={[
+            { titre: "Camion", rendu: (p) => <b className="whitespace-nowrap">{p.camion}</b> },
+            { titre: "OT", rendu: (p) => <span className="text-xs whitespace-nowrap">{p.ot_numero || "—"}</span> },
+            { titre: "Site", rendu: (p) => p.site },
+            { titre: "Depuis", rendu: (p) => <span className="whitespace-nowrap text-xs">{fmt(msDe(p.ts))}</span> },
+            { titre: "Constat", rendu: (p) => <span className="text-xs text-slate-600">{String(p.description || "").slice(0, 80)}</span> },
+            { titre: "Ticket", rendu: (p) => { const e = etatTicket(p); return e ? <span className="text-[11px] font-bold px-2 py-0.5 rounded-md text-white whitespace-nowrap" style={{ background: e.couleur }}>{e.nom}</span> : null; } },
+          ]} />
       </Carte>
       <Carte titre={`Anomalies signalées à la Maintenance (${anomalies.length})`}>
         {anomalies.map((a) => <div key={a.id} className="text-sm py-1 border-b border-slate-100 last:border-0"><b>{a.immat}</b> <span className="text-xs text-slate-500">{a.site} · {NATURES_ANOMALIE[a.nature] || a.nature || ""} · {a.description}</span>{a.comparaison?.niveau === "rouge" ? <span className="ml-1 text-[11px] font-bold text-red-700">divergence</span> : null}</div>)}
@@ -339,13 +345,16 @@ export function StockOps({ filtre, onRetour }) {
       <Retour onRetour={onRetour} titre="Stock & consommables" />
       <div className="relative"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pièce ou référence" className={`${classeChamp} pl-9`} /></div>
       <Carte titre={`${l.length} article(s)${filtre.site ? ` · ${filtre.site}` : ""}${ruptures ? ` · ${ruptures} en rupture` : ""}`}>
-        {stock === null ? <p className="text-sm text-slate-500">Chargement…</p> : l.slice(0, 200).map((a) => (
-          <div key={a.id} className="flex justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm">
-            <span className="min-w-0 truncate">{a.part}{a.ref ? <span className="text-xs text-slate-500"> · {a.ref}</span> : null} <span className="text-xs text-slate-400">{a.site}</span></span>
-            <b className={Number(a.quantity) > 0 ? "text-slate-800" : "text-red-600"}>{nf(a.quantity)}</b>
-          </div>
-        ))}
-        {stock !== null && !l.length && <p className="text-sm text-slate-500">Aucun article.</p>}
+        {stock === null ? <p className="text-sm text-slate-500">Chargement…</p> : (
+          <Tableau lignes={l.slice(0, 200)} cle={(a) => a.id} vide="Aucun article." largeurMin={480} hauteurMax="60vh"
+            classeLigne={(a) => (Number(a.quantity) > 0 ? "" : "!bg-red-50")}
+            colonnes={[
+              { titre: "Article", rendu: (a) => <b>{a.part}</b> },
+              { titre: "Réf.", rendu: (a) => <span className="text-xs text-slate-500">{a.ref || "—"}</span> },
+              { titre: "Site", rendu: (a) => a.site },
+              { titre: "Qté", classe: "text-right", rendu: (a) => <b className={Number(a.quantity) > 0 ? "text-slate-800" : "text-red-600"}>{nf(a.quantity)}</b> },
+            ]} />
+        )}
       </Carte>
       <button onClick={() => ouvrirModule("maintenance", "pieces")} className="w-full py-2.5 rounded-xl bg-orange-500 text-white font-bold text-sm">Faire une demande d'achat (Maintenance)</button>
     </div>

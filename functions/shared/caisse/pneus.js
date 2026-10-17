@@ -34,6 +34,27 @@ export function cleSerie(s) {
   return k;
 }
 
+/**
+ * Numéros de série contenus dans une saisie libre (liste collée « 1. TA250701218 2. TB250636097 … », une par ligne,
+ * séparés par des espaces, « ; » ou « , ») : les numéros d'ordre (« 1. », « 2) ») sont ignorés, doublons retirés.
+ */
+export function extraireSeries(texte) {
+  const vus = new Set(); const res = [];
+  for (const t of String(texte || "").toUpperCase().split(/[\s;,]+/)) {
+    if (!t || /^\d{1,3}[.)-]?$/.test(t)) continue;
+    const s = normaliserSerie(t.replace(/^\d{1,3}[.)]/, ""));
+    if (s.length >= 4 && !vus.has(s)) { vus.add(s); res.push(s); }
+  }
+  return res;
+}
+/** Une fiche ne porte qu'un numéro : plusieurs numéros dans le champ série = saisie à séparer (avenant V94b) */
+export const plusieursSeries = (s) => {
+  const n = extraireSeries(s).length;
+  // Un numéro peut contenir un espace (« MICH 12345678 ») : deux morceaux ne suffisent que s'il y a une numérotation ou un séparateur
+  return n >= 3 || (n === 2 && /(^|\s)\d{1,3}[.)]\s|[;,\n\r\t]/.test(String(s || "")));
+};
+export const MESSAGE_UNE_SERIE = "Un seul numéro de série par pneu. Pour plusieurs pneus, utilisez « Réception d'un lot (plusieurs pneus) » : une ligne par pneu.";
+
 /** Liste de séries : une par ligne, ou séparées par « ; », « , » ou tabulation */
 export const lireSeries = (texte) => String(texte || "").split(/[\n\r;,\t]+/).map(normaliserSerie).filter(Boolean);
 

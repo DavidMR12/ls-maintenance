@@ -23,7 +23,9 @@ import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./mai
 import { DemandesPieces } from "./maintenance/DemandesPieces";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
 import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe } from "../functions/shared/maintenance/cycle.js";
-import { OngletPneumatiques, ReprisePneus, BoutonReceptionLot } from "./maintenance/PneusStock";
+import { OngletPneumatiques, ReprisePneus, BoutonReceptionLot, SeparerFiche } from "./maintenance/PneusStock";
+import Tableau, { Pastille } from "./Tableau";
+import { plusieursSeries, extraireSeries, MESSAGE_UNE_SERIE } from "../functions/shared/caisse/pneus.js";
 import { CarteJournee, ControleSites } from "./maintenance/JourneeSites";
 import { commandeMnt } from "./maintenance/maintenance-service";
 import { PNEU_CONFIGS, pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../functions/shared/maintenance/schema-pneus.js";
@@ -1320,7 +1322,7 @@ export default function App() {
             ) : (
               <div className="p-4">
                 <PneusView entries={entries} pneus={pneus} journalPneus={journalPneus} me={me} isAdmin={isAdmin}
-                  onCommit={handleCommitPneus} lots={{ session, cfgOps: configOps, sites: SITES, onToast: showToast }} />
+                  onCommit={handleCommitPneus} lots={{ session, cfgOps: configOps, sites: SITES, onToast: showToast, stock }} />
               </div>
             )}
           </div>
@@ -4171,6 +4173,7 @@ function opModifier(pneus, ctx, tire, changes) {
 function opEntreeStock(pneus, ctx, data) {
   const serial = normSerial(data.serial);
   if (!serial) throw new Error("Le n° de série est obligatoire.");
+  if (plusieursSeries(serial)) throw new Error(MESSAGE_UNE_SERIE);
   const existant = pneus[serial];
   if (existant) {
     throw new Error(`Le pneu ${serial} existe déjà (${PNEU_LIEU_LABEL[existant.location]}${existant.immat ? ` sur ${existant.immat}` : ""}).`);
@@ -4298,7 +4301,7 @@ function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit, lots }
       )}
       {/* Avenant V94b : plusieurs pneus reçus → réception d'un lot (une ligne par pneu : série, camion, position) */}
       {tab === "stock" && lots?.session && <BoutonReceptionLot {...lots} pneus={pneus} />}
-      {tab === "stock" && <PneusStockTab pneus={pneus} openSheet={setSheet} />}
+      {tab === "stock" && <PneusStockTab pneus={pneus} openSheet={setSheet} admin={isAdmin} lots={lots} />}
       {isAdmin && tab === "stock" && (
         <button onClick={() => importerInventaireInitial(pneus, me, onCommit)}
           className="w-full py-2.5 rounded-xl border-2 border-dashed border-ls-blue-300 text-ls-blue-700 font-bold text-sm bg-white">
@@ -4472,7 +4475,7 @@ function PneusSchemaTab({ entries, pneus, journalPneus, openSheet }) {
   );
 }
 
-function PneusStockTab({ pneus, openSheet }) {
+function PneusStockTab({ pneus, openSheet, admin, lots }) {
   const [lieu, setLieu] = useState("STOCK");
   const [search, setSearch] = useState("");
   const tous = Object.values(pneus);
@@ -4506,45 +4509,34 @@ function PneusStockTab({ pneus, openSheet }) {
           placeholder="N° de série, marque, dimension, lieu…"
           className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-white" />
       </div>
-      {liste.length === 0 ? (
-        <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500 text-sm">
-          Aucun pneu « {PNEU_LIEU_LABEL[lieu]} ».
-        </div>
-      ) : liste.map((t) => (
-        <div key={t.serial} className="bg-white rounded-xl p-3 border-2 border-slate-200">
-          <div className="flex items-start gap-2">
-            <span className="w-3 h-10 rounded shrink-0" style={{ background: PNEU_ETAT_COULEUR[t.etat] || "#64748b" }} />
-            <div className="flex-1 min-w-0">
-              <div className="font-mono font-black text-slate-900">{t.serial}</div>
-              <div className="text-xs text-slate-600">
-                {t.etat} · {[t.marque, t.dimension].filter(Boolean).join(" ") || "—"}
-                {t.sculpture != null ? ` · ${t.sculpture} mm` : ""}
-              </div>
-              <div className="text-[11px] text-slate-500">
-                {t.location === "CAMION" ? `Sur ${enginId(t.immat)} (${t.position})` : t.lieu || "Lieu non précisé"}
-                {t.dateEntree ? ` · entré le ${t.dateEntree.split("-").reverse().join("/")}` : ""}
-                {t.kmPose != null && t.kmRetrait != null ? ` · ${fmtNum(Math.max(0, t.kmRetrait - t.kmPose))} km parcourus` : ""}
-              </div>
-              <div className="text-[11px]">
-                {t.photoURL && <a href={t.photoURL} target="_blank" rel="noreferrer" className="font-bold text-ls-blue-700 underline">📷 Photo</a>}
-                {t.photoPending && <span className="text-slate-400"> · photo en attente d'envoi</span>}
-              </div>
+      <Tableau lignes={liste} cle={(t) => t.serial} vide={`Aucun pneu « ${PNEU_LIEU_LABEL[lieu]} ».`} largeurMin={760}
+        classeLigne={(t) => (plusieursSeries(t.serial) ? "!bg-red-50" : "")}
+        colonnes={[
+          { titre: "N° de série", rendu: (t) => plusieursSeries(t.serial) ? (
+            <div className="max-w-[16rem]">
+              <Pastille classe="bg-red-600 text-white">{extraireSeries(t.serial).length} numéros dans une seule fiche</Pastille>
+              <div className="text-[11px] text-red-800 font-mono truncate mt-0.5" title={t.serial}>{extraireSeries(t.serial).slice(0, 3).join(", ")}…</div>
+              {admin && lots?.session && <SeparerFiche fiche={t} stock={lots.stock} sites={lots.sites} onToast={lots.onToast} />}
             </div>
-          </div>
-          {t.location !== "CAMION" && (
-            <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-slate-100">
-              {PNEU_DESTINATIONS.filter((d) => d !== t.location).map((d) => (
-                <button key={d} onClick={() => openSheet({ kind: "mouvement", tire: t, vers: d })}
-                  className="text-[11px] font-bold px-2 py-1.5 rounded-lg bg-slate-100 text-slate-700">
-                  → {d === "STOCK" ? "Retour en stock" : PNEU_LIEU_LABEL[d]}
-                </button>
-              ))}
-              <button onClick={() => openSheet({ kind: "modifier", tire: t })}
-                className="text-[11px] font-bold px-2 py-1.5 rounded-lg bg-ls-blue-50 text-ls-blue-700">Modifier</button>
+          ) : <span className="font-mono font-bold text-slate-900 whitespace-nowrap">{t.serial}</span> },
+          { titre: "État", rendu: (t) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span className="w-2.5 h-2.5 rounded-full" style={{ background: PNEU_ETAT_COULEUR[t.etat] || "#64748b" }} />{t.etat || "—"}</span> },
+          { titre: "Marque", rendu: (t) => t.marque || "—" },
+          { titre: "Dimension", rendu: (t) => <span className="whitespace-nowrap">{t.dimension || "—"}</span> },
+          { titre: "Sculpt.", classe: "text-right", rendu: (t) => (t.sculpture != null && t.sculpture !== "" ? `${t.sculpture} mm` : "—") },
+          { titre: lieu === "CAMION" ? "Camion / position" : "Lieu", rendu: (t) => <span className="whitespace-nowrap">{t.location === "CAMION" ? `${enginId(t.immat)} · ${t.position}` : t.lieu || "—"}</span> },
+          { titre: "Entrée", rendu: (t) => <span className="whitespace-nowrap">{t.dateEntree ? t.dateEntree.split("-").reverse().join("/") : "—"}</span> },
+          { titre: "Lot", rendu: (t) => <span className="text-xs text-slate-500 whitespace-nowrap">{t.lot || ""}{t.photoURL ? <a href={t.photoURL} target="_blank" rel="noreferrer" className="ml-1 font-bold text-ls-blue-700">📷</a> : null}</span> },
+          { titre: "Actions", rendu: (t) => (t.location === "CAMION" || plusieursSeries(t.serial) ? <span className="text-xs text-slate-400">{t.location === "CAMION" ? "Schéma du camion" : ""}</span> : (
+            <div className="flex items-center gap-1">
+              <select value="" onChange={(e) => e.target.value && openSheet({ kind: "mouvement", tire: t, vers: e.target.value })} aria-label={`Déplacer ${t.serial}`}
+                className="text-[11px] font-bold px-1.5 py-1 rounded-lg bg-slate-100 text-slate-700 border-0">
+                <option value="">Déplacer…</option>
+                {PNEU_DESTINATIONS.filter((d) => d !== t.location).map((d) => <option key={d} value={d}>{d === "STOCK" ? "Retour en stock" : PNEU_LIEU_LABEL[d]}</option>)}
+              </select>
+              <button onClick={() => openSheet({ kind: "modifier", tire: t })} className="text-[11px] font-bold px-2 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-700">Modifier</button>
             </div>
-          )}
-        </div>
-      ))}
+          )) },
+        ]} />
     </div>
   );
 }
@@ -4572,30 +4564,20 @@ function PneusJournalTab({ journalPneus }) {
           <Download className="w-3.5 h-3.5" /> Export CSV
         </button>
       </div>
-      {lignes.length === 0 ? (
-        <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500 text-sm">
-          Aucune opération enregistrée.
-        </div>
-      ) : lignes.map((l) => (
-        <div key={l.id} className="bg-white rounded-xl p-3 border-2 border-slate-200 text-xs space-y-0.5">
-          <div className="flex justify-between gap-2">
-            <span className="font-black text-slate-900">{l.type}</span>
-            <span className="text-slate-500 shrink-0">{l.date ? l.date.split("-").reverse().join("/") : ""} {l.heure}</span>
-          </div>
-          <div className="text-slate-700">
-            {l.immat ? <b className="font-mono">{enginId(l.immat)}</b> : "Stock"}
-            {l.position ? ` · ${l.position}${l.positionDest ? ` → ${l.positionDest}` : ""}` : ""}
-            {l.km != null ? ` · ${fmtNum(l.km)} km` : ""}{l.site ? ` · ${l.site}` : ""}
-          </div>
-          {l.serieRetire && <div>Retiré / déplacé : <b className="font-mono">{l.serieRetire}</b>{l.motif ? ` (${l.motif})` : ""}{l.destination ? ` → ${l.destination}` : ""}</div>}
-          {l.seriePose && <div>Posé / concerné : <b className="font-mono">{l.seriePose}</b>{l.etatPose ? ` (${l.etatPose})` : ""}</div>}
-          {l.obs && <div className="italic text-slate-500">{l.obs}</div>}
-          {l.photoURL && <a href={l.photoURL} target="_blank" rel="noreferrer" className="font-bold text-ls-blue-700 underline">📷 Photo</a>}
-          <div className="text-slate-400">
-            {[l.pneumaticien && `Pneumaticien : ${l.pneumaticien.split(" (")[0]}`, l.superviseur && `Superviseur : ${l.superviseur.split(" (")[0]}`, l.bon && `Bon : ${l.bon}`].filter(Boolean).join(" · ")}
-          </div>
-        </div>
-      ))}
+      <Tableau lignes={lignes} vide="Aucune opération enregistrée." largeurMin={900} hauteurMax="70vh"
+        colonnes={[
+          { titre: "Date", rendu: (l) => <span className="whitespace-nowrap">{l.date ? l.date.split("-").reverse().join("/") : ""} {l.heure}</span> },
+          { titre: "Opération", rendu: (l) => <span className="font-bold text-slate-900">{l.type}</span> },
+          { titre: "Engin · position", rendu: (l) => <span className="whitespace-nowrap">{l.immat ? <b className="font-mono">{enginId(l.immat)}</b> : "Stock"}{l.position ? ` · ${l.position}${l.positionDest ? ` → ${l.positionDest}` : ""}` : ""}</span> },
+          { titre: "Pneu posé / concerné", rendu: (l) => (l.seriePose ? <span className="font-mono whitespace-nowrap">{l.seriePose}{l.etatPose ? <span className="text-slate-500 font-sans"> ({l.etatPose})</span> : null}</span> : "—") },
+          { titre: "Pneu retiré", rendu: (l) => (l.serieRetire ? <span className="whitespace-nowrap"><span className="font-mono">{l.serieRetire}</span>{l.motif ? ` · ${l.motif}` : ""}{l.destination ? ` → ${l.destination}` : ""}</span> : "—") },
+          { titre: "Km", classe: "text-right", rendu: (l) => (l.km != null ? fmtNum(l.km) : "—") },
+          { titre: "Site", rendu: (l) => l.site || "—" },
+          { titre: "Intervenants · observations", rendu: (l) => (
+            <span className="text-xs text-slate-600">{[l.pneumaticien && l.pneumaticien.split(" (")[0], l.superviseur && `sup. ${l.superviseur.split(" (")[0]}`, l.bon && `bon ${l.bon}`, l.obs].filter(Boolean).join(" · ") || "—"}
+              {l.photoURL && <a href={l.photoURL} target="_blank" rel="noreferrer" className="ml-1 font-bold text-ls-blue-700">📷</a>}</span>
+          ) },
+        ]} />
     </div>
   );
 }
@@ -5862,44 +5844,22 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
               <Download className="w-3.5 h-3.5" /> Export
             </button>
           </div>
-          {mouvements.length === 0 ? (
-            <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200 text-slate-500">
-              Aucun mouvement enregistré.
-            </div>
-          ) : mouvements.map((e) => {
-            const ajustement = e.type === "ajustement_stock";
-            const entree = e.type === "piece_recue" || (ajustement && e.quantite > 0);
-            const statut = e.type === "piece_recue" || ajustement ? null
-              : e.validation === "validee" ? { t: "Validée", c: "bg-emerald-100 text-emerald-700" }
-              : e.validation === "rejetee" ? { t: "Refusée", c: "bg-red-100 text-red-700" }
-              : { t: "À valider", c: "bg-ls-orange-100 text-ls-orange-700" };
-            return (
-              <div key={e.id} className={`bg-white rounded-xl p-3 border-2 flex items-start gap-3 ${
-                e.validation === "rejetee" ? "border-slate-200 opacity-60" : "border-slate-200"
-              }`}>
-                <div className={`shrink-0 w-12 h-12 rounded-lg flex flex-col items-center justify-center font-black ${
-                  entree ? "bg-emerald-100 text-emerald-700" : e.type === "rebut" ? "bg-slate-200 text-slate-700" : "bg-ls-orange-100 text-ls-orange-700"
-                }`}>
-                  <span className="text-lg leading-none">{entree ? "+" : "−"}{e.quantite != null ? Math.abs(e.quantite) : ""}</span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-slate-900">{e.piece || "Pièce"}</div>
-                  <div className="text-xs text-slate-600">
-                    {ajustement ? `Ajustement d'inventaire (${e.quantite_avant ?? "?"} → ${e.quantite_apres ?? "?"}) : ${e.description || "—"}`
-                      : entree ? "Entrée" : e.type === "rebut" ? "Mise au rebut" : "Sortie pour camion"}
-                    {e.camion ? ` · ${e.camion}` : ""}{e.ot_numero ? ` · ${e.ot_numero}` : ""}
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    {e.magasin || "—"}{e.emplacement ? ` · ${e.emplacement}` : ""} · {fmtDateShort(e.ts)} · {(e.maintenancier || "").split(" (")[0]}
-                  </div>
-                </div>
-                <div className="text-right shrink-0 space-y-1">
-                  {statut && <span className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-full ${statut.c}`}>{statut.t}</span>}
-                  {e.montant ? <div className="text-xs font-bold text-slate-700">{fmtFCFA(e.montant)}</div> : null}
-                </div>
-              </div>
-            );
-          })}
+          <Tableau lignes={mouvements} cle={(e) => e.id} vide="Aucun mouvement enregistré." largeurMin={820} hauteurMax="70vh"
+            classeLigne={(e) => (e.validation === "rejetee" ? "opacity-60" : "")}
+            colonnes={[
+              { titre: "Date", rendu: (e) => <span className="whitespace-nowrap">{fmtDateShort(e.ts)}</span> },
+              { titre: "Sens", classe: "text-center", rendu: (e) => { const entree = e.type === "piece_recue" || (e.type === "ajustement_stock" && e.quantite > 0);
+                return <span className={`inline-block min-w-[2.6rem] text-center font-black rounded-md px-1.5 py-0.5 ${entree ? "bg-emerald-100 text-emerald-700" : e.type === "rebut" ? "bg-slate-200 text-slate-700" : "bg-ls-orange-100 text-ls-orange-700"}`}>{entree ? "+" : "−"}{e.quantite != null ? Math.abs(e.quantite) : ""}</span>; } },
+              { titre: "Pièce", rendu: (e) => <b className="text-slate-900">{e.piece || "Pièce"}</b> },
+              { titre: "Mouvement", rendu: (e) => <span className="text-xs">{e.type === "ajustement_stock" ? `Ajustement (${e.quantite_avant ?? e.ancienne_quantite ?? "?"} → ${e.quantite_apres ?? e.nouvelle_quantite ?? "?"}) : ${e.description || "—"}`
+                : e.type === "piece_recue" ? "Entrée" : e.type === "rebut" ? "Mise au rebut" : "Sortie pour camion"}</span> },
+              { titre: "Camion · OT", rendu: (e) => <span className="text-xs whitespace-nowrap">{[e.camion, e.ot_numero].filter(Boolean).join(" · ") || "—"}</span> },
+              { titre: "Magasin", rendu: (e) => <span className="text-xs whitespace-nowrap">{e.magasin || "—"}{e.emplacement ? ` · ${e.emplacement}` : ""}</span> },
+              { titre: "Par", rendu: (e) => <span className="text-xs whitespace-nowrap">{(e.maintenancier || "").split(" (")[0]}</span> },
+              { titre: "Statut", rendu: (e) => (e.type === "piece_recue" || e.type === "ajustement_stock" ? <span className="text-xs text-slate-400">—</span>
+                : <Pastille classe={e.validation === "validee" ? "bg-emerald-100 text-emerald-700" : e.validation === "rejetee" ? "bg-red-100 text-red-700" : "bg-ls-orange-100 text-ls-orange-700"}>{e.validation === "validee" ? "Validée" : e.validation === "rejetee" ? "Refusée" : "À valider"}</Pastille>) },
+              { titre: "Montant", classe: "text-right", rendu: (e) => <span className="whitespace-nowrap">{e.montant ? fmtFCFA(e.montant) : "—"}</span> },
+            ]} />
         </div>
       )}
 
@@ -6132,81 +6092,41 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
         </div>
       )}
 
-      {/* Liste du stock */}
-      {siteStock.length === 0 ? (
-        <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
-          <Boxes className="w-10 h-10 text-slate-400 mx-auto mb-2" />
-          <p className="text-slate-500 font-medium">Aucune pièce en stock sur ce site.</p>
-          <p className="text-slate-400 text-sm mt-1">
-            Réceptionnez une pièce, ou enregistrez une « Pièce reçue » pour ce site.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {siteStock.map((it) => {
-            const qty = Number(it.quantity) || 0;
-            const rupture = qty === 0;
-            return (
-              <div key={it.id}
-                className={`bg-white rounded-xl p-3 border-2 ${rupture ? "border-red-300" : "border-slate-200"}`}>
-                <div className="flex items-start gap-3">
-                  <VignetteArticle photoURL={it.photoURL} nom={it.part} categorie={it.category} alerte={rupture} />
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold text-slate-900">{it.part}</div>
-                    <div className="flex flex-wrap gap-1.5 mt-1">
-                      {it.kind && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{it.kind}</span>}
-                      {it.category && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-ls-blue-50 text-ls-blue-700">{it.category}</span>}
-                      {it.destination === "Camion" && it.camion && (
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-ls-orange-100 text-ls-orange-700 flex items-center gap-1">
-                          <TruckIcon className="w-3 h-3" />{it.camion}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-slate-500 mt-1 space-y-0.5">
-                      <div className="flex items-center gap-1 font-medium text-ls-blue-700">
-                        <Warehouse className="w-3 h-3 shrink-0" />
-                        {allSites ? it.site : ""}{allSites && it.emplacement ? " · " : ""}{it.emplacement || (allSites ? "" : "Localisation non précisée")}
-                      </div>
-                      {it.prix_unitaire ? <div>Prix unitaire : <span className="font-medium text-slate-700">{fmtFCFA(it.prix_unitaire)}</span></div> : null}
-                      {it.serial && <div>N° série : <span className="font-medium text-slate-700">{it.serial}</span></div>}
-                      {it.receivedAt && <div>Reçu le {fmtDate(it.receivedAt).split(" ")[0]}</div>}
-                    </div>
-                  </div>
-                  {isAdmin && (
-                    <button onClick={() => { if (confirm(`Retirer "${it.part}" du stock ? La suppression sera tracée dans les entrées / sorties.`)) onDelete(it); }}
-                      className="w-9 h-9 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center shrink-0">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-100">
-                  <span className={`text-sm font-bold ${rupture ? "text-red-700" : "text-slate-600"}`}>
-                    {rupture ? "⚠ En rupture" : "Quantité en stock"}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="min-w-[2.5rem] text-center font-black text-lg text-slate-900">{qty}</span>
-                    {isAdmin && ajuste !== it.id && (
-                      <button onClick={() => setAjuste(it.id)}
-                        className="px-3 py-1.5 rounded-lg bg-ls-blue-100 hover:bg-ls-blue-200 text-ls-blue-700 text-xs font-bold">
-                        Ajuster
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {ajuste === it.id && (
-                  <AjustementStock item={it} onAdjust={onAdjust} onClose={() => setAjuste(null)} />
-                )}
-                {estPneu(it.part) && qty > 0 && (
-                  <div className="mt-2 rounded-lg bg-red-50 border border-red-200 p-2 text-xs text-red-900">
-                    <b>Pneus saisis comme pièce.</b> Ils doivent être suivis un par un dans Pneumatiques.
-                    {isAdmin && <ReprisePneus item={it} onToast={onToast} />}
-                  </div>
-                )}
+      {/* Liste du stock : tableau (demande de David, 17/10/2026) */}
+      <Tableau lignes={siteStock} cle={(it) => it.id} largeurMin={720}
+        vide="Aucune pièce en stock sur ce site. Réceptionnez une pièce, ou enregistrez une « Pièce reçue » pour ce site."
+        classeLigne={(it) => ((Number(it.quantity) || 0) === 0 ? "!bg-red-50" : "")}
+        detail={(it) => (ajuste === it.id || (estPneu(it.part) && Number(it.quantity) > 0)) ? (
+          <div className="space-y-2">
+            {ajuste === it.id && <AjustementStock item={it} onAdjust={onAdjust} onClose={() => setAjuste(null)} />}
+            {estPneu(it.part) && Number(it.quantity) > 0 && (
+              <div className="rounded-lg bg-red-50 border border-red-200 p-2 text-xs text-red-900">
+                <b>Pneus saisis comme pièce.</b> Ils doivent être suivis un par un dans Pneumatiques.
+                {isAdmin && <ReprisePneus item={it} onToast={onToast} />}
               </div>
-            );
-          })}
-        </div>
-      )}
+            )}
+          </div>
+        ) : null}
+        colonnes={[
+          { titre: "Article", rendu: (it) => (
+            <div className="flex items-center gap-2 min-w-[12rem]">
+              <div className="w-9 h-9 shrink-0 overflow-hidden rounded-md"><VignetteArticle photoURL={it.photoURL} nom={it.part} categorie={it.category} alerte={(Number(it.quantity) || 0) === 0} /></div>
+              <div className="min-w-0"><div className="font-bold text-slate-900">{it.part}</div>{it.serial ? <div className="text-[11px] text-slate-500">N° {it.serial}</div> : null}</div>
+            </div>
+          ) },
+          { titre: "Catégorie", rendu: (it) => <span className="text-xs">{[it.kind, it.category].filter(Boolean).join(" · ") || "—"}</span> },
+          { titre: allSites ? "Magasin · localisation" : "Localisation", rendu: (it) => <span className="text-xs whitespace-nowrap">{[allSites ? it.site : null, it.emplacement].filter(Boolean).join(" · ") || "—"}{it.destination === "Camion" && it.camion ? ` · ${it.camion}` : ""}</span> },
+          { titre: "Qté", classe: "text-right", rendu: (it) => <b className={(Number(it.quantity) || 0) === 0 ? "text-red-700" : "text-slate-900"}>{Number(it.quantity) || 0}</b> },
+          { titre: "Prix unit.", classe: "text-right", rendu: (it) => <span className="whitespace-nowrap">{it.prix_unitaire ? fmtFCFA(it.prix_unitaire) : "—"}</span> },
+          { titre: "Reçu le", rendu: (it) => <span className="whitespace-nowrap text-xs">{it.receivedAt ? fmtDate(it.receivedAt).split(" ")[0] : "—"}</span> },
+          ...(isAdmin ? [{ titre: "Actions", rendu: (it) => (
+            <div className="flex items-center gap-1">
+              {ajuste !== it.id && <button onClick={() => setAjuste(it.id)} className="px-2 py-1 rounded-lg bg-ls-blue-100 text-ls-blue-700 text-[11px] font-bold">Ajuster</button>}
+              <button onClick={() => { if (confirm(`Retirer "${it.part}" du stock ? La suppression sera tracée dans les entrées / sorties.`)) onDelete(it); }} aria-label={`Retirer ${it.part}`}
+                className="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
+            </div>
+          ) }] : []),
+        ]} />
 
       </>)}
 

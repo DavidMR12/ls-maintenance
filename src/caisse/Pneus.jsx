@@ -4,6 +4,7 @@
 // Écritures : uniquement par les commandes serveur (functions/caisse.js). Avenant V94 : les lots se reçoivent dans la
 // Maintenance (Stock > Pneumatiques) ; ici, consultation des lots.
 import { useLotsPneus } from "../maintenance/PneusStock";
+import Tableau, { Pastille } from "../Tableau";
 import { etatLot, ORIGINES_LOT } from "../../functions/shared/maintenance/lots-pneus.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -134,22 +135,18 @@ export default function Pneus({ config, utilisateur, toutes, onToast }) {
         <p className="text-center py-10 text-slate-500">{pneus.length ? "Aucun pneu avec ces filtres." : "Aucun pneu enregistré. Commencez par une réception de lot."}</p>
       ) : (
         <div className="space-y-1.5">
-          {affiches.map((p) => {
-            const selectionnable = gerer && (p.st === "stock" || p.st === "site");
-            return (
-              <div key={p.serial} className="bg-white rounded-xl border-2 border-slate-200 p-2.5 flex items-center gap-2.5">
-                {selectionnable
-                  ? <input type="checkbox" checked={selection.has(p.serial)} onChange={() => basculer(p.serial)} className="w-5 h-5 shrink-0" aria-label={`Sélectionner ${p.serial}`} />
-                  : <span className="w-5 shrink-0" />}
-                <button onClick={() => setFiche(p.serial)} className="flex-1 min-w-0 text-left">
-                  <div className="font-mono font-bold text-sm text-slate-900 truncate">{p.serial}</div>
-                  <div className="text-xs text-slate-600 truncate">{[p.marque, p.dimension, p.etat].filter(Boolean).join(" · ")}</div>
-                  <div className="text-xs text-slate-500 truncate">{lieuDe(p, p.st, depot)}{p.lot ? ` · ${p.lot}` : ""}</div>
-                </button>
-                <span className={`text-[10px] font-black px-1.5 py-0.5 rounded shrink-0 ${STATUTS[p.st].couleur}`}>{STATUTS[p.st].label}</span>
-              </div>
-            );
-          })}
+          <Tableau lignes={affiches} cle={(p) => p.serial} largeurMin={680} onLigne={(p) => setFiche(p.serial)}
+            colonnes={[
+              ...(gerer ? [{ titre: "", rendu: (p) => ((p.st === "stock" || p.st === "site")
+                ? <input type="checkbox" checked={selection.has(p.serial)} onClick={(e) => e.stopPropagation()} onChange={() => basculer(p.serial)} className="w-4 h-4" aria-label={`Sélectionner ${p.serial}`} /> : null) }] : []),
+              { titre: "N° de série", rendu: (p) => <b className="font-mono whitespace-nowrap">{p.serial}</b> },
+              { titre: "Marque", rendu: (p) => p.marque || "—" },
+              { titre: "Dimension", rendu: (p) => <span className="whitespace-nowrap">{p.dimension || "—"}</span> },
+              { titre: "État", rendu: (p) => p.etat || "—" },
+              { titre: "Lieu / camion", rendu: (p) => <span className="whitespace-nowrap text-xs">{lieuDe(p, p.st, depot)}</span> },
+              { titre: "Lot", rendu: (p) => <span className="text-xs text-slate-500 whitespace-nowrap">{p.lot || "—"}</span> },
+              { titre: "Statut", rendu: (p) => <Pastille classe={STATUTS[p.st].couleur}>{STATUTS[p.st].label}</Pastille> },
+            ]} />
           {filtres.length > affiches.length && (
             <button onClick={() => setPage((x) => x + 1)} className="w-full py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">
               Afficher la suite ({filtres.length - affiches.length} restant(s))
@@ -284,16 +281,20 @@ function LotsRecus({ onRetour }) {
       <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700">‹ Pneus</button>
       <h2 className="text-xl font-black text-ls-blue-700">Lots de pneus reçus</h2>
       <Carte titre={`${l.length} lot(s)`}>
-        {lots === null ? <p className="text-sm text-slate-500">Chargement…</p> : l.map((x) => {
-          const e = etatLot(x);
-          return (
-            <div key={x.num} className="py-1.5 border-b border-slate-100 last:border-0 text-sm">
-              <div className="flex justify-between gap-2"><b>{x.num}</b><span className={`text-xs font-bold ${e.reste ? "text-red-700" : "text-emerald-700"}`}>{e.reste ? `${e.reste} n° à compléter` : "Complet"}</span></div>
-              <div className="text-xs text-slate-600">{x.site || x.lieu || ""} · {x.qte} × {x.dim} {x.marque} · {ORIGINES_LOT[x.origine] || "Caisse"}{x.pdr ? ` ${x.pdr}` : ""}{x.fournisseur ? ` · ${x.fournisseur}` : ""}{x.fact ? ` · ${x.fact}` : ""}{x.pu ? ` · ${formatF(x.pu * x.qte)}` : ""}</div>
-            </div>
-          );
-        })}
-        {lots !== null && !l.length && <p className="text-sm text-slate-500">Aucun lot.</p>}
+        {lots === null ? <p className="text-sm text-slate-500">Chargement…</p> : (
+          <Tableau lignes={l} cle={(x) => x.num} vide="Aucun lot." largeurMin={760}
+            colonnes={[
+              { titre: "Lot", rendu: (x) => <b className="whitespace-nowrap">{x.num}</b> },
+              { titre: "Site", rendu: (x) => x.site || x.lieu || "—" },
+              { titre: "Qté", classe: "text-right", rendu: (x) => x.qte },
+              { titre: "Pneus", rendu: (x) => <span className="whitespace-nowrap">{x.dim} {x.marque}</span> },
+              { titre: "Origine", rendu: (x) => <span className="text-xs">{ORIGINES_LOT[x.origine] || "Caisse"}{x.pdr ? ` ${x.pdr}` : ""}</span> },
+              { titre: "Fournisseur · facture", rendu: (x) => <span className="text-xs">{[x.fournisseur, x.fact].filter(Boolean).join(" · ") || "—"}</span> },
+              { titre: "Montant", classe: "text-right", rendu: (x) => <span className="whitespace-nowrap">{x.pu ? formatF(x.pu * x.qte) : "—"}</span> },
+              { titre: "N° de série", rendu: (x) => { const e = etatLot(x); return <Pastille classe={e.reste ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}>{e.reste ? `${e.reste} à compléter` : "Complet"}</Pastille>; } },
+            ]} />
+        )}
+
       </Carte>
     </div>
   );

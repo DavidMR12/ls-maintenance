@@ -6,12 +6,12 @@
 // Réponse de David (17/10/2026) : les lots sont reçus par les superviseurs, les responsables des opérations et le
 // coordinateur (et le responsable Maintenance, la Direction, le support).
 // =============================================================
-import { normaliserSerie, cleSerie } from "../caisse/pneus.js";
+import { normaliserSerie, cleSerie, plusieursSeries, extraireSeries, MESSAGE_UNE_SERIE } from "../caisse/pneus.js";
 import { HORS_SITE } from "../operations/index.js";
 import { estCodePosition } from "./schema-pneus.js";
 
 export const MAX_LOT = 500;
-export const ORIGINES_LOT = { manuel: "Réception sur site", demande: "Demande d'achat", reprise: "Reprise du stock pièces", caisse: "Réception Caisse (avant V94)" };
+export const ORIGINES_LOT = { manuel: "Réception sur site", demande: "Demande d'achat", reprise: "Reprise du stock pièces", correction: "Correction d'une saisie", caisse: "Réception Caisse (avant V94)" };
 export const QUALITES_LOT = ["Neuf", "Occasion", "Rechapé"];
 const texte = (s, max = 120) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -99,6 +99,7 @@ export function ajouterSeries(lot, saisie = [], existants = {}, { now, par, occu
   if (series.length > reste) throw new Error(`Trop de numéros : il reste ${reste} pneu(s) à identifier dans ce lot.`);
   const vus = new Set();
   for (const s of series) {
+    if (plusieursSeries(s)) throw new Error(MESSAGE_UNE_SERIE);
     const k = cleSerie(s);
     if (s.length < 4) throw new Error(`N° de série trop court : ${s}`);
     if (vus.has(k)) throw new Error(`N° saisi deux fois : ${s}`);
@@ -149,4 +150,22 @@ export function poserPneuEnAttente(pneu, { immat, position, date, occupes = {} }
   const pb = controlerPoses([l], occupes);
   if (pb.length) throw new Error(pb[0]);
   return { ...pneu, location: "CAMION", immat: l.immat, position: l.position, lieuAvantPose: pneu.lieu || "", lieu: "", datePose: date, kmPose: null };
+}
+
+/**
+ * Fiche du registre qui contient plusieurs numéros (liste collée dans le champ série, ex. les 80 pneus de Tongon du
+ * 17/10/2026) : numéros retrouvés et lot de correction « complet » à créer sur le site choisi. Lève une Error si la
+ * fiche ne contient pas plusieurs numéros ou si l'un d'eux existe déjà.
+ */
+export function separationFiche(fiche, { site, existants = {}, date }) {
+  const series = extraireSeries(fiche?.serial);
+  if (series.length < 2) throw new Error("Cette fiche ne contient qu'un numéro de série.");
+  if (!site) throw new Error("Choisir le site où se trouvent ces pneus.");
+  const deja = series.find((x) => existants[cleSerie(x)]);
+  if (deja) throw new Error(`Le pneu ${deja} existe déjà dans le registre.`);
+  const qual = fiche.etat === "OCCASION" ? "Occasion" : fiche.etat === "RECHAPE" ? "Rechapé" : "Neuf";
+  const lot = nettoyerLot({ site, qte: series.length, marque: fiche.marque || "", dim: fiche.dimension || "à préciser", qual, fournisseur: fiche.fournisseur || "", fact: fiche.fact || "",
+    pu: fiche.pu || 0, date: /^\d{4}-\d{2}-\d{2}$/.test(fiche.dateEntree || "") ? fiche.dateEntree : date,
+    note: `Correction : ${series.length} numéros saisis dans une seule fiche${fiche.lieu ? ` (lieu saisi : ${fiche.lieu})` : ""}${fiche.sculpture != null && fiche.sculpture !== "" ? ` ; sculpture saisie : ${fiche.sculpture}` : ""}${fiche.note ? ` ; ${fiche.note}` : ""}` });
+  return { series, lot };
 }

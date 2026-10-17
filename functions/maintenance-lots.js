@@ -14,9 +14,9 @@
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { nettoyerLot, controlerLot, etatLot, ajouterSeries, peutReceptionnerLot, destinatairesLots, lotDeReprise, relancesSeries, nettoyerLignes, poserPneuEnAttente } from "./shared/maintenance/lots-pneus.js";
+import { nettoyerLot, controlerLot, etatLot, ajouterSeries, peutReceptionnerLot, destinatairesLots, lotDeReprise, relancesSeries, nettoyerLignes, poserPneuEnAttente, separationFiche } from "./shared/maintenance/lots-pneus.js";
 import { estPneu } from "./shared/maintenance/pieces.js";
-import { cleSerie } from "./shared/caisse/pneus.js";
+import { cleSerie, extraireSeries } from "./shared/caisse/pneus.js";
 import { cleCompteur, formaterNumero, moisDe } from "./shared/caisse/index.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
 
@@ -211,7 +211,52 @@ async function poserPneuEnAttenteCmd(request) {
   });
 }
 
-export const COMMANDES_LOTS = { receptionnerLotMaintenance, completerSeriesLot, reprendrePneusDuStock, poserPneuEnAttente: poserPneuEnAttenteCmd };
+/**
+ * Correction d'une fiche qui contient plusieurs numéros (liste collée dans « Entrée d'un seul pneu ») : un pneu par
+ * numéro (en stock sur le site choisi), lot « correction » complet, fiche erronée supprimée, journal de correction ;
+ * en option, l'article « pneu » du stock pièces de ce site est remis à 0 (ajustement motivé) pour ne rien compter deux
+ * fois. Responsable Maintenance, Direction ou support.
+ */
+async function separerFicheMultiple(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  if (!(u.support || u.roleCaisse === "DG" || u.roleMaintenance === "responsable" || cfg.maintenance.some((x) => x.uid === u.uid))) refus("Correction réservée au responsable Maintenance et à la Direction.", "permission-denied");
+  const refFiche = db().doc(`pneus/${texte(request.data?.cle, 200)}`);
+  const site = texte(request.data?.site, 60);
+  const stockId = texte(request.data?.stockId, 80);
+  const now = Date.now();
+  return db().runTransaction(async (tx) => {
+    const f = await tx.get(refFiche);
+    if (!f.exists) refus("Fiche introuvable.", "not-found");
+    const fiche = f.data();
+    const candidats = extraireSeries(fiche.serial);
+    const existants = {};
+    for (const x of candidats) { const s = await tx.get(db().doc(`pneus/${cleSerie(x)}`)); if (s.exists && s.id !== f.id) existants[s.id] = s.data(); }
+    const { series, lot: l } = metier(() => separationFiche(fiche, { site, existants, date: jour(now) }));
+    const refA = stockId ? db().doc(`stock/${stockId}`) : null;
+    const article = refA ? await tx.get(refA) : null;
+    if (refA && !article.exists) refus("Article du stock introuvable.", "not-found");
+    const p = await preparerLot(tx, l, { origine: "correction", par: signature(u), extra: { ficheOrigine: f.id } });
+    const ajout = metier(() => ajouterSeries(p.lot, series, {}, { now, par: signature(u) }));
+    p.lot.series = ajout.series;
+    p.ecrire();
+    tx.delete(refFiche);
+    ecrireFiches(tx, ajout.pneus, { now, u, lot: p.lot });
+    const iso = new Date(now).toISOString();
+    tx.set(db().collection("journal_pneus").doc(), { ts: iso, date: iso.slice(0, 10), heure: iso.slice(11, 16), site, immat: "", km: null, pneumaticien: "", superviseur: "", bon: p.lot.num,
+      obs: `Fiche à ${series.length} numéros séparée en ${series.length} pneus (lot ${p.lot.num})`, saisiPar: u.nom, origine: "maintenance", type: "CORRECTION - SEPARATION", seriePose: "", etatPose: fiche.etat || "", dimension: "", createdAt: FieldValue.serverTimestamp() });
+    if (article) {
+      const a = article.data();
+      tx.update(refA, { quantity: 0, updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp(), reprisPneus: { lot: p.lot.num, at: now } });
+      tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "ajustement_stock", maintenancier: u.nom, statut: "termine", site: a.site, piece: a.part,
+        quantite: -Number(a.quantity || 0), ancienne_quantite: Number(a.quantity || 0), nouvelle_quantite: 0, stockId: refA.id,
+        description: `Pneus enregistrés un par un dans Pneumatiques (lot ${p.lot.num}) : article pièce remis à 0`, origine: "reprise_pneus" });
+    }
+    return { ok: true, num: p.lot.num, pneus: series.length };
+  });
+}
+
+export const COMMANDES_LOTS = { receptionnerLotMaintenance, completerSeriesLot, reprendrePneusDuStock, poserPneuEnAttente: poserPneuEnAttenteCmd, separerFicheMultiple };
 
 /** Relance quotidienne (11 h) : par site, lots dont des numéros de série manquent ; une par site et par jour */
 export async function tournerRelanceSeries(maintenant = Date.now()) {

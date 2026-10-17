@@ -126,6 +126,21 @@ describe("Avenant V94b — pneus : un registre, un numéro de série par pneu", 
     await expect(C.poserPneuEnAttente(req("mec", { serie: "S0002", immat: "1791LR01", position: "E2D" }, null, "saisie"))).rejects.toThrow(/n'est pas en stock/);
   });
 
+  it("Correction : fiche avec 80 numéros (liste collée) → 80 pneus, lot complet, fiche supprimée, article pièce remis à 0 ; une ligne à plusieurs numéros est refusée", async () => {
+    const liste = Array.from({ length: 80 }, (_, i) => `${i + 1}. TA2507${String(i).padStart(5, "0")}`).join(" ");
+    ecrire("pneus/BAD", { serial: liste, marque: "CARGOPOWER", etat: "NEUF", location: "STOCK", lieu: "Tongon au magasin de la villa", sculpture: "80", dateEntree: "2026-10-17", note: "80 pneus reçus le 12/10/2026" });
+    ecrire("stock/s80", { part: "Pneu", site: "Tongon", quantity: 80 });
+    await expect(C.separerFicheMultiple(req("supT", { cle: "BAD", site: "Tongon" }))).rejects.toMatchObject({ code: "permission-denied" });
+    const r = await C.separerFicheMultiple(req("boris", { cle: "BAD", site: "Tongon", stockId: "s80" }, null, "responsable"));
+    expect(r.pneus).toBe(80);
+    expect(base.has("pneus/BAD")).toBe(false);
+    expect(pneus()).toHaveLength(80);
+    expect(pneus()[0]).toMatchObject({ location: "STOCK", lieu: "Tongon", marque: "CARGOPOWER", etat: "NEUF", lot: r.num });
+    expect(lot(r.num)).toMatchObject({ qte: 80, identifies: 80, statut: "complet", origine: "correction", note: expect.stringMatching(/lieu saisi : Tongon au magasin de la villa.*sculpture saisie : 80/) });
+    expect(base.get("stock/s80").data.quantity).toBe(0);
+    await expect(C.receptionnerLotMaintenance(req("supT", { site: "Tongon", qte: 2, dim: "12R22.5", date: "2026-10-17", lignes: [{ serie: "1. AB12345 2. CD67890" }] }))).rejects.toThrow(/Un seul numéro/);
+  });
+
   it("T10 / T11 : un numéro existant ou saisi deux fois est refusé ; jamais plus de numéros que de pneus ; complet quand tout est identifié", async () => {
     const { num } = await C.receptionnerLotMaintenance(req("kamara", { site: "Tongon", qte: 3, dim: "12R22.5", date: "2026-10-17", series: ["AB1234"] }));
     await expect(C.completerSeriesLot(req("ibra", { num, series: ["AB1234"] }))).rejects.toThrow(/existe déjà/);
