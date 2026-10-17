@@ -170,6 +170,13 @@ service cloud.firestore {
     match /rh_alertes/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
     match /rh_audit/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
     match /rh_secrets/{id} { allow read, write: if false; }
+    // Maintenance V5 (functions/maintenance-parc.js) : état du parc, historique, journaux, activité, preuves photo
+    match /mnt_parc/{id} { allow read: if compteActif(); allow write: if false; }
+    match /mnt_historique/{id} { allow read: if compteActif(); allow write: if false; }
+    match /mnt_episodes/{id} { allow read: if compteActif(); allow write: if false; }
+    match /mnt_journaux/{id} { allow read: if compteActif(); allow write: if false; }
+    match /mnt_activite/{id} { allow read: if compteActif(); allow write: if false; }
+    match /mnt_photos/{id} { allow read: if compteActif(); allow write: if false; }
     // Traçabilité des conducteurs (RH2, functions/rh-tracabilite.js)
     match /rh_parcours/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
     match /rh_alertes_rouges/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }

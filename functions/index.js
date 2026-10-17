@@ -34,6 +34,8 @@ export { rappelsPointage } from "./pointage.js";
 export { alertesRH } from "./rh-dossiers.js";
 // Module RH V2, lot RH2 : traçabilité des conducteurs et signaux rouges trimestriels (toutes les 6 heures)
 export { tracabiliteRH } from "./rh-tracabilite.js";
+// Maintenance V5, lot M1 : état du parc (source unique), journal, remise en service, preuves photo
+export { onAffectationVehicule, onEntreeParc, photosMaintenance } from "./maintenance-parc.js";
 // Module Financier : demandes de la Caisse payées par chèque ou virement reprises comme opérations fournisseurs
 export { onDemandePayeeFinancier, relevesFinancier } from "./financier.js";
 

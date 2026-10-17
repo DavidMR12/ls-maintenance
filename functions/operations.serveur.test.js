@@ -254,32 +254,35 @@ describe("Opérations O2 — convois, états des camions, équipes", () => {
     await expect(C.departConvoi(req("supT", { id, at: H(8) }))).rejects.toThrow(/BAMBA ISSA n'est pas arrivé/);
   });
 
-  it("T44 / T47 : lavage 09:00–10:00 → départ refusé à 09:30, permis à 10:00 ; aucune panne créée", async () => {
+  // Maintenance V5 (17/10/2026) : l'état technique est déclaré dans la Maintenance, qui recopie ses créneaux ici
+  const creneauMaintenance = (immat, etat, debut, fin = null, o = {}) => ecrire(`ops_etats_camions/m_${immat}_${debut}`, {
+    cle: `V_${immat}`, immat, contexte: "Tongon", etat, debut: Date.parse(debut), fin: fin ? Date.parse(fin) : null, source: "maintenance", ...o });
+  it("T44 / T47 : lavage 09:00–10:00 (venu de la Maintenance) → départ refusé à 09:30, permis à 10:00 ; aucune panne créée", async () => {
     await equipes();
-    await C.declarerEtatCamion(req("supT", { immat: "1791LR01", contexte: "Tongon", etat: "lavage", debut: H(9), fin: H(10) }));
+    creneauMaintenance("1791LR01", "lavage", H(9), H(10));
     const id = await convoi([LIGNE("1791LR01", "KOUASSI JEAN")]);
     await expect(C.departConvoi(req("supT", { id, at: H(9, 30) }))).rejects.toThrow(/lavage en cours/);
     await C.departConvoi(req("supT", { id, at: H(10) }));
     expect(dansCollection("entries")).toHaveLength(0);
   });
 
-  it("créneaux incompatibles : maintenance qui chevauche un lavage du même camion refusée", async () => {
-    await C.declarerEtatCamion(req("supT", { immat: "1791LR01", contexte: "Tongon", etat: "lavage", debut: H(9), fin: H(10) }));
-    await expect(C.declarerEtatCamion(req("supT", { immat: "1791LR01", contexte: "Tongon", etat: "maintenance", debut: H(9, 30), fin: H(11) }))).rejects.toThrow(/chevauche/);
-    await C.declarerEtatCamion(req("supT", { immat: "1745KE01", contexte: "Tongon", etat: "maintenance", debut: H(9, 30), fin: H(11) }));
+  it("les Opérations ne déclarent plus que des créneaux « en service » ; l'état technique vient de la Maintenance", async () => {
+    for (const etat of ["lavage", "maintenance", "panne", "arret"]) {
+      await expect(C.declarerEtatCamion(req("supT", { immat: "1791LR01", contexte: "Tongon", etat, debut: H(9), fin: H(10), motif: "Essai" }))).rejects.toThrow(/Maintenance/);
+    }
+    await C.declarerEtatCamion(req("supT", { immat: "1791LR01", contexte: "Tongon", etat: "service", debut: H(9), fin: H(10) }));
   });
 
-  it("T45 / T48 / T25 : la maintenance n'est pas une panne ; une vraie panne est créée dans la Maintenance et bloque le départ jusqu'à sa clôture", async () => {
+  it("T45 / T48 / T25 : une panne ouverte dans la Maintenance bloque le départ jusqu'à sa clôture", async () => {
     await equipes();
-    await C.declarerEtatCamion(req("supT", { immat: "1745KE01", contexte: "Tongon", etat: "maintenance", debut: H(2), fin: H(4) }));
-    expect(dansCollection("entries")).toHaveLength(0);
-    await expect(C.declarerEtatCamion(req("supT", { immat: "1791LR01", contexte: "Tongon", etat: "panne", debut: H(5) }))).rejects.toThrow(/décrire/);
-    const { entreeMaintenance } = await C.declarerEtatCamion(req("supT", { immat: "1791LR01", contexte: "Tongon", etat: "panne", debut: H(5), motif: "Fuite circuit de freinage" }));
-    expect(base.get(`entries/${entreeMaintenance}`).data).toMatchObject({ type: "panne", camion: "1791LR01", statut: "en_cours", origine: "operations", description: "Fuite circuit de freinage" });
+    creneauMaintenance("1745KE01", "maintenance", H(2), H(4));
+    ecrire("entries/p1", { type: "panne", camion: "1791LR01", statut: "en_cours", description: "Fuite circuit de freinage", ts: H(5) });
+    creneauMaintenance("1791LR01", "panne", H(5), null, { entreeMaintenance: "p1" });
     const id = await convoi([LIGNE("1791LR01", "KOUASSI JEAN")]);
-    await expect(C.departConvoi(req("supT", { id, at: H(8) }))).rejects.toThrow(/panne ouverte/);
-    // Remise en service faite dans la Maintenance (fermeture de la tâche)
-    ecrire(`entries/${entreeMaintenance}`, { statut: "termine", closed_at: H(7) }, true);
+    await expect(C.departConvoi(req("supT", { id, at: H(8) }))).rejects.toThrow(/panne/);
+    // Clôture dans la Maintenance (et créneau miroir fermé)
+    ecrire("entries/p1", { statut: "termine", closed_at: H(7) }, true);
+    ecrire(`ops_etats_camions/m_1791LR01_${H(5)}`, { fin: Date.parse(H(7)) }, true);
     await C.departConvoi(req("supT", { id, at: H(8) }));
   });
 

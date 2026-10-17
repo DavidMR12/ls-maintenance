@@ -551,6 +551,9 @@ async function declarerEtatCamion(request) {
     fin: v.etat === "panne" ? "" : texte(v.fin, 30), motif: texte(v.motif, 300), observations: texte(v.observations, 300) };
   const erreur = controlerEtatCamion(e, { contextes: await lireContextes() });
   if (erreur) refus(erreur);
+  // Maintenance V5 (réponse de David du 17/10/2026) : l'état technique (panne, entretien, lavage, arrêt) est déclaré dans la
+  // Maintenance, seule source ; les Opérations ne déclarent ici que les créneaux « en service »
+  if (e.etat !== "service") refus("L'état technique (panne, entretien, lavage, arrêt) se déclare dans la Maintenance ; il apparaît ici automatiquement.");
   if (!peutEcrireSur(u, cfg, e.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${e.contexte}.`, "permission-denied");
   const cle = cleVehiculeOps(e.immat);
   const existants = await lireEtats(cle);

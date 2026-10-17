@@ -1,0 +1,444 @@
+// =============================================================
+// Maintenance V5 — lot M1 (cahier intégral V5.0 du 17/10/2026) : accueil en tuiles, tableau de disponibilité
+// multi-sites, journal quotidien (« Enregistrer la journée »), remise en service à deux attestations, fiche de
+// diagnostic d'une panne. Logique : functions/shared/maintenance/etats.js ; écritures : functions/maintenance-parc.js.
+// =============================================================
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  LayoutDashboard, ClipboardCheck, AlertTriangle, ShieldAlert, CircleDot, Droplets, ShoppingCart, ClipboardList, PackageCheck, Bell, History,
+  ChevronLeft, Loader2, Check, X, Plus, Camera,
+} from "lucide-react";
+import { messageErreur } from "../session";
+import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
+import SignaturePad from "../SignaturePad";
+import { ENGINS } from "../data/parc";
+import {
+  ETATS, ORDRE_ETATS, RETOUR_ATTESTE, exigeAttestations, estIndisponible, etatAffiche, dureeImmobilisation, tableauDisponibilite, activite24h, controlerJournal,
+  recapJournal, statutPhotos, LIBELLES_PHOTO, SYSTEMES, NOMS_SYSTEMES, GRAVITES, diagnosticComplet, cleMateriel, jourDe,
+} from "../../functions/shared/maintenance/etats.js";
+import { HORS_SITE, peutEcrireSur } from "../../functions/shared/operations/index.js";
+import { suivreParc, suivreActivite, suivreJournauxSite, idJournal, commandeMnt } from "./maintenance-service";
+import { commandeOps } from "../operations/operations-service";
+
+const aujourdhui = () => jourDe(Date.now());
+const jourFr = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
+const pad = (n) => String(n).padStart(2, "0");
+const maintenantLocal = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const Pastille = ({ etat, petit }) => (
+  <span className={`inline-block rounded-md font-bold whitespace-nowrap ${petit ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-[11px]"}`}
+    style={{ background: ETATS[etat]?.couleur || "#999", color: etat === "a_confirmer" ? "#3D2E00" : "#fff" }}>{ETATS[etat]?.nom || etat}</span>
+);
+async function lancer(onToast, type, data, message, ops = false) {
+  try { const r = await (ops ? commandeOps : commandeMnt)(type, data); if (message) onToast("✅ " + message); return r || true; }
+  catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
+}
+const categorieDe = (famille) => (famille === "CHANTIER" ? "engin" : ["VL", "MOTOS"].includes(famille) ? "liaison" : famille === "ATTELAGES" ? "attelage" : "camion");
+export const CATEGORIES_MATERIEL = { camion: "Camions", engin: "Engins", liaison: "Véhicules de liaison" };
+
+// ---------------------------------------------------------------- Droits (mêmes règles que le serveur)
+export const estResponsableMnt = (s, cfg) => !!s && (s.support === true || s.roleMaintenance === "responsable" || (cfg?.maintenance || []).some((x) => x.uid === s.uid));
+export const peutSaisirSite = (s, cfg, site) => !!s && !!cfg && (estResponsableMnt(s, cfg) || peutEcrireSur(s, cfg, site || HORS_SITE));
+
+// ---------------------------------------------------------------- Abonnements partagés
+/** `demo` (facultatif) : données fournies directement (aperçu des écrans), sans abonnement */
+export function useParc(demo) {
+  const [parc, setParc] = useState(demo?.parc ?? null);
+  const [activite, setActivite] = useState(demo?.activite ?? []);
+  useEffect(() => (demo ? undefined : suivreParc(setParc)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (demo ? undefined : suivreActivite(setActivite)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  return { parc, activite };
+}
+
+// ---------------------------------------------------------------- Accueil : 11 tuiles + compteurs
+export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue, onNouveau }) {
+  const { parc } = useParc();
+  const pannesActives = entries.filter((e) => e.type === "panne" && e.statut !== "termine").length;
+  const photos = entries.filter((e) => ["orange", "rouge"].includes(statutPhotos(e))).length;
+  const achats = isAdmin ? entries.filter((e) => e.validation_achat === "en_attente" || e.validation === "en_attente").length : 0;
+  const mesSites = sites.filter((s) => peutSaisirSite(session, cfgOps, s) && (parc || []).some((m) => m.site === s));
+  const tuiles = [
+    ["dispo", "Tableau de bord", LayoutDashboard, "from-ls-blue-700 to-ls-blue-800", () => onVue("dispo")],
+    ["journal", "Enregistrer la journée", ClipboardCheck, "from-emerald-600 to-emerald-700", () => onVue("journal")],
+    ["panne", "Déclarer une panne", AlertTriangle, "from-red-600 to-red-700", () => onNouveau("panne")],
+    ["accident", "Accident / incident", ShieldAlert, "from-rose-700 to-rose-800", () => onNouveau("accident")],
+    ["pneus", "Pneumatiques", CircleDot, "from-slate-700 to-slate-800", () => onVue("parc")],
+    ["entretien", "Entretien & lavage", Droplets, "from-teal-600 to-teal-700", () => onNouveau("maintenance_journaliere")],
+    ["pieces", "Demander des pièces", ShoppingCart, "from-purple-700 to-purple-800", () => onNouveau("achat")],
+    ["bt", "Bons de travail", ClipboardList, "from-ls-blue-600 to-ls-blue-700", () => onVue("open")],
+    ["reception", "Réception & montage", PackageCheck, "from-amber-600 to-amber-700", () => onVue("stock")],
+    ["alertes", "Alertes & justificatifs", Bell, "from-ls-orange-500 to-ls-orange-600", () => onVue("alertes")],
+    ["historique", "Historique & rapports", History, "from-slate-600 to-slate-700", () => onVue("history")],
+  ];
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+        {mesSites.length > 0 && <button onClick={() => onVue("journal")} className="rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 px-2 py-1.5 text-left">📋 Saisie du jour attendue : {mesSites.join(", ")}</button>}
+        <button onClick={() => onVue("open")} className="rounded-lg bg-red-50 border border-red-200 text-red-800 px-2 py-1.5 text-left">🔴 Pannes actives : {pannesActives}</button>
+        <button onClick={() => onVue("alertes")} className={`rounded-lg px-2 py-1.5 text-left border ${photos ? "bg-amber-50 border-amber-300 text-amber-900" : "bg-slate-50 border-slate-200 text-slate-600"}`}>📷 Photos à compléter : {photos}</button>
+        {isAdmin && <button onClick={() => onVue("controle")} className="rounded-lg bg-purple-50 border border-purple-200 text-purple-900 px-2 py-1.5 text-left">✍️ Achats à valider : {achats}</button>}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {tuiles.map(([k, titre, I, couleur, action], i) => (
+          <button key={k} onClick={action} className={`rounded-xl p-2.5 text-white bg-gradient-to-br ${couleur} shadow flex flex-col items-start gap-1 min-h-[76px] active:scale-[0.98]`}>
+            <span className="text-[10px] font-mono opacity-70">{String(i + 1).padStart(2, "0")}</span>
+            <I className="w-5 h-5" />
+            <span className="text-[11px] font-bold leading-tight text-left">{titre}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Tableau de bord de disponibilité (§17, §18)
+export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast, onOuvrirEntree, demo }) {
+  const { parc, activite } = useParc(demo);
+  const [site, setSite] = useState("");
+  const [categorie, setCategorie] = useState("");
+  const [detail, setDetail] = useState(null);
+  const [init, setInit] = useState(false);
+  if (parc === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  const maintenant = Date.now();
+  const cartes = tableauDisponibilite(parc.filter((m) => m.categorie !== "attelage"), { site, categorie, maintenant });
+  const total = cartes.reduce((s, c) => s + c.total, 0); const ops = cartes.reduce((s, c) => s + c.etats.operationnel, 0);
+  const photosRouges = (s) => entries.filter((e) => (e.site || "") === s && statutPhotos(e, maintenant) === "rouge").length;
+  const peutInit = session && (session.support || session.roleCaisse === "DG" || estResponsableMnt(session, cfgOps));
+  const initialiser = async () => {
+    setInit(true);
+    const engins = ENGINS.filter((e) => e.famille !== "ATTELAGES").map((e) => ({ immat: e.id, categorie: categorieDe(e.famille), marque: e.marque || "", famille: e.famille }));
+    const r = await lancer(onToast, "initialiserParcMaintenance", { engins });
+    if (r) onToast(`✅ Parc initialisé : ${r.crees} matériel(s) ajouté(s), état « à confirmer »`);
+    setInit(false);
+  };
+  return (
+    <div className="p-4 space-y-3 max-w-5xl mx-auto">
+      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <h2 className="text-xl font-black text-ls-blue-700">Disponibilité du parc</h2>
+      <div className="grid grid-cols-2 gap-2">
+        <select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site">
+          <option value="">Tous les sites</option>{[...sites, HORS_SITE, "Non affecté"].map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={classeChamp} aria-label="Catégorie">
+          <option value="">Tous les matériels</option>{Object.entries(CATEGORIES_MATERIEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      </div>
+      {!parc.length ? (
+        <Carte titre="Parc à initialiser">
+          <p className="text-sm text-slate-600 mb-2">Aucun matériel enregistré. Le parc part du registre des engins, chaque matériel à l'état « à confirmer » ; son site est celui de son affectation dans les Opérations.</p>
+          {peutInit && <button disabled={init} onClick={initialiser} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{init ? "Initialisation…" : "Initialiser le parc depuis le registre"}</button>}
+        </Carte>
+      ) : (
+        <div className="rounded-xl bg-ls-blue-700 text-white p-3 flex items-center justify-between">
+          <div><div className="text-[11px] font-bold uppercase opacity-80">{site || "Tous les sites"}</div><div className="text-2xl font-black">{ops} / {total} opérationnels</div></div>
+          <div className="text-3xl font-black">{total ? String(Math.round((ops / total) * 1000) / 10).replace(".", ",") : 0} %</div>
+        </div>
+      )}
+      <div className="grid sm:grid-cols-2 gap-3">
+        {cartes.map((c) => {
+          const a = activite24h(activite, c.site, maintenant);
+          return (
+            <button key={c.site} onClick={() => setDetail(c.site)} className="text-left rounded-xl bg-white border-2 border-slate-200 p-3 space-y-1.5">
+              <div className="flex items-center justify-between"><b className="uppercase text-ls-blue-800">{c.site}</b><span className="text-sm font-black">{String(c.taux).replace(".", ",")} %</span></div>
+              <div className="text-lg font-black">{c.etats.operationnel} / {c.total} opérationnels</div>
+              <div className="flex flex-wrap gap-1">{ORDRE_ETATS.filter((e) => e !== "operationnel" && c.etats[e]).map((e) => <span key={e} className="text-[11px]"><Pastille etat={e} petit /> {c.etats[e]}</span>)}</div>
+              <div className="text-[11px] text-slate-600">
+                {c.pannesActives} panne(s) active(s){c.attentePanne ? ` · ${c.attentePanne} en attente de pièce (panne)` : ""}{c.plus48 ? ` · ${c.plus48} immobilisé(s) > 48 h` : ""}{photosRouges(c.site) ? ` · ${photosRouges(c.site)} dossier(s) photo rouge` : ""}
+              </div>
+              <div className="text-[11px] text-slate-600">{a.total ? `Saisies 24 h : ${a.total} (${a.creations} créations, ${a.misesAJour} mises à jour, ${a.ras} RAS) · ${a.materiels} matériel(s) · dernière ${formatDateHeure(a.derniere)}` : <b className="text-amber-700">Absence de saisie sur 24 h</b>}</div>
+            </button>
+          );
+        })}
+      </div>
+      {detail && <DetailSite site={detail} parc={parc.filter((m) => (m.site || "Non affecté") === detail && m.categorie !== "attelage" && (!categorie || m.categorie === categorie))}
+        session={session} cfgOps={cfgOps} entries={entries} onToast={onToast} onOuvrirEntree={onOuvrirEntree} onClose={() => setDetail(null)} />}
+    </div>
+  );
+}
+
+function DetailSite({ site, parc, session, cfgOps, entries, onToast, onOuvrirEntree, onClose }) {
+  const [changer, setChanger] = useState(null);
+  const [attester, setAttester] = useState(null);
+  const maintenant = Date.now();
+  const saisie = peutSaisirSite(session, cfgOps, site);
+  // Les matériels à traiter d'abord : indisponibles, puis à confirmer, puis opérationnels
+  const ordre = ["panne", "attente_piece", "arret", "entretien", "lavage", "a_confirmer", "operationnel"];
+  const lignes = [...parc].sort((a, b) => ordre.indexOf(etatAffiche(a, maintenant)) - ordre.indexOf(etatAffiche(b, maintenant)) || a.immat.localeCompare(b.immat));
+  return (
+    <Fenetre titre={`${site} — ${parc.length} matériel(s)`} onClose={onClose}>
+      {lignes.map((m) => {
+        const etat = etatAffiche(m, maintenant);
+        const d = m.episode?.debut && estIndisponible(m.etat) ? dureeImmobilisation(m.episode.debut, maintenant) : null;
+        const panne = m.panneActive && entries.find((e) => e.id === m.panneActive);
+        return (
+          <div key={m.cle} className="py-2 border-b border-slate-100 last:border-0 text-sm space-y-1">
+            <div className="flex items-center gap-2">
+              <b className="flex-1">{m.immat}{m.marque ? <span className="text-xs font-normal text-slate-500"> · {m.marque}</span> : null}</b>
+              <Pastille etat={etat} />
+            </div>
+            <div className="text-[11px] text-slate-600">
+              {d ? `${d.libelle} depuis le ${formatDateHeure(m.episode.debut)}` : m.confirmeLe ? `Confirmé le ${formatDateHeure(m.confirmeLe)}` : "Jamais confirmé"}{m.motif ? ` · ${m.motif}` : ""}
+            </div>
+            {panne && <button onClick={() => onOuvrirEntree?.(panne)} className="text-[11px] font-bold text-red-700">Fiche panne{diagnosticComplet(panne) ? "" : " — diagnostic à compléter"}{["orange", "rouge"].includes(statutPhotos(panne, maintenant)) ? ` · ${LIBELLES_PHOTO[statutPhotos(panne, maintenant)]}` : ""}</button>}
+            {estIndisponible(m.etat) && RETOUR_ATTESTE.some((x) => x === m.etat || (m.episode?.motifs || []).some((y) => y.etat === x)) && (
+              <div className="text-[11px] text-slate-600">Remise en service : superviseur {m.retour?.superviseur ? `✅ ${m.retour.superviseur.par.nom}` : "⏳"} · responsable Maintenance {m.retour?.responsable ? `✅ ${m.retour.responsable.par.nom}` : "⏳"}</div>
+            )}
+            <div className="flex flex-wrap gap-1.5">
+              {saisie && <button onClick={() => setChanger(m)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Changer l'état</button>}
+              {estIndisponible(m.etat) && exigeAttestations(m) && <button onClick={() => setAttester(m)} className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">Attester la remise en service</button>}
+            </div>
+          </div>
+        );
+      })}
+      {!lignes.length && <p className="text-sm text-slate-500">Aucun matériel.</p>}
+      {changer && <FenetreEtat m={changer} onToast={onToast} onClose={() => setChanger(null)} />}
+      {attester && <FenetreRetour m={attester} session={session} cfgOps={cfgOps} onToast={onToast} onClose={() => setAttester(null)} />}
+    </Fenetre>
+  );
+}
+
+function FenetreEtat({ m, onToast, onClose }) {
+  const [etat, setEtat] = useState("");
+  const [motif, setMotif] = useState("");
+  const [heure, setHeure] = useState(maintenantLocal());
+  const [envoi, setEnvoi] = useState(false);
+  const possibles = ORDRE_ETATS.filter((e) => e !== "a_confirmer" && e !== m.etat && !(e === "operationnel" && RETOUR_ATTESTE.some((x) => x === m.etat || (m.episode?.motifs || []).some((y) => y.etat === x))));
+  return (
+    <Fenetre titre={`${m.immat} — changer l'état`} onClose={onClose}>
+      <p className="text-xs text-slate-600 mb-2">État actuel : <Pastille etat={m.etat} petit />. Une panne se déclare de préférence par « Déclarer une panne » (fiche complète).</p>
+      <Champ label="Nouvel état" requis><select value={etat} onChange={(e) => setEtat(e.target.value)} className={classeChamp}><option value="">Choisir…</option>{possibles.map((e) => <option key={e} value={e}>{ETATS[e].nom}</option>)}</select></Champ>
+      <Champ label="Motif" requis={estIndisponible(etat)}><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder={etat === "attente_piece" ? "Pièce attendue (nom ou référence provisoire)" : ""} /></Champ>
+      <Champ label="Heure réelle"><input type="datetime-local" value={heure} onChange={(e) => setHeure(e.target.value)} className={classeChamp} /></Champ>
+      <button disabled={!etat || (estIndisponible(etat) && motif.trim().length < 3) || envoi}
+        onClick={async () => { setEnvoi(true); if (await lancer(onToast, "changerEtatMateriel", { immat: m.immat, etat, motif, at: new Date(heure).toISOString() }, "État enregistré")) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+    </Fenetre>
+  );
+}
+
+function FenetreRetour({ m, session, cfgOps, onToast, onClose }) {
+  const roles = [!m.retour?.superviseur && (session.support || peutEcrireSur(session, cfgOps, m.site || HORS_SITE)) && "superviseur",
+    !m.retour?.responsable && estResponsableMnt(session, cfgOps) && "responsable"].filter(Boolean);
+  const [role, setRole] = useState(roles[0] || "");
+  const [note, setNote] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Fenetre titre={`${m.immat} — remise en service`} onClose={onClose}>
+      <p className="text-xs text-slate-600 mb-2">Deux attestations par deux personnes : le superviseur du site et le responsable Maintenance. Au second visa, le matériel redevient opérationnel et les Opérations et la Direction sont prévenues.</p>
+      {!roles.length ? <p className="text-sm text-slate-500">Vous n'avez pas d'attestation à donner sur ce matériel.</p> : (<>
+        <Champ label="J'atteste en tant que"><select value={role} onChange={(e) => setRole(e.target.value)} className={classeChamp}>{roles.map((r) => <option key={r} value={r}>{r === "superviseur" ? "Superviseur du site" : "Responsable Maintenance"}</option>)}</select></Champ>
+        <Champ label="Essai ou contrôle réalisé" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
+        <button disabled={note.trim().length < 3 || envoi}
+          onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "attesterRemiseEnService", { immat: m.immat, role, note }); if (r) { onToast(r.termine ? "✅ Remis en service" : "✅ Attestation enregistrée : en attente de la seconde"); onClose(); } else setEnvoi(false); }}
+          className="w-full py-3 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Attester"}</button>
+      </>)}
+    </Fenetre>
+  );
+}
+
+// ---------------------------------------------------------------- Journal quotidien (§6)
+const brouillonCle = (site, date) => `mnt-journal-${site}-${date}`;
+export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast, onPanneCreee, demo }) {
+  const { parc } = useParc(demo);
+  const mesSites = sites.concat(HORS_SITE).filter((s) => peutSaisirSite(session, cfgOps, s));
+  const [site, setSite] = useState(mesSites[0] || "");
+  const [date, setDate] = useState(aujourdhui());
+  const [journaux, setJournaux] = useState([]);
+  useEffect(() => (site && !demo ? suivreJournauxSite(site, setJournaux) : undefined), [site]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [debutSaisie] = useState(Date.now());
+  const duSite = useMemo(() => (parc || []).filter((m) => m.site === site && m.categorie !== "attelage").sort((a, b) => a.immat.localeCompare(b.immat)), [parc, site]);
+  const precedent = journaux.find((j) => j.date < date);
+  const actuel = journaux.find((j) => j.date === date);
+  const [etat, setEtatJ] = useState(null);
+  // Brouillon local (hors connexion) ou reprise : lignes du parc du site, équipe du dernier relevé ; rien n'est confirmé d'office
+  useEffect(() => {
+    if (!site || parc === null) return;
+    let b = null;
+    try { b = JSON.parse(localStorage.getItem(brouillonCle(site, date)) || "null"); } catch {}
+    setEtatJ(b || {
+      memeParc: null, memeEquipe: null, equipeConfirmee: false, recapLu: false, signature: "", motifCorrection: "",
+      lignes: duSite.map((m) => ({ immat: m.immat, ancien: m.etat || "a_confirmer", depuis: m.episode?.debut || m.depuis || null, confirme: null, nouveau: "", motif: "", heure: maintenantLocal() })),
+      equipe: (precedent?.equipe || []).map((p) => ({ ...p })),
+    });
+  }, [site, date, parc === null, precedent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (etat && site) try { localStorage.setItem(brouillonCle(site, date), JSON.stringify(etat)); } catch {} }, [etat, site, date]);
+  const [envoi, setEnvoi] = useState(false);
+  const [ajout, setAjout] = useState("");
+  const [panneACompleter, setPanneACompleter] = useState(null);
+  if (!mesSites.length) return <div className="p-4"><button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button><p className="mt-4 text-sm text-slate-600">Le journal est tenu par les superviseurs de site (désignés dans Opérations &gt; Réglages), les responsables des opérations et le responsable Maintenance.</p></div>;
+  if (parc === null || !etat) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  const maj = (champs) => setEtatJ((x) => ({ ...x, ...champs }));
+  const majLigne = (immat, champs) => setEtatJ((x) => {
+    const k = x.lignes.findIndex((l) => l.immat === immat);
+    const m = duSite.find((y) => y.immat === immat);
+    const base = k >= 0 ? x.lignes[k] : { immat, ancien: m?.etat || "a_confirmer", depuis: m?.episode?.debut || null, confirme: null, nouveau: "", motif: "", heure: maintenantLocal() };
+    const lignes = k >= 0 ? x.lignes.map((l, j) => (j === k ? { ...base, ...champs } : l)) : [...x.lignes, { ...base, ...champs }];
+    return { ...x, lignes, recapLu: false };
+  });
+  // Lignes alignées sur le parc courant du site (ajouts / retraits faits dans les Opérations)
+  const lignes = duSite.map((m) => etat.lignes.find((l) => l.immat === m.immat) || { immat: m.immat, ancien: m.etat || "a_confirmer", depuis: m.episode?.debut || null, confirme: null, nouveau: "", motif: "", heure: maintenantLocal() });
+  const journal = { site, date, lignes: lignes.map((l) => ({ ...l, heure: l.heure ? new Date(l.heure).toISOString() : "" })), equipeConfirmee: etat.equipeConfirmee, recapLu: etat.recapLu };
+  const problemes = controlerJournal(journal);
+  const recap = recapJournal(lignes);
+  const retard = precedent && precedent.date < jourDe(Date.now() - 86400000 * 1.5);
+  const maintenance = personnes.filter((p) => /MAINTENANCE|MECANI|PNEUMATI|ELECTRI|GRAISS|SOUDEU|HYDRAUL/i.test(`${p.categorie || ""} ${p.poste || ""}`));
+  const signer = async () => {
+    setEnvoi(true);
+    const r = await lancer(onToast, "signerJournal", { ...journal, equipe: etat.equipe, signature: etat.signature, motifCorrection: etat.motifCorrection, debutSaisie });
+    if (r) {
+      try { localStorage.removeItem(brouillonCle(site, date)); } catch {}
+      onToast(`✅ Journal de ${site} signé (version ${r.version})`);
+      if (r.pannes?.length) setPanneACompleter(r.pannes[0]); else onBack();
+    }
+    setEnvoi(false);
+  };
+  const ajouterCamion = async () => {
+    if (!ajout) return;
+    const r = await lancer(onToast, "affecterRessource", { type: "vehicule", immat: ajout, contexte: site, at: new Date().toISOString() }, `${ajout} affecté à ${site}`, true);
+    if (r) setAjout("");
+  };
+  return (
+    <div className="p-4 space-y-3 max-w-3xl mx-auto">
+      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <h2 className="text-xl font-black text-ls-blue-700">Enregistrer la journée</h2>
+      <Carte titre="1. Identification">
+        <div className="grid grid-cols-2 gap-2">
+          <select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site">{mesSites.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+          <input type="date" value={date} max={aujourdhui()} onChange={(e) => e.target.value && setDate(e.target.value)} className={classeChamp} aria-label="Date" />
+        </div>
+        <p className="text-xs text-slate-600 mt-1">Superviseur : <b>{session.nom}</b> · début de saisie {formatDateHeure(debutSaisie)}</p>
+        {actuel && <p className="text-xs text-amber-800 mt-1">Journal déjà signé le {formatDateHeure(actuel.signeLe)} (version {actuel.version}) : une correction créera une nouvelle version.</p>}
+      </Carte>
+      <Carte titre="2. Reprise du dernier relevé">
+        {precedent ? <p className="text-sm">Dernier relevé signé : <b>{jourFr(precedent.date)}</b> à {formatDateHeure(precedent.signeLe).slice(-5)} par {precedent.superviseur?.nom}.</p> : <p className="text-sm text-slate-600">Aucun relevé précédent : la liste part du parc affecté au site.</p>}
+        {retard && <p className="text-xs text-red-700 font-bold mt-1">⚠️ Saisie non reçue depuis le {jourFr(precedent.date)} : les jours manquants ne sont pas remplis automatiquement.</p>}
+        <p className="text-[11px] text-slate-500 mt-1">La reprise ne vaut jamais confirmation : chaque ligne est à confirmer ci-dessous.</p>
+      </Carte>
+      <Carte titre={`3. Même parc ? (${duSite.length} matériel(s) affecté(s) à ${site})`}>
+        <div className="flex gap-2 mb-1">
+          {[[true, "Oui, mêmes immatriculations"], [false, "Non, le parc a changé"]].map(([v, l]) => (
+            <button key={String(v)} onClick={() => maj({ memeParc: v })} className={`flex-1 py-2 rounded-lg text-xs font-bold border-2 ${etat.memeParc === v ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white text-slate-700 border-slate-200"}`}>{l}</button>
+          ))}
+        </div>
+        {etat.memeParc === false && (
+          <div className="space-y-1.5 mt-2">
+            <div className="flex gap-2">
+              <select value={ajout} onChange={(e) => setAjout(e.target.value)} className={classeChamp}><option value="">Ajouter un matériel au site…</option>{ENGINS.filter((e) => e.famille !== "ATTELAGES" && !duSite.some((m) => m.cle === cleMateriel(e.id))).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</select>
+              <button onClick={ajouterCamion} disabled={!ajout} className="px-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white"><Plus className="w-4 h-4" /></button>
+            </div>
+            <p className="text-[11px] text-slate-500">Un matériel déjà affecté à un autre site est refusé (affectation exclusive, en rouge) : faire d'abord le transfert. Départ, retour HORS SITE et retrait se font dans Opérations &gt; Personnel &gt; Affectations, avec motif.</p>
+          </div>
+        )}
+      </Carte>
+      <Carte titre="4. Équipe du jour">
+        <div className="flex gap-2 mb-2">
+          {[[true, "Équipe inchangée"], [false, "Équipe modifiée"]].map(([v, l]) => (
+            <button key={String(v)} onClick={() => maj({ memeEquipe: v, equipeConfirmee: false })} className={`flex-1 py-2 rounded-lg text-xs font-bold border-2 ${etat.memeEquipe === v ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white text-slate-700 border-slate-200"}`}>{l}</button>
+          ))}
+        </div>
+        {etat.equipe.map((p, i) => (
+          <div key={i} className="flex items-center gap-1.5 py-1 border-b border-slate-100 text-xs">
+            <span className="flex-1 truncate font-bold">{p.nom}<span className="font-normal text-slate-500"> {p.fonction}</span></span>
+            <select value={p.presence} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, presence: e.target.value } : x)), equipeConfirmee: false })} className="border rounded px-1 py-1">
+              <option value="present">Présent</option><option value="absent">Absent</option><option value="repos">Repos</option><option value="remplacant">Remplaçant</option>
+            </select>
+            <input type="time" value={p.debut || ""} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, debut: e.target.value } : x)) })} className="border rounded px-1 py-1 w-[72px]" />
+            <input type="time" value={p.fin || ""} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, fin: e.target.value } : x)) })} className="border rounded px-1 py-1 w-[72px]" />
+            <button onClick={() => maj({ equipe: etat.equipe.filter((_, j) => j !== i), equipeConfirmee: false })} className="text-slate-400"><X className="w-4 h-4" /></button>
+          </div>
+        ))}
+        <select value="" onChange={(e) => { const p = maintenance.find((x) => x.nom === e.target.value); if (p) maj({ equipe: [...etat.equipe, { nom: p.nom, fonction: p.poste || "", presence: "present", debut: "07:00", fin: "17:00" }], equipeConfirmee: false }); }} className={`${classeChamp} mt-2`}>
+          <option value="">+ Ajouter une personne (maintenance, pneumatique, électricité…)</option>
+          {maintenance.filter((p) => !etat.equipe.some((x) => x.nom === p.nom)).map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
+        </select>
+        <label className="flex items-center gap-2 text-sm mt-2"><input type="checkbox" checked={etat.equipeConfirmee} onChange={(e) => maj({ equipeConfirmee: e.target.checked })} /> J'ai vérifié les présences une par une</label>
+      </Carte>
+      <Carte titre="5. État de chaque matériel">
+        {lignes.map((l) => (
+          <div key={l.immat} className="py-2 border-b border-slate-100 last:border-0 space-y-1.5">
+            <div className="flex items-center gap-2 text-sm">
+              <b className="flex-1">{l.immat}</b>
+              <Pastille etat={l.ancien} petit />
+              {l.depuis && estIndisponible(l.ancien) ? <span className="text-[10px] text-slate-500">{dureeImmobilisation(l.depuis).libelle}</span> : null}
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-slate-600">Même état aujourd'hui ?</span>
+              <button onClick={() => majLigne(l.immat, { confirme: true })}
+                className={`px-2.5 py-1 rounded-lg font-bold ${l.confirme === true ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`}>Oui</button>
+              <button onClick={() => majLigne(l.immat, { confirme: false })}
+                className={`px-2.5 py-1 rounded-lg font-bold ${l.confirme === false ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-700"}`}>Non</button>
+            </div>
+            {l.confirme === false && (() => {
+              const k = l.immat;
+              const possibles = ORDRE_ETATS.filter((e) => e !== l.ancien && e !== "a_confirmer" && !(e === "operationnel" && RETOUR_ATTESTE.includes(l.ancien)));
+              return (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select value={l.nouveau} onChange={(e) => majLigne(k, { nouveau: e.target.value })} className={classeChamp}><option value="">Nouvel état…</option>{possibles.map((e) => <option key={e} value={e}>{ETATS[e].nom}</option>)}</select>
+                  <input type="datetime-local" value={l.heure} onChange={(e) => majLigne(k, { heure: e.target.value })} className={classeChamp} />
+                  <input value={l.motif} onChange={(e) => majLigne(k, { motif: e.target.value })} placeholder={l.nouveau === "panne" ? "Constat (la fiche panne est créée tout de suite)" : "Motif"} className={`${classeChamp} col-span-2`} />
+                  {RETOUR_ATTESTE.includes(l.ancien) && <p className="col-span-2 text-[11px] text-slate-500">Remise en service : par les deux attestations (Tableau de bord), pas par le journal.</p>}
+                </div>
+              );
+            })()}
+          </div>
+        ))}
+        {!lignes.length && <p className="text-sm text-slate-500">Aucun matériel affecté à ce site dans les Opérations.</p>}
+      </Carte>
+      <Carte titre="6. Récapitulatif et signature">
+        <div className="flex flex-wrap gap-1.5 mb-2">{ORDRE_ETATS.filter((e) => recap[e]).map((e) => <span key={e} className="text-xs"><Pastille etat={e} petit /> {recap[e]}</span>)}</div>
+        <p className="text-xs text-slate-600 mb-2">{lignes.length} matériel(s) · {etat.equipe.filter((p) => p.presence === "present").length} présent(s) dans l'équipe</p>
+        <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={etat.recapLu} onChange={(e) => maj({ recapLu: e.target.checked })} /> J'ai relu le récapitulatif</label>
+        {actuel && <Champ label="Motif de la correction (nouvelle version)" requis><input value={etat.motifCorrection} onChange={(e) => maj({ motifCorrection: e.target.value })} className={classeChamp} /></Champ>}
+        <SignaturePad value={etat.signature} onChange={(v) => maj({ signature: v })} nom={session.nom} label="Signature du superviseur" />
+        {problemes.length > 0 && <p className="text-xs text-red-700 mt-2">{problemes[0]}{problemes.length > 1 ? ` (+${problemes.length - 1})` : ""}</p>}
+        <button disabled={problemes.length > 0 || !etat.signature || envoi || (actuel && etat.motifCorrection.trim().length < 4)} onClick={signer}
+          className="mt-2 w-full py-3 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" /> {envoi ? "Envoi…" : "Enregistrer ma journée"}</button>
+        {!navigator.onLine && <p className="text-xs text-amber-700 mt-1">Hors connexion : le brouillon est gardé sur le téléphone ; envoyez-le au retour du réseau.</p>}
+      </Carte>
+      {panneACompleter && (
+        <Fenetre titre="Panne enregistrée" onClose={() => { setPanneACompleter(null); onBack(); }}>
+          <p className="text-sm mb-3">La panne de <b>{panneACompleter.immat}</b> est enregistrée et le matériel est indisponible. Voulez-vous compléter officiellement la fiche de panne maintenant ?</p>
+          <button onClick={() => { const p = panneACompleter; setPanneACompleter(null); onPanneCreee?.(p.id); }} className="w-full py-3 rounded-lg bg-red-600 text-white font-bold text-sm mb-2">Oui, compléter</button>
+          <button onClick={() => { setPanneACompleter(null); onBack(); }} className="w-full py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">Plus tard (« diagnostic à compléter »)</button>
+        </Fenetre>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Fiche de diagnostic d'une panne (§8)
+export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onClose }) {
+  const [v, setV] = useState({ diag_systeme: "", diag_sous_systeme: "", diag_composant: "", diag_symptome: "", diag_gravite: "", diag_cause: "", diag_action: "",
+    immobilise: true, risque_hse: false, survenue_le: "", ...Object.fromEntries(Object.entries(entree).filter(([k]) => k.startsWith("diag_") || ["immobilise", "risque_hse", "survenue_le"].includes(k))) });
+  const [envoi, setEnvoi] = useState(false);
+  const set = (k, x) => setV((y) => ({ ...y, [k]: x }));
+  const st = statutPhotos(entree);
+  return (
+    <Fenetre titre={`Fiche panne — ${entree.camion}`} onClose={onClose}>
+      {st && st !== "complet" && (
+        <div className={`rounded-lg p-2 mb-2 text-xs font-bold flex items-center gap-2 ${st === "rouge" ? "bg-red-600 text-white" : st === "regularise" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>
+          <Camera className="w-4 h-4" /> {LIBELLES_PHOTO[st]}
+          {onAjouterPhoto && st !== "regularise" && <label className="ml-auto underline cursor-pointer">Ajouter une photo<input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && onAjouterPhoto(entree, e.target.files[0])} /></label>}
+        </div>
+      )}
+      {entree.type !== "panne" && <p className="text-sm text-slate-700 mb-2">{entree.description}</p>}
+      {entree.type === "panne" && (<>
+      <div className="grid grid-cols-2 gap-2">
+        <Champ label="Système"><select value={v.diag_systeme} onChange={(e) => setV((y) => ({ ...y, diag_systeme: e.target.value, diag_sous_systeme: "" }))} className={classeChamp}><option value="">Choisir…</option>{Object.keys(SYSTEMES).map((k) => <option key={k} value={k}>{NOMS_SYSTEMES[k]}</option>)}</select></Champ>
+        <Champ label="Sous-système"><select value={v.diag_sous_systeme} onChange={(e) => set("diag_sous_systeme", e.target.value)} className={classeChamp} disabled={!v.diag_systeme}><option value="">Choisir…</option>{(SYSTEMES[v.diag_systeme] || []).map((x) => <option key={x} value={x}>{x}</option>)}</select></Champ>
+        <Champ label="Composant"><input value={v.diag_composant} onChange={(e) => set("diag_composant", e.target.value)} className={classeChamp} /></Champ>
+        <Champ label="Symptôme"><input value={v.diag_symptome} onChange={(e) => set("diag_symptome", e.target.value)} className={classeChamp} /></Champ>
+        <Champ label="Gravité"><select value={v.diag_gravite} onChange={(e) => set("diag_gravite", e.target.value)} className={classeChamp}><option value="">Choisir…</option>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
+        <Champ label="Survenue réelle (si connue)"><input type="datetime-local" value={v.survenue_le ? v.survenue_le.slice(0, 16) : ""} onChange={(e) => set("survenue_le", e.target.value)} className={classeChamp} /></Champ>
+      </div>
+      <Champ label="Cause présumée ou confirmée"><input value={v.diag_cause} onChange={(e) => set("diag_cause", e.target.value)} className={classeChamp} /></Champ>
+      <Champ label="Action demandée"><input value={v.diag_action} onChange={(e) => set("diag_action", e.target.value)} className={classeChamp} /></Champ>
+      <div className="flex gap-4 text-sm mb-2">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={!!v.immobilise} onChange={(e) => set("immobilise", e.target.checked)} /> Matériel immobilisé</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={!!v.risque_hse} onChange={(e) => set("risque_hse", e.target.checked)} /> Risque HSE</label>
+      </div>
+      </>)}
+      {entree.type === "panne" && <button disabled={envoi} onClick={async () => { setEnvoi(true); const ok = await onEnregistrer({ ...entree, ...v, diagnostic_a_completer: !diagnosticComplet(v) }); setEnvoi(false); if (ok) onClose(); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer la fiche"}</button>}
+    </Fenetre>
+  );
+}

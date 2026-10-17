@@ -19,6 +19,8 @@ import { MonDossier } from "./rh/DossiersRH";
 import { TYPES_INCIDENT_PNEU } from "../functions/shared/rh/tracabilite.js";
 import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
 import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
+import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
+import { statutPhotos, LIBELLES_PHOTO, TYPES_ACCIDENT, GRAVITES, diagnosticComplet } from "../functions/shared/maintenance/etats.js";
 import OperationsApp, { accesOps } from "./operations/OperationsApp";
 import { suivreConfigOps } from "./operations/operations-service";
 import { suivreConfigRH } from "./rh/rh-service";
@@ -210,6 +212,18 @@ const EVENT_TYPES = [
     bgGradient: "from-slate-500 to-slate-600", bg: "bg-slate-500",
     border: "border-slate-600", text: "text-white",
     hint: "Correction de quantité après inventaire physique, avec motif",
+    requiresClosure: false },
+  // Maintenance V5 (§9) : accident / incident matériel, indépendant de la panne ; photos non bloquantes
+  { id: "accident", label: "Accident / incident", icon: ShieldCheck,
+    bgGradient: "from-rose-700 to-rose-800", bg: "bg-rose-700",
+    border: "border-rose-800", text: "text-white",
+    hint: "Collision, choc, incendie, fuite, quasi-accident… : déclaré tout de suite, photos à compléter ensuite",
+    requiresClosure: false },
+  // Maintenance V5 (§12) : lavage, jamais une panne ; indisponibilité seulement si réelle
+  { id: "lavage", label: "Lavage", icon: Droplet,
+    bgGradient: "from-sky-600 to-sky-700", bg: "bg-sky-600",
+    border: "border-sky-700", text: "text-white",
+    hint: "Lavage du matériel (opérateur, type) ; cocher « indisponible » seulement si le matériel ne peut pas travailler",
     requiresClosure: false },
   // Lot RH2 (cahier RH V2.0, §14) : dommage de pneu ; la Maintenance reste la source de l'événement technique
   { id: "incident_pneu", label: "Incident pneu", icon: AlertCircle,
@@ -510,7 +524,13 @@ const otPieces = (entries, otNumero) =>
 // MAIN COMPONENT
 // =====================================================================
 export default function App() {
-  const [view, setView] = useState("home");
+  const [view, setView] = useState(() => {
+    // Lien d'une notification Maintenance (ex. « /?vue=dispo ») : ouvre directement la vue
+    const v = new URLSearchParams(window.location.search).get("vue");
+    return ["dispo", "journal"].includes(v) ? v : "home";
+  });
+  // Maintenance V5 : fiche de diagnostic ouverte (panne)
+  const [ficheDiagId, setFicheDiagId] = useState(null);
   const [entries, setEntries] = useState([]);
   const [stock, setStock] = useState([]);
   const [meChoisi, setMe] = useState(null);
@@ -1082,7 +1102,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 89 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 90 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1203,6 +1223,8 @@ export default function App() {
       <main className="pb-24 max-w-5xl mx-auto">
         {view === "home" && (
           <Home entries={entries} me={me}
+            tuiles={modeComptes && session ? <AccueilTuiles session={session} cfgOps={configOps} entries={entries} sites={SITES} isAdmin={isAdmin}
+              onVue={(v) => setView(v)} onNouveau={(t) => { setNewPreset({ type: t }); setView("new"); }} /> : null}
             onNew={() => { setNewPreset(null); setView("new"); }}
             onSeeAll={() => setView("history")}
             onOpenTasks={() => setView("open")}
@@ -1232,7 +1254,7 @@ export default function App() {
           <HistoryView entries={entries} onDelete={handleDelete}
             isAdmin={isAdmin}
             onOpenOt={(entry) => setOtTargetId(entry.id)}
-            onAddJustificatif={handleAddJustificatif}
+            onAddJustificatif={handleAddJustificatif} onFiche={(e) => setFicheDiagId(e.id)}
             onCloseTask={(entry) => setCloseTarget(entry)} />
         )}
         {view === "stock" && (
@@ -1253,6 +1275,15 @@ export default function App() {
         )}
         {view === "stats" && <Stats entries={entries} />}
         {view === "depenses" && <DepensesMaintenance onBack={() => setView("synthese")} />}
+        {view === "dispo" && <TableauDispo session={session} cfgOps={configOps} sites={SITES} entries={entries} onBack={() => setView("home")} onToast={showToast}
+          onOuvrirEntree={(e) => setFicheDiagId(e.id)} />}
+        {view === "journal" && <JournalJour session={session} cfgOps={configOps} sites={SITES} personnes={(annuaire || []).filter((p) => p.actif !== false)}
+          onBack={() => setView("home")} onToast={showToast} onPanneCreee={(id) => { setView("home"); setFicheDiagId(id); }} />}
+        {ficheDiagId && entries.find((e) => e.id === ficheDiagId) && (
+          <FicheDiagnostic entree={entries.find((e) => e.id === ficheDiagId)} onClose={() => setFicheDiagId(null)}
+            onEnregistrer={async (e) => { const ok = await handleUpdateEntry(e); if (ok) showToast("✅ Fiche panne enregistrée"); return ok; }}
+            onAjouterPhoto={(e, f) => handleAddJustificatif(e, f)} />
+        )}
         {view === "comptes" && modeComptes && <Comptes session={session} />}
         {view === "alertes" && (
           <AlertesView alertes={alertes} notifStatut={notifStatut} onActiverNotif={activerNotifications}
@@ -1642,7 +1673,7 @@ function PinModal({ onSubmit, onCancel }) {
 // =====================================================================
 // HOME
 // =====================================================================
-function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthese, onOpenOt }) {
+function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthese, onOpenOt }) {
   const openTasks = entries.filter(isOpen);
   const myOpenTasks = openTasks.filter((e) => e.maintenancier === me);
   const today = new Date().toISOString().slice(0, 10);
@@ -1655,11 +1686,7 @@ function Home({ entries, me, onNew, onSeeAll, onOpenTasks, onCloseTask, onSynthe
 
   return (
     <div className="p-4 space-y-4">
-      <div className="text-center">
-        <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
-          VERSION 65 — {new Date().toISOString().slice(0, 10)}
-        </span>
-      </div>
+      {tuiles}
 
       <button onClick={onNew}
         className="w-full bg-gradient-to-br from-ls-orange-500 to-ls-orange-600 hover:from-ls-orange-400 hover:to-ls-orange-500 text-white font-black py-6 rounded-2xl shadow-xl shadow-ls-orange-500/30 flex items-center justify-center gap-3 transition-all active:scale-[0.98]">
@@ -2003,7 +2030,7 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
 // =====================================================================
 // ENTRY CARD
 // =====================================================================
-function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJustificatif }) {
+function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJustificatif, onFiche }) {
   const type = EVENT_TYPES.find((t) => t.id === entry.type) || EVENT_TYPES[0];
   const Icon = type.icon;
   const status = STATUSES.find((s) => s.id === entry.statut);
@@ -2109,6 +2136,22 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
               <div className="mt-2 flex flex-wrap gap-2">
                 <SignatureAffichee s={entry.signature} />
                 <SignatureAffichee s={entry.signature_fermeture} titre="Intervention signée par" />
+              </div>
+            )}
+            {statutPhotos(entry) && statutPhotos(entry) !== "complet" && (
+              <div className={`mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg ${statutPhotos(entry) === "rouge" ? "bg-red-600 text-white" : statutPhotos(entry) === "regularise" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-300"}`}>
+                📷 {LIBELLES_PHOTO[statutPhotos(entry)]}
+              </div>
+            )}
+            {entry.type === "panne" && !diagnosticComplet(entry) && (
+              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">🩺 Diagnostic à compléter</div>
+            )}
+            {onFiche && ["panne", "accident", "incident_pneu"].includes(entry.type) && (
+              <button onClick={() => onFiche(entry)} className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg bg-ls-blue-700 text-white">{entry.type === "panne" ? "Fiche panne" : "Fiche"} &amp; photos</button>
+            )}
+            {entry.type === "accident" && (
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-rose-50 text-rose-900 border border-rose-200 px-2 py-1 rounded-lg">
+                {TYPES_ACCIDENT[entry.accident_type] || "Accident"} · gravité {GRAVITES[entry.accident_gravite] || "?"}{entry.accident_immobilise ? " · immobilisé" : " · sans immobilisation"}{entry.accident_hse ? " · déclaration HSE" : ""}
               </div>
             )}
             {entry.type === "incident_pneu" && (
@@ -2310,6 +2353,16 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const [payePar, setPayePar] = useState("");
   const [achatGeneral, setAchatGeneral] = useState(false);
   const [docType, setDocType] = useState(preset?.doc_type || "vt");
+  // Accident / incident (V5 §9) ; entretien ou lavage qui rend le matériel indisponible (§12)
+  const [accidentType, setAccidentType] = useState("");
+  const [accidentGravite, setAccidentGravite] = useState("");
+  const [accidentImmobilise, setAccidentImmobilise] = useState(false);
+  const [accidentEtat, setAccidentEtat] = useState("panne");
+  const [accidentHse, setAccidentHse] = useState(false);
+  const [accidentTemoins, setAccidentTemoins] = useState("");
+  const [accidentMesures, setAccidentMesures] = useState("");
+  const [indisponible, setIndisponible] = useState(false);
+  const [lavageType, setLavageType] = useState("");
   // Incident pneu
   const [incidentType, setIncidentType] = useState("");
   const [positionPneu, setPositionPneu] = useState("");
@@ -2350,7 +2403,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     else if (type === "achat") setStatut("termine");
     else if (type === "rebut") setStatut("termine");
     else if (type === "releve_compteur") setStatut("termine");
-    else if (type === "document_admin" || type === "incident_pneu") setStatut("termine");
+    else if (["document_admin", "incident_pneu", "accident", "lavage"].includes(type)) setStatut("termine");
   }, [type]);
 
   const typeObj = EVENT_TYPES.find((t) => t.id === type);
@@ -2362,12 +2415,14 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const stockItem = pickFromStock ? stock.find((s) => s.id === stockId) : null;
   const isDocAdmin = type === "document_admin";
   const isIncidentPneu = type === "incident_pneu";
+  const isAccident = type === "accident";
+  const isLavage = type === "lavage";
   // Pannes récentes de l'engin, pour lier un pneu éclaté à la panne qu'il a causée (une seule panne comptée)
   const pannesEngin = useMemo(() => (isIncidentPneu && camion
     ? entries.filter((e) => e.type === "panne" && enginId(e.camion) === enginId(camion)).slice(0, 10) : []), [isIncidentPneu, camion, entries]);
   // Achat soumis à validation : achat hors stock, pièce achetée directement, entrée en stock avec prix
   const estAchat = needsMontantAchat(type, provenance) || (type === "piece_recue" && toNum(prixUnitaire) > 0);
-  const needsPiece = type && type !== "panne" && type !== "reparation" && type !== "releve_compteur" && !isDocAdmin && !isIncidentPneu;
+  const needsPiece = type && type !== "panne" && type !== "reparation" && type !== "releve_compteur" && !isDocAdmin && !isIncidentPneu && !isAccident && !isLavage;
   const needsMontant = type === "achat" || (type === "piece_changee" && provenance === "achat_direct");
   const needsDuree = type === "reparation";
   const finalPiece = pickFromStock ? (stockItem?.part || "") : piece === "Autre pièce" ? pieceCustom : piece;
@@ -2407,6 +2462,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     && (isReleve ? (camion && (km || heures)) : true)
     && (isDocAdmin ? (camion && dateExpiration) : true)
     && (isIncidentPneu ? (camion && incidentType && positionPneu.trim() && description.trim().length > 0) : true)
+    && (isAccident ? (camion && accidentType && accidentGravite && description.trim().length > 0) : true)
+    && (isLavage ? camion : true)
     && (estAchat ? fournisseur.trim().length > 0 : true)
     && (repetitions.length ? motifRepetition.trim().length >= 4 : true)
     && (TYPES_SIGNES.includes(type) ? !!signature : true)
@@ -2487,6 +2544,17 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
       cout_incident: isIncidentPneu ? toNum(coutIncident) : undefined,
       date_incident: isIncidentPneu ? (dateIncident ? new Date(dateIncident).toISOString() : new Date().toISOString()) : undefined,
       panne_liee: isIncidentPneu ? panneLiee || null : undefined,
+      // Accident / incident (V5 §9) : l'immobilisation rend le matériel indisponible (panne ou arrêt complet)
+      accident_type: isAccident ? accidentType : undefined,
+      accident_gravite: isAccident ? accidentGravite : undefined,
+      accident_immobilise: isAccident ? accidentImmobilise : undefined,
+      etat_resultant: isAccident && accidentImmobilise ? accidentEtat : undefined,
+      accident_hse: isAccident ? accidentHse : undefined,
+      accident_temoins: isAccident ? accidentTemoins.trim() || null : undefined,
+      accident_mesures: isAccident ? accidentMesures.trim() || null : undefined,
+      lavage_type: isLavage ? lavageType || null : undefined,
+      // Entretien ou lavage qui rend le matériel indisponible (sinon : événement parallèle, matériel opérationnel)
+      indisponible: isLavage || isDaily ? indisponible : undefined,
     };
     try {
       await onSave(entry, photoFile);
@@ -2586,6 +2654,47 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
                     required={counterRequired && !km && !heures} />
                 )}
               </div>
+            </section>
+          )}
+
+          {/* Accident / incident (V5 §9) */}
+          {isAccident && (
+            <section className="rounded-xl border-2 border-rose-200 bg-rose-50 p-3 space-y-3">
+              <div>
+                <SectionLabel>Nature <span className="text-red-600">*</span></SectionLabel>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {Object.entries(TYPES_ACCIDENT).map(([k, l]) => (
+                    <button key={k} type="button" onClick={() => setAccidentType(k)}
+                      className={`py-2 rounded-lg text-xs font-bold border-2 ${accidentType === k ? "bg-rose-700 text-white border-rose-700" : "bg-white text-slate-600 border-slate-200"}`}>{l}</button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <SectionLabel>Gravité <span className="text-red-600">*</span></SectionLabel>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {Object.entries(GRAVITES).map(([k, l]) => (
+                    <button key={k} type="button" onClick={() => setAccidentGravite(k)}
+                      className={`py-2 rounded-lg text-xs font-bold border-2 ${accidentGravite === k ? "bg-rose-700 text-white border-rose-700" : "bg-white text-slate-600 border-slate-200"}`}>{l}</button>
+                  ))}
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={accidentImmobilise} onChange={(e) => setAccidentImmobilise(e.target.checked)} /> Le matériel ne peut plus travailler (immobilisé)</label>
+              {accidentImmobilise && (
+                <select value={accidentEtat} onChange={(e) => setAccidentEtat(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
+                  <option value="panne">En panne (réparation nécessaire)</option><option value="arret">À l'arrêt complet (expertise, immobilisation administrative…)</option>
+                </select>
+              )}
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={accidentHse} onChange={(e) => setAccidentHse(e.target.checked)} /> Déclaration HSE faite / à faire</label>
+              <input value={accidentTemoins} onChange={(e) => setAccidentTemoins(e.target.value)} placeholder="Conducteur et témoins concernés (si connus)" className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+              <input value={accidentMesures} onChange={(e) => setAccidentMesures(e.target.value)} placeholder="Mesures immédiates prises" className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+              <p className="text-xs text-rose-900 italic">En cas de danger ou de blessure : protéger les personnes d'abord (procédure HSE). Les photos peuvent être ajoutées plus tard ; aucun diagnostic médical ici.</p>
+            </section>
+          )}
+          {(isLavage || isDaily) && (
+            <section className="rounded-xl border-2 border-sky-200 bg-sky-50 p-3 space-y-2">
+              {isLavage && <input value={lavageType} onChange={(e) => setLavageType(e.target.value)} placeholder="Type de lavage (complet, châssis, cabine…)" className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />}
+              <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={indisponible} onChange={(e) => setIndisponible(e.target.checked)} /> Le matériel est indisponible pendant {isLavage ? "le lavage" : "l'entretien"}</label>
+              <p className="text-xs text-sky-900">Sinon le matériel reste opérationnel (événement parallèle). La fin se déclare dans le Tableau de bord (« Changer l'état »).</p>
             </section>
           )}
 
@@ -3679,7 +3788,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 // =====================================================================
 // HISTORY VIEW
 // =====================================================================
-function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJustificatif }) {
+function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJustificatif, onFiche }) {
   const [filterType, setFilterType] = useState("all");
   const [filterCamion, setFilterCamion] = useState("");
   const [filterMaint, setFilterMaint] = useState("");
@@ -3793,7 +3902,7 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJ
         <div className="space-y-2">
           {filtered.map((e) => (
             <EntryCard key={e.id} entry={e} onDelete={onDelete} onCloseTask={onCloseTask} isAdmin={isAdmin} onOpenOt={onOpenOt}
-              onAddJustificatif={onAddJustificatif} />
+              onAddJustificatif={onAddJustificatif} onFiche={onFiche} />
           ))}
         </div>
       )}
