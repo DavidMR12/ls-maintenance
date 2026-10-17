@@ -43,3 +43,12 @@ describe("Opérations — séjours et droits", () => {
     expect(estChauffeur(l[0])).toBe(true);
   });
 });
+
+describe("Réglages : « Tous les superviseurs » (18/10/2026)", () => {
+  it("un superviseur sans site garde l'accès au module en consultation, sans droit de saisie", () => {
+    const cfg = fusionnerConfigOps({ superviseurs: [{ uid: "s1", nom: "SEKA", sites: [] }] });
+    expect(cfg.superviseurs).toHaveLength(1);
+    expect(accesOps({ uid: "s1" }, cfg)).toBe(true);
+    expect(peutEcrireSur({ uid: "s1" }, cfg, "Tongon")).toBe(false);
+  });
+});

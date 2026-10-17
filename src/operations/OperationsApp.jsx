@@ -519,7 +519,26 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
     const s = v.superviseurs.find((y) => y.uid === x.uid) || { uid: x.uid, nom: x.nom, sites: [], horsSite: false };
     const n = { ...s, ...champs };
     const reste = v.superviseurs.filter((y) => y.uid !== x.uid);
-    return { ...v, superviseurs: n.sites.length || n.horsSite ? [...reste, n] : reste };
+    // Sans site : le superviseur garde l'accès au module en consultation (retrait par le bouton « Retirer »)
+    return { ...v, superviseurs: [...reste, n] };
+  });
+  const retirerSup = (uid) => setC((v) => ({ ...v, superviseurs: v.superviseurs.filter((y) => y.uid !== uid) }));
+  /**
+   * « Tous les superviseurs » (demande de David, 18/10/2026) : chaque compte dont le poste contient SUPERVISEUR est ajouté ;
+   * superviseur HSE → Responsable HSE, superviseur Maintenance → Responsable Maintenance, les autres → Superviseurs de
+   * site sans site (accès au module en consultation ; cocher ensuite leurs sites pour la saisie). Rien n'est retiré.
+   */
+  const tousLesSuperviseurs = () => setC((v) => {
+    const n = { ...v, superviseurs: [...v.superviseurs], hse: [...v.hse], maintenance: [...v.maintenance] };
+    let ajoutes = 0;
+    for (const x of comptes.filter((y) => /SUPERVIS/i.test(y.poste || ""))) {
+      const role = /HSE/i.test(x.poste) ? "hse" : /MAINTENANCE/i.test(x.poste) ? "maintenance" : "superviseurs";
+      if (n[role].some((y) => y.uid === x.uid)) continue;
+      n[role].push(role === "superviseurs" ? { uid: x.uid, nom: x.nom, sites: [], horsSite: false } : { uid: x.uid, nom: x.nom });
+      ajoutes++;
+    }
+    onToast(ajoutes ? `${ajoutes} compte(s) ajouté(s) : cochez leurs sites puis « Enregistrer les paramètres »` : "Tous les superviseurs sont déjà dans les listes");
+    return n;
   });
   const [qui, setQui] = useState("");
   const enregistrer = async () => { setEnvoi(true); await lancer(onToast, "enregistrerConfigOps", c, "Rôles Opérations enregistrés"); setEnvoi(false); };
@@ -545,7 +564,15 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
       {liste("maintenance", "Responsable Maintenance (tickets)", "Reçoit les alertes camion 9 jours et panne de plus de 48 h, et suit les tickets Maintenance.")}
       {liste("hse", "Responsable HSE (équipes HSE)", "Déclare les équipes HSE sur tous les sites et consulte le module ; ne saisit ni affectation ni convoi.")}
       <Carte titre={`Superviseurs de site (${c.superviseurs.length})`}>
-        {c.superviseurs.map((s) => <div key={s.uid} className="text-sm py-1 border-b border-slate-100"><b>{s.nom}</b> · {s.sites.join(", ") || "—"}{s.horsSite ? " · Hors site" : ""} <button onClick={() => setQui(s.uid)} className="text-xs text-ls-blue-700 underline ml-1">modifier</button></div>)}
+        <button onClick={tousLesSuperviseurs} className="w-full py-2 rounded-lg bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-800 font-bold text-sm">Tous les superviseurs (comptes dont le poste contient « superviseur »)</button>
+        <p className="text-xs text-slate-500">Sans site coché : accès au module en consultation. Les sites cochés donnent la saisie sur ces sites.</p>
+        {c.superviseurs.map((s) => (
+          <div key={s.uid} className="text-sm py-1 border-b border-slate-100 flex items-center gap-2">
+            <span className="flex-1 min-w-0"><b>{s.nom}</b> · {s.sites.join(", ") || <span className="text-amber-700">consultation (aucun site)</span>}{s.horsSite ? " · Hors site" : ""}</span>
+            <button onClick={() => setQui(s.uid)} className="text-xs text-ls-blue-700 underline">sites</button>
+            <button onClick={() => retirerSup(s.uid)} className="text-xs text-red-600 underline">retirer</button>
+          </div>
+        ))}
         <Champ label="Ajouter ou modifier un superviseur">
           <select value={qui} onChange={(e) => setQui(e.target.value)} className={classeChamp}><option value="">Choisir un compte</option>{comptes.map((x) => <option key={x.uid} value={x.uid}>{x.nom}</option>)}</select>
         </Champ>
