@@ -23,7 +23,8 @@ import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./mai
 import { DemandesPieces } from "./maintenance/DemandesPieces";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
 import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe } from "../functions/shared/maintenance/cycle.js";
-import { OngletPneumatiques, ReprisePneus } from "./maintenance/PneusStock";
+import { OngletPneumatiques, ReprisePneus, BoutonReceptionLot } from "./maintenance/PneusStock";
+import { PNEU_CONFIGS, pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../functions/shared/maintenance/schema-pneus.js";
 import { RapportsMaintenance } from "./maintenance/RapportsMaintenance";
 import { statutPhotos, LIBELLES_PHOTO, TYPES_ACCIDENT, GRAVITES, diagnosticComplet } from "../functions/shared/maintenance/etats.js";
 import OperationsApp, { accesOps } from "./operations/OperationsApp";
@@ -1312,7 +1313,7 @@ export default function App() {
             ) : (
               <div className="p-4">
                 <PneusView entries={entries} pneus={pneus} journalPneus={journalPneus} me={me} isAdmin={isAdmin}
-                  onCommit={handleCommitPneus} />
+                  onCommit={handleCommitPneus} lots={{ session, cfgOps: configOps, sites: SITES, onToast: showToast }} />
               </div>
             )}
           </div>
@@ -4024,50 +4025,6 @@ const PNEU_MOTIFS = [
 ];
 const PNEU_SCULPTURE_ALERTE = 3; // mm : en dessous, le pneu est signalé
 
-// Configurations : essieux [code, 1 = roues simples | 2 = jumelées] + roue de secours
-const PNEU_CONFIGS = {
-  "8x4": { essieux: [["E1", 1], ["E2", 1], ["E3", 2], ["E4", 2]], secours: "RS" },
-  "6x4": { essieux: [["E1", 1], ["E2", 2], ["E3", 2]], secours: "RS" },
-  "R3": { essieux: [["R1", 2], ["R2", 2], ["R3", 2]], secours: "RSR", remorque: true },
-  "4x2": { essieux: [["E1", 1], ["E2", 1]], secours: "RS" },
-};
-// Engins de chantier et motos : pas de schéma (chenilles / à définir)
-const PNEU_CONFIG_PAR_FAMILLE = {
-  BENNES: ["8x4"], "SEMI-REMORQUES": ["6x4", "R3"], CITERNES: ["6x4"], PLATEAUX: ["6x4"],
-  "PORTE-CHAR": ["6x4", "R3"], TRACTEURS: ["6x4"], VL: ["4x2"],
-};
-// Un attelage (sans compteur) n'a pas de schéma propre : ses pneus sont sur celui du porteur
-const pneuConfigs = (engin) => (engin && engin.compteur && PNEU_CONFIG_PAR_FAMILLE[engin.famille]) || [];
-
-const TIRE_W = 38;
-const TIRE_H = 50;
-const X_SIMPLE = { G: 105, D: 255 };
-const X_JUMELE = { GE: 78, GI: 124, DI: 236, DE: 282 };
-
-/** Géométrie du schéma vue de dessus (viewBox 360 de large) */
-function schemaPneus(configs) {
-  const tires = [];
-  const blocks = [];
-  const axles = [];
-  let y = 12;
-  configs.forEach((c) => {
-    const cfg = PNEU_CONFIGS[c];
-    const top = y;
-    y += cfg.remorque ? 22 : 40;
-    cfg.essieux.forEach(([code, n]) => {
-      const cy = y + TIRE_H / 2;
-      const xs = n === 1 ? X_SIMPLE : X_JUMELE;
-      Object.entries(xs).forEach(([side, x]) => tires.push({ code: code + side, x, y: cy }));
-      axles.push(cy);
-      y += TIRE_H + 14;
-    });
-    tires.push({ code: cfg.secours, x: 180, y: y + TIRE_H / 2, secours: true });
-    y += TIRE_H + 10;
-    blocks.push({ top, bottom: y, remorque: !!cfg.remorque });
-    y += 14;
-  });
-  return { tires, blocks, axles, height: y };
-}
 
 const todayISO = () => {
   const d = new Date();
@@ -4308,7 +4265,7 @@ async function importerInventaireInitial(pneus, me, onCommit) {
 }
 
 // ---------- Écran ----------
-function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit }) {
+function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit, lots }) {
   const [tab, setTab] = useState("schema");
   const [sheet, setSheet] = useState(null); // { kind, ...contexte }
 
@@ -4326,6 +4283,8 @@ function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit }) {
       {tab === "schema" && (
         <PneusSchemaTab entries={entries} pneus={pneus} journalPneus={journalPneus} openSheet={setSheet} />
       )}
+      {/* Avenant V94b : plusieurs pneus reçus → réception d'un lot (une ligne par pneu : série, camion, position) */}
+      {tab === "stock" && lots?.session && <BoutonReceptionLot {...lots} pneus={pneus} />}
       {tab === "stock" && <PneusStockTab pneus={pneus} openSheet={setSheet} />}
       {isAdmin && tab === "stock" && (
         <button onClick={() => importerInventaireInitial(pneus, me, onCommit)}
@@ -4517,7 +4476,7 @@ function PneusStockTab({ pneus, openSheet }) {
     <div className="space-y-3">
       <button onClick={() => openSheet({ kind: "entree" })}
         className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white font-bold flex items-center justify-center gap-2">
-        <Plus className="w-5 h-5" /> Entrée en stock
+        <Plus className="w-5 h-5" /> Entrée d'un seul pneu
       </button>
       <div className="grid grid-cols-3 gap-1.5">
         {["STOCK", "REPARATION", "RECHAPAGE", "REBUT", "FOURNISSEUR", "CAMION"].map((l) => (

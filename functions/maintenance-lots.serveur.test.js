@@ -107,6 +107,25 @@ describe("Avenant V94b — pneus : un registre, un numéro de série par pneu", 
     expect(await L.tournerRelanceSeries(t + 86400000)).toBe(1); // et chaque jour suivant
   });
 
+  it("Réception ligne par ligne (Léonie) : n° de série + camion + position ; sans camion « en attente » ; posé plus tard en touchant le pneu", async () => {
+    ecrire("pneus/OCC1", { serial: "OCC1", location: "CAMION", immat: "1791LR01", position: "E1G" });
+    const lignes = [{ serie: "S0001", immat: "1791LR01", position: "E1D" }, { serie: "S0002" }, { serie: "S0003" }];
+    await expect(C.receptionnerLotMaintenance(req("supT", { site: "Tongon", qte: 3, dim: "315/80 R22.5", date: "2026-10-17", lignes: [{ serie: "S0001", immat: "1791LR01", position: "E1G" }] })))
+      .rejects.toThrow(/déjà occupée par le pneu OCC1/);
+    await expect(C.receptionnerLotMaintenance(req("supT", { site: "Tongon", qte: 3, dim: "315/80 R22.5", date: "2026-10-17", lignes: [{ serie: "S0001", immat: "1791LR01" }] })))
+      .rejects.toThrow(/le camion ET la position/);
+    const { num } = await C.receptionnerLotMaintenance(req("supT", { site: "Tongon", qte: 3, dim: "315/80 R22.5", date: "2026-10-17", lignes }));
+    expect(lot(num)).toMatchObject({ identifies: 3, statut: "complet" });
+    expect(base.get("pneus/S0001").data).toMatchObject({ location: "CAMION", immat: "1791LR01", position: "E1D", lieu: "" });
+    expect(base.get("pneus/S0002").data).toMatchObject({ location: "STOCK", lieu: "Tongon" });
+    const journal = dansCollection("journal_pneus").map((k) => base.get(k).data);
+    expect(journal.filter((j) => j.type.startsWith("POSE")).map((j) => [j.seriePose, j.immat, j.position])).toEqual([["S0001", "1791LR01", "E1D"]]);
+    await expect(C.poserPneuEnAttente(req("mec", { serie: "S0002", immat: "1791LR01", position: "E1D" }, null, "saisie"))).rejects.toThrow(/déjà occupée par le pneu S0001/);
+    await C.poserPneuEnAttente(req("mec", { serie: "s0002", immat: "1791LR01", position: "E2G" }, null, "saisie"));
+    expect(base.get("pneus/S0002").data).toMatchObject({ location: "CAMION", immat: "1791LR01", position: "E2G", lieuAvantPose: "Tongon" });
+    await expect(C.poserPneuEnAttente(req("mec", { serie: "S0002", immat: "1791LR01", position: "E2D" }, null, "saisie"))).rejects.toThrow(/n'est pas en stock/);
+  });
+
   it("T10 / T11 : un numéro existant ou saisi deux fois est refusé ; jamais plus de numéros que de pneus ; complet quand tout est identifié", async () => {
     const { num } = await C.receptionnerLotMaintenance(req("kamara", { site: "Tongon", qte: 3, dim: "12R22.5", date: "2026-10-17", series: ["AB1234"] }));
     await expect(C.completerSeriesLot(req("ibra", { num, series: ["AB1234"] }))).rejects.toThrow(/existe déjà/);

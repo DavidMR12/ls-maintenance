@@ -4,7 +4,7 @@
 // ajout des numéros de série, reprise contrôlée des pneus saisis comme pièces. Écritures : functions/maintenance-lots.js.
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
-import { CircleDot, Plus, Loader2 } from "lucide-react";
+import { CircleDot, Plus, Loader2, Search } from "lucide-react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
@@ -13,6 +13,99 @@ import { lireSeries } from "../../functions/shared/caisse/pneus.js";
 import { etatLot, peutReceptionnerLot, ORIGINES_LOT, QUALITES_LOT, MAX_LOT } from "../../functions/shared/maintenance/lots-pneus.js";
 import { HORS_SITE } from "../../functions/shared/operations/index.js";
 import { commandeMnt } from "./maintenance-service";
+import { ENGINS, getEngin, enginId } from "../data/parc";
+import { pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../../functions/shared/maintenance/schema-pneus.js";
+
+/** Engins qui ont un schéma de pneus (camions, citernes, VL…) */
+const ENGINS_SCHEMA = ENGINS.filter((e) => pneuConfigs(e).length);
+const lignesVides = (n) => Array.from({ length: n }, () => ({ serie: "", immat: "", position: "" }));
+
+/** Schéma du camion : positions occupées (registre), déjà choisies dans la saisie, libres (à toucher) */
+function SchemaPositions({ immat, pneus, prises = [], onChoisir, onClose }) {
+  const schema = useMemo(() => schemaPneus(pneuConfigs(getEngin(immat))), [immat]);
+  const montes = useMemo(() => {
+    const m = {};
+    Object.values(pneus || {}).forEach((t) => { if (t.location === "CAMION" && enginId(t.immat) === enginId(immat)) m[t.position] = t; });
+    return m;
+  }, [pneus, immat]);
+  return (
+    <Fenetre titre={`${immat} — choisir la position`} onClose={onClose}>
+      <svg viewBox={`0 0 360 ${schema.height}`} className="w-full max-w-xs mx-auto block select-none">
+        {schema.blocks.map((b, i) => (
+          <g key={i}>
+            <rect x={150} y={b.top + (b.remorque ? 0 : 30)} width={60} height={b.bottom - b.top - (b.remorque ? 0 : 30)} rx={6} fill="#e2e8f0" />
+            {!b.remorque && <><rect x={100} y={b.top} width={160} height={30} rx={8} fill="#cbd5e1" /><text x={180} y={b.top + 19} textAnchor="middle" fontSize="11" fontWeight="700" fill="#475569">AVANT</text></>}
+            {b.remorque && <text x={180} y={b.top + 14} textAnchor="middle" fontSize="10" fontWeight="700" fill="#64748b">REMORQUE</text>}
+          </g>
+        ))}
+        {schema.axles.map((y, i) => <line key={i} x1={78} x2={282} y1={y} y2={y} stroke="#94a3b8" strokeWidth="4" />)}
+        {schema.tires.map((t) => {
+          const occ = montes[t.code]; const prise = prises.includes(t.code); const libre = !occ && !prise;
+          return (
+            <g key={t.code} role="button" tabIndex={libre ? 0 : -1} aria-label={`Position ${t.code}${occ ? ` occupée (${occ.serial})` : prise ? " déjà choisie" : " libre"}`}
+              onClick={() => libre && onChoisir(t.code)} onKeyDown={(e) => { if (libre && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onChoisir(t.code); } }}
+              className={libre ? "cursor-pointer outline-none" : "outline-none"}>
+              <rect x={t.x - TIRE_W / 2} y={t.y - TIRE_H / 2} width={TIRE_W} height={TIRE_H} rx={8} fill={occ ? "#64748b" : prise ? "#f59e0b" : "#ffffff"}
+                stroke={libre ? "#16a34a" : "#1e293b"} strokeWidth={libre ? 2.5 : 1.5} strokeDasharray={libre ? "5 4" : undefined} />
+              <text x={t.x} y={t.y + 3} textAnchor="middle" fontSize="9" fontWeight="800" fill={libre ? "#166534" : "#ffffff"} pointerEvents="none">{t.code}</text>
+            </g>
+          );
+        })}
+      </svg>
+      <p className="text-xs text-slate-600 text-center mt-2">Touchez une position libre (pointillés verts). Gris : pneu déjà monté. Orange : déjà choisie pour un autre pneu de ce lot.</p>
+    </Fenetre>
+  );
+}
+
+/**
+ * Une ligne par pneu reçu (demande de Léonie, 17/10/2026) : n° de série, camion affecté, position sur le schéma.
+ * Sans camion : « en attente » (en stock sur le site). Coller une liste remplit les numéros dans l'ordre.
+ */
+function EditeurLignes({ lignes, setLignes, pneus }) {
+  const [schema, setSchema] = useState(null);
+  const [colle, setColle] = useState("");
+  const maj = (i, c) => setLignes(lignes.map((l, j) => (j === i ? { ...l, ...c } : l)));
+  const remplir = () => {
+    const liste = lireSeries(colle);
+    let k = 0;
+    setLignes(lignes.map((l) => (!l.serie && k < liste.length ? { ...l, serie: liste[k++] } : l)));
+    setColle("");
+  };
+  return (
+    <div className="space-y-2">
+      <details className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs">
+        <summary className="font-bold text-slate-700 cursor-pointer">Coller une liste de numéros (facultatif)</summary>
+        <textarea value={colle} onChange={(e) => setColle(e.target.value)} rows={3} className={`${classeChamp} mt-1`} placeholder="Un numéro par ligne : ils remplissent les lignes vides dans l'ordre" />
+        <button type="button" disabled={!colle.trim()} onClick={remplir} className="mt-1 px-3 py-1.5 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold">Remplir les lignes</button>
+      </details>
+      <div className="grid grid-cols-[1.6rem_1fr_6.5rem_4.2rem] gap-1 text-[11px] font-bold text-slate-500 uppercase px-0.5">
+        <span>#</span><span>N° de série</span><span>Camion</span><span>Position</span>
+      </div>
+      <div className="max-h-[50vh] overflow-y-auto space-y-1 pr-0.5">
+        {lignes.map((l, i) => (
+          <div key={i} className="grid grid-cols-[1.6rem_1fr_6.5rem_4.2rem] gap-1 items-center">
+            <span className="text-xs text-slate-400 text-right pr-1">{i + 1}</span>
+            <input value={l.serie} onChange={(e) => maj(i, { serie: e.target.value.toUpperCase() })} className="min-w-0 border rounded-lg px-2 py-2 text-sm font-mono" placeholder="N° série" aria-label={`N° de série du pneu ${i + 1}`} />
+            <select value={l.immat} onChange={(e) => maj(i, { immat: e.target.value, position: "" })} className="min-w-0 border rounded-lg px-1 py-2 text-xs" aria-label={`Camion du pneu ${i + 1}`}>
+              <option value="">En attente</option>
+              {ENGINS_SCHEMA.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}
+            </select>
+            <button type="button" disabled={!l.immat} onClick={() => setSchema(i)}
+              className={`py-2 rounded-lg text-xs font-bold ${l.position ? "bg-emerald-600 text-white" : l.immat ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-slate-100 text-slate-400"}`}>
+              {l.position || (l.immat ? "Choisir" : "—")}
+            </button>
+          </div>
+        ))}
+      </div>
+      {schema !== null && (
+        <SchemaPositions immat={lignes[schema].immat} pneus={pneus} prises={lignes.filter((x, j) => j !== schema && x.immat === lignes[schema].immat && x.position).map((x) => x.position)}
+          onChoisir={(code) => { maj(schema, { position: code }); setSchema(null); }} onClose={() => setSchema(null)} />
+      )}
+    </div>
+  );
+}
+const lignesSaisies = (lignes) => lignes.filter((l) => l.serie.trim()).map((l) => ({ serie: l.serie.trim(), immat: l.immat, position: l.position }));
+const incompletes = (lignes) => lignes.some((l) => l.serie.trim() && l.immat && !l.position);
 
 async function lancer(onToast, type, data, message) {
   try { const r = await commandeMnt(type, data); if (message) onToast("✅ " + (typeof message === "function" ? message(r) : message)); return r || true; }
@@ -83,54 +176,65 @@ export function OngletPneumatiques({ session, cfgOps, sites, pneus, site, onToas
           {recents.map((l) => <div key={l.num} className="text-xs py-1 border-b border-slate-100 last:border-0"><b>{l.num}</b> · {l.site} · {l.qte} × {l.dim} {l.marque}{l.fournisseur ? ` · ${l.fournisseur}` : ""}</div>)}
         </Carte>
       )}
-      {reception && <FenetreReception session={session} cfgOps={cfgOps} sites={sites} siteDefaut={site} onToast={onToast} onClose={() => setReception(false)} />}
-      {completer && <FenetreSeries lot={completer} onToast={onToast} onClose={() => setCompleter(null)} />}
+      <PneusEnAttente pneus={liste} registre={pneus} site={site} onToast={onToast} />
+      {reception && <FenetreReception session={session} cfgOps={cfgOps} sites={sites} siteDefaut={site} pneus={pneus} onToast={onToast} onClose={() => setReception(false)} />}
+      {completer && <FenetreSeries lot={completer} pneus={pneus} onToast={onToast} onClose={() => setCompleter(null)} />}
     </div>
   );
 }
 
-function FenetreReception({ session, cfgOps, sites, siteDefaut, onToast, onClose }) {
-  const [v, setV] = useState({ site: siteDefaut || "", date: new Date().toISOString().slice(0, 10), qte: "", dim: "", marque: "", qual: "Neuf", fournisseur: "", fact: "", pu: "", note: "", series: "" });
+function FenetreReception({ session, cfgOps, sites, siteDefaut, pneus, onToast, onClose }) {
+  const [v, setV] = useState({ site: siteDefaut || "", date: new Date().toISOString().slice(0, 10), qte: "", dim: "", marque: "", qual: "Neuf", fournisseur: "", fact: "", pu: "", note: "" });
+  const [lignes, setLignes] = useState([]);
   const [envoi, setEnvoi] = useState(false);
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
-  const series = lireSeries(v.series);
+  // La quantité ouvre autant de lignes (les lignes déjà remplies sont gardées)
+  const changerQte = (q) => {
+    const n = Math.min(MAX_LOT, Number(q) || 0);
+    set("qte", q);
+    setLignes((l) => (n > l.length ? [...l, ...lignesVides(n - l.length)] : l.slice(0, n)));
+  };
+  const saisies = lignesSaisies(lignes);
   const sitesPossibles = [...sites, HORS_SITE].filter((s) => peutReceptionnerLot(session, cfgOps, s));
-  const ok = v.site && Number(v.qte) > 0 && Number(v.qte) <= MAX_LOT && v.dim.trim() && series.length <= Number(v.qte);
+  const ok = v.site && Number(v.qte) > 0 && Number(v.qte) <= MAX_LOT && v.dim.trim() && !incompletes(lignes);
   return (
     <Fenetre titre="Réception d'un lot de pneus" onClose={onClose}>
       <div className="grid grid-cols-2 gap-2">
         <Champ label="Site" requis><select value={v.site} onChange={(e) => set("site", e.target.value)} className={classeChamp}><option value="">Choisir…</option>{sitesPossibles.map((s) => <option key={s} value={s}>{s}</option>)}</select></Champ>
         <Champ label="Date de réception" requis><input type="date" value={v.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
-        <Champ label="Quantité reçue" requis><input inputMode="numeric" value={v.qte} onChange={(e) => set("qte", e.target.value.replace(/\D/g, ""))} className={classeChamp} /></Champ>
+        <Champ label="Quantité reçue" requis><input inputMode="numeric" value={v.qte} onChange={(e) => changerQte(e.target.value.replace(/\D/g, ""))} className={classeChamp} /></Champ>
         <Champ label="Dimension" requis><input value={v.dim} onChange={(e) => set("dim", e.target.value)} className={classeChamp} placeholder="315/80 R22.5" /></Champ>
         <Champ label="Marque"><input value={v.marque} onChange={(e) => set("marque", e.target.value)} className={classeChamp} /></Champ>
         <Champ label="Qualité"><select value={v.qual} onChange={(e) => set("qual", e.target.value)} className={classeChamp}>{QUALITES_LOT.map((q) => <option key={q}>{q}</option>)}</select></Champ>
         <Champ label="Fournisseur"><input value={v.fournisseur} onChange={(e) => set("fournisseur", e.target.value)} className={classeChamp} /></Champ>
         <Champ label="BL / facture"><input value={v.fact} onChange={(e) => set("fact", e.target.value)} className={classeChamp} /></Champ>
       </div>
-      <Champ label={`N° de série déjà lus (facultatif : ${series.length} / ${v.qte || 0})`}>
-        <textarea value={v.series} onChange={(e) => set("series", e.target.value)} rows={4} className={classeChamp} placeholder="Un numéro par ligne ; les autres se saisissent plus tard" />
-      </Champ>
-      {series.length > Number(v.qte || 0) && <p className="text-xs text-red-700 mb-2">Plus de numéros que de pneus reçus.</p>}
+      {lignes.length > 0 && (
+        <div className="mb-2">
+          <div className="text-xs font-bold text-slate-700 mb-1">Les {lignes.length} pneus : {saisies.length} numéro(s) saisi(s){saisies.length < lignes.length ? ` · ${lignes.length - saisies.length} à compléter plus tard` : ""}</div>
+          <EditeurLignes lignes={lignes} setLignes={setLignes} pneus={pneus} />
+          {incompletes(lignes) && <p className="text-xs text-red-700 mt-1">Choisir la position sur le schéma pour chaque pneu affecté à un camion.</p>}
+        </div>
+      )}
       <p className="text-xs text-slate-500 mb-2">Un pneu acheté par une demande d'achat crée son lot tout seul à la réception de la demande. Ici : livraison sans demande, ou correction.</p>
-      <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "receptionnerLotMaintenance", { ...v, series }, (x) => `Lot ${x?.num} reçu`); setEnvoi(false); if (r) onClose(); }}
+      <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "receptionnerLotMaintenance", { ...v, lignes: saisies }, (x) => `Lot ${x?.num} reçu`); setEnvoi(false); if (r) onClose(); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer le lot"}</button>
     </Fenetre>
   );
 }
 
-function FenetreSeries({ lot, onToast, onClose }) {
-  const [texte, setTexte] = useState("");
-  const [envoi, setEnvoi] = useState(false);
+function FenetreSeries({ lot, pneus, onToast, onClose }) {
   const e = etatLot(lot);
-  const series = lireSeries(texte);
+  const [lignes, setLignes] = useState(() => lignesVides(e.reste));
+  const [envoi, setEnvoi] = useState(false);
+  const saisies = lignesSaisies(lignes);
   return (
     <Fenetre titre={`${lot.num} — n° de série`} onClose={onClose}>
       <p className="text-sm text-slate-700 mb-2">{lot.site} · {lot.dim} {lot.marque} · {e.identifies} / {e.recus} identifiés · <b>reste {e.reste}</b></p>
-      <Champ label={`Numéros de série (${series.length} saisi(s))`}><textarea value={texte} onChange={(x) => setTexte(x.target.value)} rows={8} className={classeChamp} placeholder="Un numéro par ligne (ou séparés par ; ou ,)" autoFocus /></Champ>
-      {series.length > e.reste && <p className="text-xs text-red-700 mb-2">Il ne reste que {e.reste} pneu(s) à identifier.</p>}
-      <button disabled={!series.length || series.length > e.reste || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "completerSeriesLot", { num: lot.num, series }, (x) => (x?.reste ? `${series.length} pneu(s) identifié(s), reste ${x.reste}` : "Lot complet")); setEnvoi(false); if (r) onClose(); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer les numéros"}</button>
+      <EditeurLignes lignes={lignes} setLignes={setLignes} pneus={pneus} />
+      {incompletes(lignes) && <p className="text-xs text-red-700 mt-1">Choisir la position sur le schéma pour chaque pneu affecté à un camion.</p>}
+      <button disabled={!saisies.length || incompletes(lignes) || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "completerSeriesLot", { num: lot.num, lignes: saisies }, (x) => (x?.reste ? `${saisies.length} pneu(s) identifié(s), reste ${x.reste}` : "Lot complet")); setEnvoi(false); if (r) onClose(); }}
+        className="mt-2 w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : `Enregistrer ${saisies.length} pneu(s)`}</button>
     </Fenetre>
   );
 }
@@ -151,6 +255,57 @@ export function ReprisePneus({ item, onToast }) {
             className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer la reprise"}</button>
         </Fenetre>
       )}
+    </>
+  );
+}
+
+/** Pneus « en attente » (en stock) : on touche le pneu utilisé, on choisit le camion puis la position sur le schéma */
+function PneusEnAttente({ pneus, registre, site, onToast }) {
+  const [q, setQ] = useState("");
+  const [choix, setChoix] = useState(null); // { p, immat }
+  const [schema, setSchema] = useState(false);
+  const liste = pneus.filter((p) => p.location === "STOCK" && (!site || p.lieu === site) && (!q || `${p.serial} ${p.dimension} ${p.marque} ${p.lot || ""}`.toUpperCase().includes(q.toUpperCase())))
+    .sort((a, b) => String(a.lieu).localeCompare(String(b.lieu)) || String(a.serial).localeCompare(String(b.serial)));
+  const poser = async (position) => {
+    setSchema(false);
+    const r = await lancer(onToast, "poserPneuEnAttente", { serie: choix.p.serial, immat: choix.immat, position }, `${choix.p.serial} posé sur ${choix.immat} (${position})`);
+    if (r) setChoix(null);
+  };
+  return (
+    <Carte titre={`Pneus en attente de pose (${liste.length})`}>
+      <div className="relative mb-1"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="N° de série, dimension, lot" className={`${classeChamp} pl-9`} /></div>
+      {liste.slice(0, 100).map((p) => (
+        <button key={p.serial} onClick={() => setChoix({ p, immat: "" })} className="w-full text-left flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
+          <span className="min-w-0"><b className="font-mono">{p.serial}</b> <span className="text-xs text-slate-500">{p.dimension} {p.marque} · {p.lieu}{p.lot ? ` · ${p.lot}` : ""}</span></span>
+          <span className="text-xs font-bold text-ls-blue-700 whitespace-nowrap">Poser ›</span>
+        </button>
+      ))}
+      {liste.length > 100 && <p className="text-xs text-slate-500 mt-1">100 premiers affichés : précisez la recherche.</p>}
+      {!liste.length && <p className="text-sm text-slate-500">Aucun pneu en attente{site ? ` à ${site}` : ""}.</p>}
+      {choix && !schema && (
+        <Fenetre titre={`Poser ${choix.p.serial}`} onClose={() => setChoix(null)}>
+          <p className="text-sm text-slate-600 mb-2">{choix.p.dimension} {choix.p.marque} · en stock à {choix.p.lieu}</p>
+          <Champ label="Camion" requis>
+            <select value={choix.immat} onChange={(e) => setChoix({ ...choix, immat: e.target.value })} className={classeChamp}>
+              <option value="">Choisir…</option>{ENGINS_SCHEMA.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}
+            </select>
+          </Champ>
+          <button disabled={!choix.immat} onClick={() => setSchema(true)} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Choisir la position sur le schéma</button>
+        </Fenetre>
+      )}
+      {choix && schema && <SchemaPositions immat={choix.immat} pneus={registre} onChoisir={poser} onClose={() => setSchema(false)} />}
+    </Carte>
+  );
+}
+
+/** Bouton de l'écran Pneumatiques : réception d'un lot (plusieurs pneus d'un coup), pour les personnes habilitées */
+export function BoutonReceptionLot({ session, cfgOps, sites, pneus, onToast }) {
+  const [ouvert, setOuvert] = useState(false);
+  if (![...sites, HORS_SITE].some((s) => peutReceptionnerLot(session, cfgOps, s))) return null;
+  return (
+    <>
+      <button onClick={() => setOuvert(true)} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> Réception d'un lot (plusieurs pneus)</button>
+      {ouvert && <FenetreReception session={session} cfgOps={cfgOps} sites={sites} siteDefaut="" pneus={pneus} onToast={onToast} onClose={() => setOuvert(false)} />}
     </>
   );
 }

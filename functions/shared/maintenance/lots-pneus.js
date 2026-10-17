@@ -8,6 +8,7 @@
 // =============================================================
 import { normaliserSerie, cleSerie } from "../caisse/pneus.js";
 import { HORS_SITE } from "../operations/index.js";
+import { estCodePosition } from "./schema-pneus.js";
 
 export const MAX_LOT = 500;
 export const ORIGINES_LOT = { manuel: "Réception sur site", demande: "Demande d'achat", reprise: "Reprise du stock pièces", caisse: "Réception Caisse (avant V94)" };
@@ -56,14 +57,44 @@ export function etatLot(lot) {
 }
 
 /**
- * Ajout de numéros de série à un lot : chaque numéro devient une fiche du registre (statut STOCK sur le site du lot).
- * Refus : numéro trop court, en double dans la saisie, déjà connu du registre, ou plus de numéros que de pneus restants.
+ * Lignes saisies (demande de Léonie, 17/10/2026) : une ligne par pneu reçu = n° de série, camion affecté et position
+ * choisie sur le schéma ; sans camion, le pneu reste « en attente » en stock sur le site. Accepte aussi une simple
+ * liste de numéros. Lignes sans numéro ignorées (séries à compléter plus tard).
+ */
+export function nettoyerLignes(saisie = []) {
+  return (Array.isArray(saisie) ? saisie : []).map((x) => (typeof x === "string" ? { serie: x } : x || {}))
+    .map((x) => ({ serie: normaliserSerie(x.serie), immat: texte(x.immat, 30).toUpperCase(), position: texte(x.position, 6).toUpperCase() }))
+    .filter((x) => x.serie);
+}
+/**
+ * Poses demandées à la réception : position connue, camion et position ensemble, pas deux pneus sur la même position
+ * (dans la saisie ou déjà montés : `occupes` = { "IMMAT|POS": série }). Renvoie la liste des problèmes.
+ */
+export function controlerPoses(lignes, occupes = {}) {
+  const pb = []; const vues = new Set();
+  for (const l of lignes) {
+    if (!l.immat && !l.position) continue;
+    if (!l.immat || !l.position) { pb.push(`${l.serie} : choisir le camion ET la position (ou laisser les deux vides : pneu en attente).`); continue; }
+    if (!estCodePosition(l.position)) { pb.push(`${l.serie} : position inconnue (${l.position}).`); continue; }
+    const k = `${l.immat}|${l.position}`;
+    if (vues.has(k)) pb.push(`${l.immat} ${l.position} choisie pour deux pneus.`);
+    else if (occupes[k]) pb.push(`${l.immat} ${l.position} : déjà occupée par le pneu ${occupes[k]} (le démonter d'abord dans Pneumatiques).`);
+    vues.add(k);
+  }
+  return pb;
+}
+
+/**
+ * Ajout de numéros de série à un lot : chaque numéro devient une fiche du registre, en stock sur le site du lot (en
+ * attente) ou monté sur le camion et la position choisis. Refus : numéro trop court, en double dans la saisie, déjà
+ * connu du registre, plus de numéros que de pneus restants, position invalide ou occupée.
  * Renvoie { pneus: [fiche], series: [numéros ajoutés] } ; lève une Error sinon.
  */
-export function ajouterSeries(lot, saisie = [], existants = {}, { now, par } = {}) {
+export function ajouterSeries(lot, saisie = [], existants = {}, { now, par, occupes = {} } = {}) {
   const { reste } = etatLot(lot);
   if (!reste) throw new Error("Toutes les séries de ce lot sont déjà enregistrées.");
-  const series = (Array.isArray(saisie) ? saisie : []).map(normaliserSerie).filter(Boolean);
+  const lignes = nettoyerLignes(saisie);
+  const series = lignes.map((l) => l.serie);
   if (!series.length) throw new Error("Saisir au moins un numéro de série.");
   if (series.length > reste) throw new Error(`Trop de numéros : il reste ${reste} pneu(s) à identifier dans ce lot.`);
   const vus = new Set();
@@ -74,10 +105,14 @@ export function ajouterSeries(lot, saisie = [], existants = {}, { now, par } = {
     if (existants[k]) throw new Error(`Le pneu ${s} existe déjà dans le registre.`);
     vus.add(k);
   }
+  const poses = controlerPoses(lignes, occupes);
+  if (poses.length) throw new Error(poses[0]);
   const date = new Date(now ?? Date.now()).toISOString().slice(0, 10);
-  const pneus = series.map((s) => ({
-    serial: s, cle: cleSerie(s), marque: lot.marque || "", dimension: lot.dim || "", etat: lot.qual === "Occasion" ? "OCCASION" : lot.qual === "Rechapé" ? "RECHAPE" : "NEUF",
-    sculpture: null, location: "STOCK", immat: "", position: "", lieu: lot.site, pu: lot.pu || 0, lot: lot.num, fournisseur: lot.fournisseur || "", fact: lot.fact || "",
+  const pneus = lignes.map((l) => ({
+    serial: l.serie, cle: cleSerie(l.serie), marque: lot.marque || "", dimension: lot.dim || "", etat: lot.qual === "Occasion" ? "OCCASION" : lot.qual === "Rechapé" ? "RECHAPE" : "NEUF",
+    sculpture: null, location: l.immat ? "CAMION" : "STOCK", immat: l.immat || "", position: l.position || "", lieu: l.immat ? "" : lot.site,
+    ...(l.immat ? { datePose: date, kmPose: null } : {}),
+    pu: lot.pu || 0, lot: lot.num, fournisseur: lot.fournisseur || "", fact: lot.fact || "",
     dateAchat: lot.date || date, dateEntree: date, note: "", creePar: par || null, createdAt: now ?? Date.now(),
   }));
   return { pneus, series };
@@ -103,4 +138,15 @@ export function relancesSeries(lots = []) {
     site, lots: liste, reste: liste.reduce((s, x) => s + x.reste, 0),
     texte: liste.map((x) => `lot ${x.num} : ${x.recus} reçus, ${x.identifies} identifiés, ${x.reste} à compléter`).join(" ; "),
   }));
+}
+
+/** Pose d'un pneu en attente (stock) : camion et position libres ; renvoie la fiche mise à jour ou lève une Error */
+export function poserPneuEnAttente(pneu, { immat, position, date, occupes = {} }) {
+  if (!pneu) throw new Error("Pneu introuvable dans le registre.");
+  if (pneu.location !== "STOCK") throw new Error(`Le pneu ${pneu.serial} n'est pas en stock (${pneu.location === "CAMION" ? `monté sur ${pneu.immat} ${pneu.position}` : pneu.location}).`);
+  const l = { serie: pneu.serial, immat: texte(immat, 30).toUpperCase(), position: texte(position, 6).toUpperCase() };
+  if (!l.immat || !l.position) throw new Error("Choisir le camion et la position.");
+  const pb = controlerPoses([l], occupes);
+  if (pb.length) throw new Error(pb[0]);
+  return { ...pneu, location: "CAMION", immat: l.immat, position: l.position, lieuAvantPose: pneu.lieu || "", lieu: "", datePose: date, kmPose: null };
 }

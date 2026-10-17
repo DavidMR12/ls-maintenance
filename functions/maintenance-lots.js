@@ -14,7 +14,7 @@
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { nettoyerLot, controlerLot, etatLot, ajouterSeries, peutReceptionnerLot, destinatairesLots, lotDeReprise, relancesSeries } from "./shared/maintenance/lots-pneus.js";
+import { nettoyerLot, controlerLot, etatLot, ajouterSeries, peutReceptionnerLot, destinatairesLots, lotDeReprise, relancesSeries, nettoyerLignes, poserPneuEnAttente } from "./shared/maintenance/lots-pneus.js";
 import { estPneu } from "./shared/maintenance/pieces.js";
 import { cleSerie } from "./shared/caisse/pneus.js";
 import { cleCompteur, formaterNumero, moisDe } from "./shared/caisse/index.js";
@@ -62,6 +62,31 @@ function ligneJournal(p, { now, u, lot }) {
     seriePose: p.serial, etatPose: p.etat, dimension: [p.marque, p.dimension].filter(Boolean).join(" / "), createdAt: FieldValue.serverTimestamp() };
 }
 
+/** Ligne de journal d'une pose (pneu neuf du lot posé à la réception, ou pneu en attente posé ensuite) */
+function lignePose(p, { now, u, bon = "", obs = "" }) {
+  const iso = new Date(now).toISOString();
+  return { ts: iso, date: iso.slice(0, 10), heure: iso.slice(11, 16), site: "", immat: p.immat, km: null, pneumaticien: "", superviseur: "", bon, obs, saisiPar: u?.nom || "",
+    origine: "maintenance", type: `POSE - PNEU ${p.etat}`, position: p.position, serieRetire: "", motif: "", sculptRetire: null, destination: "",
+    seriePose: p.serial, etatPose: p.etat, dimension: [p.marque, p.dimension].filter(Boolean).join(" / "), sculptPose: null, createdAt: FieldValue.serverTimestamp() };
+}
+/** Positions déjà occupées sur les camions concernés (lu dans la transaction) : { "IMMAT|POS": série } */
+async function positionsOccupees(tx, immats) {
+  const occ = {};
+  for (const immat of [...new Set(immats.filter(Boolean))]) {
+    const q = await tx.get(db().collection("pneus").where("immat", "==", immat));
+    q.docs.forEach((d) => { const p = d.data(); if (p.location === "CAMION" && p.position) occ[`${immat}|${p.position}`] = p.serial; });
+  }
+  return occ;
+}
+/** Écrit les fiches d'un ajout (entrée en stock, et pose si un camion est choisi) */
+function ecrireFiches(tx, pneus, { now, u, lot }) {
+  for (const pn of pneus) {
+    tx.set(db().doc(`pneus/${pn.cle}`), { ...pn, updatedAt: FieldValue.serverTimestamp() });
+    tx.set(db().collection("journal_pneus").doc(), ligneJournal({ ...pn, lieu: pn.lieu || lot.site }, { now, u, lot }));
+    if (pn.location === "CAMION") tx.set(db().collection("journal_pneus").doc(), lignePose(pn, { now, u, bon: lot.num, obs: `Posé à la réception du lot ${lot.num}` }));
+  }
+}
+
 /**
  * Prépare un lot dans une transaction : lit le compteur PN-AAMM (à appeler AVANT toute écriture) et renvoie une
  * fonction qui écrit le lot. Utilisé par la réception sur site, la reprise et la réception d'une demande d'achat.
@@ -90,20 +115,17 @@ async function receptionnerLotMaintenance(request) {
   const pb = controlerLot(l);
   if (pb.length) refus(pb[0]);
   if (!peutReceptionnerLot(u, cfg, l.site)) refus(`Réception réservée aux superviseurs de ${l.site}, aux responsables des opérations, au coordinateur et au responsable Maintenance.`, "permission-denied");
-  const saisie = Array.isArray(request.data?.series) ? request.data.series : [];
+  const saisie = nettoyerLignes(request.data?.lignes ?? request.data?.series ?? []);
   const now = Date.now();
   const num = await db().runTransaction(async (tx) => {
     const p = await preparerLot(tx, l, { origine: "manuel", par: signature(u) });
-    const refs = saisie.map((s) => cleSerie(s)).filter(Boolean).map((k) => db().doc(`pneus/${k}`));
     const existants = {};
-    for (const r of refs) { const s = await tx.get(r); if (s.exists) existants[s.id] = s.data(); }
-    const ajout = saisie.length ? metier(() => ajouterSeries(p.lot, saisie, existants, { now, par: signature(u) })) : { pneus: [], series: [] };
+    for (const x of saisie) { const s = await tx.get(db().doc(`pneus/${cleSerie(x.serie)}`)); if (s.exists) existants[s.id] = s.data(); }
+    const occupes = await positionsOccupees(tx, saisie.map((x) => x.immat));
+    const ajout = saisie.length ? metier(() => ajouterSeries(p.lot, saisie, existants, { now, par: signature(u), occupes })) : { pneus: [], series: [] };
     p.lot.series = ajout.series;
     p.ecrire();
-    for (const pn of ajout.pneus) {
-      tx.set(db().doc(`pneus/${pn.cle}`), { ...pn, updatedAt: FieldValue.serverTimestamp() });
-      tx.set(db().collection("journal_pneus").doc(), ligneJournal(pn, { now, u, lot: p.lot }));
-    }
+    ecrireFiches(tx, ajout.pneus, { now, u, lot: p.lot });
     return p.lot.num;
   });
   return { ok: true, num };
@@ -115,23 +137,20 @@ async function completerSeriesLot(request) {
   const cfg = await lireCfgOps();
   const num = texte(request.data?.num, 30);
   const ref = db().doc(`lots_pneus/${num}`);
-  const saisie = Array.isArray(request.data?.series) ? request.data.series.slice(0, 500) : [];
+  const saisie = nettoyerLignes(request.data?.lignes ?? request.data?.series ?? []).slice(0, 500);
   const now = Date.now();
   return db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
     if (!s.exists) refus("Lot introuvable.", "not-found");
     const lot = { num, ...s.data() };
     if (!peutReceptionnerLot(u, cfg, lot.site)) refus(`Réservé aux superviseurs de ${lot.site}, aux responsables des opérations, au coordinateur et au responsable Maintenance.`, "permission-denied");
-    const cles = saisie.map((x) => cleSerie(x)).filter(Boolean);
     const existants = {};
-    for (const k of cles) { const p = await tx.get(db().doc(`pneus/${k}`)); if (p.exists) existants[k] = p.data(); }
-    const ajout = metier(() => ajouterSeries(lot, saisie, existants, { now, par: signature(u) }));
+    for (const x of saisie) { const k = cleSerie(x.serie); const p = await tx.get(db().doc(`pneus/${k}`)); if (p.exists) existants[k] = p.data(); }
+    const occupes = await positionsOccupees(tx, saisie.map((x) => x.immat));
+    const ajout = metier(() => ajouterSeries(lot, saisie, existants, { now, par: signature(u), occupes }));
     const series = [...(lot.series || []), ...ajout.series];
     const e = etatLot({ ...lot, series });
-    for (const pn of ajout.pneus) {
-      tx.set(db().doc(`pneus/${pn.cle}`), { ...pn, updatedAt: FieldValue.serverTimestamp() });
-      tx.set(db().collection("journal_pneus").doc(), ligneJournal(pn, { now, u, lot }));
-    }
+    ecrireFiches(tx, ajout.pneus, { now, u, lot });
     tx.update(ref, { series, identifies: e.identifies, reste: e.reste, statut: e.statut, ...(e.statut === "complet" ? { completLe: now } : {}),
       histo: FieldValue.arrayUnion({ at: now, par: signature(u), action: `${ajout.series.length} série(s) ajoutée(s)` }) });
     return { ok: true, ...e };
@@ -168,7 +187,31 @@ async function reprendrePneusDuStock(request) {
   });
 }
 
-export const COMMANDES_LOTS = { receptionnerLotMaintenance, completerSeriesLot, reprendrePneusDuStock };
+/**
+ * Pneu « en attente » (en stock) posé quand on l'utilise : on touche le pneu, on choisit le camion et la position sur
+ * le schéma (demande de Léonie, 17/10/2026). Tout compte de la Maintenance ou habilité à recevoir les lots du site.
+ */
+async function poserPneuEnAttenteCmd(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  const cle = cleSerie(request.data?.serie);
+  const immat = texte(request.data?.immat, 30).toUpperCase();
+  const position = texte(request.data?.position, 6).toUpperCase();
+  const now = Date.now();
+  return db().runTransaction(async (tx) => {
+    const s = await tx.get(db().doc(`pneus/${cle}`));
+    if (!s.exists) refus("Pneu introuvable : vérifier le n° de série.", "not-found");
+    const p = s.data();
+    if (!(u.roleMaintenance || peutReceptionnerLot(u, cfg, p.lieu))) refus("Pose réservée à la Maintenance et aux responsables du site.", "permission-denied");
+    const occupes = await positionsOccupees(tx, [immat]);
+    const n = metier(() => poserPneuEnAttente(p, { immat, position, date: jour(now), occupes }));
+    tx.set(s.ref, { ...n, updatedAt: FieldValue.serverTimestamp() });
+    tx.set(db().collection("journal_pneus").doc(), lignePose(n, { now, u, bon: p.lot || "", obs: `Pneu en attente posé (stock ${p.lieu || "?"})` }));
+    return { ok: true, immat, position };
+  });
+}
+
+export const COMMANDES_LOTS = { receptionnerLotMaintenance, completerSeriesLot, reprendrePneusDuStock, poserPneuEnAttente: poserPneuEnAttenteCmd };
 
 /** Relance quotidienne (11 h) : par site, lots dont des numéros de série manquent ; une par site et par jour */
 export async function tournerRelanceSeries(maintenant = Date.now()) {
