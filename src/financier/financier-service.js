@@ -32,4 +32,9 @@ export async function envoyerPieceFin(file) {
 /** Lien de lecture d'une pièce (demandé à l'ouverture, jamais enregistré) */
 export const lienPieceFin = (path) => getDownloadURL(ref(storage, path));
 
+export function suivreRelevesFin(callback) {
+  return onSnapshot(collection(db, "fin_releves"), (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    (err) => { console.error("Relevés :", err); callback([]); });
+}
+
 export const commandeFin = (type, data) => appeler(type, data);

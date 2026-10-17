@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   fusionnerConfigFin, nettoyerOperation, controlerOperation, doublonsCheque, appliquerTransition, statutInitial, tableauBanque,
-  filtrerOperations, accesFinancier, peutGererFin, modeDepuisCaisse,
+  filtrerOperations, accesFinancier, peutGererFin, modeDepuisCaisse, controlerSaisieAvancee, relevesAttendus,
 } from "./index.js";
 
 const cfg = fusionnerConfigFin({ banques: [{ id: "sgbci", nom: "SGBCI", soldeDepart: 10_000_000, dateDepart: "2026-10-01" }, { id: "nsia", nom: "NSIA" }] });
@@ -43,12 +43,19 @@ describe("Financier — saisie et contrôles", () => {
 
 describe("Financier — statuts et droits", () => {
   const op = { categorie: "client", statut: "recu", dateReception: "2026-10-10" };
-  it("reçu → déposé (date, banque) → encaissé ; annulation réservée à la RAF / Direction, avec motif", () => {
-    expect(() => appliquerTransition(op, "encaisser", { date: "2026-10-12" }, { u: CAISSE, cfg })).toThrow(/Impossible/);
-    const d = appliquerTransition(op, "deposer", { date: "2026-10-11", banque: "sgbci" }, { u: CAISSE, cfg });
+  it("reçu → déposé (assistant, photo obligatoire) → encaissé (RAF) ; annulation réservée à la RAF / Direction, avec motif", () => {
+    expect(() => appliquerTransition(op, "encaisser", { date: "2026-10-12" }, { u: RAF, cfg })).toThrow(/Impossible/);
+    expect(() => appliquerTransition(op, "deposer", { date: "2026-10-11", banque: "sgbci" }, { u: CAISSE, cfg })).toThrow(/photo/);
+    const d = appliquerTransition(op, "deposer", { date: "2026-10-11", banque: "sgbci", piece: { path: "fin/pieces/x.jpg" } }, { u: CAISSE, cfg });
     expect(d.champs).toEqual({ statut: "depose", dateDepot: "2026-10-11", banque: "sgbci" });
-    const e = appliquerTransition({ ...op, ...d.champs }, "encaisser", { date: "2026-10-13" }, { u: CAISSE, cfg });
+    expect(() => appliquerTransition({ ...op, ...d.champs }, "encaisser", { date: "2026-10-13" }, { u: CAISSE, cfg })).toThrow(/RAF/);
+    const e = appliquerTransition({ ...op, ...d.champs }, "encaisser", { date: "2026-10-13" }, { u: RAF, cfg });
     expect(e.champs.statut).toBe("encaisse");
+    // Saisie directe d'un chèque déjà déposé ou encaissé : mêmes règles
+    const c = { categorie: "client", dateDepot: "2026-10-11" };
+    expect(controlerSaisieAvancee(c, CAISSE, [])).toMatch(/photo/);
+    expect(controlerSaisieAvancee(c, CAISSE, [{ path: "p" }])).toBeNull();
+    expect(controlerSaisieAvancee({ ...c, dateEncaissement: "2026-10-12" }, CAISSE, [{ path: "p" }])).toMatch(/RAF/);
     expect(() => appliquerTransition(op, "annuler", { motif: "Erreur de saisie" }, { u: CAISSE, cfg })).toThrow(/RAF/);
     expect(() => appliquerTransition(op, "annuler", {}, { u: RAF, cfg })).toThrow(/motif/);
     expect(appliquerTransition(op, "annuler", { motif: "Erreur de saisie" }, { u: RAF, cfg }).champs.statut).toBe("annule");
@@ -88,5 +95,15 @@ describe("Financier — solde par banque", () => {
     expect(filtrerOperations(l, { categorie: "client", du: "2026-10-01", au: "2026-10-31" }).map((o) => o.id)).toEqual(["a"]);
     expect(filtrerOperations(l, { tiers: "perse" }).map((o) => o.id)).toEqual(["b"]);
     expect(filtrerOperations(l, { tiers: "0012" }).map((o) => o.id)).toEqual(["a"]);
+  });
+});
+
+describe("Financier — relevés bancaires mensuels", () => {
+  it("un relevé par mois écoulé depuis le solde de départ ; en retard après le jour limite du mois suivant", () => {
+    const releves = [{ banque: "sgbci", mois: "2026-10" }];
+    const l = relevesAttendus(cfg, [], releves, "2026-12-06", 5).filter((r) => r.banque === "sgbci");
+    expect(l.map((r) => [r.mois, r.recu, r.echeance, r.enRetard])).toEqual([["2026-10", true, "2026-11-05", false], ["2026-11", false, "2026-12-05", true]]);
+    expect(relevesAttendus(cfg, [], releves, "2026-12-05", 5).find((r) => r.mois === "2026-11").enRetard).toBe(false);
+    expect(relevesAttendus(cfg, [], [], "2026-10-20", 5).filter((r) => r.banque === "sgbci")).toEqual([]); // mois en cours : rien
   });
 });

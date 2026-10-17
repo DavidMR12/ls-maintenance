@@ -53,6 +53,7 @@ export function fusionnerConfigFin(c) {
     typesImpot: liste(c?.typesImpot).length ? liste(c?.typesImpot) : [...TYPES_IMPOT_DEFAUT],
     // Seuils d'alerte des dépenses par service (jour, semaine, mois), modifiables par la RAF ou la Direction
     seuilsDepenses: fusionnerSeuils(c?.seuilsDepenses),
+    delaiReleve: Number.isInteger(Number(c?.delaiReleve)) && Number(c.delaiReleve) >= 1 && Number(c.delaiReleve) <= 28 ? Number(c.delaiReleve) : DELAI_RELEVE_DEFAUT,
   };
 }
 export const banqueDe = (cfg, id) => cfg.banques.find((b) => b.id === id) || null;
@@ -134,8 +135,10 @@ export function doublonsCheque(op, operations = []) {
  */
 export const TRANSITIONS = {
   client: {
-    deposer: { de: ["recu"], vers: "depose", libelle: "Déposé en banque" },
-    encaisser: { de: ["depose"], vers: "encaisse", libelle: "Encaissé" },
+    // Réponse de David (17/10/2026) : les assistants (comptabilité) déposent, avec la photo du chèque déposé ;
+    // la RAF passe « encaissé »
+    deposer: { de: ["recu"], vers: "depose", libelle: "Déposé en banque", piece: true },
+    encaisser: { de: ["depose"], vers: "encaisse", libelle: "Encaissé", gestion: true },
     rejeter: { de: ["recu", "depose"], vers: "rejete", libelle: "Rejeté / impayé", motif: true },
     annuler: { de: ["recu", "depose", "encaisse", "rejete"], vers: "annule", libelle: "Annulé", motif: true, gestion: true },
   },
@@ -155,6 +158,7 @@ export function appliquerTransition(op, action, data, { u, cfg }) {
   if (!t) throw new Error("Action inconnue.");
   if (!t.de.includes(op.statut)) throw new Error(`Impossible depuis l'état « ${statutDe(op).nom} ».`);
   if (t.gestion && !peutGererFin(u)) throw new Error("Réservé à la RAF et à la Direction.");
+  if (t.piece && !data?.piece) throw new Error("Joindre la photo du chèque déposé (ou du bordereau de dépôt).");
   const motif = texte(data?.motif, 300);
   if (t.motif && motif.length < 4) throw new Error("Indiquer le motif.");
   const date = texte(data?.date, 10);
@@ -233,5 +237,47 @@ export function filtrerOperations(ops, { categorie, du, au, statut, tiers, banqu
     && (!statut || o.statut === statut) && (!t || norm(`${tiersOp(o)} ${o.numero || ""} ${o.reference || ""}`).includes(t)) && (!banque || o.banque === banque))
     .sort((a, b) => dateOp(b).localeCompare(dateOp(a)) || (b.at || 0) - (a.at || 0));
 }
+/**
+ * Saisie d'un chèque client déjà avancé : déposé → photo du dépôt obligatoire ; encaissé → RAF / Direction seulement.
+ * Renvoie un message d'erreur ou null.
+ */
+export function controlerSaisieAvancee(op, u, pieces = []) {
+  if (op.categorie !== "client") return null;
+  if (op.dateEncaissement && !peutGererFin(u)) return "Seule la RAF (ou la Direction) passe un chèque « encaissé ».";
+  if (op.dateDepot && !pieces.length) return "Joindre la photo du chèque déposé (ou du bordereau de dépôt).";
+  return null;
+}
+
+// ---------------------------------------------------------------- Relevés bancaires mensuels
+/** Délai (jours du mois suivant) pour joindre le relevé du mois ; modifiable dans les Paramètres */
+export const DELAI_RELEVE_DEFAUT = 5;
+export const moisDe = (iso) => String(iso || "").slice(0, 7);
+const moisSuivant = (m) => { const [a, n] = m.split("-").map(Number); return n === 12 ? `${a + 1}-01` : `${a}-${String(n + 1).padStart(2, "0")}`; };
+export const libelleMois = (m) => {
+  const [a, n] = String(m).split("-").map(Number);
+  return `${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][n - 1] || "?"} ${a}`;
+};
+export const idReleve = (banque, mois) => `${banque}_${mois}`;
+/**
+ * Relevés attendus pour chaque banque active : chaque mois écoulé depuis le mois du solde de départ (ou de la première
+ * opération). `enRetard` quand on a dépassé le délai du mois suivant sans relevé.
+ */
+export function relevesAttendus(cfg, operations, releves, aujourdhui, delai = DELAI_RELEVE_DEFAUT) {
+  const moisCourant = moisDe(aujourdhui);
+  const recus = new Set(releves.map((r) => idReleve(r.banque, r.mois)));
+  const res = [];
+  for (const b of cfg.banques.filter((x) => x.actif)) {
+    const dates = operations.filter((o) => o.banque === b.id).map((o) => moisDe(dateOp(o))).filter(Boolean).sort();
+    let m = [moisDe(b.dateDepart), dates[0]].filter(Boolean).sort()[0];
+    if (!m) continue;
+    for (let i = 0; m < moisCourant && i < 240; i++, m = moisSuivant(m)) {
+      const echeance = `${moisSuivant(m)}-${String(Math.min(Math.max(Number(delai) || DELAI_RELEVE_DEFAUT, 1), 28)).padStart(2, "0")}`;
+      const recu = recus.has(idReleve(b.id, m));
+      res.push({ banque: b.id, nomBanque: b.nom, mois: m, recu, echeance, enRetard: !recu && aujourdhui > echeance });
+    }
+  }
+  return res;
+}
+
 /** Libellé du mouvement de caisse (espèces) d'un paiement CNPS / impôt */
 export const libelleCaisse = (op) => `${CATEGORIES[op.categorie].nom} (${op.nature}) – ${op.periode}`;

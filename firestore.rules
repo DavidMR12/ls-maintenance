@@ -156,6 +156,8 @@ service cloud.firestore {
     match /fin_operations/{id} { allow read: if accesFinancier() && deverrouille('financier'); allow write: if false; }
     match /fin_journal/{id} { allow read: if accesFinancier() && deverrouille('financier'); allow write: if false; }
     match /fin_alertes_depenses/{id} { allow read: if accesFinancier(); allow write: if false; }
+    match /fin_releves/{id} { allow read: if accesFinancier() && deverrouille('financier'); allow write: if false; }
+    match /fin_alertes_releves/{id} { allow read: if accesFinancier(); allow write: if false; }
     match /rh_salaries/{id} {
       allow read: if (accesRH() && deverrouille('rh')) || (monDossier() && resource.data.uid == request.auth.uid);
       allow write: if false;

@@ -13,9 +13,9 @@ import { nouveauDocument } from "../caisse/pdf";
 import { formatF } from "../../functions/shared/caisse/outils.js";
 import {
   CATEGORIES, STATUTS, TRANSITIONS, NATURES_CNPS, MODES, statutDe, nettoyerOperation, controlerOperation, doublonsCheque, tableauBanque,
-  filtrerOperations, dateOp, tiersOp, accesFinancier, peutGererFin, banqueDe, modeBancaire,
+  filtrerOperations, dateOp, tiersOp, accesFinancier, peutGererFin, banqueDe, modeBancaire, controlerSaisieAvancee, relevesAttendus, libelleMois,
 } from "../../functions/shared/financier/index.js";
-import { suivreConfigFin, suivreOperationsFin, envoyerPieceFin, lienPieceFin, commandeFin } from "./financier-service";
+import { suivreConfigFin, suivreOperationsFin, suivreRelevesFin, envoyerPieceFin, lienPieceFin, commandeFin } from "./financier-service";
 import { TableauDepenses } from "./Depenses";
 import { PERIODES_DEPENSES } from "../../functions/shared/financier/depenses.js";
 
@@ -43,10 +43,13 @@ export default function FinancierApp({ session, onMenu, onToast }) {
   const [fiche, setFiche] = useState(null);
   useEffect(() => suivreConfigFin(setCfg), []);
   useEffect(() => (ouvert ? suivreOperationsFin(setOps) : undefined), [ouvert]);
+  const [releves, setReleves] = useState([]);
+  useEffect(() => (ouvert ? suivreRelevesFin(setReleves) : undefined), [ouvert]);
   const u = session;
   if (!cfg || (ouvert && ops === null)) return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
   const opFiche = fiche && ops?.find((o) => o.id === fiche);
-  const ctx = { u, cfg, ops: ops || [], onToast, ouvrirFiche: setFiche };
+  const ctx = { u, cfg, ops: ops || [], releves, onToast, ouvrirFiche: setFiche };
+  const relevesEnRetard = ouvert ? relevesAttendus(cfg, ops || [], releves, aujourdhui(), cfg.delaiReleve).filter((r) => r.enRetard) : [];
   const vues = ["client", "fournisseur", "cnps", "impot", "tableau", "depenses"];
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
@@ -67,6 +70,12 @@ export default function FinancierApp({ session, onMenu, onToast }) {
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {!ouvert && <VerrouModule session={session} module="financier" titre="Financier" onOuvert={() => setOuvert(true)} onToast={onToast} />}
         {ouvert && (<>
+          {relevesEnRetard.length > 0 && (
+            <button onClick={() => setVue("tableau")} className="w-full text-left rounded-xl bg-red-600 text-white p-3 text-sm">
+              <div className="font-black flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Relevé bancaire manquant</div>
+              <div>{relevesEnRetard.map((r) => `${r.nomBanque} : ${libelleMois(r.mois)}`).join(" · ")} — à joindre dans l'onglet Banque.</div>
+            </button>
+          )}
           {vue === "depenses" && <TableauDepenses {...ctx} />}
           {vue === "tableau" && <TableauBord {...ctx} onParametres={peutGererFin(u) ? () => setVue("param") : null} />}
           {CATEGORIES[vue] && <ListeOperations key={vue} categorie={vue} {...ctx} />}
@@ -162,7 +171,7 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
         ))}
         {!liste.length && <p className="text-sm text-slate-500">Aucune opération sur cette période.</p>}
       </Carte>
-      {creation && <FenetreOperation categorie={categorie} cfg={cfg} ops={ops} onClose={() => setCreation(false)} onToast={onToast} />}
+      {creation && <FenetreOperation u={u} categorie={categorie} cfg={cfg} ops={ops} onClose={() => setCreation(false)} onToast={onToast} />}
     </div>
   );
 }
@@ -212,7 +221,7 @@ function ChampsPieces({ pieces, setPieces, onToast }) {
   );
 }
 
-function FenetreOperation({ categorie, cfg, ops, onClose, onToast, initial }) {
+function FenetreOperation({ u, categorie, cfg, ops, onClose, onToast, initial }) {
   const auj = aujourdhui();
   const defaut = categorie === "client" ? { dateReception: auj } : categorie === "fournisseur" ? { dateEmission: auj, mode: "cheque" } : { datePaiement: auj, mode: "virement" };
   const [v, setV] = useState({ ...defaut, ...(initial || {}), categorie, montant: initial?.montant ?? "" });
@@ -221,7 +230,8 @@ function FenetreOperation({ categorie, cfg, ops, onClose, onToast, initial }) {
   const [envoi, setEnvoi] = useState(false);
   const maj = (champs) => setV({ ...v, ...champs });
   const op = nettoyerOperation(v);
-  const err = controlerOperation(op, cfg, { depuisCaisse: !!initial?.origine }) || (initial && motif.trim().length < 4 ? "Indiquer le motif de la modification." : null);
+  const err = controlerOperation(op, cfg, { depuisCaisse: !!initial?.origine }) || (!initial && controlerSaisieAvancee(op, u, pieces))
+    || (initial && motif.trim().length < 4 ? "Indiquer le motif de la modification." : null);
   const doublons = doublonsCheque({ ...op, id: initial?.id }, ops);
   const clients = useMemo(() => [...new Set([...cfg.clients, ...ops.filter((o) => o.categorie === "client").map((o) => o.client)])].filter(Boolean).sort(), [cfg, ops]);
   const fournisseurs = useMemo(() => [...new Set([...cfg.fournisseurs, ...ops.filter((o) => o.categorie === "fournisseur").map((o) => o.fournisseur)])].filter(Boolean).sort(), [cfg, ops]);
@@ -320,7 +330,7 @@ export function FicheOperation({ op, u, cfg, ops, onToast, onClose }) {
       <div className="text-xs font-bold text-slate-500 uppercase mb-1">Historique</div>
       {(op.histo || []).slice().reverse().map((h, i) => <div key={i} className="text-xs py-0.5"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
       {action && <FenetreAction op={op} action={action} cfg={cfg} onToast={onToast} onClose={() => setAction(null)} />}
-      {modif && <FenetreOperation categorie={op.categorie} cfg={cfg} ops={ops} initial={op} onToast={onToast} onClose={() => setModif(false)} />}
+      {modif && <FenetreOperation u={u} categorie={op.categorie} cfg={cfg} ops={ops} initial={op} onToast={onToast} onClose={() => setModif(false)} />}
       {piece && <FenetrePiece op={op} onToast={onToast} onClose={() => setPiece(false)} />}
     </Fenetre>
   );
@@ -335,13 +345,14 @@ function FenetreAction({ op, action, cfg, onToast, onClose }) {
   const [envoi, setEnvoi] = useState(false);
   const avecDate = ["deposer", "encaisser", "debiter", "rejeter"].includes(action);
   const avecBanque = action === "deposer" || (action === "debiter" && !op.banque);
-  const ok = (!avecDate || date) && (!avecBanque || banque) && (!t.motif || motif.trim().length >= 4);
+  const ok = (!avecDate || date) && (!avecBanque || banque) && (!t.motif || motif.trim().length >= 4) && (!t.piece || pieces.length > 0);
   return (
     <Fenetre titre={LIBELLES_ACTION[action]} onClose={onClose}>
       {avecDate && <Champ label={action === "deposer" ? "Date de dépôt" : action === "encaisser" ? "Date d'encaissement" : action === "debiter" ? "Date de débit" : "Date du rejet"} requis>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={classeChamp} /></Champ>}
       {avecBanque && <Champ label="Banque" requis><SelectBanque value={banque} onChange={setBanque} cfg={cfg} /></Champ>}
       {t.motif && <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
+      {t.piece && <p className="text-xs text-amber-800 mb-1">Photo du chèque déposé (ou du bordereau de dépôt) obligatoire.</p>}
       {action !== "annuler" && <ChampsPieces pieces={pieces} setPieces={(l) => setPieces(l.slice(-1))} onToast={onToast} />}
       <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "changerStatutFin", { id: op.id, action, date, banque, motif, piece: pieces[0] || null }, t.libelle)) onClose(); else setEnvoi(false); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
@@ -362,7 +373,7 @@ function FenetrePiece({ op, onToast, onClose }) {
 }
 
 // ---------------------------------------------------------------- Tableau de bord (solde par banque)
-export function TableauBord({ u, cfg, ops, onToast, ouvrirFiche, onParametres }) {
+export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, onParametres }) {
   const actives = cfg.banques.filter((b) => b.actif);
   const [banqueId, setBanqueId] = useState(actives[0]?.id || "");
   const [du, setDu] = useState(debutMois());
@@ -420,6 +431,7 @@ export function TableauBord({ u, cfg, ops, onToast, ouvrirFiche, onParametres })
           </div>
         </Carte>
         <div className="flex justify-end"><BoutonPdf onExporter={exporter} onToast={onToast} /></div>
+        <RelevesMensuels banque={banque} cfg={cfg} ops={ops} releves={releves} onToast={onToast} />
       </>)}
       {detail && (
         <Fenetre titre={detail.titre} onClose={() => setDetail(null)}>
@@ -436,19 +448,52 @@ export function TableauBord({ u, cfg, ops, onToast, ouvrirFiche, onParametres })
   );
 }
 
+// ---------------------------------------------------------------- Relevés bancaires mensuels (onglet Banque)
+function RelevesMensuels({ banque, cfg, ops, releves, onToast }) {
+  const [joindre, setJoindre] = useState(null);
+  const [pieces, setPieces] = useState([]);
+  const [envoi, setEnvoi] = useState(false);
+  const liste = relevesAttendus(cfg, ops, releves, aujourdhui(), cfg.delaiReleve).filter((r) => r.banque === banque.id).reverse().slice(0, 12);
+  const ouvrir = async (p) => { const f = window.open("", "_blank"); try { const url = await lienPieceFin(p.path); if (f) f.location.href = url; } catch (e) { f?.close(); onToast("❌ " + messageErreur(e), "err"); } };
+  return (
+    <Carte titre={`Relevés mensuels — ${banque.nom}`}>
+      {liste.map((r) => {
+        const releve = releves.find((x) => x.banque === r.banque && x.mois === r.mois);
+        return (
+          <div key={r.mois} className="py-1.5 border-b border-slate-100 last:border-0 flex items-center gap-2 text-sm">
+            <span className="flex-1 capitalize">{libelleMois(r.mois)}</span>
+            {r.recu ? <button onClick={() => ouvrir(releve.piece)} className="text-xs font-bold text-emerald-700 flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Relevé joint</button>
+              : <span className={`text-xs font-bold ${r.enRetard ? "text-red-700" : "text-amber-700"}`}>{r.enRetard ? "Manquant (en retard)" : `À joindre avant le ${jourFr(r.echeance)}`}</span>}
+            <button onClick={() => { setJoindre(r); setPieces([]); }} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">{r.recu ? "Remplacer" : "Joindre"}</button>
+          </div>
+        );
+      })}
+      {!liste.length && <p className="text-sm text-slate-500">Aucun mois terminé depuis le solde de départ.</p>}
+      {joindre && (
+        <Fenetre titre={`Relevé de ${libelleMois(joindre.mois)} — ${banque.nom}`} onClose={() => setJoindre(null)}>
+          <ChampsPieces pieces={pieces} setPieces={(l) => setPieces(l.slice(-1))} onToast={onToast} />
+          <button disabled={!pieces.length || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "deposerReleveFin", { banque: banque.id, mois: joindre.mois, piece: pieces[0] }, "Relevé enregistré")) setJoindre(null); setEnvoi(false); }}
+            className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer le relevé"}</button>
+        </Fenetre>
+      )}
+    </Carte>
+  );
+}
+
 // ---------------------------------------------------------------- Paramètres (RAF, Direction)
 function Parametres({ u, cfg, onToast, onRetour }) {
   const [banques, setBanques] = useState(cfg.banques);
   const [clients, setClients] = useState(cfg.clients.join("\n"));
   const [impots, setImpots] = useState(cfg.typesImpot.join("\n"));
   const [seuils, setSeuils] = useState(cfg.seuilsDepenses);
+  const [delai, setDelai] = useState(String(cfg.delaiReleve));
   const [solde, setSolde] = useState(null);
   const [envoi, setEnvoi] = useState(false);
   useEffect(() => setBanques(cfg.banques), [cfg.banques]);
   if (!peutGererFin(u)) return null;
   const enregistrer = async () => {
     setEnvoi(true);
-    await lancer(onToast, "enregistrerConfigFin", { banques, clients: clients.split("\n"), fournisseurs: cfg.fournisseurs, typesImpot: impots.split("\n"), seuilsDepenses: seuils }, "Paramètres enregistrés");
+    await lancer(onToast, "enregistrerConfigFin", { banques, clients: clients.split("\n"), fournisseurs: cfg.fournisseurs, typesImpot: impots.split("\n"), seuilsDepenses: seuils, delaiReleve: Number(delai) }, "Paramètres enregistrés");
     setEnvoi(false);
   };
   return (
@@ -478,6 +523,10 @@ function Parametres({ u, cfg, onToast, onRetour }) {
       <Carte titre="Clients">
         <p className="text-xs text-slate-500 mb-1">Un client par ligne. Un client saisi dans un chèque est ajouté automatiquement.</p>
         <textarea value={clients} onChange={(e) => setClients(e.target.value)} rows={6} className={classeChamp} />
+      </Carte>
+      <Carte titre="Relevés bancaires mensuels">
+        <p className="text-xs text-slate-500 mb-1">Le relevé de chaque mois doit être joint avant ce jour du mois suivant ; sinon la Direction et la comptabilité sont prévenues (rappel chaque semaine).</p>
+        <Champ label="Jour limite du mois suivant (1 à 28)"><input value={delai} inputMode="numeric" onChange={(e) => setDelai(e.target.value.replace(/\D/g, "").slice(0, 2))} className={classeChamp} /></Champ>
       </Carte>
       <Carte titre="Seuils d'alerte des dépenses (par service)">
         <p className="text-xs text-slate-500 mb-1">Un service passe en rouge et la comptabilité et la Direction sont prévenues quand ses dépenses atteignent le seuil.</p>

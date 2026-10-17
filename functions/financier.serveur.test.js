@@ -78,7 +78,7 @@ vi.mock("firebase-admin/storage", () => ({
 }));
 vi.mock("firebase-functions/v2/firestore", () => ({ onDocumentWritten: (o, f) => f }));
 vi.mock("./code-personnel.js", () => ({ exigerDeverrouillage: async () => {} }));
-const { COMMANDES_FINANCIER: C, repriseCaisse, alertesSeuilDepenses } = await import("./financier.js");
+const { COMMANDES_FINANCIER: C, repriseCaisse, alertesSeuilDepenses, controlerReleves } = await import("./financier.js");
 const req = (uid, data, c) => ({ auth: { uid, nom: uid.toUpperCase(), token: { actif: true, c } }, data });
 const RAF = (d) => req("raf", d, "RAF"); const CPT = (d) => req("compta", d, "CAISSE");
 const docs = (col) => dansCollection(col).map((k) => ({ id: k.split("/")[1], ...base.get(k).data }));
@@ -104,8 +104,12 @@ describe("Financier — saisie et droits", () => {
   it("cycle reçu → déposé → encaissé ; la comptabilité n'annule pas et ne modifie pas ; la RAF annule avec motif", async () => {
     const { id } = await C.creerOperationFin(CPT({ categorie: "client", dateReception: "2026-10-10", client: "PERSEUS", numero: "9", montant: 500000 }));
     await expect(C.changerStatutFin(CPT({ id, action: "encaisser", date: "2026-10-12" }))).rejects.toThrow(/Impossible/);
-    await C.changerStatutFin(CPT({ id, action: "deposer", date: "2026-10-11", banque: "sgbci" }));
-    await C.changerStatutFin(CPT({ id, action: "encaisser", date: "2026-10-13" }));
+    await expect(C.changerStatutFin(CPT({ id, action: "deposer", date: "2026-10-11", banque: "sgbci" }))).rejects.toThrow(/photo/);
+    fichiers.add("fin/pieces/depot.jpg");
+    await C.changerStatutFin(CPT({ id, action: "deposer", date: "2026-10-11", banque: "sgbci", piece: { path: "fin/pieces/depot.jpg", nom: "Chèque déposé" } }));
+    await expect(C.changerStatutFin(CPT({ id, action: "encaisser", date: "2026-10-13" }))).rejects.toThrow(/RAF/);
+    await C.changerStatutFin(RAF({ id, action: "encaisser", date: "2026-10-13" }));
+    expect(op(id).pieces.map((x) => x.nom)).toEqual(["Chèque déposé"]);
     expect(op(id)).toMatchObject({ statut: "encaisse", dateDepot: "2026-10-11", dateEncaissement: "2026-10-13", banque: "sgbci" });
     await expect(C.changerStatutFin(CPT({ id, action: "annuler", motif: "Erreur de saisie" }))).rejects.toThrow(/RAF/);
     await expect(C.modifierOperationFin(CPT({ id, montant: 1, motif: "Correction" }))).rejects.toMatchObject({ code: "permission-denied" });
@@ -161,5 +165,22 @@ describe("Financier — alertes de seuil des dépenses", () => {
     expect(envoyes.at(-1)).toMatchObject({ tokens: ["jeton-raf"], data: { titre: expect.stringMatching(/Seuil journalier atteint : Maintenance/) } });
     expect(await alertesSeuilDepenses("n", null, n)).toEqual([]);
     expect(docs("fin_alertes_depenses")).toHaveLength(1);
+  });
+});
+
+describe("Financier — relevés mensuels", () => {
+  it("relevé manquant après le délai → notification Direction / comptabilité, rappel au plus une fois par semaine ; joint → plus d'alerte", async () => {
+    ecrire("utilisateurs/dg", { nom: "SOULAMA", roleCaisse: "DG" }); ecrire("push_tokens/dg", { uid: "dg", token: "jeton-dg" });
+    expect(await controlerReleves("2026-11-03")).toBe(0); // octobre : délai jusqu'au 05/11
+    expect(await controlerReleves("2026-11-06")).toBe(1);
+    expect(envoyes.at(-1)).toMatchObject({ tokens: ["jeton-dg"], data: { titre: expect.stringMatching(/Relevé bancaire manquant : SGBCI/) } });
+    expect(await controlerReleves("2026-11-07")).toBe(0);
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-07T08:00:00Z"));
+    fichiers.add("fin/pieces/releve.pdf");
+    await expect(C.deposerReleveFin(req("sup", { banque: "sgbci", mois: "2026-10", piece: { path: "fin/pieces/releve.pdf" } }, "SUP"))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.deposerReleveFin(CPT({ banque: "sgbci", mois: "2026-10", piece: { path: "fin/pieces/releve.pdf", nom: "Relevé octobre.pdf" } }));
+    expect(base.get("fin_releves/sgbci_2026-10").data).toMatchObject({ mois: "2026-10", piece: { nom: "Relevé octobre.pdf" } });
+    expect(base.get("fin_alertes_releves/sgbci_2026-10").data.statut).toBe("resolue");
+    vi.useRealTimers();
   });
 });

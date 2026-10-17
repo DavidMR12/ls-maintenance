@@ -14,9 +14,10 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import {
   fusionnerConfigFin, nettoyerOperation, controlerOperation, doublonsCheque, appliquerTransition, statutInitial, peutSaisirFin, peutGererFin,
-  banqueDe, idBanque, estDate, CATEGORIES, MODES, modeDepuisCaisse, libelleCaisse,
+  banqueDe, idBanque, estDate, CATEGORIES, MODES, modeDepuisCaisse, libelleCaisse, controlerSaisieAvancee, relevesAttendus, idReleve, libelleMois, moisDe,
 } from "./shared/financier/index.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
 import { getMessaging } from "firebase-admin/messaging";
@@ -90,6 +91,8 @@ async function creerOperationFin(request) {
   const err = controlerOperation(op, cfg);
   if (err) refus(err);
   const pieces = await piecesPropres(request.data?.pieces);
+  const errAvance = controlerSaisieAvancee(op, u, pieces);
+  if (errAvance) refus(errAvance, op.dateEncaissement ? "permission-denied" : "failed-precondition");
   const ref = db().collection("fin_operations").doc();
   const doublons = await chercherDoublons(op, ref.id);
   const now = Date.now();
@@ -174,7 +177,7 @@ async function enregistrerConfigFin(request) {
     return { id: ancienne?.id || idBanque(b.nom), nom: b.nom, compte: b.compte, entreprise: b.entreprise, actif: b.actif !== false,
       soldeDepart: ancienne?.soldeDepart ?? null, dateDepart: ancienne?.dateDepart || "" };
   });
-  const cfg = fusionnerConfigFin({ ...avant, ...v, banques, seuilsDepenses: v.seuilsDepenses || avant.seuilsDepenses });
+  const cfg = fusionnerConfigFin({ ...avant, ...v, banques, seuilsDepenses: v.seuilsDepenses || avant.seuilsDepenses, delaiReleve: v.delaiReleve ?? avant.delaiReleve });
   if (avant.banques.some((b) => !banqueDe(cfg, b.id))) refus("Une banque déjà utilisée ne se supprime pas : désactivez-la.");
   await db().doc("fin_config/config").set({ ...cfg, majLe: Date.now(), majPar: signature(u) });
   // Seuils lisibles par tout compte (tableau de bord du module Maintenance)
@@ -281,6 +284,49 @@ export const onDemandePayeeFinancier = onDocumentWritten({ document: "demandes/{
   await alertesSeuilDepenses(event.params.id, avant, apres);
 });
 
+// ---------------------------------------------------------------- Relevés bancaires mensuels
+/** Relevé du mois d'une banque (comptabilité, RAF, Direction) : une pièce par banque et par mois, remplaçable */
+async function deposerReleveFin(request) {
+  const u = await saisisseur(request);
+  const cfg = await lireConfig();
+  const banque = banqueDe(cfg, texte(request.data?.banque, 40));
+  const mois = texte(request.data?.mois, 7);
+  if (!banque) refus("Banque inconnue.");
+  if (!/^\d{4}-\d{2}$/.test(mois) || mois >= moisDe(new Date().toISOString())) refus("Choisir un mois terminé.");
+  const [piece] = await piecesPropres([request.data?.piece]);
+  if (!piece) refus("Joindre le relevé bancaire.");
+  const ref = db().doc(`fin_releves/${idReleve(banque.id, mois)}`);
+  const avant = await ref.get();
+  await ref.set({ banque: banque.id, mois, piece, par: signature(u), at: Date.now(),
+    histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: avant.exists ? "Relevé remplacé" : "Relevé joint", note: piece.nom }) }, { merge: true });
+  await db().doc(`fin_alertes_releves/${idReleve(banque.id, mois)}`).set({ statut: "resolue", resoluLe: Date.now() }, { merge: true }).catch(() => {});
+  return { ok: true };
+}
+
+/**
+ * Tous les jours à 7 h : un relevé mensuel manquant après le délai → alerte (une par banque et par mois) et notification
+ * à la Direction et à la comptabilité (RAF, Caisse) ; rappel tous les 7 jours tant qu'il manque.
+ */
+export async function controlerReleves(aujourdhui = new Date().toISOString().slice(0, 10)) {
+  const cfg = await lireConfig();
+  const [ops, releves] = await Promise.all([db().collection("fin_operations").get(), db().collection("fin_releves").get()]);
+  const attendus = relevesAttendus(cfg, ops.docs.map((d) => d.data()), releves.docs.map((d) => d.data()), aujourdhui, cfg.delaiReleve);
+  let envoyees = 0;
+  for (const r of attendus.filter((x) => x.enRetard)) {
+    const ref = db().doc(`fin_alertes_releves/${idReleve(r.banque, r.mois)}`);
+    const s = await ref.get();
+    const dernier = s.data()?.derniereNotification || 0;
+    if (s.exists && Date.now() - dernier < 7 * 86400000) continue;
+    await ref.set({ ...r, statut: "active", at: s.data()?.at || Date.now(), derniereNotification: Date.now(), notifications: FieldValue.increment(1) }, { merge: true });
+    await prevenirCompta({ titre: `📄 Relevé bancaire manquant : ${r.nomBanque}`, corps: `Relevé de ${libelleMois(r.mois)} attendu depuis le ${r.echeance.split("-").reverse().join("/")}.`, tag: `releve-${r.banque}-${r.mois}` })
+      .catch((e) => console.error("Notification relevé :", e));
+    envoyees++;
+  }
+  console.log(`Relevés : ${attendus.filter((x) => x.enRetard).length} en retard, ${envoyees} notification(s)`);
+  return envoyees;
+}
+export const relevesFinancier = onSchedule({ schedule: "every day 07:00", timeZone: "Africa/Abidjan", region: "europe-west1" }, () => controlerReleves());
+
 export const COMMANDES_FINANCIER = {
-  creerOperationFin, modifierOperationFin, changerStatutFin, joindrePieceFin, enregistrerConfigFin, definirSoldeBanque,
+  creerOperationFin, modifierOperationFin, changerStatutFin, joindrePieceFin, enregistrerConfigFin, definirSoldeBanque, deposerReleveFin,
 };
