@@ -24,6 +24,8 @@ import { DemandesPieces } from "./maintenance/DemandesPieces";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
 import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe } from "../functions/shared/maintenance/cycle.js";
 import { OngletPneumatiques, ReprisePneus, BoutonReceptionLot } from "./maintenance/PneusStock";
+import { CarteJournee, ControleSites } from "./maintenance/JourneeSites";
+import { commandeMnt } from "./maintenance/maintenance-service";
 import { PNEU_CONFIGS, pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../functions/shared/maintenance/schema-pneus.js";
 import { RapportsMaintenance } from "./maintenance/RapportsMaintenance";
 import { statutPhotos, LIBELLES_PHOTO, TYPES_ACCIDENT, GRAVITES, diagnosticComplet } from "../functions/shared/maintenance/etats.js";
@@ -526,7 +528,7 @@ export default function App() {
   const [view, setView] = useState(() => {
     // Lien d'une notification Maintenance (ex. « /?vue=dispo ») : ouvre directement la vue
     const v = new URLSearchParams(window.location.search).get("vue");
-    return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif"].includes(v) ? v : "home";
+    return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif", "sites"].includes(v) ? v : "home";
   });
   // Maintenance V5 : fiche de diagnostic ouverte (panne)
   const [ficheDiagId, setFicheDiagId] = useState(null);
@@ -1104,7 +1106,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 96 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 97 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1225,8 +1227,12 @@ export default function App() {
       <main className="pb-24 max-w-5xl mx-auto">
         {view === "home" && (
           <Home entries={entries} me={me}
-            tuiles={modeComptes && session ? <AccueilTuiles session={session} cfgOps={configOps} entries={entries} sites={SITES} isAdmin={isAdmin}
-              onVue={(v) => setView(v)} onNouveau={(t) => { setNewPreset({ type: t }); setView("new"); }} /> : null}
+            tuiles={modeComptes && session ? <>
+              {/* Avenant V94c : la journée du site (ajouter une information ou confirmer RAS) */}
+              <CarteJournee session={session} sites={SITES} onAjouter={() => { setNewPreset(null); setView("new"); }} onToast={showToast} />
+              <AccueilTuiles session={session} cfgOps={configOps} entries={entries} sites={SITES} isAdmin={isAdmin}
+                onVue={(v) => setView(v)} onNouveau={(t) => { setNewPreset({ type: t }); setView("new"); }} />
+            </> : null}
             onNew={() => { setNewPreset(null); setView("new"); }}
             onSeeAll={() => setView("history")}
             onOpenTasks={() => setView("open")}
@@ -1282,6 +1288,7 @@ export default function App() {
         {view === "journal" && <JournalJour session={session} cfgOps={configOps} sites={SITES} personnes={(annuaire || []).filter((p) => p.actif !== false)}
           onBack={() => setView("home")} onToast={showToast} onPanneCreee={(id) => { setView("home"); setFicheDiagId(id); }} />}
         {view === "rapports" && <RapportsMaintenance session={session} sites={SITES} entries={entries} journalPneus={journalPneus} onBack={() => setView("home")} onToast={showToast} />}
+        {view === "sites" && <ControleSites session={session || {}} sites={SITES} entries={entries} onBack={() => setView("home")} onToast={showToast} />}
         {view === "pieces" && <DemandesPieces key={piecesPreset ? JSON.stringify(piecesPreset) : "liste"} session={session} cfgOps={configOps} sites={SITES} entries={entries} stock={stock} preset={piecesPreset}
           onBack={() => { setPiecesPreset(null); setView("home"); }} onToast={showToast} />}
         {ficheDiagId && entries.find((e) => e.id === ficheDiagId) && (
@@ -3607,6 +3614,12 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
                   <li key={i}><span className="text-slate-500">{fmtDate(new Date(c.at).toISOString())}</span> · <b>{ETAPES_CYCLE[c.etape] || c.etape}</b>{c.par?.nom ? ` · ${String(c.par.nom).split(" (")[0]}` : ""}{c.note ? ` · ${c.note}` : ""}</li>
                 ))}
               </ol>
+              {ot.statut !== "termine" && (
+                <button className="no-print w-full py-2 rounded-xl border-2 border-slate-300 bg-white text-slate-700 font-bold text-sm"
+                  onClick={async () => { try { await commandeMnt("signalerSansEvolution", { id: ot.id }); alert("Noté : panne en attente, aucune évolution aujourd'hui."); } catch (e) { alert(e?.message || "Échec"); } }}>
+                  Aucune évolution aujourd'hui (le ticket reste ouvert)
+                </button>
+              )}
               {ot.statut !== "termine" && (
                 <div className="no-print space-y-2">
                   <SectionLabel>Maintenanciers affectés à l'OT</SectionLabel>

@@ -72,9 +72,9 @@ const operationsDuSite = (cfg, site) => [...cfg.superviseurs.filter((x) => (site
   ...cfg.responsables.map((x) => x.uid), ...cfg.coordinateurs.map((x) => x.uid)];
 const superviseursDuSite = (cfg, site) => cfg.superviseurs.filter((x) => (site === HORS_SITE ? x.horsSite : x.sites.includes(site))).map((x) => x.uid);
 
-function activite(tx, { site, nature, materiel = null, cle, at = Date.now() }) {
+function activite(tx, { site, nature, materiel = null, cle, at = Date.now(), par = null }) {
   const ref = db().doc(`mnt_activite/${String(cle).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 140)}`);
-  const ligne = { site: site || "Non affecté", nature, materiel, at, cle };
+  const ligne = { site: site || "Non affecté", nature, materiel, at, cle, ...(par ? { par } : {}) };
   return tx ? tx.set(ref, ligne) : ref.set(ligne);
 }
 
@@ -372,7 +372,8 @@ export const onEntreeParc = onDocumentWritten({ document: "entries/{id}", region
   if (!apres) return;
   const site = apres.site || null;
   // Activité de saisie (création, ou mise à jour d'un champ métier)
-  if (!avant) await activite(null, { site, nature: "creation", materiel: cleMateriel(apres.camion) || null, cle: `entree_${id}` }).catch(() => {});
+  const auteur = apres.maintenancier ? { uid: null, nom: String(apres.maintenancier).split(" (")[0] } : null;
+  if (!avant) await activite(null, { site, nature: "creation", materiel: cleMateriel(apres.camion) || null, cle: `entree_${id}`, par: auteur }).catch(() => {});
   else if (champsMetier.some((k) => JSON.stringify(avant[k] ?? null) !== JSON.stringify(apres[k] ?? null))) {
     await activite(null, { site, nature: "mise_a_jour", materiel: cleMateriel(apres.camion) || null, cle: `maj_${id}_${Date.now()}` }).catch(() => {});
   }
@@ -460,16 +461,8 @@ export async function tournerPhotosMaintenance(maintenant = Date.now()) {
     await synth.set({ jour, nombre: enRouge.length, at: maintenant });
     await prevenir([...dg, ...resp], { titre: `🔴 ${enRouge.length} dossier(s) sans photo depuis plus de 7 jours`, corps: enRouge.slice(0, 5).map((e) => e.camion).join(", "), tag: `mnt-photo-synthese-${jour}` }).catch(() => {});
   }
-  // Aucune saisie depuis 24 h sur un site qui a du parc (une alerte par jour et par site)
-  const parc = (await db().collection("mnt_parc").get()).docs.map((d) => d.data()).filter((m) => m.site);
-  const sites = [...new Set(parc.map((m) => m.site))];
-  const act = (await db().collection("mnt_activite").where("at", ">", maintenant - 24 * HEURE).get()).docs.map((d) => d.data());
-  for (const s of sites.filter((x) => !act.some((a) => a.site === x))) {
-    const ref = db().doc(`mnt_photos/_sans_saisie_${s.replace(/[^A-Za-z0-9]/g, "_")}`);
-    if ((await ref.get()).data()?.jour === jour) continue;
-    await ref.set({ jour, site: s, at: maintenant });
-    await prevenir([...superviseursDuSite(cfg, s), ...resp], { titre: `⚠️ Aucune saisie Maintenance depuis 24 h : ${s}`, corps: "Alerte qualité de saisie (pas un constat d'arrêt).", tag: `mnt-saisie-${s}-${jour}` }).catch(() => {});
-  }
+  // (Avenant V94c : l'ancienne alerte « aucune saisie depuis 24 h » est remplacée par les sites silencieux à l'heure limite,
+  // functions/maintenance-relances.js)
   console.log(`Photos Maintenance : ${relances} relance(s), ${rouges} escalade(s) rouge(s), ${enRouge.length} dossier(s) rouge(s)`);
   return { relances, rouges, enRouge: enRouge.length };
 }

@@ -40,6 +40,8 @@ export { onAffectationVehicule, onEntreeParc, photosMaintenance } from "./mainte
 export { onDemandeMiroirEcrite } from "./maintenance-pieces.js";
 // Avenant V94b : relance quotidienne des séries de pneus à compléter
 export { relanceSeriesPneus } from "./maintenance-lots.js";
+// Avenant V94c : relances quotidiennes du service Maintenance (RAS) et sites silencieux
+export { relancesMaintenance } from "./maintenance-relances.js";
 // Module Financier : demandes de la Caisse payées par chèque ou virement reprises comme opérations fournisseurs
 export { onDemandePayeeFinancier, relevesFinancier } from "./financier.js";
 

@@ -178,6 +178,11 @@ service cloud.firestore {
     match /mnt_historique/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_episodes/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_journaux/{id} { allow read: if compteActif(); allow write: if false; }
+    // Avenant V94c : RAS, statut des sites à l'heure limite, réglage des relances, envois
+    match /mnt_ras/{id} { allow read: if compteActif(); allow write: if false; }
+    match /mnt_sites_jour/{id} { allow read: if compteActif(); allow write: if false; }
+    match /mnt_config/{id} { allow read: if compteActif(); allow write: if false; }
+    match /mnt_relances_jour/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_activite/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_photos/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_demandes/{id} { allow read: if compteActif(); allow write: if false; }

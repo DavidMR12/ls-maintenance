@@ -149,7 +149,8 @@ describe("Maintenance M1 — état du parc (serveur)", () => {
     await M.tournerPhotosMaintenance(t0 + 2 * 3600000);
     expect(envoyes.filter((e) => e.data.tag === "mnt-photo-p9")).toHaveLength(1);
     expect(envoyes.find((e) => e.data.tag === "mnt-photo-p9").tokens).toEqual(expect.arrayContaining(["jeton-mec", "jeton-supT"]));
-    expect(envoyes.some((e) => /Aucune saisie Maintenance depuis 24 h : Tongon/.test(e.data.titre))).toBe(true);
+    // Avenant V94c : l'alerte « 24 h sans saisie » est remplacée par les sites silencieux à l'heure limite (maintenance-relances.js)
+    expect(envoyes.some((e) => /Aucune saisie Maintenance depuis 24 h/.test(e.data.titre))).toBe(false);
     await M.tournerPhotosMaintenance(t0 + 168 * 3600000 - 1000);
     expect(envoyes.some((e) => e.data.tag === "mnt-photo-p9-rouge")).toBe(false);
     await M.tournerPhotosMaintenance(t0 + 168 * 3600000);

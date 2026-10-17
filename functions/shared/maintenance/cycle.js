@@ -14,6 +14,7 @@ export const ETAPES_CYCLE = {
   reparation: "Réparation terminée",
   controle: "Contrôle (1re attestation)",
   cloture: "Clôture (remise en service)",
+  sans_evolution: "En attente — aucune évolution",
 };
 export const ORIGINES_PANNE = {
   maintenance: "Maintenance", journal: "Journal du jour", operations: "Opérations", pointage: "Pointage (conducteur)",
@@ -47,7 +48,7 @@ export function etatTicket(e) {
   if (c.some((x) => x.etape === "cloture")) return { cle: "cloture", nom: "Clôturée", couleur: "#375623" };
   if (e.statut === "termine") return { cle: "reparation", nom: c.some((x) => x.etape === "controle") ? "Réparée — contrôle en cours" : "Réparée — remise en service à attester", couleur: "#00B050" };
   if (!intervenantsDe(e).length) return { cle: "attente_affectation", nom: "Affectation Maintenance en attente", couleur: "#C00000" };
-  const dernier = c.at(-1)?.etape;
+  const dernier = c.filter((x) => x.etape !== "sans_evolution").at(-1)?.etape;
   if (dernier === "attente_pieces") return { cle: "attente_pieces", nom: "En attente de pièces", couleur: "#ED7D31" };
   if (dernier === "diagnostic" || dernier === "intervention") return { cle: "intervention", nom: "Intervention en cours", couleur: "#2F75B5" };
   return { cle: "affectation", nom: "Prise en charge — diagnostic à faire", couleur: "#2F75B5" };

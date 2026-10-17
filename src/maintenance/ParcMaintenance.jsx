@@ -75,6 +75,8 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
     ["reception", "Réception & montage", PackageCheck, "from-amber-600 to-amber-700", () => onVue("stock")],
     ["alertes", "Alertes & justificatifs", Bell, "from-ls-orange-500 to-ls-orange-600", () => onVue("alertes")],
     ["historique", "Historique & rapports", History, "from-slate-600 to-slate-700", () => onVue("rapports")],
+    // Avenant V94c : tableau « tous sites » de la Direction (aucune donnée / RAS / activité)
+    ["sites", "Contrôle des sites (RAS)", ClipboardCheck, "from-red-700 to-red-800", () => onVue("sites")],
   ];
   return (
     <div className="space-y-2">
