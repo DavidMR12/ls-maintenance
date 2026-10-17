@@ -90,6 +90,17 @@ export function nettoyerCamions(liste) {
 /** Types qui se saisissent pièce par pièce */
 export const estTypePieces = (k) => k === "pieces" || k === "pneu";
 
+/**
+ * Avenant V94 (§3) : tout achat pour la Maintenance (pièces, pneus, consommables, prestations) naît uniquement dans
+ * Maintenance > Demandes d'achat ; la Caisse le reçoit sans ressaisie (même identifiant). Une NOUVELLE demande saisie
+ * dans la Caisse ne peut donc pas être un achat de pièces / pneus, ni un achat du service Maintenance. Les rations,
+ * transports et paiements du personnel du service restent dans la Caisse.
+ */
+export const TYPES_PERSONNEL = ["ration", "transport", "transport_admin", "salaire", "heures_sup", "repas", "avance", "sante"];
+export const MESSAGE_ACHAT_PAR_LA_MAINTENANCE = "Achat pour la Maintenance : la demande se crée dans Maintenance > Demandes d'achat (photo, référence, 4 visas). Elle arrive ici automatiquement, avec le même numéro.";
+export const achatMaintenanceHorsCouloir = (v) => !v?.origine?.module
+  && (estTypePieces(v?.type) || (v?.service === "Maintenance" && !TYPES_PERSONNEL.includes(v?.type)));
+
 /** Exigences de saisie selon la famille de pièce */
 export function exigencesFamille(fam) {
   const n = norm(fam);

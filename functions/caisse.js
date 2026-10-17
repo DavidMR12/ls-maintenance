@@ -25,6 +25,7 @@ import {
   COMPTES, compteDuMode, soldeWaveInsuffisant,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
   ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui, MAX_PROFORMAS,
+  achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE,
 } from "./shared/caisse/index.js";
 
 const db = () => getFirestore();
@@ -92,6 +93,7 @@ async function creerDemande(request) {
   const v = valeursPropres(request.data?.v, now);
   const config = await lireConfig();
   const photos = photosPropres(request.data?.photos, now);
+  if (achatMaintenanceHorsCouloir(v)) throw new ErreurCaisse("failed-precondition", MESSAGE_ACHAT_PAR_LA_MAINTENANCE);
   const autres = await demandesRecentes(v.date);
   // Contrôles avant de consommer un numéro (lève une erreur si un contrôle bloque)
   metier(() => transitionCreer(v, u, config, { now, num: "", photos, autres }));

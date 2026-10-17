@@ -70,7 +70,7 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
     ["entretien", "Entretien & lavage", Droplets, "from-teal-600 to-teal-700", () => onNouveau("maintenance_journaliere")],
     ["suivi_entretien", "Suivi entretien (vidanges, compteurs)", Gauge, "from-cyan-600 to-cyan-700", () => onVue("entretien")],
     ["suivi_admin", "Suivi administratif (VT, assurance)", FileText, "from-indigo-600 to-indigo-700", () => onVue("administratif")],
-    ["pieces", "Demander des pièces", ShoppingCart, "from-purple-700 to-purple-800", () => onVue("pieces")],
+    ["pieces", "Demandes d'achat (pièces, consommables)", ShoppingCart, "from-purple-700 to-purple-800", () => onVue("pieces")],
     ["bt", "Bons de travail", ClipboardList, "from-ls-blue-600 to-ls-blue-700", () => onVue("open")],
     ["reception", "Réception & montage", PackageCheck, "from-amber-600 to-amber-700", () => onVue("stock")],
     ["alertes", "Alertes & justificatifs", Bell, "from-ls-orange-500 to-ls-orange-600", () => onVue("alertes")],
@@ -447,7 +447,7 @@ export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onDeman
         <label className="flex items-center gap-2"><input type="checkbox" checked={!!v.risque_hse} onChange={(e) => set("risque_hse", e.target.checked)} /> Risque HSE</label>
       </div>
       </>)}
-      {onDemanderPieces && <button onClick={() => onDemanderPieces(entree)} className="w-full mb-2 py-2.5 rounded-lg bg-purple-700 text-white font-bold text-sm">Demander des pièces pour cette {entree.type === "panne" ? "panne" : "intervention"}</button>}
+      {onDemanderPieces && <button onClick={() => onDemanderPieces(entree)} className="w-full mb-2 py-2.5 rounded-lg bg-purple-700 text-white font-bold text-sm">Demande d'achat pour cette {entree.type === "panne" ? "panne" : "intervention"}</button>}
       {entree.type === "panne" && <button disabled={envoi} onClick={async () => { setEnvoi(true); const ok = await onEnregistrer({ ...entree, ...v, diagnostic_a_completer: !diagnosticComplet(v) }); setEnvoi(false); if (ok) onClose(); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer la fiche"}</button>}
     </Fenetre>

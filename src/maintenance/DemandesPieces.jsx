@@ -5,17 +5,20 @@
 // Logique : functions/shared/maintenance/pieces.js ; écritures : functions/maintenance-pieces.js.
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2 } from "lucide-react";
+import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2, ScanLine } from "lucide-react";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma } from "../caisse/caisse-service";
 import { formatF } from "../../functions/shared/caisse/outils.js";
-import { ENGINS, getEngin } from "../data/parc";
+import { ENGINS, FAMILLES as FAMILLES_ENGINS, getEngin } from "../data/parc";
+import Scanner, { lireQr } from "../qr/Scanner";
+import { SYSTEMES } from "../../functions/shared/maintenance/etats.js";
 import {
   ORIGINES, NATURES, URGENCES, UNITES, FAMILLES_PIECES, ETAPES, STATUTS, libelleStatut, peutDecider, controlerSoumission, doublonsPieces,
   totalLigne, totalDemande, estOuverte, visasValables, devisFourni, nettoyerLigne,
+  stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, refExigee,
 } from "../../functions/shared/maintenance/pieces.js";
 import { HORS_SITE } from "../../functions/shared/operations/index.js";
 import { commandeMnt } from "./maintenance-service";
@@ -39,7 +42,7 @@ function useReferentiel(nom, champ) {
 }
 
 // ---------------------------------------------------------------- Liste
-export function DemandesPieces({ session, cfgOps, sites, entries, preset, onBack, onToast }) {
+export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], preset, onBack, onToast }) {
   const demandes = useDemandesPieces();
   const [onglet, setOnglet] = useState("moi");
   const [form, setForm] = useState(preset ? { ...preset } : null);
@@ -47,20 +50,23 @@ export function DemandesPieces({ session, cfgOps, sites, entries, preset, onBack
   const [catalogue, setCatalogue] = useState(false);
   if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const aMoi = demandes.filter((d) => peutDecider(d, session));
+  // Urgentes et critiques d'abord (même circuit complet, sans plafond : réponse de David du 17/10/2026)
+  const rangUrgence = (d) => ({ critique: 0, urgente: 1 }[d.urgence] ?? 2);
   const liste = (onglet === "moi" ? aMoi : onglet === "mes" ? demandes.filter((d) => d.demandeur?.uid === session.uid) : demandes)
-    .sort((a, b) => (b.majLe || 0) - (a.majLe || 0));
+    .sort((a, b) => (onglet === "moi" ? rangUrgence(a) - rangUrgence(b) : 0) || (b.majLe || 0) - (a.majLe || 0));
   const fiche = ouverte && demandes.find((d) => d.id === ouverte);
-  if (form) return <FormulairePieces initial={form} session={session} cfgOps={cfgOps} sites={sites} entries={entries} demandes={demandes} onToast={onToast} onClose={(id) => { setForm(null); if (id) setOuverte(id); }} />;
+  if (form) return <FormulairePieces initial={form} session={session} cfgOps={cfgOps} sites={sites} entries={entries} stock={stock} demandes={demandes} onToast={onToast} onClose={(id) => { setForm(null); if (id) setOuverte(id); }} />;
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
       <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xl font-black text-ls-blue-700">Demandes de pièces</h2>
+        <h2 className="text-xl font-black text-ls-blue-700">Demandes d'achat</h2>
         <div className="flex gap-1.5">
           {(session.support || session.roleMaintenance === "responsable" || ["RAF", "DG"].includes(session.roleCaisse) || (cfgOps?.maintenance || []).some((x) => x.uid === session.uid)) && <button onClick={() => setCatalogue(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Catalogue</button>}
           <button onClick={() => setForm({})} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle</button>
         </div>
       </div>
+      <p className="text-xs text-slate-500">Seul point d'entrée des achats de la Maintenance : pièces, pneus, consommables, outillage, prestations. La Caisse reçoit la même demande, avec le même numéro.</p>
       <div className="flex gap-1.5">
         {[["moi", `À approuver par moi (${aMoi.length})`], ["mes", "Mes demandes"], ["toutes", "Toutes"]].map(([k, l]) => (
           <button key={k} onClick={() => setOnglet(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${onglet === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
@@ -70,8 +76,8 @@ export function DemandesPieces({ session, cfgOps, sites, entries, preset, onBack
         {liste.map((d) => (
           <button key={d.id} onClick={() => setOuverte(d.id)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2">
             <div className="flex-1 min-w-0">
-              <div className="font-bold text-sm truncate">{d.immat} · {d.lignes?.length || 0} pièce(s) · {formatF(totalDemande(d))}</div>
-              <div className="text-xs text-slate-500 truncate">{d.id} · {d.site} · {d.demandeur?.nom}{d.caisseNum ? ` · Caisse ${d.caisseNum}` : ""}{d.urgence !== "normale" ? ` · ${URGENCES[d.urgence]}` : ""}</div>
+              <div className="font-bold text-sm truncate">{d.urgence !== "normale" ? "🔴 " : ""}{d.immat} · {d.lignes?.length || 0} ligne(s) · {formatF(totalDemande(d))}{d.troisiemeAchat ? " · ⚠ 3e achat" : ""}</div>
+              <div className="text-xs text-slate-500 truncate">{d.id} · {d.site} · {d.demandeur?.nom}{d.caisseNum && d.caisseNum !== d.id ? ` · Caisse ${d.caisseNum}` : ""}{d.urgence !== "normale" ? ` · ${URGENCES[d.urgence]}` : ""}</div>
             </div>
             <Pastille d={d} />
           </button>
@@ -85,22 +91,37 @@ export function DemandesPieces({ session, cfgOps, sites, entries, preset, onBack
 }
 
 // ---------------------------------------------------------------- Formulaire (§13)
-const ligneVide = () => ({ famille: "", sousSysteme: "", composant: "", designation: "", ref: "", marque: "", unite: "pièce", qte: 1, pu: "", fournisseur: "", photos: [] });
-function FormulairePieces({ initial, session, cfgOps, sites, entries, demandes, onToast, onClose }) {
+const ligneVide = () => ({ famille: "", sousSysteme: "", composant: "", designation: "", ref: "", marque: "", unite: "pièce", qte: 1, pu: "", fournisseur: "", photos: [], motifMalgreStock: "" });
+/** Constructeur = premier mot de la marque du registre ; modèle = la marque complète (ex. SINOTRUCK / SINOTRUCK HOWO 8X4) */
+const constructeur = (e) => String(e?.marque || "").split(/\s+/)[0] || "";
+function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, demandes, onToast, onClose }) {
   const catalogue = useReferentiel("catalogue", "items");
   const fournisseurs = useReferentiel("fournisseurs", "noms");
   const [d, setD] = useState({ site: "", immat: "", compteur: "", origine: "", lien: null, nature: "remplacement", urgence: "normale", motif: "", dateSouhaitee: "", lieuLivraison: "", acheminement: "",
-    receptionnaire: "", immobilise: false, superviseur: null, justificationDoublon: "", devis: [], ...initial, lignes: initial.lignes?.length ? initial.lignes : [ligneVide()] });
+    receptionnaire: "", immobilise: false, superviseur: null, justificationDoublon: "", motifReachat: "", devis: [], ...initial, lignes: initial.lignes?.length ? initial.lignes : [ligneVide()] });
   const [envoi, setEnvoi] = useState(false);
+  const [scan, setScan] = useState(null);
+  // Filtres en cascade (avenant V94, §4.1) : type d'engin → constructeur → modèle → matériel
+  const e0 = getEngin(initial.immat);
+  const [filtre, setFiltre] = useState({ famille: e0?.famille || "", constructeur: constructeur(e0), modele: e0?.marque || "" });
+  const parcFiltre = ENGINS.filter((e) => e.famille !== "ATTELAGES" && (!filtre.famille || e.famille === filtre.famille));
+  const constructeurs = [...new Set(parcFiltre.map(constructeur).filter(Boolean))].sort();
+  const modeles = [...new Set(parcFiltre.filter((e) => !filtre.constructeur || constructeur(e) === filtre.constructeur).map((e) => e.marque).filter(Boolean))].sort();
+  const materiels = parcFiltre.filter((e) => (!filtre.constructeur || constructeur(e) === filtre.constructeur) && (!filtre.modele || e.marque === filtre.modele));
   const [photoEnCours, setPhotoEnCours] = useState(null);
   const maj = (c) => setD((x) => ({ ...x, ...c }));
   const majLigne = (i, c) => setD((x) => ({ ...x, lignes: x.lignes.map((l, j) => (j === i ? { ...l, ...c } : l)) }));
   const engin = getEngin(d.immat);
   const superviseurs = (cfgOps?.superviseurs || []).filter((s) => (d.site === HORS_SITE ? s.horsSite : s.sites.includes(d.site)) && s.uid !== session.uid);
   const pannes = entries.filter((e) => ["panne", "accident", "incident_pneu"].includes(e.type) && d.immat && (e.camion || "").replace(/[^A-Z0-9]/gi, "").toUpperCase() === d.immat.replace(/[^A-Z0-9]/gi, "").toUpperCase()).slice(0, 10);
-  const dd = { ...d, id: d.id, demandeur: { uid: session.uid, nom: session.nom }, lignes: d.lignes.map(nettoyerLigne).map((l, i) => ({ ...l, photos: d.lignes[i].photos })) };
+  const dd = { ...d, id: d.id, demandeur: { uid: session.uid, nom: session.nom },
+    lignes: d.lignes.map(nettoyerLigne).map((l, i) => ({ ...l, photos: d.lignes[i].photos, stockVu: stockDisponible(stock, l) })) };
   const problemes = controlerSoumission(dd);
   const doublons = doublonsPieces(dd, demandes);
+  // Réachats (§4.3) : pièce achetée il y a moins de 3 mois (motif obligatoire) ; 3e achat signalé à la Direction
+  const rea = reachats(dd, demandes);
+  const [reachatServeur, setReachatServeur] = useState(false);
+  const motifReachatRequis = reachatRecent(rea) || reachatServeur;
   const sugg = (famille) => catalogue.filter((c) => (!famille || c.famille === famille) && (!engin?.marque || !c.marque || c.marque === engin.marque));
   const ajouterPhoto = async (i, file) => {
     setPhotoEnCours(i);
@@ -115,7 +136,9 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, demandes, 
     setEnvoi(true);
     const r = await lancer(onToast, "enregistrerDemandePieces", { ...d, marque: engin?.marque || d.marque || "" }, soumettre ? null : "Brouillon enregistré");
     if (r && soumettre) {
-      const s = await lancer(onToast, "soumettreDemandePieces", { id: r.id }, "Demande soumise au superviseur (demande Caisse créée)");
+      let s;
+      try { await commandeMnt("soumettreDemandePieces", { id: r.id }); onToast("✅ Demande soumise au superviseur (même demande dans la Caisse)"); s = true; }
+      catch (e) { const m = messageErreur(e); if (/Réachat/.test(m)) setReachatServeur(true); onToast("❌ " + m, "err"); s = false; }
       setEnvoi(false);
       if (s) onClose(r.id);
       else if (!d.id) maj({ id: r.id });
@@ -126,12 +149,17 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, demandes, 
   };
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
-      <button onClick={() => onClose(null)} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Demandes de pièces</button>
-      <h2 className="text-xl font-black text-ls-blue-700">{d.id ? `Demande ${d.id}` : "Nouvelle demande de pièces"}</h2>
+      <button onClick={() => onClose(null)} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Demandes d'achat</button>
+      <h2 className="text-xl font-black text-ls-blue-700">{d.id ? `Demande ${d.id}` : "Nouvelle demande d'achat"}</h2>
       <Carte titre="Demande">
+        <div className="grid grid-cols-3 gap-2">
+          <Champ label="Type d'engin"><select value={filtre.famille} onChange={(e) => setFiltre({ famille: e.target.value, constructeur: "", modele: "" })} className={classeChamp}><option value="">Tous</option>{FAMILLES_ENGINS.filter((f) => f.id !== "ATTELAGES").map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></Champ>
+          <Champ label="Marque"><select value={filtre.constructeur} onChange={(e) => setFiltre({ ...filtre, constructeur: e.target.value, modele: "" })} className={classeChamp}><option value="">Toutes</option>{constructeurs.map((x) => <option key={x} value={x}>{x}</option>)}</select></Champ>
+          <Champ label="Modèle"><select value={filtre.modele} onChange={(e) => setFiltre({ ...filtre, modele: e.target.value })} className={classeChamp}><option value="">Tous</option>{modeles.map((x) => <option key={x} value={x}>{x}</option>)}</select></Champ>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Site" requis><select value={d.site} onChange={(e) => maj({ site: e.target.value, superviseur: null })} className={classeChamp}><option value="">Choisir…</option>{[...sites, HORS_SITE].map((s) => <option key={s} value={s}>{s}</option>)}</select></Champ>
-          <Champ label="Matériel" requis><select value={d.immat} onChange={(e) => maj({ immat: e.target.value, lien: null })} className={classeChamp}><option value="">Choisir…</option>{ENGINS.filter((e) => e.famille !== "ATTELAGES").map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</select></Champ>
+          <Champ label={`Matériel (${materiels.length})`} requis><select value={d.immat} onChange={(e) => maj({ immat: e.target.value, lien: null })} className={classeChamp}><option value="">Choisir…</option>{(materiels.some((e) => e.id === d.immat) || !d.immat ? materiels : [getEngin(d.immat) || { id: d.immat, marque: "" }, ...materiels]).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</select></Champ>
         </div>
         {engin && <p className="text-[11px] text-slate-500 -mt-1 mb-2">{engin.marque} · {engin.famille}{engin.compteur ? ` · compteur ${engin.compteur}` : ""}</p>}
         <Champ label="Superviseur valideur (niveau 1)" requis>
@@ -156,17 +184,27 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, demandes, 
         </div>
       </Carte>
       {d.lignes.map((l, i) => {
-        const s = sugg(l.famille);
+        const s = sugg(l.famille).filter((c) => !l.sousSysteme || !c.sousSysteme || c.sousSysteme === l.sousSysteme);
+        const sousSystemes = [...new Set([...(SYSTEMES[l.famille] || []), ...sugg(l.famille).map((c) => c.sousSysteme)].filter(Boolean))];
+        const dispo = dd.lignes[i].stockVu || [];
+        const suffit = dispo.some((x) => x.quantite >= (Number(l.qte) || 0));
         return (
-          <Carte key={i} titre={`Pièce ${i + 1}${l.qte && l.pu ? ` · ${formatF(totalLigne(nettoyerLigne(l)))}` : ""}`}>
+          <Carte key={i} titre={`Ligne ${i + 1}${l.qte && l.pu ? ` · ${formatF(totalLigne(nettoyerLigne(l)))}` : ""}`}>
+            <button type="button" onClick={() => setScan(i)} className="mb-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><ScanLine className="w-4 h-4" /> Scanner l'étiquette QR de la pièce</button>
             <div className="grid grid-cols-2 gap-2">
-              <Champ label="Famille technique"><select value={l.famille} onChange={(e) => majLigne(i, { famille: e.target.value })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(FAMILLES_PIECES).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></Champ>
-              <Champ label="Sous-système"><input list={`ss-${i}`} value={l.sousSysteme} onChange={(e) => majLigne(i, { sousSysteme: e.target.value })} className={classeChamp} /><datalist id={`ss-${i}`}>{[...new Set(s.map((c) => c.sousSysteme).filter(Boolean))].map((x) => <option key={x} value={x} />)}</datalist></Champ>
+              <Champ label="Système / famille"><select value={l.famille} onChange={(e) => majLigne(i, { famille: e.target.value, sousSysteme: "" })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(FAMILLES_PIECES).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></Champ>
+              <Champ label="Sous-ensemble"><input list={`ss-${i}`} value={l.sousSysteme} onChange={(e) => majLigne(i, { sousSysteme: e.target.value })} className={classeChamp} /><datalist id={`ss-${i}`}>{sousSystemes.map((x) => <option key={x} value={x} />)}</datalist></Champ>
             </div>
-            <Champ label="Désignation" requis><input list={`des-${i}`} value={l.designation} onChange={(e) => { const c = s.find((x) => x.designation === e.target.value); majLigne(i, { designation: e.target.value, ...(c ? { ref: c.ref, unite: c.unite, sousSysteme: l.sousSysteme || c.sousSysteme } : {}) }); }} className={classeChamp} />
+            <Champ label="Désignation exacte" requis><input list={`des-${i}`} value={l.designation} onChange={(e) => { const c = s.find((x) => x.designation === e.target.value); majLigne(i, { designation: e.target.value, ...(c ? { ref: c.ref, unite: c.unite, sousSysteme: l.sousSysteme || c.sousSysteme } : {}) }); }} className={classeChamp} />
               <datalist id={`des-${i}`}>{[...new Map(s.map((c) => [c.designation, c])).values()].map((c) => <option key={c.designation} value={c.designation}>{c.ref}</option>)}</datalist></Champ>
+            {dispo.length > 0 && (
+              <div className={`rounded-lg border p-2 mb-2 text-xs ${suffit ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 bg-slate-50 text-slate-700"}`}>
+                📦 En stock : {dispo.map((x) => `${x.site} ${x.quantite}`).join(" · ")}{suffit ? " — préférez une sortie interne (Pièce changée, prise du stock)." : ""}
+                {suffit && <input value={l.motifMalgreStock || ""} onChange={(e) => majLigne(i, { motifMalgreStock: e.target.value })} className={`${classeChamp} mt-1`} placeholder="Motif de l'achat malgré le stock *" />}
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2">
-              <Champ label="Référence OEM / équivalent"><input value={l.ref} onChange={(e) => majLigne(i, { ref: e.target.value })} className={classeChamp} /></Champ>
+              <Champ label="Référence fabricant / compatible" requis={refExigee(l, d)}><input value={l.ref} onChange={(e) => majLigne(i, { ref: e.target.value })} className={classeChamp} placeholder="Réf. OEM vérifiée" /></Champ>
               <Champ label="Composant / précision"><input value={l.composant} onChange={(e) => majLigne(i, { composant: e.target.value })} className={classeChamp} /></Champ>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -179,13 +217,29 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, demandes, 
               {(l.photos || []).map((p, k) => <img key={p.id || k} src={p.url} alt="" className="w-14 h-14 object-cover rounded-lg border" />)}
               <label className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> {photoEnCours === i ? "Envoi…" : "Photo de la pièce *"}
                 <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
+              <label className="px-3 py-2 rounded-lg bg-slate-50 text-slate-600 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> Étiquette / référence
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
               {d.lignes.length > 1 && <button onClick={() => maj({ lignes: d.lignes.filter((_, j) => j !== i) })} className="ml-auto text-red-600"><Trash2 className="w-4 h-4" /></button>}
             </div>
           </Carte>
         );
       })}
       <datalist id="fournisseurs-pdr">{fournisseurs.map((f) => <option key={f} value={f} />)}</datalist>
-      <button onClick={() => maj({ lignes: [...d.lignes, ligneVide()] })} className="w-full py-2.5 rounded-xl bg-white border-2 border-dashed border-slate-300 text-slate-700 font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Ajouter une pièce</button>
+      <button onClick={() => maj({ lignes: [...d.lignes, ligneVide()] })} className="w-full py-2.5 rounded-xl bg-white border-2 border-dashed border-slate-300 text-slate-700 font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
+      {scan !== null && <Scanner titre="Scanner l'étiquette de la pièce" onClose={() => setScan(null)} onResultat={(t) => {
+        const q = lireQr(t); const a = q.sorte === "article" ? stock.find((x) => x.id === q.id) : null;
+        if (a) majLigne(scan, { designation: a.part, ref: a.ref || d.lignes[scan].ref, ...(a.categorie && FAMILLES_PIECES[a.categorie] ? { famille: a.categorie } : {}) });
+        else if (q.sorte === "inconnu" && q.texte) majLigne(scan, { ref: q.texte.slice(0, 60) });
+        onToast(a ? `✅ ${a.part}` : q.sorte === "inconnu" ? "Code lu : reporté en référence (à vérifier)" : "Étiquette inconnue");
+        setScan(null);
+      }} />}
+      {(rea.length > 0 || reachatServeur) && (
+        <Carte titre={`⚠ Achats précédents${troisiemeAchat(rea) ? " — 3e achat (Direction prévenue)" : ""}`}>
+          {rea.map((x, k) => <p key={k} className={`text-xs ${x.recents.length ? "text-red-800 font-bold" : "text-amber-900"}`}>{texteReachat(x)}{x.recents.length ? " · moins de 3 mois" : ""}</p>)}
+          {reachatServeur && !rea.length && <p className="text-xs text-red-800 font-bold">Un achat de moins de 3 mois a été trouvé par le serveur (voir le message).</p>}
+          {motifReachatRequis && <Champ label="Motif du réachat" requis><input value={d.motifReachat || ""} onChange={(e) => maj({ motifReachat: e.target.value })} className={classeChamp} /></Champ>}
+        </Carte>
+      )}
       <Carte titre={`Devis / proformas${devisFourni(d) ? "" : " (obligatoire avant la validation de Mme Tano)"}`}>
         {(d.devis || []).map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="text-sm text-ls-blue-700 font-bold flex items-center gap-1"><FileText className="w-4 h-4" /> {p.nom || "Devis"}</a>)}
         <label className="mt-1 inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">+ Joindre un devis (PDF ou photo)<input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterDevis(e.target.files[0])} /></label>
@@ -200,9 +254,9 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, demandes, 
       {problemes.length > 0 && <p className="text-xs text-red-700">{problemes[0]}{problemes.length > 1 ? ` (+${problemes.length - 1})` : ""}</p>}
       <div className="grid grid-cols-2 gap-2">
         <button disabled={envoi || !d.site || !d.immat} onClick={() => enregistrer(false)} className="py-3 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-50 font-bold text-sm">Enregistrer le brouillon</button>
-        <button disabled={envoi || problemes.length > 0 || (doublons.length > 0 && d.justificationDoublon.trim().length < 4)} onClick={() => enregistrer(true)} className="py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Soumettre"}</button>
+        <button disabled={envoi || problemes.length > 0 || (doublons.length > 0 && d.justificationDoublon.trim().length < 4) || (motifReachatRequis && String(d.motifReachat || "").trim().length < 4)} onClick={() => enregistrer(true)} className="py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Soumettre"}</button>
       </div>
-      <p className="text-[11px] text-slate-500">À la soumission, la même demande apparaît dans la Caisse (sans ressaisie) et part au superviseur choisi, puis à M. Boris Anoma, Mme Tano et la Direction. Aucun achat ni paiement avant l'accord final.</p>
+      <p className="text-[11px] text-slate-500">À la soumission, la même demande (même numéro) apparaît dans la Caisse sans ressaisie et part au superviseur choisi, puis à M. Boris Anoma, Mme Tano et la Direction. Aucun achat ni paiement avant l'accord final.</p>
     </div>
   );
 }
@@ -218,14 +272,21 @@ function FichePieces({ d, session, cfgOps, onToast, onModifier, onClose }) {
   const valables = visasValables(d);
   return (
     <Fenetre titre={`${d.id} — ${d.immat}`} onClose={onClose}>
-      <div className="flex flex-wrap items-center gap-2 mb-2"><Pastille d={d} />{d.caisseNum && <span className="text-xs text-slate-600">Caisse {d.caisseNum}</span>}{d.urgence !== "normale" && <span className="text-xs font-bold text-red-700">{URGENCES[d.urgence]}</span>}</div>
+      <div className="flex flex-wrap items-center gap-2 mb-2"><Pastille d={d} />{d.caisseNum && d.caisseNum !== d.id && <span className="text-xs text-slate-600">Caisse {d.caisseNum}</span>}{d.urgence !== "normale" && <span className="text-xs font-bold text-red-700">{URGENCES[d.urgence]}</span>}</div>
       <div className="text-sm text-slate-700 mb-2">{d.site} · {ORIGINES[d.origine] || ""} · {NATURES[d.nature] || ""} · demandée par {d.demandeur?.nom}{d.soumiseLe ? ` le ${formatDateHeure(d.soumiseLe)}` : ""}</div>
       {d.motif && <p className="text-sm mb-2">{d.motif}</p>}
+      {(d.reachats || []).length > 0 && (
+        <div className={`rounded-lg border p-2 mb-2 text-xs ${d.troisiemeAchat ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+          <b>{d.troisiemeAchat ? "⚠ Ce dossier constituerait un 3e achat de la même pièce" : "Achats précédents de la même pièce"}</b>
+          {d.reachats.map((x, k) => <div key={k}>• {texteReachat(x)}</div>)}
+          {d.motifReachat && <div><b>Motif du réachat :</b> {d.motifReachat}</div>}
+        </div>
+      )}
       <div className="text-xs font-bold text-slate-500 uppercase mb-1">Pièces</div>
       {d.lignes.map((l, i) => (
         <div key={i} className="py-1.5 border-b border-slate-100 text-xs flex gap-2">
           {l.photos?.[0] && <a href={l.photos[0].url} target="_blank" rel="noreferrer"><img src={l.photos[0].url} alt="" className="w-10 h-10 object-cover rounded" /></a>}
-          <div className="flex-1"><b>{l.qte} {l.unite} × {l.designation}</b>{l.ref ? ` (${l.ref})` : ""} · {l.fournisseur}<div className="text-slate-500">Reçu {l.recue || 0}{l.nonConforme ? ` · ${l.nonConforme} non conforme(s)` : ""} · monté {l.montee || 0}</div></div>
+          <div className="flex-1"><b>{l.qte} {l.unite} × {l.designation}</b>{l.ref ? ` (${l.ref})` : ""} · {l.fournisseur}{l.motifMalgreStock ? <div className="text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}<div className="text-slate-500">Reçu {l.recue || 0}{l.nonConforme ? ` · ${l.nonConforme} non conforme(s)` : ""} · monté {l.montee || 0}</div></div>
           <b>{formatF(totalLigne(l))}</b>
         </div>
       ))}

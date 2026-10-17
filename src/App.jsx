@@ -21,7 +21,8 @@ import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
 import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
 import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
 import { DemandesPieces } from "./maintenance/DemandesPieces";
-import { estPneu, MESSAGE_PNEU } from "../functions/shared/maintenance/pieces.js";
+import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
+import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe } from "../functions/shared/maintenance/cycle.js";
 import { RapportsMaintenance } from "./maintenance/RapportsMaintenance";
 import { statutPhotos, LIBELLES_PHOTO, TYPES_ACCIDENT, GRAVITES, diagnosticComplet } from "../functions/shared/maintenance/etats.js";
 import OperationsApp, { accesOps } from "./operations/OperationsApp";
@@ -234,7 +235,8 @@ const EVENT_TYPES = [
     border: "border-rose-700", text: "text-white",
     hint: "Crevaison, éclatement, coupure… : type, position, photo et circonstances (le conducteur est rattaché par les Opérations)",
     requiresClosure: false },
-  { id: "achat", label: "Achat hors stock", icon: ShoppingCart,
+  // Avenant V94 (§3) : tout achat passe par Maintenance > Demandes d'achat ; le type reste pour l'historique
+  { id: "achat", label: "Achat hors stock", icon: ShoppingCart, cache: true,
     bgGradient: "from-purple-700 to-purple-800", bg: "bg-purple-700",
     border: "border-purple-800", text: "text-white",
     hint: "Achat consommé directement, qui n'entre pas dans le stock (montant en FCFA)",
@@ -280,14 +282,6 @@ const litres = (v) => {
 const libelleAppoints = (l) => (l || []).map((a) => `${a.liquide}${a.litres ? ` ${String(a.litres).replace(".", ",")} L` : ""}`).join(" · ");
 const OT_PRIORITES = ["Normale", "Urgente"];
 
-const DEPENSE_CATEGORIES = [
-  "Main d'œuvre externe",
-  "Achat de pièce",
-  "Lubrifiants / consommables",
-  "Dépannage / remorquage",
-  "Transport / déplacement",
-  "Autre",
-];
 
 const STATUSES = [
   { id: "en_cours", label: "En cours", icon: Hourglass, color: "bg-ls-orange-500 text-white" },
@@ -1107,7 +1101,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 93 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 94 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1248,7 +1242,7 @@ export default function App() {
               await handleSave(entry, photoFile);
               setView("home");
             }}
-            onCancel={() => setView("home")} />
+            onCancel={() => setView("home")} onDemandeAchat={() => setView("pieces")} />
         )}
         {view === "open" && (
           <OpenTasksView entries={entries}
@@ -1285,7 +1279,7 @@ export default function App() {
         {view === "journal" && <JournalJour session={session} cfgOps={configOps} sites={SITES} personnes={(annuaire || []).filter((p) => p.actif !== false)}
           onBack={() => setView("home")} onToast={showToast} onPanneCreee={(id) => { setView("home"); setFicheDiagId(id); }} />}
         {view === "rapports" && <RapportsMaintenance session={session} sites={SITES} entries={entries} journalPneus={journalPneus} onBack={() => setView("home")} onToast={showToast} />}
-        {view === "pieces" && <DemandesPieces key={piecesPreset ? JSON.stringify(piecesPreset) : "liste"} session={session} cfgOps={configOps} sites={SITES} entries={entries} preset={piecesPreset}
+        {view === "pieces" && <DemandesPieces key={piecesPreset ? JSON.stringify(piecesPreset) : "liste"} session={session} cfgOps={configOps} sites={SITES} entries={entries} stock={stock} preset={piecesPreset}
           onBack={() => { setPiecesPreset(null); setView("home"); }} onToast={showToast} />}
         {ficheDiagId && entries.find((e) => e.id === ficheDiagId) && (
           <FicheDiagnostic entree={entries.find((e) => e.id === ficheDiagId)} onClose={() => setFicheDiagId(null)}
@@ -2149,6 +2143,12 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
                 📷 {LIBELLES_PHOTO[statutPhotos(entry)]}
               </div>
             )}
+            {entry.type === "panne" && entry.statut !== "termine" && !entry.doublon_de && !intervenantsDe(entry).length && (
+              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg bg-red-50 text-red-800 border border-red-200">🛠️ Affectation Maintenance en attente</div>
+            )}
+            {entry.doublon_de && (
+              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200">Rattachée à la panne déjà ouverte</div>
+            )}
             {entry.type === "panne" && !diagnosticComplet(entry) && (
               <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">🩺 Diagnostic à compléter</div>
             )}
@@ -2317,7 +2317,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
 const needsMontantAchat = (type, provenance) =>
   type === "achat" || (type === "piece_changee" && provenance === "achat_direct");
 
-function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
+function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat }) {
   const [type, setType] = useState(preset?.type || "");
   const [camion, setCamion] = useState(preset?.camion || "");
   const [site, setSite] = useState("");
@@ -2341,7 +2341,6 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const [otNature, setOtNature] = useState("Correctif");
   const [otPriorite, setOtPriorite] = useState("Normale");
   const [intervenants, setIntervenants] = useState([me]);
-  const [depenses, setDepenses] = useState([]);
   // Mouvements de stock
   const [provenance, setProvenance] = useState("stock");
   const [stockId, setStockId] = useState("");
@@ -2449,7 +2448,6 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const lastHeures = lastCounter(entries, camion, "heures");
   const stockDispo = Number(stockItem?.quantity) || 0;
   const qteTooHigh = pickFromStock && stockItem && Number(quantite) > stockDispo;
-  const depensesValides = depenses.filter((d) => d.libelle.trim() && toNum(d.montant));
   // OT récents du camion, pour rattacher une pièce changée à une intervention
   const otChoices = useMemo(
     () => entries
@@ -2529,12 +2527,6 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
       ot_nature: isOt ? otNature : undefined,
       ot_priorite: isOt ? otPriorite : undefined,
       ot_intervenants: isOt ? intervenants : undefined,
-      ot_depenses: isOt && depensesValides.length
-        ? depensesValides.map((d) => ({
-            libelle: d.libelle.trim(), categorie: d.categorie, montant: toNum(d.montant),
-            par: me, date: new Date().toISOString(),
-          }))
-        : undefined,
       // Mouvement de stock
       provenance: type === "piece_changee" ? provenance : undefined,
       stockId: pickFromStock ? stockId : undefined,
@@ -2600,6 +2592,11 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
           )}
         </div>
         {typeObj && <p className="text-xs text-slate-500 mt-2 italic">{typeObj.hint}</p>}
+        {onDemandeAchat && (
+          <button type="button" onClick={onDemandeAchat} className="mt-2 w-full text-left px-3 py-2 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 text-xs">
+            🛒 <b>Un achat (pièce, consommable, prestation) ?</b> {MESSAGE_ACHAT_PAR_DEMANDE} <u>Ouvrir les demandes d'achat</u>
+          </button>
+        )}
         {requiresClosure && (
           <div className="mt-2 px-3 py-2 rounded-lg bg-ls-orange-50 border border-ls-orange-200 text-ls-orange-900 text-xs flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -2793,28 +2790,11 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
             </section>
           )}
 
-          {/* Provenance de la pièce changée */}
+          {/* Pièce changée : toujours prise du stock (avenant V94 : « achetée directement » passe par une demande d'achat) */}
           {type === "piece_changee" && (
-            <section>
-              <SectionLabel>4. D'où vient la pièce ?</SectionLabel>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { id: "stock", label: "Prise du stock", icon: Warehouse },
-                  { id: "achat_direct", label: "Achetée directement", icon: ShoppingCart },
-                ].map((p) => {
-                  const I = p.icon;
-                  return (
-                    <button key={p.id} type="button" onClick={() => setProvenance(p.id)}
-                      className={`py-3 rounded-xl font-bold border-2 flex items-center justify-center gap-2 text-sm ${
-                        provenance === p.id
-                          ? "bg-ls-blue-700 text-white border-ls-blue-700"
-                          : "bg-white text-slate-600 border-slate-200"
-                      }`}>
-                      <I className="w-4 h-4" /> {p.label}
-                    </button>
-                  );
-                })}
-              </div>
+            <section className="rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 text-xs text-ls-blue-900">
+              <b>4. Pièce prise du stock.</b> Une pièce à acheter passe par une demande d'achat (Maintenance &gt; Demandes d'achat) :
+              elle entre en stock à sa réception, puis se monte ici.
             </section>
           )}
 
@@ -2877,23 +2857,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
                 <SectionLabel>Localisation de la pièce <span className="text-slate-400 normal-case font-normal">(dans le magasin, optionnel)</span></SectionLabel>
                 <EmplacementInput value={emplacement} onChange={setEmplacement} stock={stock} site={site} onSite={setSite} />
               </div>
-              <div>
-                <SectionLabel>Prix unitaire (FCFA) <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
-                <MoneyInput value={prixUnitaire} onChange={setPrixUnitaire} />
-                {toNum(prixUnitaire) && Number(quantite) > 0 && (
-                  <p className="text-xs text-emerald-800 mt-1 font-medium">
-                    Total : {fmtFCFA(toNum(prixUnitaire) * Number(quantite))}
-                  </p>
-                )}
-              </div>
-              <div>
-                <SectionLabel>Fournisseur {toNum(prixUnitaire) > 0
-                  ? <span className="text-red-600">*</span>
-                  : <span className="text-slate-400 normal-case font-normal">(optionnel)</span>}</SectionLabel>
-                <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
-                  placeholder="Ex : SOCIDA, fournisseur Abidjan…"
-                  className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
-              </div>
+              <p className="text-xs text-emerald-900">
+                Entrée sans achat (retour, transfert, pièce récupérée). Une pièce <b>achetée</b> entre en stock à la réception
+                de sa demande d'achat, avec son prix : ne la saisissez pas ici.
+              </p>
             </section>
           )}
 
@@ -2964,10 +2931,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
                 <SectionLabel>Intervenants</SectionLabel>
                 <IntervenantsPicker value={intervenants} onChange={setIntervenants} />
               </div>
-              <div>
-                <SectionLabel>Dépenses liées <span className="text-slate-400 normal-case font-normal">(optionnel, ajout possible plus tard)</span></SectionLabel>
-                <DepensesEditor lines={depenses} onChange={setDepenses} />
-              </div>
+              <p className="text-xs text-slate-500">Dépenses : une demande d'achat liée à ce ticket (Maintenance &gt; Demandes d'achat, « Ticket lié »).</p>
             </section>
           )}
 
@@ -3537,53 +3501,13 @@ function IntervenantsPicker({ value, onChange }) {
   );
 }
 
-/** Lignes de dépenses d'un OT : libellé, catégorie, montant */
-function DepensesEditor({ lines, onChange }) {
-  const update = (i, k, v) => onChange(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
-  const add = () => onChange([...lines, { libelle: "", categorie: DEPENSE_CATEGORIES[0], montant: "" }]);
-  const remove = (i) => onChange(lines.filter((_, j) => j !== i));
-  const total = lines.reduce((s, l) => s + (toNum(l.montant) || 0), 0);
-  return (
-    <div className="space-y-2">
-      {lines.map((l, i) => (
-        <div key={i} className="bg-white rounded-xl border-2 border-slate-200 p-2 space-y-2">
-          <div className="flex gap-2">
-            <input type="text" value={l.libelle} onChange={(e) => update(i, "libelle", e.target.value)}
-              placeholder="Libellé (ex : soudure châssis)"
-              className={`flex-1 min-w-0 px-3 py-2.5 rounded-lg border-2 bg-white font-medium ${
-                !l.libelle.trim() ? "border-red-200" : "border-slate-200"
-              }`} />
-            <button type="button" onClick={() => remove(i)}
-              className="w-10 shrink-0 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center">
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <select value={l.categorie} onChange={(e) => update(i, "categorie", e.target.value)}
-              className="w-full px-2 py-2.5 rounded-lg border-2 border-slate-200 bg-white text-sm font-medium">
-              {DEPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <MoneyInput value={l.montant} onChange={(v) => update(i, "montant", v)} />
-          </div>
-        </div>
-      ))}
-      <button type="button" onClick={add}
-        className="w-full py-2.5 rounded-xl border-2 border-dashed border-ls-blue-300 text-ls-blue-700 font-bold text-sm flex items-center justify-center gap-2 bg-white">
-        <Plus className="w-4 h-4" /> Ajouter une dépense
-      </button>
-      {total > 0 && (
-        <div className="text-right text-sm font-black text-ls-blue-800 px-1">Total dépenses : {fmtFCFA(total)}</div>
-      )}
-    </div>
-  );
-}
 
 // =====================================================================
 // ORDRE DE TRAVAIL — fiche consultable, complétable et imprimable
 // =====================================================================
 function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
-  const [newLines, setNewLines] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [affectes, setAffectes] = useState(null);
 
   // Impression : on masque l'application pour n'imprimer que l'OT
   useEffect(() => {
@@ -3601,20 +3525,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
   const pieces = otPieces(entries, ot.ot_numero);
   const totalDepenses = sumDepenses(ot);
   const totalPieces = pieces.reduce((s, p) => s + (Number(p.montant) || 0), 0);
-  const valid = newLines.filter((d) => d.libelle.trim() && toNum(d.montant));
   const canEdit = OT_TYPES.includes(ot.type);
-
-  const saveLines = async () => {
-    if (!valid.length || saving) return;
-    setSaving(true);
-    const added = valid.map((d) => ({
-      libelle: d.libelle.trim(), categorie: d.categorie, montant: toNum(d.montant),
-      par: me, date: new Date().toISOString(),
-    }));
-    const ok = await onUpdate({ ...ot, ot_depenses: [...depenses, ...added] });
-    setSaving(false);
-    if (ok) setNewLines([]);
-  };
 
   const removeLine = async (i) => {
     if (!confirm("Supprimer cette dépense ?")) return;
@@ -3680,6 +3591,32 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
               </span> : null}
             </Field>
           </div>
+
+          {/* Avenant V94 (§2.1) : maintenanciers réellement affectés et cycle horodaté du ticket */}
+          {ot.type === "panne" && (
+            <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="font-black text-sm text-ls-blue-700 uppercase">Suivi du ticket</div>
+                {etatTicket(ot) && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md text-white" style={{ background: etatTicket(ot).couleur }}>{etatTicket(ot).nom}</span>}
+              </div>
+              <ol className="text-xs space-y-0.5">
+                {chronologie(ot).map((c, i) => (
+                  <li key={i}><span className="text-slate-500">{fmtDate(new Date(c.at).toISOString())}</span> · <b>{ETAPES_CYCLE[c.etape] || c.etape}</b>{c.par?.nom ? ` · ${String(c.par.nom).split(" (")[0]}` : ""}{c.note ? ` · ${c.note}` : ""}</li>
+                ))}
+              </ol>
+              {ot.statut !== "termine" && (
+                <div className="no-print space-y-2">
+                  <SectionLabel>Maintenanciers affectés à l'OT</SectionLabel>
+                  <IntervenantsPicker value={affectes ?? (Array.isArray(ot.ot_intervenants) ? ot.ot_intervenants : [])} onChange={setAffectes} />
+                  {affectes !== null && (
+                    <button disabled={saving} onClick={async () => { setSaving(true); const ok = await onUpdate({ ...ot, ot_intervenants: affectes, affecte_par: me }); setSaving(false); if (ok) setAffectes(null); }}
+                      className="w-full py-2.5 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer l'affectation</button>
+                  )}
+                  <p className="text-[11px] text-slate-500">Chaque maintenancier affecté voit sa participation dans son dossier RH (trace de prise en charge, jamais une imputation).</p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Travaux */}
           <div className="grid sm:grid-cols-2 gap-3">
@@ -3756,16 +3693,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
               </table>
             )}
             {canEdit && (
-              <div className="no-print mt-3 space-y-2">
-                <DepensesEditor lines={newLines} onChange={setNewLines} />
-                {valid.length > 0 && (
-                  <button onClick={saveLines} disabled={saving}
-                    className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
-                    {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-                    Enregistrer {valid.length > 1 ? `les ${valid.length} dépenses` : "la dépense"}
-                  </button>
-                )}
-              </div>
+              <p className="no-print mt-2 text-xs text-slate-500">Nouvelle dépense : demande d'achat liée à ce ticket (Maintenance &gt; Demandes d'achat). Les dépenses ci-dessus sont l'historique.</p>
             )}
           </div>
 

@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Chec
 import {
   CONSTANTES, ROLE_COURT, executantsPossibles, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
-  controlerDemande, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock,
+  controlerDemande, achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock,
   peutEtreGroupe, groupeParTrajet, waveValide, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
   listeCamions, nettoyerCamions, listeSites, nettoyerSites,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
@@ -186,8 +186,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     ecrireBrouillon(null);
   };
 
+  const horsCouloir = !modif && achatMaintenanceHorsCouloir(v);
   const envoyer = async () => {
-    if (ctl.bloquant || envoi) return;
+    if (ctl.bloquant || envoi || horsCouloir) return;
     try {
       const refs = [];
       for (let i = 0; i < photos.length; i++) {
@@ -382,7 +383,10 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </div>
       </Carte>
 
-      {estDemandeMaintenance(v) && (
+      {horsCouloir && (
+        <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-900 font-bold">⛔ {MESSAGE_ACHAT_PAR_LA_MAINTENANCE}</div>
+      )}
+      {estDemandeMaintenance(v) && !horsCouloir && (
         <div className="rounded-xl border-2 border-purple-200 bg-purple-50 p-3 text-sm text-purple-950">
           <b>Achats déjà saisis dans le module Maintenance :</b> ils arrivent tout seuls dans la Caisse (étiquette « Saisie Maintenance »).
           Ne les ressaisissez pas ici : vérifiez la liste (filtre Service « Maintenance ») avant d’envoyer.
@@ -460,7 +464,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
 
         {!online && <p className="text-xs font-bold text-ls-orange-700">Hors-ligne : le brouillon est gardé sur le téléphone, l’envoi se fera avec du réseau.</p>}
         <div className="flex gap-2 pt-1">
-          <button onClick={envoyer} disabled={ctl.bloquant || !!envoi || !online}
+          <button onClick={envoyer} disabled={ctl.bloquant || horsCouloir || !!envoi || !online}
             className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
             {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
             {modif ? "Renvoyer la demande" : "Envoyer la demande"}

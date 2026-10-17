@@ -161,3 +161,37 @@ describe("Maintenance M1 — état du parc (serveur)", () => {
     expect(base.get("mnt_photos/p9").data.regulariseLe).toEqual(expect.any(Number));
   });
 });
+
+describe("Avenant V94 — ticket de panne unique (serveur)", () => {
+  it("T01 : panne déclarée au Pointage → un seul ticket Maintenance avec son OT, responsable Maintenance sollicité ; second signalement rattaché", async () => {
+    ecrire("entries/ancien", { type: "panne", ot_numero: `OT-${new Date().getUTCFullYear()}-0041`, camion: "1745KE01", statut: "termine" });
+    const r = await C.declarerPanneTerrain(req("chauf", { immat: "1791lr01", description: "Fuite d'huile sous le moteur", gravite: "grave", compteur: "125000" }));
+    expect(r.existant).toBe(false);
+    const e = base.get(`entries/${r.id}`).data;
+    expect(e).toMatchObject({ type: "panne", origine: "pointage", declarant: { uid: "chauf" }, camion: "1791LR01", site: "Tongon", gravite: "grave", km: 125000 });
+    await declencherEntree(r.id, undefined, e);
+    const t = base.get(`entries/${r.id}`).data;
+    expect(t.ot_numero).toBe(`OT-${new Date().getUTCFullYear()}-0042`);
+    expect(t.cycle.map((c) => c.etape)).toEqual(["declaration"]);
+    expect(envoyes.some((m) => m.data.titre.includes("Panne à affecter") && m.tokens.includes("jeton-boris"))).toBe(true);
+    expect(parc("1791LR01")).toMatchObject({ etat: "panne", panneActive: r.id });
+    const r2 = await C.declarerPanneTerrain(req("chauf", { immat: "1791LR01", description: "Toujours la fuite" }));
+    expect([r2.existant, r2.id, docs("entries").filter((x) => x.type === "panne" && x.camion === "1791LR01").length]).toEqual([true, r.id, 1]);
+    expect(base.get(`entries/${r.id}`).data.signalements).toHaveLength(1);
+  });
+
+  it("T02 : affectation des maintenanciers, attente de pièces, réparation, contrôle et clôture horodatés sur le même ticket", async () => {
+    const avant = { type: "panne", camion: "1791LR01", site: "Tongon", statut: "en_cours", ts: new Date(Date.now() - 60000).toISOString(), description: "Embrayage", maintenancier: "MECANICIEN" };
+    await declencherEntree("p9", undefined, avant);
+    const t0 = base.get("entries/p9").data;
+    const affecte = { ...t0, ot_intervenants: ["KONE (Mécanicien)"], affecte_par: "BORIS" };
+    await declencherEntree("p9", t0, affecte);
+    await C.changerEtatMateriel(req("boris", { immat: "1791LR01", etat: "attente_piece", motif: "Disque commandé" }, { m: "responsable" }));
+    const t1 = base.get("entries/p9").data;
+    await declencherEntree("p9", t1, { ...t1, statut: "termine", closed_at: new Date().toISOString(), closed_by: "KONE" });
+    await C.attesterRemiseEnService(req("supT", { immat: "1791LR01", role: "superviseur", note: "Essai routier OK" }));
+    await C.attesterRemiseEnService(req("boris", { immat: "1791LR01", role: "responsable", note: "Contrôle atelier OK" }, { m: "responsable" }));
+    expect(base.get("entries/p9").data.cycle.map((c) => c.etape)).toEqual(["declaration", "affectation", "attente_pieces", "reparation", "controle", "cloture"]);
+  });
+});
+

@@ -827,7 +827,8 @@ export async function tournerAlertesOps(maintenant = Date.now()) {
     if (ok) bilan.camions++;
   }
 
-  // 3. Pannes de la Maintenance ouvertes depuis plus de 48 h (PAN-001) : alerte rouge + ticket ; résolues à la clôture
+  // 3. Pannes de la Maintenance ouvertes depuis plus de 48 h (PAN-001) : alerte rouge, résolue à la clôture. Avenant V94
+  // (ancien doublon D7) : plus de ticket Opérations séparé, l'alerte renvoie au ticket et à l'OT uniques de la Maintenance.
   const pannes = (await db().collection("entries").where("type", "==", "panne").get()).docs.map((d) => ({ id: d.id, ...d.data() }));
   const ouvertes = new Set();
   for (const p of pannes.filter((x) => x.statut !== "termine")) {
@@ -837,8 +838,9 @@ export async function tournerAlertesOps(maintenant = Date.now()) {
     const heures = Math.floor((maintenant - debutPanne) / 3600000);
     const ok = await creerAlerte(cleAlerte("PAN-001", p.id, "rouge"), {
       regle: "PAN-001", niveau: "rouge", contexte: p.site || "", ressource: p.camion || "", episode: p.id,
-      titre: `🔴 Panne de plus de 48 h : ${p.camion || "engin"}`, corps: `${p.site || ""} · depuis ${heures} h · ${String(p.description || "").slice(0, 80)}`,
-    }, [...maint, ...responsablesDe(cfg, [p.site]), ...dg], { regle: "PAN-001", ressource: p.camion || "", contexte: p.site || "", priorite: "Urgente", titre: `Panne ouverte depuis plus de 48 h : ${p.camion || ""}`, panne: p.id });
+      titre: `🔴 Panne de plus de 48 h : ${p.camion || "engin"}`, corps: `${p.ot_numero ? `${p.ot_numero} · ` : ""}${p.site || ""} · depuis ${heures} h · ${String(p.description || "").slice(0, 80)}`,
+      panne: p.id, ot: p.ot_numero || null,
+    }, [...maint, ...responsablesDe(cfg, [p.site]), ...dg]);
     if (ok) bilan.pannes++;
   }
   for (const d of alertesActives) {

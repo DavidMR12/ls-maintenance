@@ -382,23 +382,23 @@ describe("Opérations O3 — moteur d'alertes (planificateur)", () => {
     await tournerAlertesOps();
     expect(alertes("CAM-001")).toHaveLength(1);
   });
-  it("T23 / T24 / T27 : panne ouverte 47 h 59 rien ; au-delà de 48 h rouge + ticket (sans application ouverte) ; résolue à la clôture", async () => {
-    ecrire("entries/p1", { type: "panne", camion: "1745KE01", site: "Tongon", statut: "en_cours", description: "Moteur", ts: { seconds: (Date.now() - (47 * 60 + 59) * 60000) / 1000 } });
+  it("T23 / T24 / T27 : panne ouverte 47 h 59 rien ; au-delà de 48 h rouge, liée à l'OT unique de la Maintenance (pas de ticket séparé : V94) ; résolue à la clôture", async () => {
+    ecrire("entries/p1", { type: "panne", camion: "1745KE01", site: "Tongon", statut: "en_cours", description: "Moteur", ot_numero: "OT-2026-0042", ts: { seconds: (Date.now() - (47 * 60 + 59) * 60000) / 1000 } });
     await tournerAlertesOps();
     expect(alertes("PAN-001")).toHaveLength(0);
     ecrire("entries/p1", { ts: { seconds: (Date.now() - (48 * 60 + 1) * 60000) / 1000 } }, true);
     await tournerAlertesOps(); await tournerAlertesOps();
-    expect(alertes("PAN-001")).toMatchObject([{ niveau: "rouge", statut: "active", ressource: "1745KE01" }]);
-    expect(dansCollection("ops_tickets").map((k) => base.get(k).data.regle)).toEqual(["PAN-001"]);
+    expect(alertes("PAN-001")).toMatchObject([{ niveau: "rouge", statut: "active", ressource: "1745KE01", panne: "p1", ot: "OT-2026-0042", ticket: null }]);
+    expect(dansCollection("ops_tickets")).toEqual([]);
     ecrire("entries/p1", { statut: "termine" }, true);
     await tournerAlertesOps();
     expect(alertes("PAN-001")[0].statut).toBe("resolue");
-    expect(dansCollection("ops_tickets").map((k) => base.get(k).data.statut)).toEqual(["a_traiter"]); // le ticket est conservé
   });
   it("tickets : suivi par le responsable Maintenance, clôture avec motif ; accusé de lecture d'une alerte", async () => {
     ecrire("entries/p2", { type: "panne", camion: "1745KE01", site: "Tongon", statut: "en_cours", ts: { seconds: (Date.now() - 50 * 3600000) / 1000 } });
     await tournerAlertesOps();
-    const [idT] = dansCollection("ops_tickets").map((k) => k.split("/")[1]);
+    ecrire("ops_tickets/t9", { regle: "CAM-001", ressource: "1745KE01", contexte: "Tongon", statut: "a_traiter", at: Date.now(), histo: [] });
+    const idT = "t9";
     await expect(C.majTicket(req("supT", { id: idT, statut: "pris_en_charge" }))).rejects.toMatchObject({ code: "permission-denied" });
     await C.majTicket(req("boris", { id: idT, statut: "pris_en_charge" }));
     await expect(C.majTicket(req("boris", { id: idT, statut: "cloture" }))).rejects.toThrow(/motif/);

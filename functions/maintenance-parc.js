@@ -23,6 +23,8 @@ import {
   TYPES_A_PHOTO, SEUIL_PHOTO_H, statutPhotos, jourDe,
 } from "./shared/maintenance/etats.js";
 import { fusionnerConfigOps, peutEcrireSur, cleVehiculeOps, HORS_SITE } from "./shared/operations/index.js";
+import { etapeCycle, intervenantsDe, otSuivant, ORIGINES_PANNE } from "./shared/maintenance/cycle.js";
+import { GRAVITES } from "./shared/maintenance/etats.js";
 
 const db = () => getFirestore();
 class ErreurMnt extends Error {
@@ -108,7 +110,67 @@ export async function changerEtat(immat, demande) {
     return { avant: m, apres, notification: r.notification || (r.termine ? "retour" : null), termine: r.termine };
   });
   if (res.notification) await notifierEtat(res).catch((e) => console.error("Notification état :", e));
+  await cycleApresEtat(res, demande).catch((e) => console.error("Cycle du ticket :", e.message));
   return res;
+}
+
+// ---------------------------------------------------------------- Ticket de panne unique (avenant V94, §2)
+/** Ajoute une étape horodatée au ticket de panne (sans doublon d'une même étape à la même seconde) */
+async function ajouterEtape(entreeId, etape, opts = {}) {
+  if (!entreeId) return;
+  await db().doc(`entries/${entreeId}`).update({ cycle: FieldValue.arrayUnion(etapeCycle(etape, { ...opts, at: Math.floor((opts.at ?? Date.now()) / 1000) * 1000 })) });
+}
+/** Étapes déduites des changements d'état du matériel */
+async function cycleApresEtat({ avant, apres, termine }, demande) {
+  const panne = apres.panneActive || avant.panneActive || apres.dernierePanne || avant.dernierePanne;
+  if (!panne) return;
+  if (demande.retour) {
+    await ajouterEtape(panne, termine ? "cloture" : "controle", { par: demande.retour.par, note: demande.retour.note });
+    if (termine) await db().doc(`mnt_parc/${apres.cle}`).update({ dernierePanne: null }).catch(() => {});
+    return;
+  }
+  if (apres.etat === avant.etat) return;
+  if (apres.etat === "attente_piece") await ajouterEtape(panne, "attente_pieces", { par: demande.par, note: demande.motif });
+  else if (avant.etat === "attente_piece" && apres.etat === "panne") await ajouterEtape(panne, "intervention", { par: demande.par, note: demande.motif });
+}
+/** Numéro d'OT suivant de l'année (même format que la saisie de l'application) */
+async function numeroOt(annee) {
+  const debut = `OT-${annee}-`;
+  const s = await db().collection("entries").where("ot_numero", ">=", debut).where("ot_numero", "<=", `${debut}\uf8ff`).get();
+  const max = s.docs.map((d) => d.data().ot_numero).filter((n) => /^OT-\d{4}-\d+$/.test(n || "")).sort((a, b) => Number(a.split("-")[2]) - Number(b.split("-")[2])).at(-1);
+  return otSuivant(max, annee);
+}
+/**
+ * Nouveau ticket de panne, quel que soit le point d'entrée (saisie, journal, Opérations, Pointage) : un seul OT,
+ * première étape « déclaration » ; sans maintenancier affecté, le ticket reste « affectation Maintenance en attente »
+ * et le responsable Maintenance est sollicité (T01).
+ */
+async function ouvrirTicket(ref, id, e) {
+  const at = (e.ts?.toMillis?.() ?? Date.parse(e.ts)) || Date.now();
+  const maj = {};
+  if (!e.ot_numero) maj.ot_numero = await numeroOt(new Date(at).getUTCFullYear());
+  if (!(Array.isArray(e.cycle) && e.cycle.length)) {
+    maj.cycle = [etapeCycle("declaration", { at, par: { uid: e.declarant?.uid || null, nom: e.declarant?.nom || e.maintenancier || "" }, note: ORIGINES_PANNE[e.origine] || ORIGINES_PANNE.maintenance })];
+    if (intervenantsDe(e).length) maj.cycle.push(etapeCycle("affectation", { at, par: { nom: e.maintenancier || "" }, note: intervenantsDe(e).join(", ") }));
+  }
+  // Une panne active existe déjà pour ce matériel (PAN-04) : rattachée au ticket existant, pas de nouvelle sollicitation
+  const actif = e.camion ? (await db().doc(`mnt_parc/${cleMateriel(e.camion)}`).get()).data()?.panneActive : null;
+  if (actif && actif !== id) maj.doublon_de = actif;
+  if (Object.keys(maj).length) await ref.update(maj);
+  if (!maj.doublon_de && !intervenantsDe(e).length && e.statut !== "termine") {
+    const cfg = await lireCfgOps();
+    await prevenir(await uidsResponsablesMaintenance(cfg), { titre: `🛠️ Panne à affecter : ${e.camion}`, corps: `${maj.ot_numero || e.ot_numero || ""} · ${e.site || ""} · ${String(e.description || "").slice(0, 90)} (${ORIGINES_PANNE[e.origine] || "Maintenance"})`,
+      tag: `mnt-affecter-${id}` }, "/").catch(() => {});
+  }
+}
+/** Étapes saisies dans la Maintenance : affectation des maintenanciers, diagnostic, réparation terminée */
+async function suivreTicket(id, avant, apres) {
+  const par = { nom: apres.closed_by || apres.maj_par || apres.maintenancier || "" };
+  if (JSON.stringify(intervenantsDe(avant)) !== JSON.stringify(intervenantsDe(apres)) && intervenantsDe(apres).length) {
+    await ajouterEtape(id, "affectation", { par: { nom: apres.affecte_par || par.nom }, note: intervenantsDe(apres).join(", ") });
+  }
+  if (!avant.diagnostic?.at && apres.diagnostic?.at) await ajouterEtape(id, "diagnostic", { at: Date.parse(apres.diagnostic.at) || Date.now(), par: { nom: apres.diagnostic.par || "" } });
+  if (avant.statut !== "termine" && apres.statut === "termine") await ajouterEtape(id, "reparation", { par: { nom: apres.closed_by || "" }, note: apres.resolution_note || "" });
 }
 
 async function notifierEtat({ apres, notification }) {
@@ -250,7 +312,40 @@ async function initialiserParcMaintenance(request) {
   return { ok: true, crees };
 }
 
-export const COMMANDES_MAINTENANCE = { changerEtatMateriel, attesterRemiseEnService, signerJournal, initialiserParcMaintenance };
+/**
+ * Avenant V94 (§2, T01) : bouton « Déclarer une panne / un problème » du Pointage. Le conducteur (ou tout compte actif)
+ * crée le ticket dans la Maintenance, registre unique des pannes ; s'il existe déjà une panne active pour ce matériel,
+ * son signalement s'ajoute à ce ticket (pas de seconde panne).
+ */
+async function declarerPanneTerrain(request) {
+  const u = utilisateur(request);
+  const v = request.data || {};
+  const immat = texte(v.immat, 30).toUpperCase();
+  const cle = cleMateriel(immat);
+  if (!cle) refus("Choisir le véhicule ou l'engin.");
+  const description = texte(v.description, 500);
+  if (description.length < 5) refus("Décrire la panne ou le problème (5 caractères au moins).");
+  const gravite = GRAVITES[v.gravite] ? v.gravite : "moyenne";
+  const photo = typeof v.photo?.path === "string" && v.photo.path.startsWith("photos/pointage/") && String(v.photo.url || "").startsWith("https://firebasestorage.googleapis.com/") ? String(v.photo.url) : null;
+  const compteur = Number(String(v.compteur ?? "").replace(/\s/g, "").replace(",", "."));
+  const m = (await db().doc(`mnt_parc/${cle}`).get()).data();
+  const site = m?.site || texte(v.site, 60) || HORS_SITE;
+  const now = Date.now();
+  if (m?.panneActive) {
+    await db().doc(`entries/${m.panneActive}`).update({ signalements: FieldValue.arrayUnion({ at: now, par: signature(u), description, gravite, photo, origine: "pointage" }),
+      cycle: FieldValue.arrayUnion(etapeCycle("declaration", { at: now, par: signature(u), note: `Nouveau signalement (Pointage) : ${description.slice(0, 120)}` })) });
+    const cfg = await lireCfgOps();
+    await prevenir(await uidsResponsablesMaintenance(cfg), { titre: `🛠️ ${immat} : nouveau signalement`, corps: `${u.nom} · ${description.slice(0, 100)}`, tag: `mnt-signal-${m.panneActive}` }, "/").catch(() => {});
+    return { ok: true, id: m.panneActive, existant: true };
+  }
+  const ref = db().collection("entries").doc();
+  await ref.set({ ts: Timestamp.fromMillis(now), type: "panne", maintenancier: u.nom, camion: immat, site, description, statut: "en_cours", gravite,
+    closed_at: null, closed_by: null, resolution_note: null, duration_ms: null, origine: "pointage", declarant: signature(u), photoURL: photo, t0: now, diagnostic_a_completer: true,
+    ...(Number.isFinite(compteur) && compteur > 0 ? { [v.unite === "h" ? "heures" : "km"]: compteur } : {}) });
+  return { ok: true, id: ref.id, existant: false };
+}
+
+export const COMMANDES_MAINTENANCE = { changerEtatMateriel, attesterRemiseEnService, signerJournal, initialiserParcMaintenance, declarerPanneTerrain };
 
 // ---------------------------------------------------------------- Déclencheurs
 /** Site d'un véhicule : celui de son affectation active dans les Opérations (source unique) */
@@ -285,6 +380,8 @@ export const onEntreeParc = onDocumentWritten({ document: "entries/{id}", region
   if (TYPES_A_PHOTO.includes(apres.type) && apres.t0 == null) {
     await event.data.after.ref.update({ t0: Date.now() }).catch(() => {});
   }
+  if (apres.type === "panne" && !avant) await ouvrirTicket(event.data.after.ref, id, apres).catch((e) => console.error("Ticket de panne :", e.message));
+  else if (apres.type === "panne" && avant?.type === "panne") await suivreTicket(id, avant, apres).catch((e) => console.error("Cycle du ticket :", e.message));
   if (!apres.camion) return;
   const par = { uid: null, nom: apres.maintenancier || "Maintenance" };
   const at = (apres.ts?.toMillis?.() ?? Date.parse(apres.ts)) || Date.now();
@@ -300,7 +397,7 @@ export const onEntreeParc = onDocumentWritten({ document: "entries/{id}", region
   if (apres.type === "panne" && avant?.statut !== "termine" && apres.statut === "termine") {
     const ref = db().doc(`mnt_parc/${cleMateriel(apres.camion)}`);
     const m = (await ref.get()).data();
-    if (m?.panneActive === id) await ref.update({ panneActive: null, panneCloseLe: Date.now() });
+    if (m?.panneActive === id) await ref.update({ panneActive: null, panneCloseLe: Date.now(), dernierePanne: id });
     if (m && estIndisponible(m.etat)) {
       const cfg = await lireCfgOps();
       await prevenir([...superviseursDuSite(cfg, m.site || HORS_SITE), ...(await uidsResponsablesMaintenance(cfg))],

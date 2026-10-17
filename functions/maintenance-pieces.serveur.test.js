@@ -100,7 +100,7 @@ describe("Maintenance M2 — demande de pièces (serveur)", () => {
     expect(id).toMatch(/^PDR-\d{4}-000001$/);
     expect(miroir(id)).toBeUndefined();
     await C.soumettreDemandePieces(req("dem", { id }));
-    expect(miroir(id)).toMatchObject({ num: expect.stringMatching(/^LS-/), statut: "attente", service: "Maintenance", origine: { pdr: id }, etat: "attente" });
+    expect(miroir(id)).toMatchObject({ num: id, statut: "attente", service: "Maintenance", origine: { pdr: id }, etat: "attente" });
     expect(envoyes.at(-1).tokens).toEqual(["jeton-sup"]);
     await expect(C.soumettreDemandePieces(req("dem", { id }))).rejects.toThrow(/déjà soumise/);
     await expect(C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"))).rejects.toThrow(/pas à vous/);
@@ -162,3 +162,46 @@ describe("Maintenance M2 — demande de pièces (serveur)", () => {
     expect(entrees.map((e) => [e.type, e.montant])).toEqual(expect.arrayContaining([["piece_recue", null], ["piece_changee", null]]));
   });
 });
+
+describe("Avenant V94 — achats en un seul couloir (serveur)", () => {
+  const payee = (id, joursAvant, ref = "WVA29087") => ecrire(`mnt_demandes/${id}`, { id, statut: "commandee", site: "Tongon", immat: "1745KE01", caisseNum: id,
+    paiement: { at: Date.now() - joursAvant * 86400000 }, lignes: [{ designation: "Plaquettes de frein", ref, qte: 2, pu: 44000, fournisseur: "CFAO" }] });
+
+  it("T03 / T04 : référence obligatoire ; même identifiant dans la Caisse ; pièce en stock → sortie interne ou motif", async () => {
+    const id = (await C.enregistrerDemandePieces(req("dem", { site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Freinage", superviseur: { uid: "sup", nom: "SUP" },
+      lignes: [{ famille: "freinage", designation: "Plaquettes de frein", ref: "", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo] }] }))).id;
+    await expect(C.soumettreDemandePieces(req("dem", { id }))).rejects.toThrow(/référence/);
+    ecrire(`mnt_demandes/${id}`, { lignes: [{ ...pdr(id).lignes[0], ref: "WVA29087" }] }, true);
+    ecrire("stock/s1", { part: "Plaquettes de frein", site: "Sissingué", quantity: 4 });
+    await expect(C.soumettreDemandePieces(req("dem", { id }))).rejects.toThrow(/disponible en stock \(Sissingué 4\)/);
+    ecrire(`mnt_demandes/${id}`, { lignes: [{ ...pdr(id).lignes[0], motifMalgreStock: "Sissingué trop loin, camion immobilisé" }] }, true);
+    await C.soumettreDemandePieces(req("dem", { id }));
+    expect([miroir(id).num, pdr(id).caisseNum, pdr(id).lignes[0].stockVu]).toEqual([id, id, [{ site: "Sissingué", quantite: 4 }]]);
+  });
+
+  it("T05 : pièce achetée il y a 60 jours → alerte avec détails, motif du réachat obligatoire, repris dans la Caisse", async () => {
+    payee("PDR-2026-000090", 60);
+    const id = await brouillon();
+    await expect(C.soumettreDemandePieces(req("dem", { id }))).rejects.toThrow(/Réachat de moins de 3 mois : Plaquettes de frein \(WVA29087\) : 2e achat — dernier le .* 1745KE01, 2 × 44000 F, CFAO/);
+    ecrire(`mnt_demandes/${id}`, { motifReachat: "Usure anormale : disques à contrôler" }, true);
+    await C.soumettreDemandePieces(req("dem", { id }));
+    expect(pdr(id)).toMatchObject({ troisiemeAchat: false, reachats: [expect.objectContaining({ rang: 2, precedents: 1 })] });
+    expect(miroir(id).repetition).toMatchObject({ motif: "Usure anormale : disques à contrôler", achats: [{ piece: "Plaquettes de frein", achats: [{ num: "PDR-2026-000090" }] }] });
+  });
+
+  it("T06 : 3e achat payé d'une même référence → Direction générale prévenue une seule fois (pas doublé par la réception ni un 2e paiement)", async () => {
+    payee("PDR-2026-000080", 200); payee("PDR-2026-000081", 150);
+    const id = await brouillon();
+    await C.soumettreDemandePieces(req("dem", { id }));
+    expect(pdr(id).troisiemeAchat).toBe(true);
+    const m = miroir(id);
+    envoyes.length = 0;
+    await declencherMiroir(id, m, { ...m, paiement: { at: Date.now(), mode: "Virement" } });
+    const dg = envoyes.filter((e) => e.data.titre.includes("3e achat"));
+    expect([dg.length, dg[0]?.tokens]).toEqual([1, ["jeton-dg"]]);
+    await declencherMiroir(id, m, { ...m, paiement: { at: Date.now(), mode: "Virement" } });
+    expect(envoyes.filter((e) => e.data.titre.includes("3e achat"))).toHaveLength(1);
+    expect(dansCollection("mnt_alertes_reachat")).toEqual(["mnt_alertes_reachat/WVA29087_3"]);
+  });
+});
+

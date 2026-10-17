@@ -11,6 +11,8 @@
 // rouges aux RH, au responsable des opérations et à la Direction.
 // =============================================================
 import { cleNom } from "./dossiers.js";
+import { etatTicket, interventionsMaintenancier } from "../maintenance/cycle.js";
+export { interventionsMaintenancier };
 
 const JOUR_MS = 86400000;
 export const jourDe = (ms) => new Date(Number(ms)).toISOString().slice(0, 10); // Abidjan = UTC
@@ -109,9 +111,10 @@ export const TYPES_INCIDENT_PNEU = { crevaison: "Crevaison", eclatement: "Éclat
 export function incidentsMaintenance(entries = []) {
   const res = [];
   for (const e of entries) {
-    if (e.type === "panne" && e.camion) {
+    // Avenant V94 : une panne = un ticket ; un second signalement rattaché à une panne active n'est pas une autre panne
+    if (e.type === "panne" && e.camion && !e.doublon_de) {
       res.push({ id: e.id, type: "panne", at: msDe(e.ts), immat: cleImmat(e.camion), immatAffichee: e.camion, site: e.site || "", description: e.description || "",
-        statut: e.statut, duree: e.duration_ms || null, origine: e.origine || "maintenance" });
+        statut: e.statut, duree: e.duration_ms || null, origine: e.origine || "maintenance", ot: e.ot_numero || null, etat: etatTicket(e)?.nom || null });
     }
     if (e.type === "incident_pneu" && e.camion) {
       res.push({ id: e.id, type: "pneu", at: msDe(e.date_incident || e.ts), immat: cleImmat(e.camion), immatAffichee: e.camion, site: e.site || "",

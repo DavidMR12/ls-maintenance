@@ -16,7 +16,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import {
-  indexSalaries, resoudre, sessionsConduite, anomaliesPointage, incidentsMaintenance, attribuerIncident, episodesAbsence,
+  indexSalaries, resoudre, interventionsMaintenancier, sessionsConduite, anomaliesPointage, incidentsMaintenance, attribuerIncident, episodesAbsence,
   compteursTrimestre, trimestreDe, trimestrePrecedent, cleSignal, INDICATEURS, jourDe,
 } from "./shared/rh/tracabilite.js";
 import { lignesPointage, fusionnerConfigRH } from "./shared/rh/index.js";
@@ -66,7 +66,7 @@ export async function tournerTracabiliteRH(maintenant = Date.now()) {
     lire(db().collection("rh_salaries")),
     lire(db().collection("ops_convois").where("date", ">=", depuis)),
     lire(db().collection("pointage_jours").where("date", ">=", depuis)),
-    lire(db().collection("entries").where("type", "in", ["panne", "incident_pneu"])),
+    lire(db().collection("entries").where("type", "in", ["panne", "incident_pneu", "reparation"])),
     lire(db().collection("rh_absences")),
     lire(db().collection("rh_conges")),
     lire(db().collection("rh_liens_incidents")),
@@ -80,6 +80,8 @@ export async function tournerTracabiliteRH(maintenant = Date.now()) {
   const anomalies = anomaliesPointage(sessions, jours, index);
   const incidents = incidentsMaintenance(entries).filter((i) => jourDe(i.at) >= depuis)
     .map((i) => ({ ...i, attribution: attribuerIncident(i, sessions, liens) }));
+  // Avenant V94 (§2.2) : pannes prises en charge par chaque maintenancier affecté à l'OT (aucune présomption de responsabilité)
+  const interventions = interventionsMaintenancier(entries, (nom) => resoudre(index, { nom })?.matricule || null);
   const episodes = episodesAbsence(lignesPointage(absences, conges)).map((e) => ({ ...e, ref: resoudre(index, { nom: e.agent }) }));
   const tCourant = trimestreDe(jourDe(maintenant));
   const trimestres = [tCourant, trimestrePrecedent(tCourant), trimestrePrecedent(trimestrePrecedent(tCourant)), trimestrePrecedent(trimestrePrecedent(trimestrePrecedent(tCourant)))];
@@ -104,7 +106,7 @@ export async function tournerTracabiliteRH(maintenant = Date.now()) {
     const eps = episodes.filter((e) => e.ref?.matricule === m).map(({ ref, ...e }) => e);
     const compteurs = Object.fromEntries(trimestres.map((t) => [t, compteursTrimestre({ trimestre: t, pannes: confirmes(pannes), pneus: confirmes(pneus), episodes: eps, sessions: siennes })]));
     const parcours = { matricule: m, nom: s.nom, sessions: siennes, incidents: [...pannes, ...pneus].sort((a, b) => b.at - a.at), episodes: eps,
-      anomalies: anomalies.filter((a) => a.matricule === m), trimestres: compteurs };
+      anomalies: anomalies.filter((a) => a.matricule === m), trimestres: compteurs, interventions: interventions.filter((x) => x.matricule === m).slice(0, 200) };
     const ref = db().doc(`rh_parcours/${m}`);
     const avant = (await ref.get()).data();
     if (!avant || stable({ ...avant, maj: 0 }) !== stable({ ...parcours, maj: 0 })) { await ref.set({ ...parcours, maj: maintenant }); ecrits++; }

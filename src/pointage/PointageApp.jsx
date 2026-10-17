@@ -4,8 +4,9 @@
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck,
+  User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle,
 } from "lucide-react";
+import { GRAVITES } from "../../functions/shared/maintenance/etats.js";
 import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
@@ -141,6 +142,7 @@ function MaJournee({ session, config, sites, onToast }) {
   const soir = heureDe(cadenceRappels(config, "soir")[0]);
   const etatSoir = jour?.soir?.etat || "attendu";
   const [modifierSoir, setModifierSoir] = useState(false);
+  const [panne, setPanne] = useState(false);
 
   const activer = async () => {
     try { await activerPushTelephone({ uid: session.uid, nom: session.nom, sujets: ["pointage"] }); setNotif(true); onToast("✅ Rappels de pointage activés sur ce téléphone"); }
@@ -176,6 +178,11 @@ function MaJournee({ session, config, sites, onToast }) {
           Corriger ma déclaration
         </button>
       ) : null}
+      {/* Avenant V94 (§2, T01) : la panne déclarée ici crée le ticket unique dans la Maintenance */}
+      <button onClick={() => setPanne(true)} className="w-full py-3 rounded-xl border-2 border-red-300 bg-red-50 text-red-800 font-bold text-sm flex items-center justify-center gap-2">
+        <AlertTriangle className="w-5 h-5" /> Déclarer une panne / un problème
+      </button>
+      {panne && <FenetrePanne vehicule={jour?.details?.vehicule || ""} site={jour?.site || ""} onToast={onToast} onClose={() => setPanne(false)} />}
       {soirAttendu(jour) && (
         <Carte titre={`Fin de journée (pointage du soir, à partir de ${soir})`}>
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -202,6 +209,47 @@ function MaJournee({ session, config, sites, onToast }) {
         )}
       </Carte>
     </div>
+  );
+}
+
+/** Déclaration d'une panne ou d'un problème par le conducteur : ticket unique de la Maintenance (responsable prévenu) */
+function FenetrePanne({ vehicule, site, onToast, onClose }) {
+  const [v, setV] = useState({ immat: vehicule, description: "", gravite: "moyenne", compteur: "" });
+  const [photo, setPhoto] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  const unite = getEngin(v.immat)?.compteur === "h" ? "h" : "km";
+  const envoyer = async () => {
+    setEnvoi(true);
+    try {
+      const refPhoto = photo ? await envoyerPhotoPointage(await compresserImage(photo)) : null;
+      const r = await commandePointage("declarerPanneTerrain", { ...v, unite, site, photo: refPhoto });
+      onToast(r?.existant ? "✅ Signalement ajouté à la panne déjà ouverte" : "✅ Panne déclarée : la Maintenance est prévenue");
+      onClose();
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+    setEnvoi(false);
+  };
+  return (
+    <Fenetre titre="Déclarer une panne / un problème" onClose={onClose}>
+      <Champ label="Camion / engin" requis>
+        <select value={v.immat} onChange={(e) => setV({ ...v, immat: e.target.value })} className={classeChamp}>
+          <option value="">Choisir…</option>
+          {OPTIONS_ENGINS.map((g) => (
+            <optgroup key={g.famille} label={g.famille}>{g.engins.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</optgroup>
+          ))}
+        </select>
+      </Champ>
+      <Champ label="Ce qui se passe" requis><textarea value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} rows={3} className={classeChamp} placeholder="Bruit, fuite, voyant allumé, ne démarre pas…" /></Champ>
+      <div className="grid grid-cols-2 gap-2">
+        <Champ label="Gravité"><select value={v.gravite} onChange={(e) => setV({ ...v, gravite: e.target.value })} className={classeChamp}>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
+        <Champ label={unite === "h" ? "Horamètre (h)" : "Kilométrage (km)"}><input type="number" inputMode="numeric" min="0" value={v.compteur} onChange={(e) => setV({ ...v, compteur: e.target.value })} className={classeChamp} /></Champ>
+      </div>
+      <label className="mb-3 inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer items-center gap-1">
+        <Camera className="w-4 h-4" /> {photo ? "Photo prise ✓" : "Photo (facultative)"}
+        <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
+      </label>
+      <p className="text-xs text-slate-500 mb-2">La panne est enregistrée dans la Maintenance (un seul ticket par panne). Le responsable Maintenance affecte un maintenancier.</p>
+      <button disabled={envoi || !v.immat || v.description.trim().length < 5} onClick={envoyer} className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Déclarer"}</button>
+    </Fenetre>
   );
 }
 

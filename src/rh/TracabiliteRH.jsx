@@ -105,6 +105,7 @@ export function VueTracabilite({ p, matricule }) {
                     <span className="flex-1 truncate">{type === "pneu" ? `${TYPES_INCIDENT_PNEU[i.nature] || ""} · ${i.position}` : i.description || "Panne"}</span>
                     <Etiquette classe={cls}>{lib}</Etiquette>
                   </div>
+                  {type === "panne" && (i.ot || i.etat) && <div className="text-[11px] text-slate-600 pl-20">{i.ot ? `Ticket ${i.ot}` : "Ticket"}{i.etat ? ` · ${i.etat}` : ""}{i.site ? ` · ${i.site}` : ""}</div>}
                   <div className="text-[11px] text-slate-500 pl-20">{i.attribution.source === "convoi" ? `Prouvé par le convoi ${i.attribution.convoi}` : i.attribution.source === "manuel" ? `Confirmé par ${i.attribution.par?.nom || "les Opérations"}` : i.attribution.statut === "a_confirmer" ? "Conducteur déclaré au Pointage : à confirmer par les Opérations (non compté)" : ""}</div>
                 </div>
               );
@@ -113,6 +114,23 @@ export function VueTracabilite({ p, matricule }) {
           </Carte>
         );
       })}
+
+      {(p.interventions || []).length > 0 && (
+        <Carte titre={`Pannes prises en charge (maintenancier) (${(p.interventions || []).filter((x) => dans(new Date(x.at).toISOString().slice(0, 10))).length})`}>
+          <p className="text-[11px] text-slate-500 mb-1">Trace des ordres de travail où la personne a été affectée. Ce n'est ni une sanction ni une présomption de responsabilité.</p>
+          {(p.interventions || []).filter((x) => dans(new Date(x.at).toISOString().slice(0, 10))).map((x) => (
+            <div key={`${x.id}-${x.nom}`} className="py-1.5 border-b border-slate-100 last:border-0 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="w-20 shrink-0 text-slate-500">{dateMs(x.at)}</span>
+                <b className="w-24 shrink-0">{x.immat}</b>
+                <span className="flex-1 truncate">{x.ot || ""} · {x.description || (x.type === "panne" ? "Panne" : "Réparation")}</span>
+                <Etiquette classe={x.statut === "termine" ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800"}>{x.etat}</Etiquette>
+              </div>
+              <div className="text-[11px] text-slate-500 pl-20">{x.site}{x.affecteLe ? ` · affecté le ${dateMs(x.affecteLe)}` : ""}{x.duree ? ` · ${Math.round(x.duree / 3600000)} h` : ""}{x.resultat ? ` · ${x.resultat}` : ""}</div>
+            </div>
+          ))}
+        </Carte>
+      )}
 
       <Carte titre={`Épisodes d'absence (${episodes.length})`}>
         {episodes.map((e) => (

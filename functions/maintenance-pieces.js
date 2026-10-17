@@ -14,9 +14,10 @@ import { getMessaging } from "firebase-admin/messaging";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import {
   nettoyerLigne, nettoyerEntete, controlerSoumission, doublonsPieces, decider, recevoir, monter, peutCloturer, demandeMiroir, miroirApresDecision,
-  idMiroir, quiPrevenir, ETAPES, norm, totalLigne, estPneu,
+  idMiroir, quiPrevenir, ETAPES, norm, totalLigne, estPneu, stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, URGENCES,
+  achatsDeLaPiece, clePiece,
 } from "./shared/maintenance/pieces.js";
-import { fusionnerConfig, cleCompteur, formaterNumero, avecEtat } from "./shared/caisse/index.js";
+import { fusionnerConfig, avecEtat } from "./shared/caisse/index.js";
 import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
 
 const db = () => getFirestore();
@@ -36,6 +37,8 @@ function utilisateur(request) {
   if (t.actif !== true) refus("Compte inactif.", "permission-denied");
   return { uid: request.auth.uid, nom: request.auth.nom || "", roleCaisse: t.c || null, roleMaintenance: t.m || null, support: t.t === true };
 }
+/** Demande urgente ou critique : signalée en tête des notifications (même circuit complet, sans plafond : réponse de David) */
+const prefixe = (d) => (d?.urgence && d.urgence !== "normale" ? `🔴 ${URGENCES[d.urgence].toUpperCase()} · ` : "");
 async function prevenir(uids, message) {
   const liste = [...new Set(uids.filter(Boolean))];
   if (!liste.length) return 0;
@@ -61,6 +64,20 @@ const piecesJointes = (l) => (Array.isArray(l) ? l : []).slice(0, 10).map((p) =>
   .filter((p) => p.path.startsWith(PREFIXE) && p.url.startsWith("https://firebasestorage.googleapis.com/"));
 const lireCfgOps = async () => fusionnerConfigOps((await db().doc("ops_config/config").get()).data());
 const lireConfigCaisse = async () => fusionnerConfig((await db().doc("caisse_config/config").get()).data() || null);
+/**
+ * Historique des achats effectués pour le contrôle des réachats (avenant V94, §4.3) : demandes de la Maintenance payées,
+ * plus les achats de pièces payés dans la Caisse avant les demandes d'achat (sans les demandes miroir, déjà comptées).
+ */
+async function historiqueAchats() {
+  const [mnt, caisse] = await Promise.all([db().collection("mnt_demandes").get(), db().collection("demandes").where("type", "in", ["pieces", "pneu"]).get()]);
+  const anciens = caisse.docs.filter((x) => !x.id.startsWith("pdr-") && x.data().paiement).map((x) => {
+    const c = x.data();
+    return { id: x.id, num: c.num, paiement: { at: c.paiement.at || Date.parse(c.date) || 0 }, statut: c.statut === "annule" ? "annulee" : c.statut === "refuse" ? "refusee" : "payee",
+      site: c.site || "", immat: c.camion || "", lignes: (c.lignes || []).filter((l) => l.piece?.nom).map((l) => ({ designation: l.piece.nom, ref: l.piece.ref || "", qte: l.piece.qte || 1, pu: l.piece.pu || l.mt || 0, fournisseur: c.fournisseur || "" })) };
+  });
+  return [...mnt.docs.map((x) => ({ id: x.id, ...x.data() })), ...anciens];
+}
+const jourIso = (ms) => new Date(ms).toISOString().slice(0, 10);
 const histo = (u, action, note = "") => ({ at: Date.now(), par: u ? signature(u) : { uid: null, nom: "Système" }, action, note });
 
 // ---------------------------------------------------------------- Brouillon et soumission
@@ -111,8 +128,15 @@ async function soumettreDemandePieces(request) {
   if (!s0.exists) refus("Demande introuvable.", "not-found");
   const d0 = { id, ...s0.data() };
   if (d0.demandeur.uid !== u.uid && !u.support) refus("Seul le demandeur soumet sa demande.", "permission-denied");
+  // Stock unique : la disponibilité est relue côté serveur (sortie interne proposée, motif exigé pour acheter quand même)
+  const stock = (await db().collection("stock").get()).docs.map((x) => x.data());
+  d0.lignes = d0.lignes.map((l) => ({ ...l, stockVu: stockDisponible(stock, l) }));
   const pb = controlerSoumission(d0);
   if (pb.length) refus(pb[0]);
+  const rea = reachats(d0, await historiqueAchats());
+  if (reachatRecent(rea) && String(d0.motifReachat || "").trim().length < 4) {
+    refus(`Réachat de moins de 3 mois : ${texteReachat(rea.find((x) => x.recents.length))}. Indiquer le motif du réachat pour soumettre.`);
+  }
   const cfg = await lireCfgOps();
   const sup = cfg.superviseurs.find((x) => x.uid === d0.superviseur.uid);
   if (!sup || !(d0.site === HORS_SITE ? sup.horsSite : sup.sites.includes(d0.site))) refus(`${d0.superviseur.nom} n'est pas superviseur habilité pour ${d0.site}.`);
@@ -127,25 +151,28 @@ async function soumettreDemandePieces(request) {
     const d = { id, ...s.data() };
     if (!["brouillon", "renvoyee"].includes(d.statut)) refus("Demande déjà soumise.");
     const version = d.statut === "renvoyee" ? (d.version || 1) + 1 : d.version || 1;
-    const apres = { ...d, statut: "a_valider", etape: 1, version, soumiseLe: d.soumiseLe || now, doublons };
+    const apres = { ...d, lignes: d0.lignes, statut: "a_valider", etape: 1, version, soumiseLe: d.soumiseLe || now, doublons, reachats: rea, troisiemeAchat: troisiemeAchat(rea) };
     const m = await tx.get(refMiroir);
     let miroir = demandeMiroir(apres, { config, now, demandeur: d.demandeur });
+    // Réachat de moins de 3 mois : affiché dans la Caisse comme un achat répété (motif du demandeur)
+    const recents = rea.filter((x) => x.recents.length);
+    miroir.repetition = recents.length ? { jours: 90, motif: d.motifReachat || "", achats: recents.map((x) => ({ piece: x.designation, engin: x.dernier?.immat || d.immat,
+      achats: x.recents.map((a) => ({ id: a.demande, num: a.num, date: jourIso(a.at) })) })) } : null;
+    miroir.troisiemeAchat = apres.troisiemeAchat;
     if (m.exists) {
       miroir = { ...miroir, num: m.data().num, createdAt: m.data().createdAt, histo: [...(m.data().histo || []), { at: now, by: d.demandeur, action: `Version ${version} soumise après correction`, note: "" }] };
     } else {
-      const rc = db().doc(`compteurs/${cleCompteur("LS", miroir.mois)}`);
-      const n = ((await tx.get(rc)).data()?.n || 0) + 1;
-      miroir.num = formaterNumero("LS", miroir.mois, n);
-      tx.set(rc, { n, at: FieldValue.serverTimestamp() });
+      // Avenant V94 (T03) : la Caisse affiche le MÊME identifiant que la Maintenance (aucun numéro LS séparé)
+      miroir.num = id;
     }
     tx.set(refMiroir, avecEtat(miroir));
-    tx.update(ref, { statut: "a_valider", etape: 1, version, soumiseLe: apres.soumiseLe, doublons, caisseId: refMiroir.id, caisseNum: miroir.num, majLe: now,
+    tx.update(ref, { lignes: d0.lignes, reachats: rea, troisiemeAchat: apres.troisiemeAchat, statut: "a_valider", etape: 1, version, soumiseLe: apres.soumiseLe, doublons, caisseId: refMiroir.id, caisseNum: miroir.num, majLe: now,
       histo: FieldValue.arrayUnion(histo(u, version > 1 ? `Version ${version} soumise` : "Soumise", `Demande Caisse ${miroir.num}`)) });
   });
   // Catalogue et fournisseurs alimentés au fil de l'eau (réponse de David du 17/10/2026)
   await db().doc("mnt_referentiels/catalogue").set({ items: FieldValue.arrayUnion(...d0.lignes.map((l) => ({ marque: d0.marque || "", famille: l.famille, sousSysteme: l.sousSysteme, designation: l.designation, ref: l.ref, unite: l.unite }))) }, { merge: true }).catch(() => {});
   await db().doc("mnt_referentiels/fournisseurs").set({ noms: FieldValue.arrayUnion(...new Set(d0.lignes.map((l) => l.fournisseur))) }, { merge: true }).catch(() => {});
-  await prevenir([d0.superviseur.uid], { titre: `🧾 Demande de pièces à valider : ${d0.immat}`, corps: `${id} · ${d0.lignes.length} ligne(s) · ${d0.demandeur.nom}`, tag: `pdr-${id}` }).catch(() => {});
+  await prevenir([d0.superviseur.uid], { titre: `${prefixe(d0)}🧾 Demande d'achat à valider : ${d0.immat}`, corps: `${id} · ${d0.lignes.length} ligne(s) · ${d0.demandeur.nom}`, tag: `pdr-${id}` }).catch(() => {});
   return { ok: true };
 }
 
@@ -169,7 +196,8 @@ async function deciderDemandePieces(request) {
       histo: FieldValue.arrayUnion(histo(u, `${v.decision === "valider" ? "Validé" : v.decision === "refuser" ? "Refusé" : "Renvoyé pour correction"} : ${v.label}`, v.note)) });
     return n;
   });
-  if (apres.statut === "a_valider") await prevenir(await valideurs(apres), { titre: `🧾 Demande de pièces à valider : ${apres.immat}`, corps: `${id} · ${ETAPES[apres.etape - 1].label}`, tag: `pdr-${id}` }).catch(() => {});
+  if (apres.statut === "a_valider") await prevenir(await valideurs(apres), { titre: `${prefixe(apres)}🧾 Demande d'achat à valider : ${apres.immat}`,
+    corps: `${id} · ${ETAPES[apres.etape - 1].label}${apres.troisiemeAchat && apres.etape === 4 ? " · ⚠ ce dossier constituerait un 3e achat de la même pièce" : ""}`, tag: `pdr-${id}` }).catch(() => {});
   else {
     const msg = { approuvee: "✅ Achat autorisé par la Direction", refusee: "⛔ Demande refusée", renvoyee: "↩️ Demande renvoyée pour correction" }[apres.statut];
     await prevenir([apres.demandeur.uid], { titre: `${msg} : ${apres.immat}`, corps: `${id} · ${apres.visas.at(-1).note || ""}`, tag: `pdr-${id}` }).catch(() => {});
@@ -341,5 +369,28 @@ export const onDemandeMiroirEcrite = onDocumentWritten({ document: "demandes/{id
   if (m.statut === "refuse" && avant?.statut !== "refuse" && !["refusee", "annulee"].includes(d.statut)) Object.assign(maj, { statut: "refusee", refusCaisse: m.refus || null });
   if (m.statut === "annule" && avant?.statut !== "annule" && !["refusee", "annulee"].includes(d.statut)) Object.assign(maj, { statut: "annulee", annulation: m.annulation || null });
   if (!Object.keys(maj).length) return;
+  if (maj.paiement) await alerteTroisiemeAchat({ id: m.origine.pdr, ...d, ...maj }).catch((e) => console.error("3e achat :", e.message));
   await ref.update({ ...maj, majLe: Date.now(), histo: FieldValue.arrayUnion({ at: Date.now(), par: { uid: null, nom: "Caisse" }, action: maj.statut === "commandee" || maj.paiement ? `Payé dans la Caisse (${m.num})` : `Caisse : ${maj.statut}`, note: "" }) });
 });
+
+/**
+ * Avenant V94 (§4.3, T06) : notification à la Direction générale dès le 3e achat payé d'une même référence (historique
+ * cumulé de l'entreprise), puis signal « réachat récurrent » pour les suivants. Une alerte par pièce et par rang
+ * (`mnt_alertes_reachat`), jamais doublée par la réception ni par les paiements successifs d'une même demande.
+ */
+export async function alerteTroisiemeAchat(d) {
+  const achats = await historiqueAchats();
+  const avecCelleCi = [...achats.filter((x) => x.id !== d.id), d];
+  let n = 0;
+  for (const l of d.lignes || []) {
+    const prec = achatsDeLaPiece(l, avecCelleCi);
+    const rang = prec.length;
+    if (rang < 3) continue;
+    const ref = db().doc(`mnt_alertes_reachat/${clePiece(l)}_${rang}`);
+    try { await ref.create({ cle: clePiece(l), designation: l.designation, ref: l.ref || "", rang, demande: d.id, at: Date.now(), achats: prec.slice(0, 10) }); } catch { continue; }
+    const s = prec.slice(0, 3).map((a) => `${jourIso(a.at)} ${a.site} ${a.immat} (${a.num})`).join(" ; ");
+    await prevenir(await uidsRole(["DG"]), { titre: rang === 3 ? `⚠️ 3e achat : ${l.designation}` : `⚠️ Réachat récurrent (${rang}e) : ${l.designation}`, corps: `${l.ref || ""} · ${s}`.trim(), tag: `reachat-${clePiece(l)}-${rang}` }).catch(() => {});
+    n++;
+  }
+  return n;
+}

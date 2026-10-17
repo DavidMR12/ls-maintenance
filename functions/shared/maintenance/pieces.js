@@ -19,8 +19,13 @@ export const UNITES = ["pièce", "jeu", "kit", "litre", "mètre", "paire", "cart
 export const FAMILLES_PIECES = {
   moteur: "Moteur", carburant: "Carburant", refroidissement: "Refroidissement", embrayage: "Embrayage", transmission: "Transmission",
   suspension: "Suspension", direction: "Direction", freinage: "Freinage", electricite: "Électricité", pneumatiques: "Pneumatiques",
-  hydraulique: "Hydraulique", carrosserie: "Carrosserie", consommables: "Consommables", autre: "Autre",
+  hydraulique: "Hydraulique", carrosserie: "Carrosserie", consommables: "Consommables", lubrifiants: "Huiles et lubrifiants",
+  outillage: "Outillage", epi: "EPI", prestation: "Prestation de service", autre: "Autre",
 };
+/** Avenant V94 (§3) : tout achat de la Maintenance passe par une demande, pièces comme consommables (réponse de David) */
+export const MESSAGE_ACHAT_PAR_DEMANDE = "Tout achat de la Maintenance (pièce, consommable, prestation) passe par une demande d'achat : Maintenance > Demandes d'achat. La Caisse la reçoit automatiquement.";
+/** La référence (fabricant ou compatible vérifiée) est exigée, sauf pour une prestation */
+export const refExigee = (l, d = {}) => l?.famille !== "prestation" && d?.nature !== "prestation";
 
 /**
  * Un pneu (enveloppe) se suit UNIQUEMENT dans le registre Pneumatiques (un pneu = un numéro de série), jamais comme
@@ -78,6 +83,8 @@ export function nettoyerLigne(l) {
     famille: FAMILLES_PIECES[l?.famille] ? l.famille : "autre", sousSysteme: texte(l?.sousSysteme, 80), composant: texte(l?.composant, 80),
     designation: texte(l?.designation, 160), ref: texte(l?.ref, 60).toUpperCase(), marque: texte(l?.marque, 60), unite: UNITES.includes(l?.unite) ? l.unite : "pièce",
     qte: Number.isFinite(qte) ? qte : 0, pu: Number.isFinite(pu) ? Math.round(pu) : 0, fournisseur: texte(l?.fournisseur, 120),
+    motifMalgreStock: texte(l?.motifMalgreStock, 300),
+    stockVu: (Array.isArray(l?.stockVu) ? l.stockVu : []).slice(0, 30).map((x) => ({ site: texte(x.site, 60), quantite: Number(x.quantite) || 0 })).filter((x) => x.site && x.quantite > 0),
     photos: (Array.isArray(l?.photos) ? l.photos : []).slice(0, 6).map((p) => ({ path: texte(p.path, 200), url: String(p.url || ""), id: texte(p.id, 80) })).filter((p) => p.path && p.url),
     recue: Number(l?.recue) || 0, nonConforme: Number(l?.nonConforme) || 0, montee: Number(l?.montee) || 0, montages: Array.isArray(l?.montages) ? l.montages : [],
   };
@@ -90,7 +97,7 @@ export function nettoyerEntete(v) {
     origine: ORIGINES[v?.origine] ? v.origine : "", lien: texte(v?.lien, 60) || null, motif: texte(v?.motif, 500), nature: NATURES[v?.nature] ? v.nature : "",
     urgence: URGENCES[v?.urgence] ? v.urgence : "normale", dateSouhaitee: texte(v?.dateSouhaitee, 10), lieuLivraison: texte(v?.lieuLivraison, 120),
     acheminement: texte(v?.acheminement, 120), receptionnaire: texte(v?.receptionnaire, 80), immobilise: v?.immobilise === true,
-    justificationDoublon: texte(v?.justificationDoublon, 300),
+    justificationDoublon: texte(v?.justificationDoublon, 300), motifReachat: texte(v?.motifReachat, 300),
   };
 }
 /** Contrôles avant soumission (le brouillon peut rester incomplet) : renvoie la liste des problèmes */
@@ -109,6 +116,10 @@ export function controlerSoumission(d) {
     if (!l.designation) pb.push(`${n} : désignation de la pièce.`);
     if (!(l.qte > 0)) pb.push(`${n} : quantité supérieure à 0.`);
     if (!l.fournisseur) pb.push(`${n} : fournisseur (obligatoire).`);
+    if (refExigee(l, d) && !String(l.ref || "").trim()) pb.push(`${n} : référence fabricant ou référence compatible vérifiée (obligatoire).`);
+    if (estPneu(l.designation, l.famille) && !String(l.ref || "").trim()) pb.push(`${n} : dimension / référence du pneu.`);
+    const dispo = l.stockVu || [];
+    if (dispo.some((x) => x.quantite >= (Number(l.qte) || 0)) && String(l.motifMalgreStock || "").trim().length < 4) pb.push(`${n} : pièce disponible en stock (${dispo.map((x) => `${x.site} ${x.quantite}`).join(", ")}) : sortie interne, ou motif de l'achat.`);
     if (!l.photos?.length) pb.push(`${n} : au moins une photo de la pièce ou de la référence.`);
   });
   return pb;
@@ -234,3 +245,59 @@ export function miroirApresDecision(m, d, now) {
   if (d.statut === "renvoyee") return { ...base, statut: "attente", etape: 0, histo: [...m.histo, { at: now, by: dernier.par, action: `Renvoyée pour correction (${dernier.label})`, note: dernier.note }] };
   return { ...base, statut: "attente", etape: Math.max(0, d.etape - 1), histo: dernier ? [...m.histo, { at: now, by: dernier.par, action: `Validé : ${dernier.label}`, note: dernier.note }] : m.histo };
 }
+
+// ---------------------------------------------------------------- Stock disponible et réachats (avenant V94, §3.2 et §4.3)
+/** Clé d'une pièce pour le rapprochement : référence normalisée, sinon désignation normalisée */
+export const clePiece = (l) => norm(l?.ref) || norm(l?.designation || l?.nom || l?.part);
+/** Filtres, décanteurs : consommables de chaque vidange, hors alertes de réachat (même règle que l'achat répété) */
+export const estFiltrant = (l) => /filtr|d[ée]canteur/i.test(String(l?.designation || l?.nom || ""));
+
+/**
+ * Disponibilités par site dans le stock unique pour une ligne (même référence ou même désignation) : à proposer avant
+ * tout nouvel achat (sortie interne) ; acheter quand même exige un motif.
+ */
+export function stockDisponible(stock = [], l) {
+  const k = clePiece(l); const kd = norm(l?.designation);
+  if (!k && !kd) return [];
+  const par = new Map();
+  for (const a of stock) {
+    const q = Number(a.quantity) || 0;
+    if (q <= 0) continue;
+    if (!((norm(a.ref) && norm(a.ref) === norm(l?.ref)) || (kd && norm(a.part) === kd))) continue;
+    par.set(a.site || "?", (par.get(a.site || "?") || 0) + q);
+  }
+  return [...par].map(([site, quantite]) => ({ site, quantite })).sort((a, b) => b.quantite - a.quantite);
+}
+
+export const JOURS_REACHAT = 90;
+/** Un « achat » = une opération réellement effectuée (payée), jamais le nombre d'unités ni les réceptions successives */
+export const achatEffectue = (d) => !!d?.paiement && !["refusee", "annulee"].includes(d?.statut);
+/** Achats de la même pièce : demandes de la Maintenance (et achats anciens de la Caisse fournis sous la même forme) */
+export function achatsDeLaPiece(l, achats = [], { sauf = null } = {}) {
+  const k = clePiece(l);
+  if (!k || estFiltrant(l)) return [];
+  const res = [];
+  for (const d of achats) {
+    if (d.id === sauf || !achatEffectue(d)) continue;
+    for (const x of d.lignes || []) if (clePiece(x) === k) res.push({ demande: d.id, num: d.caisseNum || d.num || d.id, at: d.paiement.at || d.soumiseLe || 0, site: d.site || "", immat: d.immat || "",
+      quantite: Number(x.qte) || 0, pu: Number(x.pu) || 0, fournisseur: x.fournisseur || "" });
+  }
+  return res.sort((a, b) => b.at - a.at);
+}
+/**
+ * Réachats d'une demande, ligne par ligne : achat de moins de 3 mois (alerte, justification obligatoire, pas de
+ * blocage définitif) et rang de l'achat dans l'historique cumulé de l'entreprise (3e achat → Direction générale).
+ */
+export function reachats(d, achats = [], now = Date.now()) {
+  const res = [];
+  for (const l of d.lignes || []) {
+    const prec = achatsDeLaPiece(l, achats, { sauf: d.id });
+    if (!prec.length) continue;
+    const recents = prec.filter((a) => now - a.at <= JOURS_REACHAT * 86400000);
+    res.push({ cle: clePiece(l), designation: l.designation, ref: l.ref || "", precedents: prec.length, rang: prec.length + 1, recents: recents.slice(0, 5), dernier: prec[0] });
+  }
+  return res;
+}
+export const reachatRecent = (r) => (r || []).some((x) => x.recents.length > 0);
+export const troisiemeAchat = (r) => (r || []).some((x) => x.rang >= 3);
+export const texteReachat = (x) => `${x.designation}${x.ref ? ` (${x.ref})` : ""} : ${x.rang}e achat${x.dernier ? ` — dernier le ${new Date(x.dernier.at).toISOString().slice(0, 10)}, ${x.dernier.site || ""} ${x.dernier.immat || ""}, ${x.dernier.quantite} × ${x.dernier.pu} F, ${x.dernier.fournisseur || "?"} (${x.dernier.num})` : ""}`;

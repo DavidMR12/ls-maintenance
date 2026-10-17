@@ -2,8 +2,9 @@
 import { describe, it, expect } from "vitest";
 import {
   nettoyerLigne, nettoyerEntete, controlerSoumission, doublonsPieces, decider, peutDecider, recevoir, monter, peutCloturer, demandeMiroir,
-  miroirApresDecision, totalDemande, visasValables, estPneu,
+  miroirApresDecision, totalDemande, visasValables, estPneu, stockDisponible, reachats, reachatRecent, troisiemeAchat, achatsDeLaPiece,
 } from "./pieces.js";
+import { achatMaintenanceHorsCouloir } from "../caisse/controles.js";
 import { fusionnerConfig } from "../caisse/config.js";
 import { peutValider } from "../caisse/permissions.js";
 import { etatDe } from "../caisse/etat.js";
@@ -92,3 +93,33 @@ describe("Pneus : un seul circuit (registre Pneumatiques)", () => {
     expect(["Chambre à air 1200R20", "Valve de pneu", "Jante 22.5", "Rustine pneu", "Plaquettes de frein", "Clé à roue pneu"].map((x) => estPneu(x))).toEqual([false, false, false, false, false, false]);
   });
 });
+
+describe("Avenant V94 — achats en un seul couloir", () => {
+  it("T04 : référence obligatoire (sauf prestation) ; pièce disponible en stock → motif d'achat exigé", () => {
+    const d = base();
+    expect(controlerSoumission({ ...d, lignes: [ligne({ ref: "" })] })).toEqual([expect.stringMatching(/référence fabricant/)]);
+    expect(controlerSoumission({ ...d, lignes: [ligne({ ref: "", famille: "prestation" })] })).toEqual([]);
+    const stock = [{ part: "Plaquettes de frein", site: "Sissingué", quantity: 3 }, { part: "plaquettes  de FREIN", site: "Tongon", quantity: 1 }, { part: "Disque", site: "Tongon", quantity: 0 }];
+    const vu = stockDisponible(stock, d.lignes[0]);
+    expect(vu).toEqual([{ site: "Sissingué", quantite: 3 }, { site: "Tongon", quantite: 1 }]);
+    expect(controlerSoumission({ ...d, lignes: [{ ...d.lignes[0], stockVu: vu }] })).toEqual([expect.stringMatching(/disponible en stock/)]);
+    expect(controlerSoumission({ ...d, lignes: [{ ...d.lignes[0], stockVu: vu, motifMalgreStock: "Urgence site" }] })).toEqual([]);
+  });
+  it("T05 / T06 : réachat < 3 mois signalé ; rang dans l'historique cumulé ; un achat = une opération payée (unités et annulations non comptées), filtres exclus", () => {
+    const jour = 86400000; const now = Date.parse("2026-10-17T00:00:00Z");
+    const achat = (id, j, o = {}) => ({ id, paiement: { at: now - j * jour }, statut: "commandee", site: "Tongon", immat: "1745KE01", lignes: [{ designation: "Plaquettes de frein", ref: "WVA-29087", qte: 6, pu: 40000 }], ...o });
+    const hist = [achat("A", 200), achat("B", 60), achat("C", 20, { statut: "annulee" }), achat("D", 10, { paiement: null })];
+    const r = reachats(base(), hist, now);
+    expect(r).toEqual([expect.objectContaining({ rang: 3, precedents: 2, recents: [expect.objectContaining({ demande: "B" })] })]);
+    expect([reachatRecent(r), troisiemeAchat(r)]).toEqual([true, true]);
+    expect(achatsDeLaPiece({ designation: "Filtre à huile", ref: "LF3349" }, [{ ...achat("E", 5), lignes: [{ designation: "Filtre à huile", ref: "LF3349" }] }])).toEqual([]);
+  });
+  it("Caisse : une nouvelle demande de pièces, de pneus ou du service Maintenance est refusée (rations et personnel restent possibles)", () => {
+    expect(achatMaintenanceHorsCouloir({ type: "pieces", service: "Opération" })).toBe(true);
+    expect(achatMaintenanceHorsCouloir({ type: "fourn", service: "Maintenance" })).toBe(true);
+    expect(achatMaintenanceHorsCouloir({ type: "ration", service: "Maintenance" })).toBe(false);
+    expect(achatMaintenanceHorsCouloir({ type: "fourn", service: "Administration" })).toBe(false);
+    expect(achatMaintenanceHorsCouloir({ type: "pieces", origine: { module: "maintenance" } })).toBe(false);
+  });
+});
+
