@@ -65,13 +65,14 @@ export const peutParametrerRH = (u) => !!u && (u.support === true || estDirectio
 export const CATEGORIE_ADMIN = "ADMINISTRATION";
 /** Service RH : pas de travail le week-end (poste « RH » ou « ressources humaines » ; pas « RHSE ») */
 export const estServiceRH = (agent) => /(^|[^A-Z])RH([^A-Z]|$)|RESSOURCES HUMAINES/i.test(String(agent?.poste || ""));
-export function agentsRH(personnel = [], comptes = []) {
+/** Agents : personnel administratif, ou tout le personnel (`tous`, lot RH2 : absences des conducteurs saisies par les RH) */
+export function agentsRH(personnel = [], comptes = [], { tous = false } = {}) {
   const vus = new Map();
   for (const p of [...personnel, ...comptes]) {
-    if (!p?.nom || String(p.categorie || "").toUpperCase() !== CATEGORIE_ADMIN || p.actif === false) continue;
+    if (!p?.nom || (!tous && String(p.categorie || "").toUpperCase() !== CATEGORIE_ADMIN) || p.actif === false) continue;
     const cle = cleAgent(p.nom);
     const deja = vus.get(cle);
-    if (!deja) vus.set(cle, { cle, nom: texte(p.nom, 80).toUpperCase(), poste: texte(p.poste, 80), site: texte(p.site, 40) });
+    if (!deja) vus.set(cle, { cle, nom: texte(p.nom, 80).toUpperCase(), poste: texte(p.poste, 80), site: texte(p.site, 40), categorie: texte(p.categorie, 60) });
     else if (!deja.poste && p.poste) deja.poste = texte(p.poste, 80);
   }
   return [...vus.values()].sort((a, b) => a.nom.localeCompare(b.nom));

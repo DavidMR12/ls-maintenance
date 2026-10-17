@@ -8,6 +8,7 @@ import {
   REGLES, STATUTS_TICKET, ETATS_CAMION, SERVICES_EQUIPE, jourLocal,
 } from "../../functions/shared/operations/index.js";
 import { aujourdhuiLocal, fmt, lancer, Bouton, FenetreMotif, ChoixContexte } from "./ui-ops";
+import { ConducteursIncidents } from "./ConducteursIncidents";
 
 const COULEUR_LECTURE = { lu: "bg-emerald-100 text-emerald-800", a_lire: "bg-amber-100 text-amber-900", a_relire: "bg-orange-200 text-orange-900", non_soumis: "bg-slate-200 text-slate-700" };
 const Etiquette = ({ classe, children }) => <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${classe}`}>{children}</span>;
@@ -146,6 +147,7 @@ export function Alertes({ u, cfg, alertes, tickets, onToast }) {
   const traite = peutTraiterTicket(u, cfg);
   return (
     <div className="space-y-4">
+      <ConducteursIncidents u={u} cfg={cfg} onToast={onToast} />
       <div className="flex gap-2">
         {[["actives", "Actives"], ["toutes", "Toutes (résolues comprises)"]].map(([k, l]) => (
           <button key={k} onClick={() => setFiltre(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${filtre === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>

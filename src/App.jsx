@@ -16,6 +16,7 @@ import PointageApp, { accesPointage } from "./pointage/PointageApp";
 import { suivreConfigPointage, suivreEquipes } from "./pointage/pointage-service";
 import RhApp, { accesRH } from "./rh/RhApp";
 import { MonDossier } from "./rh/DossiersRH";
+import { TYPES_INCIDENT_PNEU } from "../functions/shared/rh/tracabilite.js";
 import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
 import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
 import OperationsApp, { accesOps } from "./operations/OperationsApp";
@@ -209,6 +210,12 @@ const EVENT_TYPES = [
     bgGradient: "from-slate-500 to-slate-600", bg: "bg-slate-500",
     border: "border-slate-600", text: "text-white",
     hint: "Correction de quantité après inventaire physique, avec motif",
+    requiresClosure: false },
+  // Lot RH2 (cahier RH V2.0, §14) : dommage de pneu ; la Maintenance reste la source de l'événement technique
+  { id: "incident_pneu", label: "Incident pneu", icon: AlertCircle,
+    bgGradient: "from-rose-600 to-rose-700", bg: "bg-rose-600",
+    border: "border-rose-700", text: "text-white",
+    hint: "Crevaison, éclatement, coupure… : type, position, photo et circonstances (le conducteur est rattaché par les Opérations)",
     requiresClosure: false },
   { id: "achat", label: "Achat hors stock", icon: ShoppingCart,
     bgGradient: "from-purple-700 to-purple-800", bg: "bg-purple-700",
@@ -1075,7 +1082,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 88 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 89 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2104,6 +2111,11 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
                 <SignatureAffichee s={entry.signature_fermeture} titre="Intervention signée par" />
               </div>
             )}
+            {entry.type === "incident_pneu" && (
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-rose-50 text-rose-900 border border-rose-200 px-2 py-1 rounded-lg">
+                {TYPES_INCIDENT_PNEU[entry.incident_type] || "Incident"} · position {entry.position_pneu || "?"}{entry.serie_pneu ? ` · n° ${entry.serie_pneu}` : ""}{entry.cout_incident ? ` · ${new Intl.NumberFormat("fr-FR").format(entry.cout_incident)} F` : ""}{entry.panne_liee ? " · panne liée" : ""}
+              </div>
+            )}
             {Array.isArray(entry.appoints) && entry.appoints.length > 0 && (
               <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-lg">
                 <Droplet className="w-3.5 h-3.5" /> Appoint : {libelleAppoints(entry.appoints)}
@@ -2298,6 +2310,13 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const [payePar, setPayePar] = useState("");
   const [achatGeneral, setAchatGeneral] = useState(false);
   const [docType, setDocType] = useState(preset?.doc_type || "vt");
+  // Incident pneu
+  const [incidentType, setIncidentType] = useState("");
+  const [positionPneu, setPositionPneu] = useState("");
+  const [seriePneu, setSeriePneu] = useState("");
+  const [coutIncident, setCoutIncident] = useState("");
+  const [dateIncident, setDateIncident] = useState("");
+  const [panneLiee, setPanneLiee] = useState("");
   const [dateEffet, setDateEffet] = useState("");
   const [dateExpiration, setDateExpiration] = useState("");
 
@@ -2331,7 +2350,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     else if (type === "achat") setStatut("termine");
     else if (type === "rebut") setStatut("termine");
     else if (type === "releve_compteur") setStatut("termine");
-    else if (type === "document_admin") setStatut("termine");
+    else if (type === "document_admin" || type === "incident_pneu") setStatut("termine");
   }, [type]);
 
   const typeObj = EVENT_TYPES.find((t) => t.id === type);
@@ -2342,9 +2361,13 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   const pickFromStock = isRebut || (type === "piece_changee" && provenance === "stock");
   const stockItem = pickFromStock ? stock.find((s) => s.id === stockId) : null;
   const isDocAdmin = type === "document_admin";
+  const isIncidentPneu = type === "incident_pneu";
+  // Pannes récentes de l'engin, pour lier un pneu éclaté à la panne qu'il a causée (une seule panne comptée)
+  const pannesEngin = useMemo(() => (isIncidentPneu && camion
+    ? entries.filter((e) => e.type === "panne" && enginId(e.camion) === enginId(camion)).slice(0, 10) : []), [isIncidentPneu, camion, entries]);
   // Achat soumis à validation : achat hors stock, pièce achetée directement, entrée en stock avec prix
   const estAchat = needsMontantAchat(type, provenance) || (type === "piece_recue" && toNum(prixUnitaire) > 0);
-  const needsPiece = type && type !== "panne" && type !== "reparation" && type !== "releve_compteur" && !isDocAdmin;
+  const needsPiece = type && type !== "panne" && type !== "reparation" && type !== "releve_compteur" && !isDocAdmin && !isIncidentPneu;
   const needsMontant = type === "achat" || (type === "piece_changee" && provenance === "achat_direct");
   const needsDuree = type === "reparation";
   const finalPiece = pickFromStock ? (stockItem?.part || "") : piece === "Autre pièce" ? pieceCustom : piece;
@@ -2383,6 +2406,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     && (isVidange ? (description.trim().length > 0 && checklist.length > 0 && camion && (km || heures)) : true)
     && (isReleve ? (camion && (km || heures)) : true)
     && (isDocAdmin ? (camion && dateExpiration) : true)
+    && (isIncidentPneu ? (camion && incidentType && positionPneu.trim() && description.trim().length > 0) : true)
     && (estAchat ? fournisseur.trim().length > 0 : true)
     && (repetitions.length ? motifRepetition.trim().length >= 4 : true)
     && (TYPES_SIGNES.includes(type) ? !!signature : true)
@@ -2456,6 +2480,13 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
       doc_type: isDocAdmin ? docType : undefined,
       date_effet: isDocAdmin ? dateEffet || null : undefined,
       date_expiration: isDocAdmin ? dateExpiration : undefined,
+      // Incident pneu (cahier RH V2.0, §14) : pas de montant d'achat (rien n'est repris dans la Caisse)
+      incident_type: isIncidentPneu ? incidentType : undefined,
+      position_pneu: isIncidentPneu ? positionPneu.trim() : undefined,
+      serie_pneu: isIncidentPneu ? seriePneu.trim() || null : undefined,
+      cout_incident: isIncidentPneu ? toNum(coutIncident) : undefined,
+      date_incident: isIncidentPneu ? (dateIncident ? new Date(dateIncident).toISOString() : new Date().toISOString()) : undefined,
+      panne_liee: isIncidentPneu ? panneLiee || null : undefined,
     };
     try {
       await onSave(entry, photoFile);
@@ -2555,6 +2586,50 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
                     required={counterRequired && !km && !heures} />
                 )}
               </div>
+            </section>
+          )}
+
+          {/* Incident pneu */}
+          {isIncidentPneu && (
+            <section className="rounded-xl border-2 border-rose-200 bg-rose-50 p-3 space-y-3">
+              <div>
+                <SectionLabel>Type d'incident <span className="text-red-600">*</span></SectionLabel>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {Object.entries(TYPES_INCIDENT_PNEU).map(([k, l]) => (
+                    <button key={k} type="button" onClick={() => setIncidentType(k)}
+                      className={`py-2.5 rounded-lg text-xs font-bold border-2 ${incidentType === k ? "bg-rose-700 text-white border-rose-700" : "bg-white text-slate-600 border-slate-200"}`}>{l}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <SectionLabel>Position du pneu <span className="text-red-600">*</span></SectionLabel>
+                  <input value={positionPneu} onChange={(e) => setPositionPneu(e.target.value)} placeholder="Ex. E1G, R2DE…"
+                    className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!positionPneu.trim() ? "border-red-300" : "border-slate-200"}`} />
+                </div>
+                <div>
+                  <SectionLabel>N° de série (si connu)</SectionLabel>
+                  <input value={seriePneu} onChange={(e) => setSeriePneu(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                </div>
+                <div>
+                  <SectionLabel>Date et heure de l'incident</SectionLabel>
+                  <input type="datetime-local" value={dateIncident} onChange={(e) => setDateIncident(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                </div>
+                <div>
+                  <SectionLabel>Coût (FCFA)</SectionLabel>
+                  <input value={coutIncident} inputMode="numeric" onChange={(e) => setCoutIncident(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                </div>
+              </div>
+              {pannesEngin.length > 0 && (
+                <div>
+                  <SectionLabel>Panne causée par cet incident (facultatif)</SectionLabel>
+                  <select value={panneLiee} onChange={(e) => setPanneLiee(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
+                    <option value="">Aucune</option>
+                    {pannesEngin.map((p) => <option key={p.id} value={p.id}>{fmtJour(String(p.ts).slice(0, 10))} — {p.description || "Panne"}</option>)}
+                  </select>
+                </div>
+              )}
+              <p className="text-xs text-rose-900 italic">Décrivez les circonstances (rubrique Description, obligatoire) et joignez une photo du pneu. Le nombre d'incidents n'établit jamais une faute.</p>
             </section>
           )}
 

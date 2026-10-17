@@ -18,6 +18,7 @@ import {
   suivreSalaries, suivreDocumentsRH, suivreAlertesRH, suivreAuditSalarie, suivreReferentielRH, suivreMaFiche, suivreMesPieces,
   envoyerFichierDossier, ouvrirPieceDossier, commandeRH,
 } from "./rh-service";
+import { TracabiliteSalarie, SignauxRouges } from "./TracabiliteRH";
 
 const pad = (n) => String(n).padStart(2, "0");
 const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -61,6 +62,7 @@ export function AlertesEcheances({ dossiers, onOuvrir, onToast }) {
         <div className={`rounded-xl p-3 ${conformite.aVerifier ? "bg-amber-500 text-white" : "bg-white border-2 border-slate-200"}`}><div className="text-2xl font-black">{conformite.aVerifier}</div><div className="text-[11px] font-bold">Pièces à vérifier</div></div>
         <div className={`rounded-xl p-3 ${actives.length ? "bg-red-600 text-white" : "bg-white border-2 border-slate-200"}`}><div className="text-2xl font-black">{actives.length}</div><div className="text-[11px] font-bold">Échéances à traiter</div></div>
       </div>
+      <SignauxRouges onOuvrir={onOuvrir} onToast={onToast} />
       {actives.length > 0 && (
         <Carte titre="Pièces arrivant à échéance">
           {actives.map((a) => (
@@ -343,6 +345,7 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
         <button onClick={() => setDepot({})} className="mt-2 w-full py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Ajouter une pièce</button>
       </Carte>
       <PiecesParRubrique siennes={siennes} referentiel={referentiel} gestion onToast={onToast} onNouvelleVersion={(p) => setDepot(p)} />
+      <TracabiliteSalarie matricule={s.matricule} onToast={onToast} />
       <Carte titre="Historique de la fiche">
         {(s.histo || []).slice().reverse().map((h, i) => (
           <div key={i} className="text-xs py-1 border-b border-slate-100 last:border-0"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}

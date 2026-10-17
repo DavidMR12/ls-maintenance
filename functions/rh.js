@@ -48,7 +48,7 @@ async function saisisseur(request) {
 /** Personnel administratif : liste du personnel + comptes */
 async function lireAgents() {
   const [personnel, comptes] = await Promise.all([db().doc("caisse_config/personnel").get(), db().collection("utilisateurs").get()]);
-  return agentsRH(personnel.data()?.personnel || [], comptes.docs.map((d) => d.data()));
+  return agentsRH(personnel.data()?.personnel || [], comptes.docs.map((d) => d.data()), { tous: true });
 }
 const lireDeLAgent = async (col, cle) => (await db().collection(col).where("cle", "==", cle).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
 

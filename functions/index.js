@@ -32,6 +32,8 @@ export { onPanneOperationsEcrite, alertesOperations } from "./operations.js";
 export { rappelsPointage } from "./pointage.js";
 // Module RH V2 : échéances des pièces des dossiers salariés (tous les jours à 6 h)
 export { alertesRH } from "./rh-dossiers.js";
+// Module RH V2, lot RH2 : traçabilité des conducteurs et signaux rouges trimestriels (toutes les 6 heures)
+export { tracabiliteRH } from "./rh-tracabilite.js";
 // Module Financier : demandes de la Caisse payées par chèque ou virement reprises comme opérations fournisseurs
 export { onDemandePayeeFinancier, relevesFinancier } from "./financier.js";
 

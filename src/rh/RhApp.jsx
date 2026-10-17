@@ -50,7 +50,8 @@ export default function RhApp({ session, onMenu, onToast }) {
   useEffect(() => suivrePersonnel(setPersonnel), []);
   useEffect(() => suivreUtilisateurs(setUtilisateurs), []);
   const u = session;
-  const agents = useMemo(() => agentsRH(personnel?.personnel || [], utilisateurs), [personnel, utilisateurs]);
+  // Tout le personnel (lot RH2 : absences des conducteurs saisies par les RH)
+  const agents = useMemo(() => agentsRH(personnel?.personnel || [], utilisateurs, { tous: true }), [personnel, utilisateurs]);
   const lignes = useMemo(() => lignesPointage(absences || [], conges), [absences, conges]);
   // Navigation : Tableau, Absences, Congés, Agents (administratifs), Dossiers (tout le personnel, RH V2) ;
   // Paramètres depuis le Tableau

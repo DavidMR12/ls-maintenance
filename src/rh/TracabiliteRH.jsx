@@ -1,0 +1,169 @@
+// =============================================================
+// Module RH V2 — lot RH2 : traçabilité d'un salarié (parcours véhicules, pannes, incidents de pneus, épisodes
+// d'absence, signaux rouges trimestriels) et liste des signaux rouges du tableau RH. Données calculées par le serveur
+// (rh_parcours, rh_alertes_rouges : functions/rh-tracabilite.js) ; un signal rouge = « dossier à examiner ».
+// =============================================================
+import React, { useEffect, useState } from "react";
+import { AlertTriangle, RefreshCw, Download } from "lucide-react";
+import { collection, doc, onSnapshot } from "firebase/firestore";
+import { db } from "../firebase";
+import { messageErreur } from "../session";
+import { Carte, Fenetre, Champ, classeChamp, formatDateHeure, telechargerCsv } from "../caisse/ui";
+import { TYPES_INCIDENT_PNEU, INDICATEURS } from "../../functions/shared/rh/tracabilite.js";
+import { commandeRH } from "./rh-service";
+
+const jourFr = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "—");
+const dateMs = (ms) => (ms ? jourFr(new Date(ms).toISOString()) : "—");
+const ATTRIBUTION = {
+  confirme: ["Confirmé", "bg-red-100 text-red-800"], a_confirmer: ["À confirmer", "bg-amber-100 text-amber-900"],
+  a_attribuer: ["À attribuer", "bg-slate-100 text-slate-600"], non_determine: ["Non déterminé", "bg-slate-100 text-slate-600"],
+};
+const Etiquette = ({ classe, children }) => <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${classe}`}>{children}</span>;
+async function lancer(onToast, type, data, message) {
+  try { const r = await commandeRH(type, data); if (message) onToast("✅ " + message); return r || true; }
+  catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
+}
+
+// ---------------------------------------------------------------- Fiche salarié
+export function TracabiliteSalarie({ matricule, onToast }) {
+  const [p, setP] = useState(undefined);
+  useEffect(() => onSnapshot(doc(db, "rh_parcours", matricule), (s) => setP(s.exists() ? s.data() : null), () => setP(null)), [matricule]);
+  if (p === undefined) return null;
+  if (!p) return <Carte titre="Traçabilité (conduite, incidents, absences)"><p className="text-sm text-slate-500">Pas encore calculée pour ce salarié (calcul toutes les 6 heures, ou « Recalculer » sur le Tableau).</p></Carte>;
+  return <VueTracabilite p={p} matricule={matricule} onToast={onToast} />;
+}
+export function VueTracabilite({ p, matricule }) {
+  const [t, setT] = useState(null);
+  const [camion, setCamion] = useState("");
+  const trimestres = Object.keys(p.trimestres || {}).sort().reverse();
+  const tr = t || trimestres[0];
+  const q = p.trimestres[tr];
+  const dans = (d) => d >= q.du && d <= q.au;
+  const sessions = p.sessions.filter((s) => dans(s.date) && (!camion || s.immat === camion));
+  const incidents = p.incidents.filter((i) => dans(new Date(i.at).toISOString().slice(0, 10)));
+  const episodes = p.episodes.filter((e) => dans(e.debut));
+  const camions = [...new Set(p.sessions.filter((s) => dans(s.date)).map((s) => s.immat))];
+  const exporter = () => {
+    const lignes = sessions.map((s) => [jourFr(s.date), s.immatAffichee, s.trajet || "", s.mission || "", s.source === "convoi" ? `Convoi ${s.convoi}` : "Pointage", s.statut === "valide" ? "Validé" : "À confirmer"]);
+    telechargerCsv(`parcours-${matricule}-${tr}.csv`, [[`Parcours véhicules — ${p.nom} (${matricule}) — ${tr}`], ["Généré le", formatDateHeure(Date.now())], ["Nombre de lignes", String(lignes.length)], [],
+      ["Date", "Immatriculation", "Trajet", "Mission", "Source", "Statut"], ...lignes]);
+    commandeRH("tracerExportRH", { objet: `Parcours ${matricule} ${tr}`, format: "csv", lignes: lignes.length }).catch(() => {});
+  };
+  return (
+    <>
+      <Carte titre="Vue trimestre">
+        <select value={tr} onChange={(e) => { setT(e.target.value); setCamion(""); }} className={`${classeChamp} mb-2`} aria-label="Trimestre">
+          {trimestres.map((x) => <option key={x} value={x}>{x.replace("-", " · ")} (du {jourFr(q && x === tr ? q.du : p.trimestres[x].du)} au {jourFr(p.trimestres[x].au)})</option>)}
+        </select>
+        <div className="grid grid-cols-4 gap-1.5 text-center">
+          {[["Camions", q.compteurs.camions], ["Pannes", q.compteurs.pannes], ["Pneus", q.compteurs.pneus], ["Absences", q.compteurs.absences]].map(([l, n]) => (
+            <div key={l} className="rounded-lg bg-slate-50 border border-slate-200 py-1.5"><div className="text-lg font-black">{n}</div><div className="text-[10px] font-bold text-slate-500 uppercase">{l}</div></div>
+          ))}
+        </div>
+        {q.signaux.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {q.signaux.map((s) => <Etiquette key={s.indicateur} classe="bg-red-600 text-white">🔴 {s.texte}</Etiquette>)}
+          </div>
+        )}
+        <p className="text-[11px] text-slate-500 mt-2">Un signal rouge signifie « dossier à examiner », jamais une sanction. Courriers et demandes d'explication : lot RH3.</p>
+      </Carte>
+
+      <Carte titre="Parcours véhicules">
+        <div className="text-xs text-slate-600 mb-1">{camions.length} véhicule(s) distinct(s) · {new Set(sessions.filter((s) => s.statut === "valide").map((s) => s.date)).size} jour(s) de conduite attestés{p.sessions.length ? ` · dernier : ${[...p.sessions].sort((a, b) => b.debut - a.debut)[0].immatAffichee}` : ""}</div>
+        <div className="flex gap-2 mb-1">
+          <select value={camion} onChange={(e) => setCamion(e.target.value)} className={classeChamp} aria-label="Camion">
+            <option value="">Tous les véhicules</option>{camions.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <button onClick={exporter} disabled={!sessions.length} className="px-3 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-40" title="Export CSV"><Download className="w-4 h-4" /></button>
+        </div>
+        {sessions.map((s, i) => (
+          <div key={i} className="py-1.5 border-b border-slate-100 last:border-0 text-xs flex items-center gap-2">
+            <span className="w-20 shrink-0 text-slate-500">{jourFr(s.date)}</span>
+            <b className="w-24 shrink-0">{s.immatAffichee}</b>
+            <span className="flex-1 truncate">{s.trajet || s.site || ""}{s.mission ? ` · ${s.mission}` : ""}</span>
+            <Etiquette classe={s.statut === "valide" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}>{s.source === "convoi" ? "Convoi" : "Pointage ?"}</Etiquette>
+          </div>
+        ))}
+        {!sessions.length && <p className="text-sm text-slate-500">Aucune conduite sur ce trimestre.</p>}
+        {sessions.some((s) => s.source === "pointage") && <p className="text-[11px] text-slate-500 mt-1">« Pointage ? » : véhicule déclaré au Pointage, à confirmer (pas encore prouvé par un convoi).</p>}
+        {p.anomalies?.filter((a) => dans(a.date)).map((a) => (
+          <div key={a.date} className="mt-1 text-xs text-amber-800 flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> {jourFr(a.date)} : « {a.situation} » au Pointage mais conduite prouvée par un convoi (à vérifier).</div>
+        ))}
+      </Carte>
+
+      {["panne", "pneu"].map((type) => {
+        const l = incidents.filter((i) => i.type === type);
+        return (
+          <Carte key={type} titre={type === "panne" ? `Pannes pendant ses périodes de conduite (${l.length})` : `Incidents pneumatiques (${l.length})`}>
+            {l.map((i) => {
+              const [lib, cls] = ATTRIBUTION[i.attribution.statut] || [i.attribution.statut, "bg-slate-100"];
+              return (
+                <div key={i.id} className="py-1.5 border-b border-slate-100 last:border-0 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="w-20 shrink-0 text-slate-500">{dateMs(i.at)}</span>
+                    <b className="w-24 shrink-0">{i.immatAffichee}</b>
+                    <span className="flex-1 truncate">{type === "pneu" ? `${TYPES_INCIDENT_PNEU[i.nature] || ""} · ${i.position}` : i.description || "Panne"}</span>
+                    <Etiquette classe={cls}>{lib}</Etiquette>
+                  </div>
+                  <div className="text-[11px] text-slate-500 pl-20">{i.attribution.source === "convoi" ? `Prouvé par le convoi ${i.attribution.convoi}` : i.attribution.source === "manuel" ? `Confirmé par ${i.attribution.par?.nom || "les Opérations"}` : i.attribution.statut === "a_confirmer" ? "Conducteur déclaré au Pointage : à confirmer par les Opérations (non compté)" : ""}</div>
+                </div>
+              );
+            })}
+            {!l.length && <p className="text-sm text-slate-500">Aucun.</p>}
+          </Carte>
+        );
+      })}
+
+      <Carte titre={`Épisodes d'absence (${episodes.length})`}>
+        {episodes.map((e) => (
+          <div key={e.id} className="py-1.5 border-b border-slate-100 last:border-0 text-xs flex items-center gap-2">
+            <span className="flex-1">{e.debut === e.fin ? jourFr(e.debut) : `Du ${jourFr(e.debut)} au ${jourFr(e.fin)}`} · {e.jours} jour(s)</span>
+            {e.maladie && <Etiquette classe="bg-sky-100 text-sky-800">Maladie</Etiquette>}
+            <Etiquette classe={e.justifie ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}>{e.justifie ? "Justifiée" : "Non justifiée"}</Etiquette>
+          </div>
+        ))}
+        {!episodes.length && <p className="text-sm text-slate-500">Aucun épisode d'absence sur ce trimestre.</p>}
+      </Carte>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Tableau RH : signaux rouges
+export function SignauxRouges({ onOuvrir, onToast }) {
+  const [l, setL] = useState([]);
+  const [cloture, setCloture] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => onSnapshot(collection(db, "rh_alertes_rouges"), (s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setL([])), []);
+  const actifs = l.filter((x) => x.statut === "active").sort((a, b) => b.at - a.at);
+  const recalculer = async () => { setEnvoi(true); const r = await lancer(onToast, "recalculerTracabiliteRH", {}); if (r) onToast(`✅ Recalcul terminé : ${r.signaux || 0} nouveau(x) signal(aux), ${r.aTraiter || 0} incident(s) à confirmer`); setEnvoi(false); };
+  return (
+    <Carte titre={`Signaux rouges trimestriels (${actifs.length})`}>
+      <p className="text-xs text-slate-500 mb-1">Dossiers à examiner : plus de 3 pannes ou plus de 3 épisodes d'absence dans le trimestre, ou un incident de pneu. Revue humaine, jamais de sanction automatique.</p>
+      {actifs.map((x) => (
+        <div key={x.id} className="py-2 border-b border-slate-100 last:border-0 text-sm flex items-start gap-2">
+          <button onClick={() => onOuvrir(x.matricule)} className="flex-1 min-w-0 text-left">
+            <div className="font-bold truncate">{x.nom} <span className="text-slate-500 font-normal">· {x.matricule}</span></div>
+            <div className="text-xs"><b className="text-red-700">🔴 {x.texte}</b> · {INDICATEURS[x.indicateur]?.nom} · {x.trimestre}{x.acquittements ? " · pris en charge" : ""}</div>
+          </button>
+          <button onClick={() => lancer(onToast, "traiterSignalRH", { id: x.id }, "Pris en charge")} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold whitespace-nowrap">Prendre en charge</button>
+          <button onClick={() => setCloture(x)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Clore</button>
+        </div>
+      ))}
+      {!actifs.length && <p className="text-sm text-slate-500">Aucun signal rouge.</p>}
+      <button disabled={envoi} onClick={recalculer} className="mt-2 text-xs font-bold text-ls-blue-700 flex items-center gap-1 disabled:opacity-50"><RefreshCw className={`w-3.5 h-3.5 ${envoi ? "animate-spin" : ""}`} /> Recalculer maintenant</button>
+      {cloture && <FenetreCloture signal={cloture} onToast={onToast} onClose={() => setCloture(null)} />}
+    </Carte>
+  );
+}
+function FenetreCloture({ signal, onToast, onClose }) {
+  const [note, setNote] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Fenetre titre={`Clore le signal — ${signal.nom}`} onClose={onClose}>
+      <p className="text-xs text-slate-600 mb-2">{signal.texte} ({signal.trimestre}). Le signal reste dans l'historique.</p>
+      <Champ label="Décision ou action réalisée" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
+      <button disabled={note.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "traiterSignalRH", { id: signal.id, clore: true, note }, "Signal clos")) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Clore"}</button>
+    </Fenetre>
+  );
+}

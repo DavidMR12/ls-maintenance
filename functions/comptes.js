@@ -47,6 +47,7 @@ import { COMMANDES_RH } from "./rh.js";
 import { COMMANDES_OPERATIONS } from "./operations.js";
 import { COMMANDES_RH_DOSSIERS } from "./rh-dossiers.js";
 import { COMMANDES_FINANCIER } from "./financier.js";
+import { COMMANDES_RH_TRACABILITE } from "./rh-tracabilite.js";
 import { COMMANDES_CODE } from "./code-personnel.js";
 import { motDePasseAleatoire, sorteMotDePasse, appliquerMotDePasse } from "./mot-de-passe.js";
 
@@ -352,6 +353,7 @@ const COMMANDES = {
   ...COMMANDES_OPERATIONS,
   ...COMMANDES_RH_DOSSIERS,
   ...COMMANDES_FINANCIER,
+  ...COMMANDES_RH_TRACABILITE,
   ...COMMANDES_CODE,
 };
 /** Commandes possibles sans connexion (les règles Firestore appliquent la même liste) */

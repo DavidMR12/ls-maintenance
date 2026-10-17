@@ -221,6 +221,10 @@ service cloud.firestore {
     match /rh_alertes/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
     match /rh_audit/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
     match /rh_secrets/{id} { allow read, write: if false; }
+    // Traçabilité des conducteurs (RH2, functions/rh-tracabilite.js)
+    match /rh_parcours/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
+    match /rh_alertes_rouges/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
+    match /rh_liens_incidents/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
     match /rh_conges/{id} {
       allow read: if accesRH() && deverrouille('rh');
       allow write: if false;
@@ -250,6 +254,8 @@ service cloud.firestore {
     match /ops_attestations/{id} { allow read: if opsActeur(); allow write: if false; }
     match /ops_alertes/{id} { allow read: if opsActeur(); allow write: if false; }
     match /ops_tickets/{id} { allow read: if opsActeur(); allow write: if false; }
+    // Pannes / incidents de pneus dont le conducteur est à confirmer (RH2) : Opérations et RH
+    match /rh_tracabilite/{id} { allow read: if opsActeur() || (accesRH() && deverrouille('rh')); allow write: if false; }
     // Liste du personnel (menus du module) : aussi pour les acteurs Opérations qui n'ont pas la Caisse
     match /caisse_config/personnel { allow read: if opsActeur(); }
     match /rh_certificats/{id} {
