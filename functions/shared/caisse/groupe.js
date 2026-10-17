@@ -10,6 +10,22 @@ export const peutEtreGroupe = (k) => TYPES_GROUPES.includes(k);
 export const TYPES_PAR_TRAJET = ["transport"];
 export const groupeParTrajet = (k) => TYPES_PAR_TRAJET.includes(k);
 
+/**
+ * Personnes proposées dans un trajet (demande de Yannick SEKA, 17/10/2026 : conducteurs d'engins et superviseurs
+ * absents de la liste) : tout le personnel, chauffeurs poids lourds, conducteurs d'engins et superviseurs / direction
+ * de site d'abord, puis les autres ; ordre alphabétique dans chaque groupe.
+ */
+export function personnesTransport(personnes = []) {
+  const rang = (p) => {
+    const t = `${p.categorie || ""} ${p.poste || ""}`.toUpperCase();
+    if (/CONDUITE POIDS|CHAUFFEUR/.test(t)) return 0;
+    if (/CONDUITE D.ENGIN|OPERATEUR|OPÉRATEUR|CONDUCTEUR|MACHINISTE/.test(t)) return 1;
+    if (/DIRECTION DE SITE|SUPERVISEUR/.test(t)) return 2;
+    return 3;
+  };
+  return [...personnes].sort((a, b) => rang(a) - rang(b) || String(a.nom).localeCompare(String(b.nom)));
+}
+
 /** Numéro mobile money valide : 10 chiffres, ou 13 chiffres commençant par 225 */
 export function waveValide(w) {
   const ch = String(w || "").replace(/\D/g, "");

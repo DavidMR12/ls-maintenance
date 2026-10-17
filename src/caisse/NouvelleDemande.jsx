@@ -11,6 +11,7 @@ import {
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
   achatsRepetes, texteRepetition,
+  personnesTransport,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
@@ -1119,9 +1120,8 @@ function EditeurTrajets({ groupe, personnes, onChange }) {
   const maj = (i, champs) => onChange(lignes.map((p, j) => (j === i ? { ...p, ...champs } : p)));
   const lignes = groupe.length ? groupe : [{ lib: "", nom: "", wave: "", montant: "" }];
   const total = lignes.reduce((s, p) => s + (Math.round(Number(p.montant)) || 0), 0);
-  // Chauffeurs d'abord (conducteurs de la paie) ; toute la liste si aucun n'est reconnu
-  const chauffeurs = personnes.filter((p) => /CONDUC|CHAUFF/i.test(`${p.categorie} ${p.poste}`));
-  const liste = chauffeurs.length ? chauffeurs : personnes;
+  // Tout le personnel : chauffeurs, conducteurs d'engins et superviseurs d'abord (personnesTransport)
+  const liste = personnesTransport(personnes);
   const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
   const waveOk = (w) => waveValide(w);
   return (
