@@ -32,6 +32,8 @@ export { onPanneOperationsEcrite, alertesOperations } from "./operations.js";
 export { rappelsPointage } from "./pointage.js";
 // Module RH V2 : échéances des pièces des dossiers salariés (tous les jours à 6 h)
 export { alertesRH } from "./rh-dossiers.js";
+// Module Financier : demandes de la Caisse payées par chèque ou virement reprises comme opérations fournisseurs
+export { onDemandePayeeFinancier } from "./financier.js";
 
 const REGION = "europe-west1";
 const JETON_INVALIDE = new Set([

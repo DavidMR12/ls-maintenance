@@ -14,6 +14,9 @@ import { LigneMouvement, FicheMouvement } from "./Operations";
 import { Carte, Champ, Fenetre, classeChamp, BoutonPdf } from "./ui";
 import { exporterSolde } from "./pdf";
 
+// Le compte « banque » est tenu dans le module Financier (solde bancaire unique, décision de David du 17/10/2026)
+const COMPTES_CAISSE = ORDRE_COMPTES.filter((c) => c !== "banque");
+
 /** Bandeau rouge affiché en haut de la Caisse quand le solde Wave passe sous le seuil */
 export function AlerteSolde({ solde, seuil, onOuvrir }) {
   if (!solde || !soldeBas(solde.montant, seuil)) return null;
@@ -45,8 +48,8 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
       <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
       <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><Wallet className="w-6 h-6" /> Soldes</h2>
 
-      <div className="grid grid-cols-3 gap-2">
-        {ORDRE_COMPTES.map((c) => {
+      <div className="grid grid-cols-2 gap-2">
+        {COMPTES_CAISSE.map((c) => {
           const x = soldes?.[c];
           const rouge = c === "wave" && x && soldeBas(x.montant, config.seuilSolde);
           return (
@@ -60,6 +63,8 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
           );
         })}
       </div>
+
+      <p className="text-xs text-slate-500">Le solde bancaire est suivi dans le module Financier : les paiements par chèque ou par virement y sont repris automatiquement.</p>
 
       <div className={`rounded-2xl p-5 border-2 ${bas ? "bg-red-50 border-red-400" : "bg-white border-slate-200"}`}>
         {s === undefined ? <Loader2 className="w-6 h-6 animate-spin text-slate-400" /> : !s ? (
@@ -151,7 +156,7 @@ function FenetreSolde({ action, compte: compteInitial, avecCode, codeDefini, onT
     <Fenetre titre={appro ? "Approvisionner" : "Solde constaté"} onClose={() => !enCours && onClose()}>
       <Champ label="Compte" requis>
         <select value={compte} onChange={(e) => setCompte(e.target.value)} className={classeChamp}>
-          {ORDRE_COMPTES.map((c) => <option key={c} value={c}>{COMPTES[c].nom}</option>)}
+          {COMPTES_CAISSE.map((c) => <option key={c} value={c}>{COMPTES[c].nom}</option>)}
         </select>
       </Champ>
       <Champ label={appro ? "Montant ajouté (F)" : "Montant réellement disponible (F)"} requis>

@@ -1,0 +1,497 @@
+// =============================================================
+// Module FINANCIER (demande du SAF du 16/10/2026) : chèques clients, chèques fournisseurs (dont les paiements de la
+// Caisse par chèque ou virement, repris automatiquement), paiements CNPS et impôts, tableau de bord du solde par
+// banque. Code personnel à l'ouverture. Logique : functions/shared/financier ; écritures : functions/financier.js.
+// =============================================================
+import React, { useEffect, useMemo, useState } from "react";
+import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft } from "lucide-react";
+import Logo from "../Logo";
+import VerrouModule from "../VerrouModule";
+import { messageErreur } from "../session";
+import { Carte, Champ, Fenetre, classeChamp, BoutonPdf, formatDateHeure } from "../caisse/ui";
+import { nouveauDocument } from "../caisse/pdf";
+import { formatF } from "../../functions/shared/caisse/outils.js";
+import {
+  CATEGORIES, STATUTS, TRANSITIONS, NATURES_CNPS, MODES, statutDe, nettoyerOperation, controlerOperation, doublonsCheque, tableauBanque,
+  filtrerOperations, dateOp, tiersOp, accesFinancier, peutGererFin, banqueDe, modeBancaire,
+} from "../../functions/shared/financier/index.js";
+import { suivreConfigFin, suivreOperationsFin, envoyerPieceFin, lienPieceFin, commandeFin } from "./financier-service";
+
+export { accesFinancier };
+
+const pad = (n) => String(n).padStart(2, "0");
+const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const jourFr = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
+const debutMois = () => `${aujourdhui().slice(0, 8)}01`;
+async function lancer(onToast, type, data, message) {
+  try { const r = await commandeFin(type, data); if (message) onToast("✅ " + message); return r || true; }
+  catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
+}
+export function Pastille({ op, className = "" }) {
+  const s = statutDe(op);
+  return <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${className}`} style={{ background: s.couleur, color: s.texteNoir ? "#3D2E00" : "#fff" }}>{s.nom}</span>;
+}
+const ICONES = { client: Users, fournisseur: Truck, cnps: Landmark, impot: Receipt, tableau: LayoutDashboard };
+
+export default function FinancierApp({ session, onMenu, onToast }) {
+  const [cfg, setCfg] = useState(null);
+  const [ops, setOps] = useState(null);
+  const [ouvert, setOuvert] = useState(!!session.support || session.roleCaisse === "DG");
+  const [vue, setVue] = useState("tableau");
+  const [fiche, setFiche] = useState(null);
+  useEffect(() => suivreConfigFin(setCfg), []);
+  useEffect(() => (ouvert ? suivreOperationsFin(setOps) : undefined), [ouvert]);
+  const u = session;
+  if (!cfg || (ouvert && ops === null)) return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
+  const opFiche = fiche && ops?.find((o) => o.id === fiche);
+  const ctx = { u, cfg, ops: ops || [], onToast, ouvrirFiche: setFiche };
+  const vues = ["client", "fournisseur", "cnps", "impot", "tableau"];
+  return (
+    <div className="min-h-screen bg-slate-50 pb-24">
+      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={32} /></div>
+            <div className="min-w-0">
+              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
+              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">FINANCIER</div>
+            </div>
+          </div>
+          <button onClick={onMenu} title="Mon compte" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[55vw]">
+            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
+          </button>
+        </div>
+      </header>
+      <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+        {!ouvert && <VerrouModule session={session} module="financier" titre="Financier" onOuvert={() => setOuvert(true)} onToast={onToast} />}
+        {ouvert && (<>
+          {vue === "tableau" && <TableauBord {...ctx} onParametres={peutGererFin(u) ? () => setVue("param") : null} />}
+          {CATEGORIES[vue] && <ListeOperations key={vue} categorie={vue} {...ctx} />}
+          {vue === "param" && <Parametres {...ctx} onRetour={() => setVue("tableau")} />}
+        </>)}
+      </main>
+      {opFiche && <FicheOperation op={opFiche} {...ctx} onClose={() => setFiche(null)} />}
+      {ouvert && (
+        <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
+          <div className="max-w-3xl mx-auto grid grid-cols-5">
+            {vues.map((v) => {
+              const I = ICONES[v];
+              return (
+                <button key={v} onClick={() => setVue(v)} className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>
+                  <I className="w-5 h-5" />{v === "tableau" ? "Tableau" : CATEGORIES[v].nom}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Listes (un onglet par catégorie)
+function Periode({ du, au, setDu, setAu }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <Champ label="Du"><input type="date" value={du} max={au} onChange={(e) => setDu(e.target.value)} className={classeChamp} /></Champ>
+      <Champ label="Au"><input type="date" value={au} min={du} onChange={(e) => setAu(e.target.value)} className={classeChamp} /></Champ>
+    </div>
+  );
+}
+
+export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }) {
+  const C = CATEGORIES[categorie];
+  const [du, setDu] = useState(debutMois());
+  const [au, setAu] = useState(aujourdhui());
+  const [statut, setStatut] = useState("");
+  const [tiers, setTiers] = useState("");
+  const [creation, setCreation] = useState(false);
+  const liste = filtrerOperations(ops, { categorie, du, au, statut, tiers });
+  const comptees = liste.filter((o) => !["annule", "rejete"].includes(o.statut));
+  const total = comptees.reduce((s, o) => s + o.montant, 0);
+  const filtresTexte = `Période du ${jourFr(du)} au ${jourFr(au)}${statut ? ` · ${STATUTS[categorie][statut].nom}` : ""}${tiers ? ` · « ${tiers} »` : ""} · ${liste.length} ligne(s)`;
+  const exporter = async () => {
+    const { tableau, enregistrer } = await nouveauDocument(C.titre, filtresTexte, u.nom, true, "FINANCIER");
+    const entete = categorie === "client" ? ["Réception", "Client", "N° chèque", "Banque émettrice", "Facture", "Dépôt", "Encaissement", "Statut", "Montant"]
+      : categorie === "fournisseur" ? ["Émission", "Fournisseur", "N° / mode", "Banque", "Objet", "Débit", "Statut", "Montant"]
+        : ["Paiement", "Période", "Nature", "Mode", "Référence", "Statut", "Montant"];
+    const ligne = (o) => (categorie === "client" ? [jourFr(o.dateReception), o.client, o.numero, o.banqueEmettrice, o.facture, jourFr(o.dateDepot), jourFr(o.dateEncaissement), statutDe(o).nom, formatF(o.montant)]
+      : categorie === "fournisseur" ? [jourFr(o.dateEmission), o.fournisseur, `${o.numero || "—"} (${MODES[o.mode] || "Chèque"})`, banqueDe(cfg, o.banque)?.nom || "", o.objet, jourFr(o.dateDebit), statutDe(o).nom, formatF(o.montant)]
+        : [jourFr(o.datePaiement), o.periode, o.nature, MODES[o.mode] || "", o.reference, statutDe(o).nom, formatF(o.montant)]);
+    tableau({ head: [entete], body: [...liste.map(ligne), [{ content: "Total (hors annulés et rejetés)", colSpan: entete.length - 1, styles: { fontStyle: "bold" } }, { content: formatF(total), styles: { fontStyle: "bold" } }]] });
+    enregistrer(`financier-${categorie}-${du}_${au}.pdf`);
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-black text-ls-blue-700">{C.titre}</h2>
+        <button onClick={() => setCreation(true)} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouveau</button>
+      </div>
+      <Carte titre="Filtres">
+        <Periode du={du} au={au} setDu={setDu} setAu={setAu} />
+        <div className="grid grid-cols-2 gap-2">
+          <select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp} aria-label="Statut">
+            <option value="">Tous les statuts</option>{Object.entries(STATUTS[categorie]).map(([k, s]) => <option key={k} value={k}>{s.nom}</option>)}
+          </select>
+          <div className="relative"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+            <input value={tiers} onChange={(e) => setTiers(e.target.value)} placeholder={C.tiers ? `${C.nom}, n°…` : "Nature, référence…"} className={`${classeChamp} pl-9`} /></div>
+        </div>
+      </Carte>
+      <div className="flex items-center justify-between text-sm">
+        <span className="text-slate-600">{liste.length} ligne(s) · <b className="text-slate-900">{formatF(total)}</b></span>
+        <BoutonPdf label="PDF" onExporter={exporter} onToast={onToast} disabled={!liste.length} />
+      </div>
+      <Carte titre={C.titre}>
+        {liste.map((o) => (
+          <button key={o.id} onClick={() => ouvrirFiche(o.id)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <div className="font-bold text-sm text-slate-900 truncate">{tiersOp(o) || "—"}{o.numero ? <span className="text-slate-500 font-normal"> · n° {o.numero}</span> : null}</div>
+              <div className="text-xs text-slate-500 truncate">{jourFr(dateOp(o))}{o.periode ? ` · ${o.periode}` : ""}{o.mode && categorie !== "client" ? ` · ${MODES[o.mode]}` : ""}{o.origine ? ` · Caisse ${o.origine.num}` : ""}</div>
+              {(o.doublons?.length > 0 || o.aCompleter?.length > 0) && (
+                <div className="text-[11px] font-bold text-amber-700">{o.doublons?.length ? "⚠ Doublon possible " : ""}{o.aCompleter?.length ? `À compléter : ${o.aCompleter.join(", ")}` : ""}</div>
+              )}
+            </div>
+            <div className="text-right shrink-0">
+              <div className={`text-sm font-black ${["annule", "rejete"].includes(o.statut) ? "text-slate-400 line-through" : "text-slate-900"}`}>{formatF(o.montant)}</div>
+              <Pastille op={o} />
+            </div>
+          </button>
+        ))}
+        {!liste.length && <p className="text-sm text-slate-500">Aucune opération sur cette période.</p>}
+      </Carte>
+      {creation && <FenetreOperation categorie={categorie} cfg={cfg} ops={ops} onClose={() => setCreation(false)} onToast={onToast} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Saisie / modification
+function ChoixTiers({ valeur, options, onChange, placeholder }) {
+  const [ouvert, setOuvert] = useState(false);
+  const q = String(valeur || "").toUpperCase();
+  const res = options.filter((o) => o.toUpperCase().includes(q)).slice(0, 30);
+  const existe = options.some((o) => o.toUpperCase() === q.trim());
+  return (
+    <div className="relative">
+      <input value={valeur} placeholder={placeholder} autoComplete="off" onFocus={() => setOuvert(true)} onBlur={() => setTimeout(() => setOuvert(false), 150)}
+        onChange={(e) => { onChange(e.target.value); setOuvert(true); }} className={classeChamp} />
+      {ouvert && (res.length > 0 || (q.trim() && !existe)) && (
+        <div className="absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-lg border-2 border-ls-blue-200 bg-white shadow-xl">
+          {res.map((o) => <button key={o} type="button" onMouseDown={(e) => { e.preventDefault(); onChange(o); setOuvert(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-ls-blue-50 border-b border-slate-100">{o}</button>)}
+          {q.trim() && !existe && <div className="px-3 py-2 text-xs text-slate-600">« {valeur.trim()} » sera ajouté à la liste.</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SelectBanque({ value, onChange, cfg }) {
+  return (
+    <select value={value || ""} onChange={(e) => onChange(e.target.value)} className={classeChamp}>
+      <option value="">Choisir la banque…</option>{cfg.banques.filter((b) => b.actif || b.id === value).map((b) => <option key={b.id} value={b.id}>{b.nom}{b.entreprise ? ` (${b.entreprise})` : ""}</option>)}
+    </select>
+  );
+}
+
+function ChampsPieces({ pieces, setPieces, onToast }) {
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Champ label="Pièces jointes (scan, décharge, quittance…)">
+      {pieces.map((p, i) => <div key={p.path} className="text-xs flex items-center gap-2"><Paperclip className="w-3.5 h-3.5" /> {p.nom} <button type="button" onClick={() => setPieces(pieces.filter((_, j) => j !== i))} className="text-red-600 font-bold">retirer</button></div>)}
+      <input type="file" accept="application/pdf,image/jpeg,image/png" multiple disabled={envoi} className="text-sm mt-1" onChange={async (e) => {
+        const fichiers = [...(e.target.files || [])]; e.target.value = "";
+        setEnvoi(true);
+        try { const l = []; for (const f of fichiers) l.push(await envoyerPieceFin(f)); setPieces([...pieces, ...l]); }
+        catch (err) { onToast("❌ " + messageErreur(err), "err"); }
+        setEnvoi(false);
+      }} />
+      {envoi && <div className="text-xs text-slate-500">Envoi…</div>}
+    </Champ>
+  );
+}
+
+function FenetreOperation({ categorie, cfg, ops, onClose, onToast, initial }) {
+  const auj = aujourdhui();
+  const defaut = categorie === "client" ? { dateReception: auj } : categorie === "fournisseur" ? { dateEmission: auj, mode: "cheque" } : { datePaiement: auj, mode: "virement" };
+  const [v, setV] = useState({ ...defaut, ...(initial || {}), categorie, montant: initial?.montant ?? "" });
+  const [pieces, setPieces] = useState([]);
+  const [motif, setMotif] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const maj = (champs) => setV({ ...v, ...champs });
+  const op = nettoyerOperation(v);
+  const err = controlerOperation(op, cfg, { depuisCaisse: !!initial?.origine }) || (initial && motif.trim().length < 4 ? "Indiquer le motif de la modification." : null);
+  const doublons = doublonsCheque({ ...op, id: initial?.id }, ops);
+  const clients = useMemo(() => [...new Set([...cfg.clients, ...ops.filter((o) => o.categorie === "client").map((o) => o.client)])].filter(Boolean).sort(), [cfg, ops]);
+  const fournisseurs = useMemo(() => [...new Set([...cfg.fournisseurs, ...ops.filter((o) => o.categorie === "fournisseur").map((o) => o.fournisseur)])].filter(Boolean).sort(), [cfg, ops]);
+  const valider = async () => {
+    setEnvoi(true);
+    const r = initial ? await lancer(onToast, "modifierOperationFin", { ...v, id: initial.id, motif }, "Modification enregistrée")
+      : await lancer(onToast, "creerOperationFin", { ...v, pieces });
+    if (r) {
+      if (!initial) onToast(r.doublons ? "⚠️ Enregistré — attention : même numéro de chèque déjà saisi pour cette banque." : "✅ Enregistré");
+      onClose();
+    } else setEnvoi(false);
+  };
+  const entree = (champ, label, { requis, ...props } = {}) => <Champ label={label} requis={requis}><input value={v[champ] ?? ""} onChange={(e) => maj({ [champ]: e.target.value })} className={classeChamp} {...props} /></Champ>;
+  return (
+    <Fenetre titre={`${initial ? "Modifier" : "Nouveau"} — ${CATEGORIES[categorie].titre.toLowerCase()}`} onClose={onClose}>
+      {categorie === "client" && (<>
+        {entree("dateReception", "Date de réception", { type: "date", requis: true })}
+        <Champ label="Client" requis><ChoixTiers valeur={v.client || ""} options={clients} onChange={(x) => maj({ client: x })} placeholder="Rechercher ou saisir un client" /></Champ>
+        <div className="grid grid-cols-2 gap-2">{entree("numero", "N° du chèque", { requis: true })}{entree("banqueEmettrice", "Banque émettrice")}</div>
+        {entree("facture", "Facture concernée")}
+        {!initial && <div className="grid grid-cols-2 gap-2">{entree("dateDepot", "Date de dépôt (si déjà déposé)", { type: "date" })}
+          {v.dateDepot && <Champ label="Banque de dépôt" requis><SelectBanque value={v.banque} onChange={(x) => maj({ banque: x })} cfg={cfg} /></Champ>}</div>}
+      </>)}
+      {categorie === "fournisseur" && (<>
+        {entree("dateEmission", "Date d'émission", { type: "date", requis: true })}
+        <Champ label="Fournisseur" requis><ChoixTiers valeur={v.fournisseur || ""} options={fournisseurs} onChange={(x) => maj({ fournisseur: x })} placeholder="Rechercher ou saisir un fournisseur" /></Champ>
+        <div className="grid grid-cols-2 gap-2">{entree("numero", v.mode === "virement" ? "Référence du virement" : "N° du chèque", { requis: v.mode !== "virement" && !initial?.origine })}
+          <Champ label="Banque (tirée)" requis><SelectBanque value={v.banque} onChange={(x) => maj({ banque: x })} cfg={cfg} /></Champ></div>
+        {entree("objet", "Objet / facture réglée")}
+      </>)}
+      {(categorie === "cnps" || categorie === "impot") && (<>
+        <div className="grid grid-cols-2 gap-2">{entree("datePaiement", "Date de paiement", { type: "date", requis: true })}{entree("periode", "Période concernée", { requis: true, placeholder: "septembre 2026" })}</div>
+        <Champ label={categorie === "cnps" ? "Nature" : "Type d'impôt / taxe"} requis>
+          <select value={v.nature || ""} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>
+            <option value="">Choisir…</option>{(categorie === "cnps" ? NATURES_CNPS : cfg.typesImpot).map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </Champ>
+        <div className="grid grid-cols-2 gap-2">
+          <Champ label="Mode de paiement" requis>
+            <select value={v.mode || ""} onChange={(e) => maj({ mode: e.target.value })} className={classeChamp} disabled={initial?.mode === "especes"}>
+              <option value="">Choisir…</option>{Object.entries(MODES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </Champ>
+          {modeBancaire(v.mode) ? <Champ label="Banque" requis><SelectBanque value={v.banque} onChange={(x) => maj({ banque: x })} cfg={cfg} /></Champ> : <div />}
+        </div>
+        {v.mode === "especes" && <p className="text-xs text-amber-800 mb-2">Payé en espèces : le montant sera retiré du solde de la caisse en espèces.</p>}
+        {entree("reference", "Référence (chèque, virement, quittance)")}
+      </>)}
+      {entree("montant", "Montant (FCFA)", { inputMode: "numeric", requis: true, disabled: initial?.mode === "especes" })}
+      {!initial && <ChampsPieces pieces={pieces} setPieces={setPieces} onToast={onToast} />}
+      {initial && <Champ label="Motif de la modification" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
+      {doublons.length > 0 && (
+        <div className="rounded-lg bg-amber-50 border-2 border-amber-300 text-amber-900 text-xs p-2 mb-2 flex gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0" />
+          Même numéro de chèque déjà saisi pour cette banque ({doublons.map((d) => `${jourFr(dateOp(d))}, ${formatF(d.montant)}`).join(" ; ")}). Vérifiez avant d'enregistrer (non bloquant).</div>
+      )}
+      {err && <p className="text-xs text-red-700 mb-2">{err}</p>}
+      <button disabled={!!err || envoi} onClick={valider} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+    </Fenetre>
+  );
+}
+
+// ---------------------------------------------------------------- Fiche d'une opération
+const LIBELLES_ACTION = { deposer: "Déposé en banque", encaisser: "Encaissé", rejeter: "Rejeté / impayé", debiter: "Débité", annuler: "Annuler" };
+export function FicheOperation({ op, u, cfg, ops, onToast, onClose }) {
+  const [action, setAction] = useState(null);
+  const [modif, setModif] = useState(false);
+  const [piece, setPiece] = useState(false);
+  const actions = Object.entries(TRANSITIONS[op.categorie] || {}).filter(([, t]) => t.de.includes(op.statut) && (!t.gestion || peutGererFin(u)));
+  const ouvrir = async (p) => { const f = window.open("", "_blank"); try { const url = await lienPieceFin(p.path); if (f) f.location.href = url; else window.location.href = url; } catch (e) { f?.close(); onToast("❌ " + messageErreur(e), "err"); } };
+  const banque = banqueDe(cfg, op.banque);
+  const lignes = [
+    ["Montant", formatF(op.montant)],
+    ...(op.categorie === "client" ? [["Réception", jourFr(op.dateReception)], ["Client", op.client], ["N° du chèque", op.numero], ["Banque émettrice", op.banqueEmettrice], ["Facture", op.facture], ["Dépôt", op.dateDepot ? `${jourFr(op.dateDepot)} · ${banque?.nom || ""}` : "—"], ["Encaissement", jourFr(op.dateEncaissement)]] : []),
+    ...(op.categorie === "fournisseur" ? [["Émission", jourFr(op.dateEmission)], ["Fournisseur", op.fournisseur], [op.mode === "virement" ? "Référence du virement" : "N° du chèque", op.numero || "—"], ["Mode", MODES[op.mode] || "Chèque"], ["Banque", banque?.nom || "—"], ["Objet", op.objet], ["Débit", jourFr(op.dateDebit)]] : []),
+    ...(op.categorie === "cnps" || op.categorie === "impot" ? [["Paiement", jourFr(op.datePaiement)], ["Période", op.periode], ["Nature", op.nature], ["Mode", MODES[op.mode]], ["Banque", banque?.nom || (op.mode === "especes" ? "Caisse (espèces)" : "—")], ["Référence", op.reference]] : []),
+  ].filter(([, x]) => x);
+  return (
+    <Fenetre titre={`${CATEGORIES[op.categorie].nom} — ${tiersOp(op)}`} onClose={onClose}>
+      <div className="flex items-center gap-2 mb-2"><Pastille op={op} />{op.origine && <span className="text-xs text-slate-600">Repris de la Caisse : demande {op.origine.num} ({op.origine.mode})</span>}</div>
+      {op.doublons?.length > 0 && <div className="rounded-lg bg-amber-50 border-2 border-amber-300 text-amber-900 text-xs p-2 mb-2">⚠ Même numéro de chèque saisi {op.doublons.length} autre(s) fois pour cette banque.</div>}
+      {op.aCompleter?.length > 0 && <div className="rounded-lg bg-amber-50 border-2 border-amber-300 text-amber-900 text-xs p-2 mb-2">À compléter : {op.aCompleter.join(", ")}.</div>}
+      <div className="text-sm divide-y divide-slate-100 mb-3">{lignes.map(([l, x]) => <div key={l} className="flex justify-between gap-3 py-1"><span className="text-slate-500">{l}</span><b className="text-right">{x}</b></div>)}</div>
+      {op.rejet && <p className="text-xs text-red-700 mb-2">Rejet : {op.rejet.motif}</p>}
+      {op.annulation && <p className="text-xs text-slate-600 mb-2">Annulation : {op.annulation.motif} ({op.annulation.par?.nom})</p>}
+      <div className="mb-3">
+        <div className="text-xs font-bold text-slate-500 uppercase mb-1">Pièces</div>
+        {(op.pieces || []).map((p) => <button key={p.path} onClick={() => ouvrir(p)} className="text-sm text-ls-blue-700 font-bold flex items-center gap-1"><Eye className="w-4 h-4" /> {p.nom}</button>)}
+        {op.origine?.photo && <a href={op.origine.photo} target="_blank" rel="noreferrer" className="text-sm text-ls-blue-700 font-bold flex items-center gap-1"><Eye className="w-4 h-4" /> Preuve de paiement (Caisse)</a>}
+        {!op.pieces?.length && !op.origine?.photo && <p className="text-xs text-slate-500">Aucune pièce.</p>}
+      </div>
+      <div className="flex flex-wrap gap-1.5 mb-3">
+        {actions.map(([k]) => <button key={k} onClick={() => setAction(k)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${k === "annuler" || k === "rejeter" ? "bg-slate-200 text-slate-800" : "bg-ls-blue-700 text-white"}`}>{LIBELLES_ACTION[k]}</button>)}
+        <button onClick={() => setPiece(true)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Joindre une pièce</button>
+        {peutGererFin(u) && op.statut !== "annule" && <button onClick={() => setModif(true)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Modifier</button>}
+      </div>
+      <div className="text-xs font-bold text-slate-500 uppercase mb-1">Historique</div>
+      {(op.histo || []).slice().reverse().map((h, i) => <div key={i} className="text-xs py-0.5"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
+      {action && <FenetreAction op={op} action={action} cfg={cfg} onToast={onToast} onClose={() => setAction(null)} />}
+      {modif && <FenetreOperation categorie={op.categorie} cfg={cfg} ops={ops} initial={op} onToast={onToast} onClose={() => setModif(false)} />}
+      {piece && <FenetrePiece op={op} onToast={onToast} onClose={() => setPiece(false)} />}
+    </Fenetre>
+  );
+}
+
+function FenetreAction({ op, action, cfg, onToast, onClose }) {
+  const t = TRANSITIONS[op.categorie][action];
+  const [date, setDate] = useState(aujourdhui());
+  const [banque, setBanque] = useState(op.banque || cfg.banques.find((b) => b.actif)?.id || "");
+  const [motif, setMotif] = useState("");
+  const [pieces, setPieces] = useState([]);
+  const [envoi, setEnvoi] = useState(false);
+  const avecDate = ["deposer", "encaisser", "debiter", "rejeter"].includes(action);
+  const avecBanque = action === "deposer" || (action === "debiter" && !op.banque);
+  const ok = (!avecDate || date) && (!avecBanque || banque) && (!t.motif || motif.trim().length >= 4);
+  return (
+    <Fenetre titre={LIBELLES_ACTION[action]} onClose={onClose}>
+      {avecDate && <Champ label={action === "deposer" ? "Date de dépôt" : action === "encaisser" ? "Date d'encaissement" : action === "debiter" ? "Date de débit" : "Date du rejet"} requis>
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={classeChamp} /></Champ>}
+      {avecBanque && <Champ label="Banque" requis><SelectBanque value={banque} onChange={setBanque} cfg={cfg} /></Champ>}
+      {t.motif && <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
+      {action !== "annuler" && <ChampsPieces pieces={pieces} setPieces={(l) => setPieces(l.slice(-1))} onToast={onToast} />}
+      <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "changerStatutFin", { id: op.id, action, date, banque, motif, piece: pieces[0] || null }, t.libelle)) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+    </Fenetre>
+  );
+}
+
+function FenetrePiece({ op, onToast, onClose }) {
+  const [pieces, setPieces] = useState([]);
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Fenetre titre="Joindre une pièce" onClose={onClose}>
+      <ChampsPieces pieces={pieces} setPieces={(l) => setPieces(l.slice(-1))} onToast={onToast} />
+      <button disabled={!pieces.length || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "joindrePieceFin", { id: op.id, piece: pieces[0] }, "Pièce jointe")) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+    </Fenetre>
+  );
+}
+
+// ---------------------------------------------------------------- Tableau de bord (solde par banque)
+export function TableauBord({ u, cfg, ops, onToast, ouvrirFiche, onParametres }) {
+  const actives = cfg.banques.filter((b) => b.actif);
+  const [banqueId, setBanqueId] = useState(actives[0]?.id || "");
+  const [du, setDu] = useState(debutMois());
+  const [au, setAu] = useState(aujourdhui());
+  const [detail, setDetail] = useState(null);
+  const banque = banqueDe(cfg, banqueId) || actives[0];
+  const t = banque ? tableauBanque(banque, ops, { du, au, aujourdhui: aujourdhui() }) : null;
+  const Tuile = ({ titre, montant, sous, liste, couleur = "bg-white border-2 border-slate-200 text-slate-900", signe = "" }) => (
+    <button disabled={!liste} onClick={() => liste && setDetail({ titre, liste })} className={`rounded-xl p-3 text-left ${couleur}`}>
+      <div className="text-[11px] font-bold uppercase opacity-80 leading-tight">{titre}</div>
+      <div className="text-lg font-black whitespace-nowrap">{signe}{formatF(montant)}</div>
+      {sous && <div className="text-[10px] opacity-80 leading-tight">{sous}</div>}
+    </button>
+  );
+  const exporter = async () => {
+    const { tableau, enregistrer } = await nouveauDocument(`Solde bancaire — ${banque.nom}`, `Période du ${jourFr(du)} au ${jourFr(au)}`, u.nom, false, "FINANCIER");
+    tableau({ head: [["Rubrique", "Montant"]], body: [
+      [`Solde de départ (${jourFr(t.dateDepart)})`, formatF(t.depart)], [`Solde au ${jourFr(du)} (début de période)`, formatF(t.debutPeriode)],
+      ["+ Chèques clients encaissés", formatF(t.encaisses.total)], ["− Chèques fournisseurs débités", formatF(t.debites.total)],
+      ["− CNPS payée par la banque", formatF(t.cnps.total)], ["− Impôts payés par la banque", formatF(t.impots.total)],
+      [`Solde au ${jourFr(au)} (fin de période)`, formatF(t.finPeriode)], ["Solde actuel", formatF(t.actuel)],
+      ["Chèques clients déposés non encaissés", formatF(t.deposes.total)], ["Chèques fournisseurs émis non débités", formatF(t.emis.total)], ["Solde prévisionnel", formatF(t.previsionnel)],
+    ] });
+    enregistrer(`solde-${banque.id}-${du}_${au}.pdf`);
+  };
+  return (
+    <div className="space-y-3">
+      {onParametres && <button onClick={onParametres} className="w-full py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2"><Settings className="w-4 h-4" /> Paramètres : banques, soldes de départ, listes</button>}
+      {!banque ? (
+        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Aucune banque enregistrée. {onParametres ? "Ajoutez la banque et son solde de départ dans les Paramètres." : "La RAF ou la Direction doit l'enregistrer dans les Paramètres."}</div>
+      ) : (<>
+        <Carte titre="Banque et période">
+          {actives.length > 1 && <Champ label="Banque"><SelectBanque value={banqueId} onChange={setBanqueId} cfg={cfg} /></Champ>}
+          <Periode du={du} au={au} setDu={setDu} setAu={setAu} />
+        </Carte>
+        {!t.definie && <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Solde de départ de {banque.nom} non défini : les montants ci-dessous partent de 0.</div>}
+        <div className="grid grid-cols-2 gap-2">
+          <Tuile titre={`Solde actuel — ${banque.nom}`} montant={t.actuel} couleur="bg-ls-blue-700 text-white" sous={`Départ ${formatF(t.depart)} le ${jourFr(t.dateDepart)}`} />
+          <Tuile titre="Solde prévisionnel" montant={t.previsionnel} couleur="bg-ls-blue-600 text-white" sous="Avec les chèques en attente" />
+        </div>
+        <Carte titre={`Période du ${jourFr(du)} au ${jourFr(au)}`}>
+          <div className="grid grid-cols-2 gap-2">
+            <Tuile titre="Solde début de période" montant={t.debutPeriode} />
+            <Tuile titre="Solde fin de période" montant={t.finPeriode} />
+            <Tuile titre="Chèques clients encaissés" montant={t.encaisses.total} signe="+ " liste={t.encaisses.operations} sous={`${t.encaisses.operations.length} chèque(s)`} couleur="bg-emerald-50 border-2 border-emerald-300 text-emerald-900" />
+            <Tuile titre="Chèques fournisseurs débités" montant={t.debites.total} signe="− " liste={t.debites.operations} sous={`${t.debites.operations.length} opération(s)`} couleur="bg-red-50 border-2 border-red-200 text-red-900" />
+            <Tuile titre="CNPS (banque)" montant={t.cnps.total} signe="− " liste={t.cnps.operations} sous={`${t.cnps.operations.length} paiement(s)`} couleur="bg-red-50 border-2 border-red-200 text-red-900" />
+            <Tuile titre="Impôts (banque)" montant={t.impots.total} signe="− " liste={t.impots.operations} sous={`${t.impots.operations.length} paiement(s)`} couleur="bg-red-50 border-2 border-red-200 text-red-900" />
+          </div>
+        </Carte>
+        <Carte titre="En attente (hors solde)">
+          <div className="grid grid-cols-2 gap-2">
+            <Tuile titre="Déposés non encaissés" montant={t.deposes.total} signe="+ " liste={t.deposes.operations} sous={`${t.deposes.operations.length} chèque(s)`} couleur="bg-amber-50 border-2 border-amber-300 text-amber-900" />
+            <Tuile titre="Émis non débités" montant={t.emis.total} signe="− " liste={t.emis.operations} sous={`${t.emis.operations.length} chèque(s)`} couleur="bg-amber-50 border-2 border-amber-300 text-amber-900" />
+          </div>
+        </Carte>
+        <div className="flex justify-end"><BoutonPdf onExporter={exporter} onToast={onToast} /></div>
+      </>)}
+      {detail && (
+        <Fenetre titre={detail.titre} onClose={() => setDetail(null)}>
+          {detail.liste.map((o) => (
+            <button key={o.id} onClick={() => { setDetail(null); ouvrirFiche(o.id); }} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2 text-sm">
+              <div className="flex-1 min-w-0"><b className="truncate block">{tiersOp(o)}{o.numero ? ` · n° ${o.numero}` : ""}</b><span className="text-xs text-slate-500">{jourFr(dateOp(o))}</span></div>
+              <b>{formatF(o.montant)}</b><Pastille op={o} />
+            </button>
+          ))}
+          {!detail.liste.length && <p className="text-sm text-slate-500">Aucune opération.</p>}
+        </Fenetre>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Paramètres (RAF, Direction)
+function Parametres({ u, cfg, onToast, onRetour }) {
+  const [banques, setBanques] = useState(cfg.banques);
+  const [clients, setClients] = useState(cfg.clients.join("\n"));
+  const [impots, setImpots] = useState(cfg.typesImpot.join("\n"));
+  const [solde, setSolde] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => setBanques(cfg.banques), [cfg.banques]);
+  if (!peutGererFin(u)) return null;
+  const enregistrer = async () => {
+    setEnvoi(true);
+    await lancer(onToast, "enregistrerConfigFin", { banques, clients: clients.split("\n"), fournisseurs: cfg.fournisseurs, typesImpot: impots.split("\n") }, "Paramètres enregistrés");
+    setEnvoi(false);
+  };
+  return (
+    <div className="space-y-3">
+      <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Tableau de bord</button>
+      <Carte titre="Banques">
+        {banques.map((b, i) => (
+          <div key={b.id || i} className="py-2 border-b border-slate-100 last:border-0 space-y-1.5">
+            <div className="grid grid-cols-2 gap-2">
+              <input value={b.nom} placeholder="Nom de la banque" onChange={(e) => setBanques(banques.map((x, j) => (j === i ? { ...x, nom: e.target.value } : x)))} className={classeChamp} />
+              <input value={b.compte || ""} placeholder="N° de compte" onChange={(e) => setBanques(banques.map((x, j) => (j === i ? { ...x, compte: e.target.value } : x)))} className={classeChamp} />
+            </div>
+            <div className="grid grid-cols-2 gap-2 items-center">
+              <input value={b.entreprise || ""} placeholder="Entreprise titulaire" onChange={(e) => setBanques(banques.map((x, j) => (j === i ? { ...x, entreprise: e.target.value } : x)))} className={classeChamp} />
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={b.actif !== false} onChange={(e) => setBanques(banques.map((x, j) => (j === i ? { ...x, actif: e.target.checked } : x)))} /> Active</label>
+            </div>
+            {b.id && cfg.banques.some((x) => x.id === b.id) && (
+              <div className="text-xs text-slate-600 flex items-center justify-between">
+                <span>Solde de départ : {b.soldeDepart != null ? `${formatF(b.soldeDepart)} au ${jourFr(b.dateDepart)}` : "non défini"}</span>
+                <button onClick={() => setSolde({ banque: b.id, nom: b.nom, montant: b.soldeDepart ?? "", date: b.dateDepart || aujourdhui(), motif: "", existe: b.soldeDepart != null })} className="font-bold text-ls-blue-700">Définir</button>
+              </div>
+            )}
+          </div>
+        ))}
+        <button onClick={() => setBanques([...banques, { id: "", nom: "", compte: "", entreprise: "LS LOGISTIC & TRANSPORT", actif: true }])} className="mt-2 text-xs font-bold text-ls-blue-700">+ Ajouter une banque</button>
+      </Carte>
+      <Carte titre="Clients">
+        <p className="text-xs text-slate-500 mb-1">Un client par ligne. Un client saisi dans un chèque est ajouté automatiquement.</p>
+        <textarea value={clients} onChange={(e) => setClients(e.target.value)} rows={6} className={classeChamp} />
+      </Carte>
+      <Carte titre="Types d'impôts et de taxes">
+        <textarea value={impots} onChange={(e) => setImpots(e.target.value)} rows={6} className={classeChamp} />
+      </Carte>
+      <button disabled={envoi || banques.some((b) => !b.nom.trim())} onClick={enregistrer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer les paramètres"}</button>
+      {solde && (
+        <Fenetre titre={`Solde de départ — ${solde.nom}`} onClose={() => setSolde(null)}>
+          <p className="text-xs text-slate-600 mb-2">Montant réellement disponible sur le compte à cette date (relevé bancaire). Les opérations antérieures n'entrent plus dans le calcul.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Champ label="Montant (FCFA)" requis><input value={solde.montant} inputMode="numeric" onChange={(e) => setSolde({ ...solde, montant: e.target.value })} className={classeChamp} /></Champ>
+            <Champ label="À la date du" requis><input type="date" value={solde.date} onChange={(e) => setSolde({ ...solde, date: e.target.value })} className={classeChamp} /></Champ>
+          </div>
+          {solde.existe && <Champ label="Motif du changement" requis><input value={solde.motif} onChange={(e) => setSolde({ ...solde, motif: e.target.value })} className={classeChamp} /></Champ>}
+          <button disabled={envoi || solde.montant === "" || (solde.existe && solde.motif.trim().length < 4)}
+            onClick={async () => { setEnvoi(true); if (await lancer(onToast, "definirSoldeBanque", { ...solde, montant: Number(String(solde.montant).replace(/\s/g, "")) }, "Solde de départ enregistré")) setSolde(null); setEnvoi(false); }}
+            className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
+        </Fenetre>
+      )}
+    </div>
+  );
+}

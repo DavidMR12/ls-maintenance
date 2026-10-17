@@ -29,6 +29,14 @@ service firebase.storage {
                     && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
     }
 
+    // Module Financier : scans des chèques, décharges, quittances (RAF, Direction, comptables, support)
+    match /fin/pieces/{fichier} {
+      allow read: if request.auth != null && (request.auth.token.get('c', '') in ['DG', 'RAF', 'CAISSE'] || request.auth.token.get('t', false) == true);
+      allow create: if request.auth != null && request.auth.token.get('actif', false) == true
+                    && (request.auth.token.get('c', '') in ['DG', 'RAF', 'CAISSE'] || request.auth.token.get('t', false) == true)
+                    && request.resource.size < 10 * 1024 * 1024
+                    && (request.resource.contentType.matches('image/(jpeg|png)') || request.resource.contentType == 'application/pdf');
+    }
     // Dossiers salariés (RH V2) : dépôt seulement ; aucune lecture directe (lien signé de 5 minutes par le serveur)
     match /rh/dossiers/{matricule}/{fichier} {
       allow read: if false;

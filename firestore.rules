@@ -148,6 +148,13 @@ service cloud.firestore {
       return compteActif() && (request.auth.token.get('c', '') == 'DG'
         || get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data.get('motDePassePersonnel', false) == true);
     }
+    // Module Financier (functions/financier.js) : RAF, Direction, comptables (Caisse), support ; code personnel.
+    function accesFinancier() {
+      return compteActif() && (request.auth.token.get('c', '') in ['DG', 'RAF', 'CAISSE'] || request.auth.token.get('t', false) == true);
+    }
+    match /fin_config/{doc} { allow read: if accesFinancier(); allow write: if false; }
+    match /fin_operations/{id} { allow read: if accesFinancier() && deverrouille('financier'); allow write: if false; }
+    match /fin_journal/{id} { allow read: if accesFinancier() && deverrouille('financier'); allow write: if false; }
     match /rh_salaries/{id} {
       allow read: if (accesRH() && deverrouille('rh')) || (monDossier() && resource.data.uid == request.auth.uid);
       allow write: if false;
