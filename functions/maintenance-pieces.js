@@ -1,0 +1,340 @@
+// =============================================================
+// Maintenance V5 — lot M2 : demandes de pièces (cahier intégral V5.0, §13 à §16). Logique : shared/maintenance/pieces.js.
+//
+// Collections (écrites uniquement ici) :
+//   mnt_demandes/{PDR-AAAA-NNNNNN}  demande de pièces : en-tête, superviseur valideur, lignes (photos, fournisseur,
+//                                   quantités reçues / montées), devis, visas (version), réceptions, statut, historique
+//   demandes/pdr-{id}               demande miroir de la Caisse (créée à la soumission dans la même transaction, une seule)
+//   mnt_referentiels/catalogue      pièces déjà demandées (catalogue alimenté au fil de l'eau) ; …/fournisseurs
+//   stock, entries                  réception (entrée en stock + saisie « pièce reçue » sans montant) et montage
+//                                   (sortie de stock + saisie « pièce changée » validée), pour le journal des mouvements
+// =============================================================
+import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { getMessaging } from "firebase-admin/messaging";
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import {
+  nettoyerLigne, nettoyerEntete, controlerSoumission, doublonsPieces, decider, recevoir, monter, peutCloturer, demandeMiroir, miroirApresDecision,
+  idMiroir, quiPrevenir, ETAPES, norm, totalLigne,
+} from "./shared/maintenance/pieces.js";
+import { fusionnerConfig, cleCompteur, formaterNumero, avecEtat } from "./shared/caisse/index.js";
+import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
+
+const db = () => getFirestore();
+class ErreurPdr extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+const refus = (m, code = "failed-precondition") => { throw new ErreurPdr(code, m); };
+const metier = (f) => { try { return f(); } catch (e) { if (e instanceof ErreurPdr) throw e; refus(e.message); } };
+const texte = (s, max = 300) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const signature = (u) => ({ uid: u.uid, nom: u.nom });
+const JETON_INVALIDE = new Set(["messaging/registration-token-not-registered", "messaging/invalid-registration-token", "messaging/invalid-argument"]);
+const PREFIXE = "photos/caisse/";
+
+function utilisateur(request) {
+  if (!request.auth) refus("Connexion requise.", "unauthenticated");
+  const t = request.auth.token || {};
+  if (t.actif !== true) refus("Compte inactif.", "permission-denied");
+  return { uid: request.auth.uid, nom: request.auth.nom || "", roleCaisse: t.c || null, roleMaintenance: t.m || null, support: t.t === true };
+}
+async function prevenir(uids, message) {
+  const liste = [...new Set(uids.filter(Boolean))];
+  if (!liste.length) return 0;
+  const jetons = (await Promise.all(Array.from({ length: Math.ceil(liste.length / 30) }, (_, i) =>
+    db().collection("push_tokens").where("uid", "in", liste.slice(i * 30, i * 30 + 30)).get()))).flatMap((s) => s.docs);
+  if (!jetons.length) return 0;
+  const res = await getMessaging().sendEachForMulticast({ tokens: jetons.map((d) => d.data().token),
+    data: { titre: message.titre, corps: message.corps, url: "/?vue=pieces", tag: message.tag }, webpush: { headers: { Urgency: "high", TTL: "86400" } } });
+  await Promise.all(res.responses.map((r, i) => (!r.success && JETON_INVALIDE.has(r.error?.code) ? jetons[i].ref.delete() : null)));
+  return res.successCount;
+}
+async function uidsRole(roles) {
+  const s = await db().collection("utilisateurs").where("roleCaisse", "in", roles).get();
+  return s.docs.filter((d) => d.data().actif !== false).map((d) => d.id);
+}
+/** Valideurs de l'étape courante (superviseur désigné, ou comptes du rôle) */
+async function valideurs(d) {
+  const qui = quiPrevenir(d);
+  if (!qui) return [];
+  return qui === "superviseur" ? [d.superviseur?.uid] : uidsRole([qui]);
+}
+const piecesJointes = (l) => (Array.isArray(l) ? l : []).slice(0, 10).map((p) => ({ id: texte(p.id, 80), path: texte(p.path, 200), url: String(p.url || "").slice(0, 600), nom: texte(p.nom, 120), pdf: !!p.pdf, fournisseur: texte(p.fournisseur, 120), montant: Number(p.montant) || null }))
+  .filter((p) => p.path.startsWith(PREFIXE) && p.url.startsWith("https://firebasestorage.googleapis.com/"));
+const lireCfgOps = async () => fusionnerConfigOps((await db().doc("ops_config/config").get()).data());
+const lireConfigCaisse = async () => fusionnerConfig((await db().doc("caisse_config/config").get()).data() || null);
+const histo = (u, action, note = "") => ({ at: Date.now(), par: u ? signature(u) : { uid: null, nom: "Système" }, action, note });
+
+// ---------------------------------------------------------------- Brouillon et soumission
+/** Création ou modification (brouillon, ou renvoyée pour correction) par le demandeur */
+async function enregistrerDemandePieces(request) {
+  const u = utilisateur(request);
+  const v = request.data || {};
+  const entete = nettoyerEntete(v);
+  const lignes = (Array.isArray(v.lignes) ? v.lignes : []).slice(0, 40).map((l) => ({ ...nettoyerLigne(l), photos: piecesJointes(l.photos) }));
+  const superviseur = v.superviseur?.uid ? { uid: texte(v.superviseur.uid, 128), nom: texte(v.superviseur.nom, 80) } : null;
+  const devis = piecesJointes(v.devis);
+  const id = texte(v.id, 30);
+  if (id) {
+    const ref = db().doc(`mnt_demandes/${id}`);
+    await db().runTransaction(async (tx) => {
+      const s = await tx.get(ref);
+      if (!s.exists) refus("Demande introuvable.", "not-found");
+      const d = s.data();
+      if (d.demandeur.uid !== u.uid && !u.support) refus("Seul le demandeur modifie sa demande.", "permission-denied");
+      if (!["brouillon", "renvoyee"].includes(d.statut)) refus("Demande en cours de validation : elle ne se modifie plus (renvoi pour correction nécessaire).");
+      tx.update(ref, { ...entete, lignes, superviseur, devis, majLe: Date.now(), histo: FieldValue.arrayUnion(histo(u, "Modifiée")) });
+    });
+    return { ok: true, id };
+  }
+  const annee = new Date().toISOString().slice(0, 4);
+  const nouvelId = await db().runTransaction(async (tx) => {
+    const rc = db().doc(`compteurs/PDR-${annee}`);
+    const n = ((await tx.get(rc)).data()?.n || 0) + 1;
+    const pdr = `PDR-${annee}-${String(n).padStart(6, "0")}`;
+    tx.set(rc, { n, at: FieldValue.serverTimestamp() });
+    tx.set(db().doc(`mnt_demandes/${pdr}`), { id: pdr, ...entete, lignes, superviseur, devis, demandeur: signature(u), statut: "brouillon", etape: 0, version: 1, visas: [],
+      receptions: [], creeLe: Date.now(), majLe: Date.now(), caisseId: null, histo: [histo(u, "Brouillon créé")] });
+    return pdr;
+  });
+  return { ok: true, id: nouvelId };
+}
+
+/**
+ * Soumission : contrôles (lignes, photos, fournisseur, superviseur…), doublons justifiés, puis dans UNE transaction le
+ * passage « à valider » (niveau 1) et la création (ou la mise à jour après correction) de la demande miroir de la
+ * Caisse, numérotée LS-AAMM-NNN. Une correction après visa repart du niveau 1 (nouvelle version).
+ */
+async function soumettreDemandePieces(request) {
+  const u = utilisateur(request);
+  const id = texte(request.data?.id, 30);
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const s0 = await ref.get();
+  if (!s0.exists) refus("Demande introuvable.", "not-found");
+  const d0 = { id, ...s0.data() };
+  if (d0.demandeur.uid !== u.uid && !u.support) refus("Seul le demandeur soumet sa demande.", "permission-denied");
+  const pb = controlerSoumission(d0);
+  if (pb.length) refus(pb[0]);
+  const cfg = await lireCfgOps();
+  const sup = cfg.superviseurs.find((x) => x.uid === d0.superviseur.uid);
+  if (!sup || !(d0.site === HORS_SITE ? sup.horsSite : sup.sites.includes(d0.site))) refus(`${d0.superviseur.nom} n'est pas superviseur habilité pour ${d0.site}.`);
+  const autres = (await db().collection("mnt_demandes").where("immat", "==", d0.immat).get()).docs.map((x) => ({ id: x.id, ...x.data() }));
+  const doublons = doublonsPieces(d0, autres);
+  if (doublons.length && d0.justificationDoublon.length < 4) refus(`Pièce déjà demandée pour ${d0.immat} (${doublons[0].demande}) : justifier le doublon pour soumettre.`);
+  const config = await lireConfigCaisse();
+  const now = Date.now();
+  const refMiroir = db().doc(`demandes/${idMiroir(id)}`);
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const d = { id, ...s.data() };
+    if (!["brouillon", "renvoyee"].includes(d.statut)) refus("Demande déjà soumise.");
+    const version = d.statut === "renvoyee" ? (d.version || 1) + 1 : d.version || 1;
+    const apres = { ...d, statut: "a_valider", etape: 1, version, soumiseLe: d.soumiseLe || now, doublons };
+    const m = await tx.get(refMiroir);
+    let miroir = demandeMiroir(apres, { config, now, demandeur: d.demandeur });
+    if (m.exists) {
+      miroir = { ...miroir, num: m.data().num, createdAt: m.data().createdAt, histo: [...(m.data().histo || []), { at: now, by: d.demandeur, action: `Version ${version} soumise après correction`, note: "" }] };
+    } else {
+      const rc = db().doc(`compteurs/${cleCompteur("LS", miroir.mois)}`);
+      const n = ((await tx.get(rc)).data()?.n || 0) + 1;
+      miroir.num = formaterNumero("LS", miroir.mois, n);
+      tx.set(rc, { n, at: FieldValue.serverTimestamp() });
+    }
+    tx.set(refMiroir, avecEtat(miroir));
+    tx.update(ref, { statut: "a_valider", etape: 1, version, soumiseLe: apres.soumiseLe, doublons, caisseId: refMiroir.id, caisseNum: miroir.num, majLe: now,
+      histo: FieldValue.arrayUnion(histo(u, version > 1 ? `Version ${version} soumise` : "Soumise", `Demande Caisse ${miroir.num}`)) });
+  });
+  // Catalogue et fournisseurs alimentés au fil de l'eau (réponse de David du 17/10/2026)
+  await db().doc("mnt_referentiels/catalogue").set({ items: FieldValue.arrayUnion(...d0.lignes.map((l) => ({ marque: d0.marque || "", famille: l.famille, sousSysteme: l.sousSysteme, designation: l.designation, ref: l.ref, unite: l.unite }))) }, { merge: true }).catch(() => {});
+  await db().doc("mnt_referentiels/fournisseurs").set({ noms: FieldValue.arrayUnion(...new Set(d0.lignes.map((l) => l.fournisseur))) }, { merge: true }).catch(() => {});
+  await prevenir([d0.superviseur.uid], { titre: `🧾 Demande de pièces à valider : ${d0.immat}`, corps: `${id} · ${d0.lignes.length} ligne(s) · ${d0.demandeur.nom}`, tag: `pdr-${id}` }).catch(() => {});
+  return { ok: true };
+}
+
+/** Décision au niveau courant (valider, refuser, renvoyer) ; la demande miroir suit dans la même transaction */
+async function deciderDemandePieces(request) {
+  const u = utilisateur(request);
+  const id = texte(request.data?.id, 30);
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const refMiroir = db().doc(`demandes/${idMiroir(id)}`);
+  const now = Date.now();
+  const apres = await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Demande introuvable.", "not-found");
+    const d = { id, ...s.data() };
+    if (Number(request.data?.version) && Number(request.data.version) !== (d.version || 1)) refus("La demande a changé depuis votre lecture : rouvrez-la.");
+    const n = metier(() => decider(d, { decision: ["valider", "refuser", "renvoyer"].includes(request.data?.decision) ? request.data.decision : "", u, note: request.data?.note, at: now }));
+    const m = await tx.get(refMiroir);
+    if (m.exists) tx.set(refMiroir, avecEtat(miroirApresDecision(m.data(), n, now)));
+    const v = n.visas.at(-1);
+    tx.update(ref, { statut: n.statut, etape: n.etape, visas: n.visas, ...(n.approuveeLe ? { approuveeLe: n.approuveeLe } : {}), majLe: now,
+      histo: FieldValue.arrayUnion(histo(u, `${v.decision === "valider" ? "Validé" : v.decision === "refuser" ? "Refusé" : "Renvoyé pour correction"} : ${v.label}`, v.note)) });
+    return n;
+  });
+  if (apres.statut === "a_valider") await prevenir(await valideurs(apres), { titre: `🧾 Demande de pièces à valider : ${apres.immat}`, corps: `${id} · ${ETAPES[apres.etape - 1].label}`, tag: `pdr-${id}` }).catch(() => {});
+  else {
+    const msg = { approuvee: "✅ Achat autorisé par la Direction", refusee: "⛔ Demande refusée", renvoyee: "↩️ Demande renvoyée pour correction" }[apres.statut];
+    await prevenir([apres.demandeur.uid], { titre: `${msg} : ${apres.immat}`, corps: `${id} · ${apres.visas.at(-1).note || ""}`, tag: `pdr-${id}` }).catch(() => {});
+    if (apres.statut === "approuvee") await prevenir(await uidsRole(["CAISSE", "RAF"]), { titre: `💳 Achat de pièces autorisé : ${apres.immat}`, corps: `${id} · demande Caisse ${apres.caisseNum || ""}`, tag: `pdr-${id}-caisse` }).catch(() => {});
+  }
+  return { ok: true, statut: apres.statut };
+}
+
+/** Devis / proforma ajouté (demandeur, M. Boris Anoma, Mme Tano) avant la validation administrative */
+async function joindreDevisPieces(request) {
+  const u = utilisateur(request);
+  const id = texte(request.data?.id, 30);
+  const devis = piecesJointes(request.data?.devis);
+  if (!devis.length) refus("Joindre le devis (PDF ou photo).");
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const refMiroir = db().doc(`demandes/${idMiroir(id)}`);
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Demande introuvable.", "not-found");
+    const d = s.data();
+    if (!(d.demandeur.uid === u.uid || ["TECH", "RAF", "DG"].includes(u.roleCaisse) || u.support)) refus("Réservé au demandeur et aux valideurs.", "permission-denied");
+    if (!["brouillon", "renvoyee", "a_valider"].includes(d.statut) || (d.statut === "a_valider" && d.etape > 3)) refus("Les devis se joignent avant la validation administrative.");
+    const tous = [...(d.devis || []), ...devis];
+    const m = await tx.get(refMiroir);
+    tx.update(ref, { devis: tous, majLe: Date.now(), histo: FieldValue.arrayUnion(histo(u, "Devis joint", devis.map((x) => x.nom).join(", "))) });
+    if (m.exists) tx.update(refMiroir, { proformas: tous.map((p, i) => ({ ...p, retenue: i === 0 })), sansProforma: false, motifSansProforma: "", updatedAt: Date.now() });
+  });
+  return { ok: true };
+}
+
+/** Annulation : le demandeur avant l'accord final ; RAF / Direction / support tant que rien n'est payé */
+async function annulerDemandePieces(request) {
+  const u = utilisateur(request);
+  const id = texte(request.data?.id, 30);
+  const motif = texte(request.data?.motif);
+  if (motif.length < 4) refus("Indiquer le motif de l'annulation.");
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const refMiroir = db().doc(`demandes/${idMiroir(id)}`);
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Demande introuvable.", "not-found");
+    const d = { id, ...s.data() };
+    const gestion = ["RAF", "DG"].includes(u.roleCaisse) || u.support;
+    if (d.paiement) refus("Achat déjà payé : l'annulation se traite dans la Caisse.");
+    if (!(gestion || (d.demandeur.uid === u.uid && ["brouillon", "a_valider", "renvoyee"].includes(d.statut)))) refus("Annulation réservée au demandeur (avant l'accord final), à la RAF et à la Direction.", "permission-denied");
+    if (["annulee", "refusee", "cloturee"].includes(d.statut)) refus("Demande déjà close.");
+    const n = { ...d, statut: "annulee", annulation: { at: Date.now(), par: signature(u), motif } };
+    const m = await tx.get(refMiroir);
+    tx.update(ref, { statut: "annulee", annulation: n.annulation, majLe: Date.now(), histo: FieldValue.arrayUnion(histo(u, "Annulée", motif)) });
+    if (m.exists) tx.set(refMiroir, avecEtat(miroirApresDecision(m.data(), n, Date.now())));
+  });
+  return { ok: true };
+}
+
+/** Expédition (Caisse / Achats, responsable technique) : transporteur, référence, arrivée prévue */
+async function marquerLivraisonPieces(request) {
+  const u = utilisateur(request);
+  if (!(["CAISSE", "RAF", "DG", "TECH"].includes(u.roleCaisse) || u.support)) refus("Réservé à la Caisse / Achats et au responsable technique.", "permission-denied");
+  const id = texte(request.data?.id, 30);
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const s = await ref.get();
+  if (!s.exists) refus("Demande introuvable.", "not-found");
+  if (!["approuvee", "commandee"].includes(s.data().statut)) refus("La demande n'est pas encore commandée.");
+  const livraison = { at: Date.now(), par: signature(u), transporteur: texte(request.data?.transporteur, 120), reference: texte(request.data?.reference, 80), arriveePrevue: texte(request.data?.arriveePrevue, 10) };
+  await ref.update({ statut: "en_livraison", livraison, majLe: Date.now(), histo: FieldValue.arrayUnion(histo(u, "En livraison", `${livraison.transporteur} ${livraison.reference}`.trim())) });
+  return { ok: true };
+}
+
+/** Article de stock du site pour une pièce (créé s'il n'existe pas) */
+async function articleStock(tx, site, l) {
+  const q = await tx.get(db().collection("stock").where("site", "==", site));
+  const k = norm(l.designation);
+  const a = q.docs.find((x) => norm(x.data().part) === k);
+  return a ? { ref: a.ref, data: a.data() } : null;
+}
+
+/**
+ * Réception sur site par une personne habilitée (superviseur du site, responsable Maintenance ; pas le demandeur) :
+ * quantités conformes entrées en stock du site, non conformes en anomalie, BL et photo ; saisie « pièce reçue » sans
+ * montant (l'achat est déjà dans la Caisse) pour le journal des mouvements.
+ */
+async function receptionnerPieces(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  const id = texte(request.data?.id, 30);
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const d0 = (await ref.get()).data();
+  if (!d0) refus("Demande introuvable.", "not-found");
+  const habilite = u.support || u.roleMaintenance === "responsable" || cfg.maintenance.some((x) => x.uid === u.uid) || peutEcrireSur(u, cfg, d0.site || HORS_SITE);
+  if (!habilite) refus("Réception réservée au superviseur du site et au responsable Maintenance.", "permission-denied");
+  const photo = piecesJointes(request.data?.photo ? [request.data.photo] : [])[0] || null;
+  const now = Date.now();
+  const lignesRecues = (Array.isArray(request.data?.lignes) ? request.data.lignes : []).map((x) => ({ index: Number(x.index), conforme: Number(x.conforme) || 0, nonConforme: Number(x.nonConforme) || 0, motif: texte(x.motif, 200) }));
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const d = { id, ...s.data() };
+    const n = metier(() => recevoir(d, { lignes: lignesRecues, bl: request.data?.bl, photo, par: signature(u), at: now, observation: request.data?.observation }));
+    const articles = await Promise.all(lignesRecues.filter((x) => x.conforme > 0).map(async (x) => ({ x, a: await articleStock(tx, d.site, d.lignes[x.index]) })));
+    for (const { x, a } of articles) {
+      const l = d.lignes[x.index];
+      if (a) tx.update(a.ref, { quantity: FieldValue.increment(x.conforme), updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp() });
+      else tx.set(db().collection("stock").doc(), { part: l.designation, site: d.site, quantity: x.conforme, prix_unitaire: l.pu || null, emplacement: "", ref: l.ref, updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp(), origine: "demande_pieces" });
+      tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "piece_recue", maintenancier: u.nom, statut: "termine", site: d.site, piece: l.designation, quantite: x.conforme,
+        camion: d.immat, montant: null, prix_unitaire: l.pu || null, fournisseur: l.fournisseur, origine: "demande_pieces", pdr: id, description: `Réception ${id} · BL ${texte(request.data?.bl, 60)}` });
+    }
+    tx.update(ref, { lignes: n.lignes, receptions: n.receptions, statut: n.statut, ...(n.recueLe ? { recueLe: n.recueLe } : {}), majLe: now,
+      histo: FieldValue.arrayUnion(histo(u, n.statut === "recue" ? "Réception complète" : "Réception partielle", `BL ${texte(request.data?.bl, 60)}${n.receptions.at(-1).anomalies.length ? " · anomalie(s)" : ""}`)) });
+  });
+  await prevenir([d0.demandeur.uid], { titre: `📦 Pièces reçues : ${d0.immat}`, corps: `${id} · BL ${texte(request.data?.bl, 60)}`, tag: `pdr-${id}-rec` }).catch(() => {});
+  return { ok: true };
+}
+
+/** Montage d'une pièce reçue (technicien, bon de travail) : sortie du stock et saisie « pièce changée » ; clôture automatique */
+async function monterPiece(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  const id = texte(request.data?.id, 30);
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const now = Date.now();
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Demande introuvable.", "not-found");
+    const d = { id, ...s.data() };
+    if (!(u.support || u.roleMaintenance === "responsable" || cfg.maintenance.some((x) => x.uid === u.uid) || peutEcrireSur(u, cfg, d.site || HORS_SITE) || d.demandeur.uid === u.uid)) refus("Montage déclaré par le site (superviseur, demandeur) ou le responsable Maintenance.", "permission-denied");
+    const index = Number(request.data?.index);
+    const n = metier(() => monter(d, { index, qte: request.data?.qte, technicien: request.data?.technicien, ot: request.data?.ot, at: now, par: signature(u) }));
+    const l = d.lignes[index]; const q = Number(request.data.qte);
+    const a = await articleStock(tx, d.site, l);
+    if (a) tx.update(a.ref, { quantity: FieldValue.increment(-q), updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp() });
+    tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "piece_changee", maintenancier: texte(request.data?.technicien, 80) || u.nom, statut: "termine", site: d.site, camion: d.immat,
+      piece: l.designation, quantite: q, provenance: "demande_pieces", validation: "validee", validatedBy: u.nom, validatedAt: new Date(now).toISOString(), ot_numero: texte(request.data?.ot, 30) || null,
+      stockId: a?.ref.id || null, pdr: id, montant: null, description: `Montage ${id}` });
+    const cloture = peutCloturer(n);
+    tx.update(ref, { lignes: n.lignes, statut: cloture ? "cloturee" : n.statut, ...(n.monteeLe ? { monteeLe: n.monteeLe } : {}), ...(cloture ? { clotureeLe: now } : {}), majLe: now,
+      histo: FieldValue.arrayUnion(histo(u, `Monté : ${q} × ${l.designation}`, `${texte(request.data?.technicien, 80)}${request.data?.ot ? ` · ${texte(request.data.ot, 30)}` : ""}`)) });
+  });
+  return { ok: true };
+}
+
+export const COMMANDES_PIECES = {
+  enregistrerDemandePieces, soumettreDemandePieces, deciderDemandePieces, joindreDevisPieces, annulerDemandePieces, marquerLivraisonPieces, receptionnerPieces, monterPiece,
+};
+
+// ---------------------------------------------------------------- Retour de la Caisse (paiement, refus, annulation)
+/**
+ * La Caisse reste maître de l'achat : le paiement de la demande miroir fait passer la demande « commandée » (et
+ * clôturée si tout est déjà monté) ; un refus ou une annulation décidés dans la Caisse sont recopiés.
+ */
+export const onDemandeMiroirEcrite = onDocumentWritten({ document: "demandes/{id}", region: "europe-west1" }, async (event) => {
+  if (!String(event.params.id).startsWith("pdr-")) return;
+  const avant = event.data?.before?.data(); const m = event.data?.after?.data();
+  if (!m?.origine?.pdr) return;
+  const ref = db().doc(`mnt_demandes/${m.origine.pdr}`);
+  const s = await ref.get();
+  if (!s.exists) return;
+  const d = s.data();
+  const maj = {};
+  if (m.paiement && !avant?.paiement && !d.paiement) {
+    maj.paiement = { at: m.paiement.at || Date.now(), mode: m.paiement.mode || m.mode || "", ref: m.paiement.ref || "", par: m.paiement.par || null, num: m.num };
+    if (["approuvee"].includes(d.statut)) maj.statut = "commandee";
+    if (d.statut === "montee") { maj.statut = "cloturee"; maj.clotureeLe = Date.now(); }
+    maj.commandeeLe = maj.paiement.at;
+  }
+  if (m.statut === "refuse" && avant?.statut !== "refuse" && !["refusee", "annulee"].includes(d.statut)) Object.assign(maj, { statut: "refusee", refusCaisse: m.refus || null });
+  if (m.statut === "annule" && avant?.statut !== "annule" && !["refusee", "annulee"].includes(d.statut)) Object.assign(maj, { statut: "annulee", annulation: m.annulation || null });
+  if (!Object.keys(maj).length) return;
+  await ref.update({ ...maj, majLe: Date.now(), histo: FieldValue.arrayUnion({ at: Date.now(), par: { uid: null, nom: "Caisse" }, action: maj.statut === "commandee" || maj.paiement ? `Payé dans la Caisse (${m.num})` : `Caisse : ${maj.statut}`, note: "" }) });
+});

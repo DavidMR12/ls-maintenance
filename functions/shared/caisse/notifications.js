@@ -31,6 +31,8 @@ export function notificationValidation(avant, apres, id = "") {
   const e = (apres.circuit || [])[apres.etape];
   // Validation finale SOULAMA : M. et Mme SOULAMA sont prévenus pour toutes les demandes
   if (!e || (!TYPES_NOTIFIES.includes(apres.type) && !e.finale)) return null;
+  // Étape décidée dans le module Maintenance (demande de pièces) : la Maintenance prévient elle-même le valideur
+  if (e.maintenance) return null;
   return {
     roles: rolesEtape(e), nom: e.nom || null,
     titre: `🧾 À valider (${niveauAttendu(apres)}) : ${apres.typeNom || apres.type} ${formatF(apres.total)}`,

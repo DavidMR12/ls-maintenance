@@ -19,6 +19,8 @@ import {
 import { HORS_SITE, peutEcrireSur } from "../../functions/shared/operations/index.js";
 import { suivreParc, suivreActivite, suivreJournauxSite, idJournal, commandeMnt } from "./maintenance-service";
 import { commandeOps } from "../operations/operations-service";
+import { useDemandesPieces } from "./DemandesPieces";
+import { peutDecider } from "../../functions/shared/maintenance/pieces.js";
 
 const aujourdhui = () => jourDe(Date.now());
 const jourFr = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
@@ -52,6 +54,8 @@ export function useParc(demo) {
 // ---------------------------------------------------------------- Accueil : 11 tuiles + compteurs
 export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue, onNouveau }) {
   const { parc } = useParc();
+  const demandes = useDemandesPieces() || [];
+  const aApprouver = demandes.filter((d) => peutDecider(d, session)).length;
   const pannesActives = entries.filter((e) => e.type === "panne" && e.statut !== "termine").length;
   const photos = entries.filter((e) => ["orange", "rouge"].includes(statutPhotos(e))).length;
   const achats = isAdmin ? entries.filter((e) => e.validation_achat === "en_attente" || e.validation === "en_attente").length : 0;
@@ -63,7 +67,7 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
     ["accident", "Accident / incident", ShieldAlert, "from-rose-700 to-rose-800", () => onNouveau("accident")],
     ["pneus", "Pneumatiques", CircleDot, "from-slate-700 to-slate-800", () => onVue("parc")],
     ["entretien", "Entretien & lavage", Droplets, "from-teal-600 to-teal-700", () => onNouveau("maintenance_journaliere")],
-    ["pieces", "Demander des pièces", ShoppingCart, "from-purple-700 to-purple-800", () => onNouveau("achat")],
+    ["pieces", "Demander des pièces", ShoppingCart, "from-purple-700 to-purple-800", () => onVue("pieces")],
     ["bt", "Bons de travail", ClipboardList, "from-ls-blue-600 to-ls-blue-700", () => onVue("open")],
     ["reception", "Réception & montage", PackageCheck, "from-amber-600 to-amber-700", () => onVue("stock")],
     ["alertes", "Alertes & justificatifs", Bell, "from-ls-orange-500 to-ls-orange-600", () => onVue("alertes")],
@@ -75,7 +79,7 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
         {mesSites.length > 0 && <button onClick={() => onVue("journal")} className="rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 px-2 py-1.5 text-left">📋 Saisie du jour attendue : {mesSites.join(", ")}</button>}
         <button onClick={() => onVue("open")} className="rounded-lg bg-red-50 border border-red-200 text-red-800 px-2 py-1.5 text-left">🔴 Pannes actives : {pannesActives}</button>
         <button onClick={() => onVue("alertes")} className={`rounded-lg px-2 py-1.5 text-left border ${photos ? "bg-amber-50 border-amber-300 text-amber-900" : "bg-slate-50 border-slate-200 text-slate-600"}`}>📷 Photos à compléter : {photos}</button>
-        {isAdmin && <button onClick={() => onVue("controle")} className="rounded-lg bg-purple-50 border border-purple-200 text-purple-900 px-2 py-1.5 text-left">✍️ Achats à valider : {achats}</button>}
+        {(aApprouver > 0 || isAdmin) && <button onClick={() => onVue(aApprouver ? "pieces" : "controle")} className="rounded-lg bg-purple-50 border border-purple-200 text-purple-900 px-2 py-1.5 text-left">✍️ Achats en attente de mon approbation : {aApprouver + achats}</button>}
       </div>
       <div className="grid grid-cols-3 gap-2">
         {tuiles.map(([k, titre, I, couleur, action], i) => (
@@ -406,7 +410,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
 }
 
 // ---------------------------------------------------------------- Fiche de diagnostic d'une panne (§8)
-export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onClose }) {
+export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onDemanderPieces, onClose }) {
   const [v, setV] = useState({ diag_systeme: "", diag_sous_systeme: "", diag_composant: "", diag_symptome: "", diag_gravite: "", diag_cause: "", diag_action: "",
     immobilise: true, risque_hse: false, survenue_le: "", ...Object.fromEntries(Object.entries(entree).filter(([k]) => k.startsWith("diag_") || ["immobilise", "risque_hse", "survenue_le"].includes(k))) });
   const [envoi, setEnvoi] = useState(false);
@@ -437,6 +441,7 @@ export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onClose
         <label className="flex items-center gap-2"><input type="checkbox" checked={!!v.risque_hse} onChange={(e) => set("risque_hse", e.target.checked)} /> Risque HSE</label>
       </div>
       </>)}
+      {onDemanderPieces && <button onClick={() => onDemanderPieces(entree)} className="w-full mb-2 py-2.5 rounded-lg bg-purple-700 text-white font-bold text-sm">Demander des pièces pour cette {entree.type === "panne" ? "panne" : "intervention"}</button>}
       {entree.type === "panne" && <button disabled={envoi} onClick={async () => { setEnvoi(true); const ok = await onEnregistrer({ ...entree, ...v, diagnostic_a_completer: !diagnosticComplet(v) }); setEnvoi(false); if (ok) onClose(); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer la fiche"}</button>}
     </Fenetre>

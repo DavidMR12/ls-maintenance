@@ -1,0 +1,224 @@
+// =============================================================
+// Maintenance V5 — lot M2 (cahier intégral V5.0, §13 à §16) : demande de pièces multi-lignes, quatre validations
+// séquentielles (Superviseur → M. Boris Anoma → Mme Tano → Direction générale, toujours, quel que soit le montant :
+// réponse de David du 17/10/2026), demande miroir unique dans la Caisse, réception (partielle, non conforme), montage,
+// clôture. Aucune dépendance Firebase.
+// =============================================================
+import { calculerTotaux } from "../caisse/montants.js";
+import { moisDe } from "../caisse/outils.js";
+
+const texte = (s, max = 200) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const nombre = (v) => { const n = Number(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
+export const norm = (s) => String(s || "").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Z0-9]/g, "");
+
+// ---------------------------------------------------------------- Référentiels
+export const ORIGINES = { panne: "Panne", accident: "Accident", entretien: "Entretien", pneus: "Pneus", preventif: "Préventif", autre: "Autre" };
+export const NATURES = { nouvelle: "Nouvelle pièce", remplacement: "Remplacement", consommable: "Consommable", prestation: "Reconditionnement / prestation" };
+export const URGENCES = { normale: "Normale", urgente: "Urgente", critique: "Critique (matériel immobilisé)" };
+export const UNITES = ["pièce", "jeu", "kit", "litre", "mètre", "paire", "carton"];
+export const FAMILLES_PIECES = {
+  moteur: "Moteur", carburant: "Carburant", refroidissement: "Refroidissement", embrayage: "Embrayage", transmission: "Transmission",
+  suspension: "Suspension", direction: "Direction", freinage: "Freinage", electricite: "Électricité", pneumatiques: "Pneumatiques",
+  hydraulique: "Hydraulique", carrosserie: "Carrosserie", consommables: "Consommables", autre: "Autre",
+};
+
+// ---------------------------------------------------------------- Circuit d'approbation (§14)
+export const ETAPES = [
+  { niveau: 1, cle: "superviseur", label: "Superviseur désigné", qui: "superviseur" },
+  { niveau: 2, cle: "technique", label: "M. Boris Anoma (contrôle technique)", qui: "TECH" },
+  { niveau: 3, cle: "administratif", label: "Mme Tano (contrôle administratif et financier)", qui: "RAF" },
+  { niveau: 4, cle: "direction", label: "Direction générale (accord final)", qui: "DG" },
+];
+export const STATUTS = {
+  brouillon: { nom: "Brouillon", couleur: "#7F7F7F" },
+  a_valider: { nom: "À valider", couleur: "#FFC000" },
+  renvoyee: { nom: "Renvoyée pour correction", couleur: "#ED7D31" },
+  refusee: { nom: "Refusée", couleur: "#C00000" },
+  annulee: { nom: "Annulée", couleur: "#7030A0" },
+  approuvee: { nom: "Approuvée — achat autorisé", couleur: "#2F75B5" },
+  commandee: { nom: "Commandée", couleur: "#2F75B5" },
+  en_livraison: { nom: "En livraison", couleur: "#5B9BD5" },
+  recue_partielle: { nom: "Reçue partiellement", couleur: "#ED7D31" },
+  recue: { nom: "Reçue", couleur: "#00B050" },
+  montee: { nom: "Montée / consommée", couleur: "#00B050" },
+  cloturee: { nom: "Clôturée", couleur: "#375623" },
+};
+export const libelleStatut = (d) => (d?.statut === "a_valider" ? `À valider par ${ETAPES[d.etape - 1]?.label || "?"}` : STATUTS[d?.statut]?.nom || d?.statut);
+export const estOuverte = (d) => !["refusee", "annulee", "cloturee", "brouillon"].includes(d?.statut);
+
+/** Rôle Caisse de la personne */
+const role = (u) => u?.roleCaisse || u?.c || "";
+/** Peut décider à l'étape courante : jamais le demandeur ; superviseur désigné, puis TECH, RAF, DG (pas le support à l'étape finale) */
+export function peutDecider(d, u) {
+  if (d?.statut !== "a_valider" || !u?.uid) return false;
+  if (d.demandeur?.uid === u.uid) return false;
+  const e = ETAPES[d.etape - 1];
+  if (!e) return false;
+  if (e.qui === "superviseur") return d.superviseur?.uid === u.uid;
+  if (e.qui === "DG") return role(u) === "DG" && u.support !== true;
+  return role(u) === e.qui || (u.support === true && e.qui !== "DG");
+}
+
+// ---------------------------------------------------------------- Saisie (§13)
+export function nettoyerLigne(l) {
+  const qte = nombre(l?.qte); const pu = nombre(l?.pu);
+  return {
+    famille: FAMILLES_PIECES[l?.famille] ? l.famille : "autre", sousSysteme: texte(l?.sousSysteme, 80), composant: texte(l?.composant, 80),
+    designation: texte(l?.designation, 160), ref: texte(l?.ref, 60).toUpperCase(), marque: texte(l?.marque, 60), unite: UNITES.includes(l?.unite) ? l.unite : "pièce",
+    qte: Number.isFinite(qte) ? qte : 0, pu: Number.isFinite(pu) ? Math.round(pu) : 0, fournisseur: texte(l?.fournisseur, 120),
+    photos: (Array.isArray(l?.photos) ? l.photos : []).slice(0, 6).map((p) => ({ path: texte(p.path, 200), url: String(p.url || ""), id: texte(p.id, 80) })).filter((p) => p.path && p.url),
+    recue: Number(l?.recue) || 0, nonConforme: Number(l?.nonConforme) || 0, montee: Number(l?.montee) || 0, montages: Array.isArray(l?.montages) ? l.montages : [],
+  };
+}
+export const totalLigne = (l) => Math.round((Number(l.qte) || 0) * (Number(l.pu) || 0));
+export const totalDemande = (d) => (d?.lignes || []).reduce((s, l) => s + totalLigne(l), 0);
+export function nettoyerEntete(v) {
+  return {
+    site: texte(v?.site, 60), immat: texte(v?.immat, 30).toUpperCase(), marque: texte(v?.marque, 60), compteur: texte(v?.compteur, 20),
+    origine: ORIGINES[v?.origine] ? v.origine : "", lien: texte(v?.lien, 60) || null, motif: texte(v?.motif, 500), nature: NATURES[v?.nature] ? v.nature : "",
+    urgence: URGENCES[v?.urgence] ? v.urgence : "normale", dateSouhaitee: texte(v?.dateSouhaitee, 10), lieuLivraison: texte(v?.lieuLivraison, 120),
+    acheminement: texte(v?.acheminement, 120), receptionnaire: texte(v?.receptionnaire, 80), immobilise: v?.immobilise === true,
+    justificationDoublon: texte(v?.justificationDoublon, 300),
+  };
+}
+/** Contrôles avant soumission (le brouillon peut rester incomplet) : renvoie la liste des problèmes */
+export function controlerSoumission(d) {
+  const pb = [];
+  if (!d.site) pb.push("Choisir le site.");
+  if (!d.immat) pb.push("Choisir l'immatriculation (ou l'identifiant de l'engin).");
+  if (!d.superviseur?.uid) pb.push("Choisir le superviseur valideur dans la liste.");
+  if (d.superviseur?.uid && d.superviseur.uid === d.demandeur?.uid) pb.push("Le superviseur valideur ne peut pas être le demandeur.");
+  if (!d.origine) pb.push("Indiquer l'origine (panne, entretien…).");
+  if (!d.nature) pb.push("Indiquer la nature de la demande.");
+  if (String(d.motif || "").length < 4) pb.push("Décrire le besoin et l'urgence.");
+  if (!(d.lignes || []).length) pb.push("Ajouter au moins une pièce.");
+  (d.lignes || []).forEach((l, i) => {
+    const n = `Ligne ${i + 1}`;
+    if (!l.designation) pb.push(`${n} : désignation de la pièce.`);
+    if (!(l.qte > 0)) pb.push(`${n} : quantité supérieure à 0.`);
+    if (!l.fournisseur) pb.push(`${n} : fournisseur (obligatoire).`);
+    if (!l.photos?.length) pb.push(`${n} : au moins une photo de la pièce ou de la référence.`);
+  });
+  return pb;
+}
+/** ACH-07 : même matériel et même référence (ou désignation) dans une autre demande ouverte → avertissement */
+export function doublonsPieces(d, autres = []) {
+  const res = [];
+  for (const l of d.lignes || []) {
+    const k = norm(l.ref) || norm(l.designation);
+    if (!k) continue;
+    for (const o of autres) {
+      if (o.id === d.id || !estOuverte(o) || norm(o.immat) !== norm(d.immat)) continue;
+      if ((o.lignes || []).some((x) => (norm(x.ref) || norm(x.designation)) === k)) res.push({ ligne: l.designation, demande: o.id, statut: o.statut });
+    }
+  }
+  return res;
+}
+/** Le devis est exigé au plus tard avant la validation de Mme Tano (étape 3) */
+export const devisFourni = (d) => (d?.devis || []).length > 0;
+
+// ---------------------------------------------------------------- Décisions (§14)
+/**
+ * Décision au niveau courant : valider (étape suivante, ou « approuvée » après la DG), refuser ou renvoyer pour
+ * correction (motif obligatoire, visas conservés dans l'historique). Lève une Error si la décision n'est pas permise.
+ */
+export function decider(d, { decision, u, note = "", at }) {
+  if (!peutDecider(d, u)) throw new Error(d?.demandeur?.uid === u?.uid ? "Vous ne pouvez pas valider votre propre demande." : "Ce n'est pas à vous de décider à cette étape.");
+  const e = ETAPES[d.etape - 1];
+  const visa = { etape: d.etape, cle: e.cle, label: e.label, decision, par: { uid: u.uid, nom: u.nom }, at, note: texte(note, 500), version: d.version || 1 };
+  if (decision !== "valider" && visa.note.length < 4) throw new Error("Indiquer le motif.");
+  if (decision === "valider" && d.etape === 3 && !devisFourni(d)) throw new Error("Devis ou proforma obligatoire avant la validation administrative et financière.");
+  const visas = [...(d.visas || []), visa];
+  if (decision === "refuser") return { ...d, visas, statut: "refusee" };
+  if (decision === "renvoyer") return { ...d, visas, statut: "renvoyee" };
+  if (d.etape >= ETAPES.length) return { ...d, visas, statut: "approuvee", approuveeLe: at };
+  return { ...d, visas, etape: d.etape + 1 };
+}
+/** Visas encore valables de la version courante (une correction après visa les annule : tout repart du niveau 1) */
+export const visasValables = (d) => (d?.visas || []).filter((v) => v.decision === "valider" && v.version === (d.version || 1));
+/** Valideurs à prévenir pour l'étape courante */
+export const quiPrevenir = (d) => (d?.statut === "a_valider" ? ETAPES[d.etape - 1]?.qui : null);
+
+// ---------------------------------------------------------------- Réception, montage, clôture (§16)
+/**
+ * Réception par une personne habilitée du site (pas le demandeur) : quantités reçues conformes par ligne, quantités
+ * non conformes en anomalie, BL et photo ; reçue partiellement tant qu'une ligne n'est pas complète.
+ */
+export function recevoir(d, { lignes = [], bl = "", photo = null, par, at, observation = "" }) {
+  if (!["approuvee", "commandee", "en_livraison", "recue_partielle"].includes(d.statut)) throw new Error("Rien à réceptionner pour cette demande.");
+  if (par?.uid && par.uid === d.demandeur?.uid) throw new Error("La réception est faite par un responsable habilité du site, pas par le demandeur.");
+  if (!texte(bl)) throw new Error("Indiquer le n° du bon de livraison.");
+  const nl = d.lignes.map((l, i) => {
+    const r = lignes.find((x) => x.index === i) || {};
+    const ok = Math.max(0, Number(r.conforme) || 0); const ko = Math.max(0, Number(r.nonConforme) || 0);
+    if (l.recue + ok > l.qte) throw new Error(`Ligne ${i + 1} : quantité reçue supérieure à la quantité demandée.`);
+    return { ...l, recue: l.recue + ok, nonConforme: (l.nonConforme || 0) + ko };
+  });
+  if (!lignes.some((x) => (Number(x.conforme) || 0) + (Number(x.nonConforme) || 0) > 0)) throw new Error("Indiquer au moins une quantité reçue.");
+  const complete = nl.every((l) => l.recue >= l.qte);
+  const anomalies = lignes.filter((x) => Number(x.nonConforme) > 0).map((x) => ({ ligne: x.index, quantite: Number(x.nonConforme), motif: texte(x.motif, 200) || "Non conforme" }));
+  return { ...d, lignes: nl, statut: complete ? "recue" : "recue_partielle",
+    receptions: [...(d.receptions || []), { at, par, bl: texte(bl, 60), photo, observation: texte(observation, 300), lignes, anomalies }],
+    ...(complete ? { recueLe: at } : {}) };
+}
+/** Montage d'une quantité reçue sur le matériel (bon de travail, technicien) ; montée quand tout est posé */
+export function monter(d, { index, qte, technicien, ot = "", at, par }) {
+  const l = d.lignes[index];
+  if (!l) throw new Error("Ligne inconnue.");
+  const q = Number(qte) || 0;
+  if (!(q > 0)) throw new Error("Quantité montée supérieure à 0.");
+  if (l.montee + q > l.recue) throw new Error("On ne peut monter que des pièces reçues conformes.");
+  if (!texte(technicien)) throw new Error("Indiquer le technicien.");
+  const lignes = d.lignes.map((x, i) => (i === index ? { ...x, montee: x.montee + q, montages: [...(x.montages || []), { qte: q, technicien: texte(technicien, 80), ot: texte(ot, 30), at, par }] } : x));
+  const toutMonte = lignes.every((x) => x.montee >= x.qte);
+  return { ...d, lignes, statut: toutMonte ? "montee" : d.statut, ...(toutMonte ? { monteeLe: at } : {}) };
+}
+/** Clôture : tout monté et payé dans la Caisse ; reste dû ou anomalie non traitée = dossier ouvert */
+export const peutCloturer = (d) => d?.statut === "montee" && !!d.paiement;
+
+// ---------------------------------------------------------------- Demande miroir dans la Caisse (§15)
+export const idMiroir = (id) => `pdr-${id}`;
+/**
+ * Demande de la Caisse correspondante (même structure qu'une demande saisie dans la Caisse) : une ligne par pièce,
+ * devis en proformas, circuit des quatre visas donnés uniquement depuis la Maintenance (`maintenance: true`), le
+ * dernier étant la validation finale de la Direction ; rien n'est payable avant l'accord final.
+ */
+export function demandeMiroir(d, { config, now, demandeur }) {
+  const lignes = d.lignes.map((l) => ({
+    lib: `${l.qte} ${l.unite} × ${l.designation}${l.ref ? ` (${l.ref})` : ""} — ${l.fournisseur}`, mt: totalLigne(l), engin: d.immat,
+    piece: { fam: l.famille, nom: l.designation, pos: "", spec: l.composant, ref: l.ref, qual: "", qte: l.qte, pu: l.pu, engin: d.immat },
+  }));
+  const mode = (config.modes || [])[0] || "";
+  const { frais, total } = calculerTotaux(lignes, mode, config.fraisPct);
+  const fournisseurs = [...new Set(d.lignes.map((l) => l.fournisseur).filter(Boolean))];
+  const date = new Date(now).toISOString().slice(0, 10);
+  const circuit = ETAPES.map((e, i) => ({ label: e.label, roles: e.qui === "superviseur" ? ["SUP"] : [e.qui], niveau: e.cle === "superviseur" ? "Superviseur" : e.qui === "TECH" ? "Resp. maintenance" : e.qui === "RAF" ? "RAF" : "SOULAMA",
+    maintenance: true, ...(i === ETAPES.length - 1 ? { finale: true, strict: true } : {}), fait: null }));
+  return {
+    type: "pieces", typeNom: "Pièces détachées", poste: "", service: "Maintenance", sites: [d.site], site: d.site, date, mois: moisDe(date),
+    objet: `Demande de pièces ${d.id} : ${d.lignes.length} ligne(s) pour ${d.immat}`, camions: [d.immat], camion: d.immat, lignes, montant: totalDemande(d), frais, total, mode,
+    benef: fournisseurs.join(", "), groupe: [], beneficiaires: [], wave: "", executant: "", executantNom: "", obs: d.motif, modele: d.marque || "",
+    fournisseur: fournisseurs.join(", "), cause: ORIGINES[d.origine] || "", devis: "", palier: "Demande de pièces (4 visas)",
+    proformas: (d.devis || []).map((p, i) => ({ ...p, retenue: i === 0 })), sansProforma: !(d.devis || []).length,
+    motifSansProforma: (d.devis || []).length ? "" : "Devis à joindre avant la validation de Mme Tano (module Maintenance)",
+    origine: { module: "maintenance", id: d.id, pdr: d.id, type: "demande_pieces", typeNom: "Demande de pièces (Maintenance)", maintenancier: d.demandeur?.nom || "", saisieLe: d.soumiseLe || now, photo: d.lignes[0]?.photos?.[0]?.url || "", ot: d.lien || "", description: d.motif },
+    num: "", photos: [], circuit, etape: 0, statut: "attente", refus: null, demandeur, paiement: null, recuPaiement: null, justificatif: null, annulation: null,
+    createdAt: now, updatedAt: now, urgence: d.urgence,
+    histo: [{ at: now, by: { uid: null, nom: d.demandeur?.nom || "Maintenance" }, action: `Demande de pièces ${d.id} soumise dans la Maintenance`, note: "" }],
+  };
+}
+/** Report des visas de la Maintenance dans la demande miroir (étape courante, décisions, statut) */
+export function miroirApresDecision(m, d, now) {
+  const visas = visasValables(d);
+  const circuit = m.circuit.map((c, i) => {
+    const v = visas.find((x) => x.etape === i + 1);
+    return { ...c, fait: v ? { at: v.at, by: v.par, note: v.note || "Validé dans le module Maintenance" } : null };
+  });
+  const dernier = (d.visas || []).at(-1);
+  const base = { ...m, circuit, updatedAt: now };
+  if (d.statut === "refusee") return { ...base, statut: "refuse", refus: { at: dernier.at, by: dernier.par, motif: dernier.note, maintenance: true }, histo: [...m.histo, { at: now, by: dernier.par, action: `Refusée (${dernier.label})`, note: dernier.note }] };
+  if (d.statut === "annulee") return { ...base, statut: "annule", annulation: { at: now, by: d.annulation?.par || { uid: null, nom: "Maintenance" }, motif: d.annulation?.motif || "Annulée dans la Maintenance" } };
+  if (d.statut === "approuvee") return { ...base, statut: "valide", etape: ETAPES.length - 1, histo: [...m.histo, { at: now, by: dernier.par, action: "Accord final de la Direction (module Maintenance) : achat autorisé", note: dernier.note }] };
+  if (d.statut === "renvoyee") return { ...base, statut: "attente", etape: 0, histo: [...m.histo, { at: now, by: dernier.par, action: `Renvoyée pour correction (${dernier.label})`, note: dernier.note }] };
+  return { ...base, statut: "attente", etape: Math.max(0, d.etape - 1), histo: dernier ? [...m.histo, { at: now, by: dernier.par, action: `Validé : ${dernier.label}`, note: dernier.note }] : m.histo };
+}

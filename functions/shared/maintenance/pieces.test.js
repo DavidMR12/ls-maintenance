@@ -1,0 +1,87 @@
+// Maintenance V5, lot M2 — recette ACH / REC (logique pure)
+import { describe, it, expect } from "vitest";
+import {
+  nettoyerLigne, nettoyerEntete, controlerSoumission, doublonsPieces, decider, peutDecider, recevoir, monter, peutCloturer, demandeMiroir,
+  miroirApresDecision, totalDemande, visasValables,
+} from "./pieces.js";
+import { fusionnerConfig } from "../caisse/config.js";
+import { peutValider } from "../caisse/permissions.js";
+import { etatDe } from "../caisse/etat.js";
+
+const DEM = { uid: "dem", nom: "MECANICIEN" }; const SUP = { uid: "sup", nom: "SUP TONGON", roleCaisse: "SUP" };
+const BORIS = { uid: "boris", nom: "BORIS", roleCaisse: "TECH" }; const TANO = { uid: "tano", nom: "TANO", roleCaisse: "RAF" }; const DG = { uid: "dg", nom: "SOULAMA", roleCaisse: "DG" };
+const ligne = (o = {}) => nettoyerLigne({ famille: "freinage", designation: "Plaquettes de frein", ref: "wva-29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [{ path: "photos/caisse/a.jpg", url: "https://x/a.jpg" }], ...o });
+const base = () => ({ id: "PDR-2026-000001", ...nettoyerEntete({ site: "Tongon", immat: "1791lr01", origine: "panne", nature: "remplacement", motif: "Freinage défaillant" }),
+  demandeur: DEM, superviseur: { uid: "sup", nom: "SUP TONGON" }, lignes: [ligne(), ligne({ designation: "Disque", ref: "D-1", qte: 1, pu: 120000 })], statut: "a_valider", etape: 1, version: 1, visas: [], devis: [] });
+
+describe("M2 — saisie et contrôles", () => {
+  it("ACH-03 / 04 / 06 : quantités > 0, totaux, superviseur et immatriculation obligatoires, fournisseur et photo par ligne", () => {
+    const d = base();
+    expect(totalDemande(d)).toBe(210000);
+    expect(controlerSoumission(d)).toEqual([]);
+    expect(controlerSoumission({ ...d, immat: "", superviseur: null })).toEqual(expect.arrayContaining([expect.stringMatching(/immatriculation/), expect.stringMatching(/superviseur/)]));
+    expect(controlerSoumission({ ...d, lignes: [ligne({ qte: 0, fournisseur: "", photos: [] })] })).toEqual(expect.arrayContaining([expect.stringMatching(/quantité/), expect.stringMatching(/fournisseur/), expect.stringMatching(/photo/)]));
+    expect(controlerSoumission({ ...d, superviseur: { uid: "dem" } })).toEqual([expect.stringMatching(/ne peut pas être le demandeur/)]);
+  });
+  it("ACH-07 : même camion et même référence déjà demandés sur une demande ouverte → doublon signalé", () => {
+    const autre = { id: "PDR-2026-000000", immat: "1791-LR-01", statut: "commandee", lignes: [ligne()] };
+    expect(doublonsPieces(base(), [autre])).toEqual([{ ligne: "Plaquettes de frein", demande: "PDR-2026-000000", statut: "commandee" }]);
+    expect(doublonsPieces(base(), [{ ...autre, statut: "cloturee" }])).toEqual([]);
+  });
+});
+
+describe("M2 — quatre validations séquentielles", () => {
+  it("ACH-10 à ACH-13 : superviseur désigné, puis Boris, puis Mme Tano (devis exigé), puis DG ; personne ne saute d'étape ni ne valide sa demande", () => {
+    let d = base();
+    expect([peutDecider(d, BORIS), peutDecider(d, DG), peutDecider(d, DEM), peutDecider(d, SUP)]).toEqual([false, false, false, true]);
+    d = decider(d, { decision: "valider", u: SUP, at: 1 });
+    expect([d.etape, peutDecider(d, TANO), peutDecider(d, BORIS)]).toEqual([2, false, true]);
+    d = decider(d, { decision: "valider", u: BORIS, at: 2 });
+    expect(() => decider(d, { decision: "valider", u: TANO, at: 3 })).toThrow(/Devis/);
+    d = decider({ ...d, devis: [{ path: "photos/caisse/devis.pdf", url: "u", pdf: true }] }, { decision: "valider", u: TANO, at: 3 });
+    expect(peutDecider(d, { ...DG, support: true })).toBe(false);
+    d = decider(d, { decision: "valider", u: DG, at: 4 });
+    expect([d.statut, visasValables(d).length]).toEqual(["approuvee", 4]);
+  });
+  it("ACH-14 : refus et renvoi exigent un motif et conservent les visas", () => {
+    const d = decider(base(), { decision: "valider", u: SUP, at: 1 });
+    expect(() => decider(d, { decision: "renvoyer", u: BORIS, at: 2 })).toThrow(/motif/);
+    const r = decider(d, { decision: "renvoyer", u: BORIS, at: 2, note: "Référence incompatible avec le modèle" });
+    expect([r.statut, r.visas.length]).toEqual(["renvoyee", 2]);
+    expect(decider(d, { decision: "refuser", u: BORIS, at: 2, note: "Réparation possible" }).statut).toBe("refusee");
+  });
+  it("ACH-08 / ACH-09 / ACH-13 : demande miroir dans la Caisse ; la Caisse ne valide aucune étape ; payable seulement après l'accord final", () => {
+    const config = fusionnerConfig(null);
+    let d = base();
+    let m = demandeMiroir(d, { config, now: 1000, demandeur: DEM });
+    expect([m.total >= 210000, m.circuit.length, m.circuit.every((c) => c.maintenance), m.circuit.at(-1).finale, m.origine.pdr]).toEqual([true, 4, true, true, "PDR-2026-000001"]);
+    expect(peutValider({ ...m, etape: 0 }, { ...DG, roles: ["DG"] }, config)).toBe(false);
+    expect(etatDe(m)).toBe("attente");
+    for (const [u, extra] of [[SUP, {}], [BORIS, {}], [TANO, { devis: [{ path: "p", url: "u" }] }], [DG, {}]]) {
+      d = decider({ ...d, ...extra }, { decision: "valider", u, at: 2000 });
+      m = miroirApresDecision(m, d, 2000);
+    }
+    expect([m.statut, m.circuit.every((c) => c.fait), etatDe(m)]).toEqual(["valide", true, "a_payer"]);
+  });
+});
+
+describe("M2 — réception, montage, clôture", () => {
+  const approuvee = () => ({ ...base(), statut: "commandee", paiement: { at: 5 } });
+  it("REC-01 / 02 / 03 : réception par le site (pas le demandeur), BL obligatoire, partielle, non conforme en anomalie", () => {
+    expect(() => recevoir(approuvee(), { lignes: [{ index: 0, conforme: 2 }], bl: "BL1", par: DEM, at: 6 })).toThrow(/pas par le demandeur/);
+    expect(() => recevoir(approuvee(), { lignes: [{ index: 0, conforme: 2 }], par: SUP, at: 6 })).toThrow(/bon de livraison/);
+    const r1 = recevoir(approuvee(), { lignes: [{ index: 0, conforme: 1, nonConforme: 1, motif: "Mauvaise référence" }], bl: "BL1", par: SUP, at: 6 });
+    expect([r1.statut, r1.lignes[0].recue, r1.receptions[0].anomalies[0].quantite]).toEqual(["recue_partielle", 1, 1]);
+    const r2 = recevoir(r1, { lignes: [{ index: 0, conforme: 1 }, { index: 1, conforme: 1 }], bl: "BL2", par: SUP, at: 7 });
+    expect(r2.statut).toBe("recue");
+    expect(() => recevoir(r2, { lignes: [{ index: 0, conforme: 1 }], bl: "BL3", par: SUP, at: 8 })).toThrow(/Rien à réceptionner/);
+  });
+  it("REC-04 : montage rattaché au technicien et à l'OT, jamais plus que reçu ; clôture quand tout est monté et payé", () => {
+    let d = recevoir(approuvee(), { lignes: [{ index: 0, conforme: 2 }, { index: 1, conforme: 1 }], bl: "BL1", par: SUP, at: 6 });
+    expect(() => monter(d, { index: 0, qte: 3, technicien: "KONE", at: 7 })).toThrow(/reçues/);
+    d = monter(d, { index: 0, qte: 2, technicien: "KONE", ot: "OT-2026-0012", at: 7 });
+    expect(d.statut).toBe("recue");
+    d = monter(d, { index: 1, qte: 1, technicien: "KONE", at: 8 });
+    expect([d.statut, peutCloturer(d), d.lignes[0].montages[0].ot]).toEqual(["montee", true, "OT-2026-0012"]);
+  });
+});

@@ -1,0 +1,319 @@
+// =============================================================
+// Maintenance V5 — lot M2 : « Demander des pièces » (cahier intégral V5.0, §13 à §16) : formulaire guidé multi-lignes
+// (photo et fournisseur par ligne, devis), quatre validations (Superviseur → M. Boris Anoma → Mme Tano → DG), demande
+// miroir dans la Caisse, livraison, réception (partielle / non conforme), montage, clôture.
+// Logique : functions/shared/maintenance/pieces.js ; écritures : functions/maintenance-pieces.js.
+// =============================================================
+import React, { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2 } from "lucide-react";
+import { collection, doc, onSnapshot } from "firebase/firestore";
+import { db } from "../firebase";
+import { messageErreur } from "../session";
+import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
+import { compresserImage, envoyerPhotoCaisse, envoyerProforma } from "../caisse/caisse-service";
+import { formatF } from "../../functions/shared/caisse/outils.js";
+import { ENGINS, getEngin } from "../data/parc";
+import {
+  ORIGINES, NATURES, URGENCES, UNITES, FAMILLES_PIECES, ETAPES, STATUTS, libelleStatut, peutDecider, controlerSoumission, doublonsPieces,
+  totalLigne, totalDemande, estOuverte, visasValables, devisFourni, nettoyerLigne,
+} from "../../functions/shared/maintenance/pieces.js";
+import { HORS_SITE } from "../../functions/shared/operations/index.js";
+import { commandeMnt } from "./maintenance-service";
+
+const Pastille = ({ d }) => (
+  <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
+);
+async function lancer(onToast, type, data, message) {
+  try { const r = await commandeMnt(type, data); if (message) onToast("✅ " + message); return r || true; }
+  catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
+}
+export function useDemandesPieces() {
+  const [l, setL] = useState(null);
+  useEffect(() => onSnapshot(collection(db, "mnt_demandes"), (s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setL([])), []);
+  return l;
+}
+function useReferentiel(nom, champ) {
+  const [v, setV] = useState([]);
+  useEffect(() => onSnapshot(doc(db, "mnt_referentiels", nom), (s) => setV(s.data()?.[champ] || []), () => setV([])), [nom, champ]);
+  return v;
+}
+
+// ---------------------------------------------------------------- Liste
+export function DemandesPieces({ session, cfgOps, sites, entries, preset, onBack, onToast }) {
+  const demandes = useDemandesPieces();
+  const [onglet, setOnglet] = useState("moi");
+  const [form, setForm] = useState(preset ? { ...preset } : null);
+  const [ouverte, setOuverte] = useState(null);
+  if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  const aMoi = demandes.filter((d) => peutDecider(d, session));
+  const liste = (onglet === "moi" ? aMoi : onglet === "mes" ? demandes.filter((d) => d.demandeur?.uid === session.uid) : demandes)
+    .sort((a, b) => (b.majLe || 0) - (a.majLe || 0));
+  const fiche = ouverte && demandes.find((d) => d.id === ouverte);
+  if (form) return <FormulairePieces initial={form} session={session} cfgOps={cfgOps} sites={sites} entries={entries} demandes={demandes} onToast={onToast} onClose={(id) => { setForm(null); if (id) setOuverte(id); }} />;
+  return (
+    <div className="p-4 space-y-3 max-w-3xl mx-auto">
+      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xl font-black text-ls-blue-700">Demandes de pièces</h2>
+        <button onClick={() => setForm({})} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle</button>
+      </div>
+      <div className="flex gap-1.5">
+        {[["moi", `À approuver par moi (${aMoi.length})`], ["mes", "Mes demandes"], ["toutes", "Toutes"]].map(([k, l]) => (
+          <button key={k} onClick={() => setOnglet(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${onglet === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
+        ))}
+      </div>
+      <Carte titre={`${liste.length} demande(s)`}>
+        {liste.map((d) => (
+          <button key={d.id} onClick={() => setOuverte(d.id)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <div className="font-bold text-sm truncate">{d.immat} · {d.lignes?.length || 0} pièce(s) · {formatF(totalDemande(d))}</div>
+              <div className="text-xs text-slate-500 truncate">{d.id} · {d.site} · {d.demandeur?.nom}{d.caisseNum ? ` · Caisse ${d.caisseNum}` : ""}{d.urgence !== "normale" ? ` · ${URGENCES[d.urgence]}` : ""}</div>
+            </div>
+            <Pastille d={d} />
+          </button>
+        ))}
+        {!liste.length && <p className="text-sm text-slate-500">Aucune demande.</p>}
+      </Carte>
+      {fiche && <FichePieces d={fiche} session={session} cfgOps={cfgOps} onToast={onToast} onModifier={() => { setForm(fiche); setOuverte(null); }} onClose={() => setOuverte(null)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Formulaire (§13)
+const ligneVide = () => ({ famille: "", sousSysteme: "", composant: "", designation: "", ref: "", marque: "", unite: "pièce", qte: 1, pu: "", fournisseur: "", photos: [] });
+function FormulairePieces({ initial, session, cfgOps, sites, entries, demandes, onToast, onClose }) {
+  const catalogue = useReferentiel("catalogue", "items");
+  const fournisseurs = useReferentiel("fournisseurs", "noms");
+  const [d, setD] = useState({ site: "", immat: "", compteur: "", origine: "", lien: null, nature: "remplacement", urgence: "normale", motif: "", dateSouhaitee: "", lieuLivraison: "", acheminement: "",
+    receptionnaire: "", immobilise: false, superviseur: null, justificationDoublon: "", devis: [], ...initial, lignes: initial.lignes?.length ? initial.lignes : [ligneVide()] });
+  const [envoi, setEnvoi] = useState(false);
+  const [photoEnCours, setPhotoEnCours] = useState(null);
+  const maj = (c) => setD((x) => ({ ...x, ...c }));
+  const majLigne = (i, c) => setD((x) => ({ ...x, lignes: x.lignes.map((l, j) => (j === i ? { ...l, ...c } : l)) }));
+  const engin = getEngin(d.immat);
+  const superviseurs = (cfgOps?.superviseurs || []).filter((s) => (d.site === HORS_SITE ? s.horsSite : s.sites.includes(d.site)) && s.uid !== session.uid);
+  const pannes = entries.filter((e) => ["panne", "accident", "incident_pneu"].includes(e.type) && d.immat && (e.camion || "").replace(/[^A-Z0-9]/gi, "").toUpperCase() === d.immat.replace(/[^A-Z0-9]/gi, "").toUpperCase()).slice(0, 10);
+  const dd = { ...d, id: d.id, demandeur: { uid: session.uid, nom: session.nom }, lignes: d.lignes.map(nettoyerLigne).map((l, i) => ({ ...l, photos: d.lignes[i].photos })) };
+  const problemes = controlerSoumission(dd);
+  const doublons = doublonsPieces(dd, demandes);
+  const sugg = (famille) => catalogue.filter((c) => (!famille || c.famille === famille) && (!engin?.marque || !c.marque || c.marque === engin.marque));
+  const ajouterPhoto = async (i, file) => {
+    setPhotoEnCours(i);
+    try { const p = await envoyerPhotoCaisse(await compresserImage(file), `Pièce ligne ${i + 1}`); majLigne(i, { photos: [...(d.lignes[i].photos || []), p] }); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+    setPhotoEnCours(null);
+  };
+  const ajouterDevis = async (file) => {
+    try { const p = await envoyerProforma(file); maj({ devis: [...(d.devis || []), { ...p, nom: p.nom || "Devis" }] }); } catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+  };
+  const enregistrer = async (soumettre) => {
+    setEnvoi(true);
+    const r = await lancer(onToast, "enregistrerDemandePieces", { ...d, marque: engin?.marque || d.marque || "" }, soumettre ? null : "Brouillon enregistré");
+    if (r && soumettre) {
+      const s = await lancer(onToast, "soumettreDemandePieces", { id: r.id }, "Demande soumise au superviseur (demande Caisse créée)");
+      setEnvoi(false);
+      if (s) onClose(r.id);
+      else if (!d.id) maj({ id: r.id });
+      return;
+    }
+    setEnvoi(false);
+    if (r) onClose(r.id);
+  };
+  return (
+    <div className="p-4 space-y-3 max-w-3xl mx-auto">
+      <button onClick={() => onClose(null)} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Demandes de pièces</button>
+      <h2 className="text-xl font-black text-ls-blue-700">{d.id ? `Demande ${d.id}` : "Nouvelle demande de pièces"}</h2>
+      <Carte titre="Demande">
+        <div className="grid grid-cols-2 gap-2">
+          <Champ label="Site" requis><select value={d.site} onChange={(e) => maj({ site: e.target.value, superviseur: null })} className={classeChamp}><option value="">Choisir…</option>{[...sites, HORS_SITE].map((s) => <option key={s} value={s}>{s}</option>)}</select></Champ>
+          <Champ label="Matériel" requis><select value={d.immat} onChange={(e) => maj({ immat: e.target.value, lien: null })} className={classeChamp}><option value="">Choisir…</option>{ENGINS.filter((e) => e.famille !== "ATTELAGES").map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</select></Champ>
+        </div>
+        {engin && <p className="text-[11px] text-slate-500 -mt-1 mb-2">{engin.marque} · {engin.famille}{engin.compteur ? ` · compteur ${engin.compteur}` : ""}</p>}
+        <Champ label="Superviseur valideur (niveau 1)" requis>
+          <select value={d.superviseur?.uid || ""} onChange={(e) => { const s = superviseurs.find((x) => x.uid === e.target.value); maj({ superviseur: s ? { uid: s.uid, nom: s.nom } : null }); }} className={classeChamp} disabled={!d.site}>
+            <option value="">{d.site ? (superviseurs.length ? "Choisir…" : "Aucun superviseur habilité pour ce site (Opérations > Réglages)") : "Choisir d'abord le site"}</option>
+            {superviseurs.map((s) => <option key={s.uid} value={s.uid}>{s.nom}</option>)}
+          </select>
+        </Champ>
+        <div className="grid grid-cols-2 gap-2">
+          <Champ label="Origine" requis><select value={d.origine} onChange={(e) => maj({ origine: e.target.value })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(ORIGINES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
+          <Champ label="Nature" requis><select value={d.nature} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>{Object.entries(NATURES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
+          <Champ label="Urgence"><select value={d.urgence} onChange={(e) => maj({ urgence: e.target.value })} className={classeChamp}>{Object.entries(URGENCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
+          <Champ label="Ticket lié"><select value={d.lien || ""} onChange={(e) => maj({ lien: e.target.value || null })} className={classeChamp}><option value="">Aucun</option>{pannes.map((p) => <option key={p.id} value={p.id}>{p.type === "panne" ? "Panne" : p.type === "accident" ? "Accident" : "Pneu"} {String(p.ts).slice(0, 10)} {p.ot_numero || ""}</option>)}</select></Champ>
+        </div>
+        <Champ label="Besoin, urgence et immobilisation" requis><textarea value={d.motif} onChange={(e) => maj({ motif: e.target.value })} rows={2} className={classeChamp} /></Champ>
+        <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={d.immobilise} onChange={(e) => maj({ immobilise: e.target.checked })} /> Pièce bloquante (matériel immobilisé)</label>
+        <div className="grid grid-cols-2 gap-2">
+          <Champ label="Date souhaitée"><input type="date" value={d.dateSouhaitee} onChange={(e) => maj({ dateSouhaitee: e.target.value })} className={classeChamp} /></Champ>
+          <Champ label="Lieu de livraison"><input value={d.lieuLivraison} onChange={(e) => maj({ lieuLivraison: e.target.value })} className={classeChamp} placeholder={d.site} /></Champ>
+          <Champ label="Acheminement"><input value={d.acheminement} onChange={(e) => maj({ acheminement: e.target.value })} className={classeChamp} placeholder="Transporteur, camion LS…" /></Champ>
+          <Champ label="Réceptionnaire"><input value={d.receptionnaire} onChange={(e) => maj({ receptionnaire: e.target.value })} className={classeChamp} /></Champ>
+        </div>
+      </Carte>
+      {d.lignes.map((l, i) => {
+        const s = sugg(l.famille);
+        return (
+          <Carte key={i} titre={`Pièce ${i + 1}${l.qte && l.pu ? ` · ${formatF(totalLigne(nettoyerLigne(l)))}` : ""}`}>
+            <div className="grid grid-cols-2 gap-2">
+              <Champ label="Famille technique"><select value={l.famille} onChange={(e) => majLigne(i, { famille: e.target.value })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(FAMILLES_PIECES).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></Champ>
+              <Champ label="Sous-système"><input list={`ss-${i}`} value={l.sousSysteme} onChange={(e) => majLigne(i, { sousSysteme: e.target.value })} className={classeChamp} /><datalist id={`ss-${i}`}>{[...new Set(s.map((c) => c.sousSysteme).filter(Boolean))].map((x) => <option key={x} value={x} />)}</datalist></Champ>
+            </div>
+            <Champ label="Désignation" requis><input list={`des-${i}`} value={l.designation} onChange={(e) => { const c = s.find((x) => x.designation === e.target.value); majLigne(i, { designation: e.target.value, ...(c ? { ref: c.ref, unite: c.unite, sousSysteme: l.sousSysteme || c.sousSysteme } : {}) }); }} className={classeChamp} />
+              <datalist id={`des-${i}`}>{[...new Map(s.map((c) => [c.designation, c])).values()].map((c) => <option key={c.designation} value={c.designation}>{c.ref}</option>)}</datalist></Champ>
+            <div className="grid grid-cols-2 gap-2">
+              <Champ label="Référence OEM / équivalent"><input value={l.ref} onChange={(e) => majLigne(i, { ref: e.target.value })} className={classeChamp} /></Champ>
+              <Champ label="Composant / précision"><input value={l.composant} onChange={(e) => majLigne(i, { composant: e.target.value })} className={classeChamp} /></Champ>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <Champ label="Quantité" requis><input value={l.qte} inputMode="decimal" onChange={(e) => majLigne(i, { qte: e.target.value })} className={classeChamp} /></Champ>
+              <Champ label="Unité"><select value={l.unite} onChange={(e) => majLigne(i, { unite: e.target.value })} className={classeChamp}>{UNITES.map((u) => <option key={u} value={u}>{u}</option>)}</select></Champ>
+              <Champ label="Prix unitaire estimé"><input value={l.pu} inputMode="numeric" onChange={(e) => majLigne(i, { pu: e.target.value })} className={classeChamp} /></Champ>
+            </div>
+            <Champ label="Fournisseur" requis><input list="fournisseurs-pdr" value={l.fournisseur} onChange={(e) => majLigne(i, { fournisseur: e.target.value })} className={classeChamp} /></Champ>
+            <div className="flex flex-wrap items-center gap-2">
+              {(l.photos || []).map((p, k) => <img key={p.id || k} src={p.url} alt="" className="w-14 h-14 object-cover rounded-lg border" />)}
+              <label className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> {photoEnCours === i ? "Envoi…" : "Photo de la pièce *"}
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
+              {d.lignes.length > 1 && <button onClick={() => maj({ lignes: d.lignes.filter((_, j) => j !== i) })} className="ml-auto text-red-600"><Trash2 className="w-4 h-4" /></button>}
+            </div>
+          </Carte>
+        );
+      })}
+      <datalist id="fournisseurs-pdr">{fournisseurs.map((f) => <option key={f} value={f} />)}</datalist>
+      <button onClick={() => maj({ lignes: [...d.lignes, ligneVide()] })} className="w-full py-2.5 rounded-xl bg-white border-2 border-dashed border-slate-300 text-slate-700 font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Ajouter une pièce</button>
+      <Carte titre={`Devis / proformas${devisFourni(d) ? "" : " (obligatoire avant la validation de Mme Tano)"}`}>
+        {(d.devis || []).map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="text-sm text-ls-blue-700 font-bold flex items-center gap-1"><FileText className="w-4 h-4" /> {p.nom || "Devis"}</a>)}
+        <label className="mt-1 inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">+ Joindre un devis (PDF ou photo)<input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterDevis(e.target.files[0])} /></label>
+      </Carte>
+      {doublons.length > 0 && (
+        <Carte titre="⚠ Pièce déjà demandée pour ce matériel">
+          <p className="text-xs text-amber-900 mb-1">{doublons.map((x) => `${x.ligne} (${x.demande}, ${STATUTS[x.statut]?.nom})`).join(" ; ")}</p>
+          <Champ label="Justification du doublon" requis><input value={d.justificationDoublon} onChange={(e) => maj({ justificationDoublon: e.target.value })} className={classeChamp} /></Champ>
+        </Carte>
+      )}
+      <div className="rounded-xl bg-white border-2 border-slate-200 p-3 text-sm flex justify-between"><span>Total estimé</span><b>{formatF(totalDemande(dd))}</b></div>
+      {problemes.length > 0 && <p className="text-xs text-red-700">{problemes[0]}{problemes.length > 1 ? ` (+${problemes.length - 1})` : ""}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <button disabled={envoi || !d.site || !d.immat} onClick={() => enregistrer(false)} className="py-3 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-50 font-bold text-sm">Enregistrer le brouillon</button>
+        <button disabled={envoi || problemes.length > 0 || (doublons.length > 0 && d.justificationDoublon.trim().length < 4)} onClick={() => enregistrer(true)} className="py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Soumettre"}</button>
+      </div>
+      <p className="text-[11px] text-slate-500">À la soumission, la même demande apparaît dans la Caisse (sans ressaisie) et part au superviseur choisi, puis à M. Boris Anoma, Mme Tano et la Direction. Aucun achat ni paiement avant l'accord final.</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Fiche (§14 à §16)
+function FichePieces({ d, session, cfgOps, onToast, onModifier, onClose }) {
+  const [action, setAction] = useState(null);
+  const moi = session.uid;
+  const peutModifier = d.demandeur?.uid === moi && ["brouillon", "renvoyee"].includes(d.statut);
+  const gestion = ["RAF", "DG"].includes(session.roleCaisse) || session.support;
+  const responsable = session.support || session.roleMaintenance === "responsable" || (cfgOps?.maintenance || []).some((x) => x.uid === moi)
+    || (cfgOps?.superviseurs || []).some((s) => s.uid === moi && (d.site === HORS_SITE ? s.horsSite : s.sites.includes(d.site)));
+  const valables = visasValables(d);
+  return (
+    <Fenetre titre={`${d.id} — ${d.immat}`} onClose={onClose}>
+      <div className="flex flex-wrap items-center gap-2 mb-2"><Pastille d={d} />{d.caisseNum && <span className="text-xs text-slate-600">Caisse {d.caisseNum}</span>}{d.urgence !== "normale" && <span className="text-xs font-bold text-red-700">{URGENCES[d.urgence]}</span>}</div>
+      <div className="text-sm text-slate-700 mb-2">{d.site} · {ORIGINES[d.origine] || ""} · {NATURES[d.nature] || ""} · demandée par {d.demandeur?.nom}{d.soumiseLe ? ` le ${formatDateHeure(d.soumiseLe)}` : ""}</div>
+      {d.motif && <p className="text-sm mb-2">{d.motif}</p>}
+      <div className="text-xs font-bold text-slate-500 uppercase mb-1">Pièces</div>
+      {d.lignes.map((l, i) => (
+        <div key={i} className="py-1.5 border-b border-slate-100 text-xs flex gap-2">
+          {l.photos?.[0] && <a href={l.photos[0].url} target="_blank" rel="noreferrer"><img src={l.photos[0].url} alt="" className="w-10 h-10 object-cover rounded" /></a>}
+          <div className="flex-1"><b>{l.qte} {l.unite} × {l.designation}</b>{l.ref ? ` (${l.ref})` : ""} · {l.fournisseur}<div className="text-slate-500">Reçu {l.recue || 0}{l.nonConforme ? ` · ${l.nonConforme} non conforme(s)` : ""} · monté {l.montee || 0}</div></div>
+          <b>{formatF(totalLigne(l))}</b>
+        </div>
+      ))}
+      <div className="flex justify-between text-sm font-black py-1"><span>Total</span><span>{formatF(totalDemande(d))}</span></div>
+      {(d.devis || []).map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="text-xs text-ls-blue-700 font-bold flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> {p.nom || "Devis"}</a>)}
+      <div className="text-xs font-bold text-slate-500 uppercase mt-3 mb-1">Validations (version {d.version || 1})</div>
+      {ETAPES.map((e) => {
+        const v = valables.find((x) => x.etape === e.niveau);
+        const courant = d.statut === "a_valider" && d.etape === e.niveau;
+        return <div key={e.niveau} className={`text-xs py-0.5 ${courant ? "font-bold text-amber-800" : ""}`}>{v ? "✅" : courant ? "⏳" : "○"} {e.niveau}. {e.label}{e.qui === "superviseur" && d.superviseur ? ` (${d.superviseur.nom})` : ""}{v ? ` — ${v.par.nom}, ${formatDateHeure(v.at)}${v.note ? ` : ${v.note}` : ""}` : ""}</div>;
+      })}
+      <div className="flex flex-wrap gap-1.5 mt-3">
+        {peutDecider(d, session) && <>
+          <button onClick={() => setAction("valider")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Valider</button>
+          <button onClick={() => setAction("renvoyer")} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-bold flex items-center gap-1"><Undo2 className="w-3.5 h-3.5" /> Renvoyer</button>
+          <button onClick={() => setAction("refuser")} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold flex items-center gap-1"><X className="w-3.5 h-3.5" /> Refuser</button>
+        </>}
+        {peutModifier && <button onClick={onModifier} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">{d.statut === "renvoyee" ? "Corriger et renvoyer" : "Compléter / soumettre"}</button>}
+        {(d.demandeur?.uid === moi || ["TECH", "RAF", "DG"].includes(session.roleCaisse)) && ["brouillon", "renvoyee", "a_valider"].includes(d.statut) && d.etape <= 3 && (
+          <label className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">+ Devis<input type="file" accept="application/pdf,image/*" className="hidden" onChange={async (e) => {
+            const f = e.target.files?.[0]; if (!f) return;
+            try { const p = await envoyerProforma(f); await lancer(onToast, "joindreDevisPieces", { id: d.id, devis: [{ ...p, nom: p.nom || "Devis" }] }, "Devis joint"); } catch (er) { onToast("❌ " + messageErreur(er), "err"); }
+          }} /></label>
+        )}
+        {(["CAISSE", "RAF", "DG", "TECH"].includes(session.roleCaisse) || session.support) && ["approuvee", "commandee"].includes(d.statut) && <button onClick={() => setAction("livraison")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> En livraison</button>}
+        {responsable && d.demandeur?.uid !== moi && ["approuvee", "commandee", "en_livraison", "recue_partielle"].includes(d.statut) && <button onClick={() => setAction("reception")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><PackageCheck className="w-3.5 h-3.5" /> Réception</button>}
+        {(responsable || d.demandeur?.uid === moi) && d.lignes.some((l) => (l.recue || 0) > (l.montee || 0)) && <button onClick={() => setAction("montage")} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold flex items-center gap-1"><Wrench className="w-3.5 h-3.5" /> Montage</button>}
+        {!d.paiement && estOuverte(d) && (gestion || (d.demandeur?.uid === moi && ["a_valider", "renvoyee"].includes(d.statut))) && <button onClick={() => setAction("annuler")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Annuler</button>}
+        {d.demandeur?.uid === moi && d.statut === "brouillon" && <button onClick={() => setAction("annuler")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Annuler</button>}
+      </div>
+      {d.receptions?.length > 0 && <div className="mt-3"><div className="text-xs font-bold text-slate-500 uppercase mb-1">Réceptions</div>{d.receptions.map((r, k) => <div key={k} className="text-xs">{formatDateHeure(r.at)} · BL {r.bl} · {r.par?.nom}{r.anomalies?.length ? ` · ⚠ ${r.anomalies.map((a) => `${a.quantite} non conforme(s) : ${a.motif}`).join(", ")}` : ""}</div>)}</div>}
+      <div className="text-xs font-bold text-slate-500 uppercase mt-3 mb-1">Historique</div>
+      {(d.histo || []).slice().reverse().map((h, k) => <div key={k} className="text-[11px] py-0.5"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
+      {action && <FenetreAction d={d} action={action} onToast={onToast} onClose={() => setAction(null)} />}
+    </Fenetre>
+  );
+}
+
+function FenetreAction({ d, action, onToast, onClose }) {
+  const [note, setNote] = useState("");
+  const [bl, setBl] = useState("");
+  const [lignes, setLignes] = useState(d.lignes.map((l, i) => ({ index: i, conforme: Math.max(0, l.qte - (l.recue || 0)), nonConforme: 0, motif: "" })));
+  const [photo, setPhoto] = useState(null);
+  const [mont, setMont] = useState({ index: d.lignes.findIndex((l) => (l.recue || 0) > (l.montee || 0)), qte: "", technicien: "", ot: "" });
+  const [liv, setLiv] = useState({ transporteur: "", reference: "", arriveePrevue: "" });
+  const [envoi, setEnvoi] = useState(false);
+  const titres = { valider: "Valider", renvoyer: "Renvoyer pour correction", refuser: "Refuser", annuler: "Annuler la demande", reception: "Réception sur site", montage: "Montage", livraison: "En livraison" };
+  const go = async () => {
+    setEnvoi(true);
+    let ok;
+    if (["valider", "renvoyer", "refuser"].includes(action)) ok = await lancer(onToast, "deciderDemandePieces", { id: d.id, decision: action, note, version: d.version }, titres[action]);
+    else if (action === "annuler") ok = await lancer(onToast, "annulerDemandePieces", { id: d.id, motif: note }, "Demande annulée");
+    else if (action === "reception") ok = await lancer(onToast, "receptionnerPieces", { id: d.id, bl, photo, observation: note, lignes: lignes.filter((l) => Number(l.conforme) || Number(l.nonConforme)) }, "Réception enregistrée");
+    else if (action === "montage") ok = await lancer(onToast, "monterPiece", { id: d.id, ...mont }, "Montage enregistré");
+    else ok = await lancer(onToast, "marquerLivraisonPieces", { id: d.id, ...liv }, "Livraison enregistrée");
+    setEnvoi(false);
+    if (ok) onClose();
+  };
+  const motifRequis = ["renvoyer", "refuser", "annuler"].includes(action);
+  return (
+    <Fenetre titre={titres[action]} onClose={onClose}>
+      {action === "reception" && (<>
+        {d.lignes.map((l, i) => (l.recue || 0) < l.qte && (
+          <div key={i} className="py-1.5 border-b border-slate-100 text-xs space-y-1">
+            <b>{l.designation}</b> (reste {l.qte - (l.recue || 0)} {l.unite})
+            <div className="grid grid-cols-3 gap-1.5">
+              <input value={lignes[i].conforme} inputMode="decimal" onChange={(e) => setLignes(lignes.map((x, j) => (j === i ? { ...x, conforme: e.target.value } : x)))} className={classeChamp} placeholder="Conformes" />
+              <input value={lignes[i].nonConforme} inputMode="decimal" onChange={(e) => setLignes(lignes.map((x, j) => (j === i ? { ...x, nonConforme: e.target.value } : x)))} className={classeChamp} placeholder="Non conformes" />
+              <input value={lignes[i].motif} onChange={(e) => setLignes(lignes.map((x, j) => (j === i ? { ...x, motif: e.target.value } : x)))} className={classeChamp} placeholder="Anomalie" />
+            </div>
+          </div>
+        ))}
+        <Champ label="N° du bon de livraison" requis><input value={bl} onChange={(e) => setBl(e.target.value)} className={classeChamp} /></Champ>
+        <label className="inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer mb-2"><Camera className="w-4 h-4 mr-1" /> {photo ? "Photo jointe ✓" : "Photo du colis / BL"}<input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { setPhoto(await envoyerPhotoCaisse(await compresserImage(f), "Réception")); } catch (er) { onToast("❌ " + messageErreur(er), "err"); } }} /></label>
+      </>)}
+      {action === "montage" && (<>
+        <Champ label="Pièce"><select value={mont.index} onChange={(e) => setMont({ ...mont, index: Number(e.target.value) })} className={classeChamp}>{d.lignes.map((l, i) => (l.recue || 0) > (l.montee || 0) && <option key={i} value={i}>{l.designation} (reçu {l.recue}, monté {l.montee || 0})</option>)}</select></Champ>
+        <div className="grid grid-cols-2 gap-2">
+          <Champ label="Quantité montée" requis><input value={mont.qte} inputMode="decimal" onChange={(e) => setMont({ ...mont, qte: e.target.value })} className={classeChamp} /></Champ>
+          <Champ label="OT / bon de travail"><input value={mont.ot} onChange={(e) => setMont({ ...mont, ot: e.target.value })} className={classeChamp} placeholder="OT-2026-…" /></Champ>
+        </div>
+        <Champ label="Technicien" requis><input value={mont.technicien} onChange={(e) => setMont({ ...mont, technicien: e.target.value })} className={classeChamp} /></Champ>
+      </>)}
+      {action === "livraison" && (<>
+        <Champ label="Transporteur / camion LS"><input value={liv.transporteur} onChange={(e) => setLiv({ ...liv, transporteur: e.target.value })} className={classeChamp} /></Champ>
+        <div className="grid grid-cols-2 gap-2">
+          <Champ label="Référence d'expédition"><input value={liv.reference} onChange={(e) => setLiv({ ...liv, reference: e.target.value })} className={classeChamp} /></Champ>
+          <Champ label="Arrivée prévue"><input type="date" value={liv.arriveePrevue} onChange={(e) => setLiv({ ...liv, arriveePrevue: e.target.value })} className={classeChamp} /></Champ>
+        </div>
+      </>)}
+      {!["montage", "livraison"].includes(action) && <Champ label={motifRequis ? "Motif" : "Commentaire"} requis={motifRequis}><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>}
+      <button disabled={envoi || (motifRequis && note.trim().length < 4) || (action === "reception" && !bl.trim())} onClick={go}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+    </Fenetre>
+  );
+}

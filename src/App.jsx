@@ -20,6 +20,7 @@ import { TYPES_INCIDENT_PNEU } from "../functions/shared/rh/tracabilite.js";
 import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
 import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
 import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
+import { DemandesPieces } from "./maintenance/DemandesPieces";
 import { statutPhotos, LIBELLES_PHOTO, TYPES_ACCIDENT, GRAVITES, diagnosticComplet } from "../functions/shared/maintenance/etats.js";
 import OperationsApp, { accesOps } from "./operations/OperationsApp";
 import { suivreConfigOps } from "./operations/operations-service";
@@ -527,10 +528,12 @@ export default function App() {
   const [view, setView] = useState(() => {
     // Lien d'une notification Maintenance (ex. « /?vue=dispo ») : ouvre directement la vue
     const v = new URLSearchParams(window.location.search).get("vue");
-    return ["dispo", "journal"].includes(v) ? v : "home";
+    return ["dispo", "journal", "pieces"].includes(v) ? v : "home";
   });
   // Maintenance V5 : fiche de diagnostic ouverte (panne)
   const [ficheDiagId, setFicheDiagId] = useState(null);
+  // Maintenance V5, lot M2 : demande de pièces ouverte depuis une panne (préremplie)
+  const [piecesPreset, setPiecesPreset] = useState(null);
   const [entries, setEntries] = useState([]);
   const [stock, setStock] = useState([]);
   const [meChoisi, setMe] = useState(null);
@@ -1102,7 +1105,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 90 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 91 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1279,10 +1282,13 @@ export default function App() {
           onOuvrirEntree={(e) => setFicheDiagId(e.id)} />}
         {view === "journal" && <JournalJour session={session} cfgOps={configOps} sites={SITES} personnes={(annuaire || []).filter((p) => p.actif !== false)}
           onBack={() => setView("home")} onToast={showToast} onPanneCreee={(id) => { setView("home"); setFicheDiagId(id); }} />}
+        {view === "pieces" && <DemandesPieces key={piecesPreset ? JSON.stringify(piecesPreset) : "liste"} session={session} cfgOps={configOps} sites={SITES} entries={entries} preset={piecesPreset}
+          onBack={() => { setPiecesPreset(null); setView("home"); }} onToast={showToast} />}
         {ficheDiagId && entries.find((e) => e.id === ficheDiagId) && (
           <FicheDiagnostic entree={entries.find((e) => e.id === ficheDiagId)} onClose={() => setFicheDiagId(null)}
             onEnregistrer={async (e) => { const ok = await handleUpdateEntry(e); if (ok) showToast("✅ Fiche panne enregistrée"); return ok; }}
-            onAjouterPhoto={(e, f) => handleAddJustificatif(e, f)} />
+            onAjouterPhoto={(e, f) => handleAddJustificatif(e, f)}
+            onDemanderPieces={modeComptes && session ? (e) => { setFicheDiagId(null); setPiecesPreset({ site: e.site || "", immat: getEngin(e.camion)?.id || e.camion || "", origine: e.type === "accident" ? "accident" : e.type === "incident_pneu" ? "pneus" : "panne", lien: e.id, immobilise: true, urgence: "urgente", motif: e.description || "" }); setView("pieces"); } : null} />
         )}
         {view === "comptes" && modeComptes && <Comptes session={session} />}
         {view === "alertes" && (
