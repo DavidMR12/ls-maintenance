@@ -230,6 +230,7 @@ service cloud.firestore {
     match /mnt_photos/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_demandes/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_referentiels/{id} { allow read: if compteActif(); allow write: if false; }
+    match /ops_anomalies_materiel/{id} { allow read: if compteActif(); allow write: if false; }
     // Traçabilité des conducteurs (RH2, functions/rh-tracabilite.js)
     match /rh_parcours/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
     match /rh_alertes_rouges/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }

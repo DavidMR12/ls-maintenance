@@ -21,6 +21,7 @@ import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
 import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
 import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
 import { DemandesPieces } from "./maintenance/DemandesPieces";
+import { RapportsMaintenance } from "./maintenance/RapportsMaintenance";
 import { statutPhotos, LIBELLES_PHOTO, TYPES_ACCIDENT, GRAVITES, diagnosticComplet } from "../functions/shared/maintenance/etats.js";
 import OperationsApp, { accesOps } from "./operations/OperationsApp";
 import { suivreConfigOps } from "./operations/operations-service";
@@ -528,7 +529,7 @@ export default function App() {
   const [view, setView] = useState(() => {
     // Lien d'une notification Maintenance (ex. « /?vue=dispo ») : ouvre directement la vue
     const v = new URLSearchParams(window.location.search).get("vue");
-    return ["dispo", "journal", "pieces"].includes(v) ? v : "home";
+    return ["dispo", "journal", "pieces", "rapports"].includes(v) ? v : "home";
   });
   // Maintenance V5 : fiche de diagnostic ouverte (panne)
   const [ficheDiagId, setFicheDiagId] = useState(null);
@@ -1105,7 +1106,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 91 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 92 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1282,6 +1283,7 @@ export default function App() {
           onOuvrirEntree={(e) => setFicheDiagId(e.id)} />}
         {view === "journal" && <JournalJour session={session} cfgOps={configOps} sites={SITES} personnes={(annuaire || []).filter((p) => p.actif !== false)}
           onBack={() => setView("home")} onToast={showToast} onPanneCreee={(id) => { setView("home"); setFicheDiagId(id); }} />}
+        {view === "rapports" && <RapportsMaintenance session={session} sites={SITES} entries={entries} journalPneus={journalPneus} onBack={() => setView("home")} onToast={showToast} />}
         {view === "pieces" && <DemandesPieces key={piecesPreset ? JSON.stringify(piecesPreset) : "liste"} session={session} cfgOps={configOps} sites={SITES} entries={entries} preset={piecesPreset}
           onBack={() => { setPiecesPreset(null); setView("home"); }} onToast={showToast} />}
         {ficheDiagId && entries.find((e) => e.id === ficheDiagId) && (

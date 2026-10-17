@@ -44,6 +44,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, preset, onBack
   const [onglet, setOnglet] = useState("moi");
   const [form, setForm] = useState(preset ? { ...preset } : null);
   const [ouverte, setOuverte] = useState(null);
+  const [catalogue, setCatalogue] = useState(false);
   if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const aMoi = demandes.filter((d) => peutDecider(d, session));
   const liste = (onglet === "moi" ? aMoi : onglet === "mes" ? demandes.filter((d) => d.demandeur?.uid === session.uid) : demandes)
@@ -55,7 +56,10 @@ export function DemandesPieces({ session, cfgOps, sites, entries, preset, onBack
       <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xl font-black text-ls-blue-700">Demandes de pièces</h2>
-        <button onClick={() => setForm({})} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle</button>
+        <div className="flex gap-1.5">
+          {(session.support || session.roleMaintenance === "responsable" || ["RAF", "DG"].includes(session.roleCaisse) || (cfgOps?.maintenance || []).some((x) => x.uid === session.uid)) && <button onClick={() => setCatalogue(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Catalogue</button>}
+          <button onClick={() => setForm({})} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle</button>
+        </div>
       </div>
       <div className="flex gap-1.5">
         {[["moi", `À approuver par moi (${aMoi.length})`], ["mes", "Mes demandes"], ["toutes", "Toutes"]].map(([k, l]) => (
@@ -74,6 +78,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, preset, onBack
         ))}
         {!liste.length && <p className="text-sm text-slate-500">Aucune demande.</p>}
       </Carte>
+      {catalogue && <FenetreCatalogue onToast={onToast} onClose={() => setCatalogue(false)} />}
       {fiche && <FichePieces d={fiche} session={session} cfgOps={cfgOps} onToast={onToast} onModifier={() => { setForm(fiche); setOuverte(null); }} onClose={() => setOuverte(null)} />}
     </div>
   );
@@ -314,6 +319,36 @@ function FenetreAction({ d, action, onToast, onClose }) {
       {!["montage", "livraison"].includes(action) && <Champ label={motifRequis ? "Motif" : "Commentaire"} requis={motifRequis}><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>}
       <button disabled={envoi || (motifRequis && note.trim().length < 4) || (action === "reception" && !bl.trim())} onClick={go}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+    </Fenetre>
+  );
+}
+
+// ---------------------------------------------------------------- Catalogue des pièces compatibles (§13)
+function FenetreCatalogue({ onToast, onClose }) {
+  const source = useReferentiel("catalogue", "items");
+  const [items, setItems] = useState(null);
+  const [filtre, setFiltre] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => { if (items === null && source.length) setItems(source.map((x) => ({ ...x }))); }, [source]); // eslint-disable-line react-hooks/exhaustive-deps
+  const l = items || [];
+  const maj = (i, c) => setItems(l.map((x, j) => (j === i ? { ...x, ...c } : x)));
+  const visibles = l.map((x, i) => ({ x, i })).filter(({ x }) => !filtre || `${x.marque} ${x.designation} ${x.ref} ${x.alternative || ""}`.toUpperCase().includes(filtre.toUpperCase()));
+  return (
+    <Fenetre titre={`Catalogue des pièces (${l.length})`} onClose={onClose}>
+      <p className="text-xs text-slate-600 mb-2">Alimenté par chaque demande soumise. Le responsable Maintenance vérifie la compatibilité par marque / modèle, indique les références alternatives et valide.</p>
+      <input value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder="Rechercher (marque, désignation, référence)" className={`${classeChamp} mb-2`} />
+      {visibles.slice(0, 80).map(({ x, i }) => (
+        <div key={i} className="py-1.5 border-b border-slate-100 grid grid-cols-6 gap-1 text-xs items-center">
+          <input value={x.marque || ""} onChange={(e) => maj(i, { marque: e.target.value })} className="border rounded px-1 py-1 col-span-1" placeholder="Marque" />
+          <input value={x.designation} onChange={(e) => maj(i, { designation: e.target.value })} className="border rounded px-1 py-1 col-span-2" />
+          <input value={x.ref || ""} onChange={(e) => maj(i, { ref: e.target.value })} className="border rounded px-1 py-1" placeholder="Réf." />
+          <input value={x.alternative || ""} onChange={(e) => maj(i, { alternative: e.target.value })} className="border rounded px-1 py-1" placeholder="Altern." />
+          <span className="flex items-center gap-1"><input type="checkbox" checked={!!x.valide} onChange={(e) => maj(i, { valide: e.target.checked })} title="Validée" /><button onClick={() => setItems(l.filter((_, j) => j !== i))} className="text-red-600"><Trash2 className="w-3.5 h-3.5" /></button></span>
+        </div>
+      ))}
+      <button onClick={() => setItems([...l, { marque: "", famille: "autre", sousSysteme: "", designation: "Nouvelle pièce", ref: "", alternative: "", unite: "pièce", valide: false }])} className="mt-2 text-xs font-bold text-ls-blue-700">+ Ajouter une pièce</button>
+      <button disabled={envoi || items === null} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "enregistrerCatalogue", { items: l }, "Catalogue enregistré")) onClose(); else setEnvoi(false); }}
+        className="mt-3 w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer le catalogue"}</button>
     </Fenetre>
   );
 }

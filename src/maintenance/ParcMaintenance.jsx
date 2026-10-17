@@ -20,6 +20,7 @@ import { HORS_SITE, peutEcrireSur } from "../../functions/shared/operations/inde
 import { suivreParc, suivreActivite, suivreJournauxSite, idJournal, commandeMnt } from "./maintenance-service";
 import { commandeOps } from "../operations/operations-service";
 import { useDemandesPieces } from "./DemandesPieces";
+import { AnomaliesDG } from "./RapportsMaintenance";
 import { peutDecider } from "../../functions/shared/maintenance/pieces.js";
 
 const aujourdhui = () => jourDe(Date.now());
@@ -71,7 +72,7 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
     ["bt", "Bons de travail", ClipboardList, "from-ls-blue-600 to-ls-blue-700", () => onVue("open")],
     ["reception", "Réception & montage", PackageCheck, "from-amber-600 to-amber-700", () => onVue("stock")],
     ["alertes", "Alertes & justificatifs", Bell, "from-ls-orange-500 to-ls-orange-600", () => onVue("alertes")],
-    ["historique", "Historique & rapports", History, "from-slate-600 to-slate-700", () => onVue("history")],
+    ["historique", "Historique & rapports", History, "from-slate-600 to-slate-700", () => onVue("rapports")],
   ];
   return (
     <div className="space-y-2">
@@ -136,6 +137,9 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
           <div><div className="text-[11px] font-bold uppercase opacity-80">{site || "Tous les sites"}</div><div className="text-2xl font-black">{ops} / {total} opérationnels</div></div>
           <div className="text-3xl font-black">{total ? String(Math.round((ops / total) * 1000) / 10).replace(".", ",") : 0} %</div>
         </div>
+      )}
+      {session && (session.roleCaisse === "DG" || session.support || estResponsableMnt(session, cfgOps) || (cfgOps?.superviseurs || []).some((s) => s.uid === session.uid)) && (
+        <AnomaliesDG parc={parc} onToast={onToast} dg={session.roleCaisse === "DG" || session.support} peutResoudre={(a) => !!session && (estResponsableMnt(session, cfgOps) || peutSaisirSite(session, cfgOps, a.site))} />
       )}
       <div className="grid sm:grid-cols-2 gap-3">
         {cartes.map((c) => {
