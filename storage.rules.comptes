@@ -29,6 +29,14 @@ service firebase.storage {
                     && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
     }
 
+    // Dossiers salariés (RH V2) : dépôt seulement ; aucune lecture directe (lien signé de 5 minutes par le serveur)
+    match /rh/dossiers/{matricule}/{fichier} {
+      allow read: if false;
+      allow create: if request.auth != null && request.auth.token.get('actif', false) == true
+                    && request.resource.size < 10 * 1024 * 1024
+                    && (request.resource.contentType.matches('image/(jpeg|png)') || request.resource.contentType == 'application/pdf');
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

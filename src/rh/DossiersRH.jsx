@@ -1,0 +1,443 @@
+// =============================================================
+// Module RH V2 — lot RH1 : dossiers salariés (cahier « Module RH » V2.0 du 16/10/2026).
+// Liste des salariés (matricule, groupe, complétude), fiche (pièces par rubrique, versions, vérification, échéances,
+// journal), alertes d'échéance, référentiel des pièces, et « Mon dossier » pour le salarié (mot de passe personnel).
+// Logique : functions/shared/rh/dossiers.js ; écritures : functions/rh-dossiers.js.
+// =============================================================
+import React, { useEffect, useMemo, useState } from "react";
+import { Loader2, Plus, Search, FileText, Eye, Check, X, Upload, History, Archive, ChevronLeft, AlertTriangle, User, Download } from "lucide-react";
+import Logo from "../Logo";
+import { messageErreur } from "../session";
+import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, telechargerCsv } from "../caisse/ui";
+import {
+  GROUPES_RH, RUBRIQUES, ECHEANCES, STATUTS_PIECE, CATEGORIES_PERMIS, ACTIONS_AUDIT, typePiece, controlerPiece, controlerSalarie, etatPiece,
+  joursRestants, palierAlerte, libellePalier, completude, enVigueur, cleNom, fusionnerReferentiel,
+} from "../../functions/shared/rh/dossiers.js";
+import { peutParametrerRH, formatJour } from "../../functions/shared/rh/index.js";
+import {
+  suivreSalaries, suivreDocumentsRH, suivreAlertesRH, suivreAuditSalarie, suivreReferentielRH, suivreMaFiche, suivreMesPieces,
+  envoyerFichierDossier, ouvrirPieceDossier, commandeRH,
+} from "./rh-service";
+
+const pad = (n) => String(n).padStart(2, "0");
+const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const COULEUR_ETAT = {
+  a_verifier: "bg-amber-100 text-amber-900", valide: "bg-emerald-100 text-emerald-800", rejete: "bg-slate-200 text-slate-700",
+  expire: "bg-red-600 text-white", remplace: "bg-slate-100 text-slate-500", archive: "bg-slate-100 text-slate-500",
+};
+const Etiquette = ({ classe, children }) => <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${classe}`}>{children}</span>;
+async function lancer(onToast, type, data, message) {
+  try { const r = await commandeRH(type, data); if (message) onToast("✅ " + message); return r || true; }
+  catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
+}
+const ouvrir = (onToast, id) => ouvrirPieceDossier(id).catch((e) => onToast("❌ " + messageErreur(e), "err"));
+
+/** Abonnements communs des écrans de gestion (montés seulement une fois le module déverrouillé) */
+export function useDossiers() {
+  const [salaries, setSalaries] = useState(null);
+  const [pieces, setPieces] = useState([]);
+  const [referentiel, setReferentiel] = useState(fusionnerReferentiel(null));
+  const [alertes, setAlertes] = useState([]);
+  useEffect(() => suivreSalaries(setSalaries), []);
+  useEffect(() => suivreDocumentsRH(setPieces), []);
+  useEffect(() => suivreReferentielRH(setReferentiel), []);
+  useEffect(() => suivreAlertesRH(setAlertes), []);
+  return { salaries, pieces, referentiel, alertes };
+}
+
+// ---------------------------------------------------------------- Alertes d'échéance (tableau de bord)
+export function AlertesEcheances({ dossiers, onOuvrir, onToast }) {
+  const actives = dossiers.alertes.filter((a) => a.statut === "active");
+  const jour = aujourdhui();
+  const conformite = useMemo(() => {
+    const actifs = (dossiers.salaries || []).filter((s) => s.statut !== "sorti");
+    const c = actifs.map((s) => completude(s, dossiers.pieces, dossiers.referentiel, jour));
+    return { total: actifs.length, complets: c.filter((x) => x.complet).length, aVerifier: dossiers.pieces.filter((p) => p.statut === "a_verifier").length };
+  }, [dossiers, jour]);
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-2">
+        <div className="rounded-xl p-3 bg-white border-2 border-slate-200"><div className="text-2xl font-black">{conformite.total ? Math.round((conformite.complets / conformite.total) * 100) : 0} %</div><div className="text-[11px] font-bold">Dossiers complets</div><div className="text-[10px] text-slate-500">{conformite.complets} / {conformite.total}</div></div>
+        <div className={`rounded-xl p-3 ${conformite.aVerifier ? "bg-amber-500 text-white" : "bg-white border-2 border-slate-200"}`}><div className="text-2xl font-black">{conformite.aVerifier}</div><div className="text-[11px] font-bold">Pièces à vérifier</div></div>
+        <div className={`rounded-xl p-3 ${actives.length ? "bg-red-600 text-white" : "bg-white border-2 border-slate-200"}`}><div className="text-2xl font-black">{actives.length}</div><div className="text-[11px] font-bold">Échéances à traiter</div></div>
+      </div>
+      {actives.length > 0 && (
+        <Carte titre="Pièces arrivant à échéance">
+          {actives.map((a) => (
+            <div key={a.id} className="py-2 border-b border-slate-100 last:border-0 text-sm flex items-start gap-2">
+              <button onClick={() => onOuvrir(a.matricule)} className="flex-1 min-w-0 text-left">
+                <div className="font-bold truncate">{a.nom} <span className="text-slate-500 font-normal">· {a.matricule}</span></div>
+                <div className="text-xs text-slate-600">{a.libelleType} · fin {formatJour(a.fin)} · <b className={a.palier === 0 ? "text-red-700" : "text-amber-700"}>{libellePalier(a.palier)}</b></div>
+              </button>
+              <button onClick={() => lancer(onToast, "acquitterAlerteRH", { id: a.id, clore: true, note: "Prise en charge" }, "Alerte close")}
+                className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold whitespace-nowrap">Clore</button>
+            </div>
+          ))}
+        </Carte>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Liste des salariés
+export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes }) {
+  const { salaries, pieces, referentiel } = dossiers;
+  const [recherche, setRecherche] = useState("");
+  const [groupe, setGroupe] = useState("");
+  const [filtre, setFiltre] = useState("");
+  const [creation, setCreation] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const jour = aujourdhui();
+  if (salaries === null) return <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-ls-blue-700 animate-spin" /></div>;
+  const sal = salaries.find((s) => s.matricule === ouvert);
+  if (sal) return <FicheSalarie u={u} salarie={sal} pieces={pieces} referentiel={referentiel} personnes={personnes} onToast={onToast} onRetour={() => setOuvert(null)} />;
+
+  const lignes = salaries.map((s) => ({ s, c: completude(s, pieces, referentiel, jour) }))
+    .filter(({ s }) => !recherche || cleNom(`${s.nom} ${s.matricule} ${s.poste}`).includes(cleNom(recherche)))
+    .filter(({ s }) => !groupe || s.groupe === groupe)
+    .filter(({ s, c }) => (filtre === "incomplet" ? !c.complet && s.statut !== "sorti" : filtre === "verifier" ? c.aVerifier.length || pieces.some((p) => p.matricule === s.matricule && p.statut === "a_verifier")
+      : filtre === "expire" ? c.expirees.length : filtre === "sortis" ? s.statut === "sorti" : s.statut !== "sorti"))
+    .sort((a, b) => a.s.nom.localeCompare(b.s.nom));
+  const initialiser = async () => {
+    setEnvoi(true);
+    const r = await lancer(onToast, "initialiserSalariesRH", {});
+    if (r) onToast(r.crees ? `✅ ${r.crees} fiche(s) créée(s)` : "Aucune nouvelle personne dans la liste du personnel.");
+    setEnvoi(false);
+  };
+  const exporter = () => {
+    const entete = ["Matricule", "Nom", "Poste", "Groupe RH", "Pièces obligatoires", "Conformes", "Manquantes", "À vérifier", "Expirées"];
+    const rows = lignes.map(({ s, c }) => [s.matricule, s.nom, s.poste, GROUPES_RH[s.groupe] || s.groupe, c.obligatoires, c.ok,
+      c.manquantes.map((t) => t.libelle).join(", "), c.aVerifier.map((t) => t.libelle).join(", "), c.expirees.map((t) => t.libelle).join(", ")]);
+    telechargerCsv(`conformite-dossiers-rh-${jour}.csv`, [["Conformité des dossiers RH"], ["Généré le", formatDateHeure(Date.now())], ["Nombre de lignes", String(rows.length)], [], entete, ...rows]);
+    commandeRH("tracerExportRH", { objet: "Conformité des dossiers", format: "csv", lignes: rows.length }).catch(() => {});
+  };
+  return (
+    <div className="space-y-3">
+      {!salaries.length ? (
+        <Carte titre="Dossiers salariés">
+          <p className="text-sm text-slate-600 mb-3">Aucune fiche pour l'instant. Les fiches sont créées à partir de la liste du personnel, avec un matricule interne unique (LS-0001, LS-0002…).</p>
+          <button disabled={envoi} onClick={initialiser} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Création…" : "Créer les fiches depuis la liste du personnel"}</button>
+        </Carte>
+      ) : (<>
+        <div className="flex gap-2">
+          <div className="relative flex-1"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Nom, matricule, poste" className={`${classeChamp} pl-9`} /></div>
+          <button onClick={() => setCreation(true)} title="Nouvelle fiche" className="px-3 rounded-lg bg-ls-blue-700 text-white"><Plus className="w-5 h-5" /></button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <select value={groupe} onChange={(e) => setGroupe(e.target.value)} className={classeChamp} aria-label="Groupe RH">
+            <option value="">Tous les groupes</option>{Object.entries(GROUPES_RH).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+          <select value={filtre} onChange={(e) => setFiltre(e.target.value)} className={classeChamp} aria-label="Filtre">
+            <option value="">Salariés actifs</option><option value="incomplet">Dossiers incomplets</option><option value="verifier">Pièces à vérifier</option>
+            <option value="expire">Pièces expirées</option><option value="sortis">Sortis</option>
+          </select>
+        </div>
+        <div className="flex items-center justify-between text-xs text-slate-600">
+          <span>{lignes.length} salarié(s)</span>
+          <span className="flex gap-3">
+            <button onClick={exporter} className="font-bold text-ls-blue-700 flex items-center gap-1"><Download className="w-3.5 h-3.5" /> CSV</button>
+            <button disabled={envoi} onClick={initialiser} className="font-bold text-ls-blue-700">Ajouter les nouveaux de la liste</button>
+          </span>
+        </div>
+        <Carte titre="Salariés">
+          {lignes.map(({ s, c }) => (
+            <button key={s.matricule} onClick={() => setOuvert(s.matricule)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2">
+              <div className="flex-1 min-w-0">
+                <div className="font-bold text-sm text-slate-900 truncate">{s.nom}</div>
+                <div className="text-xs text-slate-500 truncate">{s.matricule} · {GROUPES_RH[s.groupe] || s.groupe}{s.poste ? ` · ${s.poste}` : ""}</div>
+              </div>
+              {c.expirees.length > 0 && <Etiquette classe="bg-red-600 text-white">Expirée</Etiquette>}
+              <Etiquette classe={c.complet ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}>{c.ok}/{c.obligatoires}</Etiquette>
+            </button>
+          ))}
+          {!lignes.length && <p className="text-sm text-slate-500">Aucun salarié.</p>}
+        </Carte>
+      </>)}
+      {creation && <FenetreSalarie titre="Nouvelle fiche" personnes={personnes} onClose={() => setCreation(false)}
+        onValider={async (v) => { const r = await lancer(onToast, "creerSalarieRH", v); if (r) { onToast(`✅ Fiche ${r.matricule} créée`); setOuvert(r.matricule); } return !!r; }} />}
+    </div>
+  );
+}
+
+function FenetreSalarie({ titre, initial = {}, personnes = [], onClose, onValider, modification }) {
+  const [v, setV] = useState({ nom: "", poste: "", categorie: "", groupe: "chauffeurs", site: "", dateEntree: "", uid: "", statut: "actif", motif: "", ...initial });
+  const [envoi, setEnvoi] = useState(false);
+  const err = controlerSalarie(v);
+  const comptes = personnes.filter((p) => p.uid);
+  return (
+    <Fenetre titre={titre} onClose={onClose}>
+      <Champ label="Nom complet" requis><input value={v.nom} onChange={(e) => setV({ ...v, nom: e.target.value })} className={classeChamp} /></Champ>
+      <Champ label="Poste"><input value={v.poste} onChange={(e) => setV({ ...v, poste: e.target.value })} className={classeChamp} /></Champ>
+      <Champ label="Groupe RH" requis>
+        <select value={v.groupe} onChange={(e) => setV({ ...v, groupe: e.target.value })} className={classeChamp}>{Object.entries(GROUPES_RH).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      </Champ>
+      <Champ label="Date d'entrée"><input type="date" value={v.dateEntree} onChange={(e) => setV({ ...v, dateEntree: e.target.value })} className={classeChamp} /></Champ>
+      <Champ label="Compte de l'application rattaché">
+        <select value={v.uid || ""} onChange={(e) => setV({ ...v, uid: e.target.value })} className={classeChamp}>
+          <option value="">Aucun</option>{comptes.map((p) => <option key={p.uid} value={p.uid}>{p.nom}</option>)}
+        </select>
+      </Champ>
+      {modification && (<>
+        <Champ label="Statut">
+          <select value={v.statut} onChange={(e) => setV({ ...v, statut: e.target.value })} className={classeChamp}><option value="actif">En poste</option><option value="sorti">Sorti(e) de l'entreprise</option></select>
+        </Champ>
+        <Champ label="Motif du changement"><input value={v.motif} onChange={(e) => setV({ ...v, motif: e.target.value })} className={classeChamp} placeholder="Ex. promotion, changement de site…" /></Champ>
+      </>)}
+      {err && <p className="text-xs text-red-700 mb-2">{err}</p>}
+      <button disabled={!!err || envoi} onClick={async () => { setEnvoi(true); if (await onValider(v)) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+    </Fenetre>
+  );
+}
+
+// ---------------------------------------------------------------- Pièce (ligne et dépôt)
+function LignePiece({ p, referentiel, gestion, onToast, onNouvelleVersion, versions = [] }) {
+  const jour = aujourdhui();
+  const etat = etatPiece(p, jour);
+  const j = joursRestants(p, jour);
+  const palier = palierAlerte(p, jour, referentiel.paliers);
+  const [decision, setDecision] = useState(null);
+  const [voirVersions, setVoirVersions] = useState(false);
+  const [numero, setNumero] = useState("");
+  return (
+    <div className="py-2 border-b border-slate-100 last:border-0 text-sm space-y-1">
+      <div className="flex items-start gap-2">
+        <FileText className="w-4 h-4 mt-0.5 text-slate-400 shrink-0" />
+        <div className="flex-1 min-w-0">
+          <div className="font-bold text-slate-900">{p.titre || p.libelleType} {p.version > 1 && <span className="text-xs text-slate-500">v{p.version}</span>}</div>
+          <div className="text-xs text-slate-600">
+            {p.categories?.length ? `Catégories ${p.categories.join(", ")} · ` : ""}{p.dateDocument ? `du ${formatJour(p.dateDocument)} · ` : ""}
+            {p.fin ? <>fin {formatJour(p.fin)}{j != null && enVigueur(p) && palier != null ? <b className={palier != null ? (palier === 0 ? " text-red-700" : " text-amber-700") : ""}>{j < 0 ? ` (expirée depuis ${-j} j)` : ` (J-${j})`}</b> : null}</> : "sans échéance"}
+            {p.numeroMasque ? <> · n° {numero || p.numeroMasque} {!numero && <button onClick={async () => { const r = await lancer(onToast, "voirNumeroRH", { id: p.id }); if (r) setNumero(r.numero || "—"); }} className="text-ls-blue-700 font-bold">voir</button>}</> : null}
+          </div>
+          <div className="text-[11px] text-slate-500">Déposée {formatDateHeure(p.depot?.at)} par {p.depot?.par?.nom}{p.depot?.parLeSalarie ? " (le salarié)" : ""}
+            {p.verification ? ` · ${p.verification.decision === "valide" ? "validée" : "rejetée"} par ${p.verification.par?.nom}${p.verification.motif ? ` : ${p.verification.motif}` : ""}` : ""}</div>
+        </div>
+        <Etiquette classe={COULEUR_ETAT[etat] || "bg-slate-100"}>{STATUTS_PIECE[etat] || etat}</Etiquette>
+      </div>
+      <div className="flex flex-wrap gap-1.5 pl-6">
+        <button onClick={() => ouvrir(onToast, p.id)} className="px-2 py-1 rounded-lg bg-ls-blue-700 text-white text-xs font-bold flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Ouvrir</button>
+        {gestion && p.statut === "a_verifier" && <>
+          <button onClick={() => lancer(onToast, "verifierPieceRH", { id: p.id, decision: "valide" }, "Pièce validée")} className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Valider</button>
+          <button onClick={() => setDecision("rejete")} className="px-2 py-1 rounded-lg bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1"><X className="w-3.5 h-3.5" /> Rejeter</button>
+        </>}
+        {enVigueur(p) && onNouvelleVersion && <button onClick={() => onNouvelleVersion(p)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><Upload className="w-3.5 h-3.5" /> Nouvelle version</button>}
+        {gestion && enVigueur(p) && <button onClick={() => setDecision("archive")} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><Archive className="w-3.5 h-3.5" /> Archiver</button>}
+        {versions.length > 0 && <button onClick={() => setVoirVersions(!voirVersions)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><History className="w-3.5 h-3.5" /> {versions.length} version(s) précédente(s)</button>}
+      </div>
+      {voirVersions && <div className="pl-6 border-l-2 border-slate-200 ml-2">{versions.map((x) => <LignePiece key={x.id} p={x} referentiel={referentiel} gestion={false} onToast={onToast} />)}</div>}
+      {decision && <FenetreMotifRH titre={decision === "archive" ? "Archiver la pièce" : "Rejeter la pièce"} onClose={() => setDecision(null)}
+        onValider={(motif) => lancer(onToast, decision === "archive" ? "archiverPieceRH" : "verifierPieceRH", { id: p.id, decision: "rejete", motif }, decision === "archive" ? "Pièce archivée" : "Pièce rejetée")} />}
+    </div>
+  );
+}
+
+function FenetreMotifRH({ titre, onClose, onValider }) {
+  const [m, setM] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Fenetre titre={titre} onClose={onClose}>
+      <Champ label="Motif" requis><input value={m} onChange={(e) => setM(e.target.value)} className={classeChamp} /></Champ>
+      <button disabled={m.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await onValider(m)) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+    </Fenetre>
+  );
+}
+
+/** Dépôt d'une pièce ou d'une nouvelle version (même type) */
+function FenetrePiece({ matricule, referentiel, gestion, remplace, onClose, onToast }) {
+  const types = referentiel.types.filter((t) => gestion || !t.confidentiel);
+  const [v, setV] = useState({ type: remplace?.type || "", titre: remplace?.titre || "", dateDocument: "", fin: "", categories: remplace?.categories || [], numero: "", emetteur: "", valider: !!gestion });
+  const [fichier, setFichier] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  const t = typePiece(referentiel, v.type);
+  const err = controlerPiece(v, referentiel) || (!fichier ? "Joindre le fichier (PDF, JPG ou PNG)." : null);
+  const valider = async () => {
+    setEnvoi(true);
+    try {
+      const f = await envoyerFichierDossier(fichier, matricule);
+      const r = await lancer(onToast, "deposerPieceRH", { ...v, matricule, fichier: f, remplace: remplace?.id || null }, remplace ? "Nouvelle version enregistrée" : "Pièce enregistrée");
+      if (r) { onClose(); return; }
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+    setEnvoi(false);
+  };
+  return (
+    <Fenetre titre={remplace ? `Nouvelle version — ${remplace.titre || remplace.libelleType}` : "Ajouter une pièce"} onClose={onClose}>
+      <Champ label="Type de pièce" requis>
+        <select value={v.type} disabled={!!remplace} onChange={(e) => setV({ ...v, type: e.target.value, fin: "", categories: [] })} className={classeChamp}>
+          <option value="">Choisir…</option>{types.map((x) => <option key={x.id} value={x.id}>{x.libelle}</option>)}
+        </select>
+      </Champ>
+      {t && (<>
+        <Champ label={t.id === "autre" ? "Titre du document" : "Titre (facultatif)"} requis={t.id === "autre"}><input value={v.titre} onChange={(e) => setV({ ...v, titre: e.target.value })} className={classeChamp} placeholder={t.libelle} /></Champ>
+        {t.categories && (
+          <Champ label="Catégories" requis>
+            <div className="flex flex-wrap gap-1.5">{CATEGORIES_PERMIS.map((c) => (
+              <button key={c} type="button" onClick={() => setV({ ...v, categories: v.categories.includes(c) ? v.categories.filter((x) => x !== c) : [...v.categories, c] })}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold ${v.categories.includes(c) ? "bg-ls-blue-700 text-white" : "bg-slate-100 text-slate-700"}`}>{c}</button>
+            ))}</div>
+          </Champ>
+        )}
+        {t.numero && <Champ label="Numéro (affiché masqué)"><input value={v.numero} onChange={(e) => setV({ ...v, numero: e.target.value })} className={classeChamp} autoComplete="off" /></Champ>}
+        <div className="grid grid-cols-2 gap-2">
+          <Champ label="Date du document"><input type="date" value={v.dateDocument} onChange={(e) => setV({ ...v, dateDocument: e.target.value })} className={classeChamp} /></Champ>
+          {t.echeance !== "aucune" && <Champ label="Fin de validité" requis={t.echeance === "obligatoire"}><input type="date" value={v.fin} onChange={(e) => setV({ ...v, fin: e.target.value })} className={classeChamp} /></Champ>}
+        </div>
+        <Champ label="Émetteur / organisme"><input value={v.emetteur} onChange={(e) => setV({ ...v, emetteur: e.target.value })} className={classeChamp} /></Champ>
+        <Champ label="Fichier (PDF, JPG ou PNG, 10 Mo au plus)" requis>
+          <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setFichier(e.target.files?.[0] || null)} className="text-sm" />
+        </Champ>
+        {gestion && <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={v.valider} onChange={(e) => setV({ ...v, valider: e.target.checked })} /> Pièce vérifiée sur l'original : la valider tout de suite</label>}
+        {!gestion && <p className="text-xs text-slate-600 mb-2">La pièce sera vérifiée par le service RH.</p>}
+      </>)}
+      {v.type && err && <p className="text-xs text-red-700 mb-2">{err}</p>}
+      <button disabled={!!err || envoi} onClick={valider} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+    </Fenetre>
+  );
+}
+
+/** Pièces d'un salarié groupées par rubrique ; versions précédentes repliées sous la version en vigueur */
+function PiecesParRubrique({ siennes, referentiel, gestion, onToast, onNouvelleVersion }) {
+  const actuelles = siennes.filter((p) => p.statut !== "remplace");
+  const versionsDe = (p) => { const l = []; let x = siennes.find((y) => y.id === p.remplace); while (x) { l.push(x); x = siennes.find((y) => y.id === x.remplace); } return l; };
+  return Object.entries(RUBRIQUES).map(([r, titre]) => {
+    const ps = actuelles.filter((p) => p.rubrique === r).sort((a, b) => (enVigueur(b) - enVigueur(a)) || (b.depot?.at || 0) - (a.depot?.at || 0));
+    if (!ps.length) return null;
+    return (
+      <Carte key={r} titre={titre}>
+        {ps.map((p) => <LignePiece key={p.id} p={p} referentiel={referentiel} gestion={gestion} onToast={onToast} onNouvelleVersion={onNouvelleVersion} versions={versionsDe(p)} />)}
+      </Carte>
+    );
+  });
+}
+
+// ---------------------------------------------------------------- Fiche salarié
+function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, onRetour }) {
+  const [depot, setDepot] = useState(null); // {} = nouvelle pièce ; pièce = nouvelle version
+  const [modif, setModif] = useState(false);
+  const [journal, setJournal] = useState(null);
+  const jour = aujourdhui();
+  const siennes = pieces.filter((p) => p.matricule === s.matricule);
+  const c = completude(s, pieces, referentiel, jour);
+  useEffect(() => (journal !== null ? suivreAuditSalarie(s.matricule, setJournal) : undefined), [journal !== null, s.matricule]); // eslint-disable-line react-hooks/exhaustive-deps
+  const compte = personnes.find((p) => p.uid && p.uid === s.uid);
+  return (
+    <div className="space-y-3">
+      <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Tous les salariés</button>
+      <Carte titre={s.nom}>
+        <div className="text-sm space-y-0.5">
+          <div><b>{s.matricule}</b> · {GROUPES_RH[s.groupe] || s.groupe}{s.statut === "sorti" ? " · SORTI(E)" : ""}</div>
+          <div className="text-slate-600">{s.poste || "Poste non renseigné"}{s.dateEntree ? ` · entré(e) le ${formatJour(s.dateEntree)}` : ""}</div>
+          <div className="text-slate-600">Compte : {compte ? compte.nom : s.uid ? "rattaché" : "aucun"}</div>
+        </div>
+        <button onClick={() => setModif(true)} className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Modifier la fiche</button>
+      </Carte>
+      <Carte titre={`Pièces obligatoires : ${c.ok} / ${c.obligatoires}`}>
+        {c.complet ? <p className="text-sm text-emerald-700 font-bold">Dossier complet.</p> : (
+          <div className="text-sm space-y-1">
+            {c.manquantes.length > 0 && <div><b className="text-red-700">Manquantes :</b> {c.manquantes.map((t) => t.libelle).join(", ")}</div>}
+            {c.aVerifier.length > 0 && <div><b className="text-amber-700">À vérifier :</b> {c.aVerifier.map((t) => t.libelle).join(", ")}</div>}
+            {c.expirees.length > 0 && <div><b className="text-red-700">Expirées :</b> {c.expirees.map((t) => t.libelle).join(", ")}</div>}
+          </div>
+        )}
+        <button onClick={() => setDepot({})} className="mt-2 w-full py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Ajouter une pièce</button>
+      </Carte>
+      <PiecesParRubrique siennes={siennes} referentiel={referentiel} gestion onToast={onToast} onNouvelleVersion={(p) => setDepot(p)} />
+      <Carte titre="Historique de la fiche">
+        {(s.histo || []).slice().reverse().map((h, i) => (
+          <div key={i} className="text-xs py-1 border-b border-slate-100 last:border-0"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}
+            {h.champs ? ` · ${h.champs.map((k) => `${k} : ${h.avant?.[k] || "—"} → ${h.apres?.[k] || "—"}`).join(" ; ")}` : ""}{h.motif ? ` · ${h.motif}` : ""}</div>
+        ))}
+        {journal === null ? <button onClick={() => setJournal([])} className="mt-2 text-xs font-bold text-ls-blue-700">Afficher le journal d'audit (consultations, dépôts…)</button> : (
+          <div className="mt-2 pt-2 border-t-2 border-slate-100">
+            {journal.map((a) => <div key={a.id} className="text-xs py-1"><span className="text-slate-500">{formatDateHeure(a.at)}</span> · <b>{ACTIONS_AUDIT[a.action] || a.action}</b> · {a.par?.nom} ({a.role}){a.motif ? ` · ${a.motif}` : ""}</div>)}
+            {!journal.length && <p className="text-xs text-slate-500">Aucune entrée.</p>}
+          </div>
+        )}
+      </Carte>
+      {depot && <FenetrePiece matricule={s.matricule} referentiel={referentiel} gestion remplace={depot.id ? depot : null} onClose={() => setDepot(null)} onToast={onToast} />}
+      {modif && <FenetreSalarie titre="Modifier la fiche" modification initial={{ ...s, motif: "" }} personnes={personnes} onClose={() => setModif(false)}
+        onValider={(v) => lancer(onToast, "modifierSalarieRH", { ...v, matricule: s.matricule }, "Fiche modifiée")} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Référentiel des pièces (Paramètres)
+export function ReferentielPieces({ u, dossiers, onToast }) {
+  const [r, setR] = useState(dossiers.referentiel);
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => setR(dossiers.referentiel), [dossiers.referentiel]);
+  if (!peutParametrerRH(u)) return null;
+  const maj = (i, champs) => setR({ ...r, types: r.types.map((t, j) => (j === i ? { ...t, ...champs } : t)) });
+  return (
+    <Carte titre="Pièces attendues par groupe RH">
+      <p className="text-xs text-slate-600 mb-2">Pièces obligatoires de chaque groupe, échéances et confidentialité (une pièce confidentielle n'est jamais visible par le salarié).</p>
+      {r.types.map((t, i) => (
+        <div key={t.id} className="py-2 border-b border-slate-100 last:border-0 space-y-1.5">
+          <input value={t.libelle} onChange={(e) => maj(i, { libelle: e.target.value })} className={`${classeChamp} font-bold`} />
+          <div className="grid grid-cols-2 gap-2">
+            <select value={t.echeance} onChange={(e) => maj(i, { echeance: e.target.value })} className={classeChamp}>{Object.entries(ECHEANCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={t.confidentiel} onChange={(e) => maj(i, { confidentiel: e.target.checked })} /> Confidentielle</label>
+          </div>
+          <div className="flex flex-wrap gap-1">{Object.entries(GROUPES_RH).map(([g, l]) => (
+            <button key={g} type="button" onClick={() => maj(i, { obligatoirePour: t.obligatoirePour.includes(g) ? t.obligatoirePour.filter((x) => x !== g) : [...t.obligatoirePour, g] })}
+              className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${t.obligatoirePour.includes(g) ? "bg-ls-blue-700 text-white" : "bg-slate-100 text-slate-600"}`}>{l}</button>
+          ))}</div>
+        </div>
+      ))}
+      <button onClick={() => setR({ ...r, types: [...r.types, { id: `type_${Date.now().toString(36)}`, libelle: "Nouveau type de pièce", rubrique: "autres", echeance: "facultative", numero: false, obligatoirePour: [], confidentiel: false }] })}
+        className="mt-2 text-xs font-bold text-ls-blue-700">+ Ajouter un type de pièce</button>
+      <Champ label="Alertes avant échéance (jours, séparés par des virgules)" className="mt-3">
+        <input value={r.paliers.join(", ")} onChange={(e) => setR({ ...r, paliers: e.target.value.split(/[,; ]+/).map(Number).filter((n) => n > 0) })} className={classeChamp} />
+      </Champ>
+      <button disabled={envoi} onClick={async () => { setEnvoi(true); await lancer(onToast, "enregistrerReferentielRH", r, "Référentiel enregistré"); setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer le référentiel"}</button>
+    </Carte>
+  );
+}
+
+// ---------------------------------------------------------------- Mon dossier (le salarié, mot de passe personnel)
+export function MonDossier({ session, onMenu, onToast }) {
+  const [fiche, setFiche] = useState(null);
+  const [pieces, setPieces] = useState([]);
+  const [referentiel, setReferentiel] = useState(fusionnerReferentiel(null));
+  const [depot, setDepot] = useState(null);
+  useEffect(() => suivreMaFiche(session.uid, setFiche), [session.uid]);
+  useEffect(() => suivreMesPieces(session.uid, setPieces), [session.uid]);
+  useEffect(() => suivreReferentielRH(setReferentiel), []);
+  const jour = aujourdhui();
+  return (
+    <div className="min-h-screen bg-slate-50 pb-12">
+      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={32} /></div>
+            <div className="min-w-0">
+              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
+              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">MON DOSSIER RH</div>
+            </div>
+          </div>
+          <button onClick={onMenu} title="Mon compte" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[55vw]">
+            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
+          </button>
+        </div>
+      </header>
+      <main className="max-w-3xl mx-auto px-4 py-4 space-y-3">
+        {fiche === null ? <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-ls-blue-700 animate-spin" /></div>
+          : fiche === false ? (
+            <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> Aucun dossier n'est encore rattaché à votre compte. Adressez-vous au service RH.</div>
+          ) : (<>
+            <Carte titre={fiche.nom}>
+              <div className="text-sm"><b>{fiche.matricule}</b> · {GROUPES_RH[fiche.groupe] || fiche.groupe}{fiche.poste ? ` · ${fiche.poste}` : ""}</div>
+              {(() => { const c = completude(fiche, pieces, referentiel, jour); return !c.complet && c.obligatoires ? (
+                <p className="text-xs text-amber-800 mt-1">À fournir ou à renouveler : {[...c.manquantes, ...c.expirees].map((t) => t.libelle).join(", ") || "pièces en cours de vérification"}</p>) : null; })()}
+              <button onClick={() => setDepot({})} className="mt-2 w-full py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2"><Upload className="w-4 h-4" /> Déposer une pièce</button>
+            </Carte>
+            <PiecesParRubrique siennes={pieces} referentiel={referentiel} gestion={false} onToast={onToast} onNouvelleVersion={(p) => setDepot(p)} />
+            {!pieces.length && <p className="text-sm text-slate-500 text-center">Aucune pièce dans votre dossier pour l'instant.</p>}
+            {depot && <FenetrePiece matricule={fiche.matricule} referentiel={referentiel} gestion={false} remplace={depot.id ? depot : null} onClose={() => setDepot(null)} onToast={onToast} />}
+          </>)}
+      </main>
+    </div>
+  );
+}

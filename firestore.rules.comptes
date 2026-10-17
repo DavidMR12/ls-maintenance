@@ -193,6 +193,24 @@ service cloud.firestore {
       allow read: if accesRH() && deverrouille('rh');
       allow write: if false;
     }
+    // Dossiers salariés (RH V2, functions/rh-dossiers.js) : gestionnaires RH ; le salarié lit sa fiche et ses pièces non
+    // confidentielles s'il a un mot de passe personnel. Numéros complets (rh_secrets) : jamais lus côté application.
+    function monDossier() {
+      return compteActif() && (request.auth.token.get('c', '') == 'DG'
+        || get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data.get('motDePassePersonnel', false) == true);
+    }
+    match /rh_salaries/{id} {
+      allow read: if (accesRH() && deverrouille('rh')) || (monDossier() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+    match /rh_documents/{id} {
+      allow read: if (accesRH() && deverrouille('rh'))
+        || (monDossier() && resource.data.uid == request.auth.uid && resource.data.confidentiel == false);
+      allow write: if false;
+    }
+    match /rh_alertes/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
+    match /rh_audit/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
+    match /rh_secrets/{id} { allow read, write: if false; }
     match /rh_conges/{id} {
       allow read: if accesRH() && deverrouille('rh');
       allow write: if false;

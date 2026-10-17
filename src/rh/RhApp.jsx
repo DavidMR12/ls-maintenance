@@ -6,7 +6,7 @@
 // =============================================================
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText,
+  User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText, FolderOpen,
 } from "lucide-react";
 import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
@@ -20,6 +20,7 @@ import {
 } from "../../functions/shared/rh/index.js";
 import { suivreConfigRH, suivreAbsences, suivreConges, envoyerPieceRH, envoyerCertificatRH, lienCertificat, commandeRH } from "./rh-service";
 import { exporterAbsences, exporterFicheAgent, libelleMoisRH } from "./pdf-rh";
+import { useDossiers, Dossiers, AlertesEcheances, ReferentielPieces } from "./DossiersRH";
 
 export { accesRH };
 
@@ -51,15 +52,19 @@ export default function RhApp({ session, onMenu, onToast }) {
   const u = session;
   const agents = useMemo(() => agentsRH(personnel?.personnel || [], utilisateurs), [personnel, utilisateurs]);
   const lignes = useMemo(() => lignesPointage(absences || [], conges), [absences, conges]);
-  const vues = ["tableau", "pointage", "conges", "agents", peutParametrerRH(u) && "param"].filter(Boolean);
+  // Navigation : Tableau, Absences, Congés, Agents (administratifs), Dossiers (tout le personnel, RH V2) ;
+  // Paramètres depuis le Tableau
+  const vues = ["tableau", "pointage", "conges", "agents", "dossiers"];
   const [vue, setVue] = useState("tableau");
+  const [dossierOuvert, setDossierOuvert] = useState(null);
   const [ficheAgent, setFicheAgent] = useState(null);
   const ouvrirAgent = (cle) => { setFicheAgent(cle); setVue("agents"); };
 
   if (!config || (ouvert && absences === null)) {
     return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
   }
-  const ctx = { u, config, agents, absences, conges, lignes, utilisateurs, onToast, ouvrirAgent };
+  const ctx = { u, config, agents, absences, conges, lignes, utilisateurs, onToast, ouvrirAgent,
+    ouvrirDossier: (m) => { setDossierOuvert(m); setVue("dossiers"); }, ouvrirParametres: peutParametrerRH(u) ? () => setVue("param") : null };
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
       <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
@@ -87,6 +92,7 @@ export default function RhApp({ session, onMenu, onToast }) {
           </div>
         )}
         {vue === "tableau" && <TableauDeBord {...ctx} />}
+        <EcransDossiers vue={vue} ctx={ctx} ouvert={dossierOuvert} setOuvert={setDossierOuvert} />
         {vue === "pointage" && <Pointage {...ctx} />}
         {vue === "conges" && <Conges {...ctx} />}
         {vue === "agents" && (ficheAgent
@@ -97,11 +103,11 @@ export default function RhApp({ session, onMenu, onToast }) {
       </main>
 
       {ouvert && <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-        <div className={`max-w-3xl mx-auto grid ${vues.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+        <div className="max-w-3xl mx-auto grid grid-cols-5">
           {vues.map((v) => {
-            const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], param: [Settings, "Paramètres"] }[v];
+            const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], dossiers: [FolderOpen, "Dossiers"] }[v];
             return (
-              <button key={v} onClick={() => { setVue(v); if (v === "agents") setFicheAgent(null); }}
+              <button key={v} onClick={() => { setVue(v); if (v === "agents") setFicheAgent(null); if (v === "dossiers") setDossierOuvert(null); }}
                 className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>
                 <I className="w-5 h-5" />{l}
               </button>
@@ -111,6 +117,22 @@ export default function RhApp({ session, onMenu, onToast }) {
       </nav>}
     </div>
   );
+}
+
+/**
+ * Écrans des dossiers salariés (RH V2) : abonnements ouverts une fois le module déverrouillé ; échéances et conformité
+ * sur le Tableau, liste et fiches dans Dossiers, référentiel des pièces dans les Paramètres.
+ */
+function EcransDossiers({ vue, ctx, ouvert, setOuvert }) {
+  const dossiers = useDossiers();
+  const personnes = ctx.utilisateurs.filter((x) => x.actif !== false);
+  if (vue === "tableau") return (<>
+    {ctx.ouvrirParametres && <button onClick={ctx.ouvrirParametres} className="w-full py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2"><Settings className="w-4 h-4" /> Paramètres RH</button>}
+    <AlertesEcheances dossiers={dossiers} onOuvrir={ctx.ouvrirDossier} onToast={ctx.onToast} />
+  </>);
+  if (vue === "dossiers") return <Dossiers u={ctx.u} dossiers={dossiers} onToast={ctx.onToast} ouvert={ouvert} setOuvert={setOuvert} personnes={personnes} />;
+  if (vue === "param") return <ReferentielPieces u={ctx.u} dossiers={dossiers} onToast={ctx.onToast} />;
+  return null;
 }
 
 /** Agents en alerte « Absences répétées » aujourd'hui */

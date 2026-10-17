@@ -30,6 +30,8 @@ export { onEntreeMaintenanceEcrite, onDemandeRepriseEcrite } from "./reprise-mai
 export { onPanneOperationsEcrite, alertesOperations } from "./operations.js";
 // Pointage : rappels de la situation du jour (toutes les 15 minutes)
 export { rappelsPointage } from "./pointage.js";
+// Module RH V2 : échéances des pièces des dossiers salariés (tous les jours à 6 h)
+export { alertesRH } from "./rh-dossiers.js";
 
 const REGION = "europe-west1";
 const JETON_INVALIDE = new Set([

@@ -15,6 +15,7 @@ import CaisseApp from "./caisse/CaisseApp";
 import PointageApp, { accesPointage } from "./pointage/PointageApp";
 import { suivreConfigPointage, suivreEquipes } from "./pointage/pointage-service";
 import RhApp, { accesRH } from "./rh/RhApp";
+import { MonDossier } from "./rh/DossiersRH";
 import OperationsApp, { accesOps } from "./operations/OperationsApp";
 import { suivreConfigOps } from "./operations/operations-service";
 import { suivreConfigRH } from "./rh/rh-service";
@@ -1072,7 +1073,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 82 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 83 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1106,18 +1107,21 @@ export default function App() {
   // Portail : choix du module (Maintenance, Caisse, Pointage) selon les accès de la personne
   const modules = modeComptes
     ? [session.roleMaintenance && "maintenance", session.roleCaisse && "caisse",
-      accesPointage(session, configPointage, equipesPointage) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations"].filter(Boolean)
+      accesPointage(session, configPointage, equipesPointage) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations",
+      // Mon dossier RH : le salarié avec un mot de passe personnel (les gestionnaires RH passent par le module RH)
+      configRH && !accesRH(session, configRH) && annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel" && "dossier"].filter(Boolean)
     : ["maintenance"];
   const moduleActif = modules.includes(module) ? module : modules.length === 1 ? modules[0] : null;
   if (modeComptes && !moduleActif) {
     return <Portail session={session} modules={modules} onChoisir={choisirModule} onDeconnexion={seDeconnecter} version={VERSION} />;
   }
-  if (moduleActif === "caisse" || moduleActif === "pointage" || moduleActif === "rh" || moduleActif === "operations") {
+  if (moduleActif === "caisse" || moduleActif === "pointage" || moduleActif === "rh" || moduleActif === "operations" || moduleActif === "dossier") {
     return (
       <>
         {moduleActif === "caisse"
           ? <CaisseApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : moduleActif === "rh" ? <RhApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
+          : moduleActif === "dossier" ? <MonDossier session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : moduleActif === "operations" ? <OperationsApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : <PointageApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />}
         {menuOuvert && (
@@ -1384,7 +1388,8 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version }) {
     caisse: { titre: "Caisse", sous: "Demandes de dépenses, validations, paiements", icon: Wallet, couleur: "from-ls-orange-500 to-ls-orange-600" },
     pointage: { titre: "Pointage", sous: "Situation du jour, équipe, présence sur site", icon: CalendarCheck, couleur: "from-emerald-600 to-emerald-700" },
     operations: { titre: "Opérations", sous: "Départs, arrivées, affectations par site et Hors site", icon: TruckIcon, couleur: "from-slate-700 to-slate-800" },
-    rh: { titre: "RH", sous: "Absences, congés et alertes du personnel administratif", icon: Users, couleur: "from-indigo-600 to-indigo-700" },
+    rh: { titre: "RH", sous: "Dossiers du personnel, absences, congés et alertes", icon: Users, couleur: "from-indigo-600 to-indigo-700" },
+    dossier: { titre: "Mon dossier RH", sous: "Mes pièces (identité, permis, diplômes…) et leurs échéances", icon: Users, couleur: "from-indigo-500 to-indigo-600" },
   };
   return (
     <div className="min-h-screen bg-gradient-to-br from-ls-blue-700 via-ls-blue-600 to-ls-blue-800 flex items-center justify-center p-4">
