@@ -14,7 +14,7 @@ import { getMessaging } from "firebase-admin/messaging";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import {
   nettoyerLigne, nettoyerEntete, controlerSoumission, doublonsPieces, decider, recevoir, monter, peutCloturer, demandeMiroir, miroirApresDecision,
-  idMiroir, quiPrevenir, ETAPES, norm, totalLigne,
+  idMiroir, quiPrevenir, ETAPES, norm, totalLigne, estPneu,
 } from "./shared/maintenance/pieces.js";
 import { fusionnerConfig, cleCompteur, formaterNumero, avecEtat } from "./shared/caisse/index.js";
 import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
@@ -267,7 +267,9 @@ async function receptionnerPieces(request) {
     const s = await tx.get(ref);
     const d = { id, ...s.data() };
     const n = metier(() => recevoir(d, { lignes: lignesRecues, bl: request.data?.bl, photo, par: signature(u), at: now, observation: request.data?.observation }));
-    const articles = await Promise.all(lignesRecues.filter((x) => x.conforme > 0).map(async (x) => ({ x, a: await articleStock(tx, d.site, d.lignes[x.index]) })));
+    // Les pneus n'entrent pas dans le stock des pièces : ils s'enregistrent un par un dans le registre Pneumatiques
+    const pneus = lignesRecues.filter((x) => x.conforme > 0 && estPneu(d.lignes[x.index]?.designation, d.lignes[x.index]?.famille));
+    const articles = await Promise.all(lignesRecues.filter((x) => x.conforme > 0 && !pneus.includes(x)).map(async (x) => ({ x, a: await articleStock(tx, d.site, d.lignes[x.index]) })));
     for (const { x, a } of articles) {
       const l = d.lignes[x.index];
       if (a) tx.update(a.ref, { quantity: FieldValue.increment(x.conforme), updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp() });
@@ -275,7 +277,8 @@ async function receptionnerPieces(request) {
       tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "piece_recue", maintenancier: u.nom, statut: "termine", site: d.site, piece: l.designation, quantite: x.conforme,
         camion: d.immat, montant: null, prix_unitaire: l.pu || null, fournisseur: l.fournisseur, origine: "demande_pieces", pdr: id, description: `Réception ${id} · BL ${texte(request.data?.bl, 60)}` });
     }
-    tx.update(ref, { lignes: n.lignes, receptions: n.receptions, statut: n.statut, ...(n.recueLe ? { recueLe: n.recueLe } : {}), majLe: now,
+    if (pneus.length) n.receptions.at(-1).pneusAEnregistrer = pneus.map((x) => ({ ligne: x.index, quantite: x.conforme }));
+    tx.update(ref, { lignes: n.lignes, receptions: n.receptions, statut: n.statut, ...(n.recueLe ? { recueLe: n.recueLe } : {}), majLe: now, ...(pneus.length ? { pneusAEnregistrer: true } : {}),
       histo: FieldValue.arrayUnion(histo(u, n.statut === "recue" ? "Réception complète" : "Réception partielle", `BL ${texte(request.data?.bl, 60)}${n.receptions.at(-1).anomalies.length ? " · anomalie(s)" : ""}`)) });
   });
   await prevenir([d0.demandeur.uid], { titre: `📦 Pièces reçues : ${d0.immat}`, corps: `${id} · BL ${texte(request.data?.bl, 60)}`, tag: `pdr-${id}-rec` }).catch(() => {});
@@ -297,9 +300,11 @@ async function monterPiece(request) {
     const index = Number(request.data?.index);
     const n = metier(() => monter(d, { index, qte: request.data?.qte, technicien: request.data?.technicien, ot: request.data?.ot, at: now, par: signature(u) }));
     const l = d.lignes[index]; const q = Number(request.data.qte);
-    const a = await articleStock(tx, d.site, l);
+    const pneu = estPneu(l.designation, l.famille);
+    const a = pneu ? null : await articleStock(tx, d.site, l);
     if (a) tx.update(a.ref, { quantity: FieldValue.increment(-q), updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp() });
-    tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "piece_changee", maintenancier: texte(request.data?.technicien, 80) || u.nom, statut: "termine", site: d.site, camion: d.immat,
+    // Pneus : le montage se fait dans le registre Pneumatiques (position, n° de série) ; ici on trace seulement la demande
+    if (!pneu) tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "piece_changee", maintenancier: texte(request.data?.technicien, 80) || u.nom, statut: "termine", site: d.site, camion: d.immat,
       piece: l.designation, quantite: q, provenance: "demande_pieces", validation: "validee", validatedBy: u.nom, validatedAt: new Date(now).toISOString(), ot_numero: texte(request.data?.ot, 30) || null,
       stockId: a?.ref.id || null, pdr: id, montant: null, description: `Montage ${id}` });
     const cloture = peutCloturer(n);

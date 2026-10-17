@@ -22,6 +22,18 @@ export const FAMILLES_PIECES = {
   hydraulique: "Hydraulique", carrosserie: "Carrosserie", consommables: "Consommables", autre: "Autre",
 };
 
+/**
+ * Un pneu (enveloppe) se suit UNIQUEMENT dans le registre Pneumatiques (un pneu = un numéro de série), jamais comme
+ * pièce de stock (demande du 17/10/2026 : 80 pneus de Tongon saisis en « pièce » n'apparaissaient pas dans les
+ * pneumatiques). Les consommables de pneumatique (chambre à air, valve, rustine, jante…) restent des pièces.
+ */
+export function estPneu(designation, famille = "") {
+  const t = String(designation || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/chambre|valve|rustine|jante|gonfl|compresseur|demonte|cric|ecrou|goujon|enjoliveur|colle|patch|mastic|manometre|\bcle\b/.test(t)) return false;
+  return /\bpneu|pneumatique|\benveloppe/.test(t) || (/pneumatique/.test(String(famille || "").toLowerCase()) && !t);
+}
+export const MESSAGE_PNEU = "Les pneus se suivent un par un (n° de série) dans Pneumatiques : enregistrez-les dans Pneumatiques > Entrée en stock (ou réception d'un lot dans la Caisse), pas comme une pièce.";
+
 // ---------------------------------------------------------------- Circuit d'approbation (§14)
 export const ETAPES = [
   { niveau: 1, cle: "superviseur", label: "Superviseur désigné", qui: "superviseur" },

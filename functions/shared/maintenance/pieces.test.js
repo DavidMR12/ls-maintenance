@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import {
   nettoyerLigne, nettoyerEntete, controlerSoumission, doublonsPieces, decider, peutDecider, recevoir, monter, peutCloturer, demandeMiroir,
-  miroirApresDecision, totalDemande, visasValables,
+  miroirApresDecision, totalDemande, visasValables, estPneu,
 } from "./pieces.js";
 import { fusionnerConfig } from "../caisse/config.js";
 import { peutValider } from "../caisse/permissions.js";
@@ -83,5 +83,12 @@ describe("M2 — réception, montage, clôture", () => {
     expect(d.statut).toBe("recue");
     d = monter(d, { index: 1, qte: 1, technicien: "KONE", at: 8 });
     expect([d.statut, peutCloturer(d), d.lignes[0].montages[0].ot]).toEqual(["montee", true, "OT-2026-0012"]);
+  });
+});
+
+describe("Pneus : un seul circuit (registre Pneumatiques)", () => {
+  it("un pneu n'est jamais une pièce de stock ; les consommables de pneumatique, si", () => {
+    expect(["Pneu 315/80 R22.5", "PNEUS 12R22.5", "Pneumatique Michelin", "pneu neuf"].map((x) => estPneu(x))).toEqual([true, true, true, true]);
+    expect(["Chambre à air 1200R20", "Valve de pneu", "Jante 22.5", "Rustine pneu", "Plaquettes de frein", "Clé à roue pneu"].map((x) => estPneu(x))).toEqual([false, false, false, false, false, false]);
   });
 });

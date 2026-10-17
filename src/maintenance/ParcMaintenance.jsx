@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, ClipboardCheck, AlertTriangle, ShieldAlert, CircleDot, Droplets, ShoppingCart, ClipboardList, PackageCheck, Bell, History,
-  ChevronLeft, Loader2, Check, X, Plus, Camera,
+  ChevronLeft, Loader2, Check, X, Plus, Camera, Gauge, FileText,
 } from "lucide-react";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
@@ -66,8 +66,10 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
     ["journal", "Enregistrer la journée", ClipboardCheck, "from-emerald-600 to-emerald-700", () => onVue("journal")],
     ["panne", "Déclarer une panne", AlertTriangle, "from-red-600 to-red-700", () => onNouveau("panne")],
     ["accident", "Accident / incident", ShieldAlert, "from-rose-700 to-rose-800", () => onNouveau("accident")],
-    ["pneus", "Pneumatiques", CircleDot, "from-slate-700 to-slate-800", () => onVue("parc")],
+    ["pneus", "Pneumatiques", CircleDot, "from-slate-700 to-slate-800", () => onVue("pneus")],
     ["entretien", "Entretien & lavage", Droplets, "from-teal-600 to-teal-700", () => onNouveau("maintenance_journaliere")],
+    ["suivi_entretien", "Suivi entretien (vidanges, compteurs)", Gauge, "from-cyan-600 to-cyan-700", () => onVue("entretien")],
+    ["suivi_admin", "Suivi administratif (VT, assurance)", FileText, "from-indigo-600 to-indigo-700", () => onVue("administratif")],
     ["pieces", "Demander des pièces", ShoppingCart, "from-purple-700 to-purple-800", () => onVue("pieces")],
     ["bt", "Bons de travail", ClipboardList, "from-ls-blue-600 to-ls-blue-700", () => onVue("open")],
     ["reception", "Réception & montage", PackageCheck, "from-amber-600 to-amber-700", () => onVue("stock")],

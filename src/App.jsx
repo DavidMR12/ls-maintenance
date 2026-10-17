@@ -21,6 +21,7 @@ import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
 import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
 import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
 import { DemandesPieces } from "./maintenance/DemandesPieces";
+import { estPneu, MESSAGE_PNEU } from "../functions/shared/maintenance/pieces.js";
 import { RapportsMaintenance } from "./maintenance/RapportsMaintenance";
 import { statutPhotos, LIBELLES_PHOTO, TYPES_ACCIDENT, GRAVITES, diagnosticComplet } from "../functions/shared/maintenance/etats.js";
 import OperationsApp, { accesOps } from "./operations/OperationsApp";
@@ -529,7 +530,7 @@ export default function App() {
   const [view, setView] = useState(() => {
     // Lien d'une notification Maintenance (ex. « /?vue=dispo ») : ouvre directement la vue
     const v = new URLSearchParams(window.location.search).get("vue");
-    return ["dispo", "journal", "pieces", "rapports"].includes(v) ? v : "home";
+    return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif"].includes(v) ? v : "home";
   });
   // Maintenance V5 : fiche de diagnostic ouverte (panne)
   const [ficheDiagId, setFicheDiagId] = useState(null);
@@ -1106,7 +1107,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 92 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 93 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1296,22 +1297,19 @@ export default function App() {
         {view === "alertes" && (
           <AlertesView alertes={alertes} notifStatut={notifStatut} onActiverNotif={activerNotifications}
             pushActif={!!pushToken} pushDispo={!!VAPID_PUBLIC_KEY} onActiverPush={activerPush} onDesactiverPush={desactiverPush}
-            onAction={(act) => { if (act?.parcTab) setParcTab(act.parcTab); setView(act?.view || "home"); }} />
+            onAction={(act) => setView(act?.view === "parc" ? ({ fiches: "administratif", compteurs: "entretien", pneus: "pneus" }[act.parcTab] || "entretien") : act?.view || "home")} />
         )}
-        {view === "parc" && (
+        {/* Ancien onglet « Parc » réparti en trois rubriques de l'accueil (demande du 17/10/2026) */}
+        {["entretien", "pneus", "administratif"].includes(view) && (
           <div className="pt-4">
-            <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl mx-4">
-              {[["compteurs", "Compteurs"], ["pneus", "Pneus"], ["fiches", "Fiches & échéances"]].map(([id, label]) => (
-                <button key={id} onClick={() => setParcTab(id)}
-                  className={`py-2.5 rounded-lg font-bold text-xs ${parcTab === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
-                  {label}
-                </button>
-              ))}
+            <div className="px-4 flex items-center justify-between">
+              <button onClick={() => setView("home")} className="text-sm font-bold text-ls-blue-700">‹ Accueil</button>
+              <h2 className="text-lg font-black text-ls-blue-700">{{ entretien: "Suivi entretien", pneus: "Pneumatiques", administratif: "Suivi administratif" }[view]}</h2>
             </div>
-            {parcTab === "fiches" ? (
+            {view === "administratif" ? (
               <FichesView entries={entries} pneus={pneus}
                 onMaj={(camion, doc_type) => { setNewPreset({ type: "document_admin", camion, doc_type }); setView("new"); }} />
-            ) : parcTab === "compteurs" ? (
+            ) : view === "entretien" ? (
               <ParcView entries={entries} journalPneus={journalPneus}
                 onQuickReleve={handleQuickReleve}
                 onNewReleve={(camion) => { setNewPreset({ type: "releve_compteur", camion }); setView("new"); }} />
@@ -2437,6 +2435,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
   // Achat répété : même pièce pour le même engin dans les 90 jours (éléments filtrants exclus) → motif obligatoire
   const repetitions = useMemo(() => (estAchat && camion ? achatsRepetesMaintenance(entries, { piece: finalPiece, camion }) : []),
     [estAchat, camion, finalPiece, entries]);
+  // Un pneu (enveloppe) ne se suit que dans Pneumatiques : pas d'entrée, de sortie ni de rebut comme une pièce
+  const pneuCommePiece = ["piece_recue", "piece_changee", "rebut"].includes(type) && estPneu(finalPiece);
   const requiresClosure = typeObj?.requiresClosure;
   const engin = getEngin(camion);
   // Un attelage n'a pas de compteur ; sinon on n'affiche que le compteur de l'engin (km ou heures)
@@ -2475,6 +2475,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
     && (estAchat ? fournisseur.trim().length > 0 : true)
     && (repetitions.length ? motifRepetition.trim().length >= 4 : true)
     && (TYPES_SIGNES.includes(type) ? !!signature : true)
+    && !pneuCommePiece
     && (type === "achat" ? ((camion || achatGeneral) && site) : true)
     && (isAttente ? (finalPiece && fournisseur.trim().length > 0 && datePrevue && camion) : true)
     && !saving;
@@ -3088,6 +3089,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel }) {
             </section>
           )}
 
+          {pneuCommePiece && (
+            <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-800 font-bold">🛞 {MESSAGE_PNEU}</div>
+          )}
           <section>
             <SectionLabel>Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : type === "releve_compteur" ? "du tableau de bord (recommandé)" : isDocAdmin ? "du justificatif (recommandé)" : estAchat ? "de la facture / du reçu (exigée pour la validation)" : "(optionnel)"}</SectionLabel>
             <label className="flex flex-col items-center justify-center w-full px-4 py-6 rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-slate-400 cursor-pointer">
@@ -5823,7 +5827,9 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
   const ruptures = siteStock.filter((it) => (Number(it.quantity) || 0) === 0).length;
 
   const finalPart = form.part === "Autre pièce" ? form.partCustom.trim() : form.part;
-  const canSave = finalPart && form.magasin && (form.destination !== "Camion" || form.camion) && !!signatureRecep;
+  // Un pneu (enveloppe) ne s'enregistre pas comme pièce : registre Pneumatiques (un numéro de série par pneu)
+  const pneuCommePiece = estPneu(finalPart);
+  const canSave = finalPart && form.magasin && (form.destination !== "Camion" || form.camion) && !!signatureRecep && !pneuCommePiece;
 
   const onPhoto = (e) => {
     const f = e.target.files?.[0];
@@ -6203,6 +6209,7 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
               className="flex-1 py-3 rounded-lg bg-white border-2 border-slate-200 font-bold text-slate-700">
               Annuler
             </button>
+            {pneuCommePiece && <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-800 font-bold mb-2">🛞 {MESSAGE_PNEU}</div>}
             <button onClick={handleSubmit} disabled={!canSave}
               className="flex-[2] py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
               <Save className="w-5 h-5" /> Enregistrer
@@ -7366,7 +7373,7 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
 function BottomNav({ view, setView, pendingCount = 0 }) {
   const tabs = [
     { id: "home", label: "Accueil", icon: ListChecks },
-    { id: "parc", label: "Parc", icon: Gauge },
+    { id: "dispo", label: "Tableau", icon: Gauge },
     { id: "stock", label: "Stock", icon: Warehouse },
     { id: "control", label: "Contrôle", icon: ClipboardCheck, badge: pendingCount },
     { id: "history", label: "Histo.", icon: HistoryIcon },
