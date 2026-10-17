@@ -522,6 +522,12 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
     // Sans site : le superviseur garde l'accès au module en consultation (retrait par le bouton « Retirer »)
     return { ...v, superviseurs: [...reste, n] };
   });
+  // Tous les sites d'un coup (demande de David, 18/10/2026) : pour un superviseur, ou pour tous les superviseurs de la liste
+  const tousSites = contextes.filter((x) => x !== HORS_SITE);
+  const tousSitesPourTous = () => {
+    setC((v) => ({ ...v, superviseurs: v.superviseurs.map((x) => ({ ...x, sites: [...tousSites] })) }));
+    onToast(`Tous les sites cochés pour ${c.superviseurs.length} superviseur(s) : « Enregistrer les paramètres » pour valider`);
+  };
   const retirerSup = (uid) => setC((v) => ({ ...v, superviseurs: v.superviseurs.filter((y) => y.uid !== uid) }));
   /**
    * « Tous les superviseurs » (demande de David, 18/10/2026) : chaque compte dont le poste contient SUPERVISEUR est ajouté ;
@@ -565,7 +571,8 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
       {liste("hse", "Responsable HSE (équipes HSE)", "Déclare les équipes HSE sur tous les sites et consulte le module ; ne saisit ni affectation ni convoi.")}
       <Carte titre={`Superviseurs de site (${c.superviseurs.length})`}>
         <button onClick={tousLesSuperviseurs} className="w-full py-2 rounded-lg bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-800 font-bold text-sm">Tous les superviseurs (comptes dont le poste contient « superviseur »)</button>
-        <p className="text-xs text-slate-500">Sans site coché : accès au module en consultation. Les sites cochés donnent la saisie sur ces sites.</p>
+        {c.superviseurs.length > 0 && <button onClick={tousSitesPourTous} className="w-full py-2 rounded-lg bg-white border-2 border-ls-blue-300 text-ls-blue-800 font-bold text-sm">Tous les sites pour tous les superviseurs ({c.superviseurs.length})</button>}
+        <p className="text-xs text-slate-500">Sans site coché : accès au module en consultation. Les sites cochés donnent la saisie sur ces sites. « Hors site » reste à cocher séparément.</p>
         {c.superviseurs.map((s) => (
           <div key={s.uid} className="text-sm py-1 border-b border-slate-100 flex items-center gap-2">
             <span className="flex-1 min-w-0"><b>{s.nom}</b> · {s.sites.join(", ") || <span className="text-amber-700">consultation (aucun site)</span>}{s.horsSite ? " · Hors site" : ""}</span>
@@ -578,7 +585,13 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
         </Champ>
         {choisi && (
           <div className="rounded-lg bg-slate-50 p-2 space-y-1">
-            <div className="text-xs font-bold text-slate-600">Sites de {choisi.nom}</div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-600">Sites de {choisi.nom}</span>
+              <span className="flex gap-1">
+                <button onClick={() => majSup(choisi, { sites: [...tousSites] })} className="px-2 py-1 rounded-md bg-ls-blue-700 text-white text-[11px] font-bold">Tous les sites</button>
+                <button onClick={() => majSup(choisi, { sites: [] })} className="px-2 py-1 rounded-md bg-slate-200 text-slate-700 text-[11px] font-bold">Aucun</button>
+              </span>
+            </div>
             <div className="grid grid-cols-2 gap-1 max-h-48 overflow-y-auto">
               {contextes.filter((x) => x !== HORS_SITE).map((site) => (
                 <label key={site} className="flex items-center gap-1.5 text-xs">
