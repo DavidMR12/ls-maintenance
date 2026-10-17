@@ -23,6 +23,7 @@ import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./mai
 import { DemandesPieces } from "./maintenance/DemandesPieces";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
 import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe } from "../functions/shared/maintenance/cycle.js";
+import { OngletPneumatiques, ReprisePneus } from "./maintenance/PneusStock";
 import { RapportsMaintenance } from "./maintenance/RapportsMaintenance";
 import { statutPhotos, LIBELLES_PHOTO, TYPES_ACCIDENT, GRAVITES, diagnosticComplet } from "../functions/shared/maintenance/etats.js";
 import OperationsApp, { accesOps } from "./operations/OperationsApp";
@@ -1066,7 +1067,8 @@ export default function App() {
       type: "piece_recue", maintenancier: me, statut: "termine",
       site: data.site, piece: data.part, quantite: Number(data.quantity) || 0,
       emplacement: data.emplacement || null, prix_unitaire: data.prix_unitaire || null,
-      montant: data.prix_unitaire ? data.prix_unitaire * (Number(data.quantity) || 0) : null,
+      // Avenant V94 : une entrée au Stock n'est jamais un achat repris dans la Caisse (les achats passent par une demande)
+      montant: null,
       camion: data.camion || null, stockId: id, origine: "reception_stock", signature: signatureDe(imageSignature, me),
     }).catch(() => {});
     showToast(
@@ -1101,7 +1103,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 95 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 96 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1257,7 +1259,7 @@ export default function App() {
             onCloseTask={(entry) => setCloseTarget(entry)} />
         )}
         {view === "stock" && (
-          <StockView stock={stock} entries={entries} isAdmin={isAdmin}
+          <StockView stock={stock} entries={entries} isAdmin={isAdmin} pneus={pneus} session={session} cfgOps={configOps} sites={SITES} onToast={showToast}
             onAdd={handleStockAdd}
             onAdjust={handleStockAdjust}
             onDelete={handleStockDelete} />
@@ -5659,7 +5661,7 @@ function AjustementStock({ item, onAdjust, onClose }) {
   );
 }
 
-function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
+function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onToast, onAdd, onAdjust, onDelete }) {
   const [ajuste, setAjuste] = useState(null); // id de l'article en cours d'ajustement
   const [site, setSite] = useState("__all__");
   const allSites = site === "__all__";
@@ -5757,7 +5759,11 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
   const finalPart = form.part === "Autre pièce" ? form.partCustom.trim() : form.part;
   // Un pneu (enveloppe) ne s'enregistre pas comme pièce : registre Pneumatiques (un numéro de série par pneu)
   const pneuCommePiece = estPneu(finalPart);
-  const canSave = finalPart && form.magasin && (form.destination !== "Camion" || form.camion) && !!signatureRecep && !pneuCommePiece;
+  // Avenant V94 (T11) : la même entrée (pièce, magasin, quantité) déjà enregistrée il y a moins de 15 minutes est un doublon probable
+  const doublonRecent = finalPart && form.magasin ? entries.find((e) => e.type === "piece_recue" && String(e.piece || "").trim().toLowerCase() === finalPart.trim().toLowerCase()
+    && e.site === form.magasin && Number(e.quantite) === Number(form.quantity) && Date.now() - ((typeof e.ts === "string" ? Date.parse(e.ts) : e.ts?.seconds ? e.ts.seconds * 1000 : e.ts?.toMillis?.()) || 0) < 15 * 60000) : null;
+  const [pasDoublon, setPasDoublon] = useState(false);
+  const canSave = finalPart && form.magasin && (form.destination !== "Camion" || form.camion) && !!signatureRecep && !pneuCommePiece && (!doublonRecent || pasDoublon);
 
   const onPhoto = (e) => {
     const f = e.target.files?.[0];
@@ -5860,8 +5866,8 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
       </div>
 
       {/* Onglets : articles / mouvements */}
-      <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
-        {[["articles", "Articles en stock"], ["mouvements", "Entrées / sorties"]].map(([id, label]) => (
+      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+        {[["articles", "Pièces"], ["pneus", "Pneumatiques"], ["mouvements", "Entrées / sorties"]].map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)}
             className={`py-2.5 rounded-lg font-bold text-sm transition-colors ${
               tab === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"
@@ -5871,6 +5877,8 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
         ))}
       </div>
 
+      {/* Avenant V94b : même source que le registre Pneumatiques (pas de stock parallèle) */}
+      {tab === "pneus" && <OngletPneumatiques session={session} cfgOps={cfgOps} sites={sites || []} pneus={pneus} site={allSites ? "" : site} onToast={onToast} />}
       {tab === "mouvements" && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -6138,6 +6146,12 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
               Annuler
             </button>
             {pneuCommePiece && <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-800 font-bold mb-2">🛞 {MESSAGE_PNEU}</div>}
+            {doublonRecent && (
+              <label className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 mb-2 flex items-start gap-2">
+                <input type="checkbox" checked={pasDoublon} onChange={(e) => setPasDoublon(e.target.checked)} className="mt-1" />
+                <span><b>Même entrée déjà enregistrée</b> par {(doublonRecent.maintenancier || "").split(" (")[0]} il y a moins de 15 minutes ({doublonRecent.quantite} × {doublonRecent.piece}, {doublonRecent.site}). Cochez seulement s'il s'agit d'une autre livraison.</span>
+              </label>
+            )}
             <button onClick={handleSubmit} disabled={!canSave}
               className="flex-[2] py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
               <Save className="w-5 h-5" /> Enregistrer
@@ -6209,6 +6223,12 @@ function StockView({ stock, entries, isAdmin, onAdd, onAdjust, onDelete }) {
                 </div>
                 {ajuste === it.id && (
                   <AjustementStock item={it} onAdjust={onAdjust} onClose={() => setAjuste(null)} />
+                )}
+                {estPneu(it.part) && qty > 0 && (
+                  <div className="mt-2 rounded-lg bg-red-50 border border-red-200 p-2 text-xs text-red-900">
+                    <b>Pneus saisis comme pièce.</b> Ils doivent être suivis un par un dans Pneumatiques.
+                    {isAdmin && <ReprisePneus item={it} onToast={onToast} />}
+                  </div>
                 )}
               </div>
             );

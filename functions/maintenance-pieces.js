@@ -17,6 +17,7 @@ import {
   idMiroir, quiPrevenir, ETAPES, norm, totalLigne, estPneu, stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, URGENCES,
   achatsDeLaPiece, clePiece,
 } from "./shared/maintenance/pieces.js";
+import { preparerLot } from "./maintenance-lots.js";
 import { fusionnerConfig, avecEtat } from "./shared/caisse/index.js";
 import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
 
@@ -298,6 +299,14 @@ async function receptionnerPieces(request) {
     // Les pneus n'entrent pas dans le stock des pièces : ils s'enregistrent un par un dans le registre Pneumatiques
     const pneus = lignesRecues.filter((x) => x.conforme > 0 && estPneu(d.lignes[x.index]?.designation, d.lignes[x.index]?.famille));
     const articles = await Promise.all(lignesRecues.filter((x) => x.conforme > 0 && !pneus.includes(x)).map(async (x) => ({ x, a: await articleStock(tx, d.site, d.lignes[x.index]) })));
+    // Pneus reçus : un lot « séries à compléter » par ligne, sur le site de la demande (les fiches naissent avec leur n° de série)
+    const lots = [];
+    for (const x of pneus) {
+      const l = d.lignes[x.index];
+      lots.push(await preparerLot(tx, { site: d.site, qte: x.conforme, marque: (l.marque || "").toUpperCase(), dim: l.ref || l.designation, qual: "Neuf", fournisseur: l.fournisseur || "",
+        fact: texte(request.data?.bl, 60), pu: l.pu || 0, date: new Date(now).toISOString().slice(0, 10), note: `${l.designation} · demande ${id}` }, { origine: "demande", par: signature(u), extra: { pdr: id, ligne: x.index } }));
+    }
+    lots.forEach((p) => p.ecrire());
     for (const { x, a } of articles) {
       const l = d.lignes[x.index];
       if (a) tx.update(a.ref, { quantity: FieldValue.increment(x.conforme), updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp() });
@@ -305,7 +314,7 @@ async function receptionnerPieces(request) {
       tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "piece_recue", maintenancier: u.nom, statut: "termine", site: d.site, piece: l.designation, quantite: x.conforme,
         camion: d.immat, montant: null, prix_unitaire: l.pu || null, fournisseur: l.fournisseur, origine: "demande_pieces", pdr: id, description: `Réception ${id} · BL ${texte(request.data?.bl, 60)}` });
     }
-    if (pneus.length) n.receptions.at(-1).pneusAEnregistrer = pneus.map((x) => ({ ligne: x.index, quantite: x.conforme }));
+    if (pneus.length) n.receptions.at(-1).pneusAEnregistrer = pneus.map((x, k) => ({ ligne: x.index, quantite: x.conforme, lot: lots[k].lot.num }));
     tx.update(ref, { lignes: n.lignes, receptions: n.receptions, statut: n.statut, ...(n.recueLe ? { recueLe: n.recueLe } : {}), majLe: now, ...(pneus.length ? { pneusAEnregistrer: true } : {}),
       histo: FieldValue.arrayUnion(histo(u, n.statut === "recue" ? "Réception complète" : "Réception partielle", `BL ${texte(request.data?.bl, 60)}${n.receptions.at(-1).anomalies.length ? " · anomalie(s)" : ""}`)) });
   });

@@ -37,7 +37,7 @@ export function estPneu(designation, famille = "") {
   if (/chambre|valve|rustine|jante|gonfl|compresseur|demonte|cric|ecrou|goujon|enjoliveur|colle|patch|mastic|manometre|\bcle\b/.test(t)) return false;
   return /\bpneu|pneumatique|\benveloppe/.test(t) || (/pneumatique/.test(String(famille || "").toLowerCase()) && !t);
 }
-export const MESSAGE_PNEU = "Les pneus se suivent un par un (n° de série) dans Pneumatiques : enregistrez-les dans Pneumatiques > Entrée en stock (ou réception d'un lot dans la Caisse), pas comme une pièce.";
+export const MESSAGE_PNEU = "Les pneus se suivent un par un (n° de série) : Stock > Pneumatiques > Réception d'un lot (numéros à compléter ensuite si besoin), pas comme une pièce.";
 
 // ---------------------------------------------------------------- Circuit d'approbation (§14)
 export const ETAPES = [

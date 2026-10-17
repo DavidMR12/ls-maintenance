@@ -1,7 +1,10 @@
 // Pneus côté Caisse : stock (dépôt et sites), réception d'un lot acheté, envois vers les
 // sites et retours au dépôt. Registre UNIQUE partagé avec la Maintenance (collection `pneus`) :
 // le montage, les permutations et la réforme se font dans la Maintenance.
-// Écritures : uniquement par les commandes serveur (functions/caisse.js).
+// Écritures : uniquement par les commandes serveur (functions/caisse.js). Avenant V94 : les lots se reçoivent dans la
+// Maintenance (Stock > Pneumatiques) ; ici, consultation des lots.
+import { useLotsPneus } from "../maintenance/PneusStock";
+import { etatLot, ORIGINES_LOT } from "../../functions/shared/maintenance/lots-pneus.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft, Plus, Search, Download, Send, Undo2, Loader2, Check, X, AlertTriangle, ImagePlus, CircleDot,
@@ -63,9 +66,7 @@ export default function Pneus({ config, utilisateur, toutes, onToast }) {
       p.position || "", p.lot || "", p.fournisseur || "", p.fact || "", formatDate(p.dateAchat || p.dateEntree)]),
   ]);
 
-  if (vue === "reception") {
-    return <ReceptionLot config={config} parCle={parCle} toutes={toutes} onToast={onToast} onRetour={() => setVue("liste")} />;
-  }
+  if (vue === "lots") return <LotsRecus onRetour={() => setVue("liste")} />;
   if (fiche) {
     const p = avecStatut.find((x) => x.serial === fiche);
     return <FichePneu p={p} depot={depot} onRetour={() => setFiche(null)} />;
@@ -76,11 +77,12 @@ export default function Pneus({ config, utilisateur, toutes, onToast }) {
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><CircleDot className="w-6 h-6" /> Pneus</h2>
         {gerer && (
-          <button onClick={() => setVue("reception")} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ls-orange-500 text-white font-bold text-sm">
-            <Plus className="w-4 h-4" /> Réception d’un lot
+          <button onClick={() => setVue("lots")} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">
+            Lots reçus
           </button>
         )}
       </div>
+      <p className="text-xs text-slate-500">Les lots de pneus se reçoivent dans la Maintenance (Stock &gt; Pneumatiques), un pneu = un n° de série. La Caisse consulte les lots, achats et paiements.</p>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {["stock", "site", "monte", "reforme"].map((st) => (
@@ -273,139 +275,25 @@ function FichePneu({ p, depot, onRetour }) {
   );
 }
 
-/** Réception d'un lot de pneus achetés : contrôles en direct, numéros de série, photos de la facture */
-function ReceptionLot({ config, parCle, toutes, onToast, onRetour }) {
-  const [v, setV] = useState({ date: aujourdhui(), fourn: "", fact: "", marque: "", dim: "", qual: "Neuf", pu: "", qte: "", dem: "", note: "" });
-  const [texte, setTexte] = useState("");
-  const [gen, setGen] = useState({ prefixe: "", debut: "", fin: "", chiffres: "" });
-  const [photos, setPhotos] = useState([]);
-  const [envoi, setEnvoi] = useState("");
-  const fichier = useRef(null);
-  const set = (k, x) => setV((y) => ({ ...y, [k]: x }));
-  const series = lireSeries(texte);
-  const valeurs = { ...v, pu: Math.round(Number(v.pu) || 0), qte: parseInt(v.qte, 10) || 0, series };
-  const ctl = controlerReception(valeurs, { pneus: parCle, photos: photos.length, demandes: toutes, aujourdhui: aujourdhui() });
-  const demandesPneus = toutes.filter((d) => d.type === "pneu" && d.statut !== "annule").map((d) => d.num);
-
-  const generer = () => {
-    try {
-      const l = genererSeries(gen);
-      setTexte((t) => [t.trim(), ...l].filter(Boolean).join("\n"));
-    } catch (e) { onToast(e.message, "err"); }
-  };
-  const ajouterPhotos = async (files) => {
-    for (const f of Array.from(files || [])) {
-      if (!f.type.startsWith("image/")) continue;
-      try { const blob = await compresserImage(f); setPhotos((p) => [...p, { blob, url: URL.createObjectURL(blob) }]); } catch { onToast("Photo illisible", "err"); }
-    }
-  };
-  const enregistrer = async () => {
-    if (ctl.bloquant || envoi) return;
-    if (series.length > MAX_PNEUS_OPERATION) { onToast(`${MAX_PNEUS_OPERATION} pneus maximum par réception`, "err"); return; }
-    try {
-      const refs = [];
-      for (let i = 0; i < photos.length; i++) {
-        setEnvoi(`Envoi de la photo ${i + 1}/${photos.length}…`);
-        refs.push(await envoyerPhotoCaisse(photos[i].blob, "Facture / BL"));
-      }
-      setEnvoi("Enregistrement du lot…");
-      const r = await commandeCaisse("receptionnerLotPneus", { v: valeurs, series, photos: refs });
-      onToast(`Lot ${r.lot} enregistré : ${r.nombre} pneu(s) au dépôt`);
-      onRetour();
-    } catch (e) {
-      onToast("❌ " + messageErreur(e), "err");
-    } finally {
-      setEnvoi("");
-    }
-  };
-
+/** Lots reçus (consultation) : quantité, numéros identifiés, origine, fournisseur, montant — avenant V94 (§7.1) */
+function LotsRecus({ onRetour }) {
+  const lots = useLotsPneus();
+  const l = (lots || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   return (
-    <div className="space-y-4">
-      <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Pneus</button>
-      <h2 className="text-xl font-black text-ls-blue-700">Réception d’un lot de pneus</h2>
-      <Carte titre="Achat">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Champ label="Date de réception" requis><input type="date" value={v.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
-          <Champ label="Fournisseur" requis><input value={v.fourn} onChange={(e) => set("fourn", e.target.value)} className={classeChamp} /></Champ>
-          <Champ label="N° facture / bon de livraison" requis><input value={v.fact} onChange={(e) => set("fact", e.target.value)} className={classeChamp} /></Champ>
-          <Champ label="Demande de paiement liée">
-            <input value={v.dem} onChange={(e) => set("dem", e.target.value.toUpperCase())} list="pneus-demandes" placeholder="ex. LS-2610-014" className={classeChamp} />
-            <datalist id="pneus-demandes">{demandesPneus.map((n) => <option key={n} value={n} />)}</datalist>
-          </Champ>
-          <Champ label="Marque" requis>
-            <input value={v.marque} onChange={(e) => set("marque", e.target.value)} list="pneus-marques" className={classeChamp} />
-            <datalist id="pneus-marques">{(config.pneuMarques || []).map((m) => <option key={m} value={m} />)}</datalist>
-          </Champ>
-          <Champ label="Dimension" requis>
-            <input value={v.dim} onChange={(e) => set("dim", e.target.value)} list="pneus-dims" placeholder="ex. 315/80 R22.5" className={classeChamp} />
-            <datalist id="pneus-dims">{(config.pneuDims || []).map((m) => <option key={m} value={m} />)}</datalist>
-          </Champ>
-          <Champ label="État">
-            <select value={v.qual} onChange={(e) => set("qual", e.target.value)} className={classeChamp}>
-              {Object.keys(QUALITES_PNEU).map((q) => <option key={q}>{q}</option>)}
-            </select>
-          </Champ>
-          <div className="grid grid-cols-2 gap-2">
-            <Champ label="Prix unitaire (F)" requis><input type="number" inputMode="numeric" min="0" value={v.pu} onChange={(e) => set("pu", e.target.value)} className={classeChamp} /></Champ>
-            <Champ label="Quantité" requis><input type="number" inputMode="numeric" min="1" value={v.qte} onChange={(e) => set("qte", e.target.value)} className={classeChamp} /></Champ>
-          </div>
-          <Champ label="Note" className="sm:col-span-2"><input value={v.note} onChange={(e) => set("note", e.target.value)} className={classeChamp} /></Champ>
-        </div>
-      </Carte>
-
-      <Carte titre={`Numéros de série (${series.length}${valeurs.qte ? ` / ${valeurs.qte}` : ""})`}>
-        <textarea rows={6} value={texte} onChange={(e) => setTexte(e.target.value)} className={`${classeChamp} font-mono text-xs`}
-          placeholder={"Un numéro par ligne (ou séparés par ; ou ,)\nCopier-coller depuis Excel accepté"} />
-        <div className="rounded-xl border-2 border-dashed border-slate-300 p-2 space-y-1.5">
-          <div className="text-xs font-bold text-slate-600">Générateur : numéros qui se suivent</div>
-          <div className="grid grid-cols-4 gap-1.5">
-            <input value={gen.prefixe} onChange={(e) => setGen((g) => ({ ...g, prefixe: e.target.value }))} placeholder="Préfixe" className={`${classeChamp} text-xs`} />
-            <input type="number" value={gen.debut} onChange={(e) => setGen((g) => ({ ...g, debut: e.target.value }))} placeholder="Début" className={`${classeChamp} text-xs`} />
-            <input type="number" value={gen.fin} onChange={(e) => setGen((g) => ({ ...g, fin: e.target.value }))} placeholder="Fin" className={`${classeChamp} text-xs`} />
-            <input type="number" value={gen.chiffres} onChange={(e) => setGen((g) => ({ ...g, chiffres: e.target.value }))} placeholder="Chiffres" className={`${classeChamp} text-xs`} />
-          </div>
-          <button type="button" onClick={generer} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white font-bold text-xs">Ajouter ces numéros</button>
-        </div>
-        {ctl.lignes.some((l) => l.st !== "ok") && (
-          <div className="flex flex-wrap gap-1">
-            {ctl.lignes.filter((l) => l.st !== "ok").slice(0, 30).map((l, i) => (
-              <span key={i} className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-red-100 text-red-800">{l.s} · {l.st === "existe" ? "déjà enregistré" : l.st === "doublon" ? "en double" : "trop court"}</span>
-            ))}
-          </div>
-        )}
-      </Carte>
-
-      <Carte titre="Photos de la facture / du bon de livraison">
-        <div className="grid grid-cols-3 gap-2">
-          {photos.map((p, i) => (
-            <div key={p.url} className="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
-              <img src={p.url} alt="" className="w-full h-full object-cover" />
-              <button type="button" onClick={() => setPhotos((x) => x.filter((_, j) => j !== i))} aria-label="Retirer"
-                className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center"><X className="w-3.5 h-3.5" /></button>
+    <div className="space-y-3">
+      <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700">‹ Pneus</button>
+      <h2 className="text-xl font-black text-ls-blue-700">Lots de pneus reçus</h2>
+      <Carte titre={`${l.length} lot(s)`}>
+        {lots === null ? <p className="text-sm text-slate-500">Chargement…</p> : l.map((x) => {
+          const e = etatLot(x);
+          return (
+            <div key={x.num} className="py-1.5 border-b border-slate-100 last:border-0 text-sm">
+              <div className="flex justify-between gap-2"><b>{x.num}</b><span className={`text-xs font-bold ${e.reste ? "text-red-700" : "text-emerald-700"}`}>{e.reste ? `${e.reste} n° à compléter` : "Complet"}</span></div>
+              <div className="text-xs text-slate-600">{x.site || x.lieu || ""} · {x.qte} × {x.dim} {x.marque} · {ORIGINES_LOT[x.origine] || "Caisse"}{x.pdr ? ` ${x.pdr}` : ""}{x.fournisseur ? ` · ${x.fournisseur}` : ""}{x.fact ? ` · ${x.fact}` : ""}{x.pu ? ` · ${formatF(x.pu * x.qte)}` : ""}</div>
             </div>
-          ))}
-          <button type="button" onClick={() => fichier.current?.click()}
-            className="aspect-square rounded-lg border-2 border-dashed border-slate-300 text-slate-500 flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
-            <ImagePlus className="w-6 h-6" /> Ajouter
-          </button>
-        </div>
-        <input ref={fichier} type="file" accept="image/*" multiple hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
-      </Carte>
-
-      <Carte titre="Contrôles avant enregistrement">
-        <ul className="space-y-1">
-          {ctl.checks.map((c, i) => (
-            <li key={i} className={`flex gap-2 items-start text-sm ${c.s === "ok" ? "text-emerald-700" : c.s === "ko" ? "text-red-700 font-bold" : "text-orange-700"}`}>
-              {c.s === "ok" ? <Check className="w-4 h-4 mt-0.5 shrink-0" /> : c.s === "ko" ? <X className="w-4 h-4 mt-0.5 shrink-0" /> : <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />}
-              <span>{c.m}</span>
-            </li>
-          ))}
-        </ul>
-        <button onClick={enregistrer} disabled={ctl.bloquant || !!envoi}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
-          {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} Enregistrer le lot
-        </button>
-        {envoi && <p className="text-xs text-slate-600">{envoi}</p>}
+          );
+        })}
+        {lots !== null && !l.length && <p className="text-sm text-slate-500">Aucun lot.</p>}
       </Carte>
     </div>
   );

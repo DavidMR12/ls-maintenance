@@ -61,7 +61,8 @@ service cloud.firestore {
       allow write: if false;
     }
     match /lots_pneus/{id} {
-      allow read: if membreCaisse();
+      // Avenant V94b : lots reçus dans la Maintenance (séries à compléter), consultés par la Caisse
+      allow read: if membreCaisse() || compteActif();
       allow write: if false;
     }
     // Sites ajoutés par l'administrateur (Maintenance et Caisse) : écrits par les fonctions

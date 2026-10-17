@@ -38,6 +38,8 @@ export { tracabiliteRH } from "./rh-tracabilite.js";
 export { onAffectationVehicule, onEntreeParc, photosMaintenance } from "./maintenance-parc.js";
 // Maintenance V5, lot M2 : retour de la Caisse vers les demandes de pièces (paiement, refus, annulation)
 export { onDemandeMiroirEcrite } from "./maintenance-pieces.js";
+// Avenant V94b : relance quotidienne des séries de pneus à compléter
+export { relanceSeriesPneus } from "./maintenance-lots.js";
 // Module Financier : demandes de la Caisse payées par chèque ou virement reprises comme opérations fournisseurs
 export { onDemandePayeeFinancier, relevesFinancier } from "./financier.js";
 

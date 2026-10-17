@@ -462,6 +462,10 @@ const series = (l) => [...new Set((Array.isArray(l) ? l : []).map(normaliserSeri
 
 /** Réception d'un lot : numéro PN-AAMM-NNN, pneus créés au dépôt, journal, dans une seule transaction */
 async function receptionnerLotPneus(request) {
+  // Avenant V94 (§7.1) : le stock physique des pneus est alimenté dans la Maintenance (Stock > Pneumatiques) ;
+  // la Caisse consulte les lots, achats et paiements
+  throw new ErreurCaisse("failed-precondition", "Les lots de pneus se reçoivent maintenant dans la Maintenance (Stock > Pneumatiques > Réception d'un lot). La Caisse les consulte.");
+  // eslint-disable-next-line no-unreachable
   const u = exigerPneus(request);
   const d = request.data || {};
   const liste = (Array.isArray(d.series) ? d.series : []).map(normaliserSerie).filter(Boolean);
