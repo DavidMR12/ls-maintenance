@@ -294,7 +294,10 @@ async function affecterRessource(request) {
   const erreur = controlerHorsSite(cible) || controlerHeureReelle(texte(v.at, 30));
   if (erreur) refus(erreur);
   const ressource = await ressourceDe(v);
-  if (ressource.chauffeur && contexte !== HORS_SITE) refus("Chauffeur : son arrivée sur un site passe par le pré-enregistrement (onglet Départs), puis la confirmation d'arrivée.");
+  // Demande du 18/10/2026 : un chauffeur déjà présent sur un site peut y être affecté directement, avec un motif tracé ;
+  // un déplacement vers un site passe toujours par le pré-enregistrement puis la confirmation d'arrivée
+  const motifChauffeur = texte(v.motifChauffeur, 200);
+  if (ressource.chauffeur && contexte !== HORS_SITE && motifChauffeur.length < 4) refus("Chauffeur affecté directement : indiquer le motif (ex. déjà présent sur le site). Pour un déplacement, utiliser le pré-enregistrement (onglet Départs).");
   let fermerAvant = false;
   if (v.transfert) {
     const actuelle = (await db().doc(`ops_affectations/${ressource.cle}`).get()).data();
@@ -302,6 +305,9 @@ async function affecterRessource(request) {
     fermerAvant = true;
   }
   await activer(u, cfg, ressource, cible, { fermerAvant, motif: texte(v.motif) });
+  if (ressource.chauffeur && contexte !== HORS_SITE) {
+    await db().collection("ops_journal").add({ at: Date.now(), par: signature(u), action: "Chauffeur affecté directement (sans pré-enregistrement)", cle: ressource.cle, nom: ressource.nom, contexte, motif: motifChauffeur });
+  }
   return { ok: true };
 }
 

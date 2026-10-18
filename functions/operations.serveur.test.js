@@ -419,3 +419,13 @@ describe("Opérations O3 — moteur d'alertes (planificateur)", () => {
     expect(base.get(`ops_alertes/${idA}`).data.statut).toBe("active"); // l'accusé ne ferme pas l'alerte
   });
 });
+
+describe("Affectation directe d'un chauffeur (18/10/2026)", () => {
+  it("un chauffeur déjà sur place s'affecte directement avec un motif, tracé au journal ; sans motif, refus", async () => {
+    const at = new Date(Date.now() - 3600000).toISOString();
+    await expect(C.affecterRessource(req("resp", { type: "personne", cle: P("KOUASSI JEAN"), contexte: "Tongon", at }))).rejects.toThrow(/motif/);
+    await C.affecterRessource(req("resp", { type: "personne", cle: P("KOUASSI JEAN"), contexte: "Tongon", at, motifChauffeur: "Déjà présent sur le site" }));
+    expect(actif(P("KOUASSI JEAN"))).toMatchObject({ statut: "actif", contexte: "Tongon" });
+    expect(dansCollection("ops_journal").map((k) => base.get(k).data).some((j) => /Chauffeur affecté directement/.test(j.action) && j.motif === "Déjà présent sur le site")).toBe(true);
+  });
+});

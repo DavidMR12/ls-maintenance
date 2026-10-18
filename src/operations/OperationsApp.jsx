@@ -471,20 +471,27 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
   const [lieu, setLieu] = useState("");
   const [mission, setMission] = useState("");
   const [motif, setMotif] = useState("");
+  const [motifChauffeur, setMotifChauffeur] = useState("Déjà présent sur le site");
   const hors = contexte === HORS_SITE;
-  const choix = type === "personne" ? personnes.filter((p) => hors || !estChauffeur(p)) : [];
+  // Demande du 18/10/2026 : les chauffeurs sont aussi proposés (affectation directe avec motif, tracée)
+  const tri = (l) => [...l].sort((a, b) => a.nom.localeCompare(b.nom));
+  const chauffeursListe = type === "personne" ? tri(personnes.filter(estChauffeur)) : [];
+  const autresListe = type === "personne" ? tri(personnes.filter((p) => !estChauffeur(p))) : [];
+  const choisiChauffeur = type === "personne" && !hors && chauffeursListe.some((p) => p.cle === cle);
   const cleRessource = type === "personne" ? cle : immat ? cleVehiculeOps(immat) : "";
   const actuelle = actives.find((a) => a.cle === cleRessource);
   const ailleurs = actuelle && actuelle.contexte !== contexte;
   const transfertPossible = ailleurs && peutEcrireSur(u, cfg, actuelle.contexte);
-  const envoyer = (transfert) => lancer(onToast, "affecterRessource", { type, cle, immat, contexte, at: versIso(at), lieu, mission, motif, transfert },
+  const envoyer = (transfert) => lancer(onToast, "affecterRessource", { type, cle, immat, contexte, at: versIso(at), lieu, mission, motif, transfert, motifChauffeur: choisiChauffeur ? motifChauffeur : "" },
     transfert ? "Transfert enregistré" : "Affectation enregistrée");
   return (
     <Fenetre titre={`${type === "personne" ? "Affecter du personnel" : "Affecter un véhicule"} — ${contexte}`} onClose={onClose}>
       {type === "personne" ? (
         <Champ label="Personne" requis>
-          <Select value={cle} onChange={(e) => setCle(e.target.value)} className={classeChamp}><option value="">Choisir</option>{choix.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}</Select>
-          {!hors && <span className="text-[11px] font-normal text-slate-500">Les chauffeurs arrivent par le pré-enregistrement (onglet Départs).</span>}
+          <Select value={cle} onChange={(e) => setCle(e.target.value)} className={classeChamp} recherche><option value="">Choisir</option>
+            {chauffeursListe.length > 0 && <optgroup label="Chauffeurs et conducteurs d'engins">{chauffeursListe.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}</optgroup>}
+            {autresListe.length > 0 && <optgroup label="Autre personnel">{autresListe.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}</optgroup>}
+          </Select>
         </Champ>
       ) : (
         <Champ label="Véhicule" requis><Select value={immat} onChange={(e) => setImmat(e.target.value)} className={classeChamp}><option value="">Choisir</option>{ENGINS.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select></Champ>
@@ -500,8 +507,14 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
           {transfertPossible ? " Vous pouvez faire le transfert (sortie et nouvelle affectation ensemble)." : " Le site d'origine doit d'abord faire la sortie, sinon l'affectation sera refusée et signalée."}
         </div>
       )}
+      {choisiChauffeur && (
+        <Champ label="Motif de l'affectation directe du chauffeur" requis>
+          <input value={motifChauffeur} onChange={(e) => setMotifChauffeur(e.target.value)} className={classeChamp} />
+          <span className="text-[11px] font-normal text-slate-500">Pour un chauffeur déjà sur place. Un déplacement vers un site passe par le pré-enregistrement (Chauffeurs → Départs), puis la confirmation d'arrivée.</span>
+        </Champ>
+      )}
       {transfertPossible && <Champ label="Motif du transfert" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
-      <button disabled={!cleRessource || (transfertPossible && motif.trim().length < 4)} onClick={async () => { if (await envoyer(!!transfertPossible)) onClose(); }}
+      <button disabled={!cleRessource || (transfertPossible && motif.trim().length < 4) || (choisiChauffeur && motifChauffeur.trim().length < 4)} onClick={async () => { if (await envoyer(!!transfertPossible)) onClose(); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
         {transfertPossible ? <><ArrowRightLeft className="w-4 h-4" /> Transférer</> : "Affecter"}
       </button>
