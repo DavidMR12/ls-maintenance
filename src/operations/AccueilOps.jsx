@@ -23,6 +23,8 @@ import { fmt, lancer } from "./ui-ops";
 import Tableau, { Pastille } from "../Tableau";
 import { PhotoBL } from "./ExploitationOps";
 import { libelleFacturation } from "../../functions/shared/operations/index.js";
+import FicheActivite from "../FicheActivite";
+import { ficheConvoi, ficheEntree, ficheDemandeAchat } from "../fiches";
 
 const nf = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(Number(n) || 0));
 /** Heure si c'est aujourd'hui, sinon la date (jj/mm) */
@@ -146,18 +148,18 @@ function lignesTransactions({ convois, journal }, { pannes = [], demandesAchat =
   for (const c of convois) {
     if (!duSite(c.contexte) || !["en_route", "arrive"].includes(c.statut)) continue;
     const t = (c.vehicules || []).reduce((x, v) => x + (Number(v.tonnage) || 0), 0);
-    l.push({ id: `c-${c.id}`, at: c.arriveeAt || c.departAt, I: Route, fond: "bg-emerald-600", titre: `Convoi n°${c.id}`, sous: `Site : ${c.contexte}${t ? ` | ${nf(t)} t` : ""}`,
+    l.push({ id: `c-${c.id}`, fiche: () => ficheConvoi(c), at: c.arriveeAt || c.departAt, I: Route, fond: "bg-emerald-600", titre: `Convoi n°${c.id}`, sous: `Site : ${c.contexte}${t ? ` | ${nf(t)} t` : ""}`,
       badge: c.statut === "arrive" ? ["Validé", "bg-emerald-50 text-emerald-700 border-emerald-200"] : ["En route", "bg-blue-50 text-blue-700 border-blue-200"] });
   }
   for (const p of pannes) {
     if (p.type !== "panne" || !duSite(p.site)) continue;
     const e = etatTicket(p);
-    l.push({ id: `p-${p.id}`, at: msDe(p.ts), I: Wrench, fond: "bg-red-600", titre: `Panne – ${p.camion}`, sous: `Site : ${p.site || "?"}${p.ot_numero ? ` | ${p.ot_numero}` : ""}`,
+    l.push({ id: `p-${p.id}`, fiche: () => ficheEntree(p), at: msDe(p.ts), I: Wrench, fond: "bg-red-600", titre: `Panne – ${p.camion}`, sous: `Site : ${p.site || "?"}${p.ot_numero ? ` | ${p.ot_numero}` : ""}`,
       badge: p.statut === "termine" ? ["Réparée", "bg-emerald-50 text-emerald-700 border-emerald-200"] : [e?.cle === "attente_affectation" ? "À affecter" : "Ouverte", "bg-red-50 text-red-700 border-red-200"] });
   }
   for (const d of demandesAchat) {
     if (!duSite(d.site) || d.statut === "brouillon") continue;
-    l.push({ id: `d-${d.id}`, at: d.majLe || d.soumiseLe, I: ShoppingCart, fond: "bg-orange-500", titre: `Demande pièce – ${d.lignes?.[0]?.designation || d.id}`, sous: `Site : ${d.site}`,
+    l.push({ id: `d-${d.id}`, fiche: () => ficheDemandeAchat(d), at: d.majLe || d.soumiseLe, I: ShoppingCart, fond: "bg-orange-500", titre: `Demande pièce – ${d.lignes?.[0]?.designation || d.id}`, sous: `Site : ${d.site}`,
       badge: [STATUTS_PDR[d.statut]?.nom?.split(" —")[0] || d.statut, "bg-amber-50 text-amber-700 border-amber-200"] });
   }
   for (const j of journal) {
@@ -168,6 +170,7 @@ function lignesTransactions({ convois, journal }, { pannes = [], demandesAchat =
 }
 function Transactions({ ctx, donnees, site }) {
   const [tout, setTout] = useState(false);
+  const [fiche, setFiche] = useState(null);
   const l = lignesTransactions(ctx, donnees, site);
   return (
     <div className="rounded-2xl bg-white border border-slate-200 p-3 min-w-0">
@@ -177,7 +180,7 @@ function Transactions({ ctx, donnees, site }) {
       </div>
       <div className="divide-y divide-slate-100">
         {l.slice(0, tout ? 40 : 6).map((x) => (
-          <div key={x.id} className="flex items-center gap-2.5 py-2">
+          <div key={x.id} onClick={x.fiche ? () => setFiche(x.fiche()) : undefined} className={`flex items-center gap-2.5 py-2 ${x.fiche ? "cursor-pointer hover:bg-slate-50 rounded-lg" : ""}`}>
             <span className={`${x.fond} w-9 h-9 rounded-lg flex items-center justify-center text-white shrink-0`}><x.I className="w-4.5 h-4.5" /></span>
             <span className="flex-1 min-w-0"><span className="block font-bold text-sm truncate">{x.titre}</span><span className="block text-xs text-slate-500 truncate">{x.sous}</span></span>
             <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${x.badge[1]}`}>{x.badge[0]}</span>
@@ -186,6 +189,7 @@ function Transactions({ ctx, donnees, site }) {
         ))}
         {!l.length && <p className="text-sm text-slate-500 py-2">Aucune transaction récente.</p>}
       </div>
+      {fiche && <FicheActivite fiche={fiche} auteur={ctx.u?.nom} onClose={() => setFiche(null)} />}
     </div>
   );
 }
@@ -235,6 +239,7 @@ export function BLDocuments({ ctx, filtre, onRetour }) {
   const { convois, ecriture, onToast } = ctx;
   const [vue, setVue] = useState("manquants");
   const [saisie, setSaisie] = useState(null);
+  const [fiche, setFiche] = useState(null);
   const { du, au } = bornesAccueil(filtre.periode === "jour" ? "semaine" : filtre.periode);
   const lignes = convois.filter((c) => ["en_route", "arrive"].includes(c.statut) && c.date >= du && c.date <= au && (!filtre.site || c.contexte === filtre.site))
     .flatMap((c) => (c.vehicules || []).map((v) => ({ c, v }))).filter(({ v }) => (vue === "manquants" ? !String(v.bl || "").trim() : true))
@@ -246,7 +251,9 @@ export function BLDocuments({ ctx, filtre, onRetour }) {
         {[["manquants", "BL manquants"], ["tous", "Tous les BL"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={`py-2 rounded-lg font-bold text-sm ${vue === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>)}
       </div>
       <p className="text-xs text-slate-500">{lignes.length} véhicule(s) · du {du} au {au}</p>
+      {fiche && <FicheActivite fiche={ficheConvoi(fiche)} auteur={ctx.u?.nom} onClose={() => setFiche(null)} />}
       <Tableau lignes={lignes} cle={({ c, v }) => `${c.id}-${v.cleVehicule}`} vide={vue === "manquants" ? "Aucun BL manquant." : "Aucun véhicule parti sur la période."} largeurMin={640}
+        onLigne={({ c }) => setFiche(c)}
         colonnes={[
           { titre: "Date", rendu: ({ c }) => <span className="whitespace-nowrap">{c.date.split("-").reverse().join("/")}</span> },
           { titre: "Camion", rendu: ({ v }) => <b className="whitespace-nowrap">{v.immat}</b> },
@@ -280,6 +287,7 @@ export function MaintenanceOps({ ctx, filtre, donnees, onRetour, onPanne, onAnom
   const pannes = (donnees.pannes || []).filter((p) => p.type === "panne" && p.statut !== "termine" && !p.doublon_de && (!site || p.site === site)).sort((a, b) => msDe(a.ts) - msDe(b.ts));
   const anomalies = (donnees.anomalies || []).filter((a) => !a.resoluLe && (!site || a.site === site));
   const jours = (t) => Math.floor((Date.now() - msDe(t)) / 86400000);
+  const [fiche, setFiche] = useState(null);
   return (
     <div className="space-y-3">
       <Retour onRetour={onRetour} titre="Entretien & maintenance" />
@@ -297,7 +305,8 @@ export function MaintenanceOps({ ctx, filtre, donnees, onRetour, onPanne, onAnom
           ]} />
       </Carte>
       <Carte titre={`Pannes ouvertes (${pannes.length})`}>
-        <Tableau lignes={pannes} cle={(p) => p.id} vide="Aucune panne ouverte." largeurMin={620}
+        {fiche && <FicheActivite fiche={ficheEntree(fiche)} auteur={ctx.u?.nom} onClose={() => setFiche(null)} />}
+        <Tableau lignes={pannes} cle={(p) => p.id} vide="Aucune panne ouverte." largeurMin={620} onLigne={setFiche}
           colonnes={[
             { titre: "Camion", rendu: (p) => <b className="whitespace-nowrap">{p.camion}</b> },
             { titre: "OT", rendu: (p) => <span className="text-xs whitespace-nowrap">{p.ot_numero || "—"}</span> },

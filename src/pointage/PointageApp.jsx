@@ -8,6 +8,8 @@ import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle,
 } from "lucide-react";
 import { FenetrePanne } from "../maintenance/DeclarerPanne";
+import FicheActivite from "../FicheActivite";
+import { ficheJourPointage } from "../fiches";
 import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
@@ -144,6 +146,7 @@ function MaJournee({ session, config, sites, onToast }) {
   const etatSoir = jour?.soir?.etat || "attendu";
   const [modifierSoir, setModifierSoir] = useState(false);
   const [panne, setPanne] = useState(false);
+  const [ficheJour, setFicheJour] = useState(null);
 
   const activer = async () => {
     try { await activerPushTelephone({ uid: session.uid, nom: session.nom, sujets: ["pointage"] }); setNotif(true); onToast("✅ Rappels de pointage activés sur ce téléphone"); }
@@ -183,6 +186,7 @@ function MaJournee({ session, config, sites, onToast }) {
       <button onClick={() => setPanne(true)} className="w-full py-3 rounded-xl border-2 border-red-300 bg-red-50 text-red-800 font-bold text-sm flex items-center justify-center gap-2">
         <AlertTriangle className="w-5 h-5" /> Déclarer une panne / un problème
       </button>
+      {ficheJour && <FicheActivite fiche={ficheJourPointage({ ...ficheJour, nom: session.nom })} auteur={session.nom} onClose={() => setFicheJour(null)} />}
       {panne && <FenetrePanne vehicule={jour?.details?.vehicule || ""} site={jour?.site || ""} onToast={onToast} onClose={() => setPanne(false)} />}
       {soirAttendu(jour) && (
         <Carte titre={`Fin de journée (pointage du soir, à partir de ${soir})`}>
@@ -201,7 +205,7 @@ function MaJournee({ session, config, sites, onToast }) {
         {jours === null ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : !jours.length ? <p className="text-xs text-slate-500">Aucun pointage pour l’instant.</p> : (
           <ul className="divide-y divide-slate-100">
             {jours.map((j) => (
-              <li key={j.id} className="py-2 flex items-center justify-between gap-2 text-sm">
+              <li key={j.id} onClick={() => setFicheJour(j)} className="py-2 flex items-center justify-between gap-2 text-sm cursor-pointer hover:bg-slate-50">
                 <span className="min-w-0"><b>{dateFr(j.date)}</b> <span className="text-slate-600">{resumeJour(j) || "—"}</span></span>
                 <EtatJour etat={j.etat} />
               </li>

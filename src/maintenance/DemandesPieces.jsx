@@ -23,6 +23,8 @@ import {
 } from "../../functions/shared/maintenance/pieces.js";
 import { HORS_SITE, superviseursPour } from "../../functions/shared/operations/index.js";
 import { commandeMnt } from "./maintenance-service";
+import { exporterFiche } from "../FicheActivite";
+import { ficheDemandeAchat } from "../fiches";
 
 const Pastille = ({ d }) => (
   <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
@@ -274,6 +276,7 @@ function FichePieces({ d, session, cfgOps, onToast, onModifier, onClose }) {
   const valables = visasValables(d);
   return (
     <Fenetre titre={`${d.id} — ${d.immat}`} onClose={onClose}>
+      <button onClick={() => exporterFiche({ ...ficheDemandeAchat(d), auteur: session.nom })} className="mb-2 px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">📄 Rapport PDF</button>
       <div className="flex flex-wrap items-center gap-2 mb-2"><Pastille d={d} />{d.caisseNum && d.caisseNum !== d.id && <span className="text-xs text-slate-600">Caisse {d.caisseNum}</span>}{d.urgence !== "normale" && <span className="text-xs font-bold text-red-700">{URGENCES[d.urgence]}</span>}</div>
       <div className="text-sm text-slate-700 mb-2">{d.site} · {ORIGINES[d.origine] || ""} · {NATURES[d.nature] || ""} · demandée par {d.demandeur?.nom}{d.soumiseLe ? ` le ${formatDateHeure(d.soumiseLe)}` : ""}</div>
       {d.motif && <p className="text-sm mb-2">{d.motif}</p>}

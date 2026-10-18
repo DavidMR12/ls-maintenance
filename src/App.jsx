@@ -28,6 +28,8 @@ import { OngletPneumatiques, ReprisePneus, BoutonReceptionLot, SeparerFiche } fr
 import Tableau, { Pastille } from "./Tableau";
 import { plusieursSeries, extraireSeries, MESSAGE_UNE_SERIE } from "../functions/shared/caisse/pneus.js";
 import { CarteJournee, ControleSites } from "./maintenance/JourneeSites";
+import FicheActivite from "./FicheActivite";
+import { ficheEntree } from "./fiches";
 import { commandeMnt } from "./maintenance/maintenance-service";
 import { PNEU_CONFIGS, pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../functions/shared/maintenance/schema-pneus.js";
 import { RapportsMaintenance } from "./maintenance/RapportsMaintenance";
@@ -253,7 +255,9 @@ const EVENT_TYPES = [
 // Types d'intervention qui reçoivent un ordre de travail (OT) numéroté
 const OT_TYPES = ["panne", "reparation", "vidange"];
 
-const TachesContexte = createContext({ peutAgir: () => true, onModifier: null });
+const TachesContexte = createContext({ peutAgir: () => true, onModifier: null, onDetail: null });
+/** Toucher une carte ouvre sa fiche détaillée, sauf sur un bouton, un lien ou un champ de la carte */
+const ouvrirSiCarte = (onDetail, entry) => (e) => { if (!onDetail || e.target.closest("button, a, input, select, textarea, label")) return; onDetail(entry); };
 
 // Sorties de stock : doivent être validées par l'admin avant de décrémenter le stock
 const OUTFLOW_TYPES = ["piece_changee", "rebut"];
@@ -547,6 +551,8 @@ export default function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const [closeTarget, setCloseTargetBrut] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
+  // Fiche détaillée d'une activité (demande de Léonie du 18/10/2026)
+  const [ficheId, setFicheId] = useState(null);
   const [otTargetId, setOtTargetId] = useState(null);
   const [newPreset, setNewPreset] = useState(null);
   const [parcTab, setParcTab] = useState("compteurs");
@@ -1117,7 +1123,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 104 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 105 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1235,7 +1241,7 @@ export default function App() {
         </div>
       )}
 
-      <TachesContexte.Provider value={{ peutAgir: (e) => peutAgirSurTache(e, me, isAdmin), onModifier: ouvrirModification }}>
+      <TachesContexte.Provider value={{ peutAgir: (e) => peutAgirSurTache(e, me, isAdmin), onModifier: ouvrirModification, onDetail: (e) => setFicheId(e.id) }}>
       <main className="pb-24 max-w-5xl mx-auto">
         {view === "home" && (
           <Home entries={entries} me={me}
@@ -1339,6 +1345,10 @@ export default function App() {
         )}
       </main>
       </TachesContexte.Provider>
+      {ficheId && entries.find((x) => x.id === ficheId) && (
+        <FicheActivite auteur={me ? String(me).split(" (")[0] : ""} onClose={() => setFicheId(null)}
+          fiche={ficheEntree(entries.find((x) => x.id === ficheId), { types: EVENT_TYPES, statuts: STATUSES, checklists: { maintenance_journaliere: DAILY_CHECKLIST, vidange: VIDANGE_CHECKLIST } })} />
+      )}
       {editTarget && (
         <ModifierTacheModal entry={editTarget} me={me}
           onSave={async (maj) => { if (await handleUpdateEntry(maj)) { showToast("Tâche modifiée ✓"); setEditTarget(null); } }}
@@ -1832,7 +1842,7 @@ function EmptyState() {
 // OPEN TASK CARD — version compacte avec compteur de durée
 // =====================================================================
 function OpenTaskCard({ entry, onClose, dim }) {
-  const { peutAgir, onModifier } = useContext(TachesContexte);
+  const { peutAgir, onModifier, onDetail } = useContext(TachesContexte);
   const autorise = peutAgir(entry);
   const type = EVENT_TYPES.find((t) => t.id === entry.type);
   const Icon = type?.icon || AlertTriangle;
@@ -1840,7 +1850,7 @@ function OpenTaskCard({ entry, onClose, dim }) {
   const isUrgent = elapsed > 24 * 3600 * 1000; // 24h
 
   return (
-    <div className={`bg-white rounded-lg p-3 border-2 flex items-center gap-3 ${
+    <div onClick={ouvrirSiCarte(onDetail, entry)} className={`bg-white rounded-lg p-3 border-2 flex items-center gap-3 ${onDetail ? "cursor-pointer" : ""} ${
       isUrgent ? "border-red-400" : "border-slate-200"
     } ${dim ? "opacity-75" : ""}`}>
       <div className={`shrink-0 w-9 h-9 rounded-lg ${type?.bg || "bg-slate-500"} flex items-center justify-center`}>
@@ -2150,7 +2160,8 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
 
   return (
     <>
-    <div className={`bg-white rounded-xl shadow-sm border overflow-hidden ${
+    <div onClick={ouvrirSiCarte(tache.onDetail, entry)} title="Voir le détail"
+      className={`bg-white rounded-xl shadow-sm border overflow-hidden ${tache.onDetail ? "cursor-pointer hover:shadow-md active:scale-[0.995] transition" : ""} ${
       open ? "border-red-300" : "border-slate-200"
     }`}>
       <div className={`h-1 bg-gradient-to-r ${type.bgGradient}`} />
@@ -5719,6 +5730,7 @@ function AjustementStock({ item, onAdjust, onClose }) {
 }
 
 function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onToast, onAdd, onAdjust, onDelete }) {
+  const tache = useContext(TachesContexte);
   const [ajuste, setAjuste] = useState(null); // id de l'article en cours d'ajustement
   const [site, setSite] = useState("__all__");
   const allSites = site === "__all__";
@@ -5948,6 +5960,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             </button>
           </div>
           <Tableau lignes={mouvements} cle={(e) => e.id} vide="Aucun mouvement enregistré." largeurMin={820} hauteurMax="70vh"
+            onLigne={tache.onDetail || undefined}
             classeLigne={(e) => (e.validation === "rejetee" ? "opacity-60" : "")}
             colonnes={[
               { titre: "Date", rendu: (e) => <span className="whitespace-nowrap">{fmtDateShort(e.ts)}</span> },
