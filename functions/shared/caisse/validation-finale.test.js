@@ -42,6 +42,8 @@ describe("Validation finale M. ou Mme SOULAMA", () => {
     expect(peutValider(d, CAISSE, cfg)).toBe(false);
     expect(peutValider(d, RAF, cfg)).toBe(false);
     expect(groupePriorite(d, LEONIE)).toBe(1);
+    // 18/10/2026 : « À valider par moi » suit peutValider : le support ne voit pas la validation finale comme à valider
+    expect(groupePriorite(d, SUPPORT)).not.toBe(1);
     const v = valider(d, ADAMA, cfg, { now: NOW });
     expect(v.statut).toBe("valide");
     expect(finale(v).fait.by.nom).toBe("Nom adama");

@@ -61,7 +61,10 @@ const etapeDe = (e, u) => {
 export function groupePriorite(d, u) {
   if (d.statut === "attente") {
     const c = d.circuit || [];
-    if (etapeDe(c[d.etape], u)) return 1;
+    const e = c[d.etape];
+    // Mêmes règles que peutValider (signalement du 18/10/2026) : la validation finale n'est jamais « à valider » par le
+    // compte support, et l'accord Maintenance d'une demande se donne dans le module Maintenance
+    if (etapeDe(e, u) && !e?.maintenance && !(e?.finale && u?.support === true)) return 1;
     if (c.slice((d.etape || 0) + 1).some((e) => etapeDe(e, u))) return 2;
     return 3;
   }
