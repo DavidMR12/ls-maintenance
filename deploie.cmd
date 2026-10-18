@@ -51,8 +51,14 @@ echo.
 echo ===== 2/3  Vercel : application en production =====
 call vercel --prod --yes
 if errorlevel 1 (
-  echo [ARRET] Echec du deploiement Vercel ^(si l'auteur du commit n'est pas reconnu : git config user.email doit etre leonie.makosso@yahoo.fr^).
-  goto :echec
+  echo.
+  echo [!] Echec du deploiement Vercel : nouvel essai dans 20 secondes ^(refus « Not authorized » passager^)...
+  timeout /t 20 /nobreak >nul
+  call vercel --prod --yes
+  if errorlevel 1 (
+    echo [ARRET] Vercel a echoue deux fois ^(si l'auteur du commit n'est pas reconnu : git config user.email doit etre leonie.makosso@yahoo.fr^).
+    goto :echec
+  )
 )
 
 echo.
