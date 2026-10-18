@@ -2,6 +2,7 @@
 // caisse en espèces, banque —, alerte sous le seuil (Wave), approvisionnement (RAF, Direction, ou personne
 // habilitée avec son code), recomptage (RAF, Direction), récapitulatif des mouvements cliquables (point 14).
 // La caisse en consultation (Mme Koné) voit tout sans rien modifier.
+import Select from "../Select";
 import React, { useState } from "react";
 import { ChevronLeft, Wallet, Plus, Calculator, Loader2, AlertTriangle, CalendarDays } from "lucide-react";
 import {
@@ -155,9 +156,9 @@ function FenetreSolde({ action, compte: compteInitial, avecCode, codeDefini, onT
   return (
     <Fenetre titre={appro ? "Approvisionner" : "Solde constaté"} onClose={() => !enCours && onClose()}>
       <Champ label="Compte" requis>
-        <select value={compte} onChange={(e) => setCompte(e.target.value)} className={classeChamp}>
+        <Select value={compte} onChange={(e) => setCompte(e.target.value)} className={classeChamp}>
           {COMPTES_CAISSE.map((c) => <option key={c} value={c}>{COMPTES[c].nom}</option>)}
-        </select>
+        </Select>
       </Champ>
       <Champ label={appro ? "Montant ajouté (F)" : "Montant réellement disponible (F)"} requis>
         <input type="text" inputMode="numeric" autoFocus

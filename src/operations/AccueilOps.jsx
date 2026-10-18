@@ -4,6 +4,7 @@
 // vues des tuiles qui n'existaient pas encore (suivi des camions, BL, maintenance, HSE, stock, dépenses, carburant).
 // Chiffres : functions/shared/operations/accueil.js (sources existantes, rien n'est ressaisi).
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Truck, CircleCheck, CirclePause, Wrench, Users, Route, Weight, Coins, FileText, AlertTriangle, LayoutDashboard, FilePlus2, ListChecks,
@@ -400,7 +401,7 @@ export function ProductionOps({ ctx, filtre, donnees, onRetour, onExports }) {
   return (
     <div className="space-y-3">
       <Retour onRetour={onRetour} titre="Production & rentabilité" />
-      <select value={periode} onChange={(e) => setPeriode(e.target.value)} className={classeChamp}>{[["jour", "Aujourd'hui"], ["semaine", "7 derniers jours"], ["mois", "Ce mois"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      <Select value={periode} onChange={(e) => setPeriode(e.target.value)} className={classeChamp}>{[["jour", "Aujourd'hui"], ["semaine", "7 derniers jours"], ["mois", "Ce mois"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       <div className="grid grid-cols-3 gap-2">
         {[["Convois", nf(s.convois)], ["Tonnage", `${nf(s.tonnage)} t`], ["CA estimé", s.caIncomplet && !s.ca ? "—" : `${nf(s.ca)} F`]].map(([l, v]) => <div key={l} className="rounded-xl bg-white border border-slate-200 p-3"><div className="text-lg font-black text-ls-blue-800">{v}</div><div className="text-xs text-slate-500">{l}</div></div>)}
       </div>

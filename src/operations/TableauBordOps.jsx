@@ -1,5 +1,6 @@
 // Tableau de bord et exports du module Opérations (lot O4, §13) : indicateurs d'une période et d'un site
 // (indicateursOps, functions/shared/operations) et exports CSV / PDF (exports-ops.js), à partir d'une lecture ponctuelle.
+import Select from "../Select";
 import React, { useEffect, useState } from "react";
 import { Loader2, RefreshCw, Download } from "lucide-react";
 import { Carte, Champ, classeChamp, telechargerCsv, BoutonPdf } from "../caisse/ui";
@@ -65,10 +66,10 @@ export function TableauBord({ u, contextes, actives, onToast }) {
         )}
         <div className="flex gap-2 items-end">
           <Champ label="Site" className="flex-1">
-            <select value={contexte} onChange={(e) => setContexte(e.target.value)} className={classeChamp}>
+            <Select value={contexte} onChange={(e) => setContexte(e.target.value)} className={classeChamp}>
               <option value="">Tous les sites</option>
               {contextes.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </Select>
           </Champ>
           <button onClick={charger} disabled={charge} title="Actualiser" className="mb-1 p-2.5 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-40"><RefreshCw className={`w-4 h-4 ${charge ? "animate-spin" : ""}`} /></button>
         </div>
@@ -97,9 +98,9 @@ export function TableauBord({ u, contextes, actives, onToast }) {
           </Carte>
           <Carte titre="Exports">
             <Champ label="Données à exporter">
-              <select value={sujet} onChange={(e) => setSujet(e.target.value)} className={classeChamp}>
+              <Select value={sujet} onChange={(e) => setSujet(e.target.value)} className={classeChamp}>
                 {Object.entries(SUJETS_EXPORT).map(([s, l]) => <option key={s} value={s}>{l}</option>)}
-              </select>
+              </Select>
             </Champ>
             <p className="text-xs text-slate-600 mb-2">{resumeExport(filtre, table.lignes.length)}</p>
             <div className="flex flex-wrap gap-2">

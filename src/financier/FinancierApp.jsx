@@ -3,6 +3,7 @@
 // Caisse par chèque ou virement, repris automatiquement), paiements CNPS et impôts, tableau de bord du solde par
 // banque. Code personnel à l'ouverture. Logique : functions/shared/financier ; écritures : functions/financier.js.
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, PieChart, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft } from "lucide-react";
 import Logo from "../Logo";
@@ -142,9 +143,9 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
       <Carte titre="Filtres">
         <Periode du={du} au={au} setDu={setDu} setAu={setAu} />
         <div className="grid grid-cols-2 gap-2">
-          <select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp} aria-label="Statut">
+          <Select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp} aria-label="Statut">
             <option value="">Tous les statuts</option>{Object.entries(STATUTS[categorie]).map(([k, s]) => <option key={k} value={k}>{s.nom}</option>)}
-          </select>
+          </Select>
           <div className="relative"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
             <input value={tiers} onChange={(e) => setTiers(e.target.value)} placeholder={C.tiers ? `${C.nom}, n°…` : "Nature, référence…"} className={`${classeChamp} pl-9`} /></div>
         </div>
@@ -198,9 +199,9 @@ function ChoixTiers({ valeur, options, onChange, placeholder }) {
 
 function SelectBanque({ value, onChange, cfg }) {
   return (
-    <select value={value || ""} onChange={(e) => onChange(e.target.value)} className={classeChamp}>
+    <Select value={value || ""} onChange={(e) => onChange(e.target.value)} className={classeChamp}>
       <option value="">Choisir la banque…</option>{cfg.banques.filter((b) => b.actif || b.id === value).map((b) => <option key={b.id} value={b.id}>{b.nom}{b.entreprise ? ` (${b.entreprise})` : ""}</option>)}
-    </select>
+    </Select>
   );
 }
 
@@ -265,15 +266,15 @@ function FenetreOperation({ u, categorie, cfg, ops, onClose, onToast, initial })
       {(categorie === "cnps" || categorie === "impot") && (<>
         <div className="grid grid-cols-2 gap-2">{entree("datePaiement", "Date de paiement", { type: "date", requis: true })}{entree("periode", "Période concernée", { requis: true, placeholder: "septembre 2026" })}</div>
         <Champ label={categorie === "cnps" ? "Nature" : "Type d'impôt / taxe"} requis>
-          <select value={v.nature || ""} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>
+          <Select value={v.nature || ""} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>
             <option value="">Choisir…</option>{(categorie === "cnps" ? NATURES_CNPS : cfg.typesImpot).map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+          </Select>
         </Champ>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Mode de paiement" requis>
-            <select value={v.mode || ""} onChange={(e) => maj({ mode: e.target.value })} className={classeChamp} disabled={initial?.mode === "especes"}>
+            <Select value={v.mode || ""} onChange={(e) => maj({ mode: e.target.value })} className={classeChamp} disabled={initial?.mode === "especes"}>
               <option value="">Choisir…</option>{Object.entries(MODES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
+            </Select>
           </Champ>
           {modeBancaire(v.mode) ? <Champ label="Banque" requis><SelectBanque value={v.banque} onChange={(x) => maj({ banque: x })} cfg={cfg} /></Champ> : <div />}
         </div>

@@ -1,4 +1,5 @@
 // Éléments communs des écrans du module Opérations (dates, boutons, fenêtres, envoi des commandes).
+import Select from "../Select";
 import React, { useState } from "react";
 import { messageErreur } from "../session";
 import { Champ, Fenetre, classeChamp } from "../caisse/ui";
@@ -37,8 +38,8 @@ export function FenetreMotif({ titre, onClose, onValider, libelle = "Motif" }) {
 /** Sélecteur de site (ou Hors site) ; ✎ marque les sites où la personne peut saisir */
 export function ChoixContexte({ value, onChange, contextes, ecriture }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={classeChamp} aria-label="Site">
+    <Select value={value} onChange={(e) => onChange(e.target.value)} className={classeChamp} aria-label="Site">
       {contextes.map((c) => <option key={c} value={c}>{c}{ecriture.includes(c) ? " ✎" : ""}</option>)}
-    </select>
+    </Select>
   );
 }

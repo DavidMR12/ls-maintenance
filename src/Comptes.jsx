@@ -6,6 +6,7 @@
 // personnel défini ici par l'administrateur (plus de mot de passe commun depuis octobre 2026) ;
 // DG : mot de passe personnel.
 // =====================================================================
+import Select from "./Select";
 import React, { useEffect, useState } from "react";
 import { Users, Loader2, Plus, KeyRound, Search, Check } from "lucide-react";
 import {
@@ -64,10 +65,10 @@ function FinMotDePasseCommun({ restants, onInfo, onErreur }) {
 
 function SelectRole({ value, onChange, libelles, vide }) {
   return (
-    <select value={value || ""} onChange={(e) => onChange(e.target.value || null)} className={champ}>
+    <Select value={value || ""} onChange={(e) => onChange(e.target.value || null)} className={champ}>
       <option value="">{vide}</option>
       {Object.entries(libelles).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-    </select>
+    </Select>
   );
 }
 

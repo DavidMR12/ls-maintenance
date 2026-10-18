@@ -1,4 +1,5 @@
 // Paramètres de la caisse : modifiables par la DG, consultables par les autres.
+import Select from "../Select";
 import React, { useEffect, useState } from "react";
 import { Plus, Trash2, Save, Loader2, Lock, Users, Download } from "lucide-react";
 import { ROLES, ROLE_COURT, validerConfig, norm } from "../../functions/shared/caisse/index.js";
@@ -77,10 +78,10 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
                 </Champ>
               </div>
               <Champ label="Validation">
-                <select value={s.mode} onChange={(e) => maj((y) => { y.seuils[i].mode = e.target.value; })} className={classeChamp}>
+                <Select value={s.mode} onChange={(e) => maj((y) => { y.seuils[i].mode = e.target.value; })} className={classeChamp}>
                   <option value="un">Un seul des rôles cochés suffit</option>
                   <option value="tous">Tous les rôles cochés, dans l’ordre</option>
-                </select>
+                </Select>
               </Champ>
               <div className="flex flex-wrap gap-3 text-sm">
                 {ROLES_VALIDATEURS.map((r) => (
@@ -118,9 +119,9 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
             <div className="grid grid-cols-2 gap-2">
               <Champ label="Service"><input value={s.nom} onChange={(e) => maj((y) => { y.services[i].nom = e.target.value; })} className={classeChamp} /></Champ>
               <Champ label="Responsable">
-                <select value={s.role} onChange={(e) => maj((y) => { y.services[i].role = e.target.value; })} className={classeChamp}>
+                <Select value={s.role} onChange={(e) => maj((y) => { y.services[i].role = e.target.value; })} className={classeChamp}>
                   {ROLES_VALIDATEURS.map((r) => <option key={r} value={r}>{ROLE_COURT[r]}</option>)}
-                </select>
+                </Select>
               </Champ>
               <label className="col-span-2 flex items-center gap-1.5 text-sm">
                 <input type="checkbox" checked={!!s.prealable} onChange={(e) => maj((y) => { y.services[i].prealable = e.target.checked; })} className="w-4 h-4" />
@@ -139,9 +140,9 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
             <div className="grid grid-cols-2 gap-2">
               <Champ label="Nom"><input value={t.nom} onChange={(e) => maj((y) => { y.types[i].nom = e.target.value; if (!y.types[i].k) y.types[i].k = codeType(e.target.value, y.types); })} className={classeChamp} /></Champ>
               <Champ label="Service">
-                <select value={t.service} onChange={(e) => maj((y) => { y.types[i].service = e.target.value; })} className={classeChamp}>
+                <Select value={t.service} onChange={(e) => maj((y) => { y.types[i].service = e.target.value; })} className={classeChamp}>
                   {c.services.map((s) => <option key={s.nom}>{s.nom}</option>)}
-                </select>
+                </Select>
               </Champ>
               <Champ label="Poste (tableau de bord)" className="col-span-2"><input value={t.poste} onChange={(e) => maj((y) => { y.types[i].poste = e.target.value; })} className={classeChamp} /></Champ>
             </div>
@@ -294,13 +295,13 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule }) {
               <input value={nouveau.nom} onChange={(e) => setNouveau((x) => ({ ...x, nom: e.target.value }))} placeholder="NOM ET PRÉNOMS" className={classeChamp} />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input value={nouveau.poste} onChange={(e) => setNouveau((x) => ({ ...x, poste: e.target.value }))} placeholder="Poste" className={classeChamp} />
-                <select value={nouveau.categorie} onChange={(e) => setNouveau((x) => ({ ...x, categorie: e.target.value }))} className={classeChamp}>
+                <Select value={nouveau.categorie} onChange={(e) => setNouveau((x) => ({ ...x, categorie: e.target.value }))} className={classeChamp}>
                   {categories.map((c) => <option key={c}>{c}</option>)}
-                </select>
-                <select value={nouveau.site} onChange={(e) => setNouveau((x) => ({ ...x, site: e.target.value }))} className={classeChamp}>
+                </Select>
+                <Select value={nouveau.site} onChange={(e) => setNouveau((x) => ({ ...x, site: e.target.value }))} className={classeChamp}>
                   <option value="">Site : —</option>
                   {(sites || []).map((s) => <option key={s}>{s}</option>)}
-                </select>
+                </Select>
               </div>
               <button type="button" disabled={enCours || nouveau.nom.trim().length < 3}
                 onClick={() => envoyer({ personnel: [...liste, nouveau] }, `${nouveau.nom.trim().toUpperCase()} ajouté(e)`).then((ok) => ok && setNouveau((x) => ({ ...x, nom: "" })))}

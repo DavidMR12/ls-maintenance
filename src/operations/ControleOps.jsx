@@ -1,5 +1,6 @@
 // Module Opérations — lot O3 : rapports journaliers par site (versions, empreinte) et attestation personnelle de
 // lecture du responsable des opérations (LCT-001) ; boîte d'alertes (AFF, SEJ, CAM, PAN) et tickets Maintenance.
+import Select from "../Select";
 import React, { useMemo, useState } from "react";
 import { FileCheck2, AlertTriangle, Check, Eye } from "lucide-react";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
@@ -187,7 +188,7 @@ function FenetreTicket({ t, onToast, onClose }) {
   const [note, setNote] = useState("");
   return (
     <FenetreMotifLibre titre={`Ticket — ${t.titre}`} onClose={onClose}>
-      <Champ label="Nouveau statut"><select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp}>{Object.entries(STATUTS_TICKET).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
+      <Champ label="Nouveau statut"><Select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp}>{Object.entries(STATUTS_TICKET).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
       <Champ label={statut === "cloture" ? "Motif et action réalisée (obligatoire)" : "Note"}><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={statut === "cloture" && note.trim().length < 4} onClick={async () => { if (await lancer(onToast, "majTicket", { id: t.id, statut, note }, "Ticket mis à jour")) onClose(); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>

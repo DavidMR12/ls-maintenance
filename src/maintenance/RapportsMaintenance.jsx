@@ -4,6 +4,7 @@
 // avec exports PDF / tableur ; bloc « anomalies OPÉRATIONS » de la Direction sur le tableau de bord.
 // Logique : functions/shared/maintenance/rapports.js.
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Loader2, Download, AlertTriangle } from "lucide-react";
 import { collection, getDocs, onSnapshot } from "firebase/firestore";
@@ -84,7 +85,7 @@ export function RapportsMaintenance({ session, sites, entries, journalPneus = []
       <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
       <h2 className="text-xl font-black text-ls-blue-700">Historique & rapports</h2>
       <Carte titre="Filtres">
-        <select value={site} onChange={(e) => setSite(e.target.value)} className={`${classeChamp} mb-2`} aria-label="Site"><option value="">Tous les sites</option>{[...sites, HORS_SITE].map((s) => <option key={s} value={s}>{s}</option>)}</select>
+        <Select value={site} onChange={(e) => setSite(e.target.value)} className={`${classeChamp} mb-2`} aria-label="Site"><option value="">Tous les sites</option>{[...sites, HORS_SITE].map((s) => <option key={s} value={s}>{s}</option>)}</Select>
         <div className="grid grid-cols-2 gap-2">
           <input type="date" value={du} max={au} onChange={(e) => e.target.value && setDu(e.target.value)} className={classeChamp} aria-label="Du" />
           <input type="date" value={au} min={du} onChange={(e) => e.target.value && setAu(e.target.value)} className={classeChamp} aria-label="Au" />
@@ -108,7 +109,7 @@ export function RapportsMaintenance({ session, sites, entries, journalPneus = []
 
       {onglet === "delais" && (<>
         <div className="flex gap-2 items-center"><span className="text-sm">Par</span>
-          <select value={critere} onChange={(e) => setCritere(e.target.value)} className={classeChamp}>{[["fournisseur", "fournisseur"], ["piece", "pièce"], ["modele", "modèle"], ["site", "site"], ["urgence", "urgence"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          <Select value={critere} onChange={(e) => setCritere(e.target.value)} className={classeChamp}>{[["fournisseur", "fournisseur"], ["piece", "pièce"], ["modele", "modèle"], ["site", "site"], ["urgence", "urgence"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
         </div>
         {gl && <div className="rounded-xl bg-amber-50 border-2 border-amber-300 p-3 text-sm text-amber-900">Goulot d'étranglement : <b>{gl.libelle}</b> ({h(gl.moyenneH)} en moyenne sur {gl.n} demande(s)).</div>}
         <Carte titre={`${demandesP.length} demande(s) de pièces`}>
@@ -153,7 +154,7 @@ export function RapportsMaintenance({ session, sites, entries, journalPneus = []
       </>)}
 
       {onglet === "chronologie" && (<>
-        <select value={materiel} onChange={(e) => setMateriel(e.target.value)} className={classeChamp}><option value="">Choisir un matériel…</option>{ENGINS.filter((e) => e.famille !== "ATTELAGES").map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</select>
+        <Select value={materiel} onChange={(e) => setMateriel(e.target.value)} className={classeChamp}><option value="">Choisir un matériel…</option>{ENGINS.filter((e) => e.famille !== "ATTELAGES").map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select>
         <Carte titre={materiel ? `${chrono.length} événement(s)` : "Chronologie"}>
           {chrono.map((x, i) => <div key={i} className="text-xs py-1 border-b border-slate-100"><span className="text-slate-500">{formatDateHeure(x.at)}</span> · <b>{x.quoi}</b> · {x.detail}{x.site ? ` · ${x.site}` : ""}{x.par ? ` · ${x.par}` : ""}</div>)}
           {materiel && !chrono.length && <p className="text-sm text-slate-500">Aucun événement.</p>}

@@ -1,5 +1,6 @@
 // Formulaire de demande (création ou modification). Contrôles en direct avec les
 // mêmes règles que le serveur ; brouillon gardé sur le téléphone (caisse-draft).
+import Select from "../Select";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText } from "lucide-react";
 import {
@@ -235,9 +236,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Champ label="Service" requis>
-            <select value={f.service} onChange={(e) => set("service", e.target.value)} className={classeChamp}>
+            <Select value={f.service} onChange={(e) => set("service", e.target.value)} className={classeChamp}>
               {config.services.map((s) => <option key={s.nom}>{s.nom}</option>)}
-            </select>
+            </Select>
           </Champ>
           <Champ label="Site(s)" requis>
             <ChoixSites valeurs={f.sites || []} sites={config.sites} onChange={(l) => set("sites", l)} />
@@ -275,15 +276,15 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
                 <datalist id="caisse-modeles">{(config.modeles || []).map((m) => <option key={m} value={m} />)}</datalist>
               </Champ>
               <Champ label="Cause du remplacement" requis>
-                <select value={f.cause} onChange={(e) => set("cause", e.target.value)} className={classeChamp}>
+                <Select value={f.cause} onChange={(e) => set("cause", e.target.value)} className={classeChamp}>
                   <option value="">— choisir —</option>
                   {CONSTANTES.causesRemplacement.map((c) => <option key={c}>{c}</option>)}
-                </select>
+                </Select>
               </Champ>
               <Champ label="Devis comparés">
-                <select value={f.devis} onChange={(e) => set("devis", e.target.value)} className={classeChamp}>
+                <Select value={f.devis} onChange={(e) => set("devis", e.target.value)} className={classeChamp}>
                   {["1", "2", "3 ou plus"].map((c) => <option key={c}>{c}</option>)}
-                </select>
+                </Select>
               </Champ>
             </div>
           </>
@@ -330,9 +331,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </>)}
 
         <Champ label="Mode de paiement">
-          <select value={f.mode} onChange={(e) => set("mode", e.target.value)} className={classeChamp}>
+          <Select value={f.mode} onChange={(e) => set("mode", e.target.value)} className={classeChamp}>
             {config.modes.map((m) => <option key={m}>{m}</option>)}
-          </select>
+          </Select>
         </Champ>
         <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm bg-slate-50 rounded-lg p-3">
           <span className="text-slate-600">Montant</span><span className="text-right font-bold">{formatF(v.montant)}</span>
@@ -362,11 +363,11 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           </Champ>
           </>)}
           <Champ label="Exécutant du paiement" requis>
-            <select value={f.executant} onChange={(e) => set("executant", e.target.value)} className={classeChamp}>
+            <Select value={f.executant} onChange={(e) => set("executant", e.target.value)} className={classeChamp}>
               <option value="">— choisir —</option>
               {executants.map((u) => <option key={u.uid} value={u.uid}>{u.nom} — {ROLE_COURT[u.roleCaisse]}</option>)}
               <option value="__autre">Autre (préciser)</option>
-            </select>
+            </Select>
           </Champ>
           {f.executant === "__autre" && (
             <Champ label="Préciser l’exécutant" requis>
@@ -571,7 +572,7 @@ function SelectEngin({ valeur, onChange, cas = [], className = "" }) {
   const groupes = [...new Set(OPTIONS_ENGINS.map((o) => o.groupe))];
   const connu = !valeur || cas.some((o) => o.valeur === valeur) || OPTIONS_ENGINS.some((o) => o.valeur === valeur);
   return (
-    <select value={valeur} onChange={(e) => onChange(e.target.value)} className={`${classeSaisie} w-full ${valeur ? "" : "text-slate-400"} ${className}`} aria-label="Immatriculation">
+    <Select value={valeur} onChange={(e) => onChange(e.target.value)} className={`${classeSaisie} w-full ${valeur ? "" : "text-slate-400"} ${className}`} aria-label="Immatriculation">
       <option value="">Immatriculation…</option>
       {!connu && <option value={valeur}>{valeur}</option>}
       {cas.length > 0 && <optgroup label="Autres cas">{cas.map((o) => <option key={o.valeur} value={o.valeur}>{o.libelle}</option>)}</optgroup>}
@@ -580,7 +581,7 @@ function SelectEngin({ valeur, onChange, cas = [], className = "" }) {
           {OPTIONS_ENGINS.filter((o) => o.groupe === g).map((o) => <option key={o.valeur} value={o.valeur}>{o.libelle} — {o.detail}</option>)}
         </optgroup>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -589,7 +590,7 @@ function SelectPersonne({ valeur, personnes, onChange, vide, className = "" }) {
   const categories = [...new Set(personnes.map((p) => p.categorie || "AUTRES"))];
   const connu = !valeur || personnes.some((p) => p.nom === valeur);
   return (
-    <select value={valeur} onChange={(e) => onChange(e.target.value)} className={`${classeSaisie} w-full ${valeur ? "" : "text-slate-400"} ${className}`} aria-label={vide}>
+    <Select value={valeur} onChange={(e) => onChange(e.target.value)} className={`${classeSaisie} w-full ${valeur ? "" : "text-slate-400"} ${className}`} aria-label={vide}>
       <option value="">{vide}</option>
       {!connu && <option value={valeur}>{valeur}</option>}
       {categories.map((c) => (
@@ -597,7 +598,7 @@ function SelectPersonne({ valeur, personnes, onChange, vide, className = "" }) {
           {personnes.filter((p) => (p.categorie || "AUTRES") === c).map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
         </optgroup>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -625,10 +626,10 @@ function LignePersonne({ l, sorte, personnes, config, onChange, onRetirer }) {
         </Champ>
       ) : (
         <Champ label="Nature" requis>
-          <select value={l.nature || ""} onChange={(e) => onChange({ nature: e.target.value })} className={`${classeSaisie} w-full ${l.nature ? "" : "text-slate-400"} ${manque(l.nature)}`}>
+          <Select value={l.nature || ""} onChange={(e) => onChange({ nature: e.target.value })} className={`${classeSaisie} w-full ${l.nature ? "" : "text-slate-400"} ${manque(l.nature)}`}>
             <option value="">Transport ou ration</option>
             {NATURES_ADMIN.map((n) => <option key={n}>{n}</option>)}
-          </select>
+          </Select>
         </Champ>
       )}
       <Champ label="Montant (F)" requis>
@@ -1195,17 +1196,17 @@ function LignePiece({ l, config, onChange, onRetirer }) {
           <SelectEngin valeur={p.engin || ""} cas={OPTIONS_PIECES} onChange={(engin) => onChange({ engin })} />
         </Champ>
         <Champ label="Famille" requis>
-          <select value={p.fam} onChange={(e) => onChange({ fam: e.target.value, choix: "", libre: "" })} className={classeChamp}>
+          <Select value={p.fam} onChange={(e) => onChange({ fam: e.target.value, choix: "", libre: "" })} className={classeChamp}>
             <option value="">— choisir —</option>
             {config.catalogue.map((c) => <option key={c.fam}>{c.fam}</option>)}
-          </select>
+          </Select>
         </Champ>
         <Champ label="Pièce exacte" requis>
-          <select value={autre ? "__autre" : p.choix} onChange={(e) => onChange({ choix: e.target.value })} className={classeChamp}>
+          <Select value={autre ? "__autre" : p.choix} onChange={(e) => onChange({ choix: e.target.value })} className={classeChamp}>
             <option value="">— choisir —</option>
             {noms.map((n) => <option key={n}>{n}</option>)}
             <option value="__autre">Autre (préciser)</option>
-          </select>
+          </Select>
         </Champ>
         {autre && (
           <Champ label="Nom exact de la pièce" requis className="sm:col-span-2">
@@ -1219,10 +1220,10 @@ function LignePiece({ l, config, onChange, onRetirer }) {
           <input value={p.spec} onChange={(e) => onChange({ spec: e.target.value })} placeholder={ex.ph} className={classeChamp} />
         </Champ>
         <Champ label="Localisation de la pièce" requis>
-          <select value={choixLocalisation(p.pos, p.posLibre).pos} onChange={(e) => onChange({ pos: e.target.value, posLibre: "" })} className={classeChamp}>
+          <Select value={choixLocalisation(p.pos, p.posLibre).pos} onChange={(e) => onChange({ pos: e.target.value, posLibre: "" })} className={classeChamp}>
             <option value="">— choisir —</option>
             {CONSTANTES.positionsPiece.map((x) => <option key={x}>{x}</option>)}
-          </select>
+          </Select>
         </Champ>
         {choixLocalisation(p.pos, p.posLibre).pos === AUTRE_LOCALISATION && (
           <Champ label="Localisation de la pièce (à préciser)" requis>
@@ -1231,9 +1232,9 @@ function LignePiece({ l, config, onChange, onRetirer }) {
           </Champ>
         )}
         <Champ label="Qualité">
-          <select value={p.qual} onChange={(e) => onChange({ qual: e.target.value })} className={classeChamp}>
+          <Select value={p.qual} onChange={(e) => onChange({ qual: e.target.value })} className={classeChamp}>
             {CONSTANTES.qualites.map((x) => <option key={x}>{x}</option>)}
-          </select>
+          </Select>
         </Champ>
         <Champ label="Quantité" requis>
           <input type="number" inputMode="numeric" min="1" step="1" value={p.qte} onChange={(e) => onChange({ qte: e.target.value })} className={classeChamp} />

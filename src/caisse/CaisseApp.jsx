@@ -2,6 +2,7 @@
 // Module Caisse : demandes de dépenses, circuit de validation, paiement, reçu.
 // Règles métier : functions/shared/caisse/ (mêmes fonctions que le serveur).
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, User, Banknote, CalendarDays,
@@ -575,15 +576,15 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <input type="search" value={filtre.q} onChange={(e) => setFiltre((f) => ({ ...f, q: e.target.value }))}
             placeholder="Rechercher (n°, objet, bénéficiaire, camion…)" className={classeChamp} />
-          <select value={filtre.site} onChange={(e) => setFiltre((f) => ({ ...f, site: e.target.value }))} className={classeChamp} aria-label="Site">
+          <Select value={filtre.site} onChange={(e) => setFiltre((f) => ({ ...f, site: e.target.value }))} className={classeChamp} aria-label="Site">
             <option value="">Tous les sites</option>
             {config.sites.map((s) => <option key={s}>{s}</option>)}
-          </select>
+          </Select>
           {/* Service : « Maintenance » regroupe aussi les achats repris automatiquement du module Maintenance */}
-          <select value={filtre.service || ""} onChange={(e) => setFiltre((f) => ({ ...f, service: e.target.value }))} className={classeChamp} aria-label="Service">
+          <Select value={filtre.service || ""} onChange={(e) => setFiltre((f) => ({ ...f, service: e.target.value }))} className={classeChamp} aria-label="Service">
             <option value="">Tous les services</option>
             {(config.services || []).map((x) => <option key={x.nom}>{x.nom}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
 

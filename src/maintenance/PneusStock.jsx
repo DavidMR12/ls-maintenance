@@ -3,6 +3,7 @@
 // pneus en stock par site, lots reçus « séries à compléter » (unités sans n° de série indisponibles), réception d'un lot,
 // ajout des numéros de série, reprise contrôlée des pneus saisis comme pièces. Écritures : functions/maintenance-lots.js.
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { CircleDot, Plus, Loader2, Search } from "lucide-react";
 import { collection, onSnapshot } from "firebase/firestore";
@@ -88,10 +89,10 @@ function EditeurLignes({ lignes, setLignes, pneus }) {
           <div key={i} className="grid grid-cols-[1.6rem_1fr_6.5rem_4.2rem] gap-1 items-center">
             <span className="text-xs text-slate-400 text-right pr-1">{i + 1}</span>
             <input value={l.serie} onChange={(e) => maj(i, { serie: e.target.value.toUpperCase() })} className="min-w-0 border rounded-lg px-2 py-2 text-sm font-mono" placeholder="N° série" aria-label={`N° de série du pneu ${i + 1}`} />
-            <select value={l.immat} onChange={(e) => maj(i, { immat: e.target.value, position: "" })} className="min-w-0 border rounded-lg px-1 py-2 text-xs" aria-label={`Camion du pneu ${i + 1}`}>
+            <Select value={l.immat} onChange={(e) => maj(i, { immat: e.target.value, position: "" })} className="min-w-0 border rounded-lg px-1 py-2 text-xs" aria-label={`Camion du pneu ${i + 1}`}>
               <option value="">En attente</option>
               {ENGINS_SCHEMA.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}
-            </select>
+            </Select>
             <button type="button" disabled={!l.immat} onClick={() => setSchema(i)}
               className={`py-2 rounded-lg text-xs font-bold ${l.position ? "bg-emerald-600 text-white" : l.immat ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-slate-100 text-slate-400"}`}>
               {l.position || (l.immat ? "Choisir" : "—")}
@@ -213,12 +214,12 @@ function FenetreReception({ session, cfgOps, sites, siteDefaut, pneus, onToast, 
   return (
     <Fenetre titre="Réception d'un lot de pneus" onClose={onClose}>
       <div className="grid grid-cols-2 gap-2">
-        <Champ label="Site" requis><select value={v.site} onChange={(e) => set("site", e.target.value)} className={classeChamp}><option value="">Choisir…</option>{sitesPossibles.map((s) => <option key={s} value={s}>{s}</option>)}</select></Champ>
+        <Champ label="Site" requis><Select value={v.site} onChange={(e) => set("site", e.target.value)} className={classeChamp}><option value="">Choisir…</option>{sitesPossibles.map((s) => <option key={s} value={s}>{s}</option>)}</Select></Champ>
         <Champ label="Date de réception" requis><input type="date" value={v.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
         <Champ label="Quantité reçue" requis><input inputMode="numeric" value={v.qte} onChange={(e) => changerQte(e.target.value.replace(/\D/g, ""))} className={classeChamp} /></Champ>
         <Champ label="Dimension" requis><input value={v.dim} onChange={(e) => set("dim", e.target.value)} className={classeChamp} placeholder="315/80 R22.5" /></Champ>
         <Champ label="Marque"><input value={v.marque} onChange={(e) => set("marque", e.target.value)} className={classeChamp} /></Champ>
-        <Champ label="Qualité"><select value={v.qual} onChange={(e) => set("qual", e.target.value)} className={classeChamp}>{QUALITES_LOT.map((q) => <option key={q}>{q}</option>)}</select></Champ>
+        <Champ label="Qualité"><Select value={v.qual} onChange={(e) => set("qual", e.target.value)} className={classeChamp}>{QUALITES_LOT.map((q) => <option key={q}>{q}</option>)}</Select></Champ>
         <Champ label="Fournisseur"><input value={v.fournisseur} onChange={(e) => set("fournisseur", e.target.value)} className={classeChamp} /></Champ>
         <Champ label="BL / facture"><input value={v.fact} onChange={(e) => set("fact", e.target.value)} className={classeChamp} /></Champ>
       </div>
@@ -302,9 +303,9 @@ function PneusEnAttente({ pneus, registre, site, onToast }) {
         <Fenetre titre={`Poser ${choix.p.serial}`} onClose={() => setChoix(null)}>
           <p className="text-sm text-slate-600 mb-2">{choix.p.dimension} {choix.p.marque} · en stock à {choix.p.lieu}</p>
           <Champ label="Camion" requis>
-            <select value={choix.immat} onChange={(e) => setChoix({ ...choix, immat: e.target.value })} className={classeChamp}>
+            <Select value={choix.immat} onChange={(e) => setChoix({ ...choix, immat: e.target.value })} className={classeChamp}>
               <option value="">Choisir…</option>{ENGINS_SCHEMA.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}
-            </select>
+            </Select>
           </Champ>
           <button disabled={!choix.immat} onClick={() => setSchema(true)} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Choisir la position sur le schéma</button>
         </Fenetre>
@@ -348,13 +349,13 @@ export function SeparerFiche({ fiche, stock = [], sites = [], onToast }) {
           <div className="rounded-lg bg-slate-50 border border-slate-200 p-2 mb-2 max-h-32 overflow-y-auto font-mono text-[11px] text-slate-700">{series.join(" · ")}</div>
           {fiche.lieu && <p className="text-xs text-slate-500 mb-1">Lieu saisi : « {fiche.lieu} » (gardé dans la note du lot).</p>}
           <Champ label="Site des pneus" requis>
-            <select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}><option value="">Choisir…</option>{sites.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+            <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}><option value="">Choisir…</option>{sites.map((s) => <option key={s} value={s}>{s}</option>)}</Select>
           </Champ>
           {articles.length > 0 && (
             <Champ label="Article « pneu » du stock pièces à remettre à 0 (évite de compter deux fois)">
-              <select value={stockId} onChange={(e) => setStockId(e.target.value)} className={classeChamp}>
+              <Select value={stockId} onChange={(e) => setStockId(e.target.value)} className={classeChamp}>
                 <option value="">Aucun</option>{articles.map((a) => <option key={a.id} value={a.id}>{a.part} · {a.site} · {a.quantity}</option>)}
-              </select>
+              </Select>
             </Champ>
           )}
           <button disabled={!site || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "separerFicheMultiple", { cle: fiche.cle || cleSerie(fiche.serial), site, stockId }, (x) => `${x?.pneus} pneus enregistrés (lot ${x?.num})`); setEnvoi(false); if (r) setOuvert(false); }}

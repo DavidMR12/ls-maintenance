@@ -1,3 +1,4 @@
+import Select from "./Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
@@ -1108,7 +1109,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 100 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 101 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1540,11 +1541,11 @@ function MenuUtilisateur({ session, motDePassePersonnel = false, onPortail, onCo
         {session?.support && (
           <div className="rounded-xl bg-purple-50 border-2 border-purple-200 p-3 space-y-1.5">
             <div className="text-xs font-black uppercase text-purple-800">Support : rôle Caisse</div>
-            <select value={roleTest} disabled={roleEnCours} onChange={(e) => changerRoleTest(e.target.value)}
+            <Select value={roleTest} disabled={roleEnCours} onChange={(e) => changerRoleTest(e.target.value)}
               className="w-full px-2 py-2 rounded-lg border-2 border-purple-200 bg-white text-sm font-medium">
               <option value="">Aucun</option>
               {Object.entries(LIBELLES_ROLE_CAISSE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
+            </Select>
             <p className="text-[11px] text-purple-900">Compte invisible dans les listes, mais vos saisies et validations portent le nom « SUPPORT TECHNIQUE » : annulez vos essais.</p>
           </div>
         )}
@@ -2582,7 +2583,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
       <section>
         <SectionLabel>1. Type de tâche</SectionLabel>
         <div className="relative">
-          <select value={type} onChange={(e) => setType(e.target.value)}
+          <Select value={type} onChange={(e) => setType(e.target.value)}
             className={`w-full px-4 py-4 rounded-xl border-2 font-bold appearance-none cursor-pointer ${
               typeObj
                 ? `${typeObj.border} bg-gradient-to-br ${typeObj.bgGradient} ${typeObj.text}`
@@ -2596,7 +2597,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 {t.label}
               </option>
             ))}
-          </select>
+          </Select>
           {typeObj && (
             <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2">
               {(() => { const Icon = typeObj.icon; return <Icon className="w-6 h-6" strokeWidth={2.5} />; })()}
@@ -2645,13 +2646,13 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             <SectionLabel>
               {isRecue ? <>3. Magasin (site) qui reçoit la pièce <span className="text-red-600">*</span></> : "3. Site"}
             </SectionLabel>
-            <select value={site} onChange={(e) => setSite(e.target.value)}
+            <Select value={site} onChange={(e) => setSite(e.target.value)}
               className={`w-full px-4 py-4 rounded-xl border-2 bg-white font-medium ${
                 isRecue && !site ? "border-red-300" : "border-slate-200"
               }`}>
               <option value="">— Sélectionner un site —</option>
               {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </Select>
           </section>
 
           {/* Compteurs : kilométrage + heures moteur */}
@@ -2698,9 +2699,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
               <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={accidentImmobilise} onChange={(e) => setAccidentImmobilise(e.target.checked)} /> Le matériel ne peut plus travailler (immobilisé)</label>
               {accidentImmobilise && (
-                <select value={accidentEtat} onChange={(e) => setAccidentEtat(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
+                <Select value={accidentEtat} onChange={(e) => setAccidentEtat(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
                   <option value="panne">En panne (réparation nécessaire)</option><option value="arret">À l'arrêt complet (expertise, immobilisation administrative…)</option>
-                </select>
+                </Select>
               )}
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={accidentHse} onChange={(e) => setAccidentHse(e.target.checked)} /> Déclaration HSE faite / à faire</label>
               <input value={accidentTemoins} onChange={(e) => setAccidentTemoins(e.target.value)} placeholder="Conducteur et témoins concernés (si connus)" className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
@@ -2750,10 +2751,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               {pannesEngin.length > 0 && (
                 <div>
                   <SectionLabel>Panne causée par cet incident (facultatif)</SectionLabel>
-                  <select value={panneLiee} onChange={(e) => setPanneLiee(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
+                  <Select value={panneLiee} onChange={(e) => setPanneLiee(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
                     <option value="">Aucune</option>
                     {pannesEngin.map((p) => <option key={p.id} value={p.id}>{fmtJour(String(p.ts).slice(0, 10))} — {p.description || "Panne"}</option>)}
-                  </select>
+                  </Select>
                 </div>
               )}
               <p className="text-xs text-rose-900 italic">Décrivez les circonstances (rubrique Description, obligatoire) et joignez une photo du pneu. Le nombre d'incidents n'établit jamais une faute.</p>
@@ -2829,13 +2830,13 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                     {isAttente ? <>4. Pièce attendue <span className="text-red-600">*</span></>
                       : type === "piece_changee" ? "5. Pièce" : "4. Pièce"}
                   </SectionLabel>
-                  <select value={piece} onChange={(e) => setPiece(e.target.value)}
+                  <Select value={piece} onChange={(e) => setPiece(e.target.value)}
                     className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
                       isAttente && !finalPiece ? "border-red-300" : "border-slate-200"
                     }`}>
                     <option value="">— Sélectionner une pièce —</option>
                     {COMMON_PARTS.map((p) => <option key={p} value={p}>{p}</option>)}
-                  </select>
+                  </Select>
                   {piece === "Autre pièce" && (
                     <input type="text" value={pieceCustom} onChange={(e) => setPieceCustom(e.target.value)}
                       placeholder="Préciser le nom de la pièce"
@@ -2894,7 +2895,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
               <div>
                 <SectionLabel>Ordre de travail <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
-                <select value={otLink} onChange={(e) => setOtLink(e.target.value)}
+                <Select value={otLink} onChange={(e) => setOtLink(e.target.value)}
                   className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
                   <option value="">— Aucun —</option>
                   {otChoices.map((e) => (
@@ -2902,7 +2903,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                       {e.ot_numero} · {EVENT_TYPES.find((t) => t.id === e.type)?.label} · {e.camion || "—"} · {fmtDateShort(e.ts)}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {camion && otChoices.length === 0 && (
                   <p className="text-xs text-slate-500 mt-1 italic">Aucun ordre de travail pour ce camion.</p>
                 )}
@@ -2924,19 +2925,19 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <SectionLabel>Nature</SectionLabel>
-                  <select value={otNature} onChange={(e) => setOtNature(e.target.value)}
+                  <Select value={otNature} onChange={(e) => setOtNature(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
                     {OT_NATURES.map((n) => <option key={n} value={n}>{n}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <SectionLabel>Priorité</SectionLabel>
-                  <select value={otPriorite} onChange={(e) => setOtPriorite(e.target.value)}
+                  <Select value={otPriorite} onChange={(e) => setOtPriorite(e.target.value)}
                     className={`w-full px-3 py-2.5 rounded-lg border-2 bg-white font-medium ${
                       otPriorite === "Urgente" ? "border-red-400 text-red-700" : "border-slate-200"
                     }`}>
                     {OT_PRIORITES.map((n) => <option key={n} value={n}>{n}</option>)}
-                  </select>
+                  </Select>
                 </div>
               </div>
               <div>
@@ -3016,15 +3017,15 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <SectionLabel>Mode</SectionLabel>
-                  <select value={modePaiement} onChange={(e) => setModePaiement(e.target.value)}
+                  <Select value={modePaiement} onChange={(e) => setModePaiement(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
                     <option value="">—</option>
                     {MODES_PAIEMENT.map((m) => <option key={m}>{m}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <SectionLabel>Payé par</SectionLabel>
-                  <select value={payePar} onChange={(e) => setPayePar(e.target.value)}
+                  <Select value={payePar} onChange={(e) => setPayePar(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
                     <option value="">—</option>
                     {MAINTENANCIERS_GROUPES.map((g) => (
@@ -3032,7 +3033,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                         {g.membres.map((m) => <option key={m} value={m}>{m.split(" (")[0]}</option>)}
                       </optgroup>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
               <p className="text-xs text-purple-900">
@@ -3277,7 +3278,7 @@ function SectionLabel({ children }) {
 function EnginSelect({ value, onChange, compact, emptyLabel = "— Sélectionner un engin —" }) {
   return (
     <div className="relative">
-      <select value={enginId(value) || ""} onChange={(e) => onChange(e.target.value)}
+      <Select value={enginId(value) || ""} onChange={(e) => onChange(e.target.value)}
         className={compact
           ? "w-full px-2 py-2 rounded-lg border border-slate-200 text-sm bg-white"
           : "w-full px-4 py-4 pl-12 rounded-xl border-2 border-slate-200 bg-white font-mono font-bold text-slate-900 appearance-none cursor-pointer hover:border-slate-400 focus:border-ls-blue-500 focus:outline-none"}>
@@ -3289,7 +3290,7 @@ function EnginSelect({ value, onChange, compact, emptyLabel = "— Sélectionner
             ))}
           </optgroup>
         ))}
-      </select>
+      </Select>
       {!compact && <TruckIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />}
     </div>
   );
@@ -3344,11 +3345,11 @@ function SectionAppoint({ appoints, onChange }) {
       <div className="flex items-center gap-2 text-xs font-bold uppercase text-amber-900 tracking-wider"><Droplet className="w-4 h-4" /> Appoint <span className="normal-case font-normal">(si vous avez rajouté un liquide)</span></div>
       {appoints.map((a, i) => (
         <div key={i} className="grid grid-cols-[1fr_7rem_auto] gap-2 items-center">
-          <select value={a.liquide} onChange={(e) => maj(i, { liquide: e.target.value })}
+          <Select value={a.liquide} onChange={(e) => maj(i, { liquide: e.target.value })}
             className={`px-3 py-2.5 rounded-lg border-2 bg-white font-medium ${a.liquide ? "border-slate-200" : "border-red-300"}`}>
             <option value="">Choisir le liquide</option>
             {LIQUIDES_APPOINT.map((l) => <option key={l}>{l}</option>)}
-          </select>
+          </Select>
           <div className="relative">
             <input type="text" inputMode="decimal" value={a.litres} onChange={(e) => maj(i, { litres: e.target.value.replace(/[^\d.,]/g, "") })}
               placeholder="Quantité" className="w-full px-3 py-2.5 pr-7 rounded-lg border-2 border-slate-200 bg-white font-medium" />
@@ -3833,22 +3834,22 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJ
           <Filter className="w-4 h-4" /> Filtres
         </summary>
         <div className="grid grid-cols-2 gap-2 mt-3">
-          <select value={filterType} onChange={(e) => setFilterType(e.target.value)}
+          <Select value={filterType} onChange={(e) => setFilterType(e.target.value)}
             className="px-2 py-2 rounded-lg border border-slate-200 text-sm">
             <option value="all">Tous types</option>
             {EVENT_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          </select>
-          <select value={filterStatut} onChange={(e) => setFilterStatut(e.target.value)}
+          </Select>
+          <Select value={filterStatut} onChange={(e) => setFilterStatut(e.target.value)}
             className="px-2 py-2 rounded-lg border border-slate-200 text-sm">
             <option value="all">Tous statuts</option>
             {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
+          </Select>
           <EnginSelect value={filterCamion} onChange={setFilterCamion} compact emptyLabel="Tous les engins" />
-          <select value={filterMaint} onChange={(e) => setFilterMaint(e.target.value)}
+          <Select value={filterMaint} onChange={(e) => setFilterMaint(e.target.value)}
             className="px-2 py-2 rounded-lg border border-slate-200 text-sm">
             <option value="">Tous maintenanciers</option>
             {MAINTENANCIERS.map((m) => <option key={m} value={m}>{m.split(" (")[0]}</option>)}
-          </select>
+          </Select>
         </div>
       </details>
 
@@ -4528,11 +4529,11 @@ function PneusStockTab({ pneus, openSheet, admin, lots }) {
           { titre: "Lot", rendu: (t) => <span className="text-xs text-slate-500 whitespace-nowrap">{t.lot || ""}{t.photoURL ? <a href={t.photoURL} target="_blank" rel="noreferrer" className="ml-1 font-bold text-ls-blue-700">📷</a> : null}</span> },
           { titre: "Actions", rendu: (t) => (t.location === "CAMION" || plusieursSeries(t.serial) ? <span className="text-xs text-slate-400">{t.location === "CAMION" ? "Schéma du camion" : ""}</span> : (
             <div className="flex items-center gap-1">
-              <select value="" onChange={(e) => e.target.value && openSheet({ kind: "mouvement", tire: t, vers: e.target.value })} aria-label={`Déplacer ${t.serial}`}
+              <Select value="" onChange={(e) => e.target.value && openSheet({ kind: "mouvement", tire: t, vers: e.target.value })} aria-label={`Déplacer ${t.serial}`}
                 className="text-[11px] font-bold px-1.5 py-1 rounded-lg bg-slate-100 text-slate-700 border-0">
                 <option value="">Déplacer…</option>
                 {PNEU_DESTINATIONS.filter((d) => d !== t.location).map((d) => <option key={d} value={d}>{d === "STOCK" ? "Retour en stock" : PNEU_LIEU_LABEL[d]}</option>)}
-              </select>
+              </Select>
               <button onClick={() => openSheet({ kind: "modifier", tire: t })} className="text-[11px] font-bold px-2 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-700">Modifier</button>
             </div>
           )) },
@@ -4666,14 +4667,14 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
   const PersonSelect = ({ k, label }) => (
     <div>
       <Lbl>{label}</Lbl>
-      <select value={f[k]} onChange={(e) => set(k, e.target.value)} className={fieldCls}>
+      <Select value={f[k]} onChange={(e) => set(k, e.target.value)} className={fieldCls}>
         <option value="">—</option>
         {MAINTENANCIERS_GROUPES.map((g) => (
           <optgroup key={g.categorie} label={g.categorie}>
             {g.membres.map((m) => <option key={m} value={m}>{m.split(" (")[0]}</option>)}
           </optgroup>
         ))}
-      </select>
+      </Select>
     </div>
   );
   const TireFields = ({ withSerial }) => (
@@ -4688,9 +4689,9 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
       <div className="grid grid-cols-2 gap-2">
         <div>
           <Lbl>État</Lbl>
-          <select value={f.etat} onChange={(e) => set("etat", e.target.value)} className={fieldCls}>
+          <Select value={f.etat} onChange={(e) => set("etat", e.target.value)} className={fieldCls}>
             {PNEU_ETATS.map((x) => <option key={x}>{x}</option>)}
-          </select>
+          </Select>
         </div>
         <div>
           <Lbl>Sculpture (mm)</Lbl>
@@ -4729,9 +4730,9 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <Lbl>Motif</Lbl>
-                  <select value={f.motif} onChange={(e) => set("motif", e.target.value)} className={fieldCls}>
+                  <Select value={f.motif} onChange={(e) => set("motif", e.target.value)} className={fieldCls}>
                     <option value="">—</option>{PNEU_MOTIFS.map((m) => <option key={m}>{m}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <Lbl>Sculpture (mm)</Lbl>
@@ -4765,14 +4766,14 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
                 ))}
               </div>
               {f.poseSource === "stock" ? (
-                <select value={f.poseSerial} onChange={(e) => set("poseSerial", e.target.value)} className={`${fieldCls} font-mono`}>
+                <Select value={f.poseSerial} onChange={(e) => set("poseSerial", e.target.value)} className={`${fieldCls} font-mono`}>
                   <option value="">— Choisir un pneu en stock —</option>
                   {stockDispo.map((p) => (
                     <option key={p.serial} value={p.serial}>
                       {p.serial} · {p.etat} · {p.dimension || "?"}{p.sculpture != null ? ` · ${p.sculpture} mm` : ""}{p.lieu ? ` · ${p.lieu}` : ""}
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : (
                 <>
                   <div>
@@ -4801,9 +4802,9 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
               </p>
               <div>
                 <Lbl>Motif</Lbl>
-                <select value={f.motif} onChange={(e) => set("motif", e.target.value)} className={fieldCls}>
+                <Select value={f.motif} onChange={(e) => set("motif", e.target.value)} className={fieldCls}>
                   <option value="">—</option>{PNEU_MOTIFS.map((m) => <option key={m}>{m}</option>)}
-                </select>
+                </Select>
               </div>
             </div>
           )}
@@ -4821,9 +4822,9 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
                 </div>
                 <div>
                   <Lbl>Motif</Lbl>
-                  <select value={f.motif} onChange={(e) => set("motif", e.target.value)} className={fieldCls}>
+                  <Select value={f.motif} onChange={(e) => set("motif", e.target.value)} className={fieldCls}>
                     {PNEU_MOTIFS.map((m) => <option key={m}>{m}</option>)}
-                  </select>
+                  </Select>
                 </div>
               </div>
             );
@@ -4897,9 +4898,9 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
               )}
               <div className={surCamion ? "" : "col-span-2"}>
                 <Lbl>Site</Lbl>
-                <select value={f.site} onChange={(e) => set("site", e.target.value)} className={fieldCls}>
+                <Select value={f.site} onChange={(e) => set("site", e.target.value)} className={fieldCls}>
                   <option value="">—</option>{SITES.map((s) => <option key={s}>{s}</option>)}
-                </select>
+                </Select>
               </div>
               <PersonSelect k="pneumaticien" label="Pneumaticien" />
               <PersonSelect k="superviseur" label="Superviseur" />
@@ -5034,11 +5035,11 @@ function FichesView({ entries, pneus, onMaj }) {
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <select value={famille} onChange={(e) => setFamille(e.target.value)}
+        <Select value={famille} onChange={(e) => setFamille(e.target.value)}
           className="px-2 py-2.5 rounded-lg border border-slate-200 bg-white text-sm">
           <option value="">Toutes familles</option>
           {FAMILLES.map((f) => <option key={f.id} value={f.id}>{familleLabel(f)}</option>)}
-        </select>
+        </Select>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
@@ -5282,11 +5283,11 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <select value={famille} onChange={(e) => setFamille(e.target.value)}
+        <Select value={famille} onChange={(e) => setFamille(e.target.value)}
           className="px-2 py-2.5 rounded-lg border border-slate-200 bg-white text-sm">
           <option value="">Toutes familles</option>
           {FAMILLES.filter((f) => f.id !== "ATTELAGES").map((f) => <option key={f.id} value={f.id}>{familleLabel(f)}</option>)}
-        </select>
+        </Select>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
@@ -5595,10 +5596,10 @@ function AjustementStock({ item, onAdjust, onClose }) {
         </div>
         <div>
           <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Motif</div>
-          <select value={motif} onChange={(e) => setMotif(e.target.value)}
+          <Select value={motif} onChange={(e) => setMotif(e.target.value)}
             className="w-full px-2 py-2.5 rounded-lg border-2 border-slate-200 bg-white text-sm font-medium">
             {MOTIFS_AJUSTEMENT.map((m) => <option key={m}>{m}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
       <input type="text" value={precision} onChange={(e) => setPrecision(e.target.value)}
@@ -5802,11 +5803,11 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
           Magasin (site)
         </label>
         <div className="relative">
-          <select value={site} onChange={(e) => setSite(e.target.value)}
+          <Select value={site} onChange={(e) => setSite(e.target.value)}
             className="w-full px-4 py-3 pl-11 rounded-xl border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none cursor-pointer">
             <option value="__all__">Tous les magasins</option>
             {sitesAvecHistorique(stock).map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </Select>
           <MapPin className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
         </div>
       </div>
@@ -5927,11 +5928,11 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
               Type / catégorie
             </label>
-            <select value={form.category} onChange={(e) => set("category", e.target.value)}
+            <Select value={form.category} onChange={(e) => set("category", e.target.value)}
               className={fieldCls}>
               <option value="">— Choisir le type —</option>
               {PART_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </Select>
           </div>
 
           {/* Désignation */}
@@ -5939,11 +5940,11 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
               Désignation
             </label>
-            <select value={form.part} onChange={(e) => set("part", e.target.value)}
+            <Select value={form.part} onChange={(e) => set("part", e.target.value)}
               className={fieldCls}>
               <option value="">— Choisir la désignation —</option>
               {COMMON_PARTS.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
+            </Select>
             {form.part === "Autre pièce" && (
               <input type="text" value={form.partCustom}
                 onChange={(e) => set("partCustom", e.target.value)}
@@ -5988,11 +5989,11 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
               Magasin (site) <span className="text-red-600">*</span>
             </label>
-            <select value={form.magasin} onChange={(e) => set("magasin", e.target.value)}
+            <Select value={form.magasin} onChange={(e) => set("magasin", e.target.value)}
               className={`${fieldCls} ${!form.magasin ? "!border-red-300" : ""}`}>
               <option value="">— Choisir le magasin —</option>
               {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </Select>
           </div>
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
@@ -6343,11 +6344,11 @@ function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
           <div className="grid grid-cols-2 gap-2">
             <input type="month" value={mois} max={new Date().toISOString().slice(0, 7)} onChange={(e) => e.target.value && setMois(e.target.value)}
               className="px-2 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm" />
-            <select value={site} onChange={(e) => setSite(e.target.value)}
+            <Select value={site} onChange={(e) => setSite(e.target.value)}
               className="px-2 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm bg-white">
               <option value="">Tous les sites</option>
               {sitesAvecHistorique(entries).map((x) => <option key={x} value={x}>{x}</option>)}
-            </select>
+            </Select>
           </div>
         </div>
 
@@ -6700,10 +6701,10 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Période</label>
           <div className="relative">
-            <select value={period} onChange={(e) => setPeriod(e.target.value)}
+            <Select value={period} onChange={(e) => setPeriod(e.target.value)}
               className="w-full px-3 py-2.5 pl-10 rounded-lg border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none">
               {Object.entries(periodLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </Select>
             <Calendar className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
         </div>
@@ -6726,11 +6727,11 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Site</label>
           <div className="relative">
-            <select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}
+            <Select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}
               className="w-full px-3 py-2.5 pl-10 rounded-lg border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none">
               <option value="__all__">Tous les sites</option>
               {sitesAvecHistorique(entries, stock).map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </Select>
             <MapPin className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
         </div>

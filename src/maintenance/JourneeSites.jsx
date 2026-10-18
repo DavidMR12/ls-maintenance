@@ -4,6 +4,7 @@
 // dernière saisie, pannes, OT, pièces en attente, pneus sans série). Logique : shared/maintenance/relances.js ;
 // écritures : functions/maintenance-relances.js.
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, CircleCheck, Plus, Settings } from "lucide-react";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
@@ -57,9 +58,9 @@ export function CarteJournee({ session, sites, onAjouter, onToast }) {
         {st && <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${COULEURS[st.statut]}`}>{LIBELLES_STATUT[st.statut]}{st.statut === "activite" ? ` (${st.actions})` : ""}</span>}
       </div>
       {aff === null && (
-        <select value={choisi} onChange={(e) => setChoisi(e.target.value)} className={classeChamp} aria-label="Site">
+        <Select value={choisi} onChange={(e) => setChoisi(e.target.value)} className={classeChamp} aria-label="Site">
           <option value="">Pas d'affectation : choisir le site</option>{sites.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
+        </Select>
       )}
       {st?.ras.length > 0 && <p className="text-xs text-emerald-800">RAS confirmé par {st.ras.map((r) => `${r.nom.split(" (")[0]} à ${heure(r.at)}`).join(", ")}</p>}
       <p className="text-[11px] text-slate-500">Rappels à {cfg.heures.join(" et ")} ; sans information ni RAS à {cfg.limite}, le site est signalé à la Direction.</p>
@@ -117,10 +118,10 @@ export function ControleSites({ session, sites, entries, onBack, onToast }) {
       <p className="text-xs text-slate-500">Rappels à {cfg.heures.join(" et ")}, contrôle à {cfg.limite}. « Aucune donnée » ≠ absence de travail : le RAS est la preuve minimale. Lecture seule.</p>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={classeChamp} aria-label="Journée" />
-        <select value={filtre.site} onChange={(e) => setFiltre({ ...filtre, site: e.target.value })} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{[...new Set([...tousSites, ...sites])].sort().map((s) => <option key={s}>{s}</option>)}</select>
-        <select value={filtre.intervenant} onChange={(e) => setFiltre({ ...filtre, intervenant: e.target.value })} className={classeChamp} aria-label="Intervenant"><option value="">Tous les intervenants</option>{intervenants.map((s) => <option key={s}>{s}</option>)}</select>
-        <select value={filtre.categorie} onChange={(e) => setFiltre({ ...filtre, categorie: e.target.value })} className={classeChamp} aria-label="Catégorie"><option value="">Tous les matériels</option><option value="camion">Camions</option><option value="engin">Engins</option><option value="liaison">Véhicules de liaison</option></select>
-        <select value={filtre.criticite} onChange={(e) => setFiltre({ ...filtre, criticite: e.target.value })} className={classeChamp} aria-label="Criticité"><option value="">Toutes criticités</option>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <Select value={filtre.site} onChange={(e) => setFiltre({ ...filtre, site: e.target.value })} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{[...new Set([...tousSites, ...sites])].sort().map((s) => <option key={s}>{s}</option>)}</Select>
+        <Select value={filtre.intervenant} onChange={(e) => setFiltre({ ...filtre, intervenant: e.target.value })} className={classeChamp} aria-label="Intervenant"><option value="">Tous les intervenants</option>{intervenants.map((s) => <option key={s}>{s}</option>)}</Select>
+        <Select value={filtre.categorie} onChange={(e) => setFiltre({ ...filtre, categorie: e.target.value })} className={classeChamp} aria-label="Catégorie"><option value="">Tous les matériels</option><option value="camion">Camions</option><option value="engin">Engins</option><option value="liaison">Véhicules de liaison</option></Select>
+        <Select value={filtre.criticite} onChange={(e) => setFiltre({ ...filtre, criticite: e.target.value })} className={classeChamp} aria-label="Criticité"><option value="">Toutes criticités</option>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       </div>
       <div className="grid grid-cols-3 gap-2">
         {[["aucune", "Sites silencieux"], ["ras", "RAS confirmé"], ["activite", "Activité renseignée"]].map(([k, l]) => (

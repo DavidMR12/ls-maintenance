@@ -3,6 +3,7 @@
 // chauffeurs avant départ, départ / transit, arrivées à confirmer, affectations exclusives (personnel, véhicules,
 // Hors site), sorties, rôles nominatifs. Logique : functions/shared/operations ; écritures : functions/operations.js.
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   User, Loader2, LayoutDashboard, Send, Users, Settings, AlertTriangle, Truck, LogOut, ArrowRightLeft, Check, X, Plus, FileCheck2, Bell, BarChart3,
@@ -116,15 +117,15 @@ export default function OperationsApp({ session, onMenu, onToast }) {
             </div>
           </div>
           <div className="flex items-center gap-2 order-3 sm:order-none w-full sm:w-auto">
-            <select value={filtre.site} onChange={(e) => setFiltre({ ...filtre, site: e.target.value })} aria-label="Site"
+            <Select value={filtre.site} onChange={(e) => setFiltre({ ...filtre, site: e.target.value })} aria-label="Site"
               className="flex-1 sm:flex-none min-w-0 px-3 py-2 rounded-xl bg-ls-blue-900/40 border border-white/40 text-white text-sm font-bold [&>option]:text-slate-900">
               <option value="">Tous les sites</option>{contextes.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </Select>
             <label className="flex-1 sm:flex-none flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ls-blue-900/40 border border-white/40 text-sm font-bold">
               <CalendarDays className="w-4 h-4 shrink-0" />
-              <select value={filtre.periode} onChange={(e) => setFiltre({ ...filtre, periode: e.target.value })} aria-label="Période" className="bg-transparent text-white min-w-0 [&>option]:text-slate-900">
+              <Select value={filtre.periode} onChange={(e) => setFiltre({ ...filtre, periode: e.target.value })} aria-label="Période" className="bg-transparent text-white min-w-0 [&>option]:text-slate-900">
                 {Object.entries(PERIODES_ACCUEIL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-              </select>
+              </Select>
             </label>
           </div>
           <button onClick={() => aller("alertes")} title="Alertes" className="relative w-11 h-11 rounded-xl border border-white/40 bg-ls-blue-900/40 flex items-center justify-center">
@@ -313,17 +314,17 @@ function FormPre({ contextes, personnes, actives, onToast, onFin }) {
     <Carte titre="Pré-enregistrement avant départ">
       <div className="grid grid-cols-2 gap-2">
         <Champ label="Chauffeur" requis className="col-span-2">
-          <select value={p.cle} onChange={(e) => choisir(e.target.value)} className={classeChamp}>
+          <Select value={p.cle} onChange={(e) => choisir(e.target.value)} className={classeChamp}>
             <option value="">Choisir le chauffeur</option>
             {chauffeurs.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}
-          </select>
+          </Select>
         </Champ>
-        <Champ label="Provenance"><select value={p.origine} onChange={(e) => set("origine", e.target.value)} className={classeChamp}><option value="">—</option>{sites.map((s) => <option key={s}>{s}</option>)}</select></Champ>
-        <Champ label="Destination" requis><select value={p.destination} onChange={(e) => set("destination", e.target.value)} className={classeChamp}><option value="">Choisir</option>{sites.map((s) => <option key={s}>{s}</option>)}</select></Champ>
+        <Champ label="Provenance"><Select value={p.origine} onChange={(e) => set("origine", e.target.value)} className={classeChamp}><option value="">—</option>{sites.map((s) => <option key={s}>{s}</option>)}</Select></Champ>
+        <Champ label="Destination" requis><Select value={p.destination} onChange={(e) => set("destination", e.target.value)} className={classeChamp}><option value="">Choisir</option>{sites.map((s) => <option key={s}>{s}</option>)}</Select></Champ>
         <Champ label="Départ prévu" requis><input type="datetime-local" value={p.departPrevu} onChange={(e) => set("departPrevu", e.target.value)} className={classeChamp} /></Champ>
         <Champ label="Arrivée prévue"><input type="datetime-local" value={p.arriveePrevue} onChange={(e) => set("arriveePrevue", e.target.value)} className={classeChamp} /></Champ>
         <Champ label="Camion prévu (facultatif)" className="col-span-2">
-          <select value={p.vehicule} onChange={(e) => set("vehicule", e.target.value)} className={classeChamp}><option value="">—</option>{ENGINS.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</select>
+          <Select value={p.vehicule} onChange={(e) => set("vehicule", e.target.value)} className={classeChamp}><option value="">—</option>{ENGINS.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select>
         </Champ>
       </div>
       <p className="text-xs text-slate-500">Pré-enregistré ne veut pas dire arrivé : c'est le superviseur du site d'accueil qui confirme l'arrivée réelle.</p>
@@ -351,7 +352,7 @@ function FenetreDestination({ p, contextes, onClose, onToast }) {
   const [motif, setMotif] = useState("");
   return (
     <Fenetre titre={`Changer la destination — ${p.nom}`} onClose={onClose}>
-      <Champ label="Nouvelle destination" requis><select value={destination} onChange={(e) => setDestination(e.target.value)} className={classeChamp}>{contextes.filter((c) => c !== HORS_SITE).map((s) => <option key={s}>{s}</option>)}</select></Champ>
+      <Champ label="Nouvelle destination" requis><Select value={destination} onChange={(e) => setDestination(e.target.value)} className={classeChamp}>{contextes.filter((c) => c !== HORS_SITE).map((s) => <option key={s}>{s}</option>)}</Select></Champ>
       <Champ label="Motif"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <p className="text-xs text-slate-500">L'ancien et le nouveau site sont prévenus.</p>
       <button disabled={destination === p.destination} onClick={async () => { if (await lancer(onToast, "modifierPreenregistrement", { id: p.id, destination, motif }, "Destination modifiée")) onClose(); }}
@@ -399,8 +400,8 @@ function ArriveeSans({ u, cfg, personnes, ecriture, onToast, onClose }) {
   const valider = () => lancer(onToast, "confirmerArrivee", { cle, site, at: versIso(at), motif }, "Arrivée enregistrée");
   return (
     <Fenetre titre="Arrivée sans pré-enregistrement" onClose={onClose}>
-      <Champ label="Personne" requis><select value={cle} onChange={(e) => setCle(e.target.value)} className={classeChamp}><option value="">Choisir</option>{personnes.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}</select></Champ>
-      <Champ label="Site" requis><select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}>{ecriture.filter((c) => c !== HORS_SITE).map((s) => <option key={s}>{s}</option>)}</select></Champ>
+      <Champ label="Personne" requis><Select value={cle} onChange={(e) => setCle(e.target.value)} className={classeChamp}><option value="">Choisir</option>{personnes.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}</Select></Champ>
+      <Champ label="Site" requis><Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}>{ecriture.filter((c) => c !== HORS_SITE).map((s) => <option key={s}>{s}</option>)}</Select></Champ>
       <Champ label="Date et heure d'arrivée" requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
       {chauffeur && !exception && <p className="text-sm font-bold text-red-700">Chauffeur non pré-enregistré : l'arrivée est refusée. Demandez le pré-enregistrement, ou une régularisation au responsable des opérations.</p>}
       {exception && <Champ label="Motif de la régularisation exceptionnelle" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
@@ -418,9 +419,9 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
   const peut = peutEcrireSur(u, cfg, contexte);
   return (
     <div className="space-y-4">
-      <select value={contexte} onChange={(e) => setContexte(e.target.value)} className={classeChamp} aria-label="Site">
+      <Select value={contexte} onChange={(e) => setContexte(e.target.value)} className={classeChamp} aria-label="Site">
         {contextes.map((c) => <option key={c} value={c}>{c}{ecriture.includes(c) ? " ✎" : ""}</option>)}
-      </select>
+      </Select>
       {peut && (
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => setAction({ sorte: "affecter", type: "personne" })} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Affecter du personnel</button>
@@ -482,11 +483,11 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
     <Fenetre titre={`${type === "personne" ? "Affecter du personnel" : "Affecter un véhicule"} — ${contexte}`} onClose={onClose}>
       {type === "personne" ? (
         <Champ label="Personne" requis>
-          <select value={cle} onChange={(e) => setCle(e.target.value)} className={classeChamp}><option value="">Choisir</option>{choix.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}</select>
+          <Select value={cle} onChange={(e) => setCle(e.target.value)} className={classeChamp}><option value="">Choisir</option>{choix.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}</Select>
           {!hors && <span className="text-[11px] font-normal text-slate-500">Les chauffeurs arrivent par le pré-enregistrement (onglet Départs).</span>}
         </Champ>
       ) : (
-        <Champ label="Véhicule" requis><select value={immat} onChange={(e) => setImmat(e.target.value)} className={classeChamp}><option value="">Choisir</option>{ENGINS.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</select></Champ>
+        <Champ label="Véhicule" requis><Select value={immat} onChange={(e) => setImmat(e.target.value)} className={classeChamp}><option value="">Choisir</option>{ENGINS.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select></Champ>
       )}
       {hors && <>
         <Champ label="Lieu réel ou itinéraire" requis><input value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="ex. Bouaké, route Abidjan → Tongon" className={classeChamp} /></Champ>
@@ -581,7 +582,7 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
           </div>
         ))}
         <Champ label="Ajouter ou modifier un superviseur">
-          <select value={qui} onChange={(e) => setQui(e.target.value)} className={classeChamp}><option value="">Choisir un compte</option>{comptes.map((x) => <option key={x.uid} value={x.uid}>{x.nom}</option>)}</select>
+          <Select value={qui} onChange={(e) => setQui(e.target.value)} className={classeChamp}><option value="">Choisir un compte</option>{comptes.map((x) => <option key={x.uid} value={x.uid}>{x.nom}</option>)}</Select>
         </Champ>
         {choisi && (
           <div className="rounded-lg bg-slate-50 p-2 space-y-1">

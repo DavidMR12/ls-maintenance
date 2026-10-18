@@ -4,6 +4,7 @@
 // alerte en cas d'absences répétées, fiche par agent, filtres et export PDF.
 // Logique : functions/shared/rh/index.js ; écritures : functions/rh.js (commandes serveur).
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText, FolderOpen,
@@ -235,14 +236,14 @@ function Filtres({ f, setF, agents }) {
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <select value={f.cle} onChange={(e) => set("cle", e.target.value)} className={classeChamp} aria-label="Agent">
+        <Select value={f.cle} onChange={(e) => set("cle", e.target.value)} className={classeChamp} aria-label="Agent">
           <option value="">Tous les agents</option>
           {agents.map((a) => <option key={a.cle} value={a.cle}>{a.nom}</option>)}
-        </select>
-        <select value={f.type} onChange={(e) => set("type", e.target.value)} className={classeChamp} aria-label="Type d'absence">
+        </Select>
+        <Select value={f.type} onChange={(e) => set("type", e.target.value)} className={classeChamp} aria-label="Type d'absence">
           <option value="">Tous les types</option>
           {Object.entries(TYPES_ABSENCE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
+        </Select>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {[["jour", "Jour"], ["periode", "Période"], ["mois", "Mois"]].map(([k, l]) => (
@@ -316,21 +317,21 @@ function FormAbsence({ u, agents, absences, conges, onToast }) {
       <div className="grid grid-cols-2 gap-2">
         <Champ label="Date" requis><input type="date" value={a.date} max={aujourdhui()} onChange={(e) => set("date", e.target.value)} className={`${classeChamp} ${manque(a.date)}`} /></Champ>
         <Champ label="Durée" requis>
-          <select value={a.duree} onChange={(e) => set("duree", e.target.value)} className={classeChamp}>
+          <Select value={a.duree} onChange={(e) => set("duree", e.target.value)} className={classeChamp}>
             {Object.entries(DUREES).map(([k, d]) => <option key={k} value={k}>{d.libelle}</option>)}
-          </select>
+          </Select>
         </Champ>
         <Champ label="Agent" requis className="col-span-2">
-          <select value={a.cle} onChange={(e) => set("cle", e.target.value)} className={`${classeChamp} ${manque(a.cle)}`}>
+          <Select value={a.cle} onChange={(e) => set("cle", e.target.value)} className={`${classeChamp} ${manque(a.cle)}`}>
             <option value="">Choisir l’agent</option>
             {agents.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}
-          </select>
+          </Select>
         </Champ>
         <Champ label="Type d’absence" requis className="col-span-2">
-          <select value={a.type} onChange={(e) => set("type", e.target.value)} className={`${classeChamp} ${manque(a.type)}`}>
+          <Select value={a.type} onChange={(e) => set("type", e.target.value)} className={`${classeChamp} ${manque(a.type)}`}>
             <option value="">Choisir le type</option>
             {TYPES_SAISIS.map((k) => <option key={k} value={k}>{TYPES_ABSENCE[k]}</option>)}
-          </select>
+          </Select>
         </Champ>
         <Champ label="Observation (facultatif)" className="col-span-2">
           <input value={a.observation} onChange={(e) => set("observation", e.target.value)} placeholder="ex. Rendez-vous administratif" className={classeChamp} />
@@ -435,19 +436,19 @@ function FormConge({ nature, agents, absences, conges, onToast, onFin }) {
     <Carte titre={NATURES_CONGE[nature]}>
       <div className="grid grid-cols-2 gap-2">
         <Champ label="Agent" requis className="col-span-2">
-          <select value={c.cle} onChange={(e) => set("cle", e.target.value)} className={`${classeChamp} ${manque(c.cle)}`}>
+          <Select value={c.cle} onChange={(e) => set("cle", e.target.value)} className={`${classeChamp} ${manque(c.cle)}`}>
             <option value="">Choisir l’agent</option>
             {agents.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}
-          </select>
+          </Select>
         </Champ>
         <Champ label="Date de début" requis><input type="date" value={c.debut} onChange={(e) => set("debut", e.target.value)} className={classeChamp} /></Champ>
         <Champ label="Date de fin" requis><input type="date" value={c.fin} min={c.debut} onChange={(e) => set("fin", e.target.value)} className={classeChamp} /></Champ>
         {exceptionnel && (
           <Champ label="Motif" requis className="col-span-2">
-            <select value={c.motif} onChange={(e) => set("motif", e.target.value)} className={`${classeChamp} ${manque(c.motif)}`}>
+            <Select value={c.motif} onChange={(e) => set("motif", e.target.value)} className={`${classeChamp} ${manque(c.motif)}`}>
               <option value="">Choisir le motif</option>
               {MOTIFS_CONGE.map((m) => <option key={m} value={m}>{m === "Autre" ? "Autre (à préciser)" : m}</option>)}
-            </select>
+            </Select>
           </Champ>
         )}
         {exceptionnel && c.motif === "Autre" && (

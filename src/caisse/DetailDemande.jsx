@@ -1,4 +1,5 @@
 // Détail d'une demande : statut, actions permises, circuit, lignes, informations, photos, historique.
+import Select from "../Select";
 import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText } from "lucide-react";
 import {
@@ -373,7 +374,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       {action === "payer" && (
         <>
           <Champ label="Mode">
-            <select value={mode} onChange={(ev) => setMode(ev.target.value)} className={classeChamp}>{config.modes.map((m) => <option key={m}>{m}</option>)}</select>
+            <Select value={mode} onChange={(ev) => setMode(ev.target.value)} className={classeChamp}>{config.modes.map((m) => <option key={m}>{m}</option>)}</Select>
           </Champ>
           <Champ label="Référence / n° de transaction"><input value={ref} onChange={(ev) => setRef(ev.target.value)} placeholder="ex. Wave TXN… ou n° chèque" className={classeChamp} /></Champ>
           {fichierPhoto("Reçu de paiement ou preuve de transfert (Wave, banque) — sinon à joindre plus tard", false)}

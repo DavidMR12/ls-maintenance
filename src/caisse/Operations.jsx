@@ -2,6 +2,7 @@
 // (paiements par Wave, caisse ou banque ; approvisionnements), filtres cumulables, totaux de la période.
 // RAF, Direction et caisse voient tout ; le valideur N1 seulement le transport et les rations.
 // Chaque ligne ouvre la fiche de l'opération (point 14).
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, CalendarDays, ArrowDownCircle, ArrowUpCircle, Scale, Loader2 } from "lucide-react";
 import {
@@ -109,27 +110,27 @@ export default function Operations({ config, utilisateur, toutes, onOuvrirDemand
 
       <Carte titre="Filtres">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <select value={f.site} onChange={(e) => set("site", e.target.value)} className={classeChamp} aria-label="Site">
+          <Select value={f.site} onChange={(e) => set("site", e.target.value)} className={classeChamp} aria-label="Site">
             <option value="">Tous les sites</option>
             {config.sites.map((s) => <option key={s}>{s}</option>)}
-          </select>
-          <select value={f.service} onChange={(e) => set("service", e.target.value)} className={classeChamp} aria-label="Service">
+          </Select>
+          <Select value={f.service} onChange={(e) => set("service", e.target.value)} className={classeChamp} aria-label="Service">
             <option value="">Tous les services</option>
             {config.services.map((s) => <option key={s.nom}>{s.nom}</option>)}
-          </select>
-          <select value={f.nature} onChange={(e) => set("nature", e.target.value)} className={classeChamp} aria-label="Nature de l'opération">
+          </Select>
+          <Select value={f.nature} onChange={(e) => set("nature", e.target.value)} className={classeChamp} aria-label="Nature de l'opération">
             <option value="">Toutes les natures</option>
             {!estN1 && <option value="appro">Approvisionnement</option>}
             {natures.map((t) => <option key={t.k} value={t.k}>{t.nom}</option>)}
-          </select>
-          <select value={f.statut} onChange={(e) => set("statut", e.target.value)} className={classeChamp} aria-label="Statut">
+          </Select>
+          <Select value={f.statut} onChange={(e) => set("statut", e.target.value)} className={classeChamp} aria-label="Statut">
             <option value="">Tous les statuts</option>
             {Object.entries(ETATS).map(([k, e]) => <option key={k} value={k}>{e.libelle}</option>)}
-          </select>
-          <select value={f.compte} onChange={(e) => set("compte", e.target.value)} className={classeChamp} aria-label="Moyen de paiement">
+          </Select>
+          <Select value={f.compte} onChange={(e) => set("compte", e.target.value)} className={classeChamp} aria-label="Moyen de paiement">
             <option value="">Tous les moyens de paiement</option>
             {ORDRE_COMPTES.map((c) => <option key={c} value={c}>{COMPTES[c].nom}</option>)}
-          </select>
+          </Select>
           <input type="search" value={f.q} onChange={(e) => set("q", e.target.value)} placeholder="Demandeur ou bénéficiaire" className={classeChamp} />
         </div>
       </Carte>

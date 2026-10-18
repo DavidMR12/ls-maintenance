@@ -3,6 +3,7 @@
 // le montage, les permutations et la réforme se font dans la Maintenance.
 // Écritures : uniquement par les commandes serveur (functions/caisse.js). Avenant V94 : les lots se reçoivent dans la
 // Maintenance (Stock > Pneumatiques) ; ici, consultation des lots.
+import Select from "../Select";
 import { useLotsPneus } from "../maintenance/PneusStock";
 import Tableau, { Pastille } from "../Tableau";
 import { etatLot, ORIGINES_LOT } from "../../functions/shared/maintenance/lots-pneus.js";
@@ -108,15 +109,15 @@ export default function Pneus({ config, utilisateur, toutes, onToast }) {
             placeholder="N° de série, marque, lot, camion…" className={`${classeChamp} pl-9`} />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <select value={filtre.site} onChange={(e) => setFiltre((f) => ({ ...f, site: e.target.value }))} className={classeChamp} aria-label="Site">
+          <Select value={filtre.site} onChange={(e) => setFiltre((f) => ({ ...f, site: e.target.value }))} className={classeChamp} aria-label="Site">
             <option value="">Tous les lieux</option>
             <option value={depot}>{depot}</option>
             {sitesPresents.map((s) => <option key={s}>{s}</option>)}
-          </select>
-          <select value={filtre.modele} onChange={(e) => setFiltre((f) => ({ ...f, modele: e.target.value }))} className={classeChamp} aria-label="Modèle">
+          </Select>
+          <Select value={filtre.modele} onChange={(e) => setFiltre((f) => ({ ...f, modele: e.target.value }))} className={classeChamp} aria-label="Modèle">
             <option value="">Tous les modèles</option>
             {modeles.map((m) => <option key={m}>{m}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
 
@@ -210,10 +211,10 @@ function FenetreMouvement({ action, choisis, config, onToast, onClose }) {
       {transfert ? (
         <>
           <Champ label="Site de destination" requis>
-            <select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}>
+            <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}>
               <option value="">— choisir —</option>
               {config.sites.map((s) => <option key={s}>{s}</option>)}
-            </select>
+            </Select>
           </Champ>
           <Champ label="Remis à" requis><input value={remisA} onChange={(e) => setRemisA(e.target.value)} placeholder="Nom de la personne qui reçoit les pneus" className={classeChamp} /></Champ>
           <Champ label="Camion de transport"><input value={convoi} onChange={(e) => setConvoi(e.target.value)} placeholder="ex. 443WWCI01" autoCapitalize="characters" className={classeChamp} /></Champ>

@@ -4,6 +4,7 @@
 // miroir dans la Caisse, livraison, réception (partielle / non conforme), montage, clôture.
 // Logique : functions/shared/maintenance/pieces.js ; écritures : functions/maintenance-pieces.js.
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2, ScanLine } from "lucide-react";
 import { collection, doc, onSnapshot } from "firebase/firestore";
@@ -154,26 +155,26 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
       <h2 className="text-xl font-black text-ls-blue-700">{d.id ? `Demande ${d.id}` : "Nouvelle demande d'achat"}</h2>
       <Carte titre="Demande">
         <div className="grid grid-cols-3 gap-2">
-          <Champ label="Type d'engin"><select value={filtre.famille} onChange={(e) => setFiltre({ famille: e.target.value, constructeur: "", modele: "" })} className={classeChamp}><option value="">Tous</option>{FAMILLES_ENGINS.filter((f) => f.id !== "ATTELAGES").map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></Champ>
-          <Champ label="Marque"><select value={filtre.constructeur} onChange={(e) => setFiltre({ ...filtre, constructeur: e.target.value, modele: "" })} className={classeChamp}><option value="">Toutes</option>{constructeurs.map((x) => <option key={x} value={x}>{x}</option>)}</select></Champ>
-          <Champ label="Modèle"><select value={filtre.modele} onChange={(e) => setFiltre({ ...filtre, modele: e.target.value })} className={classeChamp}><option value="">Tous</option>{modeles.map((x) => <option key={x} value={x}>{x}</option>)}</select></Champ>
+          <Champ label="Type d'engin"><Select value={filtre.famille} onChange={(e) => setFiltre({ famille: e.target.value, constructeur: "", modele: "" })} className={classeChamp}><option value="">Tous</option>{FAMILLES_ENGINS.filter((f) => f.id !== "ATTELAGES").map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</Select></Champ>
+          <Champ label="Marque"><Select value={filtre.constructeur} onChange={(e) => setFiltre({ ...filtre, constructeur: e.target.value, modele: "" })} className={classeChamp}><option value="">Toutes</option>{constructeurs.map((x) => <option key={x} value={x}>{x}</option>)}</Select></Champ>
+          <Champ label="Modèle"><Select value={filtre.modele} onChange={(e) => setFiltre({ ...filtre, modele: e.target.value })} className={classeChamp}><option value="">Tous</option>{modeles.map((x) => <option key={x} value={x}>{x}</option>)}</Select></Champ>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Champ label="Site" requis><select value={d.site} onChange={(e) => maj({ site: e.target.value, superviseur: null })} className={classeChamp}><option value="">Choisir…</option>{[...sites, HORS_SITE].map((s) => <option key={s} value={s}>{s}</option>)}</select></Champ>
-          <Champ label={`Matériel (${materiels.length})`} requis><select value={d.immat} onChange={(e) => maj({ immat: e.target.value, lien: null })} className={classeChamp}><option value="">Choisir…</option>{(materiels.some((e) => e.id === d.immat) || !d.immat ? materiels : [getEngin(d.immat) || { id: d.immat, marque: "" }, ...materiels]).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</select></Champ>
+          <Champ label="Site" requis><Select value={d.site} onChange={(e) => maj({ site: e.target.value, superviseur: null })} className={classeChamp}><option value="">Choisir…</option>{[...sites, HORS_SITE].map((s) => <option key={s} value={s}>{s}</option>)}</Select></Champ>
+          <Champ label={`Matériel (${materiels.length})`} requis><Select value={d.immat} onChange={(e) => maj({ immat: e.target.value, lien: null })} className={classeChamp}><option value="">Choisir…</option>{(materiels.some((e) => e.id === d.immat) || !d.immat ? materiels : [getEngin(d.immat) || { id: d.immat, marque: "" }, ...materiels]).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select></Champ>
         </div>
         {engin && <p className="text-[11px] text-slate-500 -mt-1 mb-2">{engin.marque} · {engin.famille}{engin.compteur ? ` · compteur ${engin.compteur}` : ""}</p>}
         <Champ label="Superviseur valideur (niveau 1)" requis>
-          <select value={d.superviseur?.uid || ""} onChange={(e) => { const s = superviseurs.find((x) => x.uid === e.target.value); maj({ superviseur: s ? { uid: s.uid, nom: s.nom } : null }); }} className={classeChamp} disabled={!d.site}>
+          <Select value={d.superviseur?.uid || ""} onChange={(e) => { const s = superviseurs.find((x) => x.uid === e.target.value); maj({ superviseur: s ? { uid: s.uid, nom: s.nom } : null }); }} className={classeChamp} disabled={!d.site}>
             <option value="">{d.site ? (superviseurs.length ? "Choisir…" : "Aucun superviseur habilité pour ce site (Opérations > Réglages)") : "Choisir d'abord le site"}</option>
             {superviseurs.map((s) => <option key={s.uid} value={s.uid}>{s.nom}</option>)}
-          </select>
+          </Select>
         </Champ>
         <div className="grid grid-cols-2 gap-2">
-          <Champ label="Origine" requis><select value={d.origine} onChange={(e) => maj({ origine: e.target.value })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(ORIGINES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
-          <Champ label="Nature" requis><select value={d.nature} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>{Object.entries(NATURES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
-          <Champ label="Urgence"><select value={d.urgence} onChange={(e) => maj({ urgence: e.target.value })} className={classeChamp}>{Object.entries(URGENCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
-          <Champ label="Ticket lié"><select value={d.lien || ""} onChange={(e) => maj({ lien: e.target.value || null })} className={classeChamp}><option value="">Aucun</option>{pannes.map((p) => <option key={p.id} value={p.id}>{p.type === "panne" ? "Panne" : p.type === "accident" ? "Accident" : "Pneu"} {String(p.ts).slice(0, 10)} {p.ot_numero || ""}</option>)}</select></Champ>
+          <Champ label="Origine" requis><Select value={d.origine} onChange={(e) => maj({ origine: e.target.value })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(ORIGINES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
+          <Champ label="Nature" requis><Select value={d.nature} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>{Object.entries(NATURES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
+          <Champ label="Urgence"><Select value={d.urgence} onChange={(e) => maj({ urgence: e.target.value })} className={classeChamp}>{Object.entries(URGENCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
+          <Champ label="Ticket lié"><Select value={d.lien || ""} onChange={(e) => maj({ lien: e.target.value || null })} className={classeChamp}><option value="">Aucun</option>{pannes.map((p) => <option key={p.id} value={p.id}>{p.type === "panne" ? "Panne" : p.type === "accident" ? "Accident" : "Pneu"} {String(p.ts).slice(0, 10)} {p.ot_numero || ""}</option>)}</Select></Champ>
         </div>
         <Champ label="Besoin, urgence et immobilisation" requis><textarea value={d.motif} onChange={(e) => maj({ motif: e.target.value })} rows={2} className={classeChamp} /></Champ>
         <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={d.immobilise} onChange={(e) => maj({ immobilise: e.target.checked })} /> Pièce bloquante (matériel immobilisé)</label>
@@ -193,7 +194,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           <Carte key={i} titre={`Ligne ${i + 1}${l.qte && l.pu ? ` · ${formatF(totalLigne(nettoyerLigne(l)))}` : ""}`}>
             <button type="button" onClick={() => setScan(i)} className="mb-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><ScanLine className="w-4 h-4" /> Scanner l'étiquette QR de la pièce</button>
             <div className="grid grid-cols-2 gap-2">
-              <Champ label="Système / famille"><select value={l.famille} onChange={(e) => majLigne(i, { famille: e.target.value, sousSysteme: "" })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(FAMILLES_PIECES).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></Champ>
+              <Champ label="Système / famille"><Select value={l.famille} onChange={(e) => majLigne(i, { famille: e.target.value, sousSysteme: "" })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(FAMILLES_PIECES).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</Select></Champ>
               <Champ label="Sous-ensemble"><input list={`ss-${i}`} value={l.sousSysteme} onChange={(e) => majLigne(i, { sousSysteme: e.target.value })} className={classeChamp} /><datalist id={`ss-${i}`}>{sousSystemes.map((x) => <option key={x} value={x} />)}</datalist></Champ>
             </div>
             <Champ label="Désignation exacte" requis><input list={`des-${i}`} value={l.designation} onChange={(e) => { const c = s.find((x) => x.designation === e.target.value); majLigne(i, { designation: e.target.value, ...(c ? { ref: c.ref, unite: c.unite, sousSysteme: l.sousSysteme || c.sousSysteme } : {}) }); }} className={classeChamp} />
@@ -210,7 +211,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
             </div>
             <div className="grid grid-cols-3 gap-2">
               <Champ label="Quantité" requis><input value={l.qte} inputMode="decimal" onChange={(e) => majLigne(i, { qte: e.target.value })} className={classeChamp} /></Champ>
-              <Champ label="Unité"><select value={l.unite} onChange={(e) => majLigne(i, { unite: e.target.value })} className={classeChamp}>{UNITES.map((u) => <option key={u} value={u}>{u}</option>)}</select></Champ>
+              <Champ label="Unité"><Select value={l.unite} onChange={(e) => majLigne(i, { unite: e.target.value })} className={classeChamp}>{UNITES.map((u) => <option key={u} value={u}>{u}</option>)}</Select></Champ>
               <Champ label="Prix unitaire estimé"><input value={l.pu} inputMode="numeric" onChange={(e) => majLigne(i, { pu: e.target.value })} className={classeChamp} /></Champ>
             </div>
             <Champ label="Fournisseur" requis><input list="fournisseurs-pdr" value={l.fournisseur} onChange={(e) => majLigne(i, { fournisseur: e.target.value })} className={classeChamp} /></Champ>
@@ -364,7 +365,7 @@ function FenetreAction({ d, action, onToast, onClose }) {
         <label className="inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer mb-2"><Camera className="w-4 h-4 mr-1" /> {photo ? "Photo jointe ✓" : "Photo du colis / BL"}<input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { setPhoto(await envoyerPhotoCaisse(await compresserImage(f), "Réception")); } catch (er) { onToast("❌ " + messageErreur(er), "err"); } }} /></label>
       </>)}
       {action === "montage" && (<>
-        <Champ label="Pièce"><select value={mont.index} onChange={(e) => setMont({ ...mont, index: Number(e.target.value) })} className={classeChamp}>{d.lignes.map((l, i) => (l.recue || 0) > (l.montee || 0) && <option key={i} value={i}>{l.designation} (reçu {l.recue}, monté {l.montee || 0})</option>)}</select></Champ>
+        <Champ label="Pièce"><Select value={mont.index} onChange={(e) => setMont({ ...mont, index: Number(e.target.value) })} className={classeChamp}>{d.lignes.map((l, i) => (l.recue || 0) > (l.montee || 0) && <option key={i} value={i}>{l.designation} (reçu {l.recue}, monté {l.montee || 0})</option>)}</Select></Champ>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Quantité montée" requis><input value={mont.qte} inputMode="decimal" onChange={(e) => setMont({ ...mont, qte: e.target.value })} className={classeChamp} /></Champ>
           <Champ label="OT / bon de travail"><input value={mont.ot} onChange={(e) => setMont({ ...mont, ot: e.target.value })} className={classeChamp} placeholder="OT-2026-…" /></Champ>

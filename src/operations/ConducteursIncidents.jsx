@@ -1,6 +1,7 @@
 // Lot RH2 (cahier « Module RH » V2.0, §14 ; réponse de David du 17/10/2026) : le responsable des opérations ou un
 // superviseur confirme le conducteur d'une panne ou d'un incident de pneu quand aucun convoi ne le prouve. Le
 // conducteur déclaré au Pointage ce jour-là est proposé ; rien n'est compté dans le dossier RH avant confirmation.
+import Select from "../Select";
 import React, { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
@@ -49,10 +50,10 @@ function FenetreChoix({ incident, mode, conducteurs, onToast, onClose }) {
       <p className="text-xs text-slate-600 mb-2">{incident.immatAffichee} · {fmt(incident.at)}</p>
       {mode === "autre" ? (
         <Champ label="Conducteur au moment de l'incident" requis>
-          <select value={matricule} onChange={(e) => setMatricule(e.target.value)} className={classeChamp}>
+          <Select value={matricule} onChange={(e) => setMatricule(e.target.value)} className={classeChamp}>
             <option value="">Choisir…</option>
             {conducteurs.map((c) => <option key={c.matricule} value={c.matricule}>{c.nom} ({c.matricule}){c.conducteur ? "" : " — hors conduite"}</option>)}
-          </select>
+          </Select>
         </Champ>
       ) : (
         <Champ label="Pourquoi le conducteur ne peut pas être déterminé" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder="Ex. camion partagé, aucune preuve" /></Champ>

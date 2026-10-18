@@ -2,6 +2,7 @@
 // Avenant V94 (§2, T01) : « Déclarer une panne / un problème » (Pointage, accueil des Opérations). La panne est créée
 // dans la Maintenance, registre unique des pannes (commande declarerPanneTerrain) : un seul ticket et un seul OT.
 // =============================================================
+import Select from "../Select";
 import React, { useState } from "react";
 import { Camera } from "lucide-react";
 import { appeler, messageErreur } from "../session";
@@ -32,16 +33,16 @@ export function FenetrePanne({ vehicule, site, onToast, onClose }) {
   return (
     <Fenetre titre="Déclarer une panne / un problème" onClose={onClose}>
       <Champ label="Camion / engin" requis>
-        <select value={v.immat} onChange={(e) => setV({ ...v, immat: e.target.value })} className={classeChamp}>
+        <Select value={v.immat} onChange={(e) => setV({ ...v, immat: e.target.value })} className={classeChamp}>
           <option value="">Choisir…</option>
           {OPTIONS_ENGINS.map((g) => (
             <optgroup key={g.famille} label={g.famille}>{g.engins.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</optgroup>
           ))}
-        </select>
+        </Select>
       </Champ>
       <Champ label="Ce qui se passe" requis><textarea value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} rows={3} className={classeChamp} placeholder="Bruit, fuite, voyant allumé, ne démarre pas…" /></Champ>
       <div className="grid grid-cols-2 gap-2">
-        <Champ label="Gravité"><select value={v.gravite} onChange={(e) => setV({ ...v, gravite: e.target.value })} className={classeChamp}>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
+        <Champ label="Gravité"><Select value={v.gravite} onChange={(e) => setV({ ...v, gravite: e.target.value })} className={classeChamp}>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
         <Champ label={unite === "h" ? "Horamètre (h)" : "Kilométrage (km)"}><input type="number" inputMode="numeric" min="0" value={v.compteur} onChange={(e) => setV({ ...v, compteur: e.target.value })} className={classeChamp} /></Champ>
       </div>
       <label className="mb-3 inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer items-center gap-1">

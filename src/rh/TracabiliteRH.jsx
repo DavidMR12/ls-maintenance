@@ -3,6 +3,7 @@
 // d'absence, signaux rouges trimestriels) et liste des signaux rouges du tableau RH. Données calculées par le serveur
 // (rh_parcours, rh_alertes_rouges : functions/rh-tracabilite.js) ; un signal rouge = « dossier à examiner ».
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw, Download } from "lucide-react";
 import { collection, doc, onSnapshot } from "firebase/firestore";
@@ -52,9 +53,9 @@ export function VueTracabilite({ p, matricule }) {
   return (
     <>
       <Carte titre="Vue trimestre">
-        <select value={tr} onChange={(e) => { setT(e.target.value); setCamion(""); }} className={`${classeChamp} mb-2`} aria-label="Trimestre">
+        <Select value={tr} onChange={(e) => { setT(e.target.value); setCamion(""); }} className={`${classeChamp} mb-2`} aria-label="Trimestre">
           {trimestres.map((x) => <option key={x} value={x}>{x.replace("-", " · ")} (du {jourFr(q && x === tr ? q.du : p.trimestres[x].du)} au {jourFr(p.trimestres[x].au)})</option>)}
-        </select>
+        </Select>
         <div className="grid grid-cols-4 gap-1.5 text-center">
           {[["Camions", q.compteurs.camions], ["Pannes", q.compteurs.pannes], ["Pneus", q.compteurs.pneus], ["Absences", q.compteurs.absences]].map(([l, n]) => (
             <div key={l} className="rounded-lg bg-slate-50 border border-slate-200 py-1.5"><div className="text-lg font-black">{n}</div><div className="text-[10px] font-bold text-slate-500 uppercase">{l}</div></div>
@@ -71,9 +72,9 @@ export function VueTracabilite({ p, matricule }) {
       <Carte titre="Parcours véhicules">
         <div className="text-xs text-slate-600 mb-1">{camions.length} véhicule(s) distinct(s) · {new Set(sessions.filter((s) => s.statut === "valide").map((s) => s.date)).size} jour(s) de conduite attestés{p.sessions.length ? ` · dernier : ${[...p.sessions].sort((a, b) => b.debut - a.debut)[0].immatAffichee}` : ""}</div>
         <div className="flex gap-2 mb-1">
-          <select value={camion} onChange={(e) => setCamion(e.target.value)} className={classeChamp} aria-label="Camion">
+          <Select value={camion} onChange={(e) => setCamion(e.target.value)} className={classeChamp} aria-label="Camion">
             <option value="">Tous les véhicules</option>{camions.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          </Select>
           <button onClick={exporter} disabled={!sessions.length} className="px-3 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-40" title="Export CSV"><Download className="w-4 h-4" /></button>
         </div>
         {sessions.map((s, i) => (

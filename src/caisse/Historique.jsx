@@ -1,5 +1,6 @@
 // Historique des achats de pièces et liste des fournisseurs (rapport d'évolution du 15/10/2026, point 5).
 // Toutes les demandes sont lues une fois à l'ouverture (comptes qui voient toutes les demandes).
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronDown, Loader2, Search, RefreshCw } from "lucide-react";
 import { formatF, formatDate, achatsDePieces, grouperAchats, listeFournisseurs, ETATS, correspondRecherche } from "../../functions/shared/caisse/index.js";
@@ -60,9 +61,9 @@ export default function Historique({ utilisateur, onOuvrir, onRetour, onToast })
           {onglet === "pieces" && (
             <input type="search" value={engin} onChange={(e) => setEngin(e.target.value)} className={classeChamp} placeholder="Immatriculation (ex. 1791)" />
           )}
-          <select value={periode} onChange={(e) => setPeriode(e.target.value)} className={classeChamp} aria-label="Période">
+          <Select value={periode} onChange={(e) => setPeriode(e.target.value)} className={classeChamp} aria-label="Période">
             {PERIODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
+          </Select>
         </div>
         <p className="text-xs text-slate-500">Demandes refusées et annulées non comptées. Le montant engagé compte les demandes en attente, validées et payées.</p>
       </Carte>

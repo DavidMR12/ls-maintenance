@@ -2,6 +2,7 @@
 // Module Pointage (étape 1, sans argent) : situation du jour de chaque salarié, pointage assisté par
 // le responsable, équipe du jour, réglages de la Direction. Règles : functions/shared/pointage/.
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle,
@@ -332,10 +333,10 @@ export function FormSituation({ donnees, assiste = false, nomPersonne = "", site
   return (
     <Carte titre={assiste ? `Pointer pour ${nomPersonne}` : "Déclarer ma situation"}>
       <Champ label="Site où vous êtes aujourd’hui" requis>
-        <select value={v.site} onChange={(e) => set("site", e.target.value)} className={`${classeChamp} ${v.site ? "" : "!border-red-400 !bg-red-50"}`}>
+        <Select value={v.site} onChange={(e) => set("site", e.target.value)} className={`${classeChamp} ${v.site ? "" : "!border-red-400 !bg-red-50"}`}>
           <option value="">Choisir le site…</option>
           {sites.map((x) => <option key={x}>{x}</option>)}
-        </select>
+        </Select>
         {siteAffecte && <span className="block text-[11px] font-normal text-slate-500">Site d'affectation (Opérations) : {siteAffecte}</span>}
         {siteAffecte && v.site && v.site !== siteAffecte && (
           <span className="block text-xs font-bold text-amber-800">Différent de votre affectation : l'écart sera signalé à votre responsable.</span>
@@ -353,12 +354,12 @@ export function FormSituation({ donnees, assiste = false, nomPersonne = "", site
       {s?.vehicule && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <Champ label="Camion / engin" requis>
-            <select value={v.vehicule} onChange={(e) => set("vehicule", e.target.value)} className={classeChamp}>
+            <Select value={v.vehicule} onChange={(e) => set("vehicule", e.target.value)} className={classeChamp}>
               <option value="">Choisir…</option>
               {OPTIONS_ENGINS.map((g) => (
                 <optgroup key={g.famille} label={g.famille}>{g.engins.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</optgroup>
               ))}
-            </select>
+            </Select>
           </Champ>
           <Champ label={unite === "h" ? "Horamètre de départ (h)" : "Kilométrage de départ (km)"} requis>
             <input type="number" inputMode="numeric" min="0" value={v.compteur} onChange={(e) => set("compteur", e.target.value)} className={classeChamp} />
@@ -367,9 +368,9 @@ export function FormSituation({ donnees, assiste = false, nomPersonne = "", site
       )}
       {s?.motif && (
         <Champ label="Ce que vous faites sans camion" requis>
-          <select value={v.motif} onChange={(e) => set("motif", e.target.value)} className={classeChamp}>
+          <Select value={v.motif} onChange={(e) => set("motif", e.target.value)} className={classeChamp}>
             <option value="">Choisir…</option>{MOTIFS_SANS_CAMION.map((m) => <option key={m}>{m}</option>)}
-          </select>
+          </Select>
         </Champ>
       )}
       {s?.lieu && <Champ label="Lieu de la mission" requis><input value={v.lieu} onChange={(e) => set("lieu", e.target.value)} className={classeChamp} /></Champ>}
@@ -434,11 +435,11 @@ function EquipeDuJour({ session, admin, participants, sites, onToast }) {
   };
   return (
     <div className="space-y-4">
-      <select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} className={classeChamp} aria-label="Site">
+      <Select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} className={classeChamp} aria-label="Site">
         <option value="">Tous les sites ({participants.length} personnes attendues)</option>
         {sitesDuJour.map((s) => <option key={s} value={s}>{s} ({(jours || []).filter((j) => j.site === s).length})</option>)}
         <option value="__aucun">Pas encore déclaré</option>
-      </select>
+      </Select>
       <Carte titre={`${filtreSite && filtreSite !== "__aucun" ? filtreSite : "Pointage"} — ${dateFr(date)}`}>
         <div className="grid grid-cols-4 gap-2 text-center">
           {[["Attendus", b.attendus, "text-slate-800"], ["Déclarés", b.declares, "text-amber-700"], ["Confirmés", b.valides, "text-emerald-700"], ["Manquants", b.manquants, "text-red-700"]].map(([l, n, c]) => (
@@ -570,10 +571,10 @@ function Reglages({ config, participants, onToast }) {
         <div>
           <div className="text-xs font-bold text-slate-600 mb-1">Responsables de tous les sites (confirment, pointent pour ceux sans téléphone, reçoivent les alertes)</div>
           <div className="flex gap-2">
-            <select value="" onChange={(e) => { const u = utilisateurs.find((x) => x.uid === e.target.value); if (u) setC({ ...c, superviseurs: [...c.superviseurs, { uid: u.uid, nom: u.nom }] }); }} className={classeChamp}>
+            <Select value="" onChange={(e) => { const u = utilisateurs.find((x) => x.uid === e.target.value); if (u) setC({ ...c, superviseurs: [...c.superviseurs, { uid: u.uid, nom: u.nom }] }); }} className={classeChamp}>
               <option value="">Ajouter un responsable…</option>
               {utilisateurs.filter((u) => u.actif !== false && !c.superviseurs.some((s) => s.uid === u.uid)).map((u) => <option key={u.uid} value={u.uid}>{u.nom}{u.poste ? ` — ${u.poste}` : ""}</option>)}
-            </select>
+            </Select>
             <button type="button" onClick={() => setC({ ...c, superviseurs: [...c.superviseurs, ...utilisateurs
               .filter((u) => u.actif !== false && /SUPERVISEUR/i.test(u.poste || "") && !c.superviseurs.some((s) => s.uid === u.uid))
               .map((u) => ({ uid: u.uid, nom: u.nom }))] })}
@@ -590,10 +591,10 @@ function Reglages({ config, participants, onToast }) {
         </div>
         <div>
           <div className="text-xs font-bold text-slate-600 mb-1">RH : point des situations non renseignées en fin de journée</div>
-          <select value="" onChange={(e) => e.target.value && setC({ ...c, rhUids: basculer(c.rhUids, e.target.value) })} className={classeChamp}>
+          <Select value="" onChange={(e) => e.target.value && setC({ ...c, rhUids: basculer(c.rhUids, e.target.value) })} className={classeChamp}>
             <option value="">Ajouter une personne…</option>
             {utilisateurs.filter((u) => u.actif !== false && !c.rhUids.includes(u.uid)).map((u) => <option key={u.uid} value={u.uid}>{u.nom}</option>)}
-          </select>
+          </Select>
           <div className="flex flex-wrap gap-1.5 mt-1.5">
             {c.rhUids.map((uid) => (
               <span key={uid} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-ls-blue-50 text-ls-blue-800 text-xs font-bold">

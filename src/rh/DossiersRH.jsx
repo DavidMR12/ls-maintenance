@@ -4,6 +4,7 @@
 // journal), alertes d'échéance, référentiel des pièces, et « Mon dossier » pour le salarié (mot de passe personnel).
 // Logique : functions/shared/rh/dossiers.js ; écritures : functions/rh-dossiers.js.
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, Search, FileText, Eye, Check, X, Upload, History, Archive, ChevronLeft, AlertTriangle, User, Download } from "lucide-react";
 import Logo from "../Logo";
@@ -126,13 +127,13 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
           <button onClick={() => setCreation(true)} title="Nouvelle fiche" className="px-3 rounded-lg bg-ls-blue-700 text-white"><Plus className="w-5 h-5" /></button>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <select value={groupe} onChange={(e) => setGroupe(e.target.value)} className={classeChamp} aria-label="Groupe RH">
+          <Select value={groupe} onChange={(e) => setGroupe(e.target.value)} className={classeChamp} aria-label="Groupe RH">
             <option value="">Tous les groupes</option>{Object.entries(GROUPES_RH).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
-          <select value={filtre} onChange={(e) => setFiltre(e.target.value)} className={classeChamp} aria-label="Filtre">
+          </Select>
+          <Select value={filtre} onChange={(e) => setFiltre(e.target.value)} className={classeChamp} aria-label="Filtre">
             <option value="">Salariés actifs</option><option value="incomplet">Dossiers incomplets</option><option value="verifier">Pièces à vérifier</option>
             <option value="expire">Pièces expirées</option><option value="sortis">Sortis</option>
-          </select>
+          </Select>
         </div>
         <div className="flex items-center justify-between text-xs text-slate-600">
           <span>{lignes.length} salarié(s)</span>
@@ -171,17 +172,17 @@ function FenetreSalarie({ titre, initial = {}, personnes = [], onClose, onValide
       <Champ label="Nom complet" requis><input value={v.nom} onChange={(e) => setV({ ...v, nom: e.target.value })} className={classeChamp} /></Champ>
       <Champ label="Poste"><input value={v.poste} onChange={(e) => setV({ ...v, poste: e.target.value })} className={classeChamp} /></Champ>
       <Champ label="Groupe RH" requis>
-        <select value={v.groupe} onChange={(e) => setV({ ...v, groupe: e.target.value })} className={classeChamp}>{Object.entries(GROUPES_RH).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <Select value={v.groupe} onChange={(e) => setV({ ...v, groupe: e.target.value })} className={classeChamp}>{Object.entries(GROUPES_RH).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       </Champ>
       <Champ label="Date d'entrée"><input type="date" value={v.dateEntree} onChange={(e) => setV({ ...v, dateEntree: e.target.value })} className={classeChamp} /></Champ>
       <Champ label="Compte de l'application rattaché">
-        <select value={v.uid || ""} onChange={(e) => setV({ ...v, uid: e.target.value })} className={classeChamp}>
+        <Select value={v.uid || ""} onChange={(e) => setV({ ...v, uid: e.target.value })} className={classeChamp}>
           <option value="">Aucun</option>{comptes.map((p) => <option key={p.uid} value={p.uid}>{p.nom}</option>)}
-        </select>
+        </Select>
       </Champ>
       {modification && (<>
         <Champ label="Statut">
-          <select value={v.statut} onChange={(e) => setV({ ...v, statut: e.target.value })} className={classeChamp}><option value="actif">En poste</option><option value="sorti">Sorti(e) de l'entreprise</option></select>
+          <Select value={v.statut} onChange={(e) => setV({ ...v, statut: e.target.value })} className={classeChamp}><option value="actif">En poste</option><option value="sorti">Sorti(e) de l'entreprise</option></Select>
         </Champ>
         <Champ label="Motif du changement"><input value={v.motif} onChange={(e) => setV({ ...v, motif: e.target.value })} className={classeChamp} placeholder="Ex. promotion, changement de site…" /></Champ>
       </>)}
@@ -266,9 +267,9 @@ function FenetrePiece({ matricule, referentiel, gestion, remplace, onClose, onTo
   return (
     <Fenetre titre={remplace ? `Nouvelle version — ${remplace.titre || remplace.libelleType}` : "Ajouter une pièce"} onClose={onClose}>
       <Champ label="Type de pièce" requis>
-        <select value={v.type} disabled={!!remplace} onChange={(e) => setV({ ...v, type: e.target.value, fin: "", categories: [] })} className={classeChamp}>
+        <Select value={v.type} disabled={!!remplace} onChange={(e) => setV({ ...v, type: e.target.value, fin: "", categories: [] })} className={classeChamp}>
           <option value="">Choisir…</option>{types.map((x) => <option key={x.id} value={x.id}>{x.libelle}</option>)}
-        </select>
+        </Select>
       </Champ>
       {t && (<>
         <Champ label={t.id === "autre" ? "Titre du document" : "Titre (facultatif)"} requis={t.id === "autre"}><input value={v.titre} onChange={(e) => setV({ ...v, titre: e.target.value })} className={classeChamp} placeholder={t.libelle} /></Champ>
@@ -379,7 +380,7 @@ export function ReferentielPieces({ u, dossiers, onToast }) {
         <div key={t.id} className="py-2 border-b border-slate-100 last:border-0 space-y-1.5">
           <input value={t.libelle} onChange={(e) => maj(i, { libelle: e.target.value })} className={`${classeChamp} font-bold`} />
           <div className="grid grid-cols-2 gap-2">
-            <select value={t.echeance} onChange={(e) => maj(i, { echeance: e.target.value })} className={classeChamp}>{Object.entries(ECHEANCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <Select value={t.echeance} onChange={(e) => maj(i, { echeance: e.target.value })} className={classeChamp}>{Object.entries(ECHEANCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={t.confidentiel} onChange={(e) => maj(i, { confidentiel: e.target.checked })} /> Confidentielle</label>
           </div>
           <div className="flex flex-wrap gap-1">{Object.entries(GROUPES_RH).map(([g, l]) => (

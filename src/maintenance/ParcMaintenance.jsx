@@ -3,6 +3,7 @@
 // multi-sites, journal quotidien (« Enregistrer la journée »), remise en service à deux attestations, fiche de
 // diagnostic d'une panne. Logique : functions/shared/maintenance/etats.js ; écritures : functions/maintenance-parc.js.
 // =============================================================
+import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, ClipboardCheck, AlertTriangle, ShieldAlert, CircleDot, Droplets, ShoppingCart, ClipboardList, PackageCheck, Bell, History,
@@ -124,12 +125,12 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
       <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
       <h2 className="text-xl font-black text-ls-blue-700">Disponibilité du parc</h2>
       <div className="grid grid-cols-2 gap-2">
-        <select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site">
+        <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site">
           <option value="">Tous les sites</option>{[...sites, HORS_SITE, "Non affecté"].map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={classeChamp} aria-label="Catégorie">
+        </Select>
+        <Select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={classeChamp} aria-label="Catégorie">
           <option value="">Tous les matériels</option>{Object.entries(CATEGORIES_MATERIEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
+        </Select>
       </div>
       {!parc.length ? (
         <Carte titre="Parc à initialiser">
@@ -217,7 +218,7 @@ function FenetreEtat({ m, onToast, onClose }) {
   return (
     <Fenetre titre={`${m.immat} — changer l'état`} onClose={onClose}>
       <p className="text-xs text-slate-600 mb-2">État actuel : <Pastille etat={m.etat} petit />. Une panne se déclare de préférence par « Déclarer une panne » (fiche complète).</p>
-      <Champ label="Nouvel état" requis><select value={etat} onChange={(e) => setEtat(e.target.value)} className={classeChamp}><option value="">Choisir…</option>{possibles.map((e) => <option key={e} value={e}>{ETATS[e].nom}</option>)}</select></Champ>
+      <Champ label="Nouvel état" requis><Select value={etat} onChange={(e) => setEtat(e.target.value)} className={classeChamp}><option value="">Choisir…</option>{possibles.map((e) => <option key={e} value={e}>{ETATS[e].nom}</option>)}</Select></Champ>
       <Champ label="Motif" requis={estIndisponible(etat)}><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder={etat === "attente_piece" ? "Pièce attendue (nom ou référence provisoire)" : ""} /></Champ>
       <Champ label="Heure réelle"><input type="datetime-local" value={heure} onChange={(e) => setHeure(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!etat || (estIndisponible(etat) && motif.trim().length < 3) || envoi}
@@ -237,7 +238,7 @@ function FenetreRetour({ m, session, cfgOps, onToast, onClose }) {
     <Fenetre titre={`${m.immat} — remise en service`} onClose={onClose}>
       <p className="text-xs text-slate-600 mb-2">Deux attestations par deux personnes : le superviseur du site et le responsable Maintenance. Au second visa, le matériel redevient opérationnel et les Opérations et la Direction sont prévenues.</p>
       {!roles.length ? <p className="text-sm text-slate-500">Vous n'avez pas d'attestation à donner sur ce matériel.</p> : (<>
-        <Champ label="J'atteste en tant que"><select value={role} onChange={(e) => setRole(e.target.value)} className={classeChamp}>{roles.map((r) => <option key={r} value={r}>{r === "superviseur" ? "Superviseur du site" : "Responsable Maintenance"}</option>)}</select></Champ>
+        <Champ label="J'atteste en tant que"><Select value={role} onChange={(e) => setRole(e.target.value)} className={classeChamp}>{roles.map((r) => <option key={r} value={r}>{r === "superviseur" ? "Superviseur du site" : "Responsable Maintenance"}</option>)}</Select></Champ>
         <Champ label="Essai ou contrôle réalisé" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
         <button disabled={note.trim().length < 3 || envoi}
           onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "attesterRemiseEnService", { immat: m.immat, role, note }); if (r) { onToast(r.termine ? "✅ Remis en service" : "✅ Attestation enregistrée : en attente de la seconde"); onClose(); } else setEnvoi(false); }}
@@ -314,7 +315,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
       <h2 className="text-xl font-black text-ls-blue-700">Enregistrer la journée</h2>
       <Carte titre="1. Identification">
         <div className="grid grid-cols-2 gap-2">
-          <select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site">{mesSites.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+          <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site">{mesSites.map((s) => <option key={s} value={s}>{s}</option>)}</Select>
           <input type="date" value={date} max={aujourdhui()} onChange={(e) => e.target.value && setDate(e.target.value)} className={classeChamp} aria-label="Date" />
         </div>
         <p className="text-xs text-slate-600 mt-1">Superviseur : <b>{session.nom}</b> · début de saisie {formatDateHeure(debutSaisie)}</p>
@@ -334,7 +335,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
         {etat.memeParc === false && (
           <div className="space-y-1.5 mt-2">
             <div className="flex gap-2">
-              <select value={ajout} onChange={(e) => setAjout(e.target.value)} className={classeChamp}><option value="">Ajouter un matériel au site…</option>{ENGINS.filter((e) => e.famille !== "ATTELAGES" && !duSite.some((m) => m.cle === cleMateriel(e.id))).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</select>
+              <Select value={ajout} onChange={(e) => setAjout(e.target.value)} className={classeChamp}><option value="">Ajouter un matériel au site…</option>{ENGINS.filter((e) => e.famille !== "ATTELAGES" && !duSite.some((m) => m.cle === cleMateriel(e.id))).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select>
               <button onClick={ajouterCamion} disabled={!ajout} className="px-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white"><Plus className="w-4 h-4" /></button>
             </div>
             <p className="text-[11px] text-slate-500">Un matériel déjà affecté à un autre site est refusé (affectation exclusive, en rouge) : faire d'abord le transfert. Départ, retour HORS SITE et retrait se font dans Opérations &gt; Personnel &gt; Affectations, avec motif.</p>
@@ -350,18 +351,18 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
         {etat.equipe.map((p, i) => (
           <div key={i} className="flex items-center gap-1.5 py-1 border-b border-slate-100 text-xs">
             <span className="flex-1 truncate font-bold">{p.nom}<span className="font-normal text-slate-500"> {p.fonction}</span></span>
-            <select value={p.presence} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, presence: e.target.value } : x)), equipeConfirmee: false })} className="border rounded px-1 py-1">
+            <Select value={p.presence} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, presence: e.target.value } : x)), equipeConfirmee: false })} className="border rounded px-1 py-1">
               <option value="present">Présent</option><option value="absent">Absent</option><option value="repos">Repos</option><option value="remplacant">Remplaçant</option>
-            </select>
+            </Select>
             <input type="time" value={p.debut || ""} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, debut: e.target.value } : x)) })} className="border rounded px-1 py-1 w-[72px]" />
             <input type="time" value={p.fin || ""} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, fin: e.target.value } : x)) })} className="border rounded px-1 py-1 w-[72px]" />
             <button onClick={() => maj({ equipe: etat.equipe.filter((_, j) => j !== i), equipeConfirmee: false })} className="text-slate-400"><X className="w-4 h-4" /></button>
           </div>
         ))}
-        <select value="" onChange={(e) => { const p = maintenance.find((x) => x.nom === e.target.value); if (p) maj({ equipe: [...etat.equipe, { nom: p.nom, fonction: p.poste || "", presence: "present", debut: "07:00", fin: "17:00" }], equipeConfirmee: false }); }} className={`${classeChamp} mt-2`}>
+        <Select value="" onChange={(e) => { const p = maintenance.find((x) => x.nom === e.target.value); if (p) maj({ equipe: [...etat.equipe, { nom: p.nom, fonction: p.poste || "", presence: "present", debut: "07:00", fin: "17:00" }], equipeConfirmee: false }); }} className={`${classeChamp} mt-2`}>
           <option value="">+ Ajouter une personne (maintenance, pneumatique, électricité…)</option>
           {maintenance.filter((p) => !etat.equipe.some((x) => x.nom === p.nom)).map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
-        </select>
+        </Select>
         <label className="flex items-center gap-2 text-sm mt-2"><input type="checkbox" checked={etat.equipeConfirmee} onChange={(e) => maj({ equipeConfirmee: e.target.checked })} /> J'ai vérifié les présences une par une</label>
       </Carte>
       <Carte titre="5. État de chaque matériel">
@@ -384,7 +385,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
               const possibles = ORDRE_ETATS.filter((e) => e !== l.ancien && e !== "a_confirmer" && !(e === "operationnel" && RETOUR_ATTESTE.includes(l.ancien)));
               return (
                 <div className="grid grid-cols-2 gap-1.5">
-                  <select value={l.nouveau} onChange={(e) => majLigne(k, { nouveau: e.target.value })} className={classeChamp}><option value="">Nouvel état…</option>{possibles.map((e) => <option key={e} value={e}>{ETATS[e].nom}</option>)}</select>
+                  <Select value={l.nouveau} onChange={(e) => majLigne(k, { nouveau: e.target.value })} className={classeChamp}><option value="">Nouvel état…</option>{possibles.map((e) => <option key={e} value={e}>{ETATS[e].nom}</option>)}</Select>
                   <input type="datetime-local" value={l.heure} onChange={(e) => majLigne(k, { heure: e.target.value })} className={classeChamp} />
                   <input value={l.motif} onChange={(e) => majLigne(k, { motif: e.target.value })} placeholder={l.nouveau === "panne" ? "Constat (la fiche panne est créée tout de suite)" : "Motif"} className={`${classeChamp} col-span-2`} />
                   {RETOUR_ATTESTE.includes(l.ancien) && <p className="col-span-2 text-[11px] text-slate-500">Remise en service : par les deux attestations (Tableau de bord), pas par le journal.</p>}
@@ -435,11 +436,11 @@ export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onDeman
       {entree.type !== "panne" && <p className="text-sm text-slate-700 mb-2">{entree.description}</p>}
       {entree.type === "panne" && (<>
       <div className="grid grid-cols-2 gap-2">
-        <Champ label="Système"><select value={v.diag_systeme} onChange={(e) => setV((y) => ({ ...y, diag_systeme: e.target.value, diag_sous_systeme: "" }))} className={classeChamp}><option value="">Choisir…</option>{Object.keys(SYSTEMES).map((k) => <option key={k} value={k}>{NOMS_SYSTEMES[k]}</option>)}</select></Champ>
-        <Champ label="Sous-système"><select value={v.diag_sous_systeme} onChange={(e) => set("diag_sous_systeme", e.target.value)} className={classeChamp} disabled={!v.diag_systeme}><option value="">Choisir…</option>{(SYSTEMES[v.diag_systeme] || []).map((x) => <option key={x} value={x}>{x}</option>)}</select></Champ>
+        <Champ label="Système"><Select value={v.diag_systeme} onChange={(e) => setV((y) => ({ ...y, diag_systeme: e.target.value, diag_sous_systeme: "" }))} className={classeChamp}><option value="">Choisir…</option>{Object.keys(SYSTEMES).map((k) => <option key={k} value={k}>{NOMS_SYSTEMES[k]}</option>)}</Select></Champ>
+        <Champ label="Sous-système"><Select value={v.diag_sous_systeme} onChange={(e) => set("diag_sous_systeme", e.target.value)} className={classeChamp} disabled={!v.diag_systeme}><option value="">Choisir…</option>{(SYSTEMES[v.diag_systeme] || []).map((x) => <option key={x} value={x}>{x}</option>)}</Select></Champ>
         <Champ label="Composant"><input value={v.diag_composant} onChange={(e) => set("diag_composant", e.target.value)} className={classeChamp} /></Champ>
         <Champ label="Symptôme"><input value={v.diag_symptome} onChange={(e) => set("diag_symptome", e.target.value)} className={classeChamp} /></Champ>
-        <Champ label="Gravité"><select value={v.diag_gravite} onChange={(e) => set("diag_gravite", e.target.value)} className={classeChamp}><option value="">Choisir…</option>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Champ>
+        <Champ label="Gravité"><Select value={v.diag_gravite} onChange={(e) => set("diag_gravite", e.target.value)} className={classeChamp}><option value="">Choisir…</option>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
         <Champ label="Survenue réelle (si connue)"><input type="datetime-local" value={v.survenue_le ? v.survenue_le.slice(0, 16) : ""} onChange={(e) => set("survenue_le", e.target.value)} className={classeChamp} /></Champ>
       </div>
       <Champ label="Cause présumée ou confirmée"><input value={v.diag_cause} onChange={(e) => set("diag_cause", e.target.value)} className={classeChamp} /></Champ>
