@@ -1,6 +1,6 @@
 // Avenant V94 (17/10/2026), §2 : ticket de panne unique, cycle horodaté, participation des maintenanciers
 import { describe, it, expect } from "vitest";
-import { chronologie, etatTicket, otSuivant, interventionsMaintenancier, etapeCycle } from "./cycle.js";
+import { chronologie, etatTicket, otSuivant, interventionsMaintenancier, etapeCycle, peutAgirSurTache } from "./cycle.js";
 
 describe("Ticket de panne unique", () => {
   it("numéro d'OT suivant de l'année (format de la saisie), remis à 1 au changement d'année", () => {
@@ -30,3 +30,13 @@ describe("Dossier RH du maintenancier (§2.2)", () => {
     expect(res.map((x) => [x.matricule, x.id, x.ot, x.duree, x.resultat])).toEqual([["LS-0001", "p1", "OT-2026-0042", 8 * 3600000, "Pompe remplacée"], ["LS-0002", "p1", "OT-2026-0042", 8 * 3600000, "Pompe remplacée"]]);
   });
 });
+
+describe("Tâche ouverte : modifiée et fermée par son auteur (18/10/2026)", () => {
+  it("l'auteur oui, un autre maintenancier non ; panne venue du Pointage : aussi les maintenanciers affectés ; responsable en secours", () => {
+    const e = { type: "reparation", maintenancier: "KONE ALI (Mécanicien)" };
+    expect([peutAgirSurTache(e, "KONE ALI"), peutAgirSurTache(e, "KONE ALI (Mécanicien)"), peutAgirSurTache(e, "YAO PAUL"), peutAgirSurTache(e, "BORIS", true)]).toEqual([true, true, false, true]);
+    const p = { type: "panne", origine: "pointage", maintenancier: "CHAUFFEUR X", ot_intervenants: ["KONE ALI (Mécanicien)"] };
+    expect([peutAgirSurTache(p, "KONE ALI"), peutAgirSurTache(p, "YAO PAUL"), peutAgirSurTache({ ...p, origine: undefined }, "KONE ALI")]).toEqual([true, false, false]);
+  });
+});
+

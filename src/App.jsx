@@ -1,5 +1,5 @@
 import Select from "./Select";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
 import { FAMILLES, ENGINS, getEngin, enginId } from "./data/parc";
@@ -23,7 +23,7 @@ import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depens
 import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
 import { DemandesPieces } from "./maintenance/DemandesPieces";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
-import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe } from "../functions/shared/maintenance/cycle.js";
+import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe, peutAgirSurTache } from "../functions/shared/maintenance/cycle.js";
 import { OngletPneumatiques, ReprisePneus, BoutonReceptionLot, SeparerFiche } from "./maintenance/PneusStock";
 import Tableau, { Pastille } from "./Tableau";
 import { plusieursSeries, extraireSeries, MESSAGE_UNE_SERIE } from "../functions/shared/caisse/pneus.js";
@@ -252,6 +252,8 @@ const EVENT_TYPES = [
 
 // Types d'intervention qui reçoivent un ordre de travail (OT) numéroté
 const OT_TYPES = ["panne", "reparation", "vidange"];
+
+const TachesContexte = createContext({ peutAgir: () => true, onModifier: null });
 
 // Sorties de stock : doivent être validées par l'admin avant de décrémenter le stock
 const OUTFLOW_TYPES = ["piece_changee", "rebut"];
@@ -543,7 +545,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
   const [online, setOnline] = useState(navigator.onLine);
-  const [closeTarget, setCloseTarget] = useState(null);
+  const [closeTarget, setCloseTargetBrut] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
   const [otTargetId, setOtTargetId] = useState(null);
   const [newPreset, setNewPreset] = useState(null);
   const [parcTab, setParcTab] = useState("compteurs");
@@ -926,6 +929,10 @@ export default function App() {
   };
 
   // Mise à jour d'une entrée existante (ex. ajout d'une dépense sur un OT)
+  // Fermeture et modification d'une tâche ouverte : réservées à son auteur (peutAgirSurTache)
+  const refusTache = (entry) => showToast(`🔒 Seul(e) ${String(entry.maintenancier || "l'auteur").split(" (")[0]} (qui a ouvert la tâche) peut la modifier ou la fermer.`, "err");
+  const setCloseTarget = (entry) => { if (entry && !peutAgirSurTache(entry, me, isAdmin)) { refusTache(entry); return; } setCloseTargetBrut(entry); };
+  const ouvrirModification = (entry) => { if (!peutAgirSurTache(entry, me, isAdmin)) { refusTache(entry); return; } setEditTarget(entry); };
   const handleUpdateEntry = async (entry) => {
     try {
       await saveEntryFS(entry);
@@ -964,6 +971,7 @@ export default function App() {
   };
 
   const handleClose = async (entry, closeData) => {
+    if (!peutAgirSurTache(entry, me, isAdmin)) { refusTache(entry); return; }
     const updated = {
       ...entry,
       statut: "termine",
@@ -1109,7 +1117,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 102 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 103 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1227,6 +1235,7 @@ export default function App() {
         </div>
       )}
 
+      <TachesContexte.Provider value={{ peutAgir: (e) => peutAgirSurTache(e, me, isAdmin), onModifier: ouvrirModification }}>
       <main className="pb-24 max-w-5xl mx-auto">
         {view === "home" && (
           <Home entries={entries} me={me}
@@ -1329,6 +1338,12 @@ export default function App() {
           </div>
         )}
       </main>
+      </TachesContexte.Provider>
+      {editTarget && (
+        <ModifierTacheModal entry={editTarget} me={me}
+          onSave={async (maj) => { if (await handleUpdateEntry(maj)) { showToast("Tâche modifiée ✓"); setEditTarget(null); } }}
+          onCancel={() => setEditTarget(null)} />
+      )}
 
       <BottomNav view={view} setView={setView}
         pendingCount={entries.filter((e) => isPendingValidation(e) || isAchatEnAttente(e)).length} />
@@ -1817,6 +1832,8 @@ function EmptyState() {
 // OPEN TASK CARD — version compacte avec compteur de durée
 // =====================================================================
 function OpenTaskCard({ entry, onClose, dim }) {
+  const { peutAgir, onModifier } = useContext(TachesContexte);
+  const autorise = peutAgir(entry);
   const type = EVENT_TYPES.find((t) => t.id === entry.type);
   const Icon = type?.icon || AlertTriangle;
   const elapsed = elapsedSince(entry.ts);
@@ -1851,11 +1868,18 @@ function OpenTaskCard({ entry, onClose, dim }) {
           )}
         </div>
       </div>
-      <button onClick={onClose}
-        className="shrink-0 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-1.5 shadow">
-        <Lock className="w-4 h-4" />
-        Fermer
-      </button>
+      {autorise ? (
+        <div className="shrink-0 flex flex-col gap-1">
+          <button onClick={onClose}
+            className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-1.5 shadow">
+            <Lock className="w-4 h-4" />
+            Fermer
+          </button>
+          {onModifier && <button onClick={() => onModifier(entry)} className="px-3 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-700 text-xs font-bold">Modifier</button>}
+        </div>
+      ) : (
+        <span className="shrink-0 text-[11px] text-slate-500 text-right max-w-[7rem]">🔒 Fermeture par {String(entry.maintenancier || "l'auteur").split(" (")[0]}</span>
+      )}
     </div>
   );
 }
@@ -1895,6 +1919,77 @@ function OpenTasksView({ entries, onClose, onBack }) {
         </div>
       )}
     </div>
+  );
+}
+
+// =====================================================================
+// MODIFICATION D'UNE TÂCHE OUVERTE (par son auteur : décision du 18/10/2026)
+// =====================================================================
+function ModifierTacheModal({ entry, me, onSave, onCancel }) {
+  const engin = getEngin(entry.camion);
+  const [f, setF] = useState({
+    description: entry.description || "", site: entry.site || "", camion: entry.camion || "",
+    km: entry.km ?? "", heures: entry.heures ?? "", ot_nature: entry.ot_nature || "", ot_priorite: entry.ot_priorite || "",
+    ot_intervenants: Array.isArray(entry.ot_intervenants) ? entry.ot_intervenants : [],
+  });
+  const [envoi, setEnvoi] = useState(false);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const estOt = OT_TYPES.includes(entry.type);
+  const champs = ["description", "site", "camion", "km", "heures", ...(estOt ? ["ot_nature", "ot_priorite", "ot_intervenants"] : [])];
+  const libelles = { description: "description", site: "site", camion: "engin", km: "kilométrage", heures: "heures", ot_nature: "nature", ot_priorite: "priorité", ot_intervenants: "intervenants" };
+  const normal = (k, v) => (k === "km" || k === "heures" ? (v === "" || v == null ? null : Number(v)) : v);
+  const changes = champs.filter((k) => JSON.stringify(normal(k, f[k]) ?? "") !== JSON.stringify(entry[k] ?? ""));
+  const enregistrer = async () => {
+    if (!changes.length || f.description.trim().length < 3) return;
+    setEnvoi(true);
+    const maj = Object.fromEntries(changes.map((k) => [k, normal(k, f[k])]));
+    await onSave({ ...entry, ...maj, modifie_par: me, modifie_le: new Date().toISOString(),
+      modifications: [...(Array.isArray(entry.modifications) ? entry.modifications : []), { at: new Date().toISOString(), par: me, champs: changes.map((k) => libelles[k]) }] });
+    setEnvoi(false);
+  };
+  return createPortal(
+    <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center">
+      <div className="bg-white w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="font-black text-ls-blue-700 text-lg">Modifier la tâche ouverte</h3>
+          <button onClick={onCancel} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Fermer"><X className="w-5 h-5" /></button>
+        </div>
+        <p className="text-xs text-slate-500">{EVENT_TYPES.find((t) => t.id === entry.type)?.label}{entry.ot_numero ? ` · ${entry.ot_numero}` : ""} · ouverte par {String(entry.maintenancier || "").split(" (")[0]}. Les modifications sont tracées.</p>
+        <div>
+          <SectionLabel>Engin</SectionLabel>
+          <EnginSelect value={f.camion} onChange={(v) => set("camion", v)} />
+        </div>
+        <div>
+          <SectionLabel>Site</SectionLabel>
+          <Select value={f.site} onChange={(e) => set("site", e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
+            <option value="">—</option>{SITES.map((x) => <option key={x} value={x}>{x}</option>)}
+          </Select>
+        </div>
+        {(!engin || engin.compteur) && (
+          <div className="grid grid-cols-2 gap-2">
+            {(!engin || engin.compteur === "km") && <div><SectionLabel>Kilométrage</SectionLabel><input type="number" inputMode="numeric" value={f.km} onChange={(e) => set("km", e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200" /></div>}
+            {(!engin || engin.compteur === "h") && <div><SectionLabel>Heures moteur</SectionLabel><input type="number" inputMode="numeric" value={f.heures} onChange={(e) => set("heures", e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200" /></div>}
+          </div>
+        )}
+        <div>
+          <SectionLabel>Description <span className="text-red-600">*</span></SectionLabel>
+          <textarea value={f.description} onChange={(e) => set("description", e.target.value)} rows={3} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200" />
+        </div>
+        {estOt && (<>
+          <div className="grid grid-cols-2 gap-2">
+            <div><SectionLabel>Nature</SectionLabel><Select value={f.ot_nature} onChange={(e) => set("ot_nature", e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white"><option value="">—</option>{OT_NATURES.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
+            <div><SectionLabel>Priorité</SectionLabel><Select value={f.ot_priorite} onChange={(e) => set("ot_priorite", e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white"><option value="">—</option>{OT_PRIORITES.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
+          </div>
+          <div><SectionLabel>Intervenants</SectionLabel><IntervenantsPicker value={f.ot_intervenants} onChange={(v) => set("ot_intervenants", v)} /></div>
+        </>)}
+        {Array.isArray(entry.modifications) && entry.modifications.length > 0 && (
+          <div className="text-[11px] text-slate-500">Déjà modifiée : {entry.modifications.map((m) => `${fmtDate(m.at)} par ${String(m.par || "").split(" (")[0]} (${(m.champs || []).join(", ")})`).join(" ; ")}</div>
+        )}
+        <button disabled={envoi || !changes.length || f.description.trim().length < 3} onClick={enregistrer}
+          className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold">{envoi ? "Enregistrement…" : changes.length ? `Enregistrer (${changes.length} modification${changes.length > 1 ? "s" : ""})` : "Aucune modification"}</button>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -2044,6 +2139,7 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
 // ENTRY CARD
 // =====================================================================
 function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJustificatif, onFiche }) {
+  const tache = useContext(TachesContexte);
   const type = EVENT_TYPES.find((t) => t.id === entry.type) || EVENT_TYPES[0];
   const Icon = type.icon;
   const status = STATUSES.find((s) => s.id === entry.statut);
@@ -2283,11 +2379,17 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
               </div>
             )}
             {/* Close button if open */}
-            {open && onCloseTask && (
-              <button onClick={() => onCloseTask(entry)}
-                className="mt-2 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
-                <Lock className="w-3 h-3" /> Fermer la tâche
-              </button>
+            {open && onCloseTask && tache.peutAgir(entry) && (
+              <div className="mt-2 flex gap-1.5">
+                <button onClick={() => onCloseTask(entry)}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+                  <Lock className="w-3 h-3" /> Fermer la tâche
+                </button>
+                {tache.onModifier && <button onClick={() => tache.onModifier(entry)} className="px-3 py-1.5 rounded-lg bg-ls-blue-50 text-ls-blue-700 text-xs font-bold">Modifier</button>}
+              </div>
+            )}
+            {open && onCloseTask && !tache.peutAgir(entry) && (
+              <div className="mt-2 text-[11px] text-slate-500">🔒 Modification et fermeture par {String(entry.maintenancier || "l'auteur").split(" (")[0]}</div>
             )}
           </div>
           {onDelete && (

@@ -85,3 +85,17 @@ export function interventionsMaintenancier(entries = [], resoudreNom) {
   }
   return res.filter((x) => Number.isFinite(x.at)).sort((a, b) => b.at - a.at);
 }
+
+/**
+ * Tâche ouverte (panne, réparation, attente de pièces) : modifiée et fermée par celui qui l'a ouverte (décision de David
+ * du 18/10/2026). Exceptions : une panne déclarée hors de la Maintenance (Pointage, Opérations, journal) est aussi
+ * fermée par les maintenanciers affectés à son OT ; le responsable Maintenance peut agir si l'auteur est absent.
+ */
+const nomCourt = (n) => String(n || "").split(" (")[0].trim().toUpperCase();
+export function peutAgirSurTache(entry, me, responsable = false) {
+  if (!entry) return false;
+  if (nomCourt(entry.maintenancier) && nomCourt(entry.maintenancier) === nomCourt(me)) return true;
+  if (entry.type === "panne" && ["pointage", "operations", "journal"].includes(entry.origine) && intervenantsDe(entry).some((n) => nomCourt(n) === nomCourt(me))) return true;
+  return !!responsable;
+}
+
