@@ -179,6 +179,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     }
   };
   const choisirPhoto = (label, entree) => { libellePhoto.current = label; entree.current?.click(); };
+  // Ancienne pièce / plaque : choix entre l'appareil photo et la galerie (demande d'un collaborateur du 18/10/2026)
+  const [choixSource, setChoixSource] = useState(null);
 
   const effacer = () => {
     if (!window.confirm("Effacer le formulaire ?")) return;
@@ -415,13 +417,25 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             </div>
           ))}
           {pieces && (
-            <BoutonPhoto icone={Wrench} label="Ancienne pièce / plaque" onClick={() => choisirPhoto(PHOTO_ANCIENNE_PIECE, camera)} />
+            <BoutonPhoto icone={Wrench} label="Ancienne pièce / plaque" onClick={() => setChoixSource(PHOTO_ANCIENNE_PIECE)} />
           )}
           <BoutonPhoto icone={Camera} label="Prendre une photo" onClick={() => choisirPhoto("Justificatif", camera)} />
           <BoutonPhoto icone={ImagePlus} label="Depuis la galerie" onClick={() => choisirPhoto("Justificatif", fichier)} />
         </div>
         <input ref={fichier} type="file" accept="image/*" multiple hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
+        {choixSource && (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={() => setChoixSource(null)}>
+            <div className="bg-white w-full max-w-sm rounded-t-2xl sm:rounded-2xl p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
+              <div className="font-black text-ls-blue-700">{choixSource}</div>
+              <button type="button" onClick={() => { choisirPhoto(choixSource, camera); setChoixSource(null); }}
+                className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2"><Camera className="w-5 h-5" /> Prendre une photo</button>
+              <button type="button" onClick={() => { choisirPhoto(choixSource, fichier); setChoixSource(null); }}
+                className="w-full py-3 rounded-xl bg-slate-100 text-slate-800 font-bold flex items-center justify-center gap-2"><ImagePlus className="w-5 h-5" /> Choisir dans la galerie ou les fichiers</button>
+              <button type="button" onClick={() => setChoixSource(null)} className="w-full py-2 text-sm text-slate-500">Annuler</button>
+            </div>
+          </div>
+        )}
       </Carte>
 
       <Carte titre="5 · Circuit de validation prévu">

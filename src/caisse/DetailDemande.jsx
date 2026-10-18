@@ -394,7 +394,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
           {fichierPhoto("Photo de la facture, du ticket ou du bon", true)}
           {articles && (
             <Champ label="Photo des articles achetés" requis>
-              <input type="file" accept="image/*" capture="environment" onChange={(ev) => setPhotoArticles(ev.target.files?.[0] || null)} className="block w-full text-sm" />
+              <input type="file" accept="image/*" onChange={(ev) => setPhotoArticles(ev.target.files?.[0] || null)} className="block w-full text-sm" />
             </Champ>
           )}
           <Champ label="Note"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Facture n° 0245 ETS SENE" className={classeChamp} /></Champ>

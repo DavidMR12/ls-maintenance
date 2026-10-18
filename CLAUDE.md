@@ -188,6 +188,7 @@ Logique métier pure dans `functions/shared/caisse/` (aucune dépendance Firebas
 - **TRAORE NAMORY** : rôle Caisse COURSIER dans `comptes-initiaux.json` ; son compte existe déjà (maintenancier) : rôle à poser dans Comptes.
 - Test : `shared/caisse/validation-finale.test.js`.
 - **v106 (18/10/2026)** : `groupePriorite` applique les mêmes règles que `peutValider` : une demande à la validation finale n'est plus « À valider par moi » pour le compte support (qui ne peut pas la donner), ni une étape d'accord Maintenance (donnée dans la Maintenance). Avant, le support voyait « À valider par moi (7) » sans case à cocher ni bouton.
+- **v107 (18/10/2026)** : « Ancienne pièce / plaque » (nouvelle demande) ouvre un choix « Prendre une photo » / « Choisir dans la galerie ou les fichiers » au lieu de lancer directement l'appareil photo (demande d'un collaborateur). Même logique ailleurs : les champs photo de la Maintenance, de la Caisse et des Opérations n'imposent plus l'appareil photo (`capture` retiré : le téléphone propose appareil photo ou galerie) ; seules les photos de preuve du Pointage restent prises en direct.
 
 **v88 — liste des personnes d'un trajet** (signalement de Yannick SEKA, 17/10/2026) : le filtre `/CONDUC|CHAUFF/` ne retenait ni la catégorie « CONDUITE D'ENGINS » (opérateurs de pelle, niveleuse…) ni les superviseurs ; `personnesTransport` (groupe.js, + test) propose maintenant tout le personnel, chauffeurs poids lourds, conducteurs d'engins et direction de site / superviseurs d'abord.
 

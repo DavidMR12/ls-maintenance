@@ -1123,7 +1123,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 106 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 107 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -3204,7 +3204,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                   <span className="text-sm text-slate-600 font-medium">Prendre / choisir une photo</span>
                 </>
               )}
-              <input type="file" accept="image/*" capture="environment"
+              <input type="file" accept="image/*"
                 className="hidden" onChange={handlePhoto} />
             </label>
           </section>
@@ -4983,7 +4983,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
               {photo && (
                 <button type="button" onClick={(e) => { e.preventDefault(); setPhoto(null); }} className="text-xs font-bold text-red-600">Retirer</button>
               )}
-              <input type="file" accept="image/*" capture="environment" className="hidden"
+              <input type="file" accept="image/*" className="hidden"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) setPhoto(f); e.target.value = ""; }} />
             </label>
           )}
@@ -6155,7 +6155,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             ) : (
               <label className="flex items-center justify-center gap-2 py-4 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 font-medium cursor-pointer hover:bg-slate-50">
                 <Camera className="w-5 h-5" /> Prendre / choisir une photo
-                <input type="file" accept="image/*" capture="environment" onChange={onPhoto} className="hidden" />
+                <input type="file" accept="image/*" onChange={onPhoto} className="hidden" />
               </label>
             )}
           </div>
@@ -6993,7 +6993,7 @@ function JustificatifButton({ entry, onAdd, small }) {
     } ${busy ? "bg-slate-200 text-slate-500" : "bg-amber-100 text-amber-900 hover:bg-amber-200"}`}>
       {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
       {entry.photoURL ? "Remplacer le justificatif" : "Ajouter le justificatif"}
-      <input type="file" accept="image/*" capture="environment" className="hidden" disabled={busy}
+      <input type="file" accept="image/*" className="hidden" disabled={busy}
         onChange={async (ev) => {
           const f = ev.target.files?.[0];
           ev.target.value = "";

@@ -220,9 +220,9 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
             <div className="flex flex-wrap items-center gap-2">
               {(l.photos || []).map((p, k) => <img key={p.id || k} src={p.url} alt="" className="w-14 h-14 object-cover rounded-lg border" />)}
               <label className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> {photoEnCours === i ? "Envoi…" : "Photo de la pièce *"}
-                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
               <label className="px-3 py-2 rounded-lg bg-slate-50 text-slate-600 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> Étiquette / référence
-                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
               {d.lignes.length > 1 && <button onClick={() => maj({ lignes: d.lignes.filter((_, j) => j !== i) })} className="ml-auto text-red-600"><Trash2 className="w-4 h-4" /></button>}
             </div>
           </Carte>
@@ -365,7 +365,7 @@ function FenetreAction({ d, action, onToast, onClose }) {
           </div>
         ))}
         <Champ label="N° du bon de livraison" requis><input value={bl} onChange={(e) => setBl(e.target.value)} className={classeChamp} /></Champ>
-        <label className="inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer mb-2"><Camera className="w-4 h-4 mr-1" /> {photo ? "Photo jointe ✓" : "Photo du colis / BL"}<input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { setPhoto(await envoyerPhotoCaisse(await compresserImage(f), "Réception")); } catch (er) { onToast("❌ " + messageErreur(er), "err"); } }} /></label>
+        <label className="inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer mb-2"><Camera className="w-4 h-4 mr-1" /> {photo ? "Photo jointe ✓" : "Photo du colis / BL"}<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { setPhoto(await envoyerPhotoCaisse(await compresserImage(f), "Réception")); } catch (er) { onToast("❌ " + messageErreur(er), "err"); } }} /></label>
       </>)}
       {action === "montage" && (<>
         <Champ label="Pièce"><Select value={mont.index} onChange={(e) => setMont({ ...mont, index: Number(e.target.value) })} className={classeChamp}>{d.lignes.map((l, i) => (l.recue || 0) > (l.montee || 0) && <option key={i} value={i}>{l.designation} (reçu {l.recue}, monté {l.montee || 0})</option>)}</Select></Champ>

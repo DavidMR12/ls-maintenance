@@ -430,7 +430,7 @@ export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onDeman
       {st && st !== "complet" && (
         <div className={`rounded-lg p-2 mb-2 text-xs font-bold flex items-center gap-2 ${st === "rouge" ? "bg-red-600 text-white" : st === "regularise" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>
           <Camera className="w-4 h-4" /> {LIBELLES_PHOTO[st]}
-          {onAjouterPhoto && st !== "regularise" && <label className="ml-auto underline cursor-pointer">Ajouter une photo<input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && onAjouterPhoto(entree, e.target.files[0])} /></label>}
+          {onAjouterPhoto && st !== "regularise" && <label className="ml-auto underline cursor-pointer">Ajouter une photo<input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && onAjouterPhoto(entree, e.target.files[0])} /></label>}
         </div>
       )}
       {entree.type !== "panne" && <p className="text-sm text-slate-700 mb-2">{entree.description}</p>}
