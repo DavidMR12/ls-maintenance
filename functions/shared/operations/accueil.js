@@ -4,7 +4,7 @@
 // affectations des Opérations (site), état technique de la Maintenance (mnt_parc), convois (production, tonnage, BL),
 // synthèse du Pointage (malades par site), alertes et anomalies. Aucune dépendance Firebase.
 // =============================================================
-import { HORS_SITE, cleVehiculeOps, estChauffeur, conducteurDe, jourLocal } from "./index.js";
+import { HORS_SITE, cleVehiculeOps, estChauffeur, conducteurDe, jourLocal, joursLocation } from "./index.js";
 import { estIndisponible, cleMateriel } from "../maintenance/etats.js";
 
 export const PERIODES_ACCUEIL = { jour: "Aujourd'hui", semaine: "7 derniers jours", mois: "Ce mois" };
@@ -29,7 +29,7 @@ export const tarifSite = (tarifs, site) => (Number(tarifs?.[site]) > 0 ? Number(
  *   (véhicule parti sans n° de BL).
  * - Malades = journées « Malade » du Pointage du jour (synthèse par site, sans nom).
  */
-export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = [], convois = [], personnes = [], pointage = null, alertes = [], anomalies = [], tarifs = {} }) {
+export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = [], convois = [], personnes = [], pointage = null, alertes = [], anomalies = [], tarifs = {}, tarifsJour = {} }) {
   const duSite = (c) => !contexte || c === contexte;
   const etatParc = new Map(parc.map((m) => [m.cle || cleMateriel(m.immat), m]));
   const cv = convois.filter((c) => c.date >= du && c.date <= au && ["en_route", "arrive"].includes(c.statut));
@@ -37,7 +37,7 @@ export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = []
   const enProduction = new Set(lignes.map((l) => l.cleVehicule || cleVehiculeOps(l.immat)));
   const posteDe = new Map(personnes.map((p) => [p.cle, p]));
 
-  const ligneSite = (site) => ({ site, camions: 0, production: 0, disponibles: 0, immobilises: 0, personnel: 0, chauffeurs: 0, malades: 0, tonnage: 0, ca: 0, caInconnu: false, convois: 0, blManquants: 0 });
+  const ligneSite = (site) => ({ site, camions: 0, production: 0, disponibles: 0, immobilises: 0, personnel: 0, chauffeurs: 0, malades: 0, tonnage: 0, location: 0, ca: 0, caInconnu: false, convois: 0, blManquants: 0 });
   const sites = new Map();
   const de = (site) => { const k = site || HORS_SITE; if (!sites.has(k)) sites.set(k, ligneSite(k)); return sites.get(k); };
 
@@ -58,10 +58,18 @@ export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = []
   for (const c of cv.filter((x) => duSite(x.contexte))) {
     const l = de(c.contexte); l.convois++;
     const t = tarifSite(tarifs, c.contexte);
+    const tj = tarifSite(tarifsJour, c.contexte);
     for (const v of c.vehicules || []) {
-      const tonnes = Number(v.tonnage) || 0;
-      l.tonnage += tonnes;
-      if (tonnes) { if (t) l.ca += tonnes * t; else l.caInconnu = true; }
+      const jours = joursLocation(v);
+      if (v.facturation === "jour" || v.facturation === "demi_journee") {
+        // Location à la journée / demi-journée (demande du 18/10/2026) : CA = jours × tarif de location du site
+        l.location += jours;
+        if (jours) { if (tj) l.ca += jours * tj; else l.caInconnu = true; }
+      } else {
+        const tonnes = Number(v.tonnage) || 0;
+        l.tonnage += tonnes;
+        if (tonnes) { if (t) l.ca += tonnes * t; else l.caInconnu = true; }
+      }
       if (!String(v.bl || "").trim()) l.blManquants++;
     }
   }
@@ -77,7 +85,7 @@ export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = []
     camions, production: somme("production"), disponibles: somme("disponibles"), immobilises: somme("immobilises"),
     pctProduction: pct(somme("production")), pctDisponibles: pct(somme("disponibles")), pctImmobilises: pct(somme("immobilises")),
     chauffeurs: somme("chauffeurs"), chauffeursEnService: conducteursEnService.size, personnel: somme("personnel"), malades: somme("malades"),
-    convois: somme("convois"), tonnage: Math.round(somme("tonnage") * 10) / 10, ca: somme("ca"), caIncomplet: lignesSites.some((l) => l.caInconnu),
+    convois: somme("convois"), tonnage: Math.round(somme("tonnage") * 10) / 10, location: somme("location"), ca: somme("ca"), caIncomplet: lignesSites.some((l) => l.caInconnu),
     blManquants: somme("blManquants"), anomalies: anomaliesOuvertes, sites: lignesSites,
   };
 }

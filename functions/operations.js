@@ -437,7 +437,7 @@ async function departConvoi(request) {
   const complements = new Map((Array.isArray(v.vehicules) ? v.vehicules : []).map((x) => [cleVehiculeOps(x.immat), nettoyerLigneConvoi(x)]));
   const lignes = convoi.vehicules.map((l) => {
     const x = complements.get(l.cleVehicule);
-    return x ? { ...l, kmDepart: x.kmDepart ?? l.kmDepart, tonnage: x.tonnage ?? l.tonnage, bl: x.bl || l.bl, etatDepart: x.etatDepart || l.etatDepart, controleHse: x.controleHse || l.controleHse } : l;
+    return x ? { ...l, kmDepart: x.kmDepart ?? l.kmDepart, tonnage: x.tonnage ?? l.tonnage, duree: x.duree ?? l.duree, bl: x.bl || l.bl, blPhoto: x.blPhoto || l.blPhoto || null, etatDepart: x.etatDepart || l.etatDepart, controleHse: x.controleHse || l.controleHse } : l;
   });
   const problemes = [];
   for (const l of lignes) {
@@ -527,6 +527,7 @@ async function completerBLConvoi(request) {
   const v = request.data || {};
   const bl = texte(v.bl, 120);
   if (bl.length < 2) refus("Indiquer le n° du bon de livraison.");
+  const blPhoto = nettoyerLigneConvoi({ blPhoto: v.photo }).blPhoto;
   const ref = db().doc(`ops_convois/${texte(v.id, 60)}`);
   await db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
@@ -536,7 +537,7 @@ async function completerBLConvoi(request) {
     if (!peutEcrireSur(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
     const cle = cleVehiculeOps(v.immat);
     if (!convoi.vehicules.some((l) => l.cleVehicule === cle)) refus("Véhicule absent de ce convoi.");
-    const vehicules = convoi.vehicules.map((l) => (l.cleVehicule === cle ? { ...l, bl } : l));
+    const vehicules = convoi.vehicules.map((l) => (l.cleVehicule === cle ? { ...l, bl, ...(blPhoto ? { blPhoto } : {}) } : l));
     tx.update(ref, { vehicules, histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `BL ${bl} : ${String(v.immat || "").toUpperCase()}` }) });
     journal(tx, u, "BL complété", { convoi: convoi.id, contexte: convoi.contexte });
   });

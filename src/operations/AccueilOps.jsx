@@ -21,6 +21,8 @@ import { STATUTS as STATUTS_PDR } from "../../functions/shared/maintenance/piece
 import { NATURES_ANOMALIE } from "../../functions/shared/maintenance/rapports.js";
 import { fmt, lancer } from "./ui-ops";
 import Tableau, { Pastille } from "../Tableau";
+import { PhotoBL } from "./ExploitationOps";
+import { libelleFacturation } from "../../functions/shared/operations/index.js";
 
 const nf = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(Number(n) || 0));
 /** Heure si c'est aujourd'hui, sinon la date (jj/mm) */
@@ -36,7 +38,7 @@ export function AccueilOps({ ctx, filtre, donnees, onVue, onPanne }) {
   const { actives, convois, personnes, alertes, journal, cfg } = ctx;
   const { du, au } = bornesAccueil(filtre.periode);
   const s = useMemo(() => syntheseAccueil({ contexte: filtre.site, du, au, actives, parc: donnees.parc || [], convois, personnes,
-    pointage: donnees.pointage, alertes, anomalies: donnees.anomalies, tarifs: cfg.tarifs }), [filtre.site, du, au, actives, donnees, convois, personnes, alertes, cfg.tarifs]);
+    pointage: donnees.pointage, alertes, anomalies: donnees.anomalies, tarifs: cfg.tarifs, tarifsJour: cfg.tarifsJour }), [filtre.site, du, au, actives, donnees, convois, personnes, alertes, cfg.tarifs, cfg.tarifsJour]);
   const libPeriode = { jour: "Aujourd'hui", semaine: "7 derniers jours", mois: "Ce mois" }[filtre.periode];
   const kpis = [
     [Truck, "bg-blue-600", "bg-blue-50", "text-blue-700", nf(s.camions), "Camions affectés", "En service sur sites", () => onVue("suivi")],
@@ -45,7 +47,7 @@ export function AccueilOps({ ctx, filtre, donnees, onVue, onPanne }) {
     [Wrench, "bg-red-600", "bg-red-50", "text-red-700", nf(s.immobilises), "Immobilisés", `${s.pctImmobilises} %`.replace(".", ","), () => onVue("maintenance")],
     [Users, "bg-purple-600", "bg-purple-50", "text-purple-700", nf(s.chauffeurs), "Chauffeurs", `${s.chauffeursEnService} en service`, () => onVue("chauffeurs")],
     [Route, "bg-blue-600", "bg-blue-50", "text-blue-700", nf(s.convois), "Convois réalisés", libPeriode, () => onVue("convois")],
-    [Weight, "bg-emerald-700", "bg-emerald-50", "text-emerald-800", `${nf(s.tonnage)} t`, "Tonnage transporté", libPeriode, () => onVue("production")],
+    [Weight, "bg-emerald-700", "bg-emerald-50", "text-emerald-800", `${nf(s.tonnage)} t`, "Tonnage transporté", s.location ? `+ ${String(s.location).replace(".", ",")} j de location` : libPeriode, () => onVue("production")],
     [Coins, "bg-amber-500", "bg-amber-50", "text-amber-800", s.caIncomplet && !s.ca ? "—" : nf(s.ca), "CA estimé", s.caIncomplet ? "FCFA · tarifs à compléter" : "FCFA", () => onVue("production")],
     [FileText, "bg-fuchsia-600", "bg-fuchsia-50", "text-fuchsia-700", nf(s.blManquants), "BL manquants", "À régulariser", () => onVue("bl")],
     [AlertTriangle, "bg-red-600", "bg-red-50", "text-red-700", nf(s.anomalies), "Anomalies à traiter", "Voir les alertes", () => onVue("alertes")],
@@ -124,7 +126,7 @@ function ActiviteSites({ s, libPeriode, onVoir }) {
                 <td className="px-2 text-red-600 font-bold">{l.immobilises}</td>
                 <td className="px-2">{l.personnel}</td>
                 <td className={`px-2 font-bold ${l.malades ? "text-red-600" : "text-slate-400"}`}>{l.malades}</td>
-                <td className="px-2 whitespace-nowrap">{nf(l.tonnage)} t</td>
+                <td className="px-2 whitespace-nowrap">{nf(l.tonnage)} t{l.location ? ` · ${String(l.location).replace(".", ",")} j` : ""}</td>
                 <td className="px-2 whitespace-nowrap">{l.caInconnu && !l.ca ? "—" : nf(l.ca)}</td>
               </tr>
             ))}
@@ -132,7 +134,7 @@ function ActiviteSites({ s, libPeriode, onVoir }) {
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-slate-500 mt-1">Immobilisés : état de la Maintenance. Malades : pointage du jour. CA estimé : tonnage × tarif du site (Paramètres).</p>
+      <p className="text-[11px] text-slate-500 mt-1">Immobilisés : état de la Maintenance. Malades : pointage du jour. CA estimé : tonnage × tarif par tonne, ou jours de location × tarif par jour (Paramètres).</p>
     </div>
   );
 }
@@ -250,16 +252,20 @@ export function BLDocuments({ ctx, filtre, onRetour }) {
           { titre: "Camion", rendu: ({ v }) => <b className="whitespace-nowrap">{v.immat}</b> },
           { titre: "Convoi", rendu: ({ c }) => <span className="text-xs whitespace-nowrap">{c.id}</span> },
           { titre: "Trajet", rendu: ({ c }) => <span className="text-xs">{c.contexte} → {c.destination || "?"}</span> },
-          { titre: "Tonnage", classe: "text-right", rendu: ({ v }) => (v.tonnage ? `${nf(v.tonnage)} t` : "—") },
-          { titre: "BL", rendu: ({ c, v }) => (String(v.bl || "").trim() ? <b className="text-emerald-700 whitespace-nowrap">{v.bl}</b>
-            : ecriture.includes(c.contexte) ? <button onClick={() => setSaisie({ c, v, bl: "" })} className="px-2 py-1 rounded-lg bg-fuchsia-600 text-white text-xs font-bold whitespace-nowrap">Saisir le BL</button>
+          { titre: "Facturation", rendu: ({ v }) => <span className="whitespace-nowrap text-xs">{libelleFacturation(v) || "—"}</span> },
+          { titre: "BL", rendu: ({ c, v }) => (String(v.bl || "").trim() ? (
+            <span className="whitespace-nowrap"><b className="text-emerald-700">{v.bl}</b>
+              {v.blPhoto?.url ? <a href={v.blPhoto.url} target="_blank" rel="noreferrer" className="ml-1.5 font-bold text-ls-blue-700">📷</a>
+                : ecriture.includes(c.contexte) ? <button onClick={() => setSaisie({ c, v, bl: v.bl, photo: null })} className="ml-1.5 text-xs font-bold text-fuchsia-700 underline">+ photo</button> : null}</span>)
+            : ecriture.includes(c.contexte) ? <button onClick={() => setSaisie({ c, v, bl: "", photo: null })} className="px-2 py-1 rounded-lg bg-fuchsia-600 text-white text-xs font-bold whitespace-nowrap">Saisir le BL</button>
               : <Pastille classe="bg-fuchsia-100 text-fuchsia-700">Manquant</Pastille>) },
         ]} />
       {saisie && (
         <Fenetre titre={`BL — ${saisie.v.immat}`} onClose={() => setSaisie(null)}>
           <p className="text-xs text-slate-500 mb-2">Convoi {saisie.c.id} du {saisie.c.date}</p>
           <Champ label="N° du bon de livraison" requis><input value={saisie.bl} onChange={(e) => setSaisie({ ...saisie, bl: e.target.value })} className={classeChamp} /></Champ>
-          <button disabled={saisie.bl.trim().length < 2} onClick={async () => { if (await lancer(onToast, "completerBLConvoi", { id: saisie.c.id, immat: saisie.v.immat, bl: saisie.bl }, "BL enregistré")) setSaisie(null); }}
+          <div className="mb-3"><PhotoBL photo={saisie.photo} onPhoto={(p) => setSaisie((x) => ({ ...x, photo: p }))} onToast={onToast} /></div>
+          <button disabled={saisie.bl.trim().length < 2} onClick={async () => { if (await lancer(onToast, "completerBLConvoi", { id: saisie.c.id, immat: saisie.v.immat, bl: saisie.bl, photo: saisie.photo }, "BL enregistré")) setSaisie(null); }}
             className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
         </Fenetre>
       )}
@@ -397,23 +403,23 @@ export function ProductionOps({ ctx, filtre, donnees, onRetour, onExports }) {
   const { cfg } = ctx;
   const [periode, setPeriode] = useState(filtre.periode === "jour" ? "mois" : filtre.periode);
   const { du, au } = bornesAccueil(periode);
-  const s = syntheseAccueil({ contexte: filtre.site, du, au, actives: ctx.actives, parc: donnees.parc || [], convois: ctx.convois, personnes: ctx.personnes, tarifs: cfg.tarifs });
+  const s = syntheseAccueil({ contexte: filtre.site, du, au, actives: ctx.actives, parc: donnees.parc || [], convois: ctx.convois, personnes: ctx.personnes, tarifs: cfg.tarifs, tarifsJour: cfg.tarifsJour });
   return (
     <div className="space-y-3">
       <Retour onRetour={onRetour} titre="Production & rentabilité" />
       <Select value={periode} onChange={(e) => setPeriode(e.target.value)} className={classeChamp}>{[["jour", "Aujourd'hui"], ["semaine", "7 derniers jours"], ["mois", "Ce mois"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       <div className="grid grid-cols-3 gap-2">
-        {[["Convois", nf(s.convois)], ["Tonnage", `${nf(s.tonnage)} t`], ["CA estimé", s.caIncomplet && !s.ca ? "—" : `${nf(s.ca)} F`]].map(([l, v]) => <div key={l} className="rounded-xl bg-white border border-slate-200 p-3"><div className="text-lg font-black text-ls-blue-800">{v}</div><div className="text-xs text-slate-500">{l}</div></div>)}
+        {[["Convois", nf(s.convois)], ["Tonnage", `${nf(s.tonnage)} t${s.location ? ` · ${String(s.location).replace(".", ",")} j location` : ""}`], ["CA estimé", s.caIncomplet && !s.ca ? "—" : `${nf(s.ca)} F`]].map(([l, v]) => <div key={l} className="rounded-xl bg-white border border-slate-200 p-3"><div className="text-lg font-black text-ls-blue-800">{v}</div><div className="text-xs text-slate-500">{l}</div></div>)}
       </div>
       <Carte titre="Par site">
-        {s.sites.filter((l) => l.convois || l.tonnage).map((l) => (
+        {s.sites.filter((l) => l.convois || l.tonnage || l.location).map((l) => (
           <div key={l.site} className="flex justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm">
-            <b>{l.site}</b><span className="text-xs text-slate-600 tabular-nums">{l.convois} convoi(s) · {nf(l.tonnage)} t · {tarifSite(cfg.tarifs, l.site) ? `${nf(l.ca)} F` : "tarif à définir"}</span>
+            <b>{l.site}</b><span className="text-xs text-slate-600 tabular-nums">{l.convois} convoi(s) · {nf(l.tonnage)} t{l.location ? ` · ${String(l.location).replace(".", ",")} j location` : ""} · {l.caInconnu && !l.ca ? "tarif à définir" : `${nf(l.ca)} F`}</span>
           </div>
         ))}
         {!s.sites.some((l) => l.convois) && <p className="text-sm text-slate-500">Aucun convoi parti sur la période.</p>}
       </Carte>
-      <p className="text-xs text-slate-500">Le CA est une estimation : tonnage déclaré au départ × tarif par tonne du site (Paramètres, Direction). Les objectifs restent à fixer.</p>
+      <p className="text-xs text-slate-500">Le CA est une estimation : tonnage × tarif par tonne du site, ou jours de location × tarif par jour du site (une demi-journée = ½ jour) ; tarifs dans Paramètres (Direction). Les objectifs restent à fixer.</p>
       <button onClick={onExports} className="w-full py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm">Indicateurs détaillés et exports</button>
     </div>
   );

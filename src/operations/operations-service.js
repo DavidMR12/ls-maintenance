@@ -4,7 +4,9 @@
 // (appeler → traiterCommande → functions/operations.js).
 // =============================================================
 import { collection, doc, onSnapshot, query, orderBy, limit, where, getDocs } from "firebase/firestore";
-import { db } from "../firebase";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { db, storage } from "../firebase";
+import { compresserImage } from "../caisse/caisse-service";
 import { appeler } from "../session";
 import { fusionnerConfigOps } from "../../functions/shared/operations/index.js";
 
@@ -67,6 +69,15 @@ export async function lirePeriodeOps({ du, au }) {
 }
 
 export const commandeOps = (type, data) => appeler(type, data);
+
+/** Photo du bon de livraison (réduite sur le téléphone) : photos/bl/… ; renvoie { path, url, at } à joindre à la ligne */
+export async function envoyerPhotoBL(fichier) {
+  const blob = await compresserImage(fichier);
+  const path = `photos/bl/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const r = ref(storage, path);
+  await uploadBytes(r, blob, { contentType: "image/jpeg" });
+  return { path, url: await getDownloadURL(r), at: Date.now() };
+}
 
 // ---------------------------------------------------------------- Accueil « tableau de bord » (sources des autres modules)
 /** État technique de la Maintenance (source unique de la disponibilité) */

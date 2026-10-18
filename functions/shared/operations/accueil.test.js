@@ -33,3 +33,19 @@ describe("Accueil Opérations", () => {
     expect([bornesAccueil("jour", t), bornesAccueil("semaine", t), bornesAccueil("mois", t)]).toEqual([{ du: "2026-10-17", au: "2026-10-17" }, { du: "2026-10-11", au: "2026-10-17" }, { du: "2026-10-01", au: "2026-10-17" }]);
   });
 });
+
+describe("Facturation des convois (18/10/2026)", () => {
+  it("tonnage ou location à la journée / demi-journée ; CA = tonnage × tarif par tonne ou jours × tarif par jour", async () => {
+    const { nettoyerLigneConvoi, libelleFacturation } = await import("./index.js");
+    const l = nettoyerLigneConvoi({ immat: "A1", facturation: "demi_journee", duree: "3", tonnage: "20", blPhoto: { path: "photos/bl/x.jpg", url: "https://firebasestorage.googleapis.com/x" } });
+    expect([l.facturation, l.duree, l.tonnage, l.blPhoto.path, libelleFacturation(l)]).toEqual(["demi_journee", 3, null, "photos/bl/x.jpg", "3 demi-j. location"]);
+    expect(nettoyerLigneConvoi({ blPhoto: { path: "ailleurs/x.jpg", url: "https://x" } }).blPhoto).toBeNull();
+    const convois = [{ id: "C", contexte: "Tongon", date: "2026-10-18", statut: "arrive", vehicules: [
+      { immat: "A1", cleVehicule: "V_A1", chauffeur: "P1", facturation: "jour", duree: 2, bl: "B" },
+      { immat: "A2", cleVehicule: "V_A2", chauffeur: "P2", facturation: "demi_journee", duree: 1, bl: "B" },
+      { immat: "A3", cleVehicule: "V_A3", chauffeur: "P3", tonnage: 10, bl: "B" }] }];
+    const s = syntheseAccueil({ du: "2026-10-18", au: "2026-10-18", convois, tarifs: { Tongon: 5000 }, tarifsJour: { Tongon: 200000 } });
+    expect([s.tonnage, s.location, s.ca, s.caIncomplet]).toEqual([10, 2.5, 550000, false]);
+    expect(syntheseAccueil({ du: "2026-10-18", au: "2026-10-18", convois, tarifs: { Tongon: 5000 } }).caIncomplet).toBe(true);
+  });
+});

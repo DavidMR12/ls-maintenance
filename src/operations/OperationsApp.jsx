@@ -604,15 +604,18 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
           </div>
         )}
       </Carte>
-      <Carte titre="Tarifs de transport par site (CA estimé)">
-        <p className="text-xs text-slate-500">FCFA par tonne. Le CA estimé de l'accueil = tonnage déclaré au départ × tarif du site de départ. Laisser vide si inconnu.</p>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1 max-h-64 overflow-y-auto">
+      <Carte titre="Tarifs par site (CA estimé)">
+        <p className="text-xs text-slate-500">Au tonnage : FCFA par tonne. En location : FCFA par journée (une demi-journée = la moitié). CA estimé = tonnage × tarif par tonne, ou jours × tarif par jour, du site de départ. Laisser vide si inconnu.</p>
+        <div className="grid grid-cols-[1fr_6rem_6rem] gap-x-2 gap-y-1 max-h-72 overflow-y-auto text-xs items-center">
+          <span className="font-bold text-slate-500">Site</span><span className="font-bold text-slate-500 text-right">F / tonne</span><span className="font-bold text-slate-500 text-right">F / jour</span>
           {contextes.filter((x) => x !== HORS_SITE).map((site) => (
-            <label key={site} className="flex items-center gap-2 text-xs">
-              <span className="flex-1 truncate">{site}</span>
-              <input inputMode="numeric" value={c.tarifs?.[site] ?? ""} onChange={(e) => setC((v) => ({ ...v, tarifs: { ...(v.tarifs || {}), [site]: e.target.value.replace(/[^0-9]/g, "") } }))}
-                className="w-24 border rounded px-2 py-1 text-right" placeholder="F / t" />
-            </label>
+            <React.Fragment key={site}>
+              <span className="truncate">{site}</span>
+              <input inputMode="numeric" aria-label={`Tarif par tonne ${site}`} value={c.tarifs?.[site] ?? ""} onChange={(e) => setC((v) => ({ ...v, tarifs: { ...(v.tarifs || {}), [site]: e.target.value.replace(/[^0-9]/g, "") } }))}
+                className="w-full border rounded px-2 py-1 text-right" placeholder="F / t" />
+              <input inputMode="numeric" aria-label={`Tarif par jour ${site}`} value={c.tarifsJour?.[site] ?? ""} onChange={(e) => setC((v) => ({ ...v, tarifsJour: { ...(v.tarifsJour || {}), [site]: e.target.value.replace(/[^0-9]/g, "") } }))}
+                className="w-full border rounded px-2 py-1 text-right" placeholder="F / jour" />
+            </React.Fragment>
           ))}
         </div>
       </Carte>

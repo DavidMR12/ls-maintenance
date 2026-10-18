@@ -58,6 +58,9 @@ export function fusionnerConfigOps(c) {
     // Tarif de transport par site (FCFA par tonne), réglé par la Direction : CA estimé de l'accueil (tonnage × tarif)
     tarifs: Object.fromEntries(Object.entries(c?.tarifs && typeof c.tarifs === "object" ? c.tarifs : {})
       .map(([k, v]) => [texte(k, 60), Math.round(Number(v))]).filter(([k, v]) => k && Number.isFinite(v) && v > 0).slice(0, 100)),
+    // Tarif de location par site (FCFA par journée ; une demi-journée = la moitié) : CA estimé des locations
+    tarifsJour: Object.fromEntries(Object.entries(c?.tarifsJour && typeof c.tarifsJour === "object" ? c.tarifsJour : {})
+      .map(([k, v]) => [texte(k, 60), Math.round(Number(v))]).filter(([k, v]) => k && Number.isFinite(v) && v > 0).slice(0, 100)),
   };
   // Comptes qui ont accès au module (règles Firestore)
   cfg.acteurUids = [...new Set([...cfg.responsables, ...cfg.coordinateurs, ...cfg.preenregistreurs, ...cfg.superviseurs, ...cfg.maintenance, ...cfg.hse].map((x) => x.uid))];
@@ -167,14 +170,33 @@ const slugSite = (s) => cleNom(s).replace(/_/g, "").slice(0, 12) || "SITE";
 /** Identifiant lisible et immuable : CV-AAAAMMJJ-SITE-NN (numéro propre au site et à la journée) */
 export const idConvoi = (contexte, date, n) => `CV-${String(date).replace(/-/g, "")}-${slugSite(contexte)}-${String(n).padStart(2, "0")}`;
 
+/**
+ * Mode de facturation d'un véhicule du convoi (demande du 18/10/2026) : au tonnage transporté, ou en location à la
+ * journée ou à la demi-journée (durée = nombre de journées ou de demi-journées).
+ */
+export const FACTURATIONS = { tonnage: "Au tonnage", jour: "Location à la journée", demi_journee: "Location à la demi-journée" };
+/** Jours de location d'une ligne (une demi-journée = 0,5 jour) */
+export const joursLocation = (l) => (l?.facturation === "jour" ? Number(l.duree) || 0 : l?.facturation === "demi_journee" ? (Number(l.duree) || 0) / 2 : 0);
+/** Libellé court de la facturation d'une ligne : « 32 t », « 2 j », « 3 demi-j. » */
+export function libelleFacturation(l) {
+  if (l?.facturation === "jour") return l.duree != null ? `${l.duree} j location` : "location (jours à saisir)";
+  if (l?.facturation === "demi_journee") return l.duree != null ? `${l.duree} demi-j. location` : "location (demi-journées à saisir)";
+  return l?.tonnage != null ? `${l.tonnage} t` : "";
+}
+/** Photo du BL : seulement une image envoyée dans photos/bl/ */
+const photoBL = (p) => (p && typeof p.path === "string" && p.path.startsWith("photos/bl/") && String(p.url || "").startsWith("https://firebasestorage.googleapis.com/")
+  ? { path: p.path.slice(0, 200), url: String(p.url).slice(0, 600), at: Number(p.at) || null } : null);
+
 /** Ligne « véhicule du convoi » nettoyée */
 export function nettoyerLigneConvoi(l) {
-  const nombre = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+  const nombre = (v) => (v === "" || v == null || !Number.isFinite(Number(String(v).replace(",", "."))) ? null : Number(String(v).replace(",", ".")));
+  const facturation = FACTURATIONS[l?.facturation] ? l.facturation : "tonnage";
   return {
+    facturation, duree: facturation === "tonnage" ? null : nombre(l?.duree), blPhoto: photoBL(l?.blPhoto),
     immat: texte(l?.immat, 30).toUpperCase(), cleVehicule: cleVehiculeOps(l?.immat),
     chauffeur: texte(l?.chauffeur, 90), chauffeurNom: texte(l?.chauffeurNom, 80),
     suppleant: texte(l?.suppleant, 90), suppleantNom: texte(l?.suppleantNom, 80), motifSuppleant: texte(l?.motifSuppleant, 200),
-    kmDepart: nombre(l?.kmDepart), kmArrivee: nombre(l?.kmArrivee), tonnage: nombre(l?.tonnage),
+    kmDepart: nombre(l?.kmDepart), kmArrivee: nombre(l?.kmArrivee), tonnage: facturation === "tonnage" ? nombre(l?.tonnage) : null,
     bl: texte(l?.bl, 120), etatDepart: texte(l?.etatDepart, 120), controleHse: texte(l?.controleHse, 120), observations: texte(l?.observations, 300),
   };
 }
@@ -192,6 +214,7 @@ export function controlerConvoi(c, { contextes }) {
     if (!l.immat) return `Véhicule ${i + 1} : immatriculation obligatoire.`;
     if (!l.chauffeur) return `Véhicule ${i + 1} : chauffeur obligatoire.`;
     if (l.suppleant && texte(l.motifSuppleant).length < 3) return `Véhicule ${i + 1} : motif du remplacement obligatoire.`;
+    if (l.duree != null && !(l.duree > 0)) return `Véhicule ${i + 1} : durée de location supérieure à 0.`;
   }
   const camions = lignes.map((l) => l.cleVehicule);
   if (new Set(camions).size !== camions.length) return "Le même camion figure deux fois dans le convoi.";
