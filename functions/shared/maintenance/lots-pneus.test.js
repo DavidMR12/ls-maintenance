@@ -6,7 +6,7 @@ const cfg = { responsables: [{ uid: "kamara" }], coordinateurs: [{ uid: "ibra" }
 describe("Lots de pneus", () => {
   it("réception : superviseurs du site, responsables des opérations, coordinateur, responsable Maintenance, Direction", () => {
     expect(["supT", "kamara", "ibra", "boris"].map((uid) => peutReceptionnerLot({ uid }, cfg, "Tongon"))).toEqual([true, true, true, true]);
-    expect([peutReceptionnerLot({ uid: "supT" }, cfg, "Fonondara"), peutReceptionnerLot({ uid: "x" }, cfg, "Tongon"), peutReceptionnerLot({ uid: "x", roleCaisse: "DG" }, cfg, "Tongon")]).toEqual([false, false, true]);
+    expect([peutReceptionnerLot({ uid: "supT" }, cfg, "Fonondara"), peutReceptionnerLot({ uid: "x" }, cfg, "Tongon"), peutReceptionnerLot({ uid: "x", roleCaisse: "DG" }, cfg, "Tongon")]).toEqual([true, false, true]); // superviseur : tous les sites (18/10/2026)
   });
   it("contrôles du lot et avancement ; les pneus sans numéro n'existent pas dans le registre", () => {
     expect(controlerLot(nettoyerLot({ site: "Tongon", qte: "0", date: "2026-10-17" }))).toEqual([expect.stringMatching(/quantité/), expect.stringMatching(/dimension/)]);

@@ -91,7 +91,7 @@ beforeEach(() => {
 
 describe("Avenant V94b — pneus : un registre, un numéro de série par pneu", () => {
   it("T09 : lot de 12 pneus, 9 numéros saisis → 3 unités indisponibles ; relance chaque jour tant que ce n'est pas complété", async () => {
-    await expect(C.receptionnerLotMaintenance(req("supF", { site: "Tongon", qte: 12, dim: "315/80 R22.5", date: "2026-10-17" }))).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.receptionnerLotMaintenance(req("mec", { site: "Tongon", qte: 12, dim: "315/80 R22.5", date: "2026-10-17" }))).rejects.toMatchObject({ code: "permission-denied" });
     const series = Array.from({ length: 9 }, (_, i) => `TG2026-${String(i + 1).padStart(3, "0")}`);
     const { num } = await C.receptionnerLotMaintenance(req("supT", { site: "Tongon", qte: 12, dim: "315/80 R22.5", marque: "michelin", date: "2026-10-17", fournisseur: "SOCIDA", series }));
     expect(num).toMatch(/^PN-2610-\d{3}$/);

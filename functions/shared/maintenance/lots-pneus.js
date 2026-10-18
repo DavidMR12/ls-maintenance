@@ -21,7 +21,8 @@ export function peutReceptionnerLot(u, cfg, site) {
   if (u.support || u.roleCaisse === "DG" || u.roleMaintenance === "responsable") return true;
   const dans = (l) => (l || []).some((x) => x.uid === u.uid);
   if (dans(cfg?.responsables) || dans(cfg?.coordinateurs) || dans(cfg?.maintenance)) return true;
-  return (cfg?.superviseurs || []).some((s) => s.uid === u.uid && (site === HORS_SITE ? s.horsSite : (s.sites || []).includes(site)));
+  // Tout superviseur de la liste, sur tous les sites (décision du 18/10/2026)
+  return (cfg?.superviseurs || []).some((s) => s.uid === u.uid);
 }
 /** Destinataires de la relance d'un site : superviseurs du site, responsables des opérations, coordinateur, responsable Maintenance */
 export const destinatairesLots = (cfg, site) => [...new Set([

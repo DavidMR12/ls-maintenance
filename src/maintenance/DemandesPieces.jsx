@@ -20,7 +20,7 @@ import {
   totalLigne, totalDemande, estOuverte, visasValables, devisFourni, nettoyerLigne,
   stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, refExigee,
 } from "../../functions/shared/maintenance/pieces.js";
-import { HORS_SITE } from "../../functions/shared/operations/index.js";
+import { HORS_SITE, superviseursPour } from "../../functions/shared/operations/index.js";
 import { commandeMnt } from "./maintenance-service";
 
 const Pastille = ({ d }) => (
@@ -112,7 +112,8 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   const maj = (c) => setD((x) => ({ ...x, ...c }));
   const majLigne = (i, c) => setD((x) => ({ ...x, lignes: x.lignes.map((l, j) => (j === i ? { ...l, ...c } : l)) }));
   const engin = getEngin(d.immat);
-  const superviseurs = (cfgOps?.superviseurs || []).filter((s) => (d.site === HORS_SITE ? s.horsSite : s.sites.includes(d.site)) && s.uid !== session.uid);
+  // Superviseurs du site d'abord, puis tous les autres (tout superviseur peut valider : décision du 18/10/2026)
+  const superviseurs = superviseursPour(cfgOps, d.site).filter((s) => s.uid !== session.uid);
   const pannes = entries.filter((e) => ["panne", "accident", "incident_pneu"].includes(e.type) && d.immat && (e.camion || "").replace(/[^A-Z0-9]/gi, "").toUpperCase() === d.immat.replace(/[^A-Z0-9]/gi, "").toUpperCase()).slice(0, 10);
   const dd = { ...d, id: d.id, demandeur: { uid: session.uid, nom: session.nom },
     lignes: d.lignes.map(nettoyerLigne).map((l, i) => ({ ...l, photos: d.lignes[i].photos, stockVu: stockDisponible(stock, l) })) };
@@ -268,7 +269,7 @@ function FichePieces({ d, session, cfgOps, onToast, onModifier, onClose }) {
   const peutModifier = d.demandeur?.uid === moi && ["brouillon", "renvoyee"].includes(d.statut);
   const gestion = ["RAF", "DG"].includes(session.roleCaisse) || session.support;
   const responsable = session.support || session.roleMaintenance === "responsable" || (cfgOps?.maintenance || []).some((x) => x.uid === moi)
-    || (cfgOps?.superviseurs || []).some((s) => s.uid === moi && (d.site === HORS_SITE ? s.horsSite : s.sites.includes(d.site)));
+    || (cfgOps?.superviseurs || []).some((s) => s.uid === moi);
   const valables = visasValables(d);
   return (
     <Fenetre titre={`${d.id} — ${d.immat}`} onClose={onClose}>

@@ -93,7 +93,8 @@ describe("Maintenance M3 — anomalies Opérations (serveur)", () => {
     expect(a).toMatchObject({ site: "Tongon", comparaison: { divergence: true }, maintenanceAuSignalement: { etat: "operationnel" } });
     expect(envoyes.at(-1).tokens).toEqual(expect.arrayContaining(["jeton-sup", "jeton-boris", "jeton-dg"]));
     await C.relancerAnomalieMateriel(req("dg", { id: a.id, note: "Vérifier avant le convoi" }, "DG"));
-    await expect(C.resoudreAnomalieMateriel(req("dg", { id: a.id, note: "ok" }, "DG"))).rejects.toMatchObject({ code: "permission-denied" });
+    // Décision du 18/10/2026 : la Direction saisit partout (elle peut résoudre, avec une conclusion motivée)
+    await expect(C.resoudreAnomalieMateriel(req("dg", { id: a.id, note: "ok" }, "DG"))).rejects.toThrow(/vérification/);
     await C.resoudreAnomalieMateriel(req("boris", { id: a.id, note: "Fuite réparée, panne déclarée et close" }, "TECH", "responsable"));
     expect(base.get(`ops_anomalies_materiel/${a.id}`).data).toMatchObject({ resoluPar: { uid: "boris" }, comparaison: { divergence: true }, relances: [expect.objectContaining({ note: "Vérifier avant le convoi" })] });
   });

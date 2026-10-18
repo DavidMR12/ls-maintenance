@@ -27,11 +27,11 @@ describe("Opérations — séjours et droits", () => {
       superviseurs: [{ uid: "s", nom: "S", sites: ["Tongon"], horsSite: false }],
     });
     expect(peutEcrireSur({ uid: "s" }, cfg, "Tongon")).toBe(true);
-    expect(peutEcrireSur({ uid: "s" }, cfg, "CML")).toBe(false);
-    expect(peutEcrireSur({ uid: "s" }, cfg, "Hors site")).toBe(false);
+    expect(peutEcrireSur({ uid: "s" }, cfg, "CML")).toBe(true); // décision du 18/10/2026 : tous les sites
+    expect(peutEcrireSur({ uid: "s" }, cfg, "Hors site")).toBe(true);
     expect(peutEcrireSur({ uid: "c" }, cfg, "Hors site")).toBe(true);
     expect(peutEcrireSur({ uid: "i" }, cfg, "Tongon")).toBe(false); // le pré-enregistrement ne donne pas la saisie des sites
-    expect(peutEcrireSur({ uid: "dg", roleCaisse: "DG" }, cfg, "Tongon")).toBe(false); // Direction : consultation
+    expect(peutEcrireSur({ uid: "dg", roleCaisse: "DG" }, cfg, "Tongon")).toBe(true); // Direction : saisie partout (18/10/2026)
     expect(accesOps({ uid: "dg", roleCaisse: "DG" }, cfg)).toBe(true);
     expect(accesOps({ uid: "x", roleCaisse: "CAISSE" }, cfg)).toBe(false);
     expect(cfg.acteurUids.sort()).toEqual(["c", "i", "r", "s"]);
@@ -45,10 +45,10 @@ describe("Opérations — séjours et droits", () => {
 });
 
 describe("Réglages : « Tous les superviseurs » (18/10/2026)", () => {
-  it("un superviseur sans site garde l'accès au module en consultation, sans droit de saisie", () => {
+  it("décision du 18/10/2026 : tout superviseur de la liste, la Direction et le support saisissent sur tous les sites et Hors site", () => {
     const cfg = fusionnerConfigOps({ superviseurs: [{ uid: "s1", nom: "SEKA", sites: [] }] });
-    expect(cfg.superviseurs).toHaveLength(1);
     expect(accesOps({ uid: "s1" }, cfg)).toBe(true);
-    expect(peutEcrireSur({ uid: "s1" }, cfg, "Tongon")).toBe(false);
+    expect(["Tongon", "Fonondara", "Hors site"].map((c) => peutEcrireSur({ uid: "s1" }, cfg, c))).toEqual([true, true, true]);
+    expect([peutEcrireSur({ uid: "x", support: true }, cfg, "Tongon"), peutEcrireSur({ uid: "y", c: "DG" }, cfg, "Hors site"), peutEcrireSur({ uid: "z", roleCaisse: "RAF" }, cfg, "Tongon")]).toEqual([true, true, false]);
   });
 });

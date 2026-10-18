@@ -140,7 +140,8 @@ async function soumettreDemandePieces(request) {
   }
   const cfg = await lireCfgOps();
   const sup = cfg.superviseurs.find((x) => x.uid === d0.superviseur.uid);
-  if (!sup || !(d0.site === HORS_SITE ? sup.horsSite : sup.sites.includes(d0.site))) refus(`${d0.superviseur.nom} n'est pas superviseur habilité pour ${d0.site}.`);
+  // Tout superviseur de la liste des Opérations peut valider en 1er niveau, quel que soit le site (décision du 18/10/2026)
+  if (!sup) refus(`${d0.superviseur.nom} n'est pas dans la liste des superviseurs (Opérations > Paramètres).`);
   const autres = (await db().collection("mnt_demandes").where("immat", "==", d0.immat).get()).docs.map((x) => ({ id: x.id, ...x.data() }));
   const doublons = doublonsPieces(d0, autres);
   if (doublons.length && d0.justificationDoublon.length < 4) refus(`Pièce déjà demandée pour ${d0.immat} (${doublons[0].demande}) : justifier le doublon pour soumettre.`);

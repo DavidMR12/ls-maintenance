@@ -108,10 +108,10 @@ describe("Opérations — affectations exclusives (AFF-001)", () => {
     const sejours = dansCollection("ops_sejours").map((k) => base.get(k).data);
     expect(sejours.map((s) => [s.site, s.clos])).toEqual([["Tongon", true], ["CML", false]]);
     // Un superviseur d'un seul site ne peut pas transférer depuis un autre site
-    await expect(C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(0.5), transfert: true }))).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.affecterRessource(req("meca", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(0.5), transfert: true }))).rejects.toMatchObject({ code: "permission-denied" });
   });
   it("T33 / T34 : superviseur de Tongon sur CML, compte non habilité → 403, aucune écriture", async () => {
-    await expect(C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "CML", at: IL_Y_A(1) }))).rejects.toMatchObject({ code: "permission-denied" });
+    // Décision du 18/10/2026 : un superviseur saisit sur tous les sites ; seul un compte sans rôle Opérations est refusé
     await expect(C.affecterRessource(req("meca", { cle: P("KONE ALI"), contexte: "CML", at: IL_Y_A(1) }))).rejects.toMatchObject({ code: "permission-denied" });
     expect(actif(P("KONE ALI"))).toBeUndefined();
   });
@@ -146,7 +146,7 @@ describe("Opérations — pré-enregistrement, départ, arrivée (PRE-001)", () 
     const id = await pre();
     await C.declarerDepart(req("ibra", { id, at: IL_Y_A(8) }));
     expect(actif(P("KOUASSI JEAN"))).toMatchObject({ contexte: "Hors site", transit: true });
-    await expect(C.confirmerArrivee(req("supC", { id, at: IL_Y_A(1) }))).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.confirmerArrivee(req("meca", { id, at: IL_Y_A(1) }))).rejects.toMatchObject({ code: "permission-denied" });
     const arrivee = IL_Y_A(1);
     await C.confirmerArrivee(req("supT", { id, at: arrivee }));
     expect(actif(P("KOUASSI JEAN"))).toMatchObject({ contexte: "Tongon", transit: false });
@@ -338,7 +338,7 @@ describe("Opérations O3 — rapports et attestation de lecture (LCT-001)", () =
   });
   it("T43 : rapport « Aucune activité » avec motif ; un superviseur ne soumet pas pour un autre site", async () => {
     await expect(C.soumettreRapport(req("supT", { contexte: "Tongon", date: AUJ, neant: true }))).rejects.toThrow(/motif/);
-    await expect(C.soumettreRapport(req("supT", { contexte: "CML", date: AUJ }))).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.soumettreRapport(req("meca", { contexte: "CML", date: AUJ }))).rejects.toMatchObject({ code: "permission-denied" });
   });
 });
 

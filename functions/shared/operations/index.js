@@ -70,13 +70,22 @@ export const estCoordinateurOps = (u, cfg) => !!u?.uid && cfg.coordinateurs.some
 export const estPreenregistreur = (u, cfg) => !!u?.uid && cfg.preenregistreurs.some((x) => x.uid === u.uid);
 export const superviseurDe = (u, cfg) => cfg.superviseurs.find((x) => x.uid === u?.uid) || null;
 /** Écrit partout (tous les sites et Hors site) : responsable des opérations, coordinateur */
-export const ecritPartout = (u, cfg) => estResponsableOps(u, cfg) || estCoordinateurOps(u, cfg);
+// Décision de David (18/10/2026) : le compte support et la Direction saisissent partout, comme le responsable des opérations
+export const ecritPartout = (u, cfg) => estResponsableOps(u, cfg) || estCoordinateurOps(u, cfg) || u?.support === true || roleCaisse(u) === "DG";
 /** Peut saisir sur ce contexte (site ou Hors site) */
-export function peutEcrireSur(u, cfg, contexte) {
-  if (ecritPartout(u, cfg)) return true;
-  const s = superviseurDe(u, cfg);
-  if (!s) return false;
-  return contexte === HORS_SITE ? s.horsSite : s.sites.includes(contexte);
+/**
+ * Saisie sur un contexte. Décision de David (18/10/2026) : tout superviseur de la liste saisit sur TOUS les sites et Hors
+ * site (les superviseurs changent de site) ; les sites cochés ne servent plus qu'à cibler les notifications et à proposer
+ * en premier les superviseurs du site. Les actions réservées (régularisation d'une arrivée, pré-enregistrement, tickets)
+ * restent à `ecritPartout`.
+ */
+export function peutEcrireSur(u, cfg, contexte) { // eslint-disable-line no-unused-vars
+  return ecritPartout(u, cfg) || !!superviseurDe(u, cfg);
+}
+/** Superviseurs proposés pour un site : ceux qui ont ce site coché d'abord, puis tous les autres */
+export function superviseursPour(cfg, site) {
+  const du = (s) => (site === HORS_SITE ? s.horsSite : (s.sites || []).includes(site));
+  return [...(cfg?.superviseurs || [])].sort((a, b) => Number(du(b)) - Number(du(a)) || String(a.nom).localeCompare(String(b.nom)));
 }
 export const estHseOps = (u, cfg) => !!u?.uid && (cfg.hse || []).some((x) => x.uid === u.uid);
 /** Déclaration d'une équipe : saisie sur le site, ou responsable HSE pour une équipe HSE (tous les sites) */
