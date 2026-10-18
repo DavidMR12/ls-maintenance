@@ -753,9 +753,11 @@ describe("proformas des demandes de maintenance (point 3)", () => {
   const mo = (o = {}) => avecTotaux(form({ type: "mo", service: "Maintenance", lignes: [{ lib: "MO", engin: "1791LR01", mt: 80000 }], ...o }));
   const ctl = (v) => controlerDemande(v, { config, photos: [PHOTO], aujourdhui: "2026-10-06" });
   const ko = (r) => r.checks.filter((c) => c.s === "ko").map((c) => c.m);
-  it("au moins une proforma, ou la case « sans proforma » avec un motif", () => {
-    expect(ko(ctl(mo({ proformas: [] })))).toContain(MESSAGE_SANS_PROFORMA);
-    expect(ctl(mo({ proformas: [], sansProforma: true, motifSansProforma: "" })).bloquant).toBe(true);
+  it("proforma facultative (v108) : sans proforma = avertissement, motif facultatif", () => {
+    const warns = (r) => r.checks.filter((c) => c.s === "warn").map((c) => c.m);
+    expect(ctl(mo({ proformas: [] })).bloquant).toBe(false);
+    expect(warns(ctl(mo({ proformas: [] })))).toContain(MESSAGE_SANS_PROFORMA);
+    expect(ctl(mo({ proformas: [], sansProforma: true, motifSansProforma: "" })).bloquant).toBe(false);
     expect(ctl(mo({ proformas: [], sansProforma: true, motifSansProforma: "Urgence sur site" })).bloquant).toBe(false);
   });
   it("fournisseur et montant pour chaque proforma, et une proforma retenue", () => {

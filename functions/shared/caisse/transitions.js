@@ -10,7 +10,7 @@ import { moisDe } from "./outils.js";
 import { peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe } from "./groupe.js";
 import {
   peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
-  fournisseurManquant, exigePhotoArticles, annulationParDemandeur,
+  fournisseurManquant, exigePhotoArticles, annulationParDemandeur, infosEnAttente, peutDemanderInfos, peutRepondreInfos,
 } from "./permissions.js";
 import { etatDe } from "./etat.js";
 import { estDemandeMaintenance, nettoyerProformas } from "./proformas.js";
@@ -50,9 +50,9 @@ function champsSaisis(v, config) {
   const sites = nettoyerSites(listeSites(v));
   const { montant, frais, total } = calculerTotaux(lignes, v.mode, config.fraisPct);
   const circ = circuitPour(v.service, total, config, v.type);
-  // Proformas : demandes du service Maintenance seulement ; « sans proforma » seulement s'il n'y en a aucune
+  // Proformas : demandes du service Maintenance seulement, facultatives (v108) : « sans proforma » dès qu'il n'y en a aucune
   const proformas = estDemandeMaintenance(v) ? nettoyerProformas(v.proformas) : [];
-  const sansProforma = estDemandeMaintenance(v) && !proformas.length && !!v.sansProforma;
+  const sansProforma = estDemandeMaintenance(v) && !proformas.length;
   const motifSansProforma = sansProforma ? String(v.motifSansProforma || "").trim().slice(0, 300) : "";
   return {
     champs: {
@@ -95,6 +95,7 @@ export function creerDemande(v, u, config, { now, num, photos = [], autres = [] 
 }
 
 export function valider(d, u, config, { now, note = "" }) {
+  if (infosEnAttente(d)) refus("Des informations ont été demandées au demandeur : validation possible après sa réponse.");
   if (!peutValider(d, u, config)) refus("Vous ne pouvez pas valider cette étape.");
   if (fournisseurManquant(d)) refus("Fournisseur manquant : la demande doit être corrigée avant validation.");
   const c = copie(d);
@@ -152,6 +153,32 @@ export function joindreJustificatif(d, u, config, { now, photo, photoArticles = 
   const c = copie(d);
   c.justificatif = { at: now, by: signature(u), photo, ...(photoArticles ? { photoArticles } : {}), note: String(note).trim() };
   c.histo.push(histo(u, now, "Pièce justificative jointe", c.justificatif.note));
+  c.updatedAt = now;
+  return c;
+}
+
+/** Demande d'informations complémentaires au demandeur (v108) : la demande reste en attente à la même étape */
+export function demanderInfos(d, u, config, { now, question }) {
+  if (!peutDemanderInfos(d, u, config)) refus("Vous ne pouvez pas demander d'informations sur cette demande.");
+  const q = String(question || "").trim();
+  if (q.length < 5) refus("Précisez les informations demandées.");
+  const c = copie(d);
+  const echanges = (c.infos?.echanges || []).concat([{ sorte: "question", at: now, by: signature(u), texte: q.slice(0, 1000), etape: c.circuit?.[c.etape]?.label || "" }]);
+  c.infos = { attente: true, echanges };
+  c.histo.push(histo(u, now, "Informations demandées au demandeur", q.slice(0, 300)));
+  c.updatedAt = now;
+  return c;
+}
+
+/** Réponse du demandeur : texte et / ou photos ; la validation reprend à la même étape */
+export function repondreInfos(d, u, config, { now, reponse, photos = [] }) {
+  if (!peutRepondreInfos(d, u)) refus("Vous ne pouvez pas répondre à cette demande d'informations.");
+  const r = String(reponse || "").trim();
+  if (r.length < 2 && !photos.length) refus("Indiquez les informations demandées (texte ou photo).");
+  const c = copie(d);
+  const echanges = (c.infos?.echanges || []).concat([{ sorte: "reponse", at: now, by: signature(u), texte: r.slice(0, 1000), photos }]);
+  c.infos = { attente: false, echanges };
+  c.histo.push(histo(u, now, "Informations fournies", r.slice(0, 300)));
   c.updatedAt = now;
   return c;
 }

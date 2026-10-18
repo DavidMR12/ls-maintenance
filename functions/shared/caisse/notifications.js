@@ -5,6 +5,24 @@ import { formatF } from "./outils.js";
 import { niveauAttendu } from "./etat.js";
 import { rolesEtape } from "./permissions.js";
 
+/**
+ * Demande d'informations (v108) : une question prévient le demandeur, une réponse prévient l'auteur de la question.
+ * { uids, titre, corps, tag } ou null.
+ */
+export function notificationInfos(avant, apres, id = "") {
+  const n = (x) => x?.infos?.echanges?.length || 0;
+  if (!apres || n(apres) <= n(avant)) return null;
+  const ech = apres.infos.echanges;
+  const dernier = ech[ech.length - 1];
+  const tag = `caisse-infos-${id || apres.num}`;
+  if (dernier.sorte === "question") {
+    const uids = [...new Set([apres.demandeur?.uid, apres.histo?.[0]?.by?.uid].filter(Boolean))];
+    return { uids, titre: `❓ Informations demandées : ${apres.num}`, corps: `${dernier.by?.nom || "La Direction"} : ${dernier.texte}`.slice(0, 200), tag };
+  }
+  const q = [...ech].reverse().find((x) => x.sorte === "question");
+  return { uids: q?.by?.uid ? [q.by.uid] : [], titre: `✅ Réponse reçue : ${apres.num}`, corps: `${dernier.by?.nom || "Le demandeur"} : ${dernier.texte || "photo jointe"}`.slice(0, 200), tag };
+}
+
 export const TYPES_NOTIFIES = ["ration", "transport"];
 
 /** Achat répété (90 jours) : notification à la Direction technique et au HSE, une seule fois par demande */

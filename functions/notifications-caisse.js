@@ -11,7 +11,7 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
-import { notificationValidation, notificationRepetition, nomCle, fusionnerConfig } from "./shared/caisse/index.js";
+import { notificationValidation, notificationRepetition, notificationInfos, nomCle, fusionnerConfig } from "./shared/caisse/index.js";
 
 const JETON_INVALIDE = new Set([
   "messaging/registration-token-not-registered",
@@ -54,6 +54,10 @@ export const onDemandeCaisseEcrite = onDocumentWritten(
         .map((c) => c.id);
       await envoyer(db, uids, n);
     }
+
+    // Demande d'informations au demandeur, puis sa réponse (v108)
+    const q = notificationInfos(avant, apres, event.params.id);
+    if (q && q.uids.length) await envoyer(db, q.uids, q);
 
     const r = notificationRepetition(avant, apres, event.params.id);
     if (r) {

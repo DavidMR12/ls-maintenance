@@ -7,7 +7,8 @@ import { formatF } from "./outils.js";
 export const SEUIL_ALERTE_MAINTENANCE = 50000;
 export const COULEUR_ALERTE_MAINTENANCE = "#C00000";
 export const TEXTE_ALERTE_MAINTENANCE = "Achat maintenance > 50 000 FCFA – vérifier les proformas";
-export const MESSAGE_SANS_PROFORMA = "Joindre une proforma ou cocher « Demande faite sans proforma »";
+// Proforma facultative depuis la v108 (demande de la Direction du 18/10/2026) : sans proforma = simple avertissement.
+export const MESSAGE_SANS_PROFORMA = "Demande faite sans proforma (facultative)";
 export const MAX_PROFORMAS = 50;
 
 /** Demande émise par le service Maintenance (pièces, réparations, prestations) */
@@ -42,10 +43,8 @@ export function controlerProformas(v, { ok, ko, warn }) {
   if (!estDemandeMaintenance(v)) return;
   const proformas = Array.isArray(v.proformas) ? v.proformas : [];
   if (!proformas.length) {
-    if (!v.sansProforma) { ko(MESSAGE_SANS_PROFORMA); return; }
-    String(v.motifSansProforma || "").trim().length >= 4
-      ? warn(`Demande faite sans proforma : ${String(v.motifSansProforma).trim()}`)
-      : ko("Indiquer le motif de la demande faite sans proforma");
+    const motif = String(v.motifSansProforma || "").trim();
+    warn(motif ? `Demande faite sans proforma : ${motif}` : MESSAGE_SANS_PROFORMA);
     return;
   }
   let bon = true;

@@ -93,7 +93,7 @@ function valeurs(f, config, executants) {
     modele: pieces ? f.modele.trim() : "", fournisseur: f.fournisseur.trim(), cause: pieces ? f.cause : "", devis: pieces ? f.devis : "",
     // Proformas : service Maintenance seulement (cahier SAF, point 3)
     proformas: f.service === "Maintenance" ? (f.proformas || []).map((p) => ({ ...p, montant: Math.round(Number(p.montant)) || 0 })) : [],
-    sansProforma: f.service === "Maintenance" && !(f.proformas || []).length && !!f.sansProforma,
+    sansProforma: f.service === "Maintenance" && !(f.proformas || []).length,
     motifSansProforma: (f.motifSansProforma || "").trim(),
     motifRepetition: (f.motifRepetition || "").trim(),
   };
@@ -565,16 +565,11 @@ function CarteProformas({ f, setF, total, online, onToast, onZoom }) {
       <input ref={entree} type="file" accept="application/pdf,image/jpeg,image/png" multiple hidden onChange={(e) => { ajouter(e.target.files); e.target.value = ""; }} />
       {!proformas.length && (
         <>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" checked={!!f.sansProforma} onChange={(e) => setF((x) => ({ ...x, sansProforma: e.target.checked }))} className="w-5 h-5 mt-0.5" />
-            <span><b>Demande faite sans proforma</b></span>
-          </label>
-          {f.sansProforma && (
-            <Champ label="Motif" requis>
-              <input value={f.motifSansProforma} onChange={(e) => setF((x) => ({ ...x, motifSansProforma: e.target.value }))}
-                placeholder="ex. Panne sur site, fournisseur unique, achat urgent" className={classeChamp} />
-            </Champ>
-          )}
+          <p className="text-xs text-slate-500">La proforma est facultative. Sans proforma, vous pouvez en indiquer la raison.</p>
+          <Champ label="Motif sans proforma (facultatif)">
+            <input value={f.motifSansProforma} onChange={(e) => setF((x) => ({ ...x, motifSansProforma: e.target.value }))}
+              placeholder="ex. Panne sur site, fournisseur unique, achat urgent" className={classeChamp} />
+          </Champ>
         </>
       )}
     </Carte>

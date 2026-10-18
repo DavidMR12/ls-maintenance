@@ -52,7 +52,15 @@ export const fournisseurManquant = (d) => String(d?.fournisseur || "").trim().le
 
 export const nomCle = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 
+/** Informations complémentaires demandées au demandeur, pas encore fournies (v108) : la demande est en suspens */
+export const infosEnAttente = (d) => d?.statut === "attente" && d?.infos?.attente === true;
+
 export function peutValider(d, u, config) {
+  return !infosEnAttente(d) && peutValiderEtape(d, u, config);
+}
+
+/** Droit de valider l'étape en cours, sans tenir compte d'une demande d'informations en suspens */
+export function peutValiderEtape(d, u, config) {
   const e = etapeCourante(d);
   if (!e) return false;
   // Accord du responsable maintenance d'une demande reprise : donné seulement dans le module Maintenance
@@ -69,7 +77,21 @@ export function peutValider(d, u, config) {
 
 export function peutRefuser(d, u, config) {
   if (d.statut !== "attente") return false;
-  return peutValider(d, u, config) || a(u, "DG") || a(u, "RAF");
+  return peutValiderEtape(d, u, config) || a(u, "DG") || a(u, "RAF");
+}
+
+// Demande d'informations complémentaires (demande de la Direction du 18/10/2026) : troisième choix à côté de
+// Valider et Refuser. La demande reste en attente à la même étape, sans validation possible, jusqu'à la réponse.
+/** Qui peut demander des informations : le valideur de l'étape en cours, ou la Direction à tout moment de l'attente */
+export function peutDemanderInfos(d, u, config) {
+  if (d.statut !== "attente" || infosEnAttente(d)) return false;
+  return peutValiderEtape(d, u, config) || a(u, "DG");
+}
+/** Qui répond : le demandeur (ou la personne qui a saisi la demande pour lui) ; pour un achat repris, aussi le responsable technique */
+export function peutRepondreInfos(d, u) {
+  if (!infosEnAttente(d) || !u?.uid) return false;
+  const saisiePar = d.histo?.[0]?.by?.uid;
+  return estDemandeur(d, u) || saisiePar === u.uid || (estRepriseMaintenance(d) && a(u, "TECH"));
 }
 
 /** Payer : seulement la caisse habilitée, avec son code individuel (vérifié par le serveur) */

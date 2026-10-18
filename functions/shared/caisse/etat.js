@@ -1,7 +1,7 @@
 // État affiché d'une demande et classement par priorité (cahier SAF du 12/10/2026, points 1, 2, 13, 15).
 // L'état combine le statut, le paiement et les justificatifs ; le serveur le recopie dans la demande
 // (`etat`) à chaque action, pour lister les demandes à payer ou à justifier de tous les mois.
-import { etapeCourante, aRecuPaiement, aJustificatif, nomCle, rolesEtape, estPayeur } from "./permissions.js";
+import { etapeCourante, aRecuPaiement, aJustificatif, nomCle, rolesEtape, estPayeur, infosEnAttente } from "./permissions.js";
 
 export const ETATS = {
   attente: { libelle: "En attente de validation", court: "En attente", couleur: "#FFC000" },
@@ -32,6 +32,7 @@ export function niveauAttendu(d) {
 
 /** Libellé complet de l'état, avec le niveau attendu pour une demande en attente */
 export function libelleEtat(d) {
+  if (infosEnAttente(d)) return "En attente d’informations du demandeur";
   const k = etatDe(d);
   const n = k === "attente" ? niveauAttendu(d) : "";
   return n ? `${ETATS.attente.libelle} – ${n}` : ETATS[k].libelle;
@@ -64,6 +65,8 @@ export function groupePriorite(d, u) {
     const e = c[d.etape];
     // Mêmes règles que peutValider (signalement du 18/10/2026) : la validation finale n'est jamais « à valider » par le
     // compte support, et l'accord Maintenance d'une demande se donne dans le module Maintenance
+    // Informations demandées au demandeur : plus « à valider » tant qu'il n'a pas répondu
+    if (infosEnAttente(d)) return etapeDe(e, u) ? 2 : 3;
     if (etapeDe(e, u) && !e?.maintenance && !(e?.finale && u?.support === true)) return 1;
     if (c.slice((d.etape || 0) + 1).some((e) => etapeDe(e, u))) return 2;
     return 3;

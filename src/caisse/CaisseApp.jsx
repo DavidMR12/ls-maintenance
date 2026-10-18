@@ -14,7 +14,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas, peutVoirOperations,
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
-  groupePriorite, classerParPriorite, titresGroupes, peutValider, fournisseurManquant,
+  groupePriorite, classerParPriorite, titresGroupes, peutValider, fournisseurManquant, infosEnAttente, peutRepondreInfos,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre,
 } from "../../functions/shared/caisse/index.js";
@@ -392,12 +392,13 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
           </div>
         )}
         {d.statut === "refuse" && d.refus && <div className="text-xs text-slate-700">Motif du rejet : {d.refus.motif}</div>}
+        {infosEnAttente(d) && <div className="text-xs font-bold text-purple-800">❓ Informations demandées : {d.infos.echanges[d.infos.echanges.length - 1]?.texte}</div>}
         {manque.length > 0 && <div className="text-xs font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>}
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
           {estRepriseMaintenance(d) && <span className="font-bold text-purple-700">Saisie Maintenance · {d.origine.maintenancier}</span>}
           {d.repetition?.achats?.length > 0 && <span className="font-bold text-orange-700">Achat répété (90 j)</span>}
           {estDemandeMaintenance(d) && !estRepriseMaintenance(d) && (d.sansProforma
-            ? <span className="font-bold text-red-700">Sans proforma</span>
+            ? <span className="font-bold text-orange-700">Sans proforma</span>
             : (d.proformas?.length > 0 && <span className="font-bold text-slate-700">Proformas : {d.proformas.length}</span>))}
           {d.photos?.length > 0 && <span className="inline-flex items-center gap-1"><Camera className="w-3 h-3" /> {d.photos.length}</span>}
         </div>
@@ -497,6 +498,8 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   const [choix, setChoix] = useState([]);
   const [confirmer, setConfirmer] = useState(false);
   const choisies = validables.filter((d) => choix.includes(d.id));
+  // Informations demandées par un valideur, à fournir par la personne connectée (v108)
+  const aCompleter = toutes.filter((d) => peutRepondreInfos(d, utilisateur));
   const basculer = (id) => setChoix((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   const filtrer = (statut) => setFiltre((f) => ({ ...f, statut: f.statut === statut && statut !== "tous" ? "tous" : statut }));
 
@@ -593,6 +596,12 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
           <span><b>{items.length}</b> demande{items.length > 1 ? "s" : ""} trouvée{items.length > 1 ? "s" : ""}</span>
           <b className="whitespace-nowrap">{formatF(items.reduce((a, d) => a + (d.total || 0), 0))}</b>
         </div>
+      )}
+      {aCompleter.length > 0 && (
+        <section className="rounded-2xl border-2 border-purple-300 bg-purple-50 p-3 space-y-2">
+          <h3 className="text-sm font-black text-purple-900">❓ Informations demandées — à compléter par moi ({aCompleter.length})</h3>
+          {aCompleter.map((d) => <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />)}
+        </section>
       )}
       {duMois === null ? (
         <div className="text-center py-10 text-slate-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement des demandes…</div>

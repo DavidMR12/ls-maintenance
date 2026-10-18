@@ -19,7 +19,7 @@ import { verifierCodePersonnel, definirCodePersonnel } from "./code-personnel.js
 import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
-  creerDemande as transitionCreer, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
+  creerDemande as transitionCreer, valider, refuser, demanderInfos, repondreInfos, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
   validerPersonnel, avecEtat, etatDe, ajouterValidationFinale, decalerJours, JOURS_REPETITION,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   COMPTES, compteDuMode, soldeWaveInsuffisant,
@@ -163,6 +163,12 @@ async function validerDemandesGroupe(request) {
 
 const refuserDemande = (request) => agir(request, (d, u, config, now) =>
   refuser(d, u, config, { now, motif: texte(request.data?.motif) }));
+
+/** Demande d'informations complémentaires au demandeur, et sa réponse (v108, demande de la Direction du 18/10/2026) */
+const demanderInfosDemande = (request) => agir(request, (d, u, config, now) =>
+  demanderInfos(d, u, config, { now, question: texte(request.data?.question, 1000) }));
+const repondreInfosDemande = (request) => agir(request, (d, u, config, now) =>
+  repondreInfos(d, u, config, { now, reponse: texte(request.data?.reponse, 1000), photos: photosPropres(request.data?.photos, now) }));
 
 // Solde de la caisse (voir shared/caisse/solde.js)
 // Soldes par compte (shared/caisse/tresorerie.js) : caisse_solde/actuel = Wave, /especes, /banque
@@ -548,7 +554,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
   retourAuDepot(pneu, { depot: config.depot, motif: texte(request.data?.motif) }));
 
 export const COMMANDES_CAISSE = {
-  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
+  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, demanderInfosDemande, repondreInfosDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
   recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,

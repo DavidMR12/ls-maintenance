@@ -1,10 +1,10 @@
 // Détail d'une demande : statut, actions permises, circuit, lignes, informations, photos, historique.
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
-import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText } from "lucide-react";
+import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare } from "lucide-react";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
-  peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
+  peutValider, peutRefuser, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   annulationParDemandeur, codeCaisseValide, texteRepetition, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
@@ -41,6 +41,9 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   const boutons = [
     peutValider(d, utilisateur, config) && !fournisseurManquant(d) && { k: "valider", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-emerald-600 text-white" },
     peutRefuser(d, utilisateur, config) && { k: "refuser", label: "Refuser", icone: X, cls: "bg-red-600 text-white" },
+    // Troisième choix (demande de la Direction du 18/10/2026) : la demande reste en suspens jusqu'à la réponse du demandeur
+    peutDemanderInfos(d, utilisateur, config) && { k: "infos", label: "Demander des informations", icone: HelpCircle, cls: "bg-purple-700 text-white" },
+    peutRepondreInfos(d, utilisateur) && { k: "repondre", label: "Fournir les informations demandées", icone: MessageSquare, cls: "bg-purple-700 text-white" },
     peutPayer(d, utilisateur) && { k: "payer", label: "Marquer payé", icone: Banknote, cls: "bg-ls-blue-700 text-white" },
     peutJoindreRecuPaiement(d, utilisateur) && { k: "recuPaiement", label: "Joindre le reçu de paiement", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
     peutJoindreJustificatif(d, utilisateur) && { k: "justificatif", label: "Joindre la pièce justificative", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
@@ -98,13 +101,14 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           </div>
         )}
         {estDemandeMaintenance(d) && d.sansProforma && !estRepriseMaintenance(d) && (
-          <div className="text-sm"><b className="text-red-700">Sans proforma</b>{d.motifSansProforma ? ` — motif : ${d.motifSansProforma}` : ""}</div>
+          <div className="text-sm"><b className="text-orange-700">Sans proforma</b>{d.motifSansProforma ? ` — motif : ${d.motifSansProforma}` : ""}</div>
         )}
         {manque.length > 0 && (
           <div className="text-sm font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>
         )}
       </div>
 
+      {d.infos?.echanges?.length > 0 && <EchangesInfos d={d} onZoom={setZoom} />}
       {estRepriseMaintenance(d) && <OrigineMaintenance o={d.origine} onZoom={setZoom} />}
       {d.repetition?.achats?.length > 0 && (
         <div className="rounded-xl border-2 border-orange-300 bg-orange-50 p-3 text-sm text-orange-900 space-y-1">
@@ -311,6 +315,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   const [ref, setRef] = useState("");
   const [photo, setPhoto] = useState(null);
   const [photoArticles, setPhotoArticles] = useState(null);
+  const [photosInfos, setPhotosInfos] = useState([]);
   const articles = action === "justificatif" && exigePhotoArticles(d);
   const estDocument = action === "recuPaiement" || action === "justificatif";
   const [enCours, setEnCours] = useState("");
@@ -318,10 +323,14 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   const titres = {
     valider: `Valider — ${e?.label || ""}`, refuser: `Refuser la demande ${d.num}`, payer: `Marquer payé — ${d.num}`,
     recuPaiement: `Reçu de paiement — ${d.num}`, justificatif: `Pièce justificative — ${d.num}`, annuler: `Annuler la demande ${d.num}`,
+    infos: `Demander des informations — ${d.num}`, repondre: `Informations demandées — ${d.num}`,
   };
+  const question = [...(d.infos?.echanges || [])].reverse().find((x) => x.sorte === "question");
 
   const confirmer = async () => {
     if (action === "refuser" && note.trim().length < 4) { onToast("Indiquez le motif du refus", "err"); return; }
+    if (action === "infos" && note.trim().length < 5) { onToast("Précisez les informations demandées", "err"); return; }
+    if (action === "repondre" && note.trim().length < 2 && !photosInfos.length) { onToast("Indiquez les informations demandées (texte ou photo)", "err"); return; }
     if (motifAnnulation && note.trim().length < 4) { onToast("Indiquez le motif de l’annulation", "err"); return; }
     if (action === "payer" && !codeCaisseValide(code)) { onToast("Saisissez votre code de caisse", "err"); return; }
     if (estDocument && !photo) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }
@@ -337,7 +346,14 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
         setEnCours("Envoi de la photo des articles…");
         refArticles = await envoyerPhotoCaisse(await compresserImage(photoArticles), "Articles achetés");
       }
+      const refsInfos = [];
+      for (const [i, f] of photosInfos.entries()) {
+        setEnCours(`Envoi de la photo ${i + 1} / ${photosInfos.length}…`);
+        refsInfos.push(await envoyerPhotoCaisse(await compresserImage(f), "Informations complémentaires"));
+      }
       setEnCours("Enregistrement…");
+      if (action === "infos") await commandeCaisse("demanderInfosDemande", { id: d.id, question: note });
+      if (action === "repondre") await commandeCaisse("repondreInfosDemande", { id: d.id, reponse: note, photos: refsInfos });
       if (action === "valider") await commandeCaisse("validerDemande", { id: d.id, note });
       if (action === "refuser") await commandeCaisse("refuserDemande", { id: d.id, motif: note });
       if (action === "payer") await commandeCaisse("payerDemande", { id: d.id, mode, ref, photo: refPhoto, code });
@@ -345,7 +361,8 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       if (action === "justificatif") await commandeCaisse("joindreJustificatifDemande", { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
       if (action === "annuler") await commandeCaisse("annulerDemande", { id: d.id, motif: note });
       onToast({ valider: "Validation enregistrée", refuser: "Demande refusée", payer: "Paiement enregistré", recuPaiement: "Reçu de paiement enregistré",
-        justificatif: "Pièce justificative enregistrée", annuler: "Demande annulée" }[action]);
+        justificatif: "Pièce justificative enregistrée", annuler: "Demande annulée",
+        infos: "Demande d’informations envoyée au demandeur", repondre: "Informations envoyées" }[action]);
       onClose();
     } catch (err) {
       onToast("❌ " + messageErreur(err), "err");
@@ -400,19 +417,59 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
           <Champ label="Note"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Facture n° 0245 ETS SENE" className={classeChamp} /></Champ>
         </>
       )}
+      {action === "infos" && (
+        <>
+          <p className="text-xs text-slate-600">La demande reste en attente à cette étape, sans validation possible, jusqu’à la réponse du demandeur ({d.demandeur?.nom || "—"}), qui est prévenu.</p>
+          <Champ label="Informations demandées" requis>
+            <textarea value={note} onChange={(ev) => setNote(ev.target.value)} rows={3} placeholder="ex. Préciser la panne constatée, joindre la photo de l’ancienne pièce, nom du chauffeur…" className={classeChamp} />
+          </Champ>
+        </>
+      )}
+      {action === "repondre" && (
+        <>
+          {question && <div className="rounded-lg bg-purple-50 border border-purple-200 p-2 text-sm"><b>{question.by?.nom}</b> demande : {question.texte}</div>}
+          <Champ label="Votre réponse" requis>
+            <textarea value={note} onChange={(ev) => setNote(ev.target.value)} rows={3} className={classeChamp} />
+          </Champ>
+          <Champ label="Photos ou documents (facultatif)">
+            <input type="file" accept="image/*" multiple onChange={(ev) => setPhotosInfos(Array.from(ev.target.files || []).slice(0, 10))} className="block w-full text-sm" />
+          </Champ>
+        </>
+      )}
       {action === "annuler" && (
         <Champ label="Motif" requis={motifAnnulation}><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Saisie en double" className={classeChamp} /></Champ>
       )}
       <div className="flex gap-2 pt-1">
         <button onClick={confirmer} disabled={!!enCours}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-black text-white disabled:opacity-50 ${action === "refuser" || action === "annuler" ? "bg-red-600" : "bg-emerald-600"}`}>
+          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-black text-white disabled:opacity-50 ${action === "refuser" || action === "annuler" ? "bg-red-600" : action === "infos" || action === "repondre" ? "bg-purple-700" : "bg-emerald-600"}`}>
           {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
-          {{ valider: "Valider", refuser: "Refuser", payer: "Confirmer le paiement", recuPaiement: "Enregistrer", justificatif: "Enregistrer", annuler: "Annuler la demande" }[action]}
+          {{ valider: "Valider", refuser: "Refuser", payer: "Confirmer le paiement", recuPaiement: "Enregistrer", justificatif: "Enregistrer", annuler: "Annuler la demande", infos: "Envoyer la demande", repondre: "Envoyer" }[action]}
         </button>
         <button onClick={onClose} disabled={!!enCours} className="px-4 py-3 rounded-lg border-2 border-slate-300 font-bold text-slate-700">Fermer</button>
       </div>
       {enCours && <p className="text-xs text-slate-600">{enCours}</p>}
     </Fenetre>
+  );
+}
+
+/** Questions des valideurs et réponses du demandeur (v108) */
+function EchangesInfos({ d, onZoom }) {
+  const attente = infosEnAttente(d);
+  return (
+    <div className={`rounded-xl border-2 p-3 text-sm space-y-2 ${attente ? "border-purple-400 bg-purple-50" : "border-slate-200 bg-white"}`}>
+      <b className="text-purple-900">{attente ? "❓ En attente d’informations du demandeur — validation suspendue" : "Informations complémentaires"}</b>
+      {d.infos.echanges.map((x, i) => (
+        <div key={i} className={`rounded-lg p-2 ${x.sorte === "question" ? "bg-white border border-purple-200" : "bg-emerald-50 border border-emerald-200"}`}>
+          <div className="text-[11px] text-slate-500">{x.sorte === "question" ? "Question" : "Réponse"} de <b>{x.by?.nom || "—"}</b> · {formatDateHeure(x.at)}{x.etape ? ` · ${x.etape}` : ""}</div>
+          {x.texte && <div className="whitespace-pre-wrap">{x.texte}</div>}
+          {x.photos?.length > 0 && (
+            <div className="flex flex-wrap gap-2 mt-1">
+              {x.photos.map((p) => <button key={p.id || p.url} onClick={() => onZoom(p.url)}><img src={p.url} alt="" className="w-16 h-16 object-cover rounded border" /></button>)}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }
 
