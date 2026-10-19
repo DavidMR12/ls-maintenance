@@ -194,13 +194,35 @@ export function modifier(d, v, u, config, { now, nouvellesPhotos = [], autres = 
   const ctl = controlerDemande({ ...valeurs, id: d.id, num: d.num }, { config, photos, autres });
   if (ctl.bloquant) refus(ctl.checks.find((c) => c.s === "ko").m);
   const nomDemandeur = String(v.demandeurNom || "").trim();
+  // Modification en réponse à une demande d'informations (v109) : les validations déjà données sont gardées et la
+  // demande revient directement à l'étape qui a posé la question (même circuit, même étape)
+  const enReponse = infosEnAttente(d);
+  if (enReponse) Object.assign(champs, { circuit: d.circuit, etape: d.etape, palier: d.palier, statut: "attente", refus: null });
   const c = {
     ...copie(d), ...champs, photos, repetition: repetitionDe({ ...valeurs, id: d.id, num: d.num }, autres),
     demandeur: d.demandeur && d.demandeur.nom === nomDemandeur ? d.demandeur : { uid: u.uid || null, nom: nomDemandeur },
     paiement: null, recu: null, recuPaiement: null, justificatif: null, updatedAt: now,
   };
+  if (enReponse) {
+    const changes = champsModifies(d, c);
+    const texte = `Demande modifiée${changes.length ? ` : ${changes.join(", ")}` : ""}${String(v.reponseInfos || "").trim() ? ` — ${String(v.reponseInfos).trim()}` : ""}`.slice(0, 1000);
+    c.infos = { attente: false, echanges: (d.infos?.echanges || []).concat([{ sorte: "reponse", at: now, by: signature(u), texte, photos: nouvellesPhotos, modification: true }]) };
+    c.histo = (d.histo || []).concat([histo(u, now, "Modifiée en réponse aux informations demandées", texte.slice(0, 300))]);
+    return c;
+  }
   c.histo = (d.histo || []).concat([histo(u, now, "Modifiée et renvoyée en validation")]);
   return c;
+}
+
+/** Ce qui a changé entre deux versions d'une demande (libellés lisibles, pour l'historique) */
+export function champsModifies(avant, apres) {
+  const f = (x) => JSON.stringify(x ?? null);
+  return [
+    ["objet", "objet"], ["total", "montant"], ["lignes", "lignes"], ["fournisseur", "fournisseur"], ["benef", "bénéficiaire"],
+    ["mode", "mode de paiement"], ["wave", "numéro Wave"], ["site", "site"], ["camion", "camion(s)"], ["obs", "observations"],
+    ["proformas", "proformas"], ["groupe", "personnes"], ["date", "date"],
+  ].filter(([k]) => f(avant[k]) !== f(apres[k])).map(([, l]) => l)
+    .concat((apres.photos || []).length > (avant.photos || []).length ? ["photos ajoutées"] : []);
 }
 
 export function annuler(d, u, config, { now, motif = "" }) {

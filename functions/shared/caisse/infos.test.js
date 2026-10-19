@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   CONFIG_DEFAUT, fusionnerConfig, creerDemande, valider, refuser, demanderInfos, repondreInfos, peutValider, peutRefuser,
-  peutDemanderInfos, peutRepondreInfos, infosEnAttente, groupePriorite, libelleEtat, notificationInfos, avecEtat,
+  peutDemanderInfos, peutRepondreInfos, infosEnAttente, groupePriorite, libelleEtat, notificationInfos, avecEtat, modifier, peutModifier,
 } from "./index.js";
 
 // Demande d'informations complémentaires au demandeur (demande de la Direction du 18/10/2026)
@@ -68,5 +68,21 @@ describe("Demander des informations au demandeur", () => {
     const r = repondreInfos(q, SUP, cfg, { now: NOW + 1, reponse: "Tongon - Korhogo" });
     expect(notificationInfos(q, r, "x").uids).toEqual(["leonie"]);
     expect(notificationInfos(r, r, "x")).toBe(null);
+  });
+  it("le demandeur peut aussi modifier sa demande : validations gardées, retour direct à l'étape qui a posé la question", () => {
+    const d0 = aLaDirection();
+    const q = demanderInfos(d0, LEONIE, cfg, { now: NOW + 1, question: "Le montant semble élevé, préciser" });
+    expect(peutModifier(d0, SUP)).toBe(false); // déjà validée par la RAF : pas de modification hors demande d'informations
+    expect(peutModifier(q, SUP)).toBe(true);
+    expect(peutModifier(q, AUTRE)).toBe(false);
+    const m = modifier(q, { ...form({ lignes: [{ lib: "Route", mt: 15000 }] }), reponseInfos: "Un seul péage" }, SUP, cfg, { now: NOW + 2 });
+    expect(m.etape).toBe(q.etape);
+    expect(m.circuit[0].fait).toBeTruthy(); // validation RAF gardée
+    expect(m.total).toBe(15000);
+    expect(infosEnAttente(m)).toBe(false);
+    expect(m.infos.echanges.at(-1)).toMatchObject({ sorte: "reponse", modification: true });
+    expect(m.infos.echanges.at(-1).texte).toMatch(/montant.*Un seul péage/);
+    expect(peutValider(m, LEONIE, cfg)).toBe(true);
+    expect(notificationInfos(q, m, "x").uids).toEqual(["leonie"]);
   });
 });

@@ -47,7 +47,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     peutPayer(d, utilisateur) && { k: "payer", label: "Marquer payé", icone: Banknote, cls: "bg-ls-blue-700 text-white" },
     peutJoindreRecuPaiement(d, utilisateur) && { k: "recuPaiement", label: "Joindre le reçu de paiement", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
     peutJoindreJustificatif(d, utilisateur) && { k: "justificatif", label: "Joindre la pièce justificative", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
-    peutModifier(d, utilisateur) && { k: "modifier", label: d.statut === "refuse" ? "Corriger et renvoyer" : "Modifier", icone: Pencil, cls: "bg-white border-2 border-slate-300 text-slate-700" },
+    peutModifier(d, utilisateur) && { k: "modifier", label: d.statut === "refuse" ? "Corriger et renvoyer" : infosEnAttente(d) ? "Modifier la demande" : "Modifier", icone: Pencil, cls: "bg-white border-2 border-slate-300 text-slate-700" },
     peutAnnuler(d, utilisateur) && { k: "annuler", label: "Annuler la demande", icone: Trash2, cls: "bg-white border-2 border-slate-300 text-slate-700" },
   ].filter(Boolean);
 

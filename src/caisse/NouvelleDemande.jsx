@@ -137,6 +137,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const v = valeurs(f, config, executants);
   const t = typeDe(f.type, config);
   const anciennesPhotos = modif?.photos || [];
+  const [reponseInfos, setReponseInfos] = useState("");
   const ctl = controlerDemande(v, {
     config, photos: [...photos, ...anciennesPhotos], autres: toutes.filter((d) => d.id !== modif?.id),
   });
@@ -200,8 +201,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
       }
       setEnvoi("Enregistrement…");
       if (modif) {
-        await commandeCaisse("modifierDemande", { id: modif.id, v, photos: refs });
-        onToast(`Demande ${modif.num} renvoyée en validation`);
+        await commandeCaisse("modifierDemande", { id: modif.id, v: { ...v, reponseInfos }, photos: refs });
+        onToast(modif.infos?.attente ? `Demande ${modif.num} corrigée : retour à ${modif.circuit?.[modif.etape]?.label || "la validation"}` : `Demande ${modif.num} renvoyée en validation`);
         onEnvoyee(modif.id);
       } else {
         const r = await commandeCaisse("creerDemande", { v, photos: refs });
@@ -221,6 +222,15 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     <div className="space-y-4">
       <button onClick={onAnnuler} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> {modif ? "Retour à la demande" : "Demandes"}</button>
       <h2 className="text-xl font-black text-ls-blue-700">{modif ? `Modifier la demande ${modif.num}` : "Nouvelle demande de paiement"}</h2>
+      {modif?.infos?.attente && (
+        <div className="rounded-xl border-2 border-purple-300 bg-purple-50 p-3 text-sm text-purple-900 space-y-2">
+          <div><b>{[...modif.infos.echanges].reverse().find((x) => x.sorte === "question")?.by?.nom}</b> demande : {[...modif.infos.echanges].reverse().find((x) => x.sorte === "question")?.texte}</div>
+          <div>Corrigez la demande : les validations déjà données sont gardées et elle revient directement à « {modif.circuit?.[modif.etape]?.label} ».</div>
+          <Champ label="Précision pour le valideur (facultatif)">
+            <input value={reponseInfos} onChange={(e) => setReponseInfos(e.target.value)} className={classeChamp} />
+          </Champ>
+        </div>
+      )}
       {modif?.statut === "refuse" && (
         <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-800">
           Demande refusée — motif : {modif.refus?.motif}. Corrigez puis renvoyez : elle repartira au début du circuit.
