@@ -104,7 +104,7 @@ describe("Lot P1 — référentiel des pièces (serveur)", () => {
     await A.modifierArticle(req("boris", { id, v: { ...filtre, criticite: "critique", attributs: { dimensions: "93 x 172", filetage: "1-12 UN", filtration: "Huile" } } }, "TECH"));
     await A.changerStatutArticle(req("boris", { id, action: "valider" }, "TECH"));
     expect(fiche(id)).toMatchObject({ statut: "active", validePar: { uid: "boris" } });
-    const n = await A.creerArticle(req("dg", { v: { ...filtre, designation: "Filtre à huile nouvelle génération", references: [{ valeur: "LF 9009-A" }] }, valider: true }, "DG"));
+    const n = await A.creerArticle(req("boris", { v: { ...filtre, designation: "Filtre à huile nouvelle génération", references: [{ valeur: "LF 9009-A" }] }, valider: true }, "TECH"));
     expect(fiche(n.id).statut).toBe("active");
     await expect(A.changerStatutArticle(req("boris", { id, action: "remplacer", motif: "Nouvelle référence" }, "TECH"))).rejects.toThrow(/remplace/);
     await A.changerStatutArticle(req("boris", { id, action: "remplacer", motif: "Nouvelle référence", remplacant: n.id }, "TECH"));
@@ -112,20 +112,20 @@ describe("Lot P1 — référentiel des pièces (serveur)", () => {
   });
 
   it("journal : modification d'une fiche validée avec motif, ancienne et nouvelle valeur ; le créateur ne la modifie plus", async () => {
-    const { id } = await A.creerArticle(req("dg", { v: filtre, valider: true }, "DG"));
-    await expect(A.modifierArticle(req("dg", { id, v: { ...filtre, references: [{ valeur: "LF 9010" }] } }, "DG"))).rejects.toThrow(/motif/);
-    await A.modifierArticle(req("dg", { id, v: { ...filtre, references: [{ valeur: "LF 9010" }] }, motif: "Erreur de saisie" }, "DG"));
+    const { id } = await A.creerArticle(req("boris", { v: filtre, valider: true }, "TECH"));
+    await expect(A.modifierArticle(req("boris", { id, v: { ...filtre, references: [{ valeur: "LF 9010" }] } }, "TECH"))).rejects.toThrow(/motif/);
+    await A.modifierArticle(req("boris", { id, v: { ...filtre, references: [{ valeur: "LF 9010" }] }, motif: "Erreur de saisie" }, "TECH"));
     const h = fiche(id).histo.at(-1);
     expect(h).toMatchObject({ action: "Modifiée", motif: "Erreur de saisie", changements: [{ champ: "references", avant: "LF 9009 (Constructeur)", apres: "LF 9010 (Constructeur)" }] });
     const autre = await A.creerArticle(req("mec", { v: { ...filtre, references: [{ valeur: "X1" }] } }, null, "saisie"));
-    await A.changerStatutArticle(req("dg", { id: autre.id, action: "valider" }, "DG"));
+    await A.changerStatutArticle(req("boris", { id: autre.id, action: "valider" }, "TECH"));
     await expect(A.modifierArticle(req("mec", { id: autre.id, v: { ...filtre, designation: "Autre", references: [{ valeur: "X1" }] } }, null, "saisie"))).rejects.toThrow(/ne se modifie/);
   });
 
   it("fusion de deux fiches ; reprise de l'ancien catalogue sans doublon", async () => {
-    const a = await A.creerArticle(req("dg", { v: filtre, valider: true }, "DG"));
-    const b = await A.creerArticle(req("dg", { v: { ...filtre, designation: "Filtre huile HOWO", references: [{ valeur: "VG1540070007" }] }, confirmeDifferente: true }, "DG"));
-    await A.fusionnerArticles(req("dg", { garde: a.id, absorbee: b.id, motif: "Même pièce" }, "DG"));
+    const a = await A.creerArticle(req("boris", { v: filtre, valider: true }, "TECH"));
+    const b = await A.creerArticle(req("boris", { v: { ...filtre, designation: "Filtre huile HOWO", references: [{ valeur: "VG1540070007" }] }, confirmeDifferente: true }, "TECH"));
+    await A.fusionnerArticles(req("boris", { garde: a.id, absorbee: b.id, motif: "Même pièce" }, "TECH"));
     expect(fiche(a.id).refsNorm).toEqual(["LF9009", "VG1540070007"]);
     expect(fiche(b.id)).toMatchObject({ statut: "remplacee", remplacant: { id: a.id } });
     ecrire("mnt_referentiels/catalogue", { items: [
@@ -140,15 +140,15 @@ describe("Lot P1 — référentiel des pièces (serveur)", () => {
   });
 
   it("demande d'achat : ligne rattachée à la fiche de même référence ; fiche remplacée refusée", async () => {
-    const a = await A.creerArticle(req("dg", { v: { ...filtre, designation: "Plaquettes de frein", famille: "freinage", references: [{ valeur: "WVA 29087" }] }, valider: true }, "DG"));
+    const a = await A.creerArticle(req("boris", { v: { ...filtre, designation: "Plaquettes de frein", famille: "freinage", references: [{ valeur: "WVA 29087" }] }, valider: true }, "TECH"));
     const lignes = [{ famille: "freinage", designation: "Plaquettes", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo] }];
     const entete = { site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Freinage", superviseur: { uid: "sup", nom: "SUP" } };
     const { id } = await P.enregistrerDemandePieces(req("dem", { ...entete, lignes }));
     await P.soumettreDemandePieces(req("dem", { id }));
     expect(base.get(`mnt_demandes/${id}`).data.lignes[0]).toMatchObject({ articleId: a.id, articleCode: "LS-PIE-FRE-000001", articleStatut: "active" });
     expect(fiches()).toHaveLength(1); // pas de fiche provisoire
-    const n = await A.creerArticle(req("dg", { v: { ...filtre, designation: "Plaquettes v2", famille: "freinage", references: [{ valeur: "WVA29088" }] }, valider: true }, "DG"));
-    await A.changerStatutArticle(req("dg", { id: a.id, action: "remplacer", motif: "Nouvelle génération", remplacant: n.id }, "DG"));
+    const n = await A.creerArticle(req("boris", { v: { ...filtre, designation: "Plaquettes v2", famille: "freinage", references: [{ valeur: "WVA29088" }] }, valider: true }, "TECH"));
+    await A.changerStatutArticle(req("boris", { id: a.id, action: "remplacer", motif: "Nouvelle génération", remplacant: n.id }, "TECH"));
     const d2 = await P.enregistrerDemandePieces(req("dem", { ...entete, immat: "1792LR01", lignes: [{ ...lignes[0], articleId: a.id, articleCode: "LS-PIE-FRE-000001" }] }));
     await expect(P.soumettreDemandePieces(req("dem", { id: d2.id }))).rejects.toThrow(/remplacée par LS-PIE-FRE-000002/);
   });
@@ -166,7 +166,7 @@ describe("Lot P2 — compatibilités et équivalences (serveur)", () => {
   };
 
   it("droits : proposition « à confirmer » par la Maintenance ; confirmation ou incompatibilité par les valideurs, source exigée", async () => {
-    const { id } = await A.creerArticle(req("dg", { v: plaquettes, valider: true }, "DG"));
+    const { id } = await A.creerArticle(req("boris", { v: plaquettes, valider: true }, "TECH"));
     await expect(A.enregistrerCompatibilite(req("mec", { articleId: id, entree: { modele: "SINOTRUCK HOWO 8X4", statut: "validee_ls", source: "Notice" } }, null, "saisie"))).rejects.toThrow(/à confirmer/);
     await A.enregistrerCompatibilite(req("mec", { articleId: id, entree: { modele: "SINOTRUCK HOWO 8X4" } }, null, "saisie"));
     await expect(A.enregistrerCompatibilite(req("boris", { articleId: id, entree: { modele: "SINOTRUCK HOWO 8X4", statut: "validee_ls" } }, "TECH"))).rejects.toThrow(/source/);
@@ -182,7 +182,7 @@ describe("Lot P2 — compatibilités et équivalences (serveur)", () => {
   });
 
   it("pièce incompatible avec le matériel : soumission refusée ; compatibilité gardée sur la ligne (instantané)", async () => {
-    const { id } = await A.creerArticle(req("dg", { v: plaquettes, valider: true }, "DG"));
+    const { id } = await A.creerArticle(req("boris", { v: plaquettes, valider: true }, "TECH"));
     await A.enregistrerCompatibilite(req("boris", { articleId: id, entree: { portee: "materiel", immat: "1791LR01", statut: "incompatible", source: "Étrier différent" } }, "TECH"));
     const d = await P.enregistrerDemandePieces(req("dem", { ...entete, lignes: [ligne()] }));
     await expect(P.soumettreDemandePieces(req("dem", { id: d.id }))).rejects.toThrow(/incompatible avec 1791LR01/);
@@ -192,7 +192,7 @@ describe("Lot P2 — compatibilités et équivalences (serveur)", () => {
   });
 
   it("recette « Modèle proche » : compatibilité limitée à une version → visa technique refusé tant que la version du matériel n'est pas renseignée", async () => {
-    const { id } = await A.creerArticle(req("dg", { v: plaquettes, valider: true }, "DG"));
+    const { id } = await A.creerArticle(req("boris", { v: plaquettes, valider: true }, "TECH"));
     await A.enregistrerCompatibilite(req("boris", { articleId: id, entree: { modele: "SINOTRUCK HOWO 8X4", version: "WD615.47", statut: "confirmee_constructeur", source: "Catalogue Sinotruk" } }, "TECH"));
     const d = await jusquAuVisaTechnique([ligne()]);
     await expect(P.deciderDemandePieces(req("boris", { id: d, decision: "valider" }, "TECH"))).rejects.toThrow(/version ou n° de série du matériel 1791LR01/);
@@ -204,9 +204,9 @@ describe("Lot P2 — compatibilités et équivalences (serveur)", () => {
   });
 
   it("recette « Référence équivalente » : équivalence non validée → pas de visa ; validée → compatible par équivalence (écrite sur les deux fiches)", async () => {
-    const orig = await A.creerArticle(req("dg", { v: plaquettes, valider: true }, "DG"));
+    const orig = await A.creerArticle(req("boris", { v: plaquettes, valider: true }, "TECH"));
     await A.enregistrerCompatibilite(req("boris", { articleId: orig.id, entree: { modele: "SINOTRUCK HOWO 8X4", statut: "validee_ls", source: "Montage habituel" } }, "TECH"));
-    const eq = await A.creerArticle(req("dg", { v: { ...plaquettes, designation: "Plaquettes adaptables", origine: "adaptable", references: [{ valeur: "TEXTAR 2908701" }] }, valider: true }, "DG"));
+    const eq = await A.creerArticle(req("boris", { v: { ...plaquettes, designation: "Plaquettes adaptables", origine: "adaptable", references: [{ valeur: "TEXTAR 2908701" }] }, valider: true }, "TECH"));
     await expect(A.proposerEquivalence(req("mec", { articleId: eq.id, autreId: orig.id, equivalence: { relation: "sous_conditions", source: "Fournisseur" } }, null, "saisie"))).rejects.toThrow(/conditions/);
     await A.proposerEquivalence(req("mec", { articleId: eq.id, autreId: orig.id, equivalence: { relation: "sous_conditions", conditions: "Avec ressorts neufs", source: "Fournisseur CFAO" } }, null, "saisie"));
     expect(fiche(orig.id).equivalences[0]).toMatchObject({ articleId: eq.id, statut: "a_valider", relation: "sous_conditions" });

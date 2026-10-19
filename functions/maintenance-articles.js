@@ -105,7 +105,7 @@ async function modifierArticle(request) {
     const a = { id, ...s.data() };
     const valideur = peutValiderArticle(u, cfg);
     const createur = a.creePar?.uid === u.uid && ["brouillon", "a_valider"].includes(a.statut);
-    if (!valideur && !createur) refus("Une fiche validée ne se modifie que par M. Boris Anoma, le responsable Maintenance ou la Direction.", "permission-denied");
+    if (!valideur && !createur) refus("Une fiche validée ne se modifie que par M. Boris Anoma.", "permission-denied");
     const changements = differences(a, nouveau);
     if (!changements.length) return { ok: true, inchange: true };
     if (a.statut !== "brouillon" && a.statut !== "a_valider" && motif.length < 4) refus("Indiquer le motif de la modification (fiche déjà validée).");
@@ -121,7 +121,7 @@ async function modifierArticle(request) {
 async function changerStatutArticle(request) {
   const u = utilisateur(request);
   const cfg = await lireCfgOps();
-  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma, au responsable Maintenance et à la Direction.", "permission-denied");
+  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma.", "permission-denied");
   const gabarits = await lireGabarits();
   const id = texte(request.data?.id, 60);
   const action = String(request.data?.action || "");
@@ -150,7 +150,7 @@ const ref = (id) => db().doc(`mnt_articles/${id}`);
 async function fusionnerArticles(request) {
   const u = utilisateur(request);
   const cfg = await lireCfgOps();
-  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma, au responsable Maintenance et à la Direction.", "permission-denied");
+  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma.", "permission-denied");
   const motif = texte(request.data?.motif, 300);
   if (motif.length < 4) refus("Indiquer le motif de la fusion.");
   const [ig, ia] = [texte(request.data?.garde, 60), texte(request.data?.absorbee, 60)];
@@ -168,7 +168,7 @@ async function fusionnerArticles(request) {
 async function enregistrerGabaritsArticles(request) {
   const u = utilisateur(request);
   const cfg = await lireCfgOps();
-  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma, au responsable Maintenance et à la Direction.", "permission-denied");
+  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma.", "permission-denied");
   const gabarits = {};
   for (const [k, v] of Object.entries(request.data?.gabarits || {}).slice(0, 60)) {
     if (!/^[a-z0-9_]{2,30}$/.test(k)) continue;
@@ -186,7 +186,7 @@ async function enregistrerGabaritsArticles(request) {
 async function importerCatalogueArticles(request) {
   const u = utilisateur(request);
   const cfg = await lireCfgOps();
-  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma, au responsable Maintenance et à la Direction.", "permission-denied");
+  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma.", "permission-denied");
   const gabarits = await lireGabarits();
   const items = (await db().doc("mnt_referentiels/catalogue").get()).data()?.items || [];
   const existants = await lireArticles();
@@ -288,7 +288,7 @@ async function enregistrerCompatibilite(request) {
   const e = nettoyerCompatibilite({ ...request.data?.entree, archivee: false, preuve: photosPropres([request.data?.entree?.preuve])[0] || null });
   const pb = controlerCompatibilite(e);
   if (pb.length) refus(pb[0]);
-  if (!valideur && e.statut !== "a_confirmer") refus("Seuls M. Boris Anoma, le responsable Maintenance et la Direction confirment une compatibilité ou déclarent une incompatibilité. Proposez-la « à confirmer ».", "permission-denied");
+  if (!valideur && e.statut !== "a_confirmer") refus("Seul M. Boris Anoma confirme une compatibilité ou déclare une incompatibilité. Proposez-la « à confirmer ».", "permission-denied");
   const id = texte(request.data?.articleId, 60);
   return db().runTransaction(async (tx) => {
     const s = await tx.get(ref(id));
@@ -311,7 +311,7 @@ async function enregistrerCompatibilite(request) {
 async function archiverCompatibilite(request) {
   const u = utilisateur(request);
   const cfg = await lireCfgOps();
-  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma, au responsable Maintenance et à la Direction.", "permission-denied");
+  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma.", "permission-denied");
   const motif = texte(request.data?.motif, 300);
   if (motif.length < 4) refus("Indiquer le motif.");
   const id = texte(request.data?.articleId, 60);
@@ -358,7 +358,7 @@ async function proposerEquivalence(request) {
 async function deciderEquivalence(request) {
   const u = utilisateur(request);
   const cfg = await lireCfgOps();
-  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma, au responsable Maintenance et à la Direction.", "permission-denied");
+  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma.", "permission-denied");
   const decision = request.data?.decision === "valider" ? "validee" : request.data?.decision === "rejeter" ? "rejetee" : null;
   if (!decision) refus("Décision inconnue.", "invalid-argument");
   const motif = texte(request.data?.motif, 300);
@@ -384,7 +384,7 @@ async function deciderEquivalence(request) {
 async function enregistrerMateriel(request) {
   const u = utilisateur(request);
   const cfg = await lireCfgOps();
-  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma, au responsable Maintenance et à la Direction.", "permission-denied");
+  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma.", "permission-denied");
   const id = texte(request.data?.id, 30).toUpperCase().replace(/\//g, "_");
   if (!id) refus("Matériel manquant.", "invalid-argument");
   const v = nettoyerMateriel(request.data);

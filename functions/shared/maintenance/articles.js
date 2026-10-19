@@ -4,7 +4,7 @@
 // immuable (id du document), code LS séquentiel et stable, désignation, famille, références (constructeur, anciennes,
 // fournisseurs, compatibles) gardées telles que saisies ET normalisées pour la recherche, caractéristiques selon le
 // gabarit de la famille, photos, classification, état (brouillon → à valider → active ; suspendue / obsolète /
-// remplacée). Les demandes d'achat pointent sur la fiche. Validation : M. Boris Anoma (TECH), le responsable
+// remplacée). Les demandes d'achat pointent sur la fiche. Validation : M. Boris Anoma (TECH) seul (décision du 19/10/2026) ; avant : le responsable
 // Maintenance, la Direction ou le support. La Caisse consulte sans modifier. Aucune dépendance Firebase.
 // =============================================================
 import { FAMILLES_PIECES, UNITES, norm } from "./pieces.js";
@@ -172,9 +172,9 @@ export function manquesValidation(a, gabarits = GABARITS_DEFAUT) {
 }
 
 // ---------------------------------------------------------------- Droits (§7 gouvernance, §11)
-/** Valide, suspend, remplace, fusionne : M. Boris Anoma (TECH), le responsable Maintenance, la Direction, le support */
-export const peutValiderArticle = (u, cfgOps = {}) => !!u && (u.support === true || u.roleCaisse === "TECH" || u.roleCaisse === "DG" || u.roleMaintenance === "responsable"
-  || (cfgOps.maintenance || []).some((x) => x.uid === u.uid));
+/** Valide, suspend, remplace, fusionne : M. Boris Anoma seul (rôle TECH, décision de David du 19/10/2026) ; le support technique garde l'accès */
+// eslint-disable-next-line no-unused-vars
+export const peutValiderArticle = (u, cfgOps = {}) => !!u && (u.support === true || u.roleCaisse === "TECH");
 /** Crée une fiche (à valider) : tout compte de la Maintenance (saisie ou responsable), les superviseurs, les valideurs */
 export const peutCreerArticle = (u, cfgOps = {}) => !!u && (peutValiderArticle(u, cfgOps) || ["responsable", "saisie"].includes(u.roleMaintenance)
   || (cfgOps.superviseurs || []).some((x) => x.uid === u.uid));

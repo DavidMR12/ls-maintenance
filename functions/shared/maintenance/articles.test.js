@@ -66,8 +66,11 @@ describe("Saisie, validation et états", () => {
     expect(g.courroie).toBeUndefined();
     expect(g.alternateur.attributs[0]).toMatchObject({ cle: "tension", requis: true });
   });
-  it("droits : validation par TECH, responsable Maintenance, DG, support ; création aussi par la saisie et les superviseurs", () => {
+  it("droits : validation par M. Boris Anoma seul (TECH) et le support ; création aussi par la saisie et les superviseurs", () => {
     expect(peutValiderArticle({ uid: "b", roleCaisse: "TECH" })).toBe(true);
+    expect(peutValiderArticle({ uid: "d", roleCaisse: "DG" })).toBe(false);
+    expect(peutValiderArticle({ uid: "r", roleMaintenance: "responsable" }, { maintenance: [{ uid: "r" }] })).toBe(false);
+    expect(peutValiderArticle({ uid: "s", support: true })).toBe(true);
     expect(peutValiderArticle({ uid: "c", roleCaisse: "CAISSE" })).toBe(false);
     expect(peutValiderArticle({ uid: "r", roleCaisse: "RAF" })).toBe(false);
     expect(peutCreerArticle({ uid: "m", roleMaintenance: "saisie" })).toBe(true);

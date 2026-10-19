@@ -132,7 +132,7 @@ export function Referentiel({ session, cfgOps, stock = [], demandes = [], onBack
           {createur && <button onClick={() => setEdition({})} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle fiche</button>}
         </div>
       </div>
-      <p className="text-xs text-slate-500">Une fiche par pièce, avec son code LS, ses références et ses caractéristiques. Les demandes d'achat pointent sur la fiche ; une pièce introuvable crée une fiche provisoire, validée par M. Boris Anoma (ou le responsable Maintenance) avant le visa technique.</p>
+      <p className="text-xs text-slate-500">Une fiche par pièce, avec son code LS, ses références et ses caractéristiques. Les demandes d'achat pointent sur la fiche ; une pièce introuvable crée une fiche provisoire, validée par M. Boris Anoma avant le visa technique.</p>
       {valideur && catalogue.length > 0 && (
         <button onClick={() => lancer(onToast, "importerCatalogueArticles", {}).then((r) => r && onToast(`✅ ${r.crees} fiche(s) reprise(s) de l'ancien catalogue`))}
           className="w-full text-left rounded-xl border-2 border-dashed border-ls-blue-300 bg-ls-blue-50 px-3 py-2 text-sm text-ls-blue-900">
@@ -351,7 +351,7 @@ export function EditeurArticle({ initial, articles = [], gabarits, session, cfgO
   const majRef = (i, c) => maj({ references: a.references.map((r, j) => (j === i ? { ...r, ...c } : r)) });
   return (
     <Panneau titre={existant ? `Modifier ${initial.code}` : provisoire ? "Pièce introuvable : fiche provisoire" : "Nouvelle fiche article"} onClose={() => onClose(null)}>
-      {provisoire && <p className="text-xs text-slate-600">La fiche est créée « à valider » ; la demande d'achat peut être soumise, mais M. Boris Anoma (ou le responsable Maintenance) devra la valider avant son visa.</p>}
+      {provisoire && <p className="text-xs text-slate-600">La fiche est créée « à valider » ; la demande d'achat peut être soumise, mais M. Boris Anoma devra la valider avant son visa.</p>}
       <Bloc titre="Identité">
         <Champ label="Désignation courte" requis><input value={a.designation} onChange={(e) => maj({ designation: e.target.value, ...(!a.gabarit ? { gabarit: gabaritPropose(a.famille, e.target.value) } : {}) })} className={classeChamp} placeholder="ex. Filtre à huile moteur" /></Champ>
         <Champ label="Désignation détaillée"><textarea value={a.designationDetaillee} onChange={(e) => maj({ designationDetaillee: e.target.value })} rows={2} className={classeChamp} /></Champ>
@@ -538,7 +538,7 @@ export function EditeurCompat({ a, initial = {}, valideur, materiels = {}, onToa
       <Champ label="Statut"><Select value={e.statut} onChange={(x) => maj({ statut: x.target.value })} className={classeChamp} recherche={false}>{Object.entries(STATUTS_COMPAT).filter(([k]) => valideur || k === "a_confirmer").map(([k, x]) => <option key={k} value={k}>{x.nom}</option>)}</Select></Champ>
       <Champ label="Source / preuve" requis={STATUTS_COMPAT[e.statut]?.confirmee}><input value={e.source} onChange={(x) => maj({ source: x.target.value })} className={classeChamp} placeholder="ex. Catalogue constructeur p. 42, essai sur 1791LR01, notice" /></Champ>
       <label className="inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"><Camera className="w-4 h-4 mr-1" /> {e.preuve ? "Preuve jointe ✓" : "Photo de la preuve (facultatif)"}<input type="file" accept="image/*" className="hidden" onChange={(x) => x.target.files?.[0] && preuve(x.target.files[0])} /></label>
-      {!valideur && <p className="text-xs text-slate-500">Votre proposition reste « à confirmer » jusqu'à la validation de M. Boris Anoma ou du responsable Maintenance.</p>}
+      {!valideur && <p className="text-xs text-slate-500">Votre proposition reste « à confirmer » jusqu'à la validation de M. Boris Anoma.</p>}
       {pb.length > 0 && <p className="text-xs text-red-700">{pb[0]}</p>}
       <button disabled={envoi || pb.length > 0} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "enregistrerCompatibilite", { articleId: a.id, entree: e }, "Compatibilité enregistrée")) onClose(); else setEnvoi(false); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
