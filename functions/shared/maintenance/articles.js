@@ -172,9 +172,16 @@ export function manquesValidation(a, gabarits = GABARITS_DEFAUT) {
 }
 
 // ---------------------------------------------------------------- Droits (§7 gouvernance, §11)
-/** Valide, suspend, remplace, fusionne : M. Boris Anoma seul (rôle TECH, décision de David du 19/10/2026) ; le support technique garde l'accès */
+/**
+ * Valide, suspend, remplace, fusionne : M. Boris Anoma (rôle TECH, décision de David du 19/10/2026) ; en son absence,
+ * la Direction (DG) et Loïc (BOUANDZI ISAAC LOIC KEVANE, assistant maintenance et parc) le remplacent ; le support
+ * technique garde l'accès. Chaque décision porte le nom de son auteur (journal de la fiche).
+ */
+export const SUPPLEANTS_VALIDATION = ["BOUANDZI ISAAC LOIC KEVANE"];
+const cleNom = (s) => String(s || "").split(" (")[0].toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 // eslint-disable-next-line no-unused-vars
-export const peutValiderArticle = (u, cfgOps = {}) => !!u && (u.support === true || u.roleCaisse === "TECH");
+export const peutValiderArticle = (u, cfgOps = {}) => !!u && (u.support === true || u.roleCaisse === "TECH" || u.roleCaisse === "DG"
+  || SUPPLEANTS_VALIDATION.some((n) => cleNom(n) === cleNom(u.nom)));
 /** Crée une fiche (à valider) : tout compte de la Maintenance (saisie ou responsable), les superviseurs, les valideurs */
 export const peutCreerArticle = (u, cfgOps = {}) => !!u && (peutValiderArticle(u, cfgOps) || ["responsable", "saisie"].includes(u.roleMaintenance)
   || (cfgOps.superviseurs || []).some((x) => x.uid === u.uid));

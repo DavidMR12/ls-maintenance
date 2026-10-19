@@ -68,7 +68,9 @@ describe("Saisie, validation et états", () => {
   });
   it("droits : validation par M. Boris Anoma seul (TECH) et le support ; création aussi par la saisie et les superviseurs", () => {
     expect(peutValiderArticle({ uid: "b", roleCaisse: "TECH" })).toBe(true);
-    expect(peutValiderArticle({ uid: "d", roleCaisse: "DG" })).toBe(false);
+    expect(peutValiderArticle({ uid: "d", roleCaisse: "DG" })).toBe(true); // suppléant (Direction)
+    expect(peutValiderArticle({ uid: "l", nom: "Bouandzi Isaac Loïc Kevane", roleCaisse: "SUP", roleMaintenance: "responsable" })).toBe(true); // suppléant (Loïc)
+    expect(peutValiderArticle({ uid: "x", nom: "AUTRE", roleCaisse: "RAF" })).toBe(false);
     expect(peutValiderArticle({ uid: "r", roleMaintenance: "responsable" }, { maintenance: [{ uid: "r" }] })).toBe(false);
     expect(peutValiderArticle({ uid: "s", support: true })).toBe(true);
     expect(peutValiderArticle({ uid: "c", roleCaisse: "CAISSE" })).toBe(false);
