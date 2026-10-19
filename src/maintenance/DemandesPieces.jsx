@@ -24,8 +24,9 @@ import {
 import { HORS_SITE, superviseursPour } from "../../functions/shared/operations/index.js";
 import { commandeMnt } from "./maintenance-service";
 import { exporterFiche } from "../FicheActivite";
-import { Referentiel, FicheArticle, ChoixArticle, EditeurArticle, PastilleArticle, useArticles, useGabarits } from "./Articles";
-import { articlePourLigne, refPrincipale } from "../../functions/shared/maintenance/articles.js";
+import { Referentiel, FicheArticle, ChoixArticle, EditeurArticle, PastilleArticle, useArticles, useGabarits, useMateriels, materielPour, PastilleCompat, EditeurCompat } from "./Articles";
+import { articlePourLigne, refPrincipale, peutValiderArticle } from "../../functions/shared/maintenance/articles.js";
+import { compatibiliteEtendue, niveauConfirme } from "../../functions/shared/maintenance/compatibilites.js";
 import { ficheDemandeAchat } from "../fiches";
 
 const Pastille = ({ d }) => (
@@ -51,6 +52,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   const demandes = useDemandesPieces();
   const articles = useArticles();
   const { gabarits } = useGabarits();
+  const materiels = useMateriels();
   const [onglet, setOnglet] = useState("moi");
   const [form, setForm] = useState(preset ? { ...preset } : null);
   const [ouverte, setOuverte] = useState(null);
@@ -63,7 +65,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
     .sort((a, b) => (onglet === "moi" ? rangUrgence(a) - rangUrgence(b) : 0) || (b.majLe || 0) - (a.majLe || 0));
   const fiche = ouverte && demandes.find((d) => d.id === ouverte);
   if (referentiel) return <Referentiel session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onBack={() => setReferentiel(false)} />;
-  if (form) return <FormulairePieces initial={form} session={session} cfgOps={cfgOps} sites={sites} entries={entries} stock={stock} demandes={demandes} articles={articles || []} gabarits={gabarits} onToast={onToast} onClose={(id) => { setForm(null); if (id) setOuverte(id); }} />;
+  if (form) return <FormulairePieces initial={form} session={session} cfgOps={cfgOps} sites={sites} entries={entries} stock={stock} demandes={demandes} articles={articles || []} gabarits={gabarits} fichesTech={materiels} onToast={onToast} onClose={(id) => { setForm(null); if (id) setOuverte(id); }} />;
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
       <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
@@ -92,17 +94,20 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
         ))}
         {!liste.length && <p className="text-sm text-slate-500">Aucune demande.</p>}
       </Carte>
-      {fiche && <FichePieces d={fiche} session={session} cfgOps={cfgOps} articles={articles || []} gabarits={gabarits} stock={stock} demandes={demandes} onToast={onToast} onModifier={() => { setForm(fiche); setOuverte(null); }} onClose={() => setOuverte(null)} />}
+      {fiche && <FichePieces d={fiche} session={session} cfgOps={cfgOps} articles={articles || []} gabarits={gabarits} materiels={materiels} stock={stock} demandes={demandes} onToast={onToast} onModifier={() => { setForm(fiche); setOuverte(null); }} onClose={() => setOuverte(null)} />}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- Fiche article d'une ligne (lot P1)
-function FicheDeLaLigne({ l, articles, onChoisir, onRetirer, onVoir }) {
+function FicheDeLaLigne({ l, articles, materiel, onChoisir, onRetirer, onVoir, onConfirmer }) {
   const a = l.articleId ? articles.find((x) => x.id === l.articleId) : null;
   const auto = !l.articleId ? articlePourLigne(l, articles) : null;
+  const c = (a || auto) && materiel ? compatibiliteEtendue(a || auto, materiel, articles) : null;
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 mb-2 text-xs flex items-center gap-2 flex-wrap">
+      {c && <div className="w-full flex items-center gap-2 flex-wrap"><PastilleCompat c={c} /><span className={c.niveau === "incompatible" ? "text-red-800 font-bold" : "text-slate-600"}>{c.raison}</span>
+        {onConfirmer && !niveauConfirme(c.niveau) && c.niveau !== "incompatible" && <button onClick={() => onConfirmer(a || auto)} className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Confirmer pour {materiel.modele || materiel.id}</button>}</div>}
       {a ? <>
         <button onClick={() => onVoir(a)} className="font-mono font-bold text-ls-blue-700 underline">{a.code}</button><PastilleArticle a={a} />
         {a.statut === "a_valider" && <span className="text-amber-800">à valider avant le visa technique</span>}
@@ -118,7 +123,7 @@ function FicheDeLaLigne({ l, articles, onChoisir, onRetirer, onVoir }) {
 const ligneVide = () => ({ famille: "", sousSysteme: "", composant: "", designation: "", ref: "", marque: "", unite: "pièce", qte: 1, pu: "", fournisseur: "", photos: [], motifMalgreStock: "" });
 /** Constructeur = premier mot de la marque du registre ; modèle = la marque complète (ex. SINOTRUCK / SINOTRUCK HOWO 8X4) */
 const constructeur = (e) => String(e?.marque || "").split(/\s+/)[0] || "";
-function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, demandes, articles, gabarits, onToast, onClose }) {
+function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, demandes, articles, gabarits, fichesTech = {}, onToast, onClose }) {
   const fournisseurs = useReferentiel("fournisseurs", "noms");
   const [d, setD] = useState({ site: "", immat: "", compteur: "", origine: "", lien: null, nature: "remplacement", urgence: "normale", motif: "", dateSouhaitee: "", lieuLivraison: "", acheminement: "",
     receptionnaire: "", immobilise: false, superviseur: null, justificationDoublon: "", motifReachat: "", devis: [], ...initial, lignes: initial.lignes?.length ? initial.lignes : [ligneVide()] });
@@ -128,6 +133,9 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   const [choix, setChoix] = useState(null);
   const [introuvable, setIntrouvable] = useState(null);
   const [ficheVue, setFicheVue] = useState(null);
+  const [confirmer, setConfirmer] = useState(null);
+  const materiel = d.immat ? materielPour(d.immat, fichesTech) : null;
+  const valideurArt = peutValiderArticle(session, cfgOps);
   const choisirArticle = (i, a) => majLigne(i, { articleId: a.id, articleCode: a.code, articleStatut: a.statut, designation: a.designation, ref: refPrincipale(a) || d.lignes[i].ref,
     famille: a.famille, sousSysteme: a.sousSysteme || d.lignes[i].sousSysteme, unite: a.unite || d.lignes[i].unite });
   // Filtres en cascade (avenant V94, §4.1) : type d'engin → constructeur → modèle → matériel
@@ -222,7 +230,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         const suffit = dispo.some((x) => x.quantite >= (Number(l.qte) || 0));
         return (
           <Carte key={i} titre={`Ligne ${i + 1}${l.qte && l.pu ? ` · ${formatF(totalLigne(nettoyerLigne(l)))}` : ""}`}>
-            <FicheDeLaLigne l={l} articles={articles} onChoisir={() => setChoix(i)} onRetirer={() => majLigne(i, { articleId: null, articleCode: null, articleStatut: null })} onVoir={(a) => setFicheVue(a.id)} />
+            <FicheDeLaLigne l={l} articles={articles} materiel={materiel} onConfirmer={valideurArt ? setConfirmer : null} onChoisir={() => setChoix(i)} onRetirer={() => majLigne(i, { articleId: null, articleCode: null, articleStatut: null })} onVoir={(a) => setFicheVue(a.id)} />
             <button type="button" onClick={() => setScan(i)} className="mb-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><ScanLine className="w-4 h-4" /> Scanner l'étiquette QR de la pièce</button>
             <div className="grid grid-cols-2 gap-2">
               <Champ label="Système / famille"><Select value={l.famille} onChange={(e) => majLigne(i, { famille: e.target.value, sousSysteme: "" })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(FAMILLES_PIECES).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</Select></Champ>
@@ -259,13 +267,14 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
       })}
       <datalist id="fournisseurs-pdr">{fournisseurs.map((f) => <option key={f} value={f} />)}</datalist>
       <button onClick={() => maj({ lignes: [...d.lignes, ligneVide()] })} className="w-full py-2.5 rounded-xl bg-white border-2 border-dashed border-slate-300 text-slate-700 font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
-      {choix !== null && <ChoixArticle articles={articles} stock={stock} rechercheInitiale={d.lignes[choix]?.ref || d.lignes[choix]?.designation || ""} onClose={() => setChoix(null)}
+      {confirmer && materiel && <EditeurCompat a={confirmer} valideur materiels={fichesTech} initial={{ portee: "modele", modele: materiel.modele, statut: "validee_ls" }} onToast={onToast} onClose={() => setConfirmer(null)} />}
+      {choix !== null && <ChoixArticle articles={articles} stock={stock} materiel={materiel} rechercheInitiale={d.lignes[choix]?.ref || d.lignes[choix]?.designation || ""} onClose={() => setChoix(null)}
         onChoisir={(a) => { choisirArticle(choix, a); setChoix(null); }} onIntrouvable={(q) => { setIntrouvable({ i: choix, q }); setChoix(null); }} />}
       {introuvable && <EditeurArticle provisoire articles={articles} gabarits={gabarits} session={session} cfgOps={cfgOps} onToast={onToast}
         initial={{ designation: d.lignes[introuvable.i]?.designation || introuvable.q, famille: d.lignes[introuvable.i]?.famille || "", sousSysteme: d.lignes[introuvable.i]?.sousSysteme || "",
           references: d.lignes[introuvable.i]?.ref ? [{ type: "constructeur", valeur: d.lignes[introuvable.i].ref }] : undefined, photos: d.lignes[introuvable.i]?.photos || [], marques: engin?.marque ? [engin.marque] : [] }}
         onClose={(id, r) => { if (id) majLigne(introuvable.i, { articleId: id, articleCode: r?.code || null, articleStatut: "a_valider" }); setIntrouvable(null); }} />}
-      {ficheVue && articles.find((a) => a.id === ficheVue) && <FicheArticle a={articles.find((a) => a.id === ficheVue)} articles={articles} gabarits={gabarits} session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onClose={() => setFicheVue(null)} onOuvrir={setFicheVue} />}
+      {ficheVue && articles.find((a) => a.id === ficheVue) && <FicheArticle a={articles.find((a) => a.id === ficheVue)} articles={articles} gabarits={gabarits} materiels={fichesTech} session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onClose={() => setFicheVue(null)} onOuvrir={setFicheVue} />}
       {scan !== null && <Scanner titre="Scanner l'étiquette de la pièce" onClose={() => setScan(null)} onResultat={(t) => {
         const q = lireQr(t); const a = q.sorte === "article" ? stock.find((x) => x.id === q.id) : null;
         if (a) majLigne(scan, { designation: a.part, ref: a.ref || d.lignes[scan].ref, ...(a.categorie && FAMILLES_PIECES[a.categorie] ? { famille: a.categorie } : {}) });
@@ -302,9 +311,12 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
 }
 
 // ---------------------------------------------------------------- Fiche (§14 à §16)
-function FichePieces({ d, session, cfgOps, articles = [], gabarits, stock = [], demandes = [], onToast, onModifier, onClose }) {
+function FichePieces({ d, session, cfgOps, articles = [], gabarits, materiels = {}, stock = [], demandes = [], onToast, onModifier, onClose }) {
   const [action, setAction] = useState(null);
   const [ficheVue, setFicheVue] = useState(null);
+  const [confirmer, setConfirmer] = useState(null);
+  const materiel = materielPour(d.immat, materiels);
+  const valideurArt = peutValiderArticle(session, cfgOps);
   const ficheArt = ficheVue && articles.find((a) => a.id === ficheVue);
   const moi = session.uid;
   const peutModifier = d.demandeur?.uid === moi && ["brouillon", "renvoyee"].includes(d.statut);
@@ -330,7 +342,15 @@ function FichePieces({ d, session, cfgOps, articles = [], gabarits, stock = [], 
         <div key={i} className="py-1.5 border-b border-slate-100 text-xs flex gap-2">
           {l.photos?.[0] && <a href={l.photos[0].url} target="_blank" rel="noreferrer"><img src={l.photos[0].url} alt="" className="w-10 h-10 object-cover rounded" /></a>}
           <div className="flex-1"><b>{l.qte} {l.unite} × {l.designation}</b>{l.ref ? ` (${l.ref})` : ""} · {l.fournisseur}
-            {l.articleId && (() => { const a = articles.find((x) => x.id === l.articleId); return <button onClick={() => setFicheVue(l.articleId)} className="ml-1 inline-flex items-center gap-1 align-middle"><span className="font-mono text-ls-blue-700 underline">{l.articleCode}</span>{a && <PastilleArticle a={a} />}</button>; })()}{l.motifMalgreStock ? <div className="text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}<div className="text-slate-500">Reçu {l.recue || 0}{l.nonConforme ? ` · ${l.nonConforme} non conforme(s)` : ""} · monté {l.montee || 0}</div></div>
+            {l.articleId && (() => {
+              const a = articles.find((x) => x.id === l.articleId);
+              const c = a && materiel ? compatibiliteEtendue(a, materiel, articles) : null;
+              return <>
+                <button onClick={() => setFicheVue(l.articleId)} className="ml-1 inline-flex items-center gap-1 align-middle"><span className="font-mono text-ls-blue-700 underline">{l.articleCode}</span>{a && <PastilleArticle a={a} />}</button>
+                {c && <div className="mt-0.5 flex items-center gap-1 flex-wrap"><PastilleCompat c={c} /><span className="text-slate-500">{c.raison}</span>
+                  {valideurArt && !niveauConfirme(c.niveau) && c.niveau !== "incompatible" && <button onClick={() => setConfirmer(a)} className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Confirmer pour {materiel.modele || materiel.id}</button>}</div>}
+              </>;
+            })()}{l.motifMalgreStock ? <div className="text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}<div className="text-slate-500">Reçu {l.recue || 0}{l.nonConforme ? ` · ${l.nonConforme} non conforme(s)` : ""} · monté {l.montee || 0}</div></div>
           <b>{formatF(totalLigne(l))}</b>
         </div>
       ))}
@@ -365,7 +385,8 @@ function FichePieces({ d, session, cfgOps, articles = [], gabarits, stock = [], 
       <div className="text-xs font-bold text-slate-500 uppercase mt-3 mb-1">Historique</div>
       {(d.histo || []).slice().reverse().map((h, k) => <div key={k} className="text-[11px] py-0.5"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
       {action && <FenetreAction d={d} action={action} onToast={onToast} onClose={() => setAction(null)} />}
-      {ficheArt && <FicheArticle a={ficheArt} articles={articles} gabarits={gabarits} session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onClose={() => setFicheVue(null)} onOuvrir={setFicheVue} />}
+      {confirmer && materiel && <EditeurCompat a={confirmer} valideur materiels={materiels} initial={{ portee: "modele", modele: materiel.modele, statut: "validee_ls" }} onToast={onToast} onClose={() => setConfirmer(null)} />}
+      {ficheArt && <FicheArticle a={ficheArt} articles={articles} gabarits={gabarits} materiels={materiels} session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onClose={() => setFicheVue(null)} onOuvrir={setFicheVue} />}
     </Fenetre>
   );
 }

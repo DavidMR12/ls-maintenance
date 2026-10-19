@@ -18,7 +18,7 @@ import {
   achatsDeLaPiece, clePiece,
 } from "./shared/maintenance/pieces.js";
 import { preparerLot } from "./maintenance-lots.js";
-import { rattacherLignes } from "./maintenance-articles.js";
+import { rattacherLignes, compatibilitesAConfirmer } from "./maintenance-articles.js";
 import { fusionnerConfig, avecEtat } from "./shared/caisse/index.js";
 import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
 
@@ -188,6 +188,14 @@ async function deciderDemandePieces(request) {
   const ref = db().doc(`mnt_demandes/${id}`);
   const refMiroir = db().doc(`demandes/${idMiroir(id)}`);
   const now = Date.now();
+  // Lot P2 : visa technique seulement si chaque pièce est compatible avec le matériel (confirmée ou équivalence validée)
+  if (request.data?.decision === "valider") {
+    const d0 = (await ref.get()).data();
+    if (d0?.statut === "a_valider" && d0.etape === 2) {
+      const manque = await compatibilitesAConfirmer({ id, ...d0 });
+      if (manque.length) refus(`Compatibilité à confirmer avant le visa technique : ${manque.map((x) => `${x.code} (${x.ligne}) — ${x.raison}`).join(" ; ")}. Confirmez-la dans la fiche de la pièce.`);
+    }
+  }
   const apres = await db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
     if (!s.exists) refus("Demande introuvable.", "not-found");

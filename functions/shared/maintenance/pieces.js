@@ -89,6 +89,9 @@ export function nettoyerLigne(l) {
     recue: Number(l?.recue) || 0, nonConforme: Number(l?.nonConforme) || 0, montee: Number(l?.montee) || 0, montages: Array.isArray(l?.montages) ? l.montages : [],
     // Lot P1 : fiche article du référentiel (id technique, code LS et état au moment de la demande)
     articleId: texte(l?.articleId, 60) || null, articleCode: texte(l?.articleCode, 30) || null, articleStatut: texte(l?.articleStatut, 20) || null,
+    // Lot P2 : compatibilité avec le matériel au moment de la soumission (instantané, recalculé par le serveur)
+    compat: l?.compat && typeof l.compat === "object" ? { niveau: texte(l.compat.niveau, 20), raison: texte(l.compat.raison, 300), regle: texte(l.compat.regle, 40) || null,
+      equivalence: texte(l.compat.equivalence, 60) || null, version: Number(l.compat.version) || 0 } : null,
   };
 }
 export const totalLigne = (l) => Math.round((Number(l.qte) || 0) * (Number(l.pu) || 0));

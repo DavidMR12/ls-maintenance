@@ -153,3 +153,69 @@ describe("Lot P1 — référentiel des pièces (serveur)", () => {
     await expect(P.soumettreDemandePieces(req("dem", { id: d2.id }))).rejects.toThrow(/remplacée par LS-PIE-FRE-000002/);
   });
 });
+
+describe("Lot P2 — compatibilités et équivalences (serveur)", () => {
+  const plaquettes = { designation: "Plaquettes de frein AV", famille: "freinage", origine: "constructeur", references: [{ valeur: "WVA29087" }] };
+  const entete = { site: "Tongon", immat: "1791LR01", marque: "SINOTRUCK HOWO 8X4", origine: "panne", nature: "remplacement", motif: "Freinage", superviseur: { uid: "sup", nom: "SUP" } };
+  const ligne = (o = {}) => ({ famille: "freinage", designation: "Plaquettes", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo], ...o });
+  const jusquAuVisaTechnique = async (lignes) => {
+    const { id } = await P.enregistrerDemandePieces(req("dem", { ...entete, lignes }));
+    await P.soumettreDemandePieces(req("dem", { id }));
+    await P.deciderDemandePieces(req("sup", { id, decision: "valider" }, "SUP"));
+    return id;
+  };
+
+  it("droits : proposition « à confirmer » par la Maintenance ; confirmation ou incompatibilité par les valideurs, source exigée", async () => {
+    const { id } = await A.creerArticle(req("dg", { v: plaquettes, valider: true }, "DG"));
+    await expect(A.enregistrerCompatibilite(req("mec", { articleId: id, entree: { modele: "SINOTRUCK HOWO 8X4", statut: "validee_ls", source: "Notice" } }, null, "saisie"))).rejects.toThrow(/à confirmer/);
+    await A.enregistrerCompatibilite(req("mec", { articleId: id, entree: { modele: "SINOTRUCK HOWO 8X4" } }, null, "saisie"));
+    await expect(A.enregistrerCompatibilite(req("boris", { articleId: id, entree: { modele: "SINOTRUCK HOWO 8X4", statut: "validee_ls" } }, "TECH"))).rejects.toThrow(/source/);
+    const f = fiche(id);
+    expect(f.compatibilites).toHaveLength(1);
+    expect(f.compatibilites[0]).toMatchObject({ statut: "a_confirmer", portee: "modele", creePar: { uid: "mec" } });
+    expect(f.versionCompat).toBe(1);
+    await A.enregistrerCompatibilite(req("boris", { articleId: id, entree: { ...f.compatibilites[0], statut: "validee_ls", source: "Essai Tongon" } }, "TECH"));
+    expect(fiche(id).compatibilites[0].statut).toBe("validee_ls");
+    expect(fiche(id).histo.at(-1)).toMatchObject({ action: "Compatibilité modifiée", changements: [{ avant: expect.stringMatching(/À confirmer/), apres: expect.stringMatching(/Validée LS/) }] });
+    await A.archiverCompatibilite(req("boris", { articleId: id, entreeId: f.compatibilites[0].id, motif: "Erreur de modèle" }, "TECH"));
+    expect(fiche(id).compatibilites[0]).toMatchObject({ archivee: true, motifArchive: "Erreur de modèle" });
+  });
+
+  it("pièce incompatible avec le matériel : soumission refusée ; compatibilité gardée sur la ligne (instantané)", async () => {
+    const { id } = await A.creerArticle(req("dg", { v: plaquettes, valider: true }, "DG"));
+    await A.enregistrerCompatibilite(req("boris", { articleId: id, entree: { portee: "materiel", immat: "1791LR01", statut: "incompatible", source: "Étrier différent" } }, "TECH"));
+    const d = await P.enregistrerDemandePieces(req("dem", { ...entete, lignes: [ligne()] }));
+    await expect(P.soumettreDemandePieces(req("dem", { id: d.id }))).rejects.toThrow(/incompatible avec 1791LR01/);
+    await A.enregistrerCompatibilite(req("boris", { articleId: id, entree: { ...fiche(id).compatibilites[0], statut: "validee_ls", source: "Nouvel étrier monté" } }, "TECH"));
+    await P.soumettreDemandePieces(req("dem", { id: d.id }));
+    expect(base.get(`mnt_demandes/${d.id}`).data.lignes[0].compat).toMatchObject({ niveau: "confirmee", version: 2 });
+  });
+
+  it("recette « Modèle proche » : compatibilité limitée à une version → visa technique refusé tant que la version du matériel n'est pas renseignée", async () => {
+    const { id } = await A.creerArticle(req("dg", { v: plaquettes, valider: true }, "DG"));
+    await A.enregistrerCompatibilite(req("boris", { articleId: id, entree: { modele: "SINOTRUCK HOWO 8X4", version: "WD615.47", statut: "confirmee_constructeur", source: "Catalogue Sinotruk" } }, "TECH"));
+    const d = await jusquAuVisaTechnique([ligne()]);
+    await expect(P.deciderDemandePieces(req("boris", { id: d, decision: "valider" }, "TECH"))).rejects.toThrow(/version ou n° de série du matériel 1791LR01/);
+    await A.enregistrerMateriel(req("boris", { id: "1791LR01", version: "WD615.69" }, "TECH"));
+    await expect(P.deciderDemandePieces(req("boris", { id: d, decision: "valider" }, "TECH"))).rejects.toThrow(/Aucune compatibilité/);
+    await A.enregistrerMateriel(req("boris", { id: "1791LR01", version: "WD615.47" }, "TECH"));
+    await P.deciderDemandePieces(req("boris", { id: d, decision: "valider" }, "TECH"));
+    expect(base.get(`mnt_demandes/${d}`).data.etape).toBe(3);
+  });
+
+  it("recette « Référence équivalente » : équivalence non validée → pas de visa ; validée → compatible par équivalence (écrite sur les deux fiches)", async () => {
+    const orig = await A.creerArticle(req("dg", { v: plaquettes, valider: true }, "DG"));
+    await A.enregistrerCompatibilite(req("boris", { articleId: orig.id, entree: { modele: "SINOTRUCK HOWO 8X4", statut: "validee_ls", source: "Montage habituel" } }, "TECH"));
+    const eq = await A.creerArticle(req("dg", { v: { ...plaquettes, designation: "Plaquettes adaptables", origine: "adaptable", references: [{ valeur: "TEXTAR 2908701" }] }, valider: true }, "DG"));
+    await expect(A.proposerEquivalence(req("mec", { articleId: eq.id, autreId: orig.id, equivalence: { relation: "sous_conditions", source: "Fournisseur" } }, null, "saisie"))).rejects.toThrow(/conditions/);
+    await A.proposerEquivalence(req("mec", { articleId: eq.id, autreId: orig.id, equivalence: { relation: "sous_conditions", conditions: "Avec ressorts neufs", source: "Fournisseur CFAO" } }, null, "saisie"));
+    expect(fiche(orig.id).equivalences[0]).toMatchObject({ articleId: eq.id, statut: "a_valider", relation: "sous_conditions" });
+    const d = await jusquAuVisaTechnique([ligne({ designation: "Plaquettes adaptables", ref: "TEXTAR2908701" })]);
+    await expect(P.deciderDemandePieces(req("boris", { id: d, decision: "valider" }, "TECH"))).rejects.toThrow(/non validée/);
+    await expect(A.deciderEquivalence(req("mec", { articleId: eq.id, autreId: orig.id, decision: "valider" }, null, "saisie"))).rejects.toThrow(/Réservé/);
+    await A.deciderEquivalence(req("boris", { articleId: eq.id, autreId: orig.id, decision: "valider" }, "TECH"));
+    expect([fiche(eq.id).equivalences[0].statut, fiche(orig.id).equivalences[0].statut]).toEqual(["validee", "validee"]);
+    await P.deciderDemandePieces(req("boris", { id: d, decision: "valider" }, "TECH"));
+    expect(base.get(`mnt_demandes/${d}`).data.etape).toBe(3);
+  });
+});

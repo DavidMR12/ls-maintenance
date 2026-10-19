@@ -112,6 +112,9 @@ describe("Maintenance M2 — demande de pièces (serveur)", () => {
     await expect(C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"))).rejects.toThrow(/Fiche article à valider.*LS-PIE-FRE-000001/);
     const A = (await import("./maintenance-articles.js")).COMMANDES_ARTICLES;
     await A.changerStatutArticle(req("boris", { id: fiche.articleId, action: "valider" }, "TECH"));
+    // Lot P2 : compatibilité avec le matériel à confirmer avant le visa technique
+    await expect(C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"))).rejects.toThrow(/Compatibilité à confirmer/);
+    await A.enregistrerCompatibilite(req("boris", { articleId: fiche.articleId, entree: { portee: "materiel", immat: "1791LR01", statut: "validee_ls", source: "Essai sur le camion" } }, "TECH"));
     await C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"));
     await expect(C.deciderDemandePieces(req("tano", { id, decision: "valider" }, "RAF"))).rejects.toThrow(/Devis/);
     await C.joindreDevisPieces(req("dem", { id, devis: [{ id: "d", path: "photos/caisse/devis.pdf", url: "https://firebasestorage.googleapis.com/d.pdf", nom: "Devis CFAO", pdf: true }] }));

@@ -7,8 +7,12 @@
 //                       famille, références (format d'origine + forme normalisée `refsNorm`), gabarit et caractéristiques,
 //                       photos, classification, statut, remplaçant, journal `histo` (ancienne / nouvelle valeur, motif)
 //   mnt_config/articles gabarits de caractéristiques par famille (modifiés par les valideurs), marqueur d'import
+//   mnt_materiels/{immat} fiche technique d'un matériel (lot P2) : version / motorisation, n° de série
 // Les demandes d'achat (maintenance-pieces.js) rattachent chaque ligne à une fiche à la soumission : fiche de même
 // référence, sinon fiche provisoire « à valider » ; le visa technique exige des fiches validées.
+// Lot P2 : compatibilités (pièce ↔ matériel / modèle) et équivalences (pièce ↔ pièce) dans la fiche ; une pièce
+// déclarée incompatible avec le matériel est refusée à la soumission ; le visa technique exige une compatibilité
+// confirmée (directe ou par équivalence validée) ; l'état de compatibilité est gardé sur la ligne (instantané).
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
@@ -17,6 +21,10 @@ import {
   peutValiderArticle, peutCreerArticle, articlePourLigne, articleDepuisLigne, manquesValidation, ACTIONS_STATUT, STATUTS_ARTICLE, refsNorm,
 } from "./shared/maintenance/articles.js";
 import { norm } from "./shared/maintenance/pieces.js";
+import {
+  nettoyerCompatibilite, controlerCompatibilite, libelleCompat, STATUTS_COMPAT, nettoyerEquivalence, controlerEquivalence, avecEquivalence, RELATIONS,
+  STATUTS_EQUIV, nettoyerMateriel, materielDe, compatibiliteEtendue, instantaneCompat, niveauConfirme, NIVEAUX_COMPAT,
+} from "./shared/maintenance/compatibilites.js";
 
 const db = () => getFirestore();
 class ErreurArticle extends Error {
@@ -219,6 +227,7 @@ async function importerCatalogueArticles(request) {
  */
 export async function rattacherLignes(d, u) {
   const articles = await lireArticles();
+  const m = await materielServeur(d);
   const parId = new Map(articles.map((a) => [a.id, a]));
   const lignes = [];
   for (const l of d.lignes || []) {
@@ -234,9 +243,160 @@ export async function rattacherLignes(d, u) {
       a = { ...p, id: r.id, code: r.code, statut: "a_valider" };
       articles.push(a); parId.set(a.id, a);
     }
-    lignes.push({ ...l, articleId: a.id, articleCode: a.code, articleStatut: a.statut });
+    // Lot P2 : pièce déclarée incompatible avec ce matériel → refusée ; sinon l'état de compatibilité est gardé
+    const c = compatibiliteEtendue(a, m, articles);
+    if (c.niveau === "incompatible") refus(`Ligne « ${l.designation} » : la fiche ${a.code} est déclarée incompatible avec ${d.immat} (${c.raison}). Choisissez une autre pièce.`);
+    lignes.push({ ...l, articleId: a.id, articleCode: a.code, articleStatut: a.statut, compat: instantaneCompat(c, a) });
   }
   return lignes;
 }
 
-export const COMMANDES_ARTICLES = { creerArticle, modifierArticle, changerStatutArticle, fusionnerArticles, enregistrerGabaritsArticles, importerCatalogueArticles };
+/** Matériel d'une demande : immatriculation et libellé du registre (enregistré dans la demande) + fiche technique */
+export async function materielServeur(d) {
+  const t = d?.immat ? (await db().doc(`mnt_materiels/${String(d.immat).replace(/\//g, "_")}`).get()).data() : null;
+  return materielDe({ id: d?.immat, marque: d?.marque }, t || {});
+}
+/**
+ * Visa technique (lot P2) : chaque ligne rattachée à une fiche doit être compatible avec le matériel (confirmée, ou par
+ * équivalence validée). Renvoie les lignes à confirmer [{ ligne, code, raison }].
+ */
+export async function compatibilitesAConfirmer(d) {
+  const lignes = (d.lignes || []).filter((l) => l.articleId);
+  if (!lignes.length) return [];
+  const [articles, m] = [await lireArticles(), await materielServeur(d)];
+  const parId = new Map(articles.map((a) => [a.id, a]));
+  // D'abord les fiches à valider (lot P1), puis la compatibilité
+  const inactives = lignes.map((l) => parId.get(l.articleId)).filter((a) => a && a.statut !== "active");
+  if (inactives.length) refus(`Fiche article à valider avant le visa technique : ${[...new Set(inactives.map((a) => `${a.code} (${a.designation})`))].join(", ")}. Ouvrez la fiche depuis la ligne et validez-la.`);
+  return lignes.map((l) => {
+    const a = parId.get(l.articleId);
+    const c = a ? compatibiliteEtendue(a, m, articles) : { niveau: "inconnue", raison: "Fiche introuvable" };
+    return niveauConfirme(c.niveau) ? null : { ligne: l.designation, code: l.articleCode, raison: c.raison, niveau: c.niveau };
+  }).filter(Boolean);
+}
+
+// ---------------------------------------------------------------- Lot P2 : compatibilités, équivalences, matériels
+/**
+ * Ajout ou modification d'une compatibilité. Tout créateur de fiche peut proposer « à confirmer » ; les valideurs
+ * donnent les autres statuts (confirmée constructeur, validée LS, incompatible) et modifient. Journal + versionCompat.
+ */
+async function enregistrerCompatibilite(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  if (!peutCreerArticle(u, cfg)) refus("Réservé à la Maintenance, aux superviseurs et aux valideurs.", "permission-denied");
+  const valideur = peutValiderArticle(u, cfg);
+  const e = nettoyerCompatibilite({ ...request.data?.entree, archivee: false, preuve: photosPropres([request.data?.entree?.preuve])[0] || null });
+  const pb = controlerCompatibilite(e);
+  if (pb.length) refus(pb[0]);
+  if (!valideur && e.statut !== "a_confirmer") refus("Seuls M. Boris Anoma, le responsable Maintenance et la Direction confirment une compatibilité ou déclarent une incompatibilité. Proposez-la « à confirmer ».", "permission-denied");
+  const id = texte(request.data?.articleId, 60);
+  return db().runTransaction(async (tx) => {
+    const s = await tx.get(ref(id));
+    if (!s.exists) refus("Fiche introuvable.", "not-found");
+    const a = s.data();
+    const liste = a.compatibilites || [];
+    const ancienne = liste.find((x) => x.id === e.id);
+    if (ancienne && !valideur && !(ancienne.par?.uid === u.uid && ancienne.statut === "a_confirmer")) refus("Seuls les valideurs modifient une compatibilité enregistrée.", "permission-denied");
+    const ligne = { ...e, par: signature(u), at: Date.now(), ...(ancienne ? { creePar: ancienne.creePar || ancienne.par, creeLe: ancienne.creeLe || ancienne.at } : { creePar: signature(u), creeLe: Date.now() }) };
+    const nouvelle = ancienne ? liste.map((x) => (x.id === e.id ? ligne : x)) : [...liste, ligne];
+    const avant = ancienne ? `${libelleCompat(ancienne)} — ${STATUTS_COMPAT[ancienne.statut].nom}` : "";
+    tx.update(ref(id), { compatibilites: nouvelle, versionCompat: (a.versionCompat || 0) + 1, majLe: Date.now(),
+      histo: FieldValue.arrayUnion(entree(u, ancienne ? "Compatibilité modifiée" : "Compatibilité ajoutée", { motif: e.source,
+        changements: [{ champ: "compatibilites", libelle: "Compatibilité", avant, apres: `${libelleCompat(e)} — ${STATUTS_COMPAT[e.statut].nom}` }] })) });
+    return { ok: true, id: e.id };
+  });
+}
+
+/** Retrait d'une compatibilité : archivée (jamais supprimée), motif obligatoire */
+async function archiverCompatibilite(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma, au responsable Maintenance et à la Direction.", "permission-denied");
+  const motif = texte(request.data?.motif, 300);
+  if (motif.length < 4) refus("Indiquer le motif.");
+  const id = texte(request.data?.articleId, 60);
+  const cle = texte(request.data?.entreeId, 40);
+  return db().runTransaction(async (tx) => {
+    const s = await tx.get(ref(id));
+    if (!s.exists) refus("Fiche introuvable.", "not-found");
+    const a = s.data();
+    const x = (a.compatibilites || []).find((y) => y.id === cle);
+    if (!x) refus("Compatibilité introuvable.", "not-found");
+    tx.update(ref(id), { compatibilites: a.compatibilites.map((y) => (y.id === cle ? { ...y, archivee: true, archiveePar: signature(u), archiveeLe: Date.now(), motifArchive: motif } : y)),
+      versionCompat: (a.versionCompat || 0) + 1, majLe: Date.now(), histo: FieldValue.arrayUnion(entree(u, "Compatibilité retirée (archivée)", { motif, changements: [{ champ: "compatibilites", libelle: "Compatibilité", avant: libelleCompat(x), apres: "" }] })) });
+    return { ok: true };
+  });
+}
+
+/** Équivalence proposée entre deux fiches (écrite sur les deux) ; un valideur peut la valider directement */
+async function proposerEquivalence(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  if (!peutCreerArticle(u, cfg)) refus("Réservé à la Maintenance, aux superviseurs et aux valideurs.", "permission-denied");
+  const valider = request.data?.valider === true && peutValiderArticle(u, cfg);
+  const [ia, ib] = [texte(request.data?.articleId, 60), texte(request.data?.autreId, 60)];
+  const q = nettoyerEquivalence({ ...request.data?.equivalence, articleId: ib });
+  return db().runTransaction(async (tx) => {
+    const [sa, sb] = [await tx.get(ref(ia)), await tx.get(ref(ib))];
+    if (!sa.exists) refus("Fiche introuvable.", "not-found");
+    const pb = controlerEquivalence(q, { id: ia }, sb.exists ? { id: ib } : null);
+    if (pb.length) refus(pb[0]);
+    const now = Date.now();
+    const commun = { relation: q.relation, conditions: q.conditions, source: q.source, statut: valider ? "validee" : "a_valider", proposePar: signature(u), proposeLe: now,
+      ...(valider ? { validePar: signature(u), valideLe: now } : {}) };
+    const [a, b] = [sa.data(), sb.data()];
+    const libelle = `${RELATIONS[q.relation]}${q.conditions ? ` (${q.conditions})` : ""} — ${STATUTS_EQUIV[commun.statut]}`;
+    tx.update(ref(ia), { equivalences: avecEquivalence(a.equivalences, { ...commun, articleId: ib, code: b.code, designation: b.designation }), versionCompat: (a.versionCompat || 0) + 1, majLe: now,
+      histo: FieldValue.arrayUnion(entree(u, `Équivalence avec ${b.code}`, { motif: q.source, changements: [{ champ: "equivalences", libelle: "Équivalence", avant: "", apres: libelle }] })) });
+    tx.update(ref(ib), { equivalences: avecEquivalence(b.equivalences, { ...commun, articleId: ia, code: a.code, designation: a.designation }), versionCompat: (b.versionCompat || 0) + 1, majLe: now,
+      histo: FieldValue.arrayUnion(entree(u, `Équivalence avec ${a.code}`, { motif: q.source, changements: [{ champ: "equivalences", libelle: "Équivalence", avant: "", apres: libelle }] })) });
+    return { ok: true };
+  });
+}
+
+/** Validation technique d'une équivalence (obligatoire avant qu'elle serve à un achat) ou rejet motivé */
+async function deciderEquivalence(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma, au responsable Maintenance et à la Direction.", "permission-denied");
+  const decision = request.data?.decision === "valider" ? "validee" : request.data?.decision === "rejeter" ? "rejetee" : null;
+  if (!decision) refus("Décision inconnue.", "invalid-argument");
+  const motif = texte(request.data?.motif, 300);
+  if (decision === "rejetee" && motif.length < 4) refus("Indiquer le motif du rejet.");
+  const [ia, ib] = [texte(request.data?.articleId, 60), texte(request.data?.autreId, 60)];
+  return db().runTransaction(async (tx) => {
+    const [sa, sb] = [await tx.get(ref(ia)), await tx.get(ref(ib))];
+    if (!sa.exists || !sb.exists) refus("Fiche introuvable.", "not-found");
+    const now = Date.now();
+    for (const [s, autre] of [[sa, sb], [sb, sa]]) {
+      const a = s.data();
+      const q = (a.equivalences || []).find((x) => x.articleId === autre.id);
+      if (!q) refus("Équivalence introuvable.", "not-found");
+      tx.update(ref(s.id), { equivalences: avecEquivalence(a.equivalences, { ...q, statut: decision, validePar: signature(u), valideLe: now, ...(motif ? { motifDecision: motif } : {}) }),
+        versionCompat: (a.versionCompat || 0) + 1, majLe: now,
+        histo: FieldValue.arrayUnion(entree(u, `Équivalence avec ${autre.data().code} ${decision === "validee" ? "validée" : "rejetée"}`, { motif })) });
+    }
+    return { ok: true };
+  });
+}
+
+/** Fiche technique d'un matériel (version / motorisation, n° de série) : base des compatibilités par version */
+async function enregistrerMateriel(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  if (!peutValiderArticle(u, cfg)) refus("Réservé à M. Boris Anoma, au responsable Maintenance et à la Direction.", "permission-denied");
+  const id = texte(request.data?.id, 30).toUpperCase().replace(/\//g, "_");
+  if (!id) refus("Matériel manquant.", "invalid-argument");
+  const v = nettoyerMateriel(request.data);
+  const r = db().doc(`mnt_materiels/${id}`);
+  const avant = (await r.get()).data() || {};
+  const changements = ["version", "motorisation", "serie"].filter((k) => (avant[k] || "") !== v[k]).map((k) => ({ champ: k, avant: avant[k] || "", apres: v[k] }));
+  if (!changements.length) return { ok: true, inchange: true };
+  await r.set({ ...v, majLe: Date.now(), majPar: signature(u), histo: FieldValue.arrayUnion(entree(u, "Fiche technique modifiée", { changements })) }, { merge: true });
+  return { ok: true };
+}
+
+export const COMMANDES_ARTICLES = {
+  creerArticle, modifierArticle, changerStatutArticle, fusionnerArticles, enregistrerGabaritsArticles, importerCatalogueArticles,
+  enregistrerCompatibilite, archiverCompatibilite, proposerEquivalence, deciderEquivalence, enregistrerMateriel,
+};
