@@ -7,7 +7,7 @@
 // remplacée). Les demandes d'achat pointent sur la fiche. Validation : M. Boris Anoma (TECH) seul (décision du 19/10/2026) ; avant : le responsable
 // Maintenance, la Direction ou le support. La Caisse consulte sans modifier. Aucune dépendance Firebase.
 // =============================================================
-import { FAMILLES_PIECES, UNITES, norm } from "./pieces.js";
+import { FAMILLES_PIECES, UNITES, norm, SUPPLEANTS_VALIDATION, cleNom } from "./pieces.js";
 
 const texte = (s, max = 200) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -177,8 +177,7 @@ export function manquesValidation(a, gabarits = GABARITS_DEFAUT) {
  * la Direction (DG) et Loïc (BOUANDZI ISAAC LOIC KEVANE, assistant maintenance et parc) le remplacent ; le support
  * technique garde l'accès. Chaque décision porte le nom de son auteur (journal de la fiche).
  */
-export const SUPPLEANTS_VALIDATION = ["BOUANDZI ISAAC LOIC KEVANE"];
-const cleNom = (s) => String(s || "").split(" (")[0].toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+export { SUPPLEANTS_VALIDATION };
 // eslint-disable-next-line no-unused-vars
 export const peutValiderArticle = (u, cfgOps = {}) => !!u && (u.support === true || u.roleCaisse === "TECH" || u.roleCaisse === "DG"
   || SUPPLEANTS_VALIDATION.some((n) => cleNom(n) === cleNom(u.nom)));

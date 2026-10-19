@@ -124,3 +124,18 @@ describe("Avenant V94 — achats en un seul couloir", () => {
   });
 });
 
+
+describe("Suppléants de M. Boris Anoma au visa technique (décision du 19/10/2026)", () => {
+  const d = (visas = []) => ({ statut: "a_valider", etape: 2, version: 1, demandeur: { uid: "dem" }, superviseur: { uid: "sup" }, visas });
+  it("la Direction et Loïc peuvent donner le visa technique ; pas un autre compte", () => {
+    expect(peutDecider(d(), { uid: "boris", roleCaisse: "TECH" })).toBe(true);
+    expect(peutDecider(d(), { uid: "dg", roleCaisse: "DG" })).toBe(true);
+    expect(peutDecider(d(), { uid: "loic", nom: "BOUANDZI ISAAC LOIC KEVANE", roleCaisse: "SUP" })).toBe(true);
+    expect(peutDecider(d(), { uid: "raf", roleCaisse: "RAF" })).toBe(false);
+  });
+  it("la personne de la Direction qui a donné le visa technique ne donne pas aussi l'accord final", () => {
+    const n = { ...d([{ etape: 2, decision: "valider", version: 1, par: { uid: "dg" } }]), etape: 4 };
+    expect(peutDecider(n, { uid: "dg", roleCaisse: "DG" })).toBe(false);
+    expect(peutDecider(n, { uid: "dg2", roleCaisse: "DG" })).toBe(true);
+  });
+});

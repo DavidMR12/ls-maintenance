@@ -67,13 +67,24 @@ export const estOuverte = (d) => !["refusee", "annulee", "cloturee", "brouillon"
 /** Rôle Caisse de la personne */
 const role = (u) => u?.roleCaisse || u?.c || "";
 /** Peut décider à l'étape courante : jamais le demandeur ; superviseur désigné, puis TECH, RAF, DG (pas le support à l'étape finale) */
+/**
+ * Suppléants de M. Boris Anoma en son absence (décisions de David du 19/10/2026) : la Direction (DG) et Loïc
+ * (BOUANDZI ISAAC LOIC KEVANE) — pour la validation des fiches articles, compatibilités, équivalences et pour le visa
+ * technique des demandes d'achat. Reconnus par le rôle DG ou par le nom du compte.
+ */
+export const SUPPLEANTS_VALIDATION = ["BOUANDZI ISAAC LOIC KEVANE"];
+export const cleNom = (s) => String(s || "").split(" (")[0].toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+export const estSuppleantTechnique = (u) => role(u) === "DG" || SUPPLEANTS_VALIDATION.some((n) => cleNom(n) === cleNom(u?.nom));
 export function peutDecider(d, u) {
   if (d?.statut !== "a_valider" || !u?.uid) return false;
   if (d.demandeur?.uid === u.uid) return false;
   const e = ETAPES[d.etape - 1];
   if (!e) return false;
+  // Une même personne ne donne pas deux visas de la même version (ex. la Direction suppléante au visa technique)
+  if ((d.visas || []).some((v) => v.decision === "valider" && v.version === (d.version || 1) && v.par?.uid === u.uid)) return false;
   if (e.qui === "superviseur") return d.superviseur?.uid === u.uid;
   if (e.qui === "DG") return role(u) === "DG" && u.support !== true;
+  if (e.qui === "TECH" && estSuppleantTechnique(u)) return true;
   return role(u) === e.qui || (u.support === true && e.qui !== "DG");
 }
 
