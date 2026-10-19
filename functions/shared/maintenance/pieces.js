@@ -87,6 +87,8 @@ export function nettoyerLigne(l) {
     stockVu: (Array.isArray(l?.stockVu) ? l.stockVu : []).slice(0, 30).map((x) => ({ site: texte(x.site, 60), quantite: Number(x.quantite) || 0 })).filter((x) => x.site && x.quantite > 0),
     photos: (Array.isArray(l?.photos) ? l.photos : []).slice(0, 6).map((p) => ({ path: texte(p.path, 200), url: String(p.url || ""), id: texte(p.id, 80) })).filter((p) => p.path && p.url),
     recue: Number(l?.recue) || 0, nonConforme: Number(l?.nonConforme) || 0, montee: Number(l?.montee) || 0, montages: Array.isArray(l?.montages) ? l.montages : [],
+    // Lot P1 : fiche article du référentiel (id technique, code LS et état au moment de la demande)
+    articleId: texte(l?.articleId, 60) || null, articleCode: texte(l?.articleCode, 30) || null, articleStatut: texte(l?.articleStatut, 20) || null,
   };
 }
 export const totalLigne = (l) => Math.round((Number(l.qte) || 0) * (Number(l.pu) || 0));

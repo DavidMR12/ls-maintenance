@@ -52,6 +52,7 @@ import { COMMANDES_MAINTENANCE } from "./maintenance-parc.js";
 import { COMMANDES_PIECES } from "./maintenance-pieces.js";
 import { COMMANDES_PILOTAGE } from "./maintenance-pilotage.js";
 import { COMMANDES_LOTS } from "./maintenance-lots.js";
+import { COMMANDES_ARTICLES } from "./maintenance-articles.js";
 import { COMMANDES_RELANCES } from "./maintenance-relances.js";
 import { COMMANDES_CODE } from "./code-personnel.js";
 import { motDePasseAleatoire, sorteMotDePasse, appliquerMotDePasse } from "./mot-de-passe.js";
@@ -363,6 +364,7 @@ const COMMANDES = {
   ...COMMANDES_PIECES,
   ...COMMANDES_PILOTAGE,
   ...COMMANDES_LOTS,
+  ...COMMANDES_ARTICLES,
   ...COMMANDES_RELANCES,
   ...COMMANDES_CODE,
 };

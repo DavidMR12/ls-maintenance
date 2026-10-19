@@ -18,6 +18,7 @@ import {
   achatsDeLaPiece, clePiece,
 } from "./shared/maintenance/pieces.js";
 import { preparerLot } from "./maintenance-lots.js";
+import { rattacherLignes } from "./maintenance-articles.js";
 import { fusionnerConfig, avecEtat } from "./shared/caisse/index.js";
 import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
 
@@ -146,6 +147,8 @@ async function soumettreDemandePieces(request) {
   const doublons = doublonsPieces(d0, autres);
   if (doublons.length && d0.justificationDoublon.length < 4) refus(`Pièce déjà demandée pour ${d0.immat} (${doublons[0].demande}) : justifier le doublon pour soumettre.`);
   const config = await lireConfigCaisse();
+  // Lot P1 : chaque ligne pointe sur une fiche article (choisie, de même référence, ou provisoire « à valider »)
+  d0.lignes = await rattacherLignes(d0, u);
   const now = Date.now();
   const refMiroir = db().doc(`demandes/${idMiroir(id)}`);
   await db().runTransaction(async (tx) => {
@@ -190,6 +193,13 @@ async function deciderDemandePieces(request) {
     if (!s.exists) refus("Demande introuvable.", "not-found");
     const d = { id, ...s.data() };
     if (Number(request.data?.version) && Number(request.data.version) !== (d.version || 1)) refus("La demande a changé depuis votre lecture : rouvrez-la.");
+    // Lot P1 : le visa technique (M. Boris Anoma) exige des fiches articles validées (annexe B : pas d'achat sur fiche provisoire)
+    if (request.data?.decision === "valider" && d.statut === "a_valider" && d.etape === 2) {
+      const ids = [...new Set((d.lignes || []).map((l) => l.articleId).filter(Boolean))];
+      const fiches = await Promise.all(ids.map((x) => tx.get(db().doc(`mnt_articles/${x}`))));
+      const aValider = fiches.filter((f) => f.exists && f.data().statut !== "active");
+      if (aValider.length) refus(`Fiche article à valider avant le visa technique : ${aValider.map((f) => `${f.data().code} (${f.data().designation})`).join(", ")}. Ouvrez la fiche depuis la ligne et validez-la.`);
+    }
     const n = metier(() => decider(d, { decision: ["valider", "refuser", "renvoyer"].includes(request.data?.decision) ? request.data.decision : "", u, note: request.data?.note, at: now }));
     const m = await tx.get(refMiroir);
     if (m.exists) tx.set(refMiroir, avecEtat(miroirApresDecision(m.data(), n, now)));

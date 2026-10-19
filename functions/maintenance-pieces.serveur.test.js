@@ -106,6 +106,12 @@ describe("Maintenance M2 — demande de pièces (serveur)", () => {
     await expect(C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"))).rejects.toThrow(/pas à vous/);
     await C.deciderDemandePieces(req("sup", { id, decision: "valider" }, "SUP"));
     expect(envoyes.at(-1).tokens).toEqual(["jeton-boris"]);
+    // Lot P1 : la ligne pointe sur une fiche provisoire, à valider avant le visa technique
+    const fiche = pdr(id).lignes[0];
+    expect(fiche).toMatchObject({ articleCode: "LS-PIE-FRE-000001", articleStatut: "a_valider" });
+    await expect(C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"))).rejects.toThrow(/Fiche article à valider.*LS-PIE-FRE-000001/);
+    const A = (await import("./maintenance-articles.js")).COMMANDES_ARTICLES;
+    await A.changerStatutArticle(req("boris", { id: fiche.articleId, action: "valider" }, "TECH"));
     await C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"));
     await expect(C.deciderDemandePieces(req("tano", { id, decision: "valider" }, "RAF"))).rejects.toThrow(/Devis/);
     await C.joindreDevisPieces(req("dem", { id, devis: [{ id: "d", path: "photos/caisse/devis.pdf", url: "https://firebasestorage.googleapis.com/d.pdf", nom: "Devis CFAO", pdf: true }] }));

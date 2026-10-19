@@ -24,6 +24,8 @@ import {
 import { HORS_SITE, superviseursPour } from "../../functions/shared/operations/index.js";
 import { commandeMnt } from "./maintenance-service";
 import { exporterFiche } from "../FicheActivite";
+import { Referentiel, FicheArticle, ChoixArticle, EditeurArticle, PastilleArticle, useArticles, useGabarits } from "./Articles";
+import { articlePourLigne, refPrincipale } from "../../functions/shared/maintenance/articles.js";
 import { ficheDemandeAchat } from "../fiches";
 
 const Pastille = ({ d }) => (
@@ -47,10 +49,12 @@ function useReferentiel(nom, champ) {
 // ---------------------------------------------------------------- Liste
 export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], preset, onBack, onToast }) {
   const demandes = useDemandesPieces();
+  const articles = useArticles();
+  const { gabarits } = useGabarits();
   const [onglet, setOnglet] = useState("moi");
   const [form, setForm] = useState(preset ? { ...preset } : null);
   const [ouverte, setOuverte] = useState(null);
-  const [catalogue, setCatalogue] = useState(false);
+  const [referentiel, setReferentiel] = useState(false);
   if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const aMoi = demandes.filter((d) => peutDecider(d, session));
   // Urgentes et critiques d'abord (même circuit complet, sans plafond : réponse de David du 17/10/2026)
@@ -58,14 +62,15 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   const liste = (onglet === "moi" ? aMoi : onglet === "mes" ? demandes.filter((d) => d.demandeur?.uid === session.uid) : demandes)
     .sort((a, b) => (onglet === "moi" ? rangUrgence(a) - rangUrgence(b) : 0) || (b.majLe || 0) - (a.majLe || 0));
   const fiche = ouverte && demandes.find((d) => d.id === ouverte);
-  if (form) return <FormulairePieces initial={form} session={session} cfgOps={cfgOps} sites={sites} entries={entries} stock={stock} demandes={demandes} onToast={onToast} onClose={(id) => { setForm(null); if (id) setOuverte(id); }} />;
+  if (referentiel) return <Referentiel session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onBack={() => setReferentiel(false)} />;
+  if (form) return <FormulairePieces initial={form} session={session} cfgOps={cfgOps} sites={sites} entries={entries} stock={stock} demandes={demandes} articles={articles || []} gabarits={gabarits} onToast={onToast} onClose={(id) => { setForm(null); if (id) setOuverte(id); }} />;
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
       <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xl font-black text-ls-blue-700">Demandes d'achat</h2>
         <div className="flex gap-1.5">
-          {(session.support || session.roleMaintenance === "responsable" || ["RAF", "DG"].includes(session.roleCaisse) || (cfgOps?.maintenance || []).some((x) => x.uid === session.uid)) && <button onClick={() => setCatalogue(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Catalogue</button>}
+          <button onClick={() => setReferentiel(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Référentiel des pièces</button>
           <button onClick={() => setForm({})} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle</button>
         </div>
       </div>
@@ -87,8 +92,24 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
         ))}
         {!liste.length && <p className="text-sm text-slate-500">Aucune demande.</p>}
       </Carte>
-      {catalogue && <FenetreCatalogue onToast={onToast} onClose={() => setCatalogue(false)} />}
-      {fiche && <FichePieces d={fiche} session={session} cfgOps={cfgOps} onToast={onToast} onModifier={() => { setForm(fiche); setOuverte(null); }} onClose={() => setOuverte(null)} />}
+      {fiche && <FichePieces d={fiche} session={session} cfgOps={cfgOps} articles={articles || []} gabarits={gabarits} stock={stock} demandes={demandes} onToast={onToast} onModifier={() => { setForm(fiche); setOuverte(null); }} onClose={() => setOuverte(null)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Fiche article d'une ligne (lot P1)
+function FicheDeLaLigne({ l, articles, onChoisir, onRetirer, onVoir }) {
+  const a = l.articleId ? articles.find((x) => x.id === l.articleId) : null;
+  const auto = !l.articleId ? articlePourLigne(l, articles) : null;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 mb-2 text-xs flex items-center gap-2 flex-wrap">
+      {a ? <>
+        <button onClick={() => onVoir(a)} className="font-mono font-bold text-ls-blue-700 underline">{a.code}</button><PastilleArticle a={a} />
+        {a.statut === "a_valider" && <span className="text-amber-800">à valider avant le visa technique</span>}
+        <button onClick={onRetirer} className="ml-auto text-slate-500 underline">retirer</button>
+      </> : auto ? <span>Fiche trouvée par la référence : <b className="font-mono">{auto.code}</b> (rattachée à la soumission)</span>
+        : <span className="text-slate-600">Sans fiche : une fiche provisoire sera créée à la soumission (validée par M. Boris Anoma avant son visa).</span>}
+      <button onClick={onChoisir} className="px-2 py-1 rounded bg-ls-blue-700 text-white font-bold">{a ? "Changer" : "Choisir dans le référentiel"}</button>
     </div>
   );
 }
@@ -97,13 +118,18 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
 const ligneVide = () => ({ famille: "", sousSysteme: "", composant: "", designation: "", ref: "", marque: "", unite: "pièce", qte: 1, pu: "", fournisseur: "", photos: [], motifMalgreStock: "" });
 /** Constructeur = premier mot de la marque du registre ; modèle = la marque complète (ex. SINOTRUCK / SINOTRUCK HOWO 8X4) */
 const constructeur = (e) => String(e?.marque || "").split(/\s+/)[0] || "";
-function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, demandes, onToast, onClose }) {
-  const catalogue = useReferentiel("catalogue", "items");
+function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, demandes, articles, gabarits, onToast, onClose }) {
   const fournisseurs = useReferentiel("fournisseurs", "noms");
   const [d, setD] = useState({ site: "", immat: "", compteur: "", origine: "", lien: null, nature: "remplacement", urgence: "normale", motif: "", dateSouhaitee: "", lieuLivraison: "", acheminement: "",
     receptionnaire: "", immobilise: false, superviseur: null, justificationDoublon: "", motifReachat: "", devis: [], ...initial, lignes: initial.lignes?.length ? initial.lignes : [ligneVide()] });
   const [envoi, setEnvoi] = useState(false);
   const [scan, setScan] = useState(null);
+  // Lot P1 : fiche article de chaque ligne (choix dans le référentiel, ou fiche provisoire « pièce introuvable »)
+  const [choix, setChoix] = useState(null);
+  const [introuvable, setIntrouvable] = useState(null);
+  const [ficheVue, setFicheVue] = useState(null);
+  const choisirArticle = (i, a) => majLigne(i, { articleId: a.id, articleCode: a.code, articleStatut: a.statut, designation: a.designation, ref: refPrincipale(a) || d.lignes[i].ref,
+    famille: a.famille, sousSysteme: a.sousSysteme || d.lignes[i].sousSysteme, unite: a.unite || d.lignes[i].unite });
   // Filtres en cascade (avenant V94, §4.1) : type d'engin → constructeur → modèle → matériel
   const e0 = getEngin(initial.immat);
   const [filtre, setFiltre] = useState({ famille: e0?.famille || "", constructeur: constructeur(e0), modele: e0?.marque || "" });
@@ -126,7 +152,9 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   const rea = reachats(dd, demandes);
   const [reachatServeur, setReachatServeur] = useState(false);
   const motifReachatRequis = reachatRecent(rea) || reachatServeur;
-  const sugg = (famille) => catalogue.filter((c) => (!famille || c.famille === famille) && (!engin?.marque || !c.marque || c.marque === engin.marque));
+  // Suggestions : fiches du référentiel utilisables, de la famille, et des marques du matériel quand la fiche en précise
+  const sugg = (famille) => articles.filter((c) => ["active", "a_valider"].includes(c.statut) && (!famille || c.famille === famille)
+    && (!engin?.marque || !(c.marques || []).length || c.marques.some((m) => engin.marque.toUpperCase().includes(m) || m.includes(engin.marque.toUpperCase()))));
   const ajouterPhoto = async (i, file) => {
     setPhotoEnCours(i);
     try { const p = await envoyerPhotoCaisse(await compresserImage(file), `Pièce ligne ${i + 1}`); majLigne(i, { photos: [...(d.lignes[i].photos || []), p] }); }
@@ -194,13 +222,14 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         const suffit = dispo.some((x) => x.quantite >= (Number(l.qte) || 0));
         return (
           <Carte key={i} titre={`Ligne ${i + 1}${l.qte && l.pu ? ` · ${formatF(totalLigne(nettoyerLigne(l)))}` : ""}`}>
+            <FicheDeLaLigne l={l} articles={articles} onChoisir={() => setChoix(i)} onRetirer={() => majLigne(i, { articleId: null, articleCode: null, articleStatut: null })} onVoir={(a) => setFicheVue(a.id)} />
             <button type="button" onClick={() => setScan(i)} className="mb-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><ScanLine className="w-4 h-4" /> Scanner l'étiquette QR de la pièce</button>
             <div className="grid grid-cols-2 gap-2">
               <Champ label="Système / famille"><Select value={l.famille} onChange={(e) => majLigne(i, { famille: e.target.value, sousSysteme: "" })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(FAMILLES_PIECES).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</Select></Champ>
               <Champ label="Sous-ensemble"><input list={`ss-${i}`} value={l.sousSysteme} onChange={(e) => majLigne(i, { sousSysteme: e.target.value })} className={classeChamp} /><datalist id={`ss-${i}`}>{sousSystemes.map((x) => <option key={x} value={x} />)}</datalist></Champ>
             </div>
-            <Champ label="Désignation exacte" requis><input list={`des-${i}`} value={l.designation} onChange={(e) => { const c = s.find((x) => x.designation === e.target.value); majLigne(i, { designation: e.target.value, ...(c ? { ref: c.ref, unite: c.unite, sousSysteme: l.sousSysteme || c.sousSysteme } : {}) }); }} className={classeChamp} />
-              <datalist id={`des-${i}`}>{[...new Map(s.map((c) => [c.designation, c])).values()].map((c) => <option key={c.designation} value={c.designation}>{c.ref}</option>)}</datalist></Champ>
+            <Champ label="Désignation exacte" requis><input list={`des-${i}`} value={l.designation} onChange={(e) => { const c = s.find((x) => x.designation === e.target.value); if (c) choisirArticle(i, c); else majLigne(i, { designation: e.target.value, articleId: null, articleCode: null, articleStatut: null }); }} className={classeChamp} />
+              <datalist id={`des-${i}`}>{[...new Map(s.map((c) => [c.designation, c])).values()].map((c) => <option key={c.id} value={c.designation}>{c.code} · {refPrincipale(c)}</option>)}</datalist></Champ>
             {dispo.length > 0 && (
               <div className={`rounded-lg border p-2 mb-2 text-xs ${suffit ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 bg-slate-50 text-slate-700"}`}>
                 📦 En stock : {dispo.map((x) => `${x.site} ${x.quantite}`).join(" · ")}{suffit ? " — préférez une sortie interne (Pièce changée, prise du stock)." : ""}
@@ -208,7 +237,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
               </div>
             )}
             <div className="grid grid-cols-2 gap-2">
-              <Champ label="Référence fabricant / compatible" requis={refExigee(l, d)}><input value={l.ref} onChange={(e) => majLigne(i, { ref: e.target.value })} className={classeChamp} placeholder="Réf. OEM vérifiée" /></Champ>
+              <Champ label="Référence fabricant / compatible" requis={refExigee(l, d)}><input value={l.ref} onChange={(e) => majLigne(i, { ref: e.target.value, ...(l.articleId ? { articleId: null, articleCode: null, articleStatut: null } : {}) })} className={classeChamp} placeholder="Réf. OEM vérifiée" /></Champ>
               <Champ label="Composant / précision"><input value={l.composant} onChange={(e) => majLigne(i, { composant: e.target.value })} className={classeChamp} /></Champ>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -230,6 +259,13 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
       })}
       <datalist id="fournisseurs-pdr">{fournisseurs.map((f) => <option key={f} value={f} />)}</datalist>
       <button onClick={() => maj({ lignes: [...d.lignes, ligneVide()] })} className="w-full py-2.5 rounded-xl bg-white border-2 border-dashed border-slate-300 text-slate-700 font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
+      {choix !== null && <ChoixArticle articles={articles} stock={stock} rechercheInitiale={d.lignes[choix]?.ref || d.lignes[choix]?.designation || ""} onClose={() => setChoix(null)}
+        onChoisir={(a) => { choisirArticle(choix, a); setChoix(null); }} onIntrouvable={(q) => { setIntrouvable({ i: choix, q }); setChoix(null); }} />}
+      {introuvable && <EditeurArticle provisoire articles={articles} gabarits={gabarits} session={session} cfgOps={cfgOps} onToast={onToast}
+        initial={{ designation: d.lignes[introuvable.i]?.designation || introuvable.q, famille: d.lignes[introuvable.i]?.famille || "", sousSysteme: d.lignes[introuvable.i]?.sousSysteme || "",
+          references: d.lignes[introuvable.i]?.ref ? [{ type: "constructeur", valeur: d.lignes[introuvable.i].ref }] : undefined, photos: d.lignes[introuvable.i]?.photos || [], marques: engin?.marque ? [engin.marque] : [] }}
+        onClose={(id, r) => { if (id) majLigne(introuvable.i, { articleId: id, articleCode: r?.code || null, articleStatut: "a_valider" }); setIntrouvable(null); }} />}
+      {ficheVue && articles.find((a) => a.id === ficheVue) && <FicheArticle a={articles.find((a) => a.id === ficheVue)} articles={articles} gabarits={gabarits} session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onClose={() => setFicheVue(null)} onOuvrir={setFicheVue} />}
       {scan !== null && <Scanner titre="Scanner l'étiquette de la pièce" onClose={() => setScan(null)} onResultat={(t) => {
         const q = lireQr(t); const a = q.sorte === "article" ? stock.find((x) => x.id === q.id) : null;
         if (a) majLigne(scan, { designation: a.part, ref: a.ref || d.lignes[scan].ref, ...(a.categorie && FAMILLES_PIECES[a.categorie] ? { famille: a.categorie } : {}) });
@@ -266,8 +302,10 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
 }
 
 // ---------------------------------------------------------------- Fiche (§14 à §16)
-function FichePieces({ d, session, cfgOps, onToast, onModifier, onClose }) {
+function FichePieces({ d, session, cfgOps, articles = [], gabarits, stock = [], demandes = [], onToast, onModifier, onClose }) {
   const [action, setAction] = useState(null);
+  const [ficheVue, setFicheVue] = useState(null);
+  const ficheArt = ficheVue && articles.find((a) => a.id === ficheVue);
   const moi = session.uid;
   const peutModifier = d.demandeur?.uid === moi && ["brouillon", "renvoyee"].includes(d.statut);
   const gestion = ["RAF", "DG"].includes(session.roleCaisse) || session.support;
@@ -291,7 +329,8 @@ function FichePieces({ d, session, cfgOps, onToast, onModifier, onClose }) {
       {d.lignes.map((l, i) => (
         <div key={i} className="py-1.5 border-b border-slate-100 text-xs flex gap-2">
           {l.photos?.[0] && <a href={l.photos[0].url} target="_blank" rel="noreferrer"><img src={l.photos[0].url} alt="" className="w-10 h-10 object-cover rounded" /></a>}
-          <div className="flex-1"><b>{l.qte} {l.unite} × {l.designation}</b>{l.ref ? ` (${l.ref})` : ""} · {l.fournisseur}{l.motifMalgreStock ? <div className="text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}<div className="text-slate-500">Reçu {l.recue || 0}{l.nonConforme ? ` · ${l.nonConforme} non conforme(s)` : ""} · monté {l.montee || 0}</div></div>
+          <div className="flex-1"><b>{l.qte} {l.unite} × {l.designation}</b>{l.ref ? ` (${l.ref})` : ""} · {l.fournisseur}
+            {l.articleId && (() => { const a = articles.find((x) => x.id === l.articleId); return <button onClick={() => setFicheVue(l.articleId)} className="ml-1 inline-flex items-center gap-1 align-middle"><span className="font-mono text-ls-blue-700 underline">{l.articleCode}</span>{a && <PastilleArticle a={a} />}</button>; })()}{l.motifMalgreStock ? <div className="text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}<div className="text-slate-500">Reçu {l.recue || 0}{l.nonConforme ? ` · ${l.nonConforme} non conforme(s)` : ""} · monté {l.montee || 0}</div></div>
           <b>{formatF(totalLigne(l))}</b>
         </div>
       ))}
@@ -326,6 +365,7 @@ function FichePieces({ d, session, cfgOps, onToast, onModifier, onClose }) {
       <div className="text-xs font-bold text-slate-500 uppercase mt-3 mb-1">Historique</div>
       {(d.histo || []).slice().reverse().map((h, k) => <div key={k} className="text-[11px] py-0.5"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
       {action && <FenetreAction d={d} action={action} onToast={onToast} onClose={() => setAction(null)} />}
+      {ficheArt && <FicheArticle a={ficheArt} articles={articles} gabarits={gabarits} session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onClose={() => setFicheVue(null)} onOuvrir={setFicheVue} />}
     </Fenetre>
   );
 }
@@ -385,36 +425,6 @@ function FenetreAction({ d, action, onToast, onClose }) {
       {!["montage", "livraison"].includes(action) && <Champ label={motifRequis ? "Motif" : "Commentaire"} requis={motifRequis}><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>}
       <button disabled={envoi || (motifRequis && note.trim().length < 4) || (action === "reception" && !bl.trim())} onClick={go}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
-    </Fenetre>
-  );
-}
-
-// ---------------------------------------------------------------- Catalogue des pièces compatibles (§13)
-function FenetreCatalogue({ onToast, onClose }) {
-  const source = useReferentiel("catalogue", "items");
-  const [items, setItems] = useState(null);
-  const [filtre, setFiltre] = useState("");
-  const [envoi, setEnvoi] = useState(false);
-  useEffect(() => { if (items === null && source.length) setItems(source.map((x) => ({ ...x }))); }, [source]); // eslint-disable-line react-hooks/exhaustive-deps
-  const l = items || [];
-  const maj = (i, c) => setItems(l.map((x, j) => (j === i ? { ...x, ...c } : x)));
-  const visibles = l.map((x, i) => ({ x, i })).filter(({ x }) => !filtre || `${x.marque} ${x.designation} ${x.ref} ${x.alternative || ""}`.toUpperCase().includes(filtre.toUpperCase()));
-  return (
-    <Fenetre titre={`Catalogue des pièces (${l.length})`} onClose={onClose}>
-      <p className="text-xs text-slate-600 mb-2">Alimenté par chaque demande soumise. Le responsable Maintenance vérifie la compatibilité par marque / modèle, indique les références alternatives et valide.</p>
-      <input value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder="Rechercher (marque, désignation, référence)" className={`${classeChamp} mb-2`} />
-      {visibles.slice(0, 80).map(({ x, i }) => (
-        <div key={i} className="py-1.5 border-b border-slate-100 grid grid-cols-6 gap-1 text-xs items-center">
-          <input value={x.marque || ""} onChange={(e) => maj(i, { marque: e.target.value })} className="border rounded px-1 py-1 col-span-1" placeholder="Marque" />
-          <input value={x.designation} onChange={(e) => maj(i, { designation: e.target.value })} className="border rounded px-1 py-1 col-span-2" />
-          <input value={x.ref || ""} onChange={(e) => maj(i, { ref: e.target.value })} className="border rounded px-1 py-1" placeholder="Réf." />
-          <input value={x.alternative || ""} onChange={(e) => maj(i, { alternative: e.target.value })} className="border rounded px-1 py-1" placeholder="Altern." />
-          <span className="flex items-center gap-1"><input type="checkbox" checked={!!x.valide} onChange={(e) => maj(i, { valide: e.target.checked })} title="Validée" /><button onClick={() => setItems(l.filter((_, j) => j !== i))} className="text-red-600"><Trash2 className="w-3.5 h-3.5" /></button></span>
-        </div>
-      ))}
-      <button onClick={() => setItems([...l, { marque: "", famille: "autre", sousSysteme: "", designation: "Nouvelle pièce", ref: "", alternative: "", unite: "pièce", valide: false }])} className="mt-2 text-xs font-bold text-ls-blue-700">+ Ajouter une pièce</button>
-      <button disabled={envoi || items === null} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "enregistrerCatalogue", { items: l }, "Catalogue enregistré")) onClose(); else setEnvoi(false); }}
-        className="mt-3 w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer le catalogue"}</button>
     </Fenetre>
   );
 }
