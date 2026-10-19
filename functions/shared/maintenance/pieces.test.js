@@ -13,6 +13,7 @@ const DEM = { uid: "dem", nom: "MECANICIEN" }; const SUP = { uid: "sup", nom: "S
 const BORIS = { uid: "boris", nom: "BORIS", roleCaisse: "TECH" }; const TANO = { uid: "tano", nom: "TANO", roleCaisse: "RAF" }; const DG = { uid: "dg", nom: "SOULAMA", roleCaisse: "DG" };
 const ligne = (o = {}) => nettoyerLigne({ famille: "freinage", designation: "Plaquettes de frein", ref: "wva-29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [{ path: "photos/caisse/a.jpg", url: "https://x/a.jpg" }], ...o });
 const base = () => ({ id: "PDR-2026-000001", ...nettoyerEntete({ site: "Tongon", immat: "1791lr01", origine: "panne", nature: "remplacement", motif: "Freinage défaillant" }),
+  ticket: { id: "t1", numero: "PAN-2026-10-0001", site: "Tongon", immat: "1791LR01" },
   demandeur: DEM, superviseur: { uid: "sup", nom: "SUP TONGON" }, lignes: [ligne(), ligne({ designation: "Disque", ref: "D-1", qte: 1, pu: 120000 })], statut: "a_valider", etape: 1, version: 1, visas: [], devis: [] });
 
 describe("M2 — saisie et contrôles", () => {

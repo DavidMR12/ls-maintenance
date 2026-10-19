@@ -85,11 +85,12 @@ beforeEach(() => {
   base.clear(); envoyes.length = 0;
   ecrire("ops_config/config", { responsables: [], superviseurs: [{ uid: "sup", nom: "SUP TONGON", sites: ["Tongon"] }], maintenance: [{ uid: "boris", nom: "BORIS" }] });
   for (const [uid, c] of [["boris", "TECH"], ["tano", "RAF"], ["dg", "DG"], ["caisse", "CAISSE"]]) ecrire(`utilisateurs/${uid}`, { nom: uid.toUpperCase(), roleCaisse: c });
-  for (const uid of ["sup", "boris", "tano", "dg", "caisse", "dem"]) ecrire(`push_tokens/${uid}`, { uid, token: `jeton-${uid}` });
+  for (const uid of ["sup", "boris", "tano", "dg", "caisse", "dem"]) ecrire(`push_tokens/${uid}`, { uid, token: `jeton-${uid}` });  // Lot P3 : ticket de panne lié aux demandes (exigé avant l'accord final pour une panne)
+  ecrire("entries/t1", { type: "panne", site: "Tongon", camion: "1791LR01", ticket_numero: "PAN-2026-10-0001", ts: "2026-10-17T08:00:00Z", description: "Freins" });
 });
 
 const brouillon = async () => (await C.enregistrerDemandePieces(req("dem", {
-  site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Freinage défaillant", urgence: "critique",
+  site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Freinage défaillant", urgence: "critique", ticketId: "t1",
   superviseur: { uid: "sup", nom: "SUP TONGON" },
   lignes: [{ famille: "freinage", designation: "Plaquettes de frein", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo] }],
 }))).id;
@@ -214,3 +215,70 @@ describe("Avenant V94 — achats en un seul couloir (serveur)", () => {
   });
 });
 
+
+describe("Lot P3 — ticket lié et urgence incomplète (serveur)", () => {
+  const entete = { site: "Tongon", immat: "1791LR01", nature: "remplacement", motif: "Besoin", superviseur: { uid: "sup", nom: "SUP TONGON" } };
+  const ligne = (o = {}) => ({ famille: "freinage", designation: "Plaquettes de frein", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo], ...o });
+  const A = async () => (await import("./maintenance-articles.js")).COMMANDES_ARTICLES;
+  /** Fiches validées et compatibles (lots P1 / P2) pour atteindre l'accord final */
+  async function jusquALaDirection(id) {
+    await C.soumettreDemandePieces(req("dem", { id }));
+    await C.deciderDemandePieces(req("sup", { id, decision: "valider" }, "SUP"));
+    const X = await A();
+    for (const l of pdr(id).lignes) {
+      if (base.get(`mnt_articles/${l.articleId}`).data.statut !== "active") {
+        await X.modifierArticle(req("boris", { id: l.articleId, v: { ...base.get(`mnt_articles/${l.articleId}`).data, references: [{ valeur: l.ref || "X-REF" }] } }, "TECH"));
+        await X.changerStatutArticle(req("boris", { id: l.articleId, action: "valider" }, "TECH"));
+      }
+      await X.enregistrerCompatibilite(req("boris", { articleId: l.articleId, entree: { portee: "materiel", immat: "1791LR01", statut: "validee_ls", source: "Essai" } }, "TECH"));
+    }
+    await C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"));
+    await C.joindreDevisPieces(req("dem", { id, devis: [{ id: "d", path: "photos/caisse/devis.pdf", url: "https://firebasestorage.googleapis.com/d.pdf", nom: "Devis", pdf: true }] }));
+    await C.deciderDemandePieces(req("tano", { id, decision: "valider" }, "RAF"));
+  }
+
+  it("ticket choisi : instantané relu sur le ticket, origine déduite ; demande Caisse avec le n° du ticket", async () => {
+    const { id } = await C.enregistrerDemandePieces(req("dem", { ...entete, ticketId: "t1", lignes: [ligne()] }));
+    expect(pdr(id)).toMatchObject({ origine: "panne", lien: "t1", ticket: { id: "t1", numero: "PAN-2026-10-0001", site: "Tongon", immat: "1791LR01" } });
+    await expect(C.enregistrerDemandePieces(req("dem", { ...entete, ticketId: "inconnu", lignes: [ligne()] }))).rejects.toThrow(/introuvable/);
+    await C.soumettreDemandePieces(req("dem", { id }));
+    expect(miroir(id).origine).toMatchObject({ ticket: "PAN-2026-10-0001" });
+  });
+
+  it("sans ticket : motif structuré exigé (préventif, stock…) ; panne sans ticket soumise mais refusée à l'accord final", async () => {
+    const a = await C.enregistrerDemandePieces(req("dem", { ...entete, origine: "entretien", lignes: [ligne()] }));
+    await expect(C.soumettreDemandePieces(req("dem", { id: a.id }))).rejects.toThrow(/motif sans ticket/);
+    await C.enregistrerDemandePieces(req("dem", { id: a.id, ...entete, origine: "entretien", motifSansTicket: { code: "preventif" }, lignes: [ligne()] }));
+    await C.soumettreDemandePieces(req("dem", { id: a.id }));
+    expect(pdr(a.id).statut).toBe("a_valider");
+    const b = await C.enregistrerDemandePieces(req("dem", { ...entete, immat: "1791LR01", origine: "panne", lignes: [ligne({ ref: "WVA29088" })] }));
+    await jusquALaDirection(b.id);
+    await expect(C.deciderDemandePieces(req("dg", { id: b.id, decision: "valider" }, "DG"))).rejects.toThrow(/choisir le ticket avant la validation finale/);
+    await C.lierTicketDemande(req("dem", { id: b.id, ticketId: "t1", motif: "Ticket retrouvé" }));
+    await expect(C.lierTicketDemande(req("autre", { id: b.id, ticketId: "t1", motif: "x" }))).rejects.toThrow(/demandeur/);
+    expect(pdr(b.id).liaisons.at(-1)).toMatchObject({ avant: "Aucun", apres: "Ticket PAN-2026-10-0001", motif: "Ticket retrouvé", par: { uid: "dem" } });
+    await C.deciderDemandePieces(req("dg", { id: b.id, decision: "valider" }, "DG"));
+    expect(pdr(b.id).statut).toBe("approuvee");
+  });
+
+  it("divergence de site ou de matériel avec le ticket : justification exigée", async () => {
+    const { id } = await C.enregistrerDemandePieces(req("dem", { ...entete, immat: "1745KE01", ticketId: "t1", lignes: [ligne()] }));
+    await expect(C.soumettreDemandePieces(req("dem", { id }))).rejects.toThrow(/Matériel du ticket 1791LR01 ≠ matériel de la demande 1745KE01/);
+    await C.enregistrerDemandePieces(req("dem", { id, ...entete, immat: "1745KE01", ticketId: "t1", justificationDivergence: "Pièce prise sur le camion jumeau", lignes: [ligne()] }));
+    await C.soumettreDemandePieces(req("dem", { id }));
+    expect(pdr(id).statut).toBe("a_valider");
+  });
+
+  it("urgence incomplète : soumise sans photo ni référence (justifiée), accord final refusé avant régularisation, visas gardés", async () => {
+    const { id } = await C.enregistrerDemandePieces(req("dem", { ...entete, ticketId: "t1", urgence: "critique", lignes: [ligne({ ref: "", photos: [] })] }));
+    await expect(C.soumettreDemandePieces(req("dem", { id }))).rejects.toThrow(/référence|photo/);
+    await C.enregistrerDemandePieces(req("dem", { id, ...entete, ticketId: "t1", urgence: "critique", incomplet: true, justificationIncomplet: "Camion bloqué sur la piste, plaque illisible", lignes: [ligne({ ref: "", photos: [] })] }));
+    await jusquALaDirection(id);
+    await expect(C.deciderDemandePieces(req("dg", { id, decision: "valider" }, "DG"))).rejects.toThrow(/régulariser/);
+    await C.regulariserLignesPieces(req("dem", { id, lignes: [{ index: 0, ref: "wva29087", photos: [photo] }] }));
+    expect(pdr(id)).toMatchObject({ incomplet: false, etape: 4, statut: "a_valider" });
+    expect(pdr(id).lignes[0]).toMatchObject({ ref: "WVA29087" });
+    await C.deciderDemandePieces(req("dg", { id, decision: "valider" }, "DG"));
+    expect(pdr(id).statut).toBe("approuvee");
+  });
+});

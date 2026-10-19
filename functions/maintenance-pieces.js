@@ -15,8 +15,9 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import {
   nettoyerLigne, nettoyerEntete, controlerSoumission, doublonsPieces, decider, recevoir, monter, peutCloturer, demandeMiroir, miroirApresDecision,
   idMiroir, quiPrevenir, ETAPES, norm, totalLigne, estPneu, stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, URGENCES,
-  achatsDeLaPiece, clePiece,
+  achatsDeLaPiece, clePiece, lignesARegulariser, refExigee,
 } from "./shared/maintenance/pieces.js";
+import { instantaneTicket, origineDuTicket, estTicket, nettoyerMotifSansTicket, divergencesTicket, MOTIFS_SANS_TICKET } from "./shared/maintenance/tickets.js";
 import { preparerLot } from "./maintenance-lots.js";
 import { rattacherLignes, compatibilitesAConfirmer } from "./maintenance-articles.js";
 import { fusionnerConfig, avecEtat } from "./shared/caisse/index.js";
@@ -82,6 +83,16 @@ async function historiqueAchats() {
 const jourIso = (ms) => new Date(ms).toISOString().slice(0, 10);
 const histo = (u, action, note = "") => ({ at: Date.now(), par: u ? signature(u) : { uid: null, nom: "Système" }, action, note });
 
+/** Ticket lié choisi par son id : relu dans `entries` (lien explicite, instantané pour l'affichage) */
+async function lireTicket(id) {
+  const t = texte(id, 60);
+  if (!t) return null;
+  const s = await db().doc(`entries/${t}`).get();
+  if (!s.exists || !estTicket(s.data())) refus("Ticket lié introuvable (panne, incident ou accident).");
+  return instantaneTicket({ id: s.id, ...s.data() });
+}
+const libelleLien = (d) => (d?.ticket?.numero ? `Ticket ${d.ticket.numero}` : d?.motifSansTicket ? `Sans ticket : ${MOTIFS_SANS_TICKET[d.motifSansTicket.code]}${d.motifSansTicket.precision ? ` (${d.motifSansTicket.precision})` : ""}` : "Aucun");
+
 // ---------------------------------------------------------------- Brouillon et soumission
 /** Création ou modification (brouillon, ou renvoyée pour correction) par le demandeur */
 async function enregistrerDemandePieces(request) {
@@ -91,6 +102,10 @@ async function enregistrerDemandePieces(request) {
   const lignes = (Array.isArray(v.lignes) ? v.lignes : []).slice(0, 40).map((l) => ({ ...nettoyerLigne(l), photos: piecesJointes(l.photos) }));
   const superviseur = v.superviseur?.uid ? { uid: texte(v.superviseur.uid, 128), nom: texte(v.superviseur.nom, 80) } : null;
   const devis = piecesJointes(v.devis);
+  // Lot P3 : ticket lié relu côté serveur ; il préremplit l'origine ; le motif sans ticket n'a de sens que sans ticket
+  entete.ticket = await lireTicket(v.ticketId ?? v.ticket?.id ?? v.lien);
+  entete.lien = entete.ticket?.id || null;
+  if (entete.ticket) { entete.motifSansTicket = null; if (!entete.origine) entete.origine = origineDuTicket(entete.ticket); }
   const id = texte(v.id, 30);
   if (id) {
     const ref = db().doc(`mnt_demandes/${id}`);
@@ -100,7 +115,9 @@ async function enregistrerDemandePieces(request) {
       const d = s.data();
       if (d.demandeur.uid !== u.uid && !u.support) refus("Seul le demandeur modifie sa demande.", "permission-denied");
       if (!["brouillon", "renvoyee"].includes(d.statut)) refus("Demande en cours de validation : elle ne se modifie plus (renvoi pour correction nécessaire).");
-      tx.update(ref, { ...entete, lignes, superviseur, devis, majLe: Date.now(), histo: FieldValue.arrayUnion(histo(u, "Modifiée")) });
+      const lienChange = libelleLien(d) !== libelleLien(entete);
+      tx.update(ref, { ...entete, lignes, superviseur, devis, majLe: Date.now(), histo: FieldValue.arrayUnion(histo(u, "Modifiée")),
+        ...(lienChange && d.statut !== "brouillon" ? { liaisons: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), avant: libelleLien(d), apres: libelleLien(entete), motif: "Correction après renvoi" }) } : {}) });
     });
     return { ok: true, id };
   }
@@ -362,7 +379,7 @@ async function monterPiece(request) {
     // Pneus : le montage se fait dans le registre Pneumatiques (position, n° de série) ; ici on trace seulement la demande
     if (!pneu) tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "piece_changee", maintenancier: texte(request.data?.technicien, 80) || u.nom, statut: "termine", site: d.site, camion: d.immat,
       piece: l.designation, quantite: q, provenance: "demande_pieces", validation: "validee", validatedBy: u.nom, validatedAt: new Date(now).toISOString(), ot_numero: texte(request.data?.ot, 30) || null,
-      stockId: a?.ref.id || null, pdr: id, montant: null, description: `Montage ${id}` });
+      stockId: a?.ref.id || null, pdr: id, ticket_lie: d.ticket?.id || d.lien || null, montant: null, description: `Montage ${id}` });
     const cloture = peutCloturer(n);
     tx.update(ref, { lignes: n.lignes, statut: cloture ? "cloturee" : n.statut, ...(n.monteeLe ? { monteeLe: n.monteeLe } : {}), ...(cloture ? { clotureeLe: now } : {}), majLe: now,
       histo: FieldValue.arrayUnion(histo(u, `Monté : ${q} × ${l.designation}`, `${texte(request.data?.technicien, 80)}${request.data?.ot ? ` · ${texte(request.data.ot, 30)}` : ""}`)) });
@@ -370,8 +387,82 @@ async function monterPiece(request) {
   return { ok: true };
 }
 
+/**
+ * Lot P3 — changement du ticket lié (ou du motif sans ticket) : le demandeur tant que la demande n'est pas approuvée,
+ * M. Boris Anoma, le responsable Maintenance, la Direction ou le support ensuite ; motif obligatoire dès la soumission ;
+ * l'ancien lien reste dans l'historique (`liaisons` : ancienne et nouvelle valeur, auteur, motif). Demande Caisse suivie.
+ */
+async function lierTicketDemande(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  const id = texte(request.data?.id, 30);
+  const ticket = await lireTicket(request.data?.ticketId);
+  const motifSansTicket = ticket ? null : nettoyerMotifSansTicket(request.data?.motifSansTicket);
+  const justificationDivergence = texte(request.data?.justificationDivergence, 300);
+  const motif = texte(request.data?.motif, 300);
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const refMiroir = db().doc(`demandes/${idMiroir(id)}`);
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Demande introuvable.", "not-found");
+    const d = s.data();
+    const m = await tx.get(refMiroir);
+    if (["cloturee", "annulee", "refusee"].includes(d.statut)) refus("Demande close : le lien ne se modifie plus.");
+    const valideur = u.support || ["TECH", "DG"].includes(u.roleCaisse) || u.roleMaintenance === "responsable" || cfg.maintenance.some((x) => x.uid === u.uid);
+    const demandeur = d.demandeur?.uid === u.uid && ["brouillon", "renvoyee", "a_valider"].includes(d.statut);
+    if (!valideur && !demandeur) refus("Le lien se corrige par le demandeur (avant l'accord), M. Boris Anoma, le responsable Maintenance ou la Direction.", "permission-denied");
+    if (d.statut !== "brouillon" && motif.length < 4) refus("Indiquer le motif de la correction du lien.");
+    if (!ticket && !motifSansTicket) refus("Choisir le ticket, ou le motif sans ticket.");
+    if (motifSansTicket?.code === "autre" && motifSansTicket.precision.length < 4) refus("Préciser le motif sans ticket.");
+    if (ticket && divergencesTicket(ticket, d).length && justificationDivergence.length < 4) refus(`${divergencesTicket(ticket, d)[0]} : justifier l'écart.`);
+    const apres = { ticket, motifSansTicket };
+    tx.update(ref, { ticket, lien: ticket?.id || null, motifSansTicket, justificationDivergence: ticket ? justificationDivergence : "", majLe: Date.now(),
+      ...(ticket && !d.origine ? { origine: origineDuTicket(ticket) } : {}),
+      liaisons: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), avant: libelleLien(d), apres: libelleLien(apres), motif }),
+      histo: FieldValue.arrayUnion(histo(u, `Lien corrigé : ${libelleLien(apres)}`, motif)) });
+    if (m.exists) tx.update(refMiroir, { "origine.ot": ticket?.numero || "", "origine.ticket": ticket?.numero || null, updatedAt: Date.now() });
+  });
+  return { ok: true };
+}
+
+/**
+ * Annexe B — régularisation d'une demande urgente incomplète : photo(s) et référence ajoutées aux lignes, sans refaire
+ * les visas déjà donnés (tracé dans l'historique). Demandeur, superviseur désigné, M. Boris Anoma, responsable
+ * Maintenance, Direction, support.
+ */
+async function regulariserLignesPieces(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  const id = texte(request.data?.id, 30);
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const saisies = (Array.isArray(request.data?.lignes) ? request.data.lignes : []).slice(0, 40);
+  return db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Demande introuvable.", "not-found");
+    const d = { id, ...s.data() };
+    if (["cloturee", "annulee", "refusee"].includes(d.statut)) refus("Demande close.");
+    const autorise = u.support || d.demandeur?.uid === u.uid || d.superviseur?.uid === u.uid || ["TECH", "DG"].includes(u.roleCaisse) || u.roleMaintenance === "responsable" || cfg.maintenance.some((x) => x.uid === u.uid);
+    if (!autorise) refus("Régularisation réservée au demandeur, au superviseur valideur et à la Maintenance.", "permission-denied");
+    const notes = [];
+    const lignes = d.lignes.map((l, i) => {
+      const r = saisies.find((x) => Number(x.index) === i);
+      if (!r) return l;
+      const ref2 = texte(r.ref, 60).toUpperCase();
+      const photos = piecesJointes(r.photos);
+      if (ref2 && ref2 !== l.ref) notes.push(`ligne ${i + 1} : référence ${ref2}`);
+      if (photos.length) notes.push(`ligne ${i + 1} : ${photos.length} photo(s)`);
+      return { ...l, ref: ref2 || l.ref, photos: [...(l.photos || []), ...photos].slice(0, 6) };
+    });
+    if (!notes.length) refus("Rien à régulariser : ajouter une photo ou une référence.");
+    const reste = lignesARegulariser({ ...d, lignes });
+    tx.update(ref, { lignes, majLe: Date.now(), ...(reste.length ? {} : { incomplet: false, regulariseeLe: Date.now(), regulariseePar: signature(u) }),
+      histo: FieldValue.arrayUnion(histo(u, reste.length ? "Régularisation partielle (urgence)" : "Demande régularisée (urgence)", notes.join(" ; "))) });
+    return { ok: true, reste: reste.length };
+  });
+}
+
 export const COMMANDES_PIECES = {
-  enregistrerDemandePieces, soumettreDemandePieces, deciderDemandePieces, joindreDevisPieces, annulerDemandePieces, marquerLivraisonPieces, receptionnerPieces, monterPiece,
+  enregistrerDemandePieces, soumettreDemandePieces, deciderDemandePieces, joindreDevisPieces, annulerDemandePieces, marquerLivraisonPieces, receptionnerPieces, monterPiece, lierTicketDemande, regulariserLignesPieces,
 };
 
 // ---------------------------------------------------------------- Retour de la Caisse (paiement, refus, annulation)

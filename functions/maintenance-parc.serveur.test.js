@@ -196,3 +196,21 @@ describe("Avenant V94 — ticket de panne unique (serveur)", () => {
   });
 });
 
+
+describe("Lot P3 — numéros de ticket (serveur)", () => {
+  it("PAN / ACC / INC-AAAA-MM-NNNN par type et par mois de l'événement ; doublon sans numéro ; numéro jamais réattribué", async () => {
+    await declencherEntree("p1", undefined, { type: "panne", camion: "1791LR01", site: "Tongon", statut: "en_cours", ts: "2026-10-17T08:00:00.000Z", origine: "pointage" });
+    expect(base.get("entries/p1").data).toMatchObject({ ticket_numero: "PAN-2026-10-0001", ot_numero: expect.stringMatching(/^OT-2026-/) });
+    await declencherEntree("p2", undefined, { type: "panne", camion: "1791LR01", site: "Tongon", statut: "en_cours", ts: "2026-10-17T09:00:00.000Z" });
+    expect(base.get("entries/p2").data).toMatchObject({ doublon_de: "p1" });
+    expect(base.get("entries/p2").data.ticket_numero).toBeUndefined();
+    await declencherEntree("p3", undefined, { type: "panne", camion: "1745KE01", site: "Tongon", statut: "en_cours", ts: "2026-10-18T09:00:00.000Z" });
+    expect(base.get("entries/p3").data.ticket_numero).toBe("PAN-2026-10-0002");
+    await declencherEntree("a1", undefined, { type: "accident", camion: "1745KE01", site: "Fonondara", ts: "2026-10-17T10:00:00.000Z", description: "Vitre cabine" });
+    await declencherEntree("i1", undefined, { type: "incident_pneu", camion: "1791LR01", site: "Tongon", ts: "2026-11-02T10:00:00.000Z" });
+    expect([base.get("entries/a1").data.ticket_numero, base.get("entries/i1").data.ticket_numero]).toEqual(["ACC-2026-10-0001", "INC-2026-11-0001"]);
+    await declencherEntree("a1", undefined, { ...base.get("entries/a1").data });
+    expect(base.get("entries/a1").data.ticket_numero).toBe("ACC-2026-10-0001");
+    expect(base.get("compteurs/TK-ACC-2026-10").data.n).toBe(1);
+  });
+});

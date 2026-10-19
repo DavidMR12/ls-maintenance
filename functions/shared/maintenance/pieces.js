@@ -6,6 +6,7 @@
 // =============================================================
 import { calculerTotaux } from "../caisse/montants.js";
 import { moisDe } from "../caisse/outils.js";
+import { nettoyerMotifSansTicket, controlerTicketSoumission, controlerTicketFinal } from "./tickets.js";
 
 const texte = (s, max = 200) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const nombre = (v) => { const n = Number(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
@@ -103,8 +104,15 @@ export function nettoyerEntete(v) {
     urgence: URGENCES[v?.urgence] ? v.urgence : "normale", dateSouhaitee: texte(v?.dateSouhaitee, 10), lieuLivraison: texte(v?.lieuLivraison, 120),
     acheminement: texte(v?.acheminement, 120), receptionnaire: texte(v?.receptionnaire, 80), immobilise: v?.immobilise === true,
     justificationDoublon: texte(v?.justificationDoublon, 300), motifReachat: texte(v?.motifReachat, 300),
+    // Lot P3 : ticket lié (instantané posé par le serveur depuis le ticket lui-même) ou motif structuré sans ticket
+    motifSansTicket: nettoyerMotifSansTicket(v?.motifSansTicket), justificationDivergence: texte(v?.justificationDivergence, 300),
+    // Annexe B « urgence terrain » (réponse de David du 19/10/2026) : demande urgente incomplète (photo / référence
+    // manquantes), justifiée, à régulariser avant la validation finale de la Direction
+    incomplet: v?.incomplet === true && URGENCES[v?.urgence] && v.urgence !== "normale", justificationIncomplet: texte(v?.justificationIncomplet, 300),
   };
 }
+/** Lignes encore à régulariser (urgence incomplète) : photo manquante, ou référence exigée manquante */
+export const lignesARegulariser = (d) => (d?.lignes || []).map((l, i) => ({ l, i })).filter(({ l }) => !(l.photos || []).length || (refExigee(l, d) && !String(l.ref || "").trim()));
 /** Contrôles avant soumission (le brouillon peut rester incomplet) : renvoie la liste des problèmes */
 export function controlerSoumission(d) {
   const pb = [];
@@ -116,16 +124,19 @@ export function controlerSoumission(d) {
   if (!d.nature) pb.push("Indiquer la nature de la demande.");
   if (String(d.motif || "").length < 4) pb.push("Décrire le besoin et l'urgence.");
   if (!(d.lignes || []).length) pb.push("Ajouter au moins une pièce.");
+  pb.push(...controlerTicketSoumission(d));
+  const urgenceIncomplete = d.incomplet === true && d.urgence !== "normale";
+  if (urgenceIncomplete && String(d.justificationIncomplet || "").trim().length < 4) pb.push("Urgence : justifier pourquoi la photo ou la référence manque (à régulariser avant la validation finale).");
   (d.lignes || []).forEach((l, i) => {
     const n = `Ligne ${i + 1}`;
     if (!l.designation) pb.push(`${n} : désignation de la pièce.`);
     if (!(l.qte > 0)) pb.push(`${n} : quantité supérieure à 0.`);
     if (!l.fournisseur) pb.push(`${n} : fournisseur (obligatoire).`);
-    if (refExigee(l, d) && !String(l.ref || "").trim()) pb.push(`${n} : référence fabricant ou référence compatible vérifiée (obligatoire).`);
+    if (refExigee(l, d) && !String(l.ref || "").trim() && !urgenceIncomplete) pb.push(`${n} : référence fabricant ou référence compatible vérifiée (obligatoire).`);
     if (estPneu(l.designation, l.famille) && !String(l.ref || "").trim()) pb.push(`${n} : dimension / référence du pneu.`);
     const dispo = l.stockVu || [];
     if (dispo.some((x) => x.quantite >= (Number(l.qte) || 0)) && String(l.motifMalgreStock || "").trim().length < 4) pb.push(`${n} : pièce disponible en stock (${dispo.map((x) => `${x.site} ${x.quantite}`).join(", ")}) : sortie interne, ou motif de l'achat.`);
-    if (!l.photos?.length) pb.push(`${n} : au moins une photo de la pièce ou de la référence.`);
+    if (!l.photos?.length && !urgenceIncomplete) pb.push(`${n} : au moins une photo de la pièce ou de la référence.`);
   });
   return pb;
 }
@@ -156,6 +167,13 @@ export function decider(d, { decision, u, note = "", at }) {
   const visa = { etape: d.etape, cle: e.cle, label: e.label, decision, par: { uid: u.uid, nom: u.nom }, at, note: texte(note, 500), version: d.version || 1 };
   if (decision !== "valider" && visa.note.length < 4) throw new Error("Indiquer le motif.");
   if (decision === "valider" && d.etape === 3 && !devisFourni(d)) throw new Error("Devis ou proforma obligatoire avant la validation administrative et financière.");
+  // Lot P3 : avant l'accord final, ticket exigé pour une panne / un accident, et urgence incomplète régularisée
+  if (decision === "valider" && d.etape === ETAPES.length) {
+    const t = controlerTicketFinal(d);
+    if (t.length) throw new Error(t[0]);
+    const r = lignesARegulariser(d);
+    if (r.length) throw new Error(`Demande incomplète à régulariser avant la validation finale : ${r.map(({ l, i }) => `ligne ${i + 1} (${l.designation})`).join(", ")} — photo et référence.`);
+  }
   const visas = [...(d.visas || []), visa];
   if (decision === "refuser") return { ...d, visas, statut: "refusee" };
   if (decision === "renvoyer") return { ...d, visas, statut: "renvoyee" };
@@ -229,7 +247,7 @@ export function demandeMiroir(d, { config, now, demandeur }) {
     fournisseur: fournisseurs.join(", "), cause: ORIGINES[d.origine] || "", devis: "", palier: "Demande de pièces (4 visas)",
     proformas: (d.devis || []).map((p, i) => ({ ...p, retenue: i === 0 })), sansProforma: !(d.devis || []).length,
     motifSansProforma: (d.devis || []).length ? "" : "Devis à joindre avant la validation de Mme Tano (module Maintenance)",
-    origine: { module: "maintenance", id: d.id, pdr: d.id, type: "demande_pieces", typeNom: "Demande de pièces (Maintenance)", maintenancier: d.demandeur?.nom || "", saisieLe: d.soumiseLe || now, photo: d.lignes[0]?.photos?.[0]?.url || "", ot: d.lien || "", description: d.motif },
+    origine: { module: "maintenance", id: d.id, pdr: d.id, type: "demande_pieces", typeNom: "Demande de pièces (Maintenance)", maintenancier: d.demandeur?.nom || "", saisieLe: d.soumiseLe || now, photo: d.lignes[0]?.photos?.[0]?.url || "", ot: d.ticket?.numero || d.lien || "", ticket: d.ticket?.numero || null, description: d.motif },
     num: "", photos: [], circuit, etape: 0, statut: "attente", refus: null, demandeur, paiement: null, recuPaiement: null, justificatif: null, annulation: null,
     createdAt: now, updatedAt: now, urgence: d.urgence,
     histo: [{ at: now, by: { uid: null, nom: d.demandeur?.nom || "Maintenance" }, action: `Demande de pièces ${d.id} soumise dans la Maintenance`, note: "" }],

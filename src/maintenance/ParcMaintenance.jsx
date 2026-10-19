@@ -72,6 +72,8 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
     ["suivi_entretien", "Suivi entretien (vidanges, compteurs)", Gauge, "from-cyan-600 to-cyan-700", () => onVue("entretien")],
     ["suivi_admin", "Suivi administratif (VT, assurance)", FileText, "from-indigo-600 to-indigo-700", () => onVue("administratif")],
     ["pieces", "Demandes d'achat (pièces, consommables)", ShoppingCart, "from-purple-700 to-purple-800", () => onVue("pieces")],
+    // Lot P3 : tickets uniques (pannes, incidents pneus, accidents) avec pièces et coûts
+    ["tickets", "Tickets (pannes, incidents, accidents)", AlertTriangle, "from-rose-600 to-rose-700", () => onVue("tickets")],
     ["bt", "Bons de travail", ClipboardList, "from-ls-blue-600 to-ls-blue-700", () => onVue("open")],
     ["reception", "Réception & montage", PackageCheck, "from-amber-600 to-amber-700", () => onVue("stock")],
     ["alertes", "Alertes & justificatifs", Bell, "from-ls-orange-500 to-ls-orange-600", () => onVue("alertes")],

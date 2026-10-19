@@ -17,6 +17,7 @@ import { ENGINS, FAMILLES as FAMILLES_ENGINS, getEngin } from "../data/parc";
 import Scanner, { lireQr } from "../qr/Scanner";
 import { SYSTEMES } from "../../functions/shared/maintenance/etats.js";
 import {
+  lignesARegulariser,
   ORIGINES, NATURES, URGENCES, UNITES, FAMILLES_PIECES, ETAPES, STATUTS, libelleStatut, peutDecider, controlerSoumission, doublonsPieces,
   totalLigne, totalDemande, estOuverte, visasValables, devisFourni, nettoyerLigne,
   stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, refExigee,
@@ -27,6 +28,8 @@ import { exporterFiche } from "../FicheActivite";
 import { Referentiel, FicheArticle, ChoixArticle, EditeurArticle, PastilleArticle, useArticles, useGabarits, useMateriels, materielPour, PastilleCompat, EditeurCompat } from "./Articles";
 import { articlePourLigne, refPrincipale, peutValiderArticle } from "../../functions/shared/maintenance/articles.js";
 import { compatibiliteEtendue, niveauConfirme } from "../../functions/shared/maintenance/compatibilites.js";
+import { SelecteurTicket, FicheTicket } from "./Tickets";
+import { MOTIFS_SANS_TICKET, instantaneTicket, divergencesTicket, ticketExige, origineDuTicket, resumeTicket, nettoyerMotifSansTicket } from "../../functions/shared/maintenance/tickets.js";
 import { ficheDemandeAchat } from "../fiches";
 
 const Pastille = ({ d }) => (
@@ -94,7 +97,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
         ))}
         {!liste.length && <p className="text-sm text-slate-500">Aucune demande.</p>}
       </Carte>
-      {fiche && <FichePieces d={fiche} session={session} cfgOps={cfgOps} articles={articles || []} gabarits={gabarits} materiels={materiels} stock={stock} demandes={demandes} onToast={onToast} onModifier={() => { setForm(fiche); setOuverte(null); }} onClose={() => setOuverte(null)} />}
+      {fiche && <FichePieces d={fiche} entries={entries} sites={sites} session={session} cfgOps={cfgOps} articles={articles || []} gabarits={gabarits} materiels={materiels} stock={stock} demandes={demandes} onToast={onToast} onModifier={() => { setForm(fiche); setOuverte(null); }} onClose={() => setOuverte(null)} />}
     </div>
   );
 }
@@ -126,7 +129,9 @@ const constructeur = (e) => String(e?.marque || "").split(/\s+/)[0] || "";
 function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, demandes, articles, gabarits, fichesTech = {}, onToast, onClose }) {
   const fournisseurs = useReferentiel("fournisseurs", "noms");
   const [d, setD] = useState({ site: "", immat: "", compteur: "", origine: "", lien: null, nature: "remplacement", urgence: "normale", motif: "", dateSouhaitee: "", lieuLivraison: "", acheminement: "",
-    receptionnaire: "", immobilise: false, superviseur: null, justificationDoublon: "", motifReachat: "", devis: [], ...initial, lignes: initial.lignes?.length ? initial.lignes : [ligneVide()] });
+    receptionnaire: "", immobilise: false, superviseur: null, justificationDoublon: "", motifReachat: "", devis: [], motifSansTicket: null, justificationDivergence: "", incomplet: false, justificationIncomplet: "",
+    ...initial, ticketId: initial.ticketId || initial.ticket?.id || initial.lien || null, lignes: initial.lignes?.length ? initial.lignes : [ligneVide()] });
+  const [choixTicket, setChoixTicket] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [scan, setScan] = useState(null);
   // Lot P1 : fiche article de chaque ligne (choix dans le référentiel, ou fiche provisoire « pièce introuvable »)
@@ -152,7 +157,11 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   // Superviseurs du site d'abord, puis tous les autres (tout superviseur peut valider : décision du 18/10/2026)
   const superviseurs = superviseursPour(cfgOps, d.site).filter((s) => s.uid !== session.uid);
   const pannes = entries.filter((e) => ["panne", "accident", "incident_pneu"].includes(e.type) && d.immat && (e.camion || "").replace(/[^A-Z0-9]/gi, "").toUpperCase() === d.immat.replace(/[^A-Z0-9]/gi, "").toUpperCase()).slice(0, 10);
-  const dd = { ...d, id: d.id, demandeur: { uid: session.uid, nom: session.nom },
+  // Lot P3 : ticket lié (instantané relu sur le ticket), motif sans ticket, divergences, urgence incomplète
+  const ticketEntree = d.ticketId ? entries.find((e) => e.id === d.ticketId) : null;
+  const ticketVu = ticketEntree ? instantaneTicket(ticketEntree) : d.ticket || null;
+  const divergences = divergencesTicket(ticketVu, d);
+  const dd = { ...d, ticket: ticketVu, motifSansTicket: ticketVu ? null : nettoyerMotifSansTicket(d.motifSansTicket), incomplet: d.incomplet && d.urgence !== "normale", id: d.id, demandeur: { uid: session.uid, nom: session.nom },
     lignes: d.lignes.map(nettoyerLigne).map((l, i) => ({ ...l, photos: d.lignes[i].photos, stockVu: stockDisponible(stock, l) })) };
   const problemes = controlerSoumission(dd);
   const doublons = doublonsPieces(dd, demandes);
@@ -212,8 +221,33 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           <Champ label="Origine" requis><Select value={d.origine} onChange={(e) => maj({ origine: e.target.value })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(ORIGINES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
           <Champ label="Nature" requis><Select value={d.nature} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>{Object.entries(NATURES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
           <Champ label="Urgence"><Select value={d.urgence} onChange={(e) => maj({ urgence: e.target.value })} className={classeChamp}>{Object.entries(URGENCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
-          <Champ label="Ticket lié"><Select value={d.lien || ""} onChange={(e) => maj({ lien: e.target.value || null })} className={classeChamp}><option value="">Aucun</option>{pannes.map((p) => <option key={p.id} value={p.id}>{p.type === "panne" ? "Panne" : p.type === "accident" ? "Accident" : "Pneu"} {String(p.ts).slice(0, 10)} {p.ot_numero || ""}</option>)}</Select></Champ>
         </div>
+        <div className="rounded-xl border-2 border-slate-200 p-2 mb-2 space-y-1.5">
+          <div className="text-xs font-bold text-slate-600">Ticket lié (panne, incident, accident)</div>
+          {ticketVu ? (
+            <div className="flex items-start gap-2 text-sm"><span className="flex-1">🎫 {resumeTicket(ticketEntree || { ...ticketVu, camion: ticketVu.immat, ticket_numero: ticketVu.numero }).texte}</span>
+              <button onClick={() => maj({ ticketId: null, ticket: null, lien: null })} className="text-xs text-slate-500 underline">retirer</button></div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Select value={d.motifSansTicket?.code || ""} onChange={(e) => maj({ motifSansTicket: e.target.value ? { code: e.target.value, precision: d.motifSansTicket?.precision || "" } : null })} className={classeChamp} recherche={false}>
+                <option value="">Sans ticket : motif…</option>{Object.entries(MOTIFS_SANS_TICKET).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </Select>
+              {d.motifSansTicket?.code === "autre" ? <input value={d.motifSansTicket.precision || ""} onChange={(e) => maj({ motifSansTicket: { ...d.motifSansTicket, precision: e.target.value } })} className={classeChamp} placeholder="Préciser *" /> : <span />}
+            </div>
+          )}
+          <button type="button" onClick={() => setChoixTicket(true)} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">{ticketVu ? "Changer de ticket" : "Choisir le ticket"}</button>
+          {!ticketVu && ticketExige(d) && <p className="text-[11px] text-amber-800">Panne ou accident : le ticket est exigé avant la validation finale de la Direction.</p>}
+          {divergences.length > 0 && <>
+            <p className="text-xs font-bold text-red-800">⚠ {divergences.join(" ; ")}</p>
+            <input value={d.justificationDivergence || ""} onChange={(e) => maj({ justificationDivergence: e.target.value })} className={classeChamp} placeholder="Justifier l'écart *" />
+          </>}
+        </div>
+        {d.urgence !== "normale" && (
+          <div className="rounded-xl border-2 border-red-200 bg-red-50 p-2 mb-2 space-y-1.5 text-sm">
+            <label className="flex items-start gap-2"><input type="checkbox" checked={!!d.incomplet} onChange={(e) => maj({ incomplet: e.target.checked })} className="mt-1" /> <span><b>Urgence terrain :</b> photo ou référence impossible pour l'instant. La demande part quand même ; elle devra être régularisée avant la validation finale de la Direction.</span></label>
+            {d.incomplet && <input value={d.justificationIncomplet || ""} onChange={(e) => maj({ justificationIncomplet: e.target.value })} className={classeChamp} placeholder="Pourquoi la photo / la référence manque *" />}
+          </div>
+        )}
         <Champ label="Besoin, urgence et immobilisation" requis><textarea value={d.motif} onChange={(e) => maj({ motif: e.target.value })} rows={2} className={classeChamp} /></Champ>
         <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={d.immobilise} onChange={(e) => maj({ immobilise: e.target.checked })} /> Pièce bloquante (matériel immobilisé)</label>
         <div className="grid grid-cols-2 gap-2">
@@ -268,6 +302,10 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
       <datalist id="fournisseurs-pdr">{fournisseurs.map((f) => <option key={f} value={f} />)}</datalist>
       <button onClick={() => maj({ lignes: [...d.lignes, ligneVide()] })} className="w-full py-2.5 rounded-xl bg-white border-2 border-dashed border-slate-300 text-slate-700 font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
       {confirmer && materiel && <EditeurCompat a={confirmer} valideur materiels={fichesTech} initial={{ portee: "modele", modele: materiel.modele, statut: "validee_ls" }} onToast={onToast} onClose={() => setConfirmer(null)} />}
+      {choixTicket && <SelecteurTicket entries={entries} sites={sites} immat={d.immat} onClose={() => setChoixTicket(false)} onChoisir={(e) => {
+        maj({ ticketId: e.id, motifSansTicket: null, ...(!d.site && e.site ? { site: e.site } : {}), ...(!d.immat && e.camion ? { immat: getEngin(e.camion)?.id || e.camion } : {}), ...(!d.origine ? { origine: origineDuTicket(e) } : {}) });
+        setChoixTicket(false);
+      }} />}
       {choix !== null && <ChoixArticle articles={articles} stock={stock} materiel={materiel} rechercheInitiale={d.lignes[choix]?.ref || d.lignes[choix]?.designation || ""} onClose={() => setChoix(null)}
         onChoisir={(a) => { choisirArticle(choix, a); setChoix(null); }} onIntrouvable={(q) => { setIntrouvable({ i: choix, q }); setChoix(null); }} />}
       {introuvable && <EditeurArticle provisoire articles={articles} gabarits={gabarits} session={session} cfgOps={cfgOps} onToast={onToast}
@@ -311,7 +349,14 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
 }
 
 // ---------------------------------------------------------------- Fiche (§14 à §16)
-function FichePieces({ d, session, cfgOps, articles = [], gabarits, materiels = {}, stock = [], demandes = [], onToast, onModifier, onClose }) {
+function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = [], gabarits, materiels = {}, stock = [], demandes = [], onToast, onModifier, onClose }) {
+  const [ticketVu, setTicketVu] = useState(false);
+  const [lien, setLien] = useState(false);
+  const [regul, setRegul] = useState(false);
+  const ticketEntree = d.ticket?.id || d.lien ? entries.find((e) => e.id === (d.ticket?.id || d.lien)) : null;
+  const aRegulariser = d.incomplet ? lignesARegulariser(d) : [];
+  const valideurLien = session.support || ["TECH", "DG"].includes(session.roleCaisse) || session.roleMaintenance === "responsable" || (cfgOps?.maintenance || []).some((x) => x.uid === session.uid);
+  const peutLier = !["cloturee", "annulee", "refusee"].includes(d.statut) && (valideurLien || (d.demandeur?.uid === session.uid && ["brouillon", "renvoyee", "a_valider"].includes(d.statut)));
   const [action, setAction] = useState(null);
   const [ficheVue, setFicheVue] = useState(null);
   const [confirmer, setConfirmer] = useState(null);
@@ -330,6 +375,19 @@ function FichePieces({ d, session, cfgOps, articles = [], gabarits, materiels = 
       <div className="flex flex-wrap items-center gap-2 mb-2"><Pastille d={d} />{d.caisseNum && d.caisseNum !== d.id && <span className="text-xs text-slate-600">Caisse {d.caisseNum}</span>}{d.urgence !== "normale" && <span className="text-xs font-bold text-red-700">{URGENCES[d.urgence]}</span>}</div>
       <div className="text-sm text-slate-700 mb-2">{d.site} · {ORIGINES[d.origine] || ""} · {NATURES[d.nature] || ""} · demandée par {d.demandeur?.nom}{d.soumiseLe ? ` le ${formatDateHeure(d.soumiseLe)}` : ""}</div>
       {d.motif && <p className="text-sm mb-2">{d.motif}</p>}
+      <div className="rounded-lg border border-slate-200 p-2 mb-2 text-xs space-y-1">
+        {d.ticket?.id || d.lien ? <button onClick={() => ticketEntree && setTicketVu(true)} className="text-left"><b>🎫 Ticket lié :</b> <span className="font-mono text-ls-blue-700 underline">{d.ticket?.numero || ticketEntree?.ot_numero || d.lien}</span>{ticketEntree ? ` — ${resumeTicket(ticketEntree).texte}` : ""}</button>
+          : <div><b>Sans ticket :</b> {d.motifSansTicket ? `${MOTIFS_SANS_TICKET[d.motifSansTicket.code]}${d.motifSansTicket.precision ? ` (${d.motifSansTicket.precision})` : ""}` : "—"}{ticketExige(d) ? <span className="text-red-700 font-bold"> · ticket exigé avant l'accord final</span> : null}</div>}
+        {d.justificationDivergence && <div className="text-amber-800">Écart justifié : {d.justificationDivergence}</div>}
+        {(d.liaisons || []).map((x, k) => <div key={k} className="text-slate-500">{formatDateHeure(x.at)} · {x.par?.nom} : {x.avant} → {x.apres}{x.motif ? ` (${x.motif})` : ""}</div>)}
+        {peutLier && <button onClick={() => setLien(true)} className="text-ls-blue-700 font-bold underline">Corriger le lien</button>}
+      </div>
+      {aRegulariser.length > 0 && (
+        <div className="rounded-lg border-2 border-red-300 bg-red-50 p-2 mb-2 text-xs text-red-900">
+          <b>Urgence incomplète</b> — {d.justificationIncomplet} · à régulariser avant l'accord final : {aRegulariser.map(({ l, i }) => `ligne ${i + 1} (${l.designation})`).join(", ")}
+          <button onClick={() => setRegul(true)} className="ml-2 px-2 py-0.5 rounded bg-red-700 text-white font-bold">Régulariser</button>
+        </div>
+      )}
       {(d.reachats || []).length > 0 && (
         <div className={`rounded-lg border p-2 mb-2 text-xs ${d.troisiemeAchat ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
           <b>{d.troisiemeAchat ? "⚠ Ce dossier constituerait un 3e achat de la même pièce" : "Achats précédents de la même pièce"}</b>
@@ -386,6 +444,9 @@ function FichePieces({ d, session, cfgOps, articles = [], gabarits, materiels = 
       {(d.histo || []).slice().reverse().map((h, k) => <div key={k} className="text-[11px] py-0.5"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
       {action && <FenetreAction d={d} action={action} onToast={onToast} onClose={() => setAction(null)} />}
       {confirmer && materiel && <EditeurCompat a={confirmer} valideur materiels={materiels} initial={{ portee: "modele", modele: materiel.modele, statut: "validee_ls" }} onToast={onToast} onClose={() => setConfirmer(null)} />}
+      {ticketVu && ticketEntree && <FicheTicket ticket={ticketEntree} entries={entries} demandes={demandes} session={session} onClose={() => setTicketVu(false)} />}
+      {lien && <FenetreLien d={d} entries={entries} sites={sites} onToast={onToast} onClose={() => setLien(false)} />}
+      {regul && <FenetreRegularisation d={d} lignes={aRegulariser} onToast={onToast} onClose={() => setRegul(false)} />}
       {ficheArt && <FicheArticle a={ficheArt} articles={articles} gabarits={gabarits} materiels={materiels} session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onClose={() => setFicheVue(null)} onOuvrir={setFicheVue} />}
     </Fenetre>
   );
@@ -446,6 +507,53 @@ function FenetreAction({ d, action, onToast, onClose }) {
       {!["montage", "livraison"].includes(action) && <Champ label={motifRequis ? "Motif" : "Commentaire"} requis={motifRequis}><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>}
       <button disabled={envoi || (motifRequis && note.trim().length < 4) || (action === "reception" && !bl.trim())} onClick={go}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+    </Fenetre>
+  );
+}
+
+// ---------------------------------------------------------------- Lot P3 : correction du lien, régularisation
+function FenetreLien({ d, entries, sites, onToast, onClose }) {
+  const [t, setT] = useState(d.ticket?.id ? entries.find((e) => e.id === d.ticket.id) || null : null);
+  const [choix, setChoix] = useState(false);
+  const [sans, setSans] = useState(d.motifSansTicket || null);
+  const [just, setJust] = useState(d.justificationDivergence || "");
+  const [motif, setMotif] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const div = t ? divergencesTicket(instantaneTicket(t), d) : [];
+  const ok = (t || (sans?.code && (sans.code !== "autre" || (sans.precision || "").trim().length >= 4))) && (!div.length || just.trim().length >= 4) && (d.statut === "brouillon" || motif.trim().length >= 4);
+  return (
+    <Fenetre titre="Corriger le ticket lié" onClose={onClose}>
+      <p className="text-xs text-slate-600">L'ancien lien reste dans l'historique (ancienne et nouvelle valeur, auteur, motif).</p>
+      <button onClick={() => setChoix(true)} className="w-full text-left rounded-lg border-2 border-slate-200 p-2 text-sm">{t ? `🎫 ${resumeTicket(t).texte}` : "Choisir le ticket…"}</button>
+      {t && <button onClick={() => setT(null)} className="text-xs text-slate-500 underline">Pas de ticket</button>}
+      {!t && <Select value={sans?.code || ""} onChange={(e) => setSans(e.target.value ? { code: e.target.value, precision: sans?.precision || "" } : null)} className={classeChamp} recherche={false}>
+        <option value="">Sans ticket : motif…</option>{Object.entries(MOTIFS_SANS_TICKET).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}
+      {!t && sans?.code === "autre" && <input value={sans.precision || ""} onChange={(e) => setSans({ ...sans, precision: e.target.value })} className={classeChamp} placeholder="Préciser *" />}
+      {div.length > 0 && <><p className="text-xs font-bold text-red-800">⚠ {div.join(" ; ")}</p><input value={just} onChange={(e) => setJust(e.target.value)} className={classeChamp} placeholder="Justifier l'écart *" /></>}
+      {d.statut !== "brouillon" && <Champ label="Motif de la correction" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
+      <button disabled={envoi || !ok} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "lierTicketDemande", { id: d.id, ticketId: t?.id || null, motifSansTicket: t ? null : sans, justificationDivergence: just, motif }, "Lien corrigé")) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+      {choix && <SelecteurTicket entries={entries} sites={sites} immat={d.immat} onClose={() => setChoix(false)} onChoisir={(e) => { setT(e); setChoix(false); }} />}
+    </Fenetre>
+  );
+}
+
+function FenetreRegularisation({ d, lignes, onToast, onClose }) {
+  const [v, setV] = useState(lignes.map(({ l, i }) => ({ index: i, ref: l.ref || "", photos: [], designation: l.designation, manquePhoto: !(l.photos || []).length })));
+  const [envoi, setEnvoi] = useState(false);
+  const maj = (k, c) => setV(v.map((x, j) => (j === k ? { ...x, ...c } : x)));
+  const photo = async (k, f) => { try { const p = await envoyerPhotoCaisse(await compresserImage(f), `Régularisation ligne ${v[k].index + 1}`); maj(k, { photos: [...v[k].photos, p] }); } catch (e) { onToast("❌ " + messageErreur(e), "err"); } };
+  return (
+    <Fenetre titre="Régulariser la demande urgente" onClose={onClose}>
+      {v.map((x, k) => (
+        <div key={x.index} className="border-b border-slate-100 pb-2 space-y-1">
+          <b className="text-sm">Ligne {x.index + 1} : {x.designation}</b>
+          <input value={x.ref} onChange={(e) => maj(k, { ref: e.target.value })} className={classeChamp} placeholder="Référence fabricant / compatible" />
+          <label className="inline-flex px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"><Camera className="w-4 h-4 mr-1" /> {x.photos.length ? `${x.photos.length} photo(s) ✓` : x.manquePhoto ? "Photo de la pièce *" : "Ajouter une photo"}<input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && photo(k, e.target.files[0])} /></label>
+        </div>
+      ))}
+      <button disabled={envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "regulariserLignesPieces", { id: d.id, lignes: v.map(({ index, ref, photos }) => ({ index, ref, photos })) }, "Régularisation enregistrée")) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }

@@ -309,7 +309,7 @@ export function MaintenanceOps({ ctx, filtre, donnees, onRetour, onPanne, onAnom
         <Tableau lignes={pannes} cle={(p) => p.id} vide="Aucune panne ouverte." largeurMin={620} onLigne={setFiche}
           colonnes={[
             { titre: "Camion", rendu: (p) => <b className="whitespace-nowrap">{p.camion}</b> },
-            { titre: "OT", rendu: (p) => <span className="text-xs whitespace-nowrap">{p.ot_numero || "—"}</span> },
+            { titre: "Ticket / OT", rendu: (p) => <span className="text-xs whitespace-nowrap">{[p.ticket_numero, p.ot_numero].filter(Boolean).join(" · ") || "—"}</span> },
             { titre: "Site", rendu: (p) => p.site },
             { titre: "Depuis", rendu: (p) => <span className="whitespace-nowrap text-xs">{fmt(msDe(p.ts))}</span> },
             { titre: "Constat", rendu: (p) => <span className="text-xs text-slate-600">{String(p.description || "").slice(0, 80)}</span> },

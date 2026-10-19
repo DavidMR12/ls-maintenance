@@ -24,6 +24,7 @@ import {
 } from "./shared/maintenance/etats.js";
 import { fusionnerConfigOps, peutEcrireSur, cleVehiculeOps, HORS_SITE } from "./shared/operations/index.js";
 import { etapeCycle, intervenantsDe, otSuivant, ORIGINES_PANNE } from "./shared/maintenance/cycle.js";
+import { TYPES_TICKET, cleCompteurTicket, formatTicket } from "./shared/maintenance/tickets.js";
 import { GRAVITES } from "./shared/maintenance/etats.js";
 
 const db = () => getFirestore();
@@ -141,6 +142,24 @@ async function numeroOt(annee) {
   return otSuivant(max, annee);
 }
 /**
+ * Lot P3 : numéro de ticket TYPE-AAAA-MM-NNNN (PAN, INC, ACC) attribué une seule fois, dans la même transaction que le
+ * compteur du type et du mois de l'événement (compteurs/TK-PAN-2026-10) ; jamais réutilisé ni modifié.
+ */
+export async function numeroterTicket(ref, e) {
+  if (!TYPES_TICKET[e?.type] || e.ticket_numero) return null;
+  const at = (e.survenue_le && Date.parse(e.survenue_le)) || (e.ts?.toMillis?.() ?? Date.parse(e.ts)) || Date.now();
+  const rc = db().doc(`compteurs/${cleCompteurTicket(e.type, at)}`);
+  return db().runTransaction(async (tx) => {
+    const [s, c] = [await tx.get(ref), await tx.get(rc)];
+    if (!s.exists || s.data().ticket_numero || s.data().doublon_de) return null;
+    const n = (c.data()?.n || 0) + 1;
+    const numero = formatTicket(e.type, at, n);
+    tx.set(rc, { n, at: FieldValue.serverTimestamp() });
+    tx.update(ref, { ticket_numero: numero });
+    return numero;
+  });
+}
+/**
  * Nouveau ticket de panne, quel que soit le point d'entrée (saisie, journal, Opérations, Pointage) : un seul OT,
  * première étape « déclaration » ; sans maintenancier affecté, le ticket reste « affectation Maintenance en attente »
  * et le responsable Maintenance est sollicité (T01).
@@ -157,9 +176,11 @@ async function ouvrirTicket(ref, id, e) {
   const actif = e.camion ? (await db().doc(`mnt_parc/${cleMateriel(e.camion)}`).get()).data()?.panneActive : null;
   if (actif && actif !== id) maj.doublon_de = actif;
   if (Object.keys(maj).length) await ref.update(maj);
+  // Doublon rattaché au ticket existant : pas de nouveau numéro de ticket
+  const numero = maj.doublon_de ? null : await numeroterTicket(ref, e).catch((er) => { console.error("Numéro de ticket :", er.message); return null; });
   if (!maj.doublon_de && !intervenantsDe(e).length && e.statut !== "termine") {
     const cfg = await lireCfgOps();
-    await prevenir(await uidsResponsablesMaintenance(cfg), { titre: `🛠️ Panne à affecter : ${e.camion}`, corps: `${maj.ot_numero || e.ot_numero || ""} · ${e.site || ""} · ${String(e.description || "").slice(0, 90)} (${ORIGINES_PANNE[e.origine] || "Maintenance"})`,
+    await prevenir(await uidsResponsablesMaintenance(cfg), { titre: `🛠️ Panne à affecter : ${e.camion}`, corps: `${numero || maj.ot_numero || e.ot_numero || ""} · ${e.site || ""} · ${String(e.description || "").slice(0, 90)} (${ORIGINES_PANNE[e.origine] || "Maintenance"})`,
       tag: `mnt-affecter-${id}` }, "/").catch(() => {});
   }
 }
@@ -382,6 +403,7 @@ export const onEntreeParc = onDocumentWritten({ document: "entries/{id}", region
     await event.data.after.ref.update({ t0: Date.now() }).catch(() => {});
   }
   if (apres.type === "panne" && !avant) await ouvrirTicket(event.data.after.ref, id, apres).catch((e) => console.error("Ticket de panne :", e.message));
+  else if (TYPES_TICKET[apres.type] && !avant) await numeroterTicket(event.data.after.ref, apres).catch((e) => console.error("Numéro de ticket :", e.message));
   else if (apres.type === "panne" && avant?.type === "panne") await suivreTicket(id, avant, apres).catch((e) => console.error("Cycle du ticket :", e.message));
   if (!apres.camion) return;
   const par = { uid: null, nom: apres.maintenancier || "Maintenance" };

@@ -22,6 +22,7 @@ import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
 import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
 import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
 import { DemandesPieces } from "./maintenance/DemandesPieces";
+import { ListeTickets } from "./maintenance/Tickets";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
 import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe, peutAgirSurTache } from "../functions/shared/maintenance/cycle.js";
 import { OngletPneumatiques, ReprisePneus, BoutonReceptionLot, SeparerFiche } from "./maintenance/PneusStock";
@@ -537,7 +538,7 @@ export default function App() {
   const [view, setView] = useState(() => {
     // Lien d'une notification Maintenance (ex. « /?vue=dispo ») : ouvre directement la vue
     const v = new URLSearchParams(window.location.search).get("vue");
-    return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif", "sites"].includes(v) ? v : "home";
+    return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif", "sites", "tickets"].includes(v) ? v : "home";
   });
   // Maintenance V5 : fiche de diagnostic ouverte (panne)
   const [ficheDiagId, setFicheDiagId] = useState(null);
@@ -1123,7 +1124,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 111 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 112 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1306,6 +1307,7 @@ export default function App() {
         {view === "journal" && <JournalJour session={session} cfgOps={configOps} sites={SITES} personnes={(annuaire || []).filter((p) => p.actif !== false)}
           onBack={() => setView("home")} onToast={showToast} onPanneCreee={(id) => { setView("home"); setFicheDiagId(id); }} />}
         {view === "rapports" && <RapportsMaintenance session={session} sites={SITES} entries={entries} journalPneus={journalPneus} onBack={() => setView("home")} onToast={showToast} />}
+        {view === "tickets" && <ListeTickets session={session || {}} entries={entries} sites={SITES} onBack={() => setView("home")} />}
         {view === "sites" && <ControleSites session={session || {}} sites={SITES} entries={entries} onBack={() => setView("home")} onToast={showToast} />}
         {view === "pieces" && <DemandesPieces key={piecesPreset ? JSON.stringify(piecesPreset) : "liste"} session={session} cfgOps={configOps} sites={SITES} entries={entries} stock={stock} preset={piecesPreset}
           onBack={() => { setPiecesPreset(null); setView("home"); }} onToast={showToast} />}
@@ -1964,7 +1966,7 @@ function ModifierTacheModal({ entry, me, onSave, onCancel }) {
           <h3 className="font-black text-ls-blue-700 text-lg">Modifier la tâche ouverte</h3>
           <button onClick={onCancel} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Fermer"><X className="w-5 h-5" /></button>
         </div>
-        <p className="text-xs text-slate-500">{EVENT_TYPES.find((t) => t.id === entry.type)?.label}{entry.ot_numero ? ` · ${entry.ot_numero}` : ""} · ouverte par {String(entry.maintenancier || "").split(" (")[0]}. Les modifications sont tracées.</p>
+        <p className="text-xs text-slate-500">{EVENT_TYPES.find((t) => t.id === entry.type)?.label}{entry.ticket_numero ? ` · ${entry.ticket_numero}` : ""}{entry.ot_numero ? ` · ${entry.ot_numero}` : ""} · ouverte par {String(entry.maintenancier || "").split(" (")[0]}. Les modifications sont tracées.</p>
         <div>
           <SectionLabel>Engin</SectionLabel>
           <EnginSelect value={f.camion} onChange={(v) => set("camion", v)} />
@@ -2217,8 +2219,9 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
                 )}
               </div>
             )}
-            {(entry.ot_numero || entry.km != null || entry.heures != null) && (
+            {(entry.ot_numero || entry.ticket_numero || entry.km != null || entry.heures != null) && (
               <div className="mt-2 flex flex-wrap gap-1.5">
+                {entry.ticket_numero && <span className="text-xs font-bold px-2 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200">🎫 {entry.ticket_numero}</span>}
                 {entry.ot_numero && (
                   onOpenOt ? (
                     <button onClick={() => onOpenOt(entry)}
@@ -3691,6 +3694,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
             </div>
             <div className="text-right">
               <div className="font-mono font-black text-lg text-ls-orange-600">{ot.ot_numero}</div>
+              {ot.ticket_numero && <div className="font-mono text-xs font-bold text-rose-700">Ticket {ot.ticket_numero}</div>}
               <div className="text-xs text-slate-500">{fmtDate(ot.ts)}</div>
             </div>
           </div>

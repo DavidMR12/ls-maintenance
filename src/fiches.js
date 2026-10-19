@@ -39,6 +39,7 @@ export function ficheEntree(e, { types = [], statuts = [], checklists = {} } = {
   const tk = etatTicket(e);
   sections.push({ titre: "Informations", lignes: [
     ["Type", type?.label || e.type],
+    L("ticket_numero", "N° de ticket"),
     L("ot_numero", "N° d'OT"),
     L("camion", "Engin"),
     L("site", "Site"),
@@ -99,7 +100,7 @@ export function ficheEntree(e, { types = [], statuts = [], checklists = {} } = {
     e.signature?.image && { titre: "Signature", image: e.signature.image, nom: nom(e.signature.nom), date: dateLisible(e.signature.at) },
     e.signature_fermeture?.image && { titre: "Signature à la fermeture", image: e.signature_fermeture.image, nom: nom(e.signature_fermeture.nom), date: dateLisible(e.signature_fermeture.at) },
   ].filter(Boolean);
-  return { titre: `${type?.label || e.type}${e.camion ? ` — ${e.camion}` : ""}`, sousTitre: [e.ot_numero, e.site, dateLisible(e.ts)].filter(Boolean).join(" · "),
+  return { titre: `${type?.label || e.type}${e.camion ? ` — ${e.camion}` : ""}`, sousTitre: [e.ticket_numero, e.ot_numero, e.site, dateLisible(e.ts)].filter(Boolean).join(" · "),
     rubrique: "MAINTENANCE · RAPPORT D'ACTIVITÉ", sections, photos, signatures, nomFichier: `LS_${e.type}_${e.camion || ""}_${String(dateLisible(e.ts, false)).replace(/\//g, "-")}` };
 }
 
