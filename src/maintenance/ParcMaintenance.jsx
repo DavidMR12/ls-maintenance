@@ -74,6 +74,9 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
     ["pieces", "Demandes d'achat (pièces, consommables)", ShoppingCart, "from-purple-700 to-purple-800", () => onVue("pieces")],
     // Lot P3 : tickets uniques (pannes, incidents pneus, accidents) avec pièces et coûts
     ["tickets", "Tickets (pannes, incidents, accidents)", AlertTriangle, "from-rose-600 to-rose-700", () => onVue("tickets")],
+    // Lot P4 : achats répétés, changements précoces, coûts, alertes — Direction, RAF, M. Boris Anoma, responsable Maintenance
+    ...(session?.support || ["DG", "RAF", "TECH"].includes(session?.roleCaisse) || session?.roleMaintenance === "responsable"
+      ? [["direction_pieces", "Pièces : vue Direction", LayoutDashboard, "from-slate-800 to-slate-900", () => onVue("direction_pieces")]] : []),
     ["bt", "Bons de travail", ClipboardList, "from-ls-blue-600 to-ls-blue-700", () => onVue("open")],
     ["reception", "Réception & montage", PackageCheck, "from-amber-600 to-amber-700", () => onVue("stock")],
     ["alertes", "Alertes & justificatifs", Bell, "from-ls-orange-500 to-ls-orange-600", () => onVue("alertes")],

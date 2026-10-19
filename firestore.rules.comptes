@@ -241,6 +241,8 @@ service cloud.firestore {
     // Lot P1 : référentiel des pièces (fiches articles), écrit uniquement par les fonctions ; la Caisse consulte
     match /mnt_articles/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_materiels/{id} { allow read: if compteActif(); allow write: if false; }
+    match /mnt_mouvements/{id} { allow read: if compteActif(); allow write: if false; }
+    match /mnt_alertes_reachat/{id} { allow read: if compteActif(); allow write: if false; }
     match /ops_anomalies_materiel/{id} { allow read: if compteActif(); allow write: if false; }
     // Traçabilité des conducteurs (RH2, functions/rh-tracabilite.js)
     match /rh_parcours/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }

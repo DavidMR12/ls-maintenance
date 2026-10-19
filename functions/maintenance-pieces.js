@@ -15,8 +15,11 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import {
   nettoyerLigne, nettoyerEntete, controlerSoumission, doublonsPieces, decider, recevoir, monter, peutCloturer, demandeMiroir, miroirApresDecision,
   idMiroir, quiPrevenir, ETAPES, norm, totalLigne, estPneu, stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, URGENCES,
-  achatsDeLaPiece, clePiece, lignesARegulariser, refExigee,
+  achatsDeLaPiece, clePiece, lignesARegulariser, refExigee, fusionnerConfigAchats, dansPerimetre, cleAlerteAchat, PERIMETRES_ACHAT, ecartsOuverts,
 } from "./shared/maintenance/pieces.js";
+import {
+  posesRapprochees, alertesTracees, textePoseRapprochee, nettoyerPose, controlerPose, traiterEcart, nettoyerDefaillance, disponibilites, controlerTransfert,
+} from "./shared/maintenance/stock-pose.js";
 import { instantaneTicket, origineDuTicket, estTicket, nettoyerMotifSansTicket, divergencesTicket, MOTIFS_SANS_TICKET } from "./shared/maintenance/tickets.js";
 import { preparerLot } from "./maintenance-lots.js";
 import { rattacherLignes, compatibilitesAConfirmer } from "./maintenance-articles.js";
@@ -67,6 +70,8 @@ const piecesJointes = (l) => (Array.isArray(l) ? l : []).slice(0, 10).map((p) =>
   .filter((p) => p.path.startsWith(PREFIXE) && p.url.startsWith("https://firebasestorage.googleapis.com/"));
 const lireCfgOps = async () => fusionnerConfigOps((await db().doc("ops_config/config").get()).data());
 const lireConfigCaisse = async () => fusionnerConfig((await db().doc("caisse_config/config").get()).data() || null);
+/** Lot P4 : périmètre et période du 3e achat, délai des poses rapprochées (mnt_config/achats, Direction) */
+export const lireConfigAchats = async () => fusionnerConfigAchats((await db().doc("mnt_config/achats").get()).data());
 /**
  * Historique des achats effectués pour le contrôle des réachats (avenant V94, §4.3) : demandes de la Maintenance payées,
  * plus les achats de pièces payés dans la Caisse avant les demandes d'achat (sans les demandes miroir, déjà comptées).
@@ -152,7 +157,15 @@ async function soumettreDemandePieces(request) {
   d0.lignes = d0.lignes.map((l) => ({ ...l, stockVu: stockDisponible(stock, l) }));
   const pb = controlerSoumission(d0);
   if (pb.length) refus(pb[0]);
-  const rea = reachats(d0, await historiqueAchats());
+  const cfgAchats = await lireConfigAchats();
+  const historique = await historiqueAchats();
+  const rea = reachats(d0, historique, Date.now(), cfgAchats);
+  // Lot P4 : même pièce posée récemment ou sous garantie sur ce matériel → décision justifiée (alerte tracée)
+  const toutesDemandes = historique.filter((x) => x.lignes?.some((l) => l.montages?.length));
+  const poses = d0.lignes.flatMap((l) => posesRapprochees(l, d0.immat, toutesDemandes, { jours: cfgAchats.joursPoseRapprochee, sauf: id }));
+  if (poses.length && String(d0.justificationPoseRapprochee || "").trim().length < 4) {
+    refus(`Pose rapprochée : ${textePoseRapprochee(poses[0])}. Justifier le remplacement (ou étudier la garantie) pour soumettre.`);
+  }
   if (reachatRecent(rea) && String(d0.motifReachat || "").trim().length < 4) {
     refus(`Réachat de moins de 3 mois : ${texteReachat(rea.find((x) => x.recents.length))}. Indiquer le motif du réachat pour soumettre.`);
   }
@@ -174,6 +187,9 @@ async function soumettreDemandePieces(request) {
     if (!["brouillon", "renvoyee"].includes(d.statut)) refus("Demande déjà soumise.");
     const version = d.statut === "renvoyee" ? (d.version || 1) + 1 : d.version || 1;
     const apres = { ...d, lignes: d0.lignes, statut: "a_valider", etape: 1, version, soumiseLe: d.soumiseLe || now, doublons, reachats: rea, troisiemeAchat: troisiemeAchat(rea) };
+    const posesCourtes = poses.map((p) => ({ demande: p.demande, designation: p.designation, immat: p.immat, datePose: p.datePose, sousGarantie: p.sousGarantie, garantieFin: p.garantieFin || null }));
+    // §10 : toutes les alertes levées, avec la décision et la justification, gardées dans la demande
+    const alertes = alertesTracees(apres, { poses }).map((a) => ({ ...a, at: now, par: signature(u), version }));
     const m = await tx.get(refMiroir);
     let miroir = demandeMiroir(apres, { config, now, demandeur: d.demandeur });
     // Réachat de moins de 3 mois : affiché dans la Caisse comme un achat répété (motif du demandeur)
@@ -188,7 +204,7 @@ async function soumettreDemandePieces(request) {
       miroir.num = id;
     }
     tx.set(refMiroir, avecEtat(miroir));
-    tx.update(ref, { lignes: d0.lignes, reachats: rea, troisiemeAchat: apres.troisiemeAchat, statut: "a_valider", etape: 1, version, soumiseLe: apres.soumiseLe, doublons, caisseId: refMiroir.id, caisseNum: miroir.num, majLe: now,
+    tx.update(ref, { posesRapprochees: posesCourtes, alertes: [...(d.alertes || []).filter((a) => a.version !== version), ...alertes], lignes: d0.lignes, reachats: rea, troisiemeAchat: apres.troisiemeAchat, statut: "a_valider", etape: 1, version, soumiseLe: apres.soumiseLe, doublons, caisseId: refMiroir.id, caisseNum: miroir.num, majLe: now,
       histo: FieldValue.arrayUnion(histo(u, version > 1 ? `Version ${version} soumise` : "Soumise", `Demande Caisse ${miroir.num}`)) });
   });
   // Catalogue et fournisseurs alimentés au fil de l'eau (réponse de David du 17/10/2026)
@@ -371,13 +387,18 @@ async function monterPiece(request) {
     const d = { id, ...s.data() };
     if (!(u.support || u.roleMaintenance === "responsable" || cfg.maintenance.some((x) => x.uid === u.uid) || peutEcrireSur(u, cfg, d.site || HORS_SITE) || d.demandeur.uid === u.uid)) refus("Montage déclaré par le site (superviseur, demandeur) ou le responsable Maintenance.", "permission-denied");
     const index = Number(request.data?.index);
-    const n = metier(() => monter(d, { index, qte: request.data?.qte, technicien: request.data?.technicien, ot: request.data?.ot, at: now, par: signature(u) }));
+    // Lot P4 (§9 « Sortie / pose ») : date, compteur, matériel (ventilation), n° de série, garantie, pièce déposée, essai
+    const pose = nettoyerPose({ ...(request.data?.pose || {}), ticket: d.ticket?.id || d.lien || null });
+    if (request.data?.pose) { const pb = controlerPose(pose); if (pb.length) refus(pb[0]); }
+    const n = metier(() => monter(d, { index, qte: request.data?.qte, technicien: request.data?.technicien, ot: request.data?.ot, at: now, par: signature(u), pose }));
     const l = d.lignes[index]; const q = Number(request.data.qte);
+    const cible = pose.immat || d.immat;
     const pneu = estPneu(l.designation, l.famille);
     const a = pneu ? null : await articleStock(tx, d.site, l);
     if (a) tx.update(a.ref, { quantity: FieldValue.increment(-q), updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp() });
     // Pneus : le montage se fait dans le registre Pneumatiques (position, n° de série) ; ici on trace seulement la demande
-    if (!pneu) tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "piece_changee", maintenancier: texte(request.data?.technicien, 80) || u.nom, statut: "termine", site: d.site, camion: d.immat,
+    if (!pneu) tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "piece_changee", maintenancier: texte(request.data?.technicien, 80) || u.nom, statut: "termine", site: d.site, camion: cible,
+      ...(pose.compteur != null ? (pose.unite === "h" ? { heures: pose.compteur } : { km: pose.compteur }) : {}), ...(pose.deposee?.etat ? { ancienne_piece: pose.deposee.etat } : {}),
       piece: l.designation, quantite: q, provenance: "demande_pieces", validation: "validee", validatedBy: u.nom, validatedAt: new Date(now).toISOString(), ot_numero: texte(request.data?.ot, 30) || null,
       stockId: a?.ref.id || null, pdr: id, ticket_lie: d.ticket?.id || d.lien || null, montant: null, description: `Montage ${id}` });
     const cloture = peutCloturer(n);
@@ -461,8 +482,115 @@ async function regulariserLignesPieces(request) {
   });
 }
 
+// ---------------------------------------------------------------- Lot P4 : écarts, défaillances, transferts, alertes, réglages
+const estMaintenanceResp = (u, cfg) => u.support || u.roleMaintenance === "responsable" || ["TECH", "DG"].includes(u.roleCaisse) || cfg.maintenance.some((x) => x.uid === u.uid);
+/** Statut recalculé après un écart traité (quantité abandonnée) : reçue / montée / clôturée */
+function statutApresEcart(n) {
+  const recue = n.lignes.every((l) => l.recue + (l.abandonnee || 0) >= l.qte);
+  const montee = n.lignes.every((l) => l.montee + (l.abandonnee || 0) >= l.qte);
+  let statut = n.statut;
+  if (montee && ["recue", "recue_partielle", "montee"].includes(n.statut)) statut = "montee";
+  else if (recue && n.statut === "recue_partielle") statut = "recue";
+  return peutCloturer({ ...n, statut }) ? "cloturee" : statut;
+}
+/** Traitement d'un écart de réception (non conforme) : remplacement attendu, avoir ou abandon — RAF, Direction, Maintenance */
+async function traiterEcartPieces(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  if (!(estMaintenanceResp(u, cfg) || u.roleCaisse === "RAF")) refus("Réservé à la Maintenance (responsable, M. Boris Anoma), à la RAF et à la Direction.", "permission-denied");
+  const id = texte(request.data?.id, 30);
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const now = Date.now();
+  return db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Demande introuvable.", "not-found");
+    const d = { id, ...s.data() };
+    const n = metier(() => traiterEcart(d, { reception: Number(request.data?.reception), anomalie: Number(request.data?.anomalie), decision: request.data?.decision, note: request.data?.note, par: signature(u), at: now }));
+    const statut = statutApresEcart(n);
+    const a = n.receptions[Number(request.data.reception)].anomalies[Number(request.data.anomalie)];
+    tx.update(ref, { receptions: n.receptions, lignes: n.lignes, statut, ...(statut === "cloturee" ? { clotureeLe: now } : {}), majLe: now,
+      histo: FieldValue.arrayUnion(histo(u, `Écart traité : ${a.quantite} × ${d.lignes[a.ligne]?.designation} — ${a.decision}`, a.note)) });
+    return { ok: true, statut };
+  });
+}
+/** Défaillance d'une pièce posée (garantie, retrait, retour fournisseur, réclamation) */
+async function declarerDefaillancePiece(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  const id = texte(request.data?.id, 30);
+  const ref = db().doc(`mnt_demandes/${id}`);
+  const v = nettoyerDefaillance(request.data?.defaillance);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || v.description.length < 4) refus("Indiquer la date et la description de la défaillance.");
+  return db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Demande introuvable.", "not-found");
+    const d = s.data();
+    if (!(estMaintenanceResp(u, cfg) || peutEcrireSur(u, cfg, d.site || HORS_SITE))) refus("Réservé au site et à la Maintenance.", "permission-denied");
+    const [i, k] = [Number(request.data?.ligne), Number(request.data?.montage)];
+    const m = d.lignes?.[i]?.montages?.[k];
+    if (!m) refus("Pose introuvable.", "not-found");
+    const lignes = d.lignes.map((l, x) => (x !== i ? l : { ...l, montages: l.montages.map((y, z) => (z !== k ? y : { ...y, defaillance: { ...v, par: signature(u), at: Date.now() } })) }));
+    tx.update(ref, { lignes, majLe: Date.now(), histo: FieldValue.arrayUnion(histo(u, `Défaillance déclarée : ${d.lignes[i].designation} (${m.immat || d.immat})`, `${v.description}${v.retourFournisseur ? " · retour fournisseur" : ""}${v.reclamation ? ` · ${v.reclamation}` : ""}`)) });
+    return { ok: true };
+  });
+}
+/**
+ * Transfert de stock entre sites (§10 « Stock disponible » : proposer un transfert) : jamais plus que le disponible
+ * (quantité − réservé), mouvement signé `mnt_mouvements` (origine, destination, motif, demande, ticket).
+ */
+async function transfererStock(request) {
+  const u = utilisateur(request);
+  const cfg = await lireCfgOps();
+  const stockId = texte(request.data?.stockId, 60);
+  const versSite = texte(request.data?.versSite, 60);
+  const quantite = Number(request.data?.quantite);
+  const motif = texte(request.data?.motif, 300);
+  const demande = texte(request.data?.demande, 30) || null;
+  const demandes = (await db().collection("mnt_demandes").get()).docs.map((x) => ({ id: x.id, ...x.data() }));
+  const refSrc = db().doc(`stock/${stockId}`);
+  return db().runTransaction(async (tx) => {
+    const s = await tx.get(refSrc);
+    if (!s.exists) refus("Article de stock introuvable.", "not-found");
+    const a = { id: s.id, ...s.data() };
+    if (!(estMaintenanceResp(u, cfg) || (peutEcrireSur(u, cfg, a.site || HORS_SITE) && peutEcrireSur(u, cfg, versSite)))) refus("Transfert réservé aux superviseurs et à la Maintenance.", "permission-denied");
+    const dispo = disponibilites([a], demandes, { designation: a.part, ref: a.ref })[0]?.disponible ?? 0;
+    const pb = controlerTransfert({ quantite, versSite, motif }, a, dispo);
+    if (pb.length) refus(pb[0]);
+    const dest = await tx.get(db().collection("stock").where("site", "==", versSite));
+    const cible = dest.docs.find((x) => (a.ref && norm(x.data().ref) === norm(a.ref)) || norm(x.data().part) === norm(a.part));
+    const now = Date.now();
+    tx.update(refSrc, { quantity: FieldValue.increment(-quantite), updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp() });
+    const refDest = cible ? cible.ref : db().collection("stock").doc();
+    if (cible) tx.update(refDest, { quantity: FieldValue.increment(quantite), updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp() });
+    else tx.set(refDest, { part: a.part, ref: a.ref || "", site: versSite, quantity: quantite, prix_unitaire: a.prix_unitaire ?? null, emplacement: "", categorie: a.categorie || "", articleId: a.articleId || null,
+      updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp(), origine: "transfert" });
+    tx.set(db().collection("mnt_mouvements").doc(), { type: "transfert", at: now, par: signature(u), de: a.site, vers: versSite, part: a.part, ref: a.ref || "", articleId: a.articleId || null,
+      quantite, prixUnitaire: a.prix_unitaire ?? null, motif, demande, stockSource: a.id, stockDestination: refDest.id });
+    return { ok: true };
+  });
+}
+/** Alerte « 3e achat » prise en charge par la Direction (décision et note gardées) */
+async function traiterAlerteAchat(request) {
+  const u = utilisateur(request);
+  if (!(u.support || u.roleCaisse === "DG")) refus("Réservé à la Direction.", "permission-denied");
+  const note = texte(request.data?.note, 300);
+  if (note.length < 4) refus("Indiquer la décision (enquête, fournisseur à changer, pièce à surveiller…).");
+  const ref = db().doc(`mnt_alertes_reachat/${texte(request.data?.id, 120)}`);
+  if (!(await ref.get()).exists) refus("Alerte introuvable.", "not-found");
+  await ref.update({ traitee: true, traiteePar: signature(u), traiteeLe: Date.now(), decision: note });
+  return { ok: true };
+}
+/** Réglages de la règle du 3e achat et des poses rapprochées (Direction, support) */
+async function enregistrerConfigAchats(request) {
+  const u = utilisateur(request);
+  if (!(u.support || u.roleCaisse === "DG")) refus("Réservé à la Direction.", "permission-denied");
+  const c = fusionnerConfigAchats(request.data);
+  await db().doc("mnt_config/achats").set({ ...c, majLe: Date.now(), majPar: signature(u) });
+  return { ok: true, ...c };
+}
+
 export const COMMANDES_PIECES = {
-  enregistrerDemandePieces, soumettreDemandePieces, deciderDemandePieces, joindreDevisPieces, annulerDemandePieces, marquerLivraisonPieces, receptionnerPieces, monterPiece, lierTicketDemande, regulariserLignesPieces,
+  enregistrerDemandePieces, soumettreDemandePieces, deciderDemandePieces, joindreDevisPieces, annulerDemandePieces, marquerLivraisonPieces, receptionnerPieces, monterPiece, lierTicketDemande, regulariserLignesPieces, traiterEcartPieces, declarerDefaillancePiece, transfererStock, traiterAlerteAchat, enregistrerConfigAchats,
 };
 
 // ---------------------------------------------------------------- Retour de la Caisse (paiement, refus, annulation)
@@ -499,14 +627,18 @@ export const onDemandeMiroirEcrite = onDocumentWritten({ document: "demandes/{id
  */
 export async function alerteTroisiemeAchat(d) {
   const achats = await historiqueAchats();
+  const cfg = await lireConfigAchats();
+  const now = Date.now();
   const avecCelleCi = [...achats.filter((x) => x.id !== d.id), d];
   let n = 0;
   for (const l of d.lignes || []) {
-    const prec = achatsDeLaPiece(l, avecCelleCi);
+    // Lot P4 : périmètre et période paramétrés (par défaut même pièce, même matériel, 12 mois)
+    const prec = achatsDeLaPiece(l, avecCelleCi).filter((a) => dansPerimetre(a, d, cfg, now));
     const rang = prec.length;
     if (rang < 3) continue;
-    const ref = db().doc(`mnt_alertes_reachat/${clePiece(l)}_${rang}`);
-    try { await ref.create({ cle: clePiece(l), designation: l.designation, ref: l.ref || "", rang, demande: d.id, at: Date.now(), achats: prec.slice(0, 10) }); } catch { continue; }
+    const ref = db().doc(`mnt_alertes_reachat/${cleAlerteAchat(l, d, cfg, rang)}`);
+    try { await ref.create({ cle: clePiece(l), designation: l.designation, ref: l.ref || "", rang, demande: d.id, immat: d.immat || "", site: d.site || "", perimetre: cfg.perimetre, mois: cfg.mois,
+      at: now, achats: prec.slice(0, 10), traitee: false }); } catch { continue; }
     const s = prec.slice(0, 3).map((a) => `${jourIso(a.at)} ${a.site} ${a.immat} (${a.num})`).join(" ; ");
     await prevenir(await uidsRole(["DG"]), { titre: rang === 3 ? `⚠️ 3e achat : ${l.designation}` : `⚠️ Réachat récurrent (${rang}e) : ${l.designation}`, corps: `${l.ref || ""} · ${s}`.trim(), tag: `reachat-${clePiece(l)}-${rang}` }).catch(() => {});
     n++;

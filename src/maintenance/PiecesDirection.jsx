@@ -1,0 +1,164 @@
+// =============================================================
+// Lot P4 — vue Direction des pièces (spécification « Identification des pièces et rattachement aux tickets » du
+// 19/10/2026, §12) : achats répétés (alertes du 3e achat, prise en charge), changements précoces (poses rapprochées,
+// défaillances), immobilisations associées, coûts par matériel / site / ticket, alertes non traitées, réglages de la
+// règle du 3e achat. Logique : functions/shared/maintenance/stock-pose.js, tickets.js, pieces.js.
+// =============================================================
+import React, { useEffect, useState } from "react";
+import { ChevronLeft, Loader2 } from "lucide-react";
+import { collection, doc, onSnapshot } from "firebase/firestore";
+import { db } from "../firebase";
+import Select from "../Select";
+import Tableau from "../Tableau";
+import { messageErreur } from "../session";
+import { Champ, Fenetre, classeChamp } from "../caisse/ui";
+import { formatF } from "../../functions/shared/caisse/outils.js";
+import { PERIMETRES_ACHAT, fusionnerConfigAchats, ecartsOuverts, lignesARegulariser } from "../../functions/shared/maintenance/pieces.js";
+import { coutsPieces, changementsPrecoces } from "../../functions/shared/maintenance/stock-pose.js";
+import { estTicket, numeroTicket, resumeTicket, dureeTicketHeures, piecesEtCoutsTicket } from "../../functions/shared/maintenance/tickets.js";
+import { useDemandesPieces } from "./DemandesPieces";
+import { commandeMnt } from "./maintenance-service";
+
+const J = 86400000;
+const jour = (ms) => (ms ? new Date(ms).toISOString().slice(0, 10) : "");
+export function useConfigAchats() {
+  const [c, setC] = useState(() => fusionnerConfigAchats(null));
+  useEffect(() => onSnapshot(doc(db, "mnt_config", "achats"), (s) => setC(fusionnerConfigAchats(s.data())), () => {}), []);
+  return c;
+}
+function useAlertesAchat() {
+  const [l, setL] = useState([]);
+  useEffect(() => onSnapshot(collection(db, "mnt_alertes_reachat"), (s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setL([])), []);
+  return l;
+}
+export const accesVueDirectionPieces = (s) => !!s && (s.support || ["DG", "RAF", "TECH"].includes(s.roleCaisse) || s.roleMaintenance === "responsable");
+const Bloc = ({ titre, children }) => <section className="space-y-1.5"><h3 className="text-sm font-black text-slate-700">{titre}</h3>{children}</section>;
+
+export function PiecesDirection({ session, entries = [], stock = [], sites = [], onBack, onToast }) {
+  const demandes = useDemandesPieces();
+  const alertes = useAlertesAchat();
+  const cfg = useConfigAchats();
+  const [periode, setPeriode] = useState(90);
+  const [site, setSite] = useState("");
+  const [traiter, setTraiter] = useState(null);
+  const [reglages, setReglages] = useState(false);
+  const direction = session?.support || session?.roleCaisse === "DG";
+  if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  const now = Date.now();
+  const du = now - periode * J;
+  const ds = demandes.filter((d) => !site || d.site === site);
+  const es = entries.filter((e) => !site || e.site === site);
+  const couts = coutsPieces(ds, es, { du, au: now });
+  const precoces = changementsPrecoces(ds, { jours: cfg.joursPoseRapprochee }).filter((x) => x.at >= du);
+  const tickets = es.filter(estTicket).map((t) => ({ t, r: resumeTicket(t) })).filter(({ r }) => r.at >= du);
+  const aTraiter = alertes.filter((a) => !a.traitee && (!site || a.site === site)).sort((a, b) => b.at - a.at);
+  const ecarts = ds.flatMap((d) => ecartsOuverts(d).map((x) => ({ d, x })));
+  const incompletes = ds.filter((d) => d.incomplet && lignesARegulariser(d).length && !["annulee", "refusee", "cloturee"].includes(d.statut));
+  const parTicket = new Map(entries.map((e) => [e.id, e]));
+  return (
+    <div className="p-4 space-y-4 max-w-4xl mx-auto">
+      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <h2 className="text-xl font-black text-ls-blue-700">Pièces — vue Direction</h2>
+        {direction && <button onClick={() => setReglages(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Réglages du 3e achat</button>}
+      </div>
+      <p className="text-xs text-slate-500">Règle du 3e achat : {PERIMETRES_ACHAT[cfg.perimetre].toLowerCase()}, sur {cfg.mois} mois · pose rapprochée : moins de {cfg.joursPoseRapprochee} jours ou sous garantie.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Select value={periode} onChange={(e) => setPeriode(Number(e.target.value))} className={classeChamp} recherche={false}>{[[30, "30 derniers jours"], [90, "3 derniers mois"], [365, "12 derniers mois"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
+        <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}><option value="">Tous les sites</option>{sites.map((s) => <option key={s} value={s}>{s}</option>)}</Select>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {[["Coût des pièces", formatF(couts.total)], ["3e achats à traiter", aTraiter.length], ["Changements précoces", precoces.length], ["Alertes non traitées", aTraiter.length + ecarts.length + incompletes.length]].map(([l, v]) => (
+          <div key={l} className="rounded-xl bg-white border-2 border-slate-200 p-3"><div className="text-[11px] text-slate-500">{l}</div><div className="text-lg font-black text-slate-900">{v}</div></div>
+        ))}
+      </div>
+
+      <Bloc titre={`Achats répétés — alertes du 3e achat (${aTraiter.length} à traiter)`}>
+        <Tableau lignes={alertes.filter((a) => !site || a.site === site).sort((a, b) => (a.traitee ? 1 : 0) - (b.traitee ? 1 : 0) || b.at - a.at).slice(0, 100)} cle={(a) => a.id} vide="Aucune alerte de 3e achat." largeurMin={680}
+          colonnes={[
+            { titre: "Date", rendu: (a) => jour(a.at) },
+            { titre: "Pièce", rendu: (a) => <b>{a.designation}{a.ref ? ` (${a.ref})` : ""}</b> },
+            { titre: "Rang", rendu: (a) => `${a.rang}e` },
+            { titre: "Matériel / site", rendu: (a) => [a.immat, a.site].filter(Boolean).join(" · ") },
+            { titre: "Les achats", rendu: (a) => <span className="text-xs">{(a.achats || []).slice(0, 3).map((x) => `${jour(x.at)} ${x.immat || ""} ${x.quantite} × ${formatF(x.pu)} ${x.fournisseur || ""} (${x.num})`).join(" ; ")}</span> },
+            { titre: "Décision", rendu: (a) => (a.traitee ? <span className="text-xs text-emerald-800">{a.decision} — {a.traiteePar?.nom}</span>
+              : direction ? <button onClick={() => setTraiter(a)} className="px-2 py-1 rounded bg-ls-blue-700 text-white text-xs font-bold">Prendre en charge</button> : <span className="text-xs text-amber-800">À traiter</span>) },
+          ]} />
+      </Bloc>
+
+      <Bloc titre="Changements précoces (même pièce reposée sur le même matériel, défaillances)">
+        <Tableau lignes={precoces} cle={(x, i) => `${x.demande}-${x.ligne}-${x.montage}-${i}`} vide="Aucun changement précoce sur la période." largeurMin={640}
+          colonnes={[
+            { titre: "Pose", rendu: (x) => jour(x.at) },
+            { titre: "Matériel", rendu: (x) => <span className="font-mono text-xs">{x.immat}</span> },
+            { titre: "Pièce", rendu: (x) => x.designation },
+            { titre: "Constat", rendu: (x) => (x.defaillanceSeule ? `Défaillance le ${x.defaillance.date} : ${x.defaillance.description}` : `Reposée ${x.jours} j après la pose du ${x.precedente.datePose || jour(x.precedente.at)} (${x.precedente.demande})`) },
+            { titre: "Garantie", rendu: (x) => (x.sousGarantie ? <b className="text-red-700">Sous garantie</b> : "—") },
+          ]} />
+      </Bloc>
+
+      <Bloc titre="Immobilisations associées (tickets de la période)">
+        <Tableau lignes={tickets.sort((a, b) => (dureeTicketHeures(b.t) || 0) - (dureeTicketHeures(a.t) || 0)).slice(0, 50)} cle={({ t }) => t.id} vide="Aucun ticket sur la période." largeurMin={600}
+          colonnes={[
+            { titre: "Ticket", rendu: ({ r }) => <b className="font-mono text-xs">{r.numero}</b> },
+            { titre: "Matériel", rendu: ({ r }) => r.immat },
+            { titre: "Site", rendu: ({ r }) => r.site },
+            { titre: "Immobilisation", rendu: ({ t }) => { const h = dureeTicketHeures(t); return h == null ? "—" : `${Math.floor(h / 24)} j ${h % 24} h`; } },
+            { titre: "Coût pièces", classe: "text-right", rendu: ({ t }) => formatF(piecesEtCoutsTicket(t, ds, es).total) },
+          ]} />
+      </Bloc>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Bloc titre="Coûts par matériel">
+          <Tableau lignes={couts.parMateriel.slice(0, 20)} cle={(x) => x.cle} vide="—" largeurMin={280} colonnes={[{ titre: "Matériel", rendu: (x) => <span className="font-mono text-xs">{x.cle}</span> }, { titre: "Montant", classe: "text-right", rendu: (x) => formatF(x.montant) }]} />
+        </Bloc>
+        <Bloc titre="Coûts par site">
+          <Tableau lignes={couts.parSite} cle={(x) => x.cle} vide="—" largeurMin={280} colonnes={[{ titre: "Site", rendu: (x) => x.cle }, { titre: "Montant", classe: "text-right", rendu: (x) => formatF(x.montant) }]} />
+        </Bloc>
+      </div>
+      <Bloc titre="Coûts par ticket">
+        <Tableau lignes={couts.parTicket.slice(0, 20)} cle={(x) => x.cle} vide="—" largeurMin={320} colonnes={[{ titre: "Ticket", rendu: (x) => <span className="font-mono text-xs">{parTicket.get(x.cle) ? numeroTicket(parTicket.get(x.cle)) : x.cle}</span> },
+          { titre: "Matériel", rendu: (x) => parTicket.get(x.cle)?.camion || "" }, { titre: "Montant", classe: "text-right", rendu: (x) => formatF(x.montant) }]} />
+      </Bloc>
+
+      <Bloc titre={`Autres alertes non traitées (${ecarts.length + incompletes.length})`}>
+        <Tableau lignes={[...ecarts.map(({ d, x }) => ({ cle: `${d.id}-${x.reception}-${x.anomalie}`, demande: d.id, type: "Écart de réception", detail: `${x.quantite} × ${d.lignes[x.ligne]?.designation} : ${x.motif}` })),
+          ...incompletes.map((d) => ({ cle: `${d.id}-inc`, demande: d.id, type: "Urgence incomplète", detail: d.justificationIncomplet }))]} cle={(x) => x.cle} vide="Rien en attente." largeurMin={480}
+          colonnes={[{ titre: "Demande", rendu: (x) => <span className="font-mono text-xs">{x.demande}</span> }, { titre: "Alerte", rendu: (x) => x.type }, { titre: "Détail", rendu: (x) => <span className="text-xs">{x.detail}</span> }]} />
+      </Bloc>
+
+      {traiter && <FenetreDecision alerte={traiter} onToast={onToast} onClose={() => setTraiter(null)} />}
+      {reglages && <FenetreReglages cfg={cfg} onToast={onToast} onClose={() => setReglages(false)} />}
+    </div>
+  );
+}
+
+function FenetreDecision({ alerte, onToast, onClose }) {
+  const [note, setNote] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Fenetre titre={`${alerte.rang}e achat : ${alerte.designation}`} onClose={onClose}>
+      <ul className="text-xs list-disc ml-4">{(alerte.achats || []).slice(0, 5).map((x, i) => <li key={i}>{jour(x.at)} · {x.site} {x.immat} · {x.quantite} × {formatF(x.pu)} · {x.fournisseur} ({x.num})</li>)}</ul>
+      <Champ label="Décision" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} placeholder="ex. enquête sur l'usure, changer de fournisseur, surveiller" /></Champ>
+      <button disabled={envoi || note.trim().length < 4} onClick={async () => {
+        setEnvoi(true);
+        try { await commandeMnt("traiterAlerteAchat", { id: alerte.id, note }); onToast("✅ Alerte prise en charge"); onClose(); } catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
+      }} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer la décision"}</button>
+    </Fenetre>
+  );
+}
+function FenetreReglages({ cfg, onToast, onClose }) {
+  const [v, setV] = useState(cfg);
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Fenetre titre="Réglages du 3e achat" onClose={onClose}>
+      <Champ label="Périmètre"><Select value={v.perimetre} onChange={(e) => setV({ ...v, perimetre: e.target.value })} className={classeChamp} recherche={false}>{Object.entries(PERIMETRES_ACHAT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
+      <Champ label="Période (mois)"><input type="number" min="1" max="60" value={v.mois} onChange={(e) => setV({ ...v, mois: e.target.value })} className={classeChamp} /></Champ>
+      <Champ label="Pose rapprochée : moins de (jours)"><input type="number" min="7" max="1095" value={v.joursPoseRapprochee} onChange={(e) => setV({ ...v, joursPoseRapprochee: e.target.value })} className={classeChamp} /></Champ>
+      <button disabled={envoi} onClick={async () => {
+        setEnvoi(true);
+        try { await commandeMnt("enregistrerConfigAchats", v); onToast("✅ Réglages enregistrés"); onClose(); } catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
+      }} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+    </Fenetre>
+  );
+}

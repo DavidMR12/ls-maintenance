@@ -192,16 +192,23 @@ describe("Avenant V94 — achats en un seul couloir (serveur)", () => {
   it("T05 : pièce achetée il y a 60 jours → alerte avec détails, motif du réachat obligatoire, repris dans la Caisse", async () => {
     payee("PDR-2026-000090", 60);
     const id = await brouillon();
-    await expect(C.soumettreDemandePieces(req("dem", { id }))).rejects.toThrow(/Réachat de moins de 3 mois : Plaquettes de frein \(WVA29087\) : 2e achat — dernier le .* 1745KE01, 2 × 44000 F, CFAO/);
+    await expect(C.soumettreDemandePieces(req("dem", { id }))).rejects.toThrow(/Réachat de moins de 3 mois : Plaquettes de frein \(WVA29087\) : déjà achetée — dernier le .* 1745KE01, 2 × 44000 F, CFAO/);
     ecrire(`mnt_demandes/${id}`, { motifReachat: "Usure anormale : disques à contrôler" }, true);
     await C.soumettreDemandePieces(req("dem", { id }));
-    expect(pdr(id)).toMatchObject({ troisiemeAchat: false, reachats: [expect.objectContaining({ rang: 2, precedents: 1 })] });
+    // Lot P4 : l'achat précédent est sur un autre camion → hors du périmètre du 3e achat (même matériel, 12 mois)
+    expect(pdr(id)).toMatchObject({ troisiemeAchat: false, reachats: [expect.objectContaining({ rang: 1, precedents: 0 })] });
     expect(miroir(id).repetition).toMatchObject({ motif: "Usure anormale : disques à contrôler", achats: [{ piece: "Plaquettes de frein", achats: [{ num: "PDR-2026-000090" }] }] });
   });
 
   it("T06 : 3e achat payé d'une même référence → Direction générale prévenue une seule fois (pas doublé par la réception ni un 2e paiement)", async () => {
     payee("PDR-2026-000080", 200); payee("PDR-2026-000081", 150);
+    // Achats précédents sur un autre camion : comptés seulement avec le périmètre « flotte » (paramétrable, lot P4)
+    const id0 = await brouillon();
+    await C.soumettreDemandePieces(req("dem", { id: id0 }));
+    expect(pdr(id0).troisiemeAchat).toBe(false);
+    ecrire("mnt_config/achats", { perimetre: "flotte", mois: 24 });
     const id = await brouillon();
+    ecrire(`mnt_demandes/${id}`, { justificationDoublon: "Second essieu" }, true);
     await C.soumettreDemandePieces(req("dem", { id }));
     expect(pdr(id).troisiemeAchat).toBe(true);
     const m = miroir(id);
@@ -211,7 +218,7 @@ describe("Avenant V94 — achats en un seul couloir (serveur)", () => {
     expect([dg.length, dg[0]?.tokens]).toEqual([1, ["jeton-dg"]]);
     await declencherMiroir(id, m, { ...m, paiement: { at: Date.now(), mode: "Virement" } });
     expect(envoyes.filter((e) => e.data.titre.includes("3e achat"))).toHaveLength(1);
-    expect(dansCollection("mnt_alertes_reachat")).toEqual(["mnt_alertes_reachat/WVA29087_3"]);
+    expect(dansCollection("mnt_alertes_reachat")).toEqual(["mnt_alertes_reachat/WVA29087_FLOTTE_3"]);
   });
 });
 
@@ -280,5 +287,78 @@ describe("Lot P3 — ticket lié et urgence incomplète (serveur)", () => {
     expect(pdr(id).lignes[0]).toMatchObject({ ref: "WVA29087" });
     await C.deciderDemandePieces(req("dg", { id, decision: "valider" }, "DG"));
     expect(pdr(id).statut).toBe("approuvee");
+  });
+});
+
+describe("Lot P4 — stock, pose, garantie, écarts, alertes (serveur)", () => {
+  const entete = { site: "Tongon", immat: "1791LR01", nature: "remplacement", motif: "Besoin", superviseur: { uid: "sup", nom: "SUP TONGON" }, ticketId: "t1" };
+  const ligne = (o = {}) => ({ famille: "freinage", designation: "Plaquettes de frein", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo], ...o });
+  const pose = (o = {}) => ({ datePose: new Date().toISOString().slice(0, 10), compteur: 125400, deposee: { etat: "rebut" }, test: "Essai de freinage", resultat: "ok", garantieMois: 6, ...o });
+  /** Demande approuvée, payée puis reçue (sans passer par les visas : état écrit directement) */
+  async function recue(lignes = [ligne()], extra = {}) {
+    const { id } = await C.enregistrerDemandePieces(req("dem", { ...entete, lignes }));
+    ecrire(`mnt_demandes/${id}`, { statut: "commandee", etape: 4, paiement: { at: Date.now(), mode: "Wave" }, ...extra }, true);
+    await C.receptionnerPieces(req("sup", { id, bl: "BL-1", lignes: pdr(id).lignes.map((l, i) => ({ index: i, conforme: l.qte })) }));
+    return id;
+  }
+
+  it("pose détaillée (date, compteur, pièce déposée, essai, garantie) ; ventilation sur un autre matériel ; compteur repris dans la saisie", async () => {
+    const id = await recue();
+    await expect(C.monterPiece(req("sup", { id, index: 0, qte: 1, technicien: "MEC", pose: pose({ test: "" }) }))).rejects.toThrow(/essai/);
+    await C.monterPiece(req("sup", { id, index: 0, qte: 1, technicien: "MEC", pose: pose({ immat: "1792LR01" }) }));
+    await C.monterPiece(req("sup", { id, index: 0, qte: 1, technicien: "MEC", pose: pose() }));
+    expect(pdr(id).lignes[0].montages.map((m) => [m.immat, m.garantieMois, m.deposee.etat, m.resultat])).toEqual([["1792LR01", 6, "rebut", "ok"], ["1791LR01", 6, "rebut", "ok"]]);
+    const saisies = dansCollection("entries").map((k) => base.get(k).data).filter((e) => e.type === "piece_changee");
+    expect(saisies.map((e) => [e.camion, e.km, e.ancienne_piece, e.ticket_lie])).toEqual([["1792LR01", 125400, "rebut", "t1"], ["1791LR01", 125400, "rebut", "t1"]]);
+    expect(pdr(id).statut).toBe("cloturee");
+    // Défaillance déclarée sur une pose
+    await C.declarerDefaillancePiece(req("sup", { id, ligne: 0, montage: 0, defaillance: { date: new Date().toISOString().slice(0, 10), description: "Plaquette décollée", retourFournisseur: true } }));
+    expect(pdr(id).lignes[0].montages[0].defaillance).toMatchObject({ description: "Plaquette décollée", retourFournisseur: true });
+  });
+
+  it("pose rapprochée sur le même matériel (sous garantie) : justification exigée à la soumission, alertes tracées dans la demande", async () => {
+    const id0 = await recue();
+    await C.monterPiece(req("sup", { id: id0, index: 0, qte: 2, technicien: "MEC", pose: pose() }));
+    const { id } = await C.enregistrerDemandePieces(req("dem", { ...entete, lignes: [ligne()], justificationDoublon: "Essieu arrière", motifReachat: "Usure anormale" }));
+    await expect(C.soumettreDemandePieces(req("dem", { id }))).rejects.toThrow(/Pose rapprochée : Plaquettes de frein posée le .* sous garantie/);
+    ecrire(`mnt_demandes/${id}`, { justificationPoseRapprochee: "Plaquettes arrière, pas les mêmes roues" }, true);
+    await C.soumettreDemandePieces(req("dem", { id }));
+    const a = pdr(id).alertes;
+    expect(a.find((x) => x.code === "pose_rapprochee")).toMatchObject({ decision: "Réclamation garantie à étudier", justification: "Plaquettes arrière, pas les mêmes roues", par: { uid: "dem" }, version: 1 });
+    expect(a.map((x) => x.code)).toEqual(expect.arrayContaining(["compatibilite", "fiche", "pose_rapprochee"]));
+    expect(pdr(id).posesRapprochees).toEqual([expect.objectContaining({ demande: id0, sousGarantie: true })]);
+  });
+
+  it("réception partielle avec non-conformes : pas de clôture tant que l'écart n'est pas traité ; avoir → quantité abandonnée → clôturée", async () => {
+    const { id } = await C.enregistrerDemandePieces(req("dem", { ...entete, lignes: [ligne({ qte: 3 })] }));
+    ecrire(`mnt_demandes/${id}`, { statut: "commandee", etape: 4, paiement: { at: Date.now(), mode: "Wave" } }, true);
+    await C.receptionnerPieces(req("sup", { id, bl: "BL-2", lignes: [{ index: 0, conforme: 2, nonConforme: 1, motif: "Mauvaise dimension" }] }));
+    await C.monterPiece(req("sup", { id, index: 0, qte: 2, technicien: "MEC", pose: pose() }));
+    expect(pdr(id).statut).toBe("recue_partielle");
+    await expect(C.traiterEcartPieces(req("sup", { id, reception: 0, anomalie: 0, decision: "avoir", note: "Avoir n° 12" }, "SUP"))).rejects.toThrow(/Réservé/);
+    await C.traiterEcartPieces(req("tano", { id, reception: 0, anomalie: 0, decision: "avoir", note: "Avoir fournisseur n° 12" }, "RAF"));
+    expect(pdr(id)).toMatchObject({ statut: "cloturee" });
+    expect(pdr(id).lignes[0].abandonnee).toBe(1);
+    expect(pdr(id).receptions[0].anomalies[0]).toMatchObject({ traitee: true, decision: "avoir", par: { uid: "tano" } });
+  });
+
+  it("transfert entre sites : jamais plus que le disponible (réservé exclu), mouvement signé, article créé à destination", async () => {
+    ecrire("stock/sT", { site: "Tengréla", part: "Plaquettes de frein", ref: "WVA29087", quantity: 3, prix_unitaire: 44000 });
+    ecrire("ops_config/config", { responsables: [], superviseurs: [{ uid: "sup", nom: "SUP TONGON", sites: ["Tongon"] }], maintenance: [{ uid: "boris", nom: "BORIS" }] });
+    await expect(C.transfererStock(req("boris", { stockId: "sT", versSite: "Tongon", quantite: 4, motif: "Panne 1791LR01" }, "TECH"))).rejects.toThrow(/disponible/);
+    await C.transfererStock(req("boris", { stockId: "sT", versSite: "Tongon", quantite: 2, motif: "Panne 1791LR01", demande: "PDR-X" }, "TECH"));
+    expect(base.get("stock/sT").data.quantity).toBe(1);
+    const dest = dansCollection("stock").map((k) => base.get(k).data).find((x) => x.site === "Tongon");
+    expect(dest).toMatchObject({ quantity: 2, ref: "WVA29087", origine: "transfert" });
+    expect(dansCollection("mnt_mouvements").map((k) => base.get(k).data)).toEqual([expect.objectContaining({ type: "transfert", de: "Tengréla", vers: "Tongon", quantite: 2, motif: "Panne 1791LR01", par: { uid: "boris", nom: "BORIS" } })]);
+  });
+
+  it("réglages du 3e achat par la Direction ; alerte prise en charge avec sa décision", async () => {
+    await expect(C.enregistrerConfigAchats(req("boris", { perimetre: "site" }, "TECH"))).rejects.toThrow(/Direction/);
+    expect(await C.enregistrerConfigAchats(req("dg", { perimetre: "site", mois: 6, joursPoseRapprochee: 90 }, "DG"))).toMatchObject({ perimetre: "site", mois: 6, joursPoseRapprochee: 90 });
+    ecrire("mnt_alertes_reachat/WVA29087_1791LR01_3", { rang: 3, traitee: false });
+    await expect(C.traiterAlerteAchat(req("dg", { id: "WVA29087_1791LR01_3", note: "" }, "DG"))).rejects.toThrow(/décision/);
+    await C.traiterAlerteAchat(req("dg", { id: "WVA29087_1791LR01_3", note: "Changer de fournisseur" }, "DG"));
+    expect(base.get("mnt_alertes_reachat/WVA29087_1791LR01_3").data).toMatchObject({ traitee: true, decision: "Changer de fournisseur", traiteePar: { uid: "dg" } });
   });
 });

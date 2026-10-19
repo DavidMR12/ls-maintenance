@@ -109,6 +109,8 @@ export function nettoyerEntete(v) {
     // Annexe B « urgence terrain » (réponse de David du 19/10/2026) : demande urgente incomplète (photo / référence
     // manquantes), justifiée, à régulariser avant la validation finale de la Direction
     incomplet: v?.incomplet === true && URGENCES[v?.urgence] && v.urgence !== "normale", justificationIncomplet: texte(v?.justificationIncomplet, 300),
+    // Lot P4 : même pièce posée récemment (ou sous garantie) sur ce matériel → décision justifiée
+    justificationPoseRapprochee: texte(v?.justificationPoseRapprochee, 300),
   };
 }
 /** Lignes encore à régulariser (urgence incomplète) : photo manquante, ou référence exigée manquante */
@@ -197,30 +199,31 @@ export function recevoir(d, { lignes = [], bl = "", photo = null, par, at, obser
   const nl = d.lignes.map((l, i) => {
     const r = lignes.find((x) => x.index === i) || {};
     const ok = Math.max(0, Number(r.conforme) || 0); const ko = Math.max(0, Number(r.nonConforme) || 0);
-    if (l.recue + ok > l.qte) throw new Error(`Ligne ${i + 1} : quantité reçue supérieure à la quantité demandée.`);
+    if (l.recue + ok > l.qte - (l.abandonnee || 0)) throw new Error(`Ligne ${i + 1} : quantité reçue supérieure à la quantité demandée.`);
     return { ...l, recue: l.recue + ok, nonConforme: (l.nonConforme || 0) + ko };
   });
   if (!lignes.some((x) => (Number(x.conforme) || 0) + (Number(x.nonConforme) || 0) > 0)) throw new Error("Indiquer au moins une quantité reçue.");
-  const complete = nl.every((l) => l.recue >= l.qte);
-  const anomalies = lignes.filter((x) => Number(x.nonConforme) > 0).map((x) => ({ ligne: x.index, quantite: Number(x.nonConforme), motif: texte(x.motif, 200) || "Non conforme" }));
+  const complete = nl.every((l) => l.recue + (l.abandonnee || 0) >= l.qte);
+  const anomalies = lignes.filter((x) => Number(x.nonConforme) > 0).map((x) => ({ ligne: x.index, quantite: Number(x.nonConforme), motif: texte(x.motif, 200) || "Non conforme", traitee: false }));
   return { ...d, lignes: nl, statut: complete ? "recue" : "recue_partielle",
     receptions: [...(d.receptions || []), { at, par, bl: texte(bl, 60), photo, observation: texte(observation, 300), lignes, anomalies }],
     ...(complete ? { recueLe: at } : {}) };
 }
 /** Montage d'une quantité reçue sur le matériel (bon de travail, technicien) ; montée quand tout est posé */
-export function monter(d, { index, qte, technicien, ot = "", at, par }) {
+export function monter(d, { index, qte, technicien, ot = "", at, par, pose = {} }) {
   const l = d.lignes[index];
   if (!l) throw new Error("Ligne inconnue.");
   const q = Number(qte) || 0;
   if (!(q > 0)) throw new Error("Quantité montée supérieure à 0.");
   if (l.montee + q > l.recue) throw new Error("On ne peut monter que des pièces reçues conformes.");
   if (!texte(technicien)) throw new Error("Indiquer le technicien.");
-  const lignes = d.lignes.map((x, i) => (i === index ? { ...x, montee: x.montee + q, montages: [...(x.montages || []), { qte: q, technicien: texte(technicien, 80), ot: texte(ot, 30), at, par }] } : x));
-  const toutMonte = lignes.every((x) => x.montee >= x.qte);
+  const lignes = d.lignes.map((x, i) => (i === index ? { ...x, montee: x.montee + q, montages: [...(x.montages || []), { ...pose, qte: q, technicien: texte(technicien, 80), ot: texte(ot, 30), at, par, immat: pose.immat || d.immat }] } : x));
+  const toutMonte = lignes.every((x) => x.montee + (x.abandonnee || 0) >= x.qte);
   return { ...d, lignes, statut: toutMonte ? "montee" : d.statut, ...(toutMonte ? { monteeLe: at } : {}) };
 }
-/** Clôture : tout monté et payé dans la Caisse ; reste dû ou anomalie non traitée = dossier ouvert */
-export const peutCloturer = (d) => d?.statut === "montee" && !!d.paiement;
+/** Clôture : tout monté (ou abandonné), payé dans la Caisse, et aucun écart de réception non traité (lot P4, annexe B) */
+export const ecartsOuverts = (d) => (d?.receptions || []).flatMap((r, ri) => (r.anomalies || []).map((a, ai) => ({ ...a, reception: ri, anomalie: ai }))).filter((a) => !a.traitee);
+export const peutCloturer = (d) => d?.statut === "montee" && !!d.paiement && !ecartsOuverts(d).length;
 
 // ---------------------------------------------------------------- Demande miroir dans la Caisse (§15)
 export const idMiroir = (id) => `pdr-${id}`;
@@ -311,16 +314,39 @@ export function achatsDeLaPiece(l, achats = [], { sauf = null } = {}) {
  * Réachats d'une demande, ligne par ligne : achat de moins de 3 mois (alerte, justification obligatoire, pas de
  * blocage définitif) et rang de l'achat dans l'historique cumulé de l'entreprise (3e achat → Direction générale).
  */
-export function reachats(d, achats = [], now = Date.now()) {
+// Lot P4 (§10 « Récurrence ») : périmètre et période de la règle du 3e achat, paramétrables (réponse de David du
+// 19/10/2026 : même pièce, même matériel, sur 12 mois). Sans paramètre : toute la flotte, sans limite (ancien calcul).
+export const PERIMETRES_ACHAT = { materiel: "Même pièce, même matériel", site: "Même pièce, même site", flotte: "Même pièce, toute la flotte" };
+export const CONFIG_ACHATS_DEFAUT = { perimetre: "materiel", mois: 12, joursPoseRapprochee: 180 };
+export function fusionnerConfigAchats(c) {
+  const mois = Math.round(Number(c?.mois));
+  const jours = Math.round(Number(c?.joursPoseRapprochee));
+  return { perimetre: PERIMETRES_ACHAT[c?.perimetre] ? c.perimetre : CONFIG_ACHATS_DEFAUT.perimetre, mois: mois >= 1 && mois <= 60 ? mois : CONFIG_ACHATS_DEFAUT.mois,
+    joursPoseRapprochee: jours >= 7 && jours <= 1095 ? jours : CONFIG_ACHATS_DEFAUT.joursPoseRapprochee };
+}
+/** Un achat précédent compte-t-il pour la règle (même matériel / même site, dans la période) ? */
+export function dansPerimetre(a, d, { perimetre = "flotte", mois = null } = {}, now = Date.now()) {
+  if (mois && a.at < now - mois * 30.4375 * 86400000) return false;
+  if (perimetre === "materiel") return !!norm(d?.immat) && norm(a.immat) === norm(d.immat);
+  if (perimetre === "site") return !!d?.site && a.site === d.site;
+  return true;
+}
+/** Clé d'une alerte « 3e achat » : une seule fois par pièce, par périmètre et par rang (« une seule fois pour ce seuil ») */
+export const cleAlerteAchat = (l, d, { perimetre = "flotte" } = {}, rang) => [clePiece(l), perimetre === "materiel" ? norm(d?.immat) : perimetre === "site" ? norm(d?.site) : "FLOTTE", rang].join("_");
+export function reachats(d, achats = [], now = Date.now(), opts = {}) {
   const res = [];
   for (const l of d.lignes || []) {
     const prec = achatsDeLaPiece(l, achats, { sauf: d.id });
     if (!prec.length) continue;
+    // Achat de moins de 3 mois : la même pièce, où qu'elle ait été achetée (§10 « Achat < 3 mois »)
     const recents = prec.filter((a) => now - a.at <= JOURS_REACHAT * 86400000);
-    res.push({ cle: clePiece(l), designation: l.designation, ref: l.ref || "", precedents: prec.length, rang: prec.length + 1, recents: recents.slice(0, 5), dernier: prec[0] });
+    // Rang : seulement les achats du périmètre et de la période de la règle du 3e achat
+    const perimetre = prec.filter((a) => dansPerimetre(a, d, opts, now));
+    res.push({ cle: clePiece(l), designation: l.designation, ref: l.ref || "", precedents: perimetre.length, rang: perimetre.length + 1, recents: recents.slice(0, 5), dernier: prec[0],
+      operations: perimetre.slice(0, 3), perimetre: opts.perimetre || "flotte", mois: opts.mois || null });
   }
   return res;
 }
 export const reachatRecent = (r) => (r || []).some((x) => x.recents.length > 0);
 export const troisiemeAchat = (r) => (r || []).some((x) => x.rang >= 3);
-export const texteReachat = (x) => `${x.designation}${x.ref ? ` (${x.ref})` : ""} : ${x.rang}e achat${x.dernier ? ` — dernier le ${new Date(x.dernier.at).toISOString().slice(0, 10)}, ${x.dernier.site || ""} ${x.dernier.immat || ""}, ${x.dernier.quantite} × ${x.dernier.pu} F, ${x.dernier.fournisseur || "?"} (${x.dernier.num})` : ""}`;
+export const texteReachat = (x) => `${x.designation}${x.ref ? ` (${x.ref})` : ""} : ${x.rang >= 2 ? `${x.rang}e achat${x.perimetre === "materiel" ? " sur ce matériel" : x.perimetre === "site" ? " sur ce site" : ""}${x.mois ? ` en ${x.mois} mois` : ""}` : "déjà achetée"}${x.dernier ? ` — dernier le ${new Date(x.dernier.at).toISOString().slice(0, 10)}, ${x.dernier.site || ""} ${x.dernier.immat || ""}, ${x.dernier.quantite} × ${x.dernier.pu} F, ${x.dernier.fournisseur || "?"} (${x.dernier.num})` : ""}`;

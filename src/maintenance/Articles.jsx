@@ -30,6 +30,14 @@ import {
   STATUTS_COMPAT, NIVEAUX_COMPAT, RELATIONS, STATUTS_EQUIV, materielDe, modeleDe, libelleCompat, compatibiliteEtendue, articlesCompatibles, niveauConfirme,
   controlerCompatibilite, nettoyerCompatibilite,
 } from "../../functions/shared/maintenance/compatibilites.js";
+import { poses as posesDemandes } from "../../functions/shared/maintenance/stock-pose.js";
+import { norm } from "../../functions/shared/maintenance/pieces.js";
+/** Lot P4 : transferts de stock signés (mnt_mouvements) */
+function useMouvements() {
+  const [l, setL] = useState([]);
+  useEffect(() => onSnapshot(collection(db, "mnt_mouvements"), (s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setL([])), []);
+  return l;
+}
 
 async function lancer(onToast, type, data, message) {
   try { const r = await commandeMnt(type, data); if (message) onToast("✅ " + message); return r || true; }
@@ -170,6 +178,9 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
   const equivs = a.equivalences || [];
   const mTest = test ? materielPour(test, materiels) : null;
   const cTest = mTest ? compatibiliteEtendue(a, mTest, articles) : null;
+  const mouvements = useMouvements().filter((m) => m.articleId === a.id || (m.ref && (a.refsNorm || []).includes(norm(m.ref))) || norm(m.part) === norm(a.designation)).sort((x, y) => y.at - x.at);
+  const refsA = new Set(a.refsNorm || []);
+  const posesA = posesDemandes(demandes).filter((p) => p.articleId === a.id || (p.ref && refsA.has(norm(p.ref))));
   const valideur = peutValiderArticle(session, cfgOps);
   const createur = a.creePar?.uid === session.uid && ["brouillon", "a_valider"].includes(a.statut);
   const manques = manquesValidation(a, gabarits);
@@ -187,6 +198,9 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
     { titre: "Équivalences", tableau: { head: ["Pièce", "Relation", "Conditions", "Statut", "Source"], body: equivs.map((q) => [`${q.code} ${q.designation || ""}`, RELATIONS[q.relation], q.conditions, STATUTS_EQUIV[q.statut], q.source]) } },
     { titre: "Stock par site", tableau: { head: ["Site", "Quantité"], body: parSite.map((x) => [x.site, x.quantite]) } },
     { titre: "Achats", tableau: { head: ["Demande", "Date", "Site / matériel", "Qté", "Prix unitaire", "Fournisseur"], body: achats.slice(0, 30).map((x) => [x.demande, x.at ? new Date(x.at).toISOString().slice(0, 10) : "", `${x.site} ${x.immat}`, x.qte, x.pu, x.fournisseur]) } },
+    { titre: "Poses (garantie, défaillances)", tableau: { head: ["Date", "Matériel", "Qté", "N° série", "Garantie jusqu'au", "Défaillance", "Demande"], body: posesA.slice(0, 40).map((p) => [p.datePose, p.immat, p.qte, p.serie,
+      p.garantieFin ? new Date(p.garantieFin).toISOString().slice(0, 10) : "", p.defaillance ? `${p.defaillance.date} : ${p.defaillance.description}` : "", p.demande]) } },
+    { titre: "Transferts entre sites", tableau: { head: ["Date", "De", "Vers", "Qté", "Motif", "Par"], body: mouvements.slice(0, 40).map((m) => [new Date(m.at).toISOString().slice(0, 10), m.de, m.vers, m.quantite, m.motif, m.par?.nom]) } },
     { titre: "Journal", tableau: { head: ["Date", "Action", "Par", "Motif / changements"], body: (a.histo || []).map((h) => [new Date(h.at).toISOString().slice(0, 16).replace("T", " "), h.action, h.par?.nom, [h.motif, ...(h.changements || []).map((c) => `${c.libelle} : ${c.avant || "—"} → ${c.apres || "—"}`)].filter(Boolean).join(" · ")]) } },
   ];
   return (
