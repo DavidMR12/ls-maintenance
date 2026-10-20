@@ -61,14 +61,21 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   const { gabarits } = useGabarits();
   const materiels = useMateriels();
   const [onglet, setOnglet] = useState("moi");
+  // Deux options séparées (note du SAF du 20/10/2026) : achats de pièces / règlements de prestations
+  const [type, setType] = useState(preset?.typeDemande === "prestation" ? "prestation" : "pieces");
   const [form, setForm] = useState(preset ? { ...preset } : null);
   const [ouverte, setOuverte] = useState(null);
   const [referentiel, setReferentiel] = useState(false);
   if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
-  const aMoi = demandes.filter((d) => peutDecider(d, session));
+  const tous = demandes;
+  const duType = (t) => tous.filter((d) => (estPrestation(d) ? "prestation" : "pieces") === t);
+  const compteurs = (t) => { const l = duType(t); return { aMoi: l.filter((d) => peutDecider(d, session)).length, enCours: l.filter((d) => !["cloturee", "annulee", "refusee", "brouillon"].includes(d.statut) && !d.paiement).length,
+    payees: l.filter((d) => d.paiement).length }; };
+  const demandesType = duType(type);
+  const aMoi = demandesType.filter((d) => peutDecider(d, session));
   // Urgentes et critiques d'abord (même circuit complet, sans plafond : réponse de David du 17/10/2026)
   const rangUrgence = (d) => ({ critique: 0, urgente: 1 }[d.urgence] ?? 2);
-  const liste = (onglet === "moi" ? aMoi : onglet === "mes" ? demandes.filter((d) => d.demandeur?.uid === session.uid) : demandes)
+  const liste = (onglet === "moi" ? aMoi : onglet === "mes" ? demandesType.filter((d) => d.demandeur?.uid === session.uid) : demandesType)
     .sort((a, b) => (onglet === "moi" ? rangUrgence(a) - rangUrgence(b) : 0) || (b.majLe || 0) - (a.majLe || 0));
   const fiche = ouverte && demandes.find((d) => d.id === ouverte);
   if (referentiel) return <Referentiel session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onBack={() => setReferentiel(false)} />;
@@ -80,10 +87,18 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
         <h2 className="text-xl font-black text-ls-blue-700">Demandes d'achat</h2>
         <div className="flex gap-1.5">
           <button onClick={() => setReferentiel(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Référentiel des pièces</button>
-          <button onClick={() => setForm({})} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle</button>
+          <button onClick={() => setForm({ typeDemande: type })} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle</button>
         </div>
       </div>
       <p className="text-xs text-slate-500">Seul point d'entrée des achats de la Maintenance : pièces, pneus, consommables, outillage, prestations. La Caisse reçoit la même demande, avec le même numéro.</p>
+      <div className="grid grid-cols-2 gap-2">
+        {[["pieces", "🔩 Achats de pièces"], ["prestation", "🛠 Règlements de prestations"]].map(([k, l]) => { const c = compteurs(k); return (
+          <button key={k} onClick={() => setType(k)} className={`text-left rounded-xl border-2 px-3 py-2 ${type === k ? "border-ls-orange-500 bg-ls-orange-50" : "border-slate-200 bg-white"}`}>
+            <div className={`text-sm font-black ${type === k ? "text-ls-orange-800" : "text-slate-700"}`}>{l}</div>
+            <div className="text-[11px] text-slate-600">À approuver par moi : <b>{c.aMoi}</b> · en cours : <b>{c.enCours}</b> · payées : <b>{c.payees}</b></div>
+          </button>
+        ); })}
+      </div>
       <div className="flex gap-1.5">
         {[["moi", `À approuver par moi (${aMoi.length})`], ["mes", "Mes demandes"], ["toutes", "Toutes"]].map(([k, l]) => (
           <button key={k} onClick={() => setOnglet(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${onglet === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
