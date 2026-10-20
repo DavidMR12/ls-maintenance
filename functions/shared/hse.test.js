@@ -25,7 +25,7 @@ describe("Profil HSE", () => {
     const cfg = fusionnerConfigOps({ hse: [{ uid: "assero", nom: "ASSERO MARTIN" }] });
     expect(cfg.acteurUids).toContain("assero");
     expect(peutDeclarerEquipe(hse, cfg, "Tongon", "hse")).toBe(true);
-    expect(peutDeclarerEquipe(hse, cfg, "CML", "hse")).toBe(true);
+    expect(peutDeclarerEquipe(hse, cfg, "Nassian", "hse")).toBe(true);
     expect(peutDeclarerEquipe(hse, cfg, "Tongon", "maintenance")).toBe(false);
     expect(peutEcrireSur(hse, cfg, "Tongon")).toBe(false);
   });

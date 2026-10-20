@@ -3,6 +3,7 @@
 // pneus en stock par site, lots reçus « séries à compléter » (unités sans n° de série indisponibles), réception d'un lot,
 // ajout des numéros de série, reprise contrôlée des pneus saisis comme pièces. Écritures : functions/maintenance-lots.js.
 // =============================================================
+import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { CircleDot, Plus, Loader2, Search } from "lucide-react";
@@ -278,7 +279,7 @@ function PneusEnAttente({ pneus, registre, site, onToast }) {
   const [q, setQ] = useState("");
   const [choix, setChoix] = useState(null); // { p, immat }
   const [schema, setSchema] = useState(false);
-  const liste = pneus.filter((p) => p.location === "STOCK" && (!site || p.lieu === site) && (!q || `${p.serial} ${p.dimension} ${p.marque} ${p.lot || ""}`.toUpperCase().includes(q.toUpperCase())))
+  const liste = pneus.filter((p) => p.location === "STOCK" && (!site || p.lieu === site) && (!q || correspondRecherche({ libelle: `${p.serial} ${p.dimension} ${p.marque} ${p.lot || ""}` }, q)))
     .sort((a, b) => String(a.lieu).localeCompare(String(b.lieu)) || String(a.serial).localeCompare(String(b.serial)));
   const poser = async (position) => {
     setSchema(false);

@@ -87,18 +87,19 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
         <h2 className="text-xl font-black text-ls-blue-700">Demandes d'achat</h2>
         <div className="flex gap-1.5">
           <button onClick={() => setReferentiel(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Référentiel des pièces</button>
-          <button onClick={() => setForm({ typeDemande: type })} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle</button>
+          <button onClick={() => setForm({ typeDemande: "pieces" })} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle</button>
         </div>
       </div>
       <p className="text-xs text-slate-500">Seul point d'entrée des achats de la Maintenance : pièces, pneus, consommables, outillage, prestations. La Caisse reçoit la même demande, avec le même numéro.</p>
-      <div className="grid grid-cols-2 gap-2">
-        {[["pieces", "🔩 Achats de pièces"], ["prestation", "🛠 Règlements de prestations"]].map(([k, l]) => { const c = compteurs(k); return (
+      <p className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2">Main-d'œuvre, lavage et prestations externes : la demande se fait dans la <b>Caisse</b> (service Maintenance, type « Prestation de service »). Ici : achats de pièces, pneus et consommables.</p>
+      {duType("prestation").length > 0 && <div className="grid grid-cols-2 gap-2">
+        {[["pieces", "🔩 Achats de pièces"], ["prestation", "🛠 Anciennes prestations"]].map(([k, l]) => { const c = compteurs(k); return (
           <button key={k} onClick={() => setType(k)} className={`text-left rounded-xl border-2 px-3 py-2 ${type === k ? "border-ls-orange-500 bg-ls-orange-50" : "border-slate-200 bg-white"}`}>
             <div className={`text-sm font-black ${type === k ? "text-ls-orange-800" : "text-slate-700"}`}>{l}</div>
             <div className="text-[11px] text-slate-600">À approuver par moi : <b>{c.aMoi}</b> · en cours : <b>{c.enCours}</b> · payées : <b>{c.payees}</b></div>
           </button>
         ); })}
-      </div>
+      </div>}
       <div className="flex gap-1.5">
         {[["moi", `À approuver par moi (${aMoi.length})`], ["mes", "Mes demandes"], ["toutes", "Toutes"]].map(([k, l]) => (
           <button key={k} onClick={() => setOnglet(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${onglet === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
@@ -233,14 +234,14 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
       <button onClick={() => onClose(null)} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Demandes d'achat</button>
       <h2 className="text-xl font-black text-ls-blue-700">{d.id ? `Demande ${d.id}` : "Nouvelle demande d'achat"}</h2>
-      <div className="grid grid-cols-2 gap-2">
+      {presta && <div className="grid grid-cols-2 gap-2">
         {Object.entries(TYPES_DEMANDE).map(([k, l]) => (
           <button key={k} type="button" onClick={() => changerType(k)}
             className={`py-3 px-2 rounded-xl border-2 text-sm font-bold ${(d.typeDemande || "pieces") === k ? "border-ls-orange-500 bg-ls-orange-50 text-ls-orange-800" : "border-slate-200 bg-white text-slate-600"}`}>
             {k === "pieces" ? "🔩 " : "🛠 "}{l}
           </button>
         ))}
-      </div>
+      </div>}
       <Carte titre="Demande">
         <div className="grid grid-cols-3 gap-2">
           <Champ label="Type d'engin"><Select value={filtre.famille} onChange={(e) => setFiltre({ famille: e.target.value, constructeur: "", modele: "" })} className={classeChamp}><option value="">Tous</option>{FAMILLES_ENGINS.filter((f) => f.id !== "ATTELAGES").map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</Select></Champ>

@@ -16,10 +16,10 @@ describe("Opérations — séjours et droits", () => {
   });
   it("conflit : actif ailleurs, ou Hors site ; le transit du même pré-enregistrement permet l'arrivée", () => {
     expect(conflitAffectation(null, { contexte: "Tongon" })).toBeNull();
-    expect(conflitAffectation({ statut: "actif", contexte: "CML" }, { contexte: "Tongon" })).toEqual({ origine: "CML", demande: "Tongon" });
+    expect(conflitAffectation({ statut: "actif", contexte: "Nassian" }, { contexte: "Tongon" })).toEqual({ origine: "Nassian", demande: "Tongon" });
     expect(conflitAffectation({ statut: "actif", contexte: "Hors site", lieu: "Bouaké" }, { contexte: "Tongon" })).toEqual({ origine: "Hors site (Bouaké)", demande: "Tongon" });
     expect(conflitAffectation({ statut: "actif", contexte: "Hors site", transit: true, preenregistrementId: "p1" }, { contexte: "Tongon", preenregistrementId: "p1" })).toBeNull();
-    expect(conflitAffectation({ statut: "clos", contexte: "CML" }, { contexte: "Tongon" })).toBeNull();
+    expect(conflitAffectation({ statut: "clos", contexte: "Nassian" }, { contexte: "Tongon" })).toBeNull();
   });
   it("droits : superviseur sur ses sites (Hors site si habilité), responsable et coordinateur partout ; T50 : deux Traoré distincts", () => {
     const cfg = fusionnerConfigOps({
@@ -27,13 +27,14 @@ describe("Opérations — séjours et droits", () => {
       superviseurs: [{ uid: "s", nom: "S", sites: ["Tongon"], horsSite: false }],
     });
     expect(peutEcrireSur({ uid: "s" }, cfg, "Tongon")).toBe(true);
-    expect(peutEcrireSur({ uid: "s" }, cfg, "CML")).toBe(true); // décision du 18/10/2026 : tous les sites
+    expect(peutEcrireSur({ uid: "s" }, cfg, "Nassian")).toBe(true); // décision du 18/10/2026 : tous les sites
     expect(peutEcrireSur({ uid: "s" }, cfg, "Hors site")).toBe(true);
     expect(peutEcrireSur({ uid: "c" }, cfg, "Hors site")).toBe(true);
     expect(peutEcrireSur({ uid: "i" }, cfg, "Tongon")).toBe(false); // le pré-enregistrement ne donne pas la saisie des sites
     expect(peutEcrireSur({ uid: "dg", roleCaisse: "DG" }, cfg, "Tongon")).toBe(true); // Direction : saisie partout (18/10/2026)
     expect(accesOps({ uid: "dg", roleCaisse: "DG" }, cfg)).toBe(true);
-    expect(accesOps({ uid: "x", roleCaisse: "CAISSE" }, cfg)).toBe(false);
+    expect(accesOps({ uid: "x", roleCaisse: "CAISSE" }, cfg)).toBe(true); // service financier : consultation (formation du 19/10/2026)
+    expect(accesOps({ uid: "x", roleCaisse: "SUP" }, cfg)).toBe(false);
     expect(cfg.acteurUids.sort()).toEqual(["c", "i", "r", "s"]);
   });
   it("personnes : liste du personnel + comptes, sans doublon ; chauffeurs reconnus", () => {

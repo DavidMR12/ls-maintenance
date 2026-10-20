@@ -14,7 +14,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas, peutVoirOperations,
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
-  groupePriorite, classerParPriorite, titresGroupes, peutValider, fournisseurManquant, infosEnAttente, peutRepondreInfos,
+  groupePriorite, classerParPriorite, titresGroupes, peutValider, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre,
 } from "../../functions/shared/caisse/index.js";
@@ -500,6 +500,8 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   const choisies = validables.filter((d) => choix.includes(d.id));
   // Informations demandées par un valideur, à fournir par la personne connectée (v108)
   const aCompleter = toutes.filter((d) => peutRepondreInfos(d, utilisateur));
+  // Point 15 : opérations sans reçu à valider par la Direction
+  const sansRecu = (utilisateur.roles || []).includes("DG") ? toutes.filter(sansRecuEnAttente) : [];
   const basculer = (id) => setChoix((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   const filtrer = (statut) => setFiltre((f) => ({ ...f, statut: f.statut === statut && statut !== "tous" ? "tous" : statut }));
 
@@ -596,6 +598,12 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
           <span><b>{items.length}</b> demande{items.length > 1 ? "s" : ""} trouvée{items.length > 1 ? "s" : ""}</span>
           <b className="whitespace-nowrap">{formatF(items.reduce((a, d) => a + (d.total || 0), 0))}</b>
         </div>
+      )}
+      {sansRecu.length > 0 && (
+        <section className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 space-y-2">
+          <h3 className="text-sm font-black text-amber-900">🧾 Opérations sans reçu à valider ({sansRecu.length})</h3>
+          {sansRecu.map((d) => <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />)}
+        </section>
       )}
       {aCompleter.length > 0 && (
         <section className="rounded-2xl border-2 border-purple-300 bg-purple-50 p-3 space-y-2">

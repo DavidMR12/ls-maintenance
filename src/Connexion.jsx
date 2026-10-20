@@ -4,6 +4,7 @@
 // Premier lancement (aucun compte) : la Direction générale crée son compte, ce qui
 // crée aussi ceux du personnel. Accès support : 5 appuis sur le logo.
 // =====================================================================
+import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 import React, { useMemo, useRef, useState } from "react";
 import { ChevronRight, ArrowLeft, Loader2, Lock, Search, ShieldCheck, Eye, EyeOff, KeyRound } from "lucide-react";
 import Logo from "./Logo";
@@ -90,7 +91,7 @@ export default function Connexion({ annuaire, version }) {
   const groupes = useMemo(() => {
     const q = recherche.trim().toLowerCase();
     const g = {};
-    (annuaire || []).filter((p) => p.actif !== false && (!q || p.nom.toLowerCase().includes(q)))
+    (annuaire || []).filter((p) => p.actif !== false && (!q || correspondRecherche({ libelle: p.nom }, q)))
       .forEach((p) => { (g[p.categorie || "AUTRES"] ||= []).push(p); });
     return Object.entries(g).sort(([a], [b]) => {
       const ia = ORDRE_CATEGORIES.indexOf(a); const ib = ORDRE_CATEGORIES.indexOf(b);

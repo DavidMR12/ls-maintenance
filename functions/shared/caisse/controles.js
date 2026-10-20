@@ -97,9 +97,12 @@ export const estTypePieces = (k) => k === "pieces" || k === "pneu";
  * transports et paiements du personnel du service restent dans la Caisse.
  */
 export const TYPES_PERSONNEL = ["ration", "transport", "transport_admin", "salaire", "heures_sup", "repas", "avance", "sante"];
-export const MESSAGE_ACHAT_PAR_LA_MAINTENANCE = "Achat pour la Maintenance : la demande se crée dans Maintenance > Demandes d'achat (photo, référence, 4 visas). Elle arrive ici automatiquement, avec le même numéro.";
+export const MESSAGE_ACHAT_PAR_LA_MAINTENANCE = "Achat de pièces, pneus ou consommables pour la Maintenance : la demande se crée dans Maintenance > Demandes d'achat. Elle arrive ici automatiquement, avec le même numéro. (La main-d'œuvre, le lavage et les prestations se demandent ici, dans la Caisse.)";
+// Formation du 19/10/2026 (point 14, décision de David du 21/10/2026) : les prestations, la main-d'œuvre, le lavage et
+// toute autre dépense de la Maintenance se demandent de nouveau dans la Caisse ; seuls les achats de pièces, de pneus
+// et de consommables / fournitures passent par la demande d'achat de la Maintenance (reçue automatiquement ici).
 export const achatMaintenanceHorsCouloir = (v) => !v?.origine?.module
-  && (estTypePieces(v?.type) || (v?.service === "Maintenance" && !TYPES_PERSONNEL.includes(v?.type)));
+  && (estTypePieces(v?.type) || (v?.service === "Maintenance" && v?.type === "fourn"));
 
 /** Exigences de saisie selon la famille de pièce */
 export function exigencesFamille(fam) {
@@ -171,8 +174,11 @@ export function controlerDemande(v, ctx) {
   if (!v.date) ko("Date manquante");
   else if (v.date > jour) warn("Date dans le futur : vérifiez");
 
-  const photoExigee = circ.palier.photo || t.photo;
-  if (photoExigee) {
+  // Formation du 19/10/2026 (point 15) : on demande les fonds, on paie, puis on joint le reçu. La facture n'est plus
+  // exigée à la création d'une demande (ex. carburant) ; seules les rations (liste justifiée) et le palier à devis l'exigent.
+  const photoExigee = circ.palier.photo || (t.photo && t.k === "ration");
+  if (!photoExigee && t.photo && !photos.length) warn("Facture ou reçu à joindre après le paiement (pièce justificative)");
+  else if (photoExigee) {
     photos.length > 0
       ? ok(`Justificatif joint (${photos.length})`)
       : ko(`Photo du devis / de la facture obligatoire (${circ.palier.photo

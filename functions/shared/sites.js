@@ -7,8 +7,10 @@
 // rien n'est réécrit en base. Un nom inconnu est laissé tel quel (historique).
 // =============================================================
 
+// Site « CML » retiré définitivement (formation du 19/10/2026, décision de David du 21/10/2026) : les anciennes saisies
+// gardent leur site tel quel (historique), il n'est plus proposé.
 export const SITES = [
-  "Siège LS", "Abidjan", "Tongon", "Tengréla", "PFO Grand-Béréby", "CML", "Nassian", "Hiré",
+  "Siège LS", "Abidjan", "Tongon", "Tengréla", "PFO Grand-Béréby", "Nassian", "Hiré",
   "Olodio", "Gabiadji", "PFO Soubré", "Tongon Machine", "Keda Ceramic", "CIAPOL", "CIMPOR", "EPC",
   "Kasséré-Tongon", "Toupah", "CIM Ivoire", "Fonondara/Boundiali", "Hors site", "Korhogo",
 ];
@@ -18,7 +20,6 @@ const ANCIENS_SITES = {
   // Maintenance (jusqu'à la v36)
   "Mine Tengrela": "Tengréla",
   "Kasseré": "Tengréla",
-  "CML (Mine Lauzoua)": "CML",
   "Abidjan (atelier SOCIDA)": "Abidjan",
   "Soubré": "PFO Soubré",
   "Bouaké": "Hors site", // ville de transit (carburant), pas un site

@@ -102,7 +102,7 @@ export default function OperationsApp({ session, onMenu, onToast }) {
     window.scrollTo(0, 0);
   };
   const navActive = { exploitation: sousExpl === "convois" ? "convois" : "plus", personnel: sousVue === "affectations" ? "sites" : "chauffeurs" }[vue] || vue;
-  const NAV = [["accueil", Home, "Accueil"], ["sites", MapPin, "Sites"], ["convois", Route, "Convois"], ["chauffeurs", Users, "Chauffeurs"], ["maintenance", Wrench, "Maintenance"],
+  const NAV = [["accueil", Home, "Accueil"], ["sites", MapPin, "Sites"], ["convois", Route, "Convois"], ["chauffeurs", Users, "Affectation"], ["maintenance", Wrench, "Maintenance"],
     ["stock", Boxes, "Stock"], ["depenses", Wallet, "Dépenses"], ["rapports", BarChart3, "Rapports"], ["plus", Ellipsis, "Plus"]];
   const retour = () => aller("accueil");
   return (
@@ -431,7 +431,10 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
       <Carte titre={`Personnel — ${contexte} (${ici.filter((a) => a.type === "personne").length})`}>
         {ici.filter((a) => a.type === "personne").map((a) => (
           <LigneRessource key={a.cle} a={a} jours={joursDeSejour(a.depuis)}
-            actions={peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>} />
+            actions={<>
+              {estDirectionOps(u) && <button onClick={() => setAction({ sorte: "date", a })} title="Corriger la date d'arrivée (Direction)" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 text-xs font-bold">📅</button>}
+              {peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>}
+            </>} />
         ))}
         {!ici.some((a) => a.type === "personne") && <p className="text-sm text-slate-500">Personne d'affecté.</p>}
       </Carte>
@@ -444,7 +447,26 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
       </Carte>
       {action?.sorte === "affecter" && <FenetreAffecter type={action.type} contexte={contexte} u={u} cfg={cfg} personnes={personnes} actives={actives} onToast={onToast} onClose={() => setAction(null)} />}
       {action?.sorte === "sortie" && <FenetreSortie a={action.a} onToast={onToast} onClose={() => setAction(null)} />}
+      {action?.sorte === "date" && <FenetreDateAffectation a={action.a} onToast={onToast} onClose={() => setAction(null)} />}
     </div>
+  );
+}
+
+/** Formation du 19/10/2026 (point 2) : date rétroactive réservée à la Direction générale (et au support) */
+const estDirectionOps = (u) => !!u && (u.support === true || (u.roleCaisse || u.c) === "DG");
+const ilYA24h = () => { const d = new Date(Date.now() - 24 * 3600000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+function FenetreDateAffectation({ a, onToast, onClose }) {
+  const [at, setAt] = useState("");
+  const [motif, setMotif] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Fenetre titre={`Corriger la date d'arrivée — ${a.nom}`} onClose={onClose}>
+      <p className="text-xs text-slate-600">Actuellement : depuis le {fmt(a.depuis)} ({a.contexte}). La correction recalcule les jours de séjour et reste dans le journal (qui, quand, avant / après).</p>
+      <Champ label="Date et heure réelles d'arrivée" requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
+      <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
+      <button disabled={!at || motif.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "corrigerDateAffectation", { cle: a.cle, at: versIso(at), motif }, "Date corrigée")) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Corriger"}</button>
+    </Fenetre>
   );
 }
 
@@ -500,7 +522,8 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
         <Champ label="Lieu réel ou itinéraire" requis><input value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="ex. Bouaké, route Abidjan → Tongon" className={classeChamp} /></Champ>
         <Champ label="Mission / activité" requis><input value={mission} onChange={(e) => setMission(e.target.value)} placeholder="ex. Dépannage, convoyage, lavage extérieur" className={classeChamp} /></Champ>
       </>}
-      <Champ label="Date et heure" requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
+      <Champ label="Date et heure" requis><input type="datetime-local" value={at} max={maintenantLocal()} min={estDirectionOps(u) ? undefined : ilYA24h()} onChange={(e) => setAt(e.target.value)} className={classeChamp} />
+        {!estDirectionOps(u) && <span className="text-[11px] text-slate-500">Au plus 24 h en arrière ; une date plus ancienne se fait par la Direction.</span>}</Champ>
       {ailleurs && (
         <div className="rounded-lg bg-red-50 border-2 border-red-200 p-2 text-sm text-red-800">
           <b>Déjà affecté(e) à {actuelle.contexte}{actuelle.lieu ? ` (${actuelle.lieu})` : ""}</b> depuis le {fmt(actuelle.depuis)}.

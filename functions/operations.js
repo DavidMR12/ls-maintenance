@@ -245,6 +245,43 @@ async function declarerDepart(request) {
  * active et séjour à partir de l'heure réelle. Chauffeur sans pré-enregistrement : refusé, sauf exception tracée
  * (responsable des opérations ou coordinateur, motif obligatoire, superviseurs des départs prévenus).
  */
+/**
+ * Formation du 19/10/2026 (point 2) : une date de plus de 24 h dans le passé (affectation, arrivée, sortie) est
+ * rétroactive : réservée à la Direction générale (et au support), tracée dans le journal des Opérations.
+ */
+const RETROACTIF_MS = 24 * 3600000;
+const estDirection = (u) => u.support === true || u.roleCaisse === "DG";
+function controlerRetroactif(u, at) {
+  const t = Date.parse(at);
+  if (Number.isFinite(t) && Date.now() - t > RETROACTIF_MS && !estDirection(u)) refus("Date de plus de 24 h dans le passé : seule la Direction générale peut saisir une date rétroactive.", "permission-denied");
+  return Number.isFinite(t) && Date.now() - t > RETROACTIF_MS;
+}
+async function tracerRetroactif(u, ressource, contexte, at, action) {
+  await db().collection("ops_journal").add({ at: Date.now(), par: signature(u), action: `${action} à date rétroactive (${quand(at)})`, cle: ressource.cle, nom: ressource.nom, contexte });
+}
+
+/** Correction, par la Direction, de la date de début d'une affectation en cours (et du séjour), tracée */
+async function corrigerDateAffectation(request) {
+  const u = utilisateur(request);
+  if (!estDirection(u)) refus("Réservé à la Direction générale.", "permission-denied");
+  const cle = texte(request.data?.cle, 90);
+  const at = texte(request.data?.at, 30);
+  const motif = texte(request.data?.motif);
+  const erreur = controlerHeureReelle(at);
+  if (erreur) refus(erreur);
+  if (motif.length < 4) refus("Indiquer le motif de la correction.");
+  const ref = db().doc(`ops_affectations/${cle}`);
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists || s.data().statut !== "actif") refus("Aucune affectation en cours pour cette ressource.", "not-found");
+    const a = s.data();
+    tx.update(ref, { depuis: Date.parse(at), majLe: Date.now(), corrections: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), avant: a.depuis, apres: Date.parse(at), motif }) });
+    if (a.sejourId) tx.update(db().doc(`ops_sejours/${a.sejourId}`), { arriveeAt: Date.parse(at) });
+    journal(tx, u, `Date d'affectation corrigée : ${quand(a.depuis)} → ${quand(at)}`, { cle, nom: a.nom, contexte: a.contexte, motif });
+  });
+  return { ok: true };
+}
+
 async function confirmerArrivee(request) {
   const u = utilisateur(request);
   const cfg = await lireConfig();
@@ -263,6 +300,7 @@ async function confirmerArrivee(request) {
   if (!peutEcrireSur(u, cfg, site)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${site}.`, "permission-denied");
   const erreur = controlerHeureReelle(at, { apres: pre?.departAt ? new Date(pre.departAt).toISOString() : null });
   if (erreur) refus(erreur);
+  const retroArrivee = controlerRetroactif(u, at);
   const ressource = pre ? { type: "personne", cle: pre.cle, nom: pre.nom, poste: pre.poste, uid: pre.uid || null } : await ressourceDe({ type: "personne", cle: texte(v.cle, 90) });
   const exception = !pre && ressource.chauffeur;
   if (exception) {
@@ -270,6 +308,7 @@ async function confirmerArrivee(request) {
     if (texte(v.motif).length < 4) refus("Régularisation exceptionnelle : motif obligatoire.");
   }
   await activer(u, cfg, ressource, { contexte: site, preenregistrementId: refPre?.id || null, depuis: Date.parse(at) }, { motif: texte(v.motif) });
+  if (retroArrivee) await tracerRetroactif(u, ressource, site, at, "Arrivée confirmée");
   if (refPre) await refPre.update({ etat: "arrive", arriveeAt: Date.parse(at), histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `Arrivée confirmée à ${site} le ${quand(at)}` }) });
   if (exception) {
     await db().collection("ops_journal").add({ at: Date.now(), par: signature(u), action: "Arrivée sans pré-enregistrement (régularisation exceptionnelle)", cle: ressource.cle, nom: ressource.nom, contexte: site, motif: texte(v.motif) });
@@ -293,6 +332,7 @@ async function affecterRessource(request) {
   const cible = { contexte, lieu: texte(v.lieu, 120), mission: texte(v.mission, 200), depuis: Date.parse(texte(v.at, 30)) };
   const erreur = controlerHorsSite(cible) || controlerHeureReelle(texte(v.at, 30));
   if (erreur) refus(erreur);
+  const retro = controlerRetroactif(u, texte(v.at, 30));
   const ressource = await ressourceDe(v);
   // Demande du 18/10/2026 : un chauffeur déjà présent sur un site peut y être affecté directement, avec un motif tracé ;
   // un déplacement vers un site passe toujours par le pré-enregistrement puis la confirmation d'arrivée
@@ -305,6 +345,7 @@ async function affecterRessource(request) {
     fermerAvant = true;
   }
   await activer(u, cfg, ressource, cible, { fermerAvant, motif: texte(v.motif) });
+  if (retro) await tracerRetroactif(u, ressource, contexte, texte(v.at, 30), "Affectation");
   if (ressource.chauffeur && contexte !== HORS_SITE) {
     await db().collection("ops_journal").add({ at: Date.now(), par: signature(u), action: "Chauffeur affecté directement (sans pré-enregistrement)", cle: ressource.cle, nom: ressource.nom, contexte, motif: motifChauffeur });
   }
@@ -902,7 +943,7 @@ export const COMMANDES_OPERATIONS = { completerBLConvoi,
   enregistrerConfigOps, creerPreenregistrement, modifierPreenregistrement, annulerPreenregistrement,
   declarerDepart, confirmerArrivee, affecterRessource, sortirRessource,
   creerConvoi, modifierConvoi, departConvoi, arriveeConvoi, annulerConvoi, declarerEtatCamion, terminerEtatCamion, declarerEquipe,
-  soumettreRapport, attesterLecture, accuserAlerte, resoudreAlerte, majTicket,
+  soumettreRapport, attesterLecture, accuserAlerte, resoudreAlerte, majTicket, corrigerDateAffectation,
 };
 
 /**

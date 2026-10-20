@@ -24,7 +24,7 @@ describe("M3 — anomalies OPÉRATIONS / MAINTENANCE (vue DG)", () => {
     expect(comparerAnomalie(a, m("operationnel"), now)).toMatchObject({ divergence: true, niveau: "rouge" });
     expect(comparerAnomalie(a, m("panne"), now)).toMatchObject({ divergence: false, niveau: "ok" });
     expect(comparerAnomalie({ ...a, nature: "disponible" }, m("panne"), now).divergence).toBe(true);
-    expect(comparerAnomalie(a, m("panne", now - H, "CML"), now)).toMatchObject({ siteDivergent: true, niveau: "rouge" });
+    expect(comparerAnomalie(a, m("panne", now - H, "Nassian"), now)).toMatchObject({ siteDivergent: true, niveau: "rouge" });
     expect(comparerAnomalie({ ...a, at: now - 0.5 * H }, m("panne", now - H), now)).toMatchObject({ aVerifier: true, niveau: "a_verifier" });
     expect(comparerAnomalie(a, m("operationnel", now - 72 * H), now)).toMatchObject({ etat: "a_confirmer", divergence: false, aVerifier: true });
   });
@@ -38,7 +38,7 @@ describe("M3 — indicateurs par site et période", () => {
   const now = T("2026-10-11T00:00:00Z");
   const parc = [{ cle: "A", site: "Tongon", categorie: "camion" }, { cle: "B", site: "Tongon", categorie: "camion", episode: { debut: T("2026-10-10T00:00:00Z") } }];
   const episodes = [{ cle: "A", debut: T("2026-10-02T00:00:00Z"), fin: T("2026-10-04T12:00:00Z") }];
-  const entries = [{ type: "panne", site: "Tongon", ts: "2026-10-02T00:00:00Z", diag_systeme: "freinage" }, { type: "lavage", site: "Tongon", ts: "2026-10-05T00:00:00Z" }, { type: "panne", site: "CML", ts: "2026-10-02T00:00:00Z" }];
+  const entries = [{ type: "panne", site: "Tongon", ts: "2026-10-02T00:00:00Z", diag_systeme: "freinage" }, { type: "lavage", site: "Tongon", ts: "2026-10-05T00:00:00Z" }, { type: "panne", site: "Nassian", ts: "2026-10-02T00:00:00Z" }];
   it("disponibilité moyenne par le temps, immobilisations, pannes par système, coûts des pièces par matériel", () => {
     const r = indicateursSite({ parc, episodes, entries, demandes: [dem({ soumiseLe: T("2026-10-03T00:00:00Z") })], du: "2026-10-01", au: "2026-10-10", site: "Tongon", maintenant: now });
     // 2 matériels × 10 jours = 480 h ; indisponible 60 h (A) + 24 h (B) = 84 h → 82,5 %

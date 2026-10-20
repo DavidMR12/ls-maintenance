@@ -117,7 +117,7 @@ describe("chauffeurs non fixes sur un site : liste unique, site déclaré chaque
     expect(participantsDe([{ id: "tongon", membres: [{ cle: "a" }, { cle: "b" }] }, { id: "cml", membres: [{ cle: "b" }, { cle: "c" }] }]).map((m) => m.cle)).toEqual(["a", "b", "c"]);
   });
   it("dernier site déclaré ; configuration d'avant (sites cochés) = en service", () => {
-    expect(dernierSite([{ date: "2026-10-15" }, { date: "2026-10-14", site: "CML" }])).toBe("CML");
+    expect(dernierSite([{ date: "2026-10-15" }, { date: "2026-10-14", site: "Nassian" }])).toBe("Nassian");
     expect(fusionnerConfigPointage({ sitesActifs: ["Tongon"] }).actif).toBe(true);
     expect(fusionnerConfigPointage(null).actif).toBe(false);
   });

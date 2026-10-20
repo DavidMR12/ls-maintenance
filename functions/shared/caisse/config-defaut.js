@@ -270,7 +270,6 @@ export const CONFIG_DEFAUT = {
     "Tongon",
     "Tengréla",
     "PFO Grand-Béréby",
-    "CML",
     "Nassian",
     "Hiré",
     "Olodio",

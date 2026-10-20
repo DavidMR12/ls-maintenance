@@ -80,15 +80,15 @@ beforeEach(() => {
   ecrire("ops_config/config", {
     responsables: [{ uid: "resp", nom: "KAMARA" }], coordinateurs: [{ uid: "coord", nom: "COORD" }],
     preenregistreurs: [{ uid: "ibra", nom: "TRAORE IBRAHIMA" }],
-    superviseurs: [{ uid: "supT", nom: "SUP TONGON", sites: ["Tongon"] }, { uid: "supC", nom: "SUP CML", sites: ["CML"] }],
+    superviseurs: [{ uid: "supT", nom: "SUP TONGON", sites: ["Tongon"] }, { uid: "supC", nom: "SUP Nassian", sites: ["Nassian"] }],
   });
   for (const uid of ["resp", "coord", "ibra", "supT", "supC"]) ecrire(`push_tokens/${uid}`, { uid, token: `jeton-${uid}` });
 });
 
 describe("Opérations — affectations exclusives (AFF-001)", () => {
-  it("T01 : salarié actif à Tongon, tentative à CML → refus 409, une seule affectation, alerte aux deux sites", async () => {
+  it("T01 : salarié actif à Tongon, tentative à Nassian → refus 409, une seule affectation, alerte aux deux sites", async () => {
     await C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(2) }));
-    await expect(C.affecterRessource(req("supC", { cle: P("KONE ALI"), contexte: "CML", at: IL_Y_A(1) }))).rejects.toMatchObject({ code: "aborted", message: expect.stringMatching(/AFFECTATION REFUSÉE.*Tongon.*CML/) });
+    await expect(C.affecterRessource(req("supC", { cle: P("KONE ALI"), contexte: "Nassian", at: IL_Y_A(1) }))).rejects.toMatchObject({ code: "aborted", message: expect.stringMatching(/AFFECTATION REFUSÉE.*Tongon.*Nassian/) });
     expect(actif(P("KONE ALI")).contexte).toBe("Tongon");
     expect(dansCollection("ops_tentatives")).toHaveLength(1);
     expect(envoyes.at(-1).tokens).toEqual(expect.arrayContaining(["jeton-supT", "jeton-supC", "jeton-resp"]));
@@ -96,28 +96,28 @@ describe("Opérations — affectations exclusives (AFF-001)", () => {
   it("T02 : deux sites enregistrent le même salarié au même moment → une seule affectation valide", async () => {
     const r = await Promise.allSettled([
       C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(1) })),
-      C.affecterRessource(req("supC", { cle: P("KONE ALI"), contexte: "CML", at: IL_Y_A(1) })),
+      C.affecterRessource(req("supC", { cle: P("KONE ALI"), contexte: "Nassian", at: IL_Y_A(1) })),
     ]);
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     expect(dansCollection("ops_tentatives")).toHaveLength(1);
   });
   it("T03 : transfert par une personne habilitée sur les deux sites → sortie de A puis activation de B, séjour clos", async () => {
-    await C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(48) }));
-    await C.affecterRessource(req("resp", { cle: P("KONE ALI"), contexte: "CML", at: IL_Y_A(1), transfert: true, motif: "Mutation" }));
-    expect(actif(P("KONE ALI")).contexte).toBe("CML");
+    await C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(20) }));
+    await C.affecterRessource(req("resp", { cle: P("KONE ALI"), contexte: "Nassian", at: IL_Y_A(1), transfert: true, motif: "Mutation" }));
+    expect(actif(P("KONE ALI")).contexte).toBe("Nassian");
     const sejours = dansCollection("ops_sejours").map((k) => base.get(k).data);
-    expect(sejours.map((s) => [s.site, s.clos])).toEqual([["Tongon", true], ["CML", false]]);
+    expect(sejours.map((s) => [s.site, s.clos])).toEqual([["Tongon", true], ["Nassian", false]]);
     // Un superviseur d'un seul site ne peut pas transférer depuis un autre site
     await expect(C.affecterRessource(req("meca", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(0.5), transfert: true }))).rejects.toMatchObject({ code: "permission-denied" });
   });
-  it("T33 / T34 : superviseur de Tongon sur CML, compte non habilité → 403, aucune écriture", async () => {
+  it("T33 / T34 : superviseur de Tongon sur Nassian, compte non habilité → 403, aucune écriture", async () => {
     // Décision du 18/10/2026 : un superviseur saisit sur tous les sites ; seul un compte sans rôle Opérations est refusé
-    await expect(C.affecterRessource(req("meca", { cle: P("KONE ALI"), contexte: "CML", at: IL_Y_A(1) }))).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.affecterRessource(req("meca", { cle: P("KONE ALI"), contexte: "Nassian", at: IL_Y_A(1) }))).rejects.toMatchObject({ code: "permission-denied" });
     expect(actif(P("KONE ALI"))).toBeUndefined();
   });
   it("T35 : le coordinateur saisit sur n'importe quel site, avec auteur et heure", async () => {
-    await C.affecterRessource(req("coord", { cle: P("KONE ALI"), contexte: "CML", at: IL_Y_A(1) }));
-    expect(actif(P("KONE ALI"))).toMatchObject({ contexte: "CML", par: { uid: "coord" } });
+    await C.affecterRessource(req("coord", { cle: P("KONE ALI"), contexte: "Nassian", at: IL_Y_A(1) }));
+    expect(actif(P("KONE ALI"))).toMatchObject({ contexte: "Nassian", par: { uid: "coord" } });
   });
   it("T36 / T37 : Hors site exige lieu et mission ; jamais actif Hors site et sur un site en même temps", async () => {
     await expect(C.affecterRessource(req("resp", { cle: P("KONE ALI"), contexte: "Hors site", at: IL_Y_A(1) }))).rejects.toThrow(/lieu réel/);
@@ -128,7 +128,7 @@ describe("Opérations — affectations exclusives (AFF-001)", () => {
   });
   it("véhicules : même exclusivité", async () => {
     await C.affecterRessource(req("supT", { type: "vehicule", immat: "1791-LR-01", contexte: "Tongon", at: IL_Y_A(2) }));
-    await expect(C.affecterRessource(req("supC", { type: "vehicule", immat: "1791LR01", contexte: "CML", at: IL_Y_A(1) }))).rejects.toMatchObject({ code: "aborted" });
+    await expect(C.affecterRessource(req("supC", { type: "vehicule", immat: "1791LR01", contexte: "Nassian", at: IL_Y_A(1) }))).rejects.toMatchObject({ code: "aborted" });
   });
 });
 
@@ -169,18 +169,18 @@ describe("Opérations — pré-enregistrement, départ, arrivée (PRE-001)", () 
   });
   it("T32 : destination modifiée avant départ → ancien et nouveau sites prévenus, historique gardé", async () => {
     const id = await pre();
-    await C.modifierPreenregistrement(req("ibra", { id, destination: "CML", motif: "Besoin à CML" }));
+    await C.modifierPreenregistrement(req("ibra", { id, destination: "Nassian", motif: "Besoin à Nassian" }));
     const p = base.get(`ops_preenregistrements/${id}`).data;
-    expect(p.destination).toBe("CML");
-    expect(p.histo.at(-1).action).toMatch(/Tongon → CML/);
+    expect(p.destination).toBe("Nassian");
+    expect(p.histo.at(-1).action).toMatch(/Tongon → Nassian/);
     expect(envoyes.at(-1).tokens).toEqual(expect.arrayContaining(["jeton-supT", "jeton-supC"]));
   });
   it("un chauffeur arrive sur un site seulement par le pré-enregistrement", async () => {
     await expect(C.affecterRessource(req("supT", { cle: P("YAO PAUL"), contexte: "Tongon", at: IL_Y_A(1) }))).rejects.toThrow(/pré-enregistrement/);
   });
   it("T09 : sortie puis nouvelle arrivée → nouveau séjour", async () => {
-    await C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(100) }));
-    await C.sortirRessource(req("supT", { cle: P("KONE ALI"), at: IL_Y_A(50), motif: "Repos" }));
+    await C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(20) }));
+    await C.sortirRessource(req("supT", { cle: P("KONE ALI"), at: IL_Y_A(10), motif: "Repos" }));
     expect(actif(P("KONE ALI")).statut).toBe("clos");
     await C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(2) }));
     expect(dansCollection("ops_sejours").map((k) => base.get(k).data.clos)).toEqual([true, false]);
@@ -200,9 +200,9 @@ describe("Opérations O2 — convois, états des camions, équipes", () => {
     // Chauffeurs arrivés à Tongon (pré-enregistrement puis arrivée), mécanicien affecté, équipes déclarées
     for (const nom of ["KOUASSI JEAN", "YAO PAUL"]) {
       const { id } = await C.creerPreenregistrement(req("ibra", { cle: P(nom), destination: "Tongon", departPrevu: H(0) }));
-      await C.confirmerArrivee(req("supT", { id, at: H(1) }));
+      await C.confirmerArrivee(req("supT", { id, at: H(1) }, "DG"));
     }
-    await C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: H(1) }));
+    await C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: H(1) }, "DG"));
   });
 
   it("T11 / T12 : plusieurs convois le même jour, plusieurs véhicules par convoi, numéros distincts", async () => {
@@ -298,8 +298,8 @@ describe("Opérations O2 — convois, états des camions, équipes", () => {
 
   it("équipe : un membre doit être affecté au site (AFF-001) ; heures obligatoires pour un présent", async () => {
     await expect(C.declarerEquipe(req("supT", { contexte: "Tongon", date: "2026-10-15", service: "hse", membres: [{ cle: P("KONE ALI"), presence: "present" }] }))).rejects.toThrow(/heures/);
-    await C.affecterRessource(req("supC", { type: "vehicule", immat: "AA1", contexte: "CML", at: H(1) }));
-    await expect(C.declarerEquipe(req("supC", { contexte: "CML", date: "2026-10-15", service: "hse", membres: [{ cle: P("KONE ALI"), presence: "present", debut: "06:00", fin: "18:00" }] }))).rejects.toThrow(/n'est pas affecté/);
+    await C.affecterRessource(req("supC", { type: "vehicule", immat: "AA1", contexte: "Nassian", at: H(1) }, "DG"));
+    await expect(C.declarerEquipe(req("supC", { contexte: "Nassian", date: "2026-10-15", service: "hse", membres: [{ cle: P("KONE ALI"), presence: "present", debut: "06:00", fin: "18:00" }] }))).rejects.toThrow(/n'est pas affecté/);
   });
 });
 
@@ -310,7 +310,7 @@ describe("Opérations O3 — rapports et attestation de lecture (LCT-001)", () =
   });
   it("T38 / T41 : trois rapports pour trois sites = trois attestations ; superviseur et coordinateur ne peuvent pas attester", async () => {
     const a = await C.soumettreRapport(req("supT", { contexte: "Tongon", date: AUJ }));
-    const b = await C.soumettreRapport(req("supC", { contexte: "CML", date: AUJ, neant: true, motifNeant: "Site à l'arrêt" }));
+    const b = await C.soumettreRapport(req("supC", { contexte: "Nassian", date: AUJ, neant: true, motifNeant: "Site à l'arrêt" }));
     const c = await C.soumettreRapport(req("resp", { contexte: "Hors site", date: AUJ, neant: true, motifNeant: "Aucune mission" }));
     for (const qui of ["supT", "coord"]) await expect(C.attesterLecture(req(qui, { id: a.id, version: 1 }))).rejects.toMatchObject({ code: "permission-denied" });
     for (const r of [a, b, c]) await C.attesterLecture(req("resp", { id: r.id, version: 1 }));
@@ -338,7 +338,7 @@ describe("Opérations O3 — rapports et attestation de lecture (LCT-001)", () =
   });
   it("T43 : rapport « Aucune activité » avec motif ; un superviseur ne soumet pas pour un autre site", async () => {
     await expect(C.soumettreRapport(req("supT", { contexte: "Tongon", date: AUJ, neant: true }))).rejects.toThrow(/motif/);
-    await expect(C.soumettreRapport(req("meca", { contexte: "CML", date: AUJ }))).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.soumettreRapport(req("meca", { contexte: "Nassian", date: AUJ }))).rejects.toMatchObject({ code: "permission-denied" });
   });
 });
 
@@ -427,5 +427,32 @@ describe("Affectation directe d'un chauffeur (18/10/2026)", () => {
     await C.affecterRessource(req("resp", { type: "personne", cle: P("KOUASSI JEAN"), contexte: "Tongon", at, motifChauffeur: "Déjà présent sur le site" }));
     expect(actif(P("KOUASSI JEAN"))).toMatchObject({ statut: "actif", contexte: "Tongon" });
     expect(dansCollection("ops_journal").map((k) => base.get(k).data).some((j) => /Chauffeur affecté directement/.test(j.action) && j.motif === "Déjà présent sur le site")).toBe(true);
+  });
+});
+
+describe("Formation du 19/10/2026 — date rétroactive (point 2) et suppression par la Direction (point 1)", () => {
+  it("date de plus de 24 h : refusée au superviseur, acceptée pour la Direction et tracée ; correction de la date d'une affectation", async () => {
+    await expect(C.affecterRessource(req("supT", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(30) }))).rejects.toThrow(/rétroactive/);
+    await C.affecterRessource(req("dg", { cle: P("KONE ALI"), contexte: "Tongon", at: IL_Y_A(30) }, "DG"));
+    const journal = dansCollection("ops_journal").map((k) => base.get(k).data.action);
+    expect(journal.some((a) => /date rétroactive/.test(a))).toBe(true);
+    await expect(C.corrigerDateAffectation(req("supT", { cle: P("KONE ALI"), at: IL_Y_A(500), motif: "Arrivée réelle" }))).rejects.toThrow(/Direction/);
+    const vrai = IL_Y_A(500);
+    await C.corrigerDateAffectation(req("dg", { cle: P("KONE ALI"), at: vrai, motif: "Arrivée réelle le 30/09" }, "DG"));
+    const a = base.get(`ops_affectations/${P("KONE ALI")}`).data;
+    expect(a.depuis).toBe(Date.parse(vrai));
+    expect(base.get(`ops_sejours/${a.sejourId}`).data.arriveeAt).toBe(a.depuis);
+    expect(a.corrections[0]).toMatchObject({ motif: "Arrivée réelle le 30/09", par: { uid: "dg" } });
+  });
+
+  it("suppression d'une saisie : Direction seule, motif, copie conservée dans « suppressions »", async () => {
+    const S = (await import("./suppressions.js")).COMMANDES_SUPPRESSION;
+    ecrire("entries/e1", { type: "panne", site: "CML", camion: "1791LR01", description: "Saisie erronée" });
+    await expect(S.supprimerSaisie(req("supT", { collection: "entries", id: "e1", motif: "Erreur de site" }))).rejects.toThrow(/Direction/);
+    await expect(S.supprimerSaisie(req("dg", { collection: "entries", id: "e1", motif: "" }, "DG"))).rejects.toThrow(/motif/);
+    await S.supprimerSaisie(req("dg", { collection: "entries", id: "e1", motif: "Site CML saisi par erreur" }, "DG"));
+    expect(base.has("entries/e1")).toBe(false);
+    const t = dansCollection("suppressions").map((k) => base.get(k).data)[0];
+    expect(t).toMatchObject({ collection: "entries", docId: "e1", motif: "Site CML saisi par erreur", par: { uid: "dg" }, donnees: { site: "CML" } });
   });
 });

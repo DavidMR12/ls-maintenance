@@ -146,13 +146,37 @@ export function joindreRecuPaiement(d, u, config, { now, photo, note = "" }) {
 }
 
 /** Pièce justificative de la dépense (facture, ticket, bon), jointe par le demandeur ; photo des articles pour un achat */
-export function joindreJustificatif(d, u, config, { now, photo, photoArticles = null, note = "" }) {
+export function joindreJustificatif(d, u, config, { now, photo, photoArticles = null, note = "", sansRecu = "" }) {
   if (!peutJoindreJustificatif(d, u)) refus("Vous ne pouvez pas joindre la pièce justificative de cette demande.");
+  // Pas de reçu (dépannage sur la route, paiement sur place…) : motif, puis validation manuelle de la Direction
+  const motif = String(sansRecu || "").trim();
+  if (motif) {
+    if (motif.length < 4) refus("Indiquez le motif d'absence de reçu.");
+    const c = copie(d);
+    c.justificatif = { at: now, by: signature(u), sansRecu: true, motif: motif.slice(0, 300), validation: "attente", ...(photo ? { photo } : {}), note: String(note).trim() };
+    c.histo.push(histo(u, now, "Sans reçu : motif indiqué (validation de la Direction attendue)", motif.slice(0, 300)));
+    c.updatedAt = now;
+    return c;
+  }
   if (!photo) refus("La photo de la pièce justificative est obligatoire.");
   if (exigePhotoArticles(d) && !photoArticles) refus("La photo des articles achetés est obligatoire.");
   const c = copie(d);
   c.justificatif = { at: now, by: signature(u), photo, ...(photoArticles ? { photoArticles } : {}), note: String(note).trim() };
   c.histo.push(histo(u, now, "Pièce justificative jointe", c.justificatif.note));
+  c.updatedAt = now;
+  return c;
+}
+
+/** Opération sans reçu : la Direction valide (justifiée) ou refuse (le justificatif est de nouveau attendu) */
+export function deciderSansRecu(d, u, config, { now, decision, note = "" }) {
+  if (!(Array.isArray(u?.roles) && u.roles.includes("DG"))) refus("Validation réservée à la Direction.");
+  if (!(d.justificatif?.sansRecu && d.justificatif.validation === "attente")) refus("Aucune opération sans reçu à valider sur cette demande.");
+  const n = String(note).trim();
+  if (decision === "refuser" && n.length < 4) refus("Indiquez le motif du refus.");
+  const c = copie(d);
+  if (decision === "valider") c.justificatif = { ...c.justificatif, validation: "validee", validePar: signature(u), valideLe: now, noteDirection: n };
+  else c.justificatif = null;
+  c.histo.push(histo(u, now, decision === "valider" ? "Opération sans reçu validée par la Direction" : "Opération sans reçu refusée : justificatif attendu", n));
   c.updatedAt = now;
   return c;
 }

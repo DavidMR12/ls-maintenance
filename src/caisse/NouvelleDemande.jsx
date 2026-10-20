@@ -13,6 +13,7 @@ import {
   sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
   achatsRepetes, texteRepetition,
   personnesTransport,
+  justificatifsEnRetard, texteRetardJustificatif,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
@@ -191,6 +192,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   };
 
   const horsCouloir = !modif && achatMaintenanceHorsCouloir(v);
+  // Point 15 : justificatif en retard de plus de 48 h → plus de nouvelle demande (le serveur le vérifie aussi)
+  const retard = modif ? [] : justificatifsEnRetard(toutes, utilisateur?.uid);
   const envoyer = async () => {
     if (ctl.bloquant || envoi || horsCouloir) return;
     try {
@@ -488,8 +491,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </ul>
 
         {!online && <p className="text-xs font-bold text-ls-orange-700">Hors-ligne : le brouillon est gardé sur le téléphone, l’envoi se fera avec du réseau.</p>}
+        {retard.length > 0 && <p className="text-sm font-bold text-red-700 rounded-lg bg-red-50 border-2 border-red-300 p-2">⛔ {texteRetardJustificatif(retard)}</p>}
         <div className="flex gap-2 pt-1">
-          <button onClick={envoyer} disabled={ctl.bloquant || horsCouloir || !!envoi || !online}
+          <button onClick={envoyer} disabled={ctl.bloquant || horsCouloir || retard.length > 0 || !!envoi || !online}
             className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
             {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
             {modif ? "Renvoyer la demande" : "Envoyer la demande"}

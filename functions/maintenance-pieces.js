@@ -106,6 +106,8 @@ async function enregistrerDemandePieces(request) {
   const entete = nettoyerEntete(v);
   if (entete.typeDemande === "prestation") entete.nature = "prestation";
   const presta = v.typeDemande === "prestation";
+  // Point 14 : plus de nouvelle prestation dans la Maintenance (elles se demandent dans la Caisse) ; les anciennes restent
+  if (presta && !texte(v.id, 30)) refus("Main-d'œuvre, lavage et prestations : faites la demande dans la Caisse (service Maintenance, type « Prestation de service »).");
   const lignes = (Array.isArray(v.lignes) ? v.lignes : []).slice(0, 40).map((l) => ({ ...nettoyerLigne(presta ? { ...l, famille: "prestation", ref: "" } : l), photos: piecesJointes(l.photos) }));
   const superviseur = v.superviseur?.uid ? { uid: texte(v.superviseur.uid, 128), nom: texte(v.superviseur.nom, 80) } : null;
   const devis = piecesJointes(v.devis);

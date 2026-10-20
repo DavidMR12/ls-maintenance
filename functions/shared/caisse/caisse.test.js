@@ -187,8 +187,9 @@ describe("Contrôles à la saisie", () => {
     expect(ctl({ mode: "Mobile money (Wave)", wave: "07 00 00 00 00" }).bloquant).toBe(false);
     expect(ctl({ mode: "Mobile money (Wave)", wave: "+225 07 00 00 00 00" }).bloquant).toBe(false);
   });
-  it("photo obligatoire selon le type (carburant) ou le palier 3", () => {
-    expect(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [] }).bloquant).toBe(true);
+  it("carburant : facture à joindre après le paiement (plus bloquant, formation du 19/10/2026) ; palier 3 : photo obligatoire", () => {
+    expect(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [] }).bloquant).toBe(false);
+    expect(warn(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [] }))).toContain("Facture ou reçu à joindre après le paiement (pièce justificative)");
     expect(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
     expect(ctl({ type: "route", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [] }).bloquant).toBe(true);
     expect(ctl({ type: "route", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
@@ -400,7 +401,7 @@ describe("sites (liste commune)", () => {
   it("ramène les anciennes écritures vers le site actuel", () => {
     expect(siteActuel("Kasseré")).toBe("Tengréla");
     expect(siteActuel("Mine Tengrela")).toBe("Tengréla");
-    expect(siteActuel("CML (Mine Lauzoua)")).toBe("CML");
+    expect(siteActuel("CML (Mine Lauzoua)")).toBe("CML (Mine Lauzoua)"); // site CML retiré (21/10/2026) : gardé tel quel
     expect(siteActuel("Bouaké")).toBe("Hors site");
     expect(siteActuel("TONGON")).toBe("Tongon");
     expect(siteActuel("PFO SOUBRÉ")).toBe("PFO Soubré");
@@ -416,7 +417,7 @@ describe("sites (liste commune)", () => {
     expect(siteActuel(null)).toBe(null);
   });
   it("la Caisse utilise toujours la liste commune", () => {
-    expect(SITES.length).toBe(22);
+    expect(SITES.length).toBe(21); // CML retiré le 21/10/2026
     expect(fusionnerConfig({ sites: ["ANCIEN SITE"] }).sites).toEqual(SITES);
     expect(validerConfig({ ...CONFIG_DEFAUT, sites: [] }).config.sites).toEqual(SITES);
   });

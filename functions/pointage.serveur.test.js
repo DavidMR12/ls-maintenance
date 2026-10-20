@@ -119,10 +119,10 @@ describe("code personnel des responsables", () => {
 
 describe("lien avec les Opérations (affectation)", () => {
   it("site déclaré différent de l'affectation → écart signalé dans la journée ; sans affectation, rien", async () => {
-    base.set("ops_affectations/P_KOUASSI_JEAN", { statut: "actif", contexte: "CML" });
+    base.set("ops_affectations/P_KOUASSI_JEAN", { statut: "actif", contexte: "Nassian" });
     await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "repos", photo: PHOTO }));
-    expect(base.get("pointage_jours/2026-10-14_u:ch1")).toMatchObject({ ecartSite: true, affectationOps: { site: "CML", transit: false } });
-    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "CML", situation: "repos", photo: PHOTO }));
+    expect(base.get("pointage_jours/2026-10-14_u:ch1")).toMatchObject({ ecartSite: true, affectationOps: { site: "Nassian", transit: false } });
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Nassian", situation: "repos", photo: PHOTO }));
     expect(base.get("pointage_jours/2026-10-14_u:ch1").ecartSite).toBe(false);
     base.delete("ops_affectations/P_KOUASSI_JEAN");
     await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "repos", photo: PHOTO }));
@@ -132,10 +132,10 @@ describe("lien avec les Opérations (affectation)", () => {
 
 describe("site déclaré chaque matin", () => {
   it("le site choisi est enregistré ; un site inconnu est refusé ; pointage hors service refusé", async () => {
-    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "CML", situation: "repos", photo: PHOTO }));
-    expect(base.get("pointage_jours/2026-10-14_u:ch1").site).toBe("CML");
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Nassian", situation: "repos", photo: PHOTO }));
+    expect(base.get("pointage_jours/2026-10-14_u:ch1").site).toBe("Nassian");
     await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Mars", situation: "repos", photo: PHOTO }))).rejects.toThrow(/Site inconnu/);
     base.set("pointage_config/config", { actif: false });
-    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "CML", situation: "repos", photo: PHOTO }))).rejects.toThrow(/pas encore en service/);
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Nassian", situation: "repos", photo: PHOTO }))).rejects.toThrow(/pas encore en service/);
   });
 });

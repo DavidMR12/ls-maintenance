@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare } from "lucide-react";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
-  peutValider, peutRefuser, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
+  peutValider, peutRefuser, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, sansRecuEnAttente, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   annulationParDemandeur, codeCaisseValide, texteRepetition, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
@@ -93,6 +93,16 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             Fournisseur manquant : validation bloquée. Le demandeur (ou la DG) doit modifier la demande pour l’indiquer.
           </div>
         )}
+        {sansRecuEnAttente(d) && (
+          <div className="rounded-lg border-2 border-amber-400 bg-amber-50 p-2 text-sm text-amber-900">
+            <b>Sans reçu</b> — {d.justificatif.motif} ({d.justificatif.by?.nom}). Validation manuelle de la Direction attendue.
+            {(utilisateur?.roles || []).includes("DG") && <div className="flex gap-2 mt-1.5">
+              <button disabled={!online} onClick={async () => { try { await commandeCaisse("deciderSansRecuDemande", { id: d.id, decision: "valider" }); onToast("Opération sans reçu validée"); } catch (e) { onToast("❌ " + messageErreur(e), "err"); } }} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Valider sans reçu</button>
+              <button disabled={!online} onClick={async () => { const m = window.prompt("Motif du refus (le justificatif sera de nouveau attendu)"); if (!m) return; try { await commandeCaisse("deciderSansRecuDemande", { id: d.id, decision: "refuser", note: m }); onToast("Refusé : justificatif attendu"); } catch (e) { onToast("❌ " + messageErreur(e), "err"); } }} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">Refuser</button>
+            </div>}
+          </div>
+        )}
+        {d.justificatif?.sansRecu && d.justificatif.validation === "validee" && <div className="text-xs text-emerald-800">Sans reçu validé par {d.justificatif.validePar?.nom} — {d.justificatif.motif}</div>}
         {d.statut === "annule" && d.annulation && <div className="text-sm">Annulée par {d.annulation.by?.nom}{d.annulation.motif ? ` · ${d.annulation.motif}` : ""}</div>}
         {d.statut === "valide" && (
           <div className="flex flex-wrap gap-3 text-sm font-bold">
@@ -316,6 +326,8 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   const [photo, setPhoto] = useState(null);
   const [photoArticles, setPhotoArticles] = useState(null);
   const [photosInfos, setPhotosInfos] = useState([]);
+  // Point 15 : pas de reçu (dépannage sur la route, paiement sur place) → motif, validation de la Direction
+  const [sansRecu, setSansRecu] = useState(false);
   const articles = action === "justificatif" && exigePhotoArticles(d);
   const estDocument = action === "recuPaiement" || action === "justificatif";
   const [enCours, setEnCours] = useState("");
@@ -333,8 +345,10 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
     if (action === "repondre" && note.trim().length < 2 && !photosInfos.length) { onToast("Indiquez les informations demandées (texte ou photo)", "err"); return; }
     if (motifAnnulation && note.trim().length < 4) { onToast("Indiquez le motif de l’annulation", "err"); return; }
     if (action === "payer" && !codeCaisseValide(code)) { onToast("Saisissez votre code de caisse", "err"); return; }
-    if (estDocument && !photo) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }
-    if (articles && !photoArticles) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
+    const sansRecuOk = action === "justificatif" && sansRecu;
+    if (sansRecuOk && note.trim().length < 4) { onToast("Indiquez le motif d’absence de reçu", "err"); return; }
+    if (estDocument && !photo && !sansRecuOk) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }
+    if (articles && !photoArticles && !sansRecuOk) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
     try {
       let refPhoto = null;
       if (photo) {
@@ -358,7 +372,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       if (action === "refuser") await commandeCaisse("refuserDemande", { id: d.id, motif: note });
       if (action === "payer") await commandeCaisse("payerDemande", { id: d.id, mode, ref, photo: refPhoto, code });
       if (action === "recuPaiement") await commandeCaisse("joindreRecuPaiementDemande", { id: d.id, photo: refPhoto, note });
-      if (action === "justificatif") await commandeCaisse("joindreJustificatifDemande", { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
+      if (action === "justificatif") await commandeCaisse("joindreJustificatifDemande", sansRecuOk ? { id: d.id, photo: refPhoto, sansRecu: note } : { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
       if (action === "annuler") await commandeCaisse("annulerDemande", { id: d.id, motif: note });
       onToast({ valider: "Validation enregistrée", refuser: "Demande refusée", payer: "Paiement enregistré", recuPaiement: "Reçu de paiement enregistré",
         justificatif: "Pièce justificative enregistrée", annuler: "Demande annulée",
@@ -408,6 +422,9 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       )}
       {action === "justificatif" && (
         <>
+          <label className="flex items-start gap-2 text-sm rounded-lg bg-amber-50 border border-amber-200 p-2"><input type="checkbox" checked={sansRecu} onChange={(e) => setSansRecu(e.target.checked)} className="mt-1" />
+            <span><b>Pas de reçu</b> (dépannage sur la route, paiement sur place…) : indiquez le motif ci-dessous ; la Direction validera l’opération.</span></label>
+          {sansRecu ? <Champ label="Motif d’absence de reçu" requis><input value={note} onChange={(ev) => setNote(ev.target.value)} className={classeChamp} placeholder="ex. soudure sur la route entre Bouaké et Korhogo, payée sur place" /></Champ> : <>
           {fichierPhoto("Photo de la facture, du ticket ou du bon", true)}
           {articles && (
             <Champ label="Photo des articles achetés" requis>
@@ -415,6 +432,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
             </Champ>
           )}
           <Champ label="Note"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Facture n° 0245 ETS SENE" className={classeChamp} /></Champ>
+          </>}
         </>
       )}
       {action === "infos" && (

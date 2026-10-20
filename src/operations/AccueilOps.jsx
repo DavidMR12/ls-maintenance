@@ -4,6 +4,7 @@
 // vues des tuiles qui n'existaient pas encore (suivi des camions, BL, maintenance, HSE, stock, dépenses, carburant).
 // Chiffres : functions/shared/operations/accueil.js (sources existantes, rien n'est ressaisi).
 // =============================================================
+import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -56,11 +57,11 @@ export function AccueilOps({ ctx, filtre, donnees, onVue, onPanne }) {
   ];
   const tuiles = [
     ["01", "Tableau de bord", "Vue globale & par site", LayoutDashboard, "from-[#1E3A6E] to-[#14294F]", () => onVue("tableau")],
-    ["02", "Créer une mission", "Affecter camions & chauffeurs", FilePlus2, "from-emerald-600 to-emerald-700", () => onVue("convois")],
-    ["03", "Convois du jour", "Suivi des départs / arrivées", ListChecks, "from-blue-600 to-blue-700", () => onVue("convois")],
+    ["02", "Créer un convoi", "Affecter camions & chauffeurs", FilePlus2, "from-emerald-600 to-emerald-700", () => onVue("convois")],
+    ["03", "Camion journalier", "Suivi des départs / arrivées", ListChecks, "from-blue-600 to-blue-700", () => onVue("convois")],
     ["04", "Déclarer une panne", "Signalement rapide", AlertTriangle, "from-red-600 to-red-700", onPanne],
     ["05", "Suivi en temps réel", "Positions & statuts camions", MapPinned, "from-orange-500 to-orange-600", () => onVue("suivi")],
-    ["06", "Gestion chauffeurs", "Affectations, présences, repos", Users, "from-purple-600 to-purple-700", () => onVue("chauffeurs")],
+    ["06", "Affectation", "Personnel & camions : arrivées, présences", Users, "from-purple-600 to-purple-700", () => onVue("chauffeurs")],
     ["07", "Production & rentabilité", "Tonnage, CA, objectifs", LineChart, "from-teal-600 to-emerald-700", () => onVue("production")],
     ["08", "BL & documents", "Suivi, manquants, validation", FileText, "from-blue-600 to-indigo-700", () => onVue("bl")],
     ["09", "Entretien & maintenance", "Liaisons pannes / opérations", Wrench, "from-rose-700 to-red-800", () => onVue("maintenance")],
@@ -211,7 +212,7 @@ export function SuiviCamions({ ctx, filtre, donnees, onRetour }) {
   const aujourdhui = bornesAccueil("jour").au;
   const partisJour = new Set(convois.filter((c) => c.date === aujourdhui && ["en_route", "arrive"].includes(c.statut)).flatMap((c) => (c.vehicules || []).map((v) => v.cleVehicule)));
   const lignes = actives.filter((a) => a.statut !== "clos" && a.type === "vehicule" && (!filtre.site || a.contexte === filtre.site))
-    .filter((a) => !q || `${a.nom} ${a.contexte}`.toUpperCase().includes(q.toUpperCase()))
+    .filter((a) => !q || correspondRecherche({ libelle: `${a.nom} ${a.contexte}` }, q))
     .map((a) => {
       const m = parc.get(cleMateriel(a.nom)); const r = enRoute.get(a.cle);
       const st = m && estIndisponible(m.etat) ? ["Immobilisé", "bg-red-600 text-white", ETATS[m.etat]?.nom || m.etat] : r ? ["En route", "bg-blue-600 text-white", `vers ${r.c.destination || "?"} · ${conducteurDe(r.v).nom || ""}`]
@@ -353,7 +354,7 @@ export function StockOps({ filtre, onRetour }) {
   const [stock, setStock] = useState(null);
   const [q, setQ] = useState("");
   useEffect(() => onSnapshot(collection(db, "stock"), (s) => setStock(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setStock([])), []);
-  const l = (stock || []).filter((a) => (!filtre.site || a.site === filtre.site) && (!q || `${a.part} ${a.ref || ""}`.toUpperCase().includes(q.toUpperCase())))
+  const l = (stock || []).filter((a) => (!filtre.site || a.site === filtre.site) && (!q || correspondRecherche({ libelle: `${a.part} ${a.ref || ""}` }, q)))
     .sort((a, b) => (Number(a.quantity) || 0) - (Number(b.quantity) || 0) || String(a.part).localeCompare(String(b.part)));
   const ruptures = l.filter((a) => !(Number(a.quantity) > 0)).length;
   return (

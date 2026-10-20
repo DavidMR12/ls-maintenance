@@ -19,7 +19,7 @@ import { verifierCodePersonnel, definirCodePersonnel } from "./code-personnel.js
 import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
-  creerDemande as transitionCreer, valider, refuser, demanderInfos, repondreInfos, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
+  creerDemande as transitionCreer, valider, refuser, demanderInfos, repondreInfos, deciderSansRecu, justificatifsEnRetard, texteRetardJustificatif, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
   validerPersonnel, avecEtat, etatDe, ajouterValidationFinale, decalerJours, JOURS_REPETITION,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   COMPTES, compteDuMode, soldeWaveInsuffisant,
@@ -94,6 +94,12 @@ async function creerDemande(request) {
   const config = await lireConfig();
   const photos = photosPropres(request.data?.photos, now);
   if (achatMaintenanceHorsCouloir(v)) throw new ErreurCaisse("failed-precondition", MESSAGE_ACHAT_PAR_LA_MAINTENANCE);
+  // Point 15 : justificatif en retard de plus de 48 h → nouvelles demandes bloquées
+  if (u.uid) {
+    const miennes = (await db().collection("demandes").where("demandeur.uid", "==", u.uid).get()).docs.map((x) => ({ id: x.id, ...x.data() }));
+    const retard = justificatifsEnRetard(miennes, u.uid, now);
+    if (retard.length) throw new ErreurCaisse("failed-precondition", texteRetardJustificatif(retard));
+  }
   const autres = await demandesRecentes(v.date);
   // Contrôles avant de consommer un numéro (lève une erreur si un contrôle bloque)
   metier(() => transitionCreer(v, u, config, { now, num: "", photos, autres }));
@@ -317,7 +323,11 @@ const joindreRecuPaiementDemande = (request) => agir(request, (d, u, config, now
 const joindreJustificatifDemande = (request) => agir(request, (d, u, config, now) =>
   joindreJustificatif(d, u, config, {
     now, photo: photoPropre(request.data?.photo, now), photoArticles: photoPropre(request.data?.photoArticles, now), note: texte(request.data?.note),
+    sansRecu: texte(request.data?.sansRecu),
   }));
+/** Opération sans reçu validée ou refusée par la Direction (formation du 19/10/2026, point 15) */
+const deciderSansRecuDemande = (request) => agir(request, (d, u, config, now) =>
+  deciderSansRecu(d, u, config, { now, decision: request.data?.decision === "valider" ? "valider" : "refuser", note: texte(request.data?.note) }));
 
 /**
  * Recopie l'état affiché dans les demandes écrites avant la v52 (sans champ `etat`), une seule fois :
@@ -554,7 +564,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
   retourAuDepot(pneu, { depot: config.depot, motif: texte(request.data?.motif) }));
 
 export const COMMANDES_CAISSE = {
-  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, demanderInfosDemande, repondreInfosDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
+  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
   recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,

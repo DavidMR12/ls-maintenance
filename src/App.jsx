@@ -22,6 +22,7 @@ import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
 import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
 import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
 import { DemandesPieces } from "./maintenance/DemandesPieces";
+import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 import { ListeTickets } from "./maintenance/Tickets";
 import { PiecesDirection } from "./maintenance/PiecesDirection";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
@@ -307,6 +308,8 @@ const STATUSES = [
 // ⚠️ CODE ADMIN — À CHANGER : c'est le code secret que Leonie utilise pour
 // valider les sorties de pièces, supprimer sans limite et faire les contrôles.
 const ADMIN_PIN = "1955";
+// Recherche sans majuscules ni accents, plusieurs mots, plaques sans tirets (formation du 19/10/2026, point 16)
+const contient = (texte, q) => correspondRecherche({ libelle: texte }, q);
 
 // Délai au-delà duquel un maintenancier ne peut plus supprimer (24 h, en ms)
 const DELETE_LOCK_MS = 24 * 60 * 60 * 1000;
@@ -598,6 +601,8 @@ export default function App() {
   SITES = tousLesSites(sitesAjoutes);
   const me = modeComptes ? (session ? nomActuel(session.nom) : null) : meChoisi;
   const isAdmin = modeComptes ? session?.roleMaintenance === "responsable" : adminPin;
+  // Formation du 19/10/2026 (point 3) : service financier sans rôle Maintenance (ou rôle « consultation ») = consultation seule
+  const lectureSeule = modeComptes && !!session && (!session.roleMaintenance || session.roleMaintenance === "consultation");
   const choisirModule = (m) => {
     setModule(m);
     try { m ? sessionStorage.setItem("ls-module", m) : sessionStorage.removeItem("ls-module"); } catch {}
@@ -807,8 +812,18 @@ export default function App() {
     return id;
   };
 
+  // Formation du 19/10/2026 (point 1) : suppression réservée à la Direction générale, avec motif ; copie conservée
+  const peutSupprimer = !modeComptes || session?.roleCaisse === "DG" || session?.support === true;
   const handleDelete = async (id, photoURL) => {
     const entry = entries.find((e) => e.id === id);
+    if (modeComptes) {
+      if (!peutSupprimer) { showToast("Suppression réservée à la Direction générale", "err"); return; }
+      const motif = window.prompt("Motif de la suppression (gardé dans l'historique des suppressions)");
+      if (!motif || motif.trim().length < 4) return;
+      try { await commandeMnt("supprimerSaisie", { collection: "entries", id, motif }); showToast("Supprimé (copie conservée)"); }
+      catch (e) { showToast("❌ " + messageErreur(e), "err"); }
+      return;
+    }
     // Verrouillage 24 h pour les maintenanciers (l'admin peut toujours corriger)
     if (!isAdmin && entry && isDeleteLocked(entry)) {
       showToast("Verrouillé : suppression impossible après 24 h", "err");
@@ -1125,7 +1140,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 119 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 120 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1158,7 +1173,7 @@ export default function App() {
 
   // Portail : choix du module (Maintenance, Caisse, Pointage) selon les accès de la personne
   const modules = modeComptes
-    ? [session.roleMaintenance && "maintenance", session.roleCaisse && "caisse",
+    ? [(session.roleMaintenance || ["CAISSE", "RAF"].includes(session.roleCaisse)) && "maintenance", session.roleCaisse && "caisse",
       accesPointage(session, configPointage, equipesPointage) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations", accesFinancier(session) && "financier",
       // Mon dossier RH : le salarié avec un mot de passe personnel (les gestionnaires RH passent par le module RH)
       configRH && !accesRH(session, configRH) && annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel" && "dossier"].filter(Boolean)
@@ -1265,7 +1280,8 @@ export default function App() {
             onUnlock={demanderDroits} onDepenses={modeComptes && voitDepensesMaintenance(session) ? () => setView("depenses") : null}
             onBack={() => setView("home")} />
         )}
-        {view === "new" && (
+        {view === "new" && lectureSeule && <div className="p-6 text-center text-sm text-slate-600">Accès en consultation : pas de saisie dans la Maintenance.</div>}
+        {view === "new" && !lectureSeule && (
           <NewEntry me={me} entries={entries} stock={stock} preset={newPreset}
             onSave={async (entry, photoFile) => {
               await handleSave(entry, photoFile);
@@ -1279,7 +1295,7 @@ export default function App() {
             onBack={() => setView("home")} />
         )}
         {view === "history" && (
-          <HistoryView entries={entries} onDelete={handleDelete}
+          <HistoryView entries={entries} onDelete={peutSupprimer ? handleDelete : null}
             isAdmin={isAdmin}
             onOpenOt={(entry) => setOtTargetId(entry.id)}
             onAddJustificatif={handleAddJustificatif} onFiche={(e) => setFicheDiagId(e.id)}
@@ -1330,7 +1346,7 @@ export default function App() {
           <div className="pt-4">
             <div className="px-4 flex items-center justify-between">
               <button onClick={() => setView("home")} className="text-sm font-bold text-ls-blue-700">‹ Accueil</button>
-              <h2 className="text-lg font-black text-ls-blue-700">{{ entretien: "Suivi entretien", pneus: "Pneumatiques", administratif: "Suivi administratif" }[view]}</h2>
+              <h2 className="text-lg font-black text-ls-blue-700">{{ entretien: "Suivi entretien", pneus: "Déclaration pneumatique", administratif: "Suivi administratif" }[view]}</h2>
             </div>
             {view === "administratif" ? (
               <FichesView entries={entries} pneus={pneus}
@@ -2160,7 +2176,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
   const [showPhoto, setShowPhoto] = useState(false);
   const open = isOpen(entry);
   const elapsed = open ? elapsedSince(entry.ts) : null;
-  const locked = !isAdmin && isDeleteLocked(entry);
+  const locked = false; // suppression : Direction seule (formation du 19/10/2026) — le bouton n'est affiché qu'à elle
 
   return (
     <>
@@ -3533,8 +3549,7 @@ function StockPicker({ stock, value, onChange, preferSite }) {
     const s = search.trim().toLowerCase();
     return stock
       .filter((it) => it.destination !== "Camion" && (Number(it.quantity) || 0) > 0)
-      .filter((it) => !s || [it.part, it.site, it.emplacement, it.category, it.serial]
-        .filter(Boolean).join(" ").toLowerCase().includes(s))
+      .filter((it) => !s || contient([it.part, it.site, it.emplacement, it.category, it.serial].filter(Boolean).join(" "), s))
       .sort((a, b) =>
         (b.site === preferSite) - (a.site === preferSite)
         || String(a.part).localeCompare(String(b.part))
@@ -3880,11 +3895,9 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJ
       if (filterMaint && e.maintenancier !== filterMaint) return false;
       if (filterStatut !== "all" && e.statut !== filterStatut) return false;
       if (search) {
-        const s = search.toLowerCase();
         const hay = [e.description, e.piece, e.camion, e.site, e.maintenancier, e.resolution_note,
-          e.ot_numero, e.stock_site, e.emplacement]
-          .filter(Boolean).join(" ").toLowerCase();
-        if (!hay.includes(s)) return false;
+          e.ot_numero, e.ticket_numero, e.stock_site, e.emplacement].filter(Boolean).join(" ");
+        if (!contient(hay, search)) return false;
       }
       return true;
     });
@@ -4604,7 +4617,7 @@ function PneusStockTab({ pneus, openSheet, admin, lots }) {
     .filter((t) => t.location === lieu)
     .filter((t) => {
       const q = search.trim().toLowerCase();
-      return !q || [t.serial, t.marque, t.dimension, t.lieu, t.immat].filter(Boolean).join(" ").toLowerCase().includes(q);
+      return !q || contient([t.serial, t.marque, t.dimension, t.lieu, t.immat].filter(Boolean).join(" "), q);
     })
     .sort((a, b) => String(a.serial).localeCompare(String(b.serial)));
 
@@ -4667,8 +4680,7 @@ function PneusJournalTab({ journalPneus }) {
   const lignes = journalPneus.filter((l) => {
     if (immat && enginId(l.immat) !== immat) return false;
     const q = search.trim().toLowerCase();
-    return !q || [l.type, l.serieRetire, l.seriePose, l.motif, l.pneumaticien, l.site, l.immat]
-      .filter(Boolean).join(" ").toLowerCase().includes(q);
+    return !q || contient([l.type, l.serieRetire, l.seriePose, l.motif, l.pneumaticien, l.site, l.immat].filter(Boolean).join(" "), q);
   });
   return (
     <div className="space-y-3">
@@ -5123,7 +5135,7 @@ function FichesView({ entries, pneus, onMaj }) {
     if (famille && l.engin.famille !== famille) return false;
     if (filtre === "a_traiter" && !l.echeances.some((e) => e.statut !== "ok")) return false;
     const q = search.trim().toLowerCase();
-    if (q && !`${l.engin.id} ${l.engin.marque} ${(l.engin.alias || []).join(" ")} ${FICHES_ENGINS[l.engin.id]?.vin || ""}`.toLowerCase().includes(q)) return false;
+    if (q && !contient(`${l.engin.id} ${l.engin.marque} ${(l.engin.alias || []).join(" ")} ${FICHES_ENGINS[l.engin.id]?.vin || ""}`, q)) return false;
     return true;
   });
 
@@ -5356,7 +5368,7 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
     if (filtre === "a_relever" && l.releveStatut === "ok") return false;
     if (filtre === "vidange" && l.vidangeStatut !== "depassee" && l.vidangeStatut !== "bientot") return false;
     const q = search.trim().toLowerCase();
-    if (q && !`${l.eng.id} ${l.eng.marque} ${(l.eng.alias || []).join(" ")}`.toLowerCase().includes(q)) return false;
+    if (q && !contient(`${l.eng.id} ${l.eng.marque} ${(l.eng.alias || []).join(" ")}`, q)) return false;
     return true;
   });
 
@@ -5783,8 +5795,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
     const s = search.trim().toLowerCase();
     return stock
       .filter((it) => allSites || it.site === site)
-      .filter((it) => !s || [it.part, it.site, it.emplacement, it.category, it.serial]
-        .filter(Boolean).join(" ").toLowerCase().includes(s))
+      .filter((it) => !s || contient([it.part, it.site, it.emplacement, it.category, it.serial].filter(Boolean).join(" "), s))
       .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
   }, [stock, site, allSites, search]);
 
@@ -5796,8 +5807,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
         || (e.type === "piece_changee" && e.provenance !== "achat_direct"))
       .map((e) => ({ ...e, magasin: e.type === "piece_recue" ? e.site : e.stock_site || e.site }))
       .filter((e) => allSites || e.magasin === site)
-      .filter((e) => !s || [e.piece, e.magasin, e.emplacement, e.camion, e.ot_numero]
-        .filter(Boolean).join(" ").toLowerCase().includes(s));
+      .filter((e) => !s || contient([e.piece, e.magasin, e.emplacement, e.camion, e.ot_numero].filter(Boolean).join(" "), s));
   }, [entries, site, allSites, search]);
 
   const exportMouvements = () => {

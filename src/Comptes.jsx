@@ -6,6 +6,7 @@
 // personnel défini ici par l'administrateur (plus de mot de passe commun depuis octobre 2026) ;
 // DG : mot de passe personnel.
 // =====================================================================
+import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 import Select from "./Select";
 import React, { useEffect, useState } from "react";
 import { Users, Loader2, Plus, KeyRound, Search, Check } from "lucide-react";
@@ -263,7 +264,7 @@ export default function Comptes({ session }) {
   const existants = new Set((utilisateurs || []).map((u) => u.nom));
   const restants = comptesInitiaux.comptes.filter((c) => !existants.has(c.nom.toUpperCase()));
   const sansMdp = (utilisateurs || []).filter((u) => u.actif !== false && sorte(u) === "a_definir");
-  const visibles = (utilisateurs || []).filter((u) => !recherche || u.nom.toLowerCase().includes(recherche.toLowerCase()));
+  const visibles = (utilisateurs || []).filter((u) => !recherche || correspondRecherche({ libelle: u.nom }, recherche));
 
   const creerListe = async () => {
     if (!confirm(`Créer ${restants.length} compte(s) de la liste validée ?`)) return;

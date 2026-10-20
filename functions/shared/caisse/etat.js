@@ -1,7 +1,7 @@
 // État affiché d'une demande et classement par priorité (cahier SAF du 12/10/2026, points 1, 2, 13, 15).
 // L'état combine le statut, le paiement et les justificatifs ; le serveur le recopie dans la demande
 // (`etat`) à chaque action, pour lister les demandes à payer ou à justifier de tous les mois.
-import { etapeCourante, aRecuPaiement, aJustificatif, nomCle, rolesEtape, estPayeur, infosEnAttente } from "./permissions.js";
+import { etapeCourante, aRecuPaiement, aJustificatif, nomCle, rolesEtape, estPayeur, infosEnAttente, sansRecuEnAttente, justificatifFourni, estRepriseMaintenance } from "./permissions.js";
 
 export const ETATS = {
   attente: { libelle: "En attente de validation", court: "En attente", couleur: "#FFC000" },
@@ -41,7 +41,7 @@ export function libelleEtat(d) {
 /** Ce qui manque à une demande payée : « reçu de paiement », « pièce justificative » */
 export function justificatifsManquants(d) {
   if (etatDe(d) !== "paye_attente") return [];
-  return [!aRecuPaiement(d) && "reçu de paiement", !aJustificatif(d) && "pièce justificative"].filter(Boolean);
+  return [!aRecuPaiement(d) && "reçu de paiement", !aJustificatif(d) && (sansRecuEnAttente(d) ? "validation de la Direction (sans reçu)" : "pièce justificative")].filter(Boolean);
 }
 
 const roles = (u) => (Array.isArray(u?.roles) ? u.roles : []);
@@ -95,3 +95,16 @@ export function classerParPriorite(liste, u) {
     .map((d) => ({ d, g: groupePriorite(d, u) }))
     .sort((x, y) => x.g - y.g || (x.d.createdAt || 0) - (y.d.createdAt || 0));
 }
+
+/**
+ * Formation du 19/10/2026 (point 15, délai fixé par David le 21/10/2026) : une personne qui n'a pas joint la pièce
+ * justificative d'une demande payée depuis plus de 48 h ne peut plus faire de nouvelle demande. Un motif d'absence de
+ * reçu (en attente de la Direction) compte comme fourni. Les achats repris de la Maintenance ne comptent pas.
+ */
+export const DELAI_JUSTIFICATIF_HEURES = 48;
+export function justificatifsEnRetard(demandes = [], uid, now = Date.now(), heures = DELAI_JUSTIFICATIF_HEURES) {
+  if (!uid) return [];
+  return demandes.filter((d) => d.demandeur?.uid === uid && d.statut === "valide" && d.paiement?.at && now - d.paiement.at > heures * 3600000
+    && !justificatifFourni(d) && !estRepriseMaintenance(d)).sort((a, b) => a.paiement.at - b.paiement.at);
+}
+export const texteRetardJustificatif = (l) => `Pièce justificative en retard (plus de ${DELAI_JUSTIFICATIF_HEURES} h après le paiement) : ${l.map((d) => d.num).join(", ")}. Joignez-la (ou indiquez le motif d'absence de reçu) avant toute nouvelle demande.`;

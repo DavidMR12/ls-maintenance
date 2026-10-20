@@ -134,7 +134,7 @@ service cloud.firestore {
     // actif (accès au module) ; absences et congés : RAF, Direction, support et personnes habilitées ;
     // certificat médical : RAF, Direction et support seulement.
     function accesRH() {
-      return compteActif() && (request.auth.token.get('c', '') in ['DG', 'RAF'] || request.auth.token.get('t', false) == true
+      return compteActif() && (request.auth.token.get('c', '') in ['DG', 'RAF', 'CAISSE'] || request.auth.token.get('t', false) == true
         || request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []));
     }
     match /rh_config/{doc} {
@@ -190,6 +190,8 @@ service cloud.firestore {
     // Lot P1 : référentiel des pièces (fiches articles), écrit uniquement par les fonctions ; la Caisse consulte
     match /mnt_articles/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_materiels/{id} { allow read: if compteActif(); allow write: if false; }
+    // Suppressions de saisies par la Direction (formation du 19/10/2026, point 1) : copie conservée, lecture Direction / support
+    match /suppressions/{id} { allow read: if compteActif() && (request.auth.token.get('c', '') == 'DG' || request.auth.token.get('t', false) == true); allow write: if false; }
     match /mnt_mouvements/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_alertes_reachat/{id} { allow read: if compteActif(); allow write: if false; }
     match /ops_anomalies_materiel/{id} { allow read: if compteActif(); allow write: if false; }

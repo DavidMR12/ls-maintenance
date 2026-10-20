@@ -119,6 +119,9 @@ describe("Avenant V94 — achats en un seul couloir", () => {
     expect(achatMaintenanceHorsCouloir({ type: "pieces", service: "Opération" })).toBe(true);
     expect(achatMaintenanceHorsCouloir({ type: "fourn", service: "Maintenance" })).toBe(true);
     expect(achatMaintenanceHorsCouloir({ type: "ration", service: "Maintenance" })).toBe(false);
+    // Point 14 de la formation du 19/10/2026 : prestations et main-d'œuvre de nouveau dans la Caisse
+    expect(achatMaintenanceHorsCouloir({ type: "prestation", service: "Maintenance" })).toBe(false);
+    expect(achatMaintenanceHorsCouloir({ type: "autre", service: "Maintenance" })).toBe(false);
     expect(achatMaintenanceHorsCouloir({ type: "fourn", service: "Administration" })).toBe(false);
     expect(achatMaintenanceHorsCouloir({ type: "pieces", origine: { module: "maintenance" } })).toBe(false);
   });

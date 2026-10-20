@@ -5,6 +5,7 @@
 // caractéristiques par famille, choix d'une fiche depuis une ligne de demande d'achat.
 // Logique : functions/shared/maintenance/articles.js ; écritures : functions/maintenance-articles.js.
 // =============================================================
+import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, Plus, Search, X, Camera, Trash2, Loader2, Download, Check } from "lucide-react";
@@ -572,7 +573,7 @@ function FenetreEquivalence({ a, articles, valideur, onToast, onClose }) {
 function EditeurMateriels({ materiels, valideur, onToast, onClose }) {
   const [q, setQ] = useState("");
   const [edit, setEdit] = useState(null);
-  const lignes = MATERIELS_PARC.filter((e) => !q || `${e.id} ${e.marque}`.toUpperCase().includes(q.toUpperCase()));
+  const lignes = MATERIELS_PARC.filter((e) => !q || correspondRecherche({ libelle: `${e.id} ${e.marque}` }, q));
   const cle = (e) => String(e.id).toUpperCase().replace(/\//g, "_");
   return (
     <Panneau titre="Matériels : version et n° de série" onClose={onClose}>

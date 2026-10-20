@@ -98,7 +98,8 @@ export const estMaintenanceOps = (u, cfg) => !!u?.uid && (cfg.maintenance || [])
 export const peutTraiterTicket = (u, cfg) => estMaintenanceOps(u, cfg) || ecritPartout(u, cfg);
 export const peutPreenregistrer = (u, cfg) => estPreenregistreur(u, cfg) || ecritPartout(u, cfg);
 /** Accès au module (lecture) : acteurs, Direction, RAF, support */
-export const accesOps = (u, cfg) => !!u && (u.support === true || ["DG", "RAF"].includes(roleCaisse(u)) || (cfg?.acteurUids || []).includes(u.uid));
+// Formation du 19/10/2026 (point 3) : le service financier (RAF, comptabilité / Caisse) consulte les modules opérationnels
+export const accesOps = (u, cfg) => !!u && (u.support === true || ["DG", "RAF", "CAISSE"].includes(roleCaisse(u)) || (cfg?.acteurUids || []).includes(u.uid));
 export const peutParametrerOps = (u) => !!u && (u.support === true || roleCaisse(u) === "DG");
 /** Sites où la personne peut saisir (pour les menus) */
 export function contextesEcriture(u, cfg, sites) {

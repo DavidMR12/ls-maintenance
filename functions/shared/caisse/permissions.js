@@ -106,7 +106,11 @@ export function peutPayer(d, u) {
 //  - la pièce justificative de la dépense (facture, ticket, bon), jointe par le demandeur (`justificatif`).
 // Une demande payée avant ce découpage avec son ancien « reçu » (`recu`) compte comme complète.
 export const aRecuPaiement = (d) => !!(d?.paiement?.photo || d?.recuPaiement || d?.recu);
-export const aJustificatif = (d) => !!(d?.justificatif || d?.recu);
+/** Justificatif accepté : pièce jointe, ou « sans reçu » validé par la Direction (formation du 19/10/2026, point 15) */
+export const aJustificatif = (d) => !!((d?.justificatif && (!d.justificatif.sansRecu || d.justificatif.validation === "validee")) || d?.recu);
+/** Le demandeur a fait sa part : pièce jointe, ou motif d'absence de reçu (même en attente de la Direction) */
+export const justificatifFourni = (d) => !!(d?.justificatif || d?.recu);
+export const sansRecuEnAttente = (d) => d?.justificatif?.sansRecu === true && d.justificatif.validation === "attente";
 
 /** Reçu de paiement : la caisse, ou la personne habilitée qui a payé */
 export function peutJoindreRecuPaiement(d, u) {
@@ -116,7 +120,7 @@ export function peutJoindreRecuPaiement(d, u) {
 
 /** Pièce justificative : le demandeur (ou le coursier) pour ses propres demandes */
 export function peutJoindreJustificatif(d, u) {
-  if (d.statut !== "valide" || !d.paiement || aJustificatif(d)) return false;
+  if (d.statut !== "valide" || !d.paiement || justificatifFourni(d)) return false;
   // Achat repris de la Maintenance : aussi le responsable technique, la RAF ou la Direction (l'auteur n'a pas toujours la Caisse)
   return estDemandeur(d, u) || (estRepriseMaintenance(d) && ["TECH", "RAF", "DG"].some((r) => a(u, r)));
 }
