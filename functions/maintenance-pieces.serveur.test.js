@@ -407,3 +407,35 @@ describe("Circuit selon le demandeur (décision de Mme SOULAMA du 19/10/2026) et
     expect(pdr(id)).toMatchObject({ etapes: [1, 2, 3, 4], etape: 1 });
   });
 });
+
+describe("Prestations, règlement et M. Boris premier valideur (note du service Maintenance du 20/10/2026)", () => {
+  const entete = { site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Réparation", ticketId: "t1" };
+  it("main-d'œuvre / prestation : ni fiche article, ni stock, ni photo par ligne ; Caisse « prestation » ; payée → clôturée", async () => {
+    const { id } = await C.enregistrerDemandePieces(req("dem", { ...entete, typeDemande: "prestation", superviseur: { uid: "sup", nom: "SUP TONGON" },
+      modePaiement: "Virement bancaire", beneficiaire: "GARAGE SAMACI", lignes: [{ designation: "Réfection boîte de vitesses", qte: 1, unite: "forfait", pu: 350000, fournisseur: "GARAGE SAMACI" }] }));
+    expect(pdr(id)).toMatchObject({ typeDemande: "prestation", nature: "prestation", lignes: [expect.objectContaining({ famille: "prestation", ref: "" })] });
+    await C.soumettreDemandePieces(req("dem", { id }));
+    expect(pdr(id).lignes[0]).toMatchObject({ articleId: null, compat: null, stockVu: [] });
+    expect(dansCollection("mnt_articles")).toHaveLength(0);
+    expect(miroir(id)).toMatchObject({ type: "prestation", typeNom: "Prestation de service", mode: "Virement bancaire", benef: "GARAGE SAMACI" });
+    expect(miroir(id).lignes[0].piece).toBeUndefined();
+    await C.deciderDemandePieces(req("sup", { id, decision: "valider" }, "SUP"));
+    await C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH")); // pas de fiche ni de compatibilité à confirmer
+    ecrire(`mnt_demandes/${id}`, { statut: "approuvee", etape: 4 }, true);
+    const avant = miroir(id);
+    await declencherMiroir(id, avant, { ...avant, statut: "valide", paiement: { at: Date.now(), mode: "Virement bancaire" } });
+    expect(pdr(id).statut).toBe("cloturee");
+  });
+
+  it("règlement par Wave : numéro exigé ; M. Boris (responsable Maintenance) choisi au niveau 1 → pas de second visa technique", async () => {
+    ecrire("ops_config/config", { responsables: [], superviseurs: [{ uid: "sup", nom: "SUP TONGON", sites: ["Tongon"] }], maintenance: [{ uid: "boris", nom: "BORIS" }] });
+    const lignes = [{ famille: "freinage", designation: "Plaquettes de frein", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo] }];
+    const { id } = await C.enregistrerDemandePieces(req("mec", { ...entete, modePaiement: "Mobile money (Wave)", superviseur: { uid: "boris", nom: "BORIS" }, lignes }, null, "saisie"));
+    await expect(C.soumettreDemandePieces(req("mec", { id }, null, "saisie"))).rejects.toThrow(/numéro Wave/);
+    await C.enregistrerDemandePieces(req("mec", { id, ...entete, modePaiement: "Mobile money (Wave)", wave: "0707070707", superviseur: { uid: "boris", nom: "BORIS" }, lignes }, null, "saisie"));
+    await C.soumettreDemandePieces(req("mec", { id }, null, "saisie"));
+    expect(pdr(id)).toMatchObject({ etapes: [1, 3, 4], etape: 1, superviseur: { uid: "boris" } });
+    expect(miroir(id)).toMatchObject({ mode: "Mobile money (Wave)", wave: "0707070707" });
+    expect(envoyes.at(-1).tokens).toEqual(["jeton-boris"]);
+  });
+});

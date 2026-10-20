@@ -231,6 +231,8 @@ export async function rattacherLignes(d, u) {
   const parId = new Map(articles.map((a) => [a.id, a]));
   const lignes = [];
   for (const l of d.lignes || []) {
+    // Main-d'œuvre / prestation : pas de fiche article ni de compatibilité
+    if (d.typeDemande === "prestation" || l.famille === "prestation") { lignes.push({ ...l, articleId: null, articleCode: null, articleStatut: null, compat: null }); continue; }
     let a = l.articleId ? parId.get(l.articleId) : null;
     if (l.articleId && !a) refus(`Ligne « ${l.designation} » : fiche article introuvable, choisissez-la à nouveau.`);
     if (a && ["remplacee", "obsolete", "suspendue"].includes(a.statut)) {

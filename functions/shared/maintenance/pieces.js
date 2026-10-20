@@ -7,6 +7,7 @@
 import { calculerTotaux } from "../caisse/montants.js";
 import { moisDe } from "../caisse/outils.js";
 import { nettoyerMotifSansTicket, controlerTicketSoumission, controlerTicketFinal } from "./tickets.js";
+import { CONFIG_DEFAUT as CONFIG_CAISSE } from "../caisse/config-defaut.js";
 
 const texte = (s, max = 200) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const nombre = (v) => { const n = Number(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
@@ -16,7 +17,17 @@ export const norm = (s) => String(s || "").toUpperCase().normalize("NFD").replac
 export const ORIGINES = { panne: "Panne", accident: "Accident", entretien: "Entretien", pneus: "Pneus", preventif: "Préventif", autre: "Autre" };
 export const NATURES = { nouvelle: "Nouvelle pièce", remplacement: "Remplacement", consommable: "Consommable", prestation: "Reconditionnement / prestation" };
 export const URGENCES = { normale: "Normale", urgente: "Urgente", critique: "Critique (matériel immobilisé)" };
-export const UNITES = ["pièce", "jeu", "kit", "litre", "mètre", "paire", "carton"];
+export const UNITES = ["pièce", "jeu", "kit", "litre", "mètre", "paire", "carton", "forfait", "heure", "jour"];
+/**
+ * Deux sortes de demandes (note du service Maintenance du 20/10/2026) : achat de pièces / matériel (fiche article,
+ * stock, compatibilité, réception, pose) et règlement de main-d'œuvre / prestation externe (libellé, prestataire,
+ * montant, devis ou facture ; ni fiche, ni stock, ni réception : clôturée au paiement). Même circuit de validation.
+ */
+export const TYPES_DEMANDE = { pieces: "Achat de pièces / matériel", prestation: "Main-d'œuvre / prestation externe" };
+export const estPrestation = (d) => d?.typeDemande === "prestation";
+/** Moyens de règlement : ceux de la Caisse (même liste, transmis tels quels à la demande de la Caisse) */
+export const MODES_REGLEMENT = CONFIG_CAISSE.modes;
+export const estModeWave = (m) => /wave|mobile/i.test(String(m || ""));
 export const FAMILLES_PIECES = {
   moteur: "Moteur", carburant: "Carburant", refroidissement: "Refroidissement", embrayage: "Embrayage", transmission: "Transmission",
   suspension: "Suspension", direction: "Direction", freinage: "Freinage", electricite: "Électricité", pneumatiques: "Pneumatiques",
@@ -142,10 +153,11 @@ export function nettoyerEntete(v) {
     justificationPoseRapprochee: texte(v?.justificationPoseRapprochee, 300),
     // Paiement par Wave (demande du 20/10/2026) : bénéficiaire et numéro repris dans la demande de la Caisse
     beneficiaire: texte(v?.beneficiaire, 120), wave: String(v?.wave || "").replace(/\D/g, "").slice(0, 10),
+    typeDemande: TYPES_DEMANDE[v?.typeDemande] ? v.typeDemande : "pieces", modePaiement: MODES_REGLEMENT.includes(v?.modePaiement) ? v.modePaiement : "",
   };
 }
 /** Lignes encore à régulariser (urgence incomplète) : photo manquante, ou référence exigée manquante */
-export const lignesARegulariser = (d) => (d?.lignes || []).map((l, i) => ({ l, i })).filter(({ l }) => !(l.photos || []).length || (refExigee(l, d) && !String(l.ref || "").trim()));
+export const lignesARegulariser = (d) => (estPrestation(d) ? [] : (d?.lignes || []).map((l, i) => ({ l, i })).filter(({ l }) => !(l.photos || []).length || (refExigee(l, d) && !String(l.ref || "").trim())));
 /** Contrôles avant soumission (le brouillon peut rester incomplet) : renvoie la liste des problèmes */
 export function controlerSoumission(d) {
   const pb = [];
@@ -156,6 +168,8 @@ export function controlerSoumission(d) {
     if (d.superviseur?.uid && d.superviseur.uid === d.demandeur?.uid) pb.push("Le superviseur valideur ne peut pas être le demandeur.");
   }
   if (d.wave && !/^0\d{9}$/.test(String(d.wave))) pb.push("Numéro Wave : 10 chiffres commençant par 0.");
+  if (estModeWave(d.modePaiement) && !d.wave) pb.push("Règlement par Wave : indiquer le numéro Wave du bénéficiaire.");
+  const presta = estPrestation(d);
   if (!d.origine) pb.push("Indiquer l'origine (panne, entretien…).");
   if (!d.nature) pb.push("Indiquer la nature de la demande.");
   if (String(d.motif || "").length < 4) pb.push("Décrire le besoin et l'urgence.");
@@ -167,7 +181,8 @@ export function controlerSoumission(d) {
     const n = `Ligne ${i + 1}`;
     if (!l.designation) pb.push(`${n} : désignation de la pièce.`);
     if (!(l.qte > 0)) pb.push(`${n} : quantité supérieure à 0.`);
-    if (!l.fournisseur) pb.push(`${n} : fournisseur (obligatoire).`);
+    if (!l.fournisseur) pb.push(`${n} : ${presta ? "prestataire" : "fournisseur"} (obligatoire).`);
+    if (presta) { if (!(l.pu > 0)) pb.push(`${n} : montant de la prestation.`); return; }
     if (refExigee(l, d) && !String(l.ref || "").trim() && !urgenceIncomplete) pb.push(`${n} : référence fabricant ou référence compatible vérifiée (obligatoire).`);
     if (estPneu(l.designation, l.famille) && !String(l.ref || "").trim()) pb.push(`${n} : dimension / référence du pneu.`);
     const dispo = l.stockVu || [];
@@ -268,20 +283,21 @@ export const idMiroir = (id) => `pdr-${id}`;
  * dernier étant la validation finale de la Direction ; rien n'est payable avant l'accord final.
  */
 export function demandeMiroir(d, { config, now, demandeur }) {
+  const presta = estPrestation(d);
   const lignes = d.lignes.map((l) => ({
     lib: `${l.qte} ${l.unite} × ${l.designation}${l.ref ? ` (${l.ref})` : ""} — ${l.fournisseur}`, mt: totalLigne(l), engin: d.immat,
-    piece: { fam: l.famille, nom: l.designation, pos: "", spec: l.composant, ref: l.ref, qual: "", qte: l.qte, pu: l.pu, engin: d.immat },
+    ...(presta ? {} : { piece: { fam: l.famille, nom: l.designation, pos: "", spec: l.composant, ref: l.ref, qual: "", qte: l.qte, pu: l.pu, engin: d.immat } }),
   }));
-  const modeWave = (config.modes || []).find((x) => /wave|mobile/i.test(x));
-  const mode = (d.wave && modeWave) || (config.modes || [])[0] || "";
+  const modeWave = (config.modes || []).find((x) => estModeWave(x));
+  const mode = (d.modePaiement && (config.modes || []).includes(d.modePaiement) ? d.modePaiement : null) || (d.wave && modeWave) || (config.modes || [])[0] || "";
   const { frais, total } = calculerTotaux(lignes, mode, config.fraisPct);
   const fournisseurs = [...new Set(d.lignes.map((l) => l.fournisseur).filter(Boolean))];
   const date = new Date(now).toISOString().slice(0, 10);
   const circuit = ETAPES.filter((e) => etapesDe(d).includes(e.niveau)).map((e) => ({ label: e.label, roles: e.qui === "superviseur" ? ["SUP"] : [e.qui], niveau: e.cle === "superviseur" ? "Superviseur" : e.qui === "TECH" ? "Resp. maintenance" : e.qui === "RAF" ? "RAF" : "SOULAMA",
     niveauPdr: e.niveau, maintenance: true, ...(e.niveau === ETAPES.length ? { finale: true, strict: true } : {}), fait: null }));
   return {
-    type: "pieces", typeNom: "Pièces détachées", poste: "", service: "Maintenance", sites: [d.site], site: d.site, date, mois: moisDe(date),
-    objet: `Demande de pièces ${d.id} : ${d.lignes.length} ligne(s) pour ${d.immat}`, camions: [d.immat], camion: d.immat, lignes, montant: totalDemande(d), frais, total, mode,
+    type: presta ? "prestation" : "pieces", typeNom: presta ? "Prestation de service" : "Pièces détachées", poste: "", service: "Maintenance", sites: [d.site], site: d.site, date, mois: moisDe(date),
+    objet: `${presta ? "Prestation / main-d'œuvre" : "Demande de pièces"} ${d.id} : ${d.lignes.length} ligne(s) pour ${d.immat}`, camions: [d.immat], camion: d.immat, lignes, montant: totalDemande(d), frais, total, mode,
     benef: d.beneficiaire || fournisseurs.join(", "), groupe: [], beneficiaires: [], wave: d.wave || "", executant: "", executantNom: "", obs: d.motif, modele: d.marque || "",
     fournisseur: fournisseurs.join(", "), cause: ORIGINES[d.origine] || "", devis: "", palier: "Demande de pièces (4 visas)",
     proformas: (d.devis || []).map((p, i) => ({ ...p, retenue: i === 0 })), sansProforma: !(d.devis || []).length,
@@ -373,6 +389,7 @@ export const cleAlerteAchat = (l, d, { perimetre = "flotte" } = {}, rang) => [cl
 export function reachats(d, achats = [], now = Date.now(), opts = {}) {
   const res = [];
   for (const l of d.lignes || []) {
+    if (estPrestation(d) || l.famille === "prestation") continue;
     const prec = achatsDeLaPiece(l, achats, { sauf: d.id });
     if (!prec.length) continue;
     // Achat de moins de 3 mois : la même pièce, où qu'elle ait été achetée (§10 « Achat < 3 mois »)

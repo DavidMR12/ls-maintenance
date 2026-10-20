@@ -15,7 +15,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import {
   nettoyerLigne, nettoyerEntete, controlerSoumission, doublonsPieces, decider, recevoir, monter, peutCloturer, demandeMiroir, miroirApresDecision,
   idMiroir, quiPrevenir, ETAPES, norm, totalLigne, estPneu, stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, URGENCES,
-  achatsDeLaPiece, clePiece, etapesPour, etapesDe, lignesARegulariser, refExigee, fusionnerConfigAchats, dansPerimetre, cleAlerteAchat, PERIMETRES_ACHAT, ecartsOuverts,
+  achatsDeLaPiece, clePiece, etapesPour, etapesDe, estPrestation, lignesARegulariser, refExigee, fusionnerConfigAchats, dansPerimetre, cleAlerteAchat, PERIMETRES_ACHAT, ecartsOuverts,
 } from "./shared/maintenance/pieces.js";
 import {
   posesRapprochees, alertesTracees, textePoseRapprochee, nettoyerPose, controlerPose, traiterEcart, nettoyerDefaillance, disponibilites, controlerTransfert,
@@ -104,7 +104,9 @@ async function enregistrerDemandePieces(request) {
   const u = utilisateur(request);
   const v = request.data || {};
   const entete = nettoyerEntete(v);
-  const lignes = (Array.isArray(v.lignes) ? v.lignes : []).slice(0, 40).map((l) => ({ ...nettoyerLigne(l), photos: piecesJointes(l.photos) }));
+  if (entete.typeDemande === "prestation") entete.nature = "prestation";
+  const presta = v.typeDemande === "prestation";
+  const lignes = (Array.isArray(v.lignes) ? v.lignes : []).slice(0, 40).map((l) => ({ ...nettoyerLigne(presta ? { ...l, famille: "prestation", ref: "" } : l), photos: piecesJointes(l.photos) }));
   const superviseur = v.superviseur?.uid ? { uid: texte(v.superviseur.uid, 128), nom: texte(v.superviseur.nom, 80) } : null;
   const devis = piecesJointes(v.devis);
   // Lot P3 : ticket lié relu côté serveur ; il préremplit l'origine ; le motif sans ticket n'a de sens que sans ticket
@@ -154,11 +156,13 @@ async function soumettreDemandePieces(request) {
   if (d0.demandeur.uid !== u.uid && !u.support) refus("Seul le demandeur soumet sa demande.", "permission-denied");
   // Stock unique : la disponibilité est relue côté serveur (sortie interne proposée, motif exigé pour acheter quand même)
   const stock = (await db().collection("stock").get()).docs.map((x) => x.data());
-  d0.lignes = d0.lignes.map((l) => ({ ...l, stockVu: stockDisponible(stock, l) }));
+  d0.lignes = d0.lignes.map((l) => ({ ...l, stockVu: estPrestation(d0) || l.famille === "prestation" ? [] : stockDisponible(stock, l) }));
   // Circuit selon le demandeur (superviseur, M. Boris, M. Bouandzi : pas de superviseur valideur ; M. Boris : pas de visa technique)
   const cfgCircuit = await lireCfgOps();
   d0.etapes = etapesPour(u, cfgCircuit);
   if (!d0.etapes.includes(1)) d0.superviseur = null;
+  // M. Boris choisi comme premier valideur (demande d'un maintenancier) : il ne revalide pas au niveau 2
+  if (d0.superviseur?.uid && (await db().doc(`utilisateurs/${d0.superviseur.uid}`).get()).data()?.roleCaisse === "TECH") d0.etapes = d0.etapes.filter((x) => x !== 2);
   const pb = controlerSoumission(d0);
   if (pb.length) refus(pb[0]);
   const cfgAchats = await lireConfigAchats();
@@ -175,7 +179,8 @@ async function soumettreDemandePieces(request) {
   }
   const cfg = await lireCfgOps();
   // Tout superviseur de la liste des Opérations peut valider en 1er niveau, quel que soit le site (décision du 18/10/2026)
-  if (d0.etapes.includes(1) && !cfg.superviseurs.find((x) => x.uid === d0.superviseur.uid)) refus(`${d0.superviseur.nom} n'est pas dans la liste des superviseurs (Opérations > Paramètres).`);
+  // Valideurs de niveau 1 : superviseurs et responsables Maintenance (M. Boris…) des Opérations > Paramètres
+  if (d0.etapes.includes(1) && ![...cfg.superviseurs, ...cfg.maintenance].find((x) => x.uid === d0.superviseur.uid)) refus(`${d0.superviseur.nom} n'est pas dans la liste des superviseurs ni des responsables Maintenance (Opérations > Paramètres).`);
   const autres = (await db().collection("mnt_demandes").where("immat", "==", d0.immat).get()).docs.map((x) => ({ id: x.id, ...x.data() }));
   const doublons = doublonsPieces(d0, autres);
   if (doublons.length && d0.justificationDoublon.length < 4) refus(`Pièce déjà demandée pour ${d0.immat} (${doublons[0].demande}) : justifier le doublon pour soumettre.`);
@@ -613,7 +618,8 @@ export const onDemandeMiroirEcrite = onDocumentWritten({ document: "demandes/{id
   const maj = {};
   if (m.paiement && !avant?.paiement && !d.paiement) {
     maj.paiement = { at: m.paiement.at || Date.now(), mode: m.paiement.mode || m.mode || "", ref: m.paiement.ref || "", par: m.paiement.par || null, num: m.num };
-    if (["approuvee"].includes(d.statut)) maj.statut = "commandee";
+    if (["approuvee"].includes(d.statut)) maj.statut = estPrestation(d) ? "cloturee" : "commandee";
+    if (maj.statut === "cloturee") maj.clotureeLe = Date.now();
     if (d.statut === "montee") { maj.statut = "cloturee"; maj.clotureeLe = Date.now(); }
     maj.commandeeLe = maj.paiement.at;
   }
