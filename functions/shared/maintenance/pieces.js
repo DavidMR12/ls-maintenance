@@ -61,6 +61,24 @@ export const STATUTS = {
   montee: { nom: "Montée / consommée", couleur: "#00B050" },
   cloturee: { nom: "Clôturée", couleur: "#375623" },
 };
+/**
+ * Circuit selon le demandeur (décision de Mme SOULAMA, réunion du 19/10/2026, précisée le 20/10/2026) : les niveaux
+ * restent numérotés 1 à 4 (1 superviseur, 2 M. Boris Anoma, 3 RAF, 4 Direction) mais certains sont sautés :
+ *  - un superviseur (liste des Opérations, rôle Caisse SUP) ou un responsable de la Maintenance (M. Bouandzi…) fait
+ *    sa demande sans superviseur valideur : M. Boris → RAF → Direction ;
+ *  - M. Boris (chef de service, rôle TECH) : RAF → Direction ;
+ *  - un maintenancier (saisie) : superviseur désigné → M. Boris → RAF → Direction (inchangé).
+ * `d.etapes` garde les niveaux de la demande ; une ancienne demande sans `etapes` suit les quatre.
+ */
+export const etapesDe = (d) => (Array.isArray(d?.etapes) && d.etapes.length ? d.etapes : [1, 2, 3, 4]);
+export function etapesPour(u, cfgOps = {}) {
+  const sansSuperviseur = u?.roleCaisse === "TECH" || u?.roleCaisse === "SUP" || u?.roleMaintenance === "responsable" || ["DG", "RAF"].includes(u?.roleCaisse)
+    || (cfgOps.superviseurs || []).some((x) => x.uid === u?.uid);
+  return [...(sansSuperviseur ? [] : [1]), ...(u?.roleCaisse === "TECH" ? [] : [2]), 3, 4];
+}
+/** Niveau suivant de la demande (ou null après le dernier) */
+export const etapeSuivante = (d) => { const l = etapesDe(d); const i = l.indexOf(d.etape); return i >= 0 && i < l.length - 1 ? l[i + 1] : null; };
+
 export const libelleStatut = (d) => (d?.statut === "a_valider" ? `À valider par ${ETAPES[d.etape - 1]?.label || "?"}` : STATUTS[d?.statut]?.nom || d?.statut);
 export const estOuverte = (d) => !["refusee", "annulee", "cloturee", "brouillon"].includes(d?.statut);
 
@@ -122,6 +140,8 @@ export function nettoyerEntete(v) {
     incomplet: v?.incomplet === true && URGENCES[v?.urgence] && v.urgence !== "normale", justificationIncomplet: texte(v?.justificationIncomplet, 300),
     // Lot P4 : même pièce posée récemment (ou sous garantie) sur ce matériel → décision justifiée
     justificationPoseRapprochee: texte(v?.justificationPoseRapprochee, 300),
+    // Paiement par Wave (demande du 20/10/2026) : bénéficiaire et numéro repris dans la demande de la Caisse
+    beneficiaire: texte(v?.beneficiaire, 120), wave: String(v?.wave || "").replace(/\D/g, "").slice(0, 10),
   };
 }
 /** Lignes encore à régulariser (urgence incomplète) : photo manquante, ou référence exigée manquante */
@@ -131,8 +151,11 @@ export function controlerSoumission(d) {
   const pb = [];
   if (!d.site) pb.push("Choisir le site.");
   if (!d.immat) pb.push("Choisir l'immatriculation (ou l'identifiant de l'engin).");
-  if (!d.superviseur?.uid) pb.push("Choisir le superviseur valideur dans la liste.");
-  if (d.superviseur?.uid && d.superviseur.uid === d.demandeur?.uid) pb.push("Le superviseur valideur ne peut pas être le demandeur.");
+  if (etapesDe(d).includes(1)) {
+    if (!d.superviseur?.uid) pb.push("Choisir le superviseur valideur dans la liste.");
+    if (d.superviseur?.uid && d.superviseur.uid === d.demandeur?.uid) pb.push("Le superviseur valideur ne peut pas être le demandeur.");
+  }
+  if (d.wave && !/^0\d{9}$/.test(String(d.wave))) pb.push("Numéro Wave : 10 chiffres commençant par 0.");
   if (!d.origine) pb.push("Indiquer l'origine (panne, entretien…).");
   if (!d.nature) pb.push("Indiquer la nature de la demande.");
   if (String(d.motif || "").length < 4) pb.push("Décrire le besoin et l'urgence.");
@@ -190,8 +213,9 @@ export function decider(d, { decision, u, note = "", at }) {
   const visas = [...(d.visas || []), visa];
   if (decision === "refuser") return { ...d, visas, statut: "refusee" };
   if (decision === "renvoyer") return { ...d, visas, statut: "renvoyee" };
-  if (d.etape >= ETAPES.length) return { ...d, visas, statut: "approuvee", approuveeLe: at };
-  return { ...d, visas, etape: d.etape + 1 };
+  const suivante = etapeSuivante(d);
+  if (!suivante) return { ...d, visas, statut: "approuvee", approuveeLe: at };
+  return { ...d, visas, etape: suivante };
 }
 /** Visas encore valables de la version courante (une correction après visa les annule : tout repart du niveau 1) */
 export const visasValables = (d) => (d?.visas || []).filter((v) => v.decision === "valider" && v.version === (d.version || 1));
@@ -248,16 +272,17 @@ export function demandeMiroir(d, { config, now, demandeur }) {
     lib: `${l.qte} ${l.unite} × ${l.designation}${l.ref ? ` (${l.ref})` : ""} — ${l.fournisseur}`, mt: totalLigne(l), engin: d.immat,
     piece: { fam: l.famille, nom: l.designation, pos: "", spec: l.composant, ref: l.ref, qual: "", qte: l.qte, pu: l.pu, engin: d.immat },
   }));
-  const mode = (config.modes || [])[0] || "";
+  const modeWave = (config.modes || []).find((x) => /wave|mobile/i.test(x));
+  const mode = (d.wave && modeWave) || (config.modes || [])[0] || "";
   const { frais, total } = calculerTotaux(lignes, mode, config.fraisPct);
   const fournisseurs = [...new Set(d.lignes.map((l) => l.fournisseur).filter(Boolean))];
   const date = new Date(now).toISOString().slice(0, 10);
-  const circuit = ETAPES.map((e, i) => ({ label: e.label, roles: e.qui === "superviseur" ? ["SUP"] : [e.qui], niveau: e.cle === "superviseur" ? "Superviseur" : e.qui === "TECH" ? "Resp. maintenance" : e.qui === "RAF" ? "RAF" : "SOULAMA",
-    maintenance: true, ...(i === ETAPES.length - 1 ? { finale: true, strict: true } : {}), fait: null }));
+  const circuit = ETAPES.filter((e) => etapesDe(d).includes(e.niveau)).map((e) => ({ label: e.label, roles: e.qui === "superviseur" ? ["SUP"] : [e.qui], niveau: e.cle === "superviseur" ? "Superviseur" : e.qui === "TECH" ? "Resp. maintenance" : e.qui === "RAF" ? "RAF" : "SOULAMA",
+    niveauPdr: e.niveau, maintenance: true, ...(e.niveau === ETAPES.length ? { finale: true, strict: true } : {}), fait: null }));
   return {
     type: "pieces", typeNom: "Pièces détachées", poste: "", service: "Maintenance", sites: [d.site], site: d.site, date, mois: moisDe(date),
     objet: `Demande de pièces ${d.id} : ${d.lignes.length} ligne(s) pour ${d.immat}`, camions: [d.immat], camion: d.immat, lignes, montant: totalDemande(d), frais, total, mode,
-    benef: fournisseurs.join(", "), groupe: [], beneficiaires: [], wave: "", executant: "", executantNom: "", obs: d.motif, modele: d.marque || "",
+    benef: d.beneficiaire || fournisseurs.join(", "), groupe: [], beneficiaires: [], wave: d.wave || "", executant: "", executantNom: "", obs: d.motif, modele: d.marque || "",
     fournisseur: fournisseurs.join(", "), cause: ORIGINES[d.origine] || "", devis: "", palier: "Demande de pièces (4 visas)",
     proformas: (d.devis || []).map((p, i) => ({ ...p, retenue: i === 0 })), sansProforma: !(d.devis || []).length,
     motifSansProforma: (d.devis || []).length ? "" : "Devis à joindre avant la validation de Mme Tano (module Maintenance)",
@@ -271,16 +296,17 @@ export function demandeMiroir(d, { config, now, demandeur }) {
 export function miroirApresDecision(m, d, now) {
   const visas = visasValables(d);
   const circuit = m.circuit.map((c, i) => {
-    const v = visas.find((x) => x.etape === i + 1);
+    const v = visas.find((x) => x.etape === (c.niveauPdr ?? i + 1));
     return { ...c, fait: v ? { at: v.at, by: v.par, note: v.note || "Validé dans le module Maintenance" } : null };
   });
   const dernier = (d.visas || []).at(-1);
   const base = { ...m, circuit, updatedAt: now };
   if (d.statut === "refusee") return { ...base, statut: "refuse", refus: { at: dernier.at, by: dernier.par, motif: dernier.note, maintenance: true }, histo: [...m.histo, { at: now, by: dernier.par, action: `Refusée (${dernier.label})`, note: dernier.note }] };
   if (d.statut === "annulee") return { ...base, statut: "annule", annulation: { at: now, by: d.annulation?.par || { uid: null, nom: "Maintenance" }, motif: d.annulation?.motif || "Annulée dans la Maintenance" } };
-  if (d.statut === "approuvee") return { ...base, statut: "valide", etape: ETAPES.length - 1, histo: [...m.histo, { at: now, by: dernier.par, action: "Accord final de la Direction (module Maintenance) : achat autorisé", note: dernier.note }] };
+  if (d.statut === "approuvee") return { ...base, statut: "valide", etape: circuit.length - 1, histo: [...m.histo, { at: now, by: dernier.par, action: "Accord final de la Direction (module Maintenance) : achat autorisé", note: dernier.note }] };
   if (d.statut === "renvoyee") return { ...base, statut: "attente", etape: 0, histo: [...m.histo, { at: now, by: dernier.par, action: `Renvoyée pour correction (${dernier.label})`, note: dernier.note }] };
-  return { ...base, statut: "attente", etape: Math.max(0, d.etape - 1), histo: dernier ? [...m.histo, { at: now, by: dernier.par, action: `Validé : ${dernier.label}`, note: dernier.note }] : m.histo };
+  const pos = circuit.findIndex((c) => (c.niveauPdr ?? 0) === d.etape);
+  return { ...base, statut: "attente", etape: pos >= 0 ? pos : Math.max(0, d.etape - 1), histo: dernier ? [...m.histo, { at: now, by: dernier.par, action: `Validé : ${dernier.label}`, note: dernier.note }] : m.histo };
 }
 
 // ---------------------------------------------------------------- Stock disponible et réachats (avenant V94, §3.2 et §4.3)

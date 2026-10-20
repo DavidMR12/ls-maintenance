@@ -17,7 +17,7 @@ import { ENGINS, FAMILLES as FAMILLES_ENGINS, getEngin } from "../data/parc";
 import Scanner, { lireQr } from "../qr/Scanner";
 import { SYSTEMES } from "../../functions/shared/maintenance/etats.js";
 import {
-  lignesARegulariser, ecartsOuverts,
+  lignesARegulariser, ecartsOuverts, etapesPour, etapesDe,
   ORIGINES, NATURES, URGENCES, UNITES, FAMILLES_PIECES, ETAPES, STATUTS, libelleStatut, peutDecider, controlerSoumission, doublonsPieces,
   totalLigne, totalDemande, estOuverte, visasValables, devisFourni, nettoyerLigne,
   stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, refExigee,
@@ -165,7 +165,10 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   const ticketEntree = d.ticketId ? entries.find((e) => e.id === d.ticketId) : null;
   const ticketVu = ticketEntree ? instantaneTicket(ticketEntree) : d.ticket || null;
   const divergences = divergencesTicket(ticketVu, d);
-  const dd = { ...d, ticket: ticketVu, motifSansTicket: ticketVu ? null : nettoyerMotifSansTicket(d.motifSansTicket), incomplet: d.incomplet && d.urgence !== "normale", id: d.id, demandeur: { uid: session.uid, nom: session.nom },
+  // Circuit selon le demandeur : superviseurs, M. Boris, M. Bouandzi n'ont pas de superviseur valideur
+  const etapes = etapesPour(session, cfgOps);
+  const avecSuperviseur = etapes.includes(1);
+  const dd = { ...d, etapes, superviseur: avecSuperviseur ? d.superviseur : null, ticket: ticketVu, motifSansTicket: ticketVu ? null : nettoyerMotifSansTicket(d.motifSansTicket), incomplet: d.incomplet && d.urgence !== "normale", id: d.id, demandeur: { uid: session.uid, nom: session.nom },
     lignes: d.lignes.map(nettoyerLigne).map((l, i) => ({ ...l, photos: d.lignes[i].photos, stockVu: stockDisponible(stock, l) })) };
   const problemes = controlerSoumission(dd);
   const doublons = doublonsPieces(dd, demandes);
@@ -221,12 +224,16 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           <Champ label={`Matériel (${materiels.length})`} requis><Select value={d.immat} onChange={(e) => maj({ immat: e.target.value, lien: null })} className={classeChamp}><option value="">Choisir…</option>{(materiels.some((e) => e.id === d.immat) || !d.immat ? materiels : [getEngin(d.immat) || { id: d.immat, marque: "" }, ...materiels]).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select></Champ>
         </div>
         {engin && <p className="text-[11px] text-slate-500 -mt-1 mb-2">{engin.marque} · {engin.famille}{engin.compteur ? ` · compteur ${engin.compteur}` : ""}</p>}
-        <Champ label="Superviseur valideur (niveau 1)" requis>
-          <Select value={d.superviseur?.uid || ""} onChange={(e) => { const s = superviseurs.find((x) => x.uid === e.target.value); maj({ superviseur: s ? { uid: s.uid, nom: s.nom } : null }); }} className={classeChamp} disabled={!d.site}>
-            <option value="">{d.site ? (superviseurs.length ? "Choisir…" : "Aucun superviseur habilité pour ce site (Opérations > Réglages)") : "Choisir d'abord le site"}</option>
-            {superviseurs.map((s) => <option key={s.uid} value={s.uid}>{s.nom}</option>)}
-          </Select>
-        </Champ>
+        {avecSuperviseur ? (
+          <Champ label="Superviseur valideur (niveau 1)" requis>
+            <Select value={d.superviseur?.uid || ""} onChange={(e) => { const s = superviseurs.find((x) => x.uid === e.target.value); maj({ superviseur: s ? { uid: s.uid, nom: s.nom } : null }); }} className={classeChamp} disabled={!d.site}>
+              <option value="">{d.site ? (superviseurs.length ? "Choisir…" : "Aucun superviseur habilité pour ce site (Opérations > Réglages)") : "Choisir d'abord le site"}</option>
+              {superviseurs.map((s) => <option key={s.uid} value={s.uid}>{s.nom}</option>)}
+            </Select>
+          </Champ>
+        ) : (
+          <p className="text-xs text-slate-600 mb-2 rounded-lg bg-slate-50 border border-slate-200 p-2">Circuit de votre demande : {ETAPES.filter((e) => etapes.includes(e.niveau)).map((e) => e.label).join(" → ")}.</p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Origine" requis><Select value={d.origine} onChange={(e) => maj({ origine: e.target.value })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(ORIGINES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
           <Champ label="Nature" requis><Select value={d.nature} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>{Object.entries(NATURES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
@@ -262,6 +269,8 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={d.immobilise} onChange={(e) => maj({ immobilise: e.target.checked })} /> Pièce bloquante (matériel immobilisé)</label>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Date souhaitée"><input type="date" value={d.dateSouhaitee} onChange={(e) => maj({ dateSouhaitee: e.target.value })} className={classeChamp} /></Champ>
+          <Champ label="Bénéficiaire du paiement"><input value={d.beneficiaire || ""} onChange={(e) => maj({ beneficiaire: e.target.value })} className={classeChamp} placeholder="Par défaut : le fournisseur" /></Champ>
+          <Champ label="Numéro Wave (si paiement Wave)"><input value={d.wave || ""} inputMode="numeric" maxLength={10} onChange={(e) => maj({ wave: e.target.value.replace(/\D/g, "").slice(0, 10) })} className={classeChamp} placeholder="07 00 00 00 00" /></Champ>
           <Champ label="Lieu de livraison"><input value={d.lieuLivraison} onChange={(e) => maj({ lieuLivraison: e.target.value })} className={classeChamp} placeholder={d.site} /></Champ>
           <Champ label="Acheminement"><input value={d.acheminement} onChange={(e) => maj({ acheminement: e.target.value })} className={classeChamp} placeholder="Transporteur, camion LS…" /></Champ>
           <Champ label="Réceptionnaire"><input value={d.receptionnaire} onChange={(e) => maj({ receptionnaire: e.target.value })} className={classeChamp} /></Champ>
@@ -369,7 +378,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         <button disabled={envoi || !d.site || !d.immat} onClick={() => enregistrer(false)} className="py-3 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-50 font-bold text-sm">Enregistrer le brouillon</button>
         <button disabled={envoi || problemes.length > 0 || (posesProches.length > 0 && String(d.justificationPoseRapprochee || "").trim().length < 4) || (doublons.length > 0 && d.justificationDoublon.trim().length < 4) || (motifReachatRequis && String(d.motifReachat || "").trim().length < 4)} onClick={() => enregistrer(true)} className="py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Soumettre"}</button>
       </div>
-      <p className="text-[11px] text-slate-500">À la soumission, la même demande (même numéro) apparaît dans la Caisse sans ressaisie et part au superviseur choisi, puis à M. Boris Anoma, Mme Tano et la Direction. Aucun achat ni paiement avant l'accord final.</p>
+      <p className="text-[11px] text-slate-500">À la soumission, la même demande (même numéro) apparaît dans la Caisse sans ressaisie et suit le circuit : {ETAPES.filter((e) => etapes.includes(e.niveau)).map((e) => (e.qui === "superviseur" ? "superviseur choisi" : e.label)).join(" → ")}. Aucun achat ni paiement avant l'accord final.{d.wave ? ` Paiement Wave au ${d.wave}.` : ""}</p>
     </div>
   );
 }
@@ -462,7 +471,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       <div className="flex justify-between text-sm font-black py-1"><span>Total</span><span>{formatF(totalDemande(d))}</span></div>
       {(d.devis || []).map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="text-xs text-ls-blue-700 font-bold flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> {p.nom || "Devis"}</a>)}
       <div className="text-xs font-bold text-slate-500 uppercase mt-3 mb-1">Validations (version {d.version || 1})</div>
-      {ETAPES.map((e) => {
+      {ETAPES.filter((e) => etapesDe(d).includes(e.niveau)).map((e) => {
         const v = valables.find((x) => x.etape === e.niveau);
         const courant = d.statut === "a_valider" && d.etape === e.niveau;
         return <div key={e.niveau} className={`text-xs py-0.5 ${courant ? "font-bold text-amber-800" : ""}`}>{v ? "✅" : courant ? "⏳" : "○"} {e.niveau}. {e.label}{e.qui === "superviseur" && d.superviseur ? ` (${d.superviseur.nom})` : ""}{v ? ` — ${v.par.nom}, ${formatDateHeure(v.at)}${v.note ? ` : ${v.note}` : ""}` : ""}</div>;

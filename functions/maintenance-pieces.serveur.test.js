@@ -362,3 +362,48 @@ describe("Lot P4 — stock, pose, garantie, écarts, alertes (serveur)", () => {
     expect(base.get("mnt_alertes_reachat/WVA29087_1791LR01_3").data).toMatchObject({ traitee: true, decision: "Changer de fournisseur", traiteePar: { uid: "dg" } });
   });
 });
+
+describe("Circuit selon le demandeur (décision de Mme SOULAMA du 19/10/2026) et numéro Wave", () => {
+  const entete = { site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Freins", ticketId: "t1" };
+  const lignes = [{ famille: "freinage", designation: "Plaquettes de frein", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo] }];
+  const X = async () => (await import("./maintenance-articles.js")).COMMANDES_ARTICLES;
+  async function fichesPretes(id) {
+    const A = await X();
+    for (const l of pdr(id).lignes) {
+      await A.changerStatutArticle(req("boris", { id: l.articleId, action: "valider" }, "TECH"));
+      await A.enregistrerCompatibilite(req("boris", { articleId: l.articleId, entree: { portee: "materiel", immat: "1791LR01", statut: "validee_ls", source: "Essai" } }, "TECH"));
+    }
+  }
+
+  it("superviseur demandeur : pas de superviseur valideur, M. Boris d'abord, puis RAF et Direction ; Caisse avec 3 étapes", async () => {
+    const { id } = await C.enregistrerDemandePieces(req("supT2", { ...entete, lignes }, "SUP", "saisie"));
+    await C.soumettreDemandePieces(req("supT2", { id }, "SUP", "saisie"));
+    expect(pdr(id)).toMatchObject({ etapes: [2, 3, 4], etape: 2, superviseur: null });
+    expect(envoyes.at(-1).tokens).toEqual(["jeton-boris"]);
+    expect(miroir(id).circuit.map((c) => c.niveauPdr)).toEqual([2, 3, 4]);
+    await fichesPretes(id);
+    await C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"));
+    expect([pdr(id).etape, miroir(id).etape]).toEqual([3, 1]);
+  });
+
+  it("M. Bouandzi (responsable Maintenance) : M. Boris, RAF, Direction ; M. Boris : RAF puis Direction (contrôles des fiches au visa de la RAF)", async () => {
+    const a = await C.enregistrerDemandePieces(req("loic", { ...entete, lignes }, "SUP", "responsable"));
+    await C.soumettreDemandePieces(req("loic", { id: a.id }, "SUP", "responsable"));
+    expect(pdr(a.id)).toMatchObject({ etapes: [2, 3, 4], etape: 2 });
+    const b = await C.enregistrerDemandePieces(req("boris", { ...entete, immat: "1745KE01", ticketId: null, origine: "entretien", motifSansTicket: { code: "preventif" }, lignes: [{ ...lignes[0], ref: "WVA29088" }], wave: "0707070707", beneficiaire: "CFAO MOTORS" }, "TECH", "responsable"));
+    await C.soumettreDemandePieces(req("boris", { id: b.id }, "TECH", "responsable"));
+    expect(pdr(b.id)).toMatchObject({ etapes: [3, 4], etape: 3 });
+    expect(envoyes.at(-1).tokens).toEqual(["jeton-tano"]);
+    expect(miroir(b.id)).toMatchObject({ wave: "0707070707", benef: "CFAO MOTORS", mode: "Mobile money (Wave)" });
+    await C.joindreDevisPieces(req("boris", { id: b.id, devis: [{ id: "d", path: "photos/caisse/devis.pdf", url: "https://firebasestorage.googleapis.com/d.pdf", nom: "Devis", pdf: true }] }));
+    await expect(C.deciderDemandePieces(req("tano", { id: b.id, decision: "valider" }, "RAF"))).rejects.toThrow(/Fiche article à valider/);
+  });
+
+  it("maintenancier (saisie) : superviseur désigné obligatoire, circuit complet ; numéro Wave contrôlé", async () => {
+    const { id } = await C.enregistrerDemandePieces(req("mec", { ...entete, lignes, wave: "12345" }, null, "saisie"));
+    await expect(C.soumettreDemandePieces(req("mec", { id }, null, "saisie"))).rejects.toThrow(/superviseur valideur|Numéro Wave/);
+    await C.enregistrerDemandePieces(req("mec", { id, ...entete, lignes, superviseur: { uid: "sup", nom: "SUP TONGON" } }, null, "saisie"));
+    await C.soumettreDemandePieces(req("mec", { id }, null, "saisie"));
+    expect(pdr(id)).toMatchObject({ etapes: [1, 2, 3, 4], etape: 1 });
+  });
+});

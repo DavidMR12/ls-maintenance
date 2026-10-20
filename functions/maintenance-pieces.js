@@ -15,7 +15,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import {
   nettoyerLigne, nettoyerEntete, controlerSoumission, doublonsPieces, decider, recevoir, monter, peutCloturer, demandeMiroir, miroirApresDecision,
   idMiroir, quiPrevenir, ETAPES, norm, totalLigne, estPneu, stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, URGENCES,
-  achatsDeLaPiece, clePiece, lignesARegulariser, refExigee, fusionnerConfigAchats, dansPerimetre, cleAlerteAchat, PERIMETRES_ACHAT, ecartsOuverts,
+  achatsDeLaPiece, clePiece, etapesPour, etapesDe, lignesARegulariser, refExigee, fusionnerConfigAchats, dansPerimetre, cleAlerteAchat, PERIMETRES_ACHAT, ecartsOuverts,
 } from "./shared/maintenance/pieces.js";
 import {
   posesRapprochees, alertesTracees, textePoseRapprochee, nettoyerPose, controlerPose, traiterEcart, nettoyerDefaillance, disponibilites, controlerTransfert,
@@ -155,6 +155,10 @@ async function soumettreDemandePieces(request) {
   // Stock unique : la disponibilité est relue côté serveur (sortie interne proposée, motif exigé pour acheter quand même)
   const stock = (await db().collection("stock").get()).docs.map((x) => x.data());
   d0.lignes = d0.lignes.map((l) => ({ ...l, stockVu: stockDisponible(stock, l) }));
+  // Circuit selon le demandeur (superviseur, M. Boris, M. Bouandzi : pas de superviseur valideur ; M. Boris : pas de visa technique)
+  const cfgCircuit = await lireCfgOps();
+  d0.etapes = etapesPour(u, cfgCircuit);
+  if (!d0.etapes.includes(1)) d0.superviseur = null;
   const pb = controlerSoumission(d0);
   if (pb.length) refus(pb[0]);
   const cfgAchats = await lireConfigAchats();
@@ -170,9 +174,8 @@ async function soumettreDemandePieces(request) {
     refus(`Réachat de moins de 3 mois : ${texteReachat(rea.find((x) => x.recents.length))}. Indiquer le motif du réachat pour soumettre.`);
   }
   const cfg = await lireCfgOps();
-  const sup = cfg.superviseurs.find((x) => x.uid === d0.superviseur.uid);
   // Tout superviseur de la liste des Opérations peut valider en 1er niveau, quel que soit le site (décision du 18/10/2026)
-  if (!sup) refus(`${d0.superviseur.nom} n'est pas dans la liste des superviseurs (Opérations > Paramètres).`);
+  if (d0.etapes.includes(1) && !cfg.superviseurs.find((x) => x.uid === d0.superviseur.uid)) refus(`${d0.superviseur.nom} n'est pas dans la liste des superviseurs (Opérations > Paramètres).`);
   const autres = (await db().collection("mnt_demandes").where("immat", "==", d0.immat).get()).docs.map((x) => ({ id: x.id, ...x.data() }));
   const doublons = doublonsPieces(d0, autres);
   if (doublons.length && d0.justificationDoublon.length < 4) refus(`Pièce déjà demandée pour ${d0.immat} (${doublons[0].demande}) : justifier le doublon pour soumettre.`);
@@ -186,7 +189,7 @@ async function soumettreDemandePieces(request) {
     const d = { id, ...s.data() };
     if (!["brouillon", "renvoyee"].includes(d.statut)) refus("Demande déjà soumise.");
     const version = d.statut === "renvoyee" ? (d.version || 1) + 1 : d.version || 1;
-    const apres = { ...d, lignes: d0.lignes, statut: "a_valider", etape: 1, version, soumiseLe: d.soumiseLe || now, doublons, reachats: rea, troisiemeAchat: troisiemeAchat(rea) };
+    const apres = { ...d, superviseur: d0.superviseur, etapes: d0.etapes, lignes: d0.lignes, statut: "a_valider", etape: d0.etapes[0], version, soumiseLe: d.soumiseLe || now, doublons, reachats: rea, troisiemeAchat: troisiemeAchat(rea) };
     const posesCourtes = poses.map((p) => ({ demande: p.demande, designation: p.designation, immat: p.immat, datePose: p.datePose, sousGarantie: p.sousGarantie, garantieFin: p.garantieFin || null }));
     // §10 : toutes les alertes levées, avec la décision et la justification, gardées dans la demande
     const alertes = alertesTracees(apres, { poses }).map((a) => ({ ...a, at: now, par: signature(u), version }));
@@ -204,13 +207,13 @@ async function soumettreDemandePieces(request) {
       miroir.num = id;
     }
     tx.set(refMiroir, avecEtat(miroir));
-    tx.update(ref, { posesRapprochees: posesCourtes, alertes: [...(d.alertes || []).filter((a) => a.version !== version), ...alertes], lignes: d0.lignes, reachats: rea, troisiemeAchat: apres.troisiemeAchat, statut: "a_valider", etape: 1, version, soumiseLe: apres.soumiseLe, doublons, caisseId: refMiroir.id, caisseNum: miroir.num, majLe: now,
+    tx.update(ref, { posesRapprochees: posesCourtes, alertes: [...(d.alertes || []).filter((a) => a.version !== version), ...alertes], lignes: d0.lignes, reachats: rea, troisiemeAchat: apres.troisiemeAchat, statut: "a_valider", etape: d0.etapes[0], etapes: d0.etapes, superviseur: d0.superviseur, version, soumiseLe: apres.soumiseLe, doublons, caisseId: refMiroir.id, caisseNum: miroir.num, majLe: now,
       histo: FieldValue.arrayUnion(histo(u, version > 1 ? `Version ${version} soumise` : "Soumise", `Demande Caisse ${miroir.num}`)) });
   });
   // Catalogue et fournisseurs alimentés au fil de l'eau (réponse de David du 17/10/2026)
   await db().doc("mnt_referentiels/catalogue").set({ items: FieldValue.arrayUnion(...d0.lignes.map((l) => ({ marque: d0.marque || "", famille: l.famille, sousSysteme: l.sousSysteme, designation: l.designation, ref: l.ref, unite: l.unite }))) }, { merge: true }).catch(() => {});
   await db().doc("mnt_referentiels/fournisseurs").set({ noms: FieldValue.arrayUnion(...new Set(d0.lignes.map((l) => l.fournisseur))) }, { merge: true }).catch(() => {});
-  await prevenir([d0.superviseur.uid], { titre: `${prefixe(d0)}🧾 Demande d'achat à valider : ${d0.immat}`, corps: `${id} · ${d0.lignes.length} ligne(s) · ${d0.demandeur.nom}`, tag: `pdr-${id}` }).catch(() => {});
+  await prevenir(await valideurs({ ...d0, statut: "a_valider", etape: d0.etapes[0] }), { titre: `${prefixe(d0)}🧾 Demande d'achat à valider : ${d0.immat}`, corps: `${id} · ${d0.lignes.length} ligne(s) · ${d0.demandeur.nom}`, tag: `pdr-${id}` }).catch(() => {});
   return { ok: true };
 }
 
@@ -224,7 +227,8 @@ async function deciderDemandePieces(request) {
   // Lot P2 : visa technique seulement si chaque pièce est compatible avec le matériel (confirmée ou équivalence validée)
   if (request.data?.decision === "valider") {
     const d0 = (await ref.get()).data();
-    if (d0?.statut === "a_valider" && d0.etape === 2) {
+    // Visa technique, ou visa de la RAF quand la demande n'a pas de visa technique (demande de M. Boris lui-même)
+    if (d0?.statut === "a_valider" && (d0.etape === 2 || (d0.etape === 3 && !etapesDe(d0).includes(2)))) {
       const manque = await compatibilitesAConfirmer({ id, ...d0 });
       if (manque.length) refus(`Compatibilité à confirmer avant le visa technique : ${manque.map((x) => `${x.code} (${x.ligne}) — ${x.raison}`).join(" ; ")}. Confirmez-la dans la fiche de la pièce.`);
     }
@@ -235,7 +239,7 @@ async function deciderDemandePieces(request) {
     const d = { id, ...s.data() };
     if (Number(request.data?.version) && Number(request.data.version) !== (d.version || 1)) refus("La demande a changé depuis votre lecture : rouvrez-la.");
     // Lot P1 : le visa technique (M. Boris Anoma) exige des fiches articles validées (annexe B : pas d'achat sur fiche provisoire)
-    if (request.data?.decision === "valider" && d.statut === "a_valider" && d.etape === 2) {
+    if (request.data?.decision === "valider" && d.statut === "a_valider" && (d.etape === 2 || (d.etape === 3 && !etapesDe(d).includes(2)))) {
       const ids = [...new Set((d.lignes || []).map((l) => l.articleId).filter(Boolean))];
       const fiches = await Promise.all(ids.map((x) => tx.get(db().doc(`mnt_articles/${x}`))));
       const aValider = fiches.filter((f) => f.exists && f.data().statut !== "active");
