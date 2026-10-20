@@ -411,8 +411,13 @@ describe("Circuit selon le demandeur (décision de Mme SOULAMA du 19/10/2026) et
 describe("Prestations, règlement et M. Boris premier valideur (note du service Maintenance du 20/10/2026)", () => {
   const entete = { site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Réparation", ticketId: "t1" };
   it("main-d'œuvre / prestation : ni fiche article, ni stock, ni photo par ligne ; Caisse « prestation » ; payée → clôturée", async () => {
-    const { id } = await C.enregistrerDemandePieces(req("dem", { ...entete, typeDemande: "prestation", superviseur: { uid: "sup", nom: "SUP TONGON" },
-      modePaiement: "Virement bancaire", beneficiaire: "GARAGE SAMACI", lignes: [{ designation: "Réfection boîte de vitesses", qte: 1, unite: "forfait", pu: 350000, fournisseur: "GARAGE SAMACI" }] }));
+    const presta = { ...entete, typeDemande: "prestation", superviseur: { uid: "sup", nom: "SUP TONGON" },
+      modePaiement: "Virement bancaire", beneficiaire: "GARAGE SAMACI", lignes: [{ designation: "Réfection boîte de vitesses", qte: 1, unite: "forfait", pu: 350000, fournisseur: "GARAGE SAMACI" }] };
+    // Formation du 19/10/2026 (point 14) : plus de nouvelle prestation dans la Maintenance ; une ancienne se termine normalement
+    await expect(C.enregistrerDemandePieces(req("dem", presta))).rejects.toThrow(/Caisse/);
+    const id = "PDR-2026-000099";
+    ecrire(`mnt_demandes/${id}`, { id, statut: "brouillon", etape: 0, version: 1, visas: [], demandeur: { uid: "dem", nom: "DEM" }, lignes: [], histo: [] });
+    await C.enregistrerDemandePieces(req("dem", { ...presta, id }));
     expect(pdr(id)).toMatchObject({ typeDemande: "prestation", nature: "prestation", lignes: [expect.objectContaining({ famille: "prestation", ref: "" })] });
     await C.soumettreDemandePieces(req("dem", { id }));
     expect(pdr(id).lignes[0]).toMatchObject({ articleId: null, compat: null, stockVu: [] });
