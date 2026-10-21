@@ -55,6 +55,21 @@ export const nomCle = (s) => String(s || "").toLowerCase().normalize("NFD").repl
 /** Informations complémentaires demandées au demandeur, pas encore fournies (v108) : la demande est en suspens */
 export const infosEnAttente = (d) => d?.statut === "attente" && d?.infos?.attente === true;
 
+/**
+ * Demande d'achat de la Maintenance (demande miroir PDR) : la RAF (contrôle administratif et financier) et la Direction
+ * (accord final) valident aussi depuis la Caisse (demande du 21/10/2026). La décision est envoyée au module Maintenance
+ * (commande deciderDemandePieces), qui reste la seule source du circuit : les deux modules restent identiques.
+ */
+export function peutValiderPdrEnCaisse(d, u) {
+  if (d?.statut !== "attente" || !d?.origine?.pdr || infosEnAttente(d)) return false;
+  const e = etapeCourante(d);
+  if (!e?.maintenance) return false;
+  if (d.demandeur?.uid && d.demandeur.uid === u?.uid) return false;
+  if (e.niveauPdr === 3) return a(u, "RAF");
+  if (e.niveauPdr === 4) return a(u, "DG") && u?.support !== true;
+  return false;
+}
+
 export function peutValider(d, u, config) {
   return !infosEnAttente(d) && peutValiderEtape(d, u, config);
 }

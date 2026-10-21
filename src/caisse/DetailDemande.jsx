@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare } from "lucide-react";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
-  peutValider, peutRefuser, peutRefuserPaiement, paiementRefuse, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, sansRecuEnAttente, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
+  peutValider, peutValiderPdrEnCaisse, peutRefuser, peutRefuserPaiement, paiementRefuse, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, sansRecuEnAttente, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   annulationParDemandeur, codeCaisseValide, texteRepetition, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
@@ -16,6 +16,7 @@ import { iconeArticle } from "../IconeArticle";
 import { getEngin } from "../data/parc";
 import { EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure, BoutonPdf } from "./ui";
 import { exporterFicheDemande } from "./pdf";
+import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier, soldeWave }) {
   const chargee = toutes.find((d) => d.id === id);
@@ -40,6 +41,8 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   const signe = (x) => (x ? `Joint par ${x.by?.nom || "—"} · ${formatDateHeure(x.at)}${x.note ? ` · ${x.note}` : ""}` : "");
   const boutons = [
     peutValider(d, utilisateur, config) && !fournisseurManquant(d) && { k: "valider", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-emerald-600 text-white" },
+    // Demande d'achat de la Maintenance : la RAF et la Direction valident aussi ici (décision transmise à la Maintenance)
+    peutValiderPdrEnCaisse(d, utilisateur) && { k: "validerPdr", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-emerald-600 text-white" },
     peutRefuser(d, utilisateur, config) && { k: "refuser", label: "Refuser", icone: X, cls: "bg-red-600 text-white" },
     // Troisième choix (demande de la Direction du 18/10/2026) : la demande reste en suspens jusqu'à la réponse du demandeur
     peutDemanderInfos(d, utilisateur, config) && { k: "infos", label: "Demander des informations", icone: HelpCircle, cls: "bg-purple-700 text-white" },
@@ -172,7 +175,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             titre="Reçu de paiement (caisse)" qui={aRecuPaiement(d) ? "" : "reçu, ou preuve de transfert Wave / bancaire"}
             detail={d.paiement?.photo ? "Joint au paiement" : signe(d.recuPaiement || d.recu)} />
           <Etape n={(d.circuit || []).length + 3} etat={aJustificatif(d) ? "fait" : d.paiement && d.statut === "valide" ? "encours" : ""}
-            titre={exigePhotoArticles(d) ? "Pièce justificative et photo des articles (demandeur, facultatif)" : "Pièce justificative (demandeur, facultatif)"}
+            titre={exigePhotoArticles(d) ? "Pièce justificative et photo des articles (demandeur)" : "Pièce justificative (demandeur)"}
             qui={aJustificatif(d) ? "" : "facture, ticket ou bon"}
             detail={signe(d.justificatif || d.recu)} />
         </ol>
@@ -335,7 +338,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   const [enCours, setEnCours] = useState("");
 
   const titres = {
-    valider: `Valider — ${e?.label || ""}`, refuser: `Refuser la demande ${d.num}`, payer: `Marquer payé — ${d.num}`,
+    valider: `Valider — ${e?.label || ""}`, validerPdr: `Valider — ${e?.label || ""}`, refuser: `Refuser la demande ${d.num}`, payer: `Marquer payé — ${d.num}`,
     refusPaiement: `Refuser le paiement — ${d.num}`, recuPaiement: `Reçu de paiement — ${d.num}`, justificatif: `Pièce justificative — ${d.num}`, annuler: `Annuler la demande ${d.num}`,
     infos: `Demander des informations — ${d.num}`, repondre: `Informations demandées — ${d.num}`,
   };
@@ -348,6 +351,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
     if (motifAnnulation && note.trim().length < 4) { onToast("Indiquez le motif de l’annulation", "err"); return; }
     if (action === "payer" && !codeCaisseValide(code)) { onToast("Saisissez votre code de caisse", "err"); return; }
     const sansRecuOk = action === "justificatif" && sansRecu;
+    if (justificatifsExiges() && articles && !photoArticles && !sansRecuOk) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
     if (sansRecuOk && note.trim().length < 4) { onToast("Indiquez le motif d’absence de reçu", "err"); return; }
     if (estDocument && !photo && !sansRecuOk) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }
     try {
@@ -370,13 +374,14 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       if (action === "infos") await commandeCaisse("demanderInfosDemande", { id: d.id, question: note });
       if (action === "repondre") await commandeCaisse("repondreInfosDemande", { id: d.id, reponse: note, photos: refsInfos });
       if (action === "valider") await commandeCaisse("validerDemande", { id: d.id, note });
+      if (action === "validerPdr") await commandeCaisse("deciderDemandePieces", { id: d.origine.pdr, decision: "valider", note });
       if (action === "refuser") await commandeCaisse("refuserDemande", { id: d.id, motif: note });
       if (action === "refusPaiement") await commandeCaisse("refuserPaiementDemande", { id: d.id, motif: note });
       if (action === "payer") await commandeCaisse("payerDemande", { id: d.id, mode, ref, photo: refPhoto, code });
       if (action === "recuPaiement") await commandeCaisse("joindreRecuPaiementDemande", { id: d.id, photo: refPhoto, note });
       if (action === "justificatif") await commandeCaisse("joindreJustificatifDemande", sansRecuOk ? { id: d.id, photo: refPhoto, sansRecu: note } : { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
       if (action === "annuler") await commandeCaisse("annulerDemande", { id: d.id, motif: note });
-      onToast({ valider: "Validation enregistrée", refuser: "Demande refusée", refusPaiement: "Paiement refusé — demande renvoyée au demandeur", payer: "Paiement enregistré", recuPaiement: "Reçu de paiement enregistré",
+      onToast({ valider: "Validation enregistrée", validerPdr: "Validation enregistrée (aussi dans la Maintenance)", refuser: "Demande refusée", refusPaiement: "Paiement refusé — demande renvoyée au demandeur", payer: "Paiement enregistré", recuPaiement: "Reçu de paiement enregistré",
         justificatif: "Pièce justificative enregistrée", annuler: "Demande annulée",
         infos: "Demande d’informations envoyée au demandeur", repondre: "Informations envoyées" }[action]);
       onClose();
@@ -396,7 +401,8 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   return (
     <Fenetre titre={titres[action]} onClose={() => !enCours && onClose()}>
       <p className="text-sm text-slate-600">{d.num} · {d.objet} · <b>{formatF(d.total)}</b> pour {d.benef}{d.wave ? ` · ${d.wave}` : ""}</p>
-      {action === "valider" && (
+      {action === "validerPdr" && <p className="text-xs text-slate-600">Demande d'achat de la Maintenance ({d.origine?.pdr}) : votre visa est enregistré dans la Maintenance et ici.</p>}
+      {(action === "valider" || action === "validerPdr") && (
         <Champ label="Commentaire (facultatif)"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. OK, à déduire du salaire" className={classeChamp} /></Champ>
       )}
       {action === "refuser" && (

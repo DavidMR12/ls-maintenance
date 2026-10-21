@@ -35,6 +35,7 @@ import {
 } from "../../functions/shared/maintenance/stock-pose.js";
 import { MOTIFS_SANS_TICKET, instantaneTicket, divergencesTicket, ticketExige, origineDuTicket, resumeTicket, nettoyerMotifSansTicket } from "../../functions/shared/maintenance/tickets.js";
 import { ficheDemandeAchat } from "../fiches";
+import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 
 const Pastille = ({ d }) => (
   <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
@@ -368,7 +369,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
             <Champ label="Fournisseur" requis><input list="fournisseurs-pdr" value={l.fournisseur} onChange={(e) => majLigne(i, { fournisseur: e.target.value })} className={classeChamp} /></Champ>
             <div className="flex flex-wrap items-center gap-2">
               {(l.photos || []).map((p, k) => <img key={p.id || k} src={p.url} alt="" className="w-14 h-14 object-cover rounded-lg border" />)}
-              <label className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> {photoEnCours === i ? "Envoi…" : "Photo de la pièce (facultatif)"}
+              <label className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> {photoEnCours === i ? "Envoi…" : justificatifsExiges() ? "Photo de la pièce *" : "Photo de la pièce (facultatif jusqu'au 25/10)"}
                 <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
               <label className="px-3 py-2 rounded-lg bg-slate-50 text-slate-600 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> Étiquette / référence
                 <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
@@ -627,7 +628,7 @@ function FenetreAction({ d, action, onToast, onClose }) {
         </div>
       </>)}
       {!["montage", "livraison"].includes(action) && <Champ label={motifRequis ? "Motif" : "Commentaire"} requis={motifRequis}><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>}
-      <button disabled={envoi || (motifRequis && note.trim().length < 4) || false} onClick={go}
+      <button disabled={envoi || (motifRequis && note.trim().length < 4) || (action === "reception" && justificatifsExiges() && !bl.trim())} onClick={go}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );
@@ -671,7 +672,7 @@ function FenetreRegularisation({ d, lignes, onToast, onClose }) {
         <div key={x.index} className="border-b border-slate-100 pb-2 space-y-1">
           <b className="text-sm">Ligne {x.index + 1} : {x.designation}</b>
           <input value={x.ref} onChange={(e) => maj(k, { ref: e.target.value })} className={classeChamp} placeholder="Référence fabricant / compatible" />
-          <label className="inline-flex px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"><Camera className="w-4 h-4 mr-1" /> {x.photos.length ? `${x.photos.length} photo(s) ✓` : "Ajouter une photo (facultatif)"}<input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && photo(k, e.target.files[0])} /></label>
+          <label className="inline-flex px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"><Camera className="w-4 h-4 mr-1" /> {x.photos.length ? `${x.photos.length} photo(s) ✓` : x.manquePhoto && justificatifsExiges() ? "Photo de la pièce *" : "Ajouter une photo"}<input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && photo(k, e.target.files[0])} /></label>
         </div>
       ))}
       <button disabled={envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "regulariserLignesPieces", { id: d.id, lignes: v.map(({ index, ref, photos }) => ({ index, ref, photos })) }, "Régularisation enregistrée")) onClose(); else setEnvoi(false); }}

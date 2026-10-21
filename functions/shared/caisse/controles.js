@@ -8,6 +8,7 @@ import { achatsDePieces } from "./historique.js";
 import { norm, formatF, formatDate, aujourdhui, decalerJours } from "./outils.js";
 import { controlerProformas } from "./proformas.js";
 import { controlerLignes, enginsParLigne, camionsDesLignes, sorteLignes } from "./lignes.js";
+import { justificatifsExiges, TEXTE_TOLERANCE } from "../justificatifs.js";
 
 export const PHOTO_ANCIENNE_PIECE = CONSTANTES.libellePhotoAncienneePiece;
 
@@ -176,12 +177,22 @@ export function controlerDemande(v, ctx) {
 
   // Formation du 19/10/2026 (point 15) : on demande les fonds, on paie, puis on joint le reçu. La facture n'est plus
   // exigée à la création d'une demande (ex. carburant) ; seules les rations (liste justifiée) et le palier à devis l'exigent.
-  // Décision de Mme SOULAMA du 21/10/2026 : les justificatifs sont facultatifs partout (jamais bloquants) ; ils restent
-  // conseillés, et la pièce justificative se joint après le paiement
-  const photoConseillee = circ.palier.photo || t.photo;
-  if (photos.length) ok(`Justificatif joint (${photos.length})`);
-  else if (photoConseillee) warn(`Devis / facture conseillé (${circ.palier.photo ? `${circ.palier.nom} : au-delà de ${formatF(plafondPrecedent(circ.palier, config.seuils))}` : t.nom}) — facultatif, à joindre après le paiement si besoin`);
-  else warn("Aucune photo jointe — facultatif");
+  // Tolérance de Mme SOULAMA (21/10/2026) : justificatifs facultatifs jusqu'au dimanche 25/10 à 6 h, puis règles reprises
+  const exiges = justificatifsExiges(ctx?.maintenant);
+  const photoExigee = circ.palier.photo || (t.photo && t.k === "ration");
+  if (!exiges) {
+    const photoConseillee = circ.palier.photo || t.photo;
+    if (photos.length) ok(`Justificatif joint (${photos.length})`);
+    else if (photoConseillee) warn(`Devis / facture conseillé (${circ.palier.photo ? `${circ.palier.nom} : au-delà de ${formatF(plafondPrecedent(circ.palier, config.seuils))}` : t.nom}) — ${TEXTE_TOLERANCE}`);
+    else warn("Aucune photo jointe — facultatif");
+  } else if (!photoExigee && t.photo && !photos.length) warn("Facture ou reçu à joindre après le paiement (pièce justificative)");
+  else if (photoExigee) {
+    photos.length > 0
+      ? ok(`Justificatif joint (${photos.length})`)
+      : ko(`Photo du devis / de la facture obligatoire (${circ.palier.photo
+        ? `${circ.palier.nom} : au-delà de ${formatF(plafondPrecedent(circ.palier, config.seuils))}`
+        : t.nom})`);
+  } else if (!photos.length) warn("Aucune photo jointe — recommandé pour la caisse");
 
   // Rations, pièces et maintenance : immatriculation sur chaque ligne, camions de la demande déduits des lignes
   const camions = enginsParLigne(v) && !groupe ? camionsDesLignes(lignes) : nettoyerCamions(listeCamions(v));
@@ -218,7 +229,8 @@ export function controlerDemande(v, ctx) {
       else if (ex.pos && p.pos === "Sans objet") { ko(`${n} : préciser la localisation de la pièce (côté, essieu…)`); bad = true; }
       if (ex.ref && !p.ref) {
         if (photoPiece) warn(`${n} : référence non saisie, identification par la photo seulement`);
-        else warn(`${n} : ni référence ni photo de l’ancienne pièce (conseillé pour identifier la pièce)`);
+        else if (!exiges) warn(`${n} : ni référence ni photo de l’ancienne pièce (conseillé ; obligatoire à partir du 25/10 à 6 h)`);
+        else { ko(`${n} : référence de la pièce ou photo de l’ancienne pièce obligatoire`); bad = true; }
       }
       if (!bad) ok(`${n} : ${p.qte} × ${formatF(p.pu)}${p.ref ? ` · réf. ${p.ref}` : ""}`);
       if (p.qual === "Occasion") warn(`${n} : pièce d’occasion, vérifier l’état avant paiement`);

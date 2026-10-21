@@ -8,6 +8,7 @@ import { calculerTotaux } from "../caisse/montants.js";
 import { moisDe } from "../caisse/outils.js";
 import { nettoyerMotifSansTicket, controlerTicketSoumission, controlerTicketFinal } from "./tickets.js";
 import { CONFIG_DEFAUT as CONFIG_CAISSE } from "../caisse/config-defaut.js";
+import { justificatifsExiges, TEXTE_TOLERANCE } from "../justificatifs.js";
 
 const texte = (s, max = 200) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const nombre = (v) => { const n = Number(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
@@ -157,10 +158,11 @@ export function nettoyerEntete(v) {
   };
 }
 /** Lignes encore à régulariser (urgence incomplète) : photo manquante, ou référence exigée manquante */
-// Justificatifs facultatifs (21/10/2026) : seule la référence exigée reste à régulariser, plus la photo
-export const lignesARegulariser = (d) => (estPrestation(d) ? [] : (d?.lignes || []).map((l, i) => ({ l, i })).filter(({ l }) => refExigee(l, d) && !String(l.ref || "").trim()));
+// Tolérance jusqu'au 25/10/2026 à 6 h : seule la référence exigée reste à régulariser ; ensuite la photo aussi
+export const lignesARegulariser = (d, maintenant = Date.now()) => (estPrestation(d) ? [] : (d?.lignes || []).map((l, i) => ({ l, i }))
+  .filter(({ l }) => (justificatifsExiges(maintenant) && !(l.photos || []).length) || (refExigee(l, d) && !String(l.ref || "").trim())));
 /** Contrôles avant soumission (le brouillon peut rester incomplet) : renvoie la liste des problèmes */
-export function controlerSoumission(d) {
+export function controlerSoumission(d, maintenant = Date.now()) {
   const pb = [];
   if (!d.site) pb.push("Choisir le site.");
   if (!d.immat) pb.push("Choisir l'immatriculation (ou l'identifiant de l'engin).");
@@ -186,6 +188,7 @@ export function controlerSoumission(d) {
     if (presta) { if (!(l.pu > 0)) pb.push(`${n} : montant de la prestation.`); return; }
     if (refExigee(l, d) && !String(l.ref || "").trim() && !urgenceIncomplete) pb.push(`${n} : référence fabricant ou référence compatible vérifiée (obligatoire).`);
     if (estPneu(l.designation, l.famille) && !String(l.ref || "").trim()) pb.push(`${n} : dimension / référence du pneu.`);
+    if (justificatifsExiges(maintenant) && !l.photos?.length && !urgenceIncomplete) pb.push(`${n} : au moins une photo de la pièce ou de la référence.`);
     const dispo = l.stockVu || [];
     if (dispo.some((x) => x.quantite >= (Number(l.qte) || 0)) && String(l.motifMalgreStock || "").trim().length < 4) pb.push(`${n} : pièce disponible en stock (${dispo.map((x) => `${x.site} ${x.quantite}`).join(", ")}) : sortie interne, ou motif de l'achat.`);
   });
@@ -217,7 +220,8 @@ export function decider(d, { decision, u, note = "", at }) {
   const e = ETAPES[d.etape - 1];
   const visa = { etape: d.etape, cle: e.cle, label: e.label, decision, par: { uid: u.uid, nom: u.nom }, at, note: texte(note, 500), version: d.version || 1 };
   if (decision !== "valider" && visa.note.length < 4) throw new Error("Indiquer le motif.");
-  // Justificatifs facultatifs (Mme SOULAMA, 21/10/2026) : le devis n'est plus exigé avant le visa de la RAF
+  // Tolérance de Mme SOULAMA : devis facultatif avant le visa de la RAF jusqu'au 25/10/2026 à 6 h
+  if (justificatifsExiges() && decision === "valider" && d.etape === 3 && !devisFourni(d)) throw new Error("Devis ou proforma obligatoire avant la validation administrative et financière.");
   // Lot P3 : avant l'accord final, ticket exigé pour une panne / un accident, et urgence incomplète régularisée
   if (decision === "valider" && d.etape === ETAPES.length) {
     const t = controlerTicketFinal(d);
@@ -245,7 +249,7 @@ export const quiPrevenir = (d) => (d?.statut === "a_valider" ? ETAPES[d.etape - 
 export function recevoir(d, { lignes = [], bl = "", photo = null, par, at, observation = "" }) {
   if (!["approuvee", "commandee", "en_livraison", "recue_partielle"].includes(d.statut)) throw new Error("Rien à réceptionner pour cette demande.");
   if (par?.uid && par.uid === d.demandeur?.uid) throw new Error("La réception est faite par un responsable habilité du site, pas par le demandeur.");
-  // Justificatifs facultatifs (21/10/2026) : le n° du bon de livraison est conseillé, plus exigé
+  if (justificatifsExiges() && !texte(bl)) throw new Error("Indiquer le n° du bon de livraison.");
   const nl = d.lignes.map((l, i) => {
     const r = lignes.find((x) => x.index === i) || {};
     const ok = Math.max(0, Number(r.conforme) || 0); const ko = Math.max(0, Number(r.nonConforme) || 0);

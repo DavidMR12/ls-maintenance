@@ -19,6 +19,7 @@ import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
 import { IconeType, Champ, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
+import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 
 const CLE_BROUILLON = "caisse-draft";
 const lireBrouillon = () => { try { return JSON.parse(localStorage.getItem(CLE_BROUILLON) || "null"); } catch { return null; } };
@@ -491,9 +492,11 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </ul>
 
         {!online && <p className="text-xs font-bold text-ls-orange-700">Hors-ligne : le brouillon est gardé sur le téléphone, l’envoi se fera avec du réseau.</p>}
-        {retard.length > 0 && <p className="text-sm font-bold text-amber-900 rounded-lg bg-amber-50 border-2 border-amber-300 p-2">⚠️ {texteRetardJustificatif(retard).replace(/[^.]*(bloqu|impossible)[^.]*\.?/gi, "")} Pensez à les joindre (la demande n'est pas bloquée).</p>}
+        {retard.length > 0 && (justificatifsExiges()
+          ? <p className="text-sm font-bold text-red-700 rounded-lg bg-red-50 border-2 border-red-300 p-2">⛔ {texteRetardJustificatif(retard)}</p>
+          : <p className="text-sm font-bold text-amber-900 rounded-lg bg-amber-50 border-2 border-amber-300 p-2">⚠️ Pièce justificative en retard : {retard.map((d) => d.num).join(", ")}. Pensez à la joindre. {TEXTE_TOLERANCE}</p>)}
         <div className="flex gap-2 pt-1">
-          <button onClick={envoyer} disabled={ctl.bloquant || horsCouloir || !!envoi || !online}
+          <button onClick={envoyer} disabled={ctl.bloquant || horsCouloir || (retard.length > 0 && justificatifsExiges()) || !!envoi || !online}
             className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
             {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
             {modif ? "Renvoyer la demande" : "Envoyer la demande"}

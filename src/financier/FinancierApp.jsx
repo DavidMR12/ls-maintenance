@@ -19,6 +19,7 @@ import {
 import { suivreConfigFin, suivreOperationsFin, suivreRelevesFin, envoyerPieceFin, lienPieceFin, commandeFin } from "./financier-service";
 import { TableauDepenses } from "./Depenses";
 import { PERIODES_DEPENSES } from "../../functions/shared/financier/depenses.js";
+import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 
 export { accesFinancier };
 
@@ -346,14 +347,14 @@ function FenetreAction({ op, action, cfg, onToast, onClose }) {
   const [envoi, setEnvoi] = useState(false);
   const avecDate = ["deposer", "encaisser", "debiter", "rejeter"].includes(action);
   const avecBanque = action === "deposer" || (action === "debiter" && !op.banque);
-  const ok = (!avecDate || date) && (!avecBanque || banque) && (!t.motif || motif.trim().length >= 4);
+  const ok = (!avecDate || date) && (!avecBanque || banque) && (!t.motif || motif.trim().length >= 4) && (!t.piece || !justificatifsExiges() || pieces.length > 0);
   return (
     <Fenetre titre={LIBELLES_ACTION[action]} onClose={onClose}>
       {avecDate && <Champ label={action === "deposer" ? "Date de dépôt" : action === "encaisser" ? "Date d'encaissement" : action === "debiter" ? "Date de débit" : "Date du rejet"} requis>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={classeChamp} /></Champ>}
       {avecBanque && <Champ label="Banque" requis><SelectBanque value={banque} onChange={setBanque} cfg={cfg} /></Champ>}
       {t.motif && <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
-      {t.piece && <p className="text-xs text-amber-800 mb-1">Photo du chèque déposé (ou du bordereau de dépôt) conseillée, facultative.</p>}
+      {t.piece && <p className="text-xs text-amber-800 mb-1">Photo du chèque déposé (ou du bordereau de dépôt) {justificatifsExiges() ? "obligatoire" : "facultative jusqu'au 25/10 à 6 h"}.</p>}
       {action !== "annuler" && <ChampsPieces pieces={pieces} setPieces={(l) => setPieces(l.slice(-1))} onToast={onToast} />}
       <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "changerStatutFin", { id: op.id, action, date, banque, motif, piece: pieces[0] || null }, t.libelle)) onClose(); else setEnvoi(false); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>

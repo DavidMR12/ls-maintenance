@@ -27,6 +27,7 @@ import {
   ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui, MAX_PROFORMAS,
   achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE,
 } from "./shared/caisse/index.js";
+import { justificatifsExiges } from "./shared/justificatifs.js";
 
 const db = () => getFirestore();
 
@@ -98,8 +99,8 @@ async function creerDemande(request) {
   if (u.uid) {
     const miennes = (await db().collection("demandes").where("demandeur.uid", "==", u.uid).get()).docs.map((x) => ({ id: x.id, ...x.data() }));
     const retard = justificatifsEnRetard(miennes, u.uid, now);
-    // Justificatifs facultatifs (Mme SOULAMA, 21/10/2026) : le retard est signalé, il ne bloque plus la demande
-    if (retard.length) console.log(`Justificatifs en retard (${u.nom}) : ${retard.length}`);
+    // Tolérance de Mme SOULAMA : pas de blocage avant le dimanche 25/10/2026 à 6 h, puis blocage repris
+    if (retard.length && justificatifsExiges(now)) throw new ErreurCaisse("failed-precondition", texteRetardJustificatif(retard));
   }
   const autres = await demandesRecentes(v.date);
   // Contrôles avant de consommer un numéro (lève une erreur si un contrôle bloque)

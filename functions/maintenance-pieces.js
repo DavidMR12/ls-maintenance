@@ -492,7 +492,7 @@ async function regulariserLignesPieces(request) {
       return { ...l, ref: ref2 || l.ref, photos: [...(l.photos || []), ...photos].slice(0, 6) };
     });
     if (!notes.length) refus("Rien à régulariser : ajouter une photo ou une référence.");
-    const reste = lignesARegulariser({ ...d, lignes });
+    const reste = lignesARegulariser({ ...d, lignes }, Date.now());
     tx.update(ref, { lignes, majLe: Date.now(), ...(reste.length ? {} : { incomplet: false, regulariseeLe: Date.now(), regulariseePar: signature(u) }),
       histo: FieldValue.arrayUnion(histo(u, reste.length ? "Régularisation partielle (urgence)" : "Demande régularisée (urgence)", notes.join(" ; "))) });
     return { ok: true, reste: reste.length };
