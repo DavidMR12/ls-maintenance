@@ -107,16 +107,15 @@ describe("Maintenance M2 — demande de pièces (serveur)", () => {
     await expect(C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"))).rejects.toThrow(/pas à vous/);
     await C.deciderDemandePieces(req("sup", { id, decision: "valider" }, "SUP"));
     expect(envoyes.at(-1).tokens).toEqual(["jeton-boris"]);
-    // Lot P1 : la ligne pointe sur une fiche provisoire, à valider avant le visa technique
+    // Lot P1 / P2, visa en un seul geste (21/10/2026) : la fiche provisoire est validée et la compatibilité du modèle
+    // enregistrée « validée LS » par M. Boris au moment du visa technique, tracées à son nom
     const fiche = pdr(id).lignes[0];
     expect(fiche).toMatchObject({ articleCode: "LS-PIE-FRE-000001", articleStatut: "a_valider" });
-    await expect(C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"))).rejects.toThrow(/Fiche article à valider.*LS-PIE-FRE-000001/);
-    const A = (await import("./maintenance-articles.js")).COMMANDES_ARTICLES;
-    await A.changerStatutArticle(req("boris", { id: fiche.articleId, action: "valider" }, "TECH"));
-    // Lot P2 : compatibilité avec le matériel à confirmer avant le visa technique
-    await expect(C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"))).rejects.toThrow(/Compatibilité à confirmer/);
-    await A.enregistrerCompatibilite(req("boris", { articleId: fiche.articleId, entree: { portee: "materiel", immat: "1791LR01", statut: "validee_ls", source: "Essai sur le camion" } }, "TECH"));
     await C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"));
+    const art = base.get(`mnt_articles/${fiche.articleId}`).data;
+    expect(art).toMatchObject({ statut: "active", provisoire: false, validePar: { uid: "boris" } });
+    expect(art.compatibilites.at(-1)).toMatchObject({ statut: "validee_ls", source: `Visa technique de la demande ${id}` });
+    expect(pdr(id).etape).toBe(3);
     await expect(C.deciderDemandePieces(req("tano", { id, decision: "valider" }, "RAF"))).rejects.toThrow(/Devis/);
     await C.joindreDevisPieces(req("dem", { id, devis: [{ id: "d", path: "photos/caisse/devis.pdf", url: "https://firebasestorage.googleapis.com/d.pdf", nom: "Devis CFAO", pdf: true }] }));
     expect(miroir(id)).toMatchObject({ sansProforma: false, proformas: [expect.objectContaining({ nom: "Devis CFAO" })] });

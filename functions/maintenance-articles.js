@@ -277,6 +277,50 @@ export async function compatibilitesAConfirmer(d) {
   }).filter(Boolean);
 }
 
+/**
+ * Visa technique en un seul geste (demande de David du 21/10/2026, après le blocage de M. Boris sur PDR-2026-000011) :
+ * quand le valideur des fiches (M. Boris, ou ses suppléants) donne le visa technique, les fiches provisoires « à valider »
+ * de la demande sont validées et, quand aucune compatibilité n'est renseignée, celle du modèle du matériel est enregistrée
+ * « validée LS », tracées à son nom avec la demande comme source. Restent bloquantes : une fiche incomplète (référence…),
+ * remplacée, obsolète ou suspendue, et une règle de compatibilité existante non confirmée (version, équivalence…). Renvoie le nombre de fiches validées et de compatibilités ajoutées.
+ */
+export async function validerPourVisa(d, u) {
+  const lignes = (d.lignes || []).filter((l) => l.articleId);
+  if (!lignes.length) return { fiches: 0, compat: 0 };
+  const [gabarits, m] = [await lireGabarits(), await materielServeur(d)];
+  const source = `Visa technique de la demande ${d.num || d.id}`;
+  let fiches = 0; let compat = 0;
+  for (const id of [...new Set(lignes.map((l) => l.articleId))]) {
+    await db().runTransaction(async (tx) => {
+      const s = await tx.get(ref(id));
+      if (!s.exists) return;
+      const a = { id, ...s.data() };
+      const maj = {}; const lignesHisto = [];
+      if (["brouillon", "a_valider"].includes(a.statut)) {
+        const c = metier(() => changerStatut(a, "valider", { gabarits }));
+        Object.assign(maj, c, { valideLe: Date.now(), validePar: signature(u), provisoire: false });
+        lignesHisto.push(entree(u, "Valider la fiche → Active", { motif: source }));
+        fiches++;
+      } else if (a.statut !== "active") refus(`${a.code} (${a.designation}) est « ${STATUTS_ARTICLE[a.statut]?.nom || a.statut} » : choisissez une fiche active dans la ligne.`);
+      const articles = (await tx.get(db().collection("mnt_articles"))).docs.map((x) => ({ id: x.id, ...x.data() }));
+      const ce = compatibiliteEtendue({ ...a, ...maj }, m, articles);
+      // Seulement quand rien n'est renseigné : une règle existante (version, à confirmer, équivalence, incompatibilité) reste à traiter
+      const regles = (a.compatibilites || []).filter((c) => !c.archivee && (c.portee === "materiel" ? c.immat === m.id : c.modele === m.modele));
+      if (ce.niveau === "inconnue" && !regles.length) {
+        const e = nettoyerCompatibilite(m.modele ? { portee: "modele", modele: m.modele, statut: "validee_ls", source } : { portee: "materiel", immat: m.id || d.immat, statut: "validee_ls", source });
+        const pb = controlerCompatibilite(e);
+        if (pb.length) refus(`${a.code} : ${pb[0]}`);
+        maj.compatibilites = [...(a.compatibilites || []), { ...e, par: signature(u), at: Date.now(), creePar: signature(u), creeLe: Date.now() }];
+        maj.versionCompat = (a.versionCompat || 0) + 1;
+        lignesHisto.push(entree(u, "Compatibilité ajoutée", { motif: source, changements: [{ champ: "compatibilites", libelle: "Compatibilité", avant: "", apres: `${libelleCompat(e)} — ${STATUTS_COMPAT[e.statut].nom}` }] }));
+        compat++;
+      }
+      if (lignesHisto.length) tx.update(ref(id), { ...maj, majLe: Date.now(), histo: FieldValue.arrayUnion(...lignesHisto) });
+    });
+  }
+  return { fiches, compat };
+}
+
 // ---------------------------------------------------------------- Lot P2 : compatibilités, équivalences, matériels
 /**
  * Ajout ou modification d'une compatibilité. Tout créateur de fiche peut proposer « à confirmer » ; les valideurs

@@ -22,7 +22,9 @@ import {
 } from "./shared/maintenance/stock-pose.js";
 import { instantaneTicket, origineDuTicket, estTicket, nettoyerMotifSansTicket, divergencesTicket, MOTIFS_SANS_TICKET } from "./shared/maintenance/tickets.js";
 import { preparerLot } from "./maintenance-lots.js";
-import { rattacherLignes, compatibilitesAConfirmer } from "./maintenance-articles.js";
+import { rattacherLignes, compatibilitesAConfirmer, validerPourVisa } from "./maintenance-articles.js";
+import { peutDecider } from "./shared/maintenance/pieces.js";
+import { peutValiderArticle } from "./shared/maintenance/articles.js";
 import { fusionnerConfig, avecEtat } from "./shared/caisse/index.js";
 import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
 
@@ -236,6 +238,8 @@ async function deciderDemandePieces(request) {
     const d0 = (await ref.get()).data();
     // Visa technique, ou visa de la RAF quand la demande n'a pas de visa technique (demande de M. Boris lui-même)
     if (d0?.statut === "a_valider" && (d0.etape === 2 || (d0.etape === 3 && !etapesDe(d0).includes(2)))) {
+      // Visa technique en un seul geste : fiches provisoires et compatibilité validées par le valideur lui-même
+      if (d0.etape === 2 && peutDecider({ id, ...d0 }, u) && peutValiderArticle(u, await lireCfgOps())) await validerPourVisa({ id, ...d0 }, u);
       const manque = await compatibilitesAConfirmer({ id, ...d0 });
       if (manque.length) refus(`Compatibilité à confirmer avant le visa technique : ${manque.map((x) => `${x.code} (${x.ligne}) — ${x.raison}`).join(" ; ")}. Confirmez-la dans la fiche de la pièce.`);
     }
