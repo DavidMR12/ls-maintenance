@@ -3,7 +3,7 @@
 // chauffeurs avant départ, départ / transit, arrivées à confirmer, affectations exclusives (personnel, véhicules,
 // Hors site), sorties, rôles nominatifs. Logique : functions/shared/operations ; écritures : functions/operations.js.
 // =============================================================
-import { FACTURATIONS, NATURES_VEHICULE, libelleVehicule } from "../../functions/shared/operations/index.js";
+import { FACTURATIONS, NATURES_VEHICULE, libelleVehicule, immatSousTraitant } from "../../functions/shared/operations/index.js";
 import { EmettreSignalementRH, peutSignalerRH } from "../rh/SignalementsRH";
 import { sitePrefere } from "../sitePrefere";
 import Select from "../Select";
@@ -440,7 +440,8 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
       {peut && (
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => setAction({ sorte: "affecter", type: "personne" })} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Affecter du personnel</button>
-          <button onClick={() => setAction({ sorte: "affecter", type: "vehicule" })} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Truck className="w-4 h-4" /> Camion / engin</button>
+          <button onClick={() => setAction({ sorte: "affecter", type: "vehicule" })} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Truck className="w-4 h-4" /> Camion LS / engin</button>
+          <button onClick={() => setAction({ sorte: "affecter", type: "vehicule", st: true })} className="col-span-2 py-3 rounded-xl bg-ls-orange-500 text-white font-black text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Ajouter un camion sous-traitant (ST)</button>
         </div>
       )}
       <Carte titre={`Personnel — ${contexte} (${ici.filter((a) => a.type === "personne").length})`}>
@@ -461,7 +462,7 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
         ))}
         {!ici.some((a) => a.type === "vehicule") && <p className="text-sm text-slate-500">Aucun véhicule.</p>}
       </Carte>
-      {action?.sorte === "affecter" && <FenetreAffecter type={action.type} contexte={contexte} u={u} cfg={cfg} personnes={personnes} actives={actives} onToast={onToast} onClose={() => setAction(null)} />}
+      {action?.sorte === "affecter" && <FenetreAffecter type={action.type} st={!!action.st} contexte={contexte} u={u} cfg={cfg} personnes={personnes} actives={actives} onToast={onToast} onClose={() => setAction(null)} />}
       {action?.sorte === "sortie" && <FenetreSortie a={action.a} onToast={onToast} onClose={() => setAction(null)} />}
       {action?.sorte === "date" && <FenetreDateAffectation a={action.a} onToast={onToast} onClose={() => setAction(null)} />}
     </div>
@@ -502,7 +503,7 @@ function FenetreSortie({ a, onToast, onClose }) {
   );
 }
 
-function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, onClose }) {
+function FenetreAffecter({ type, st = false, contexte, u, cfg, personnes, actives, onToast, onClose }) {
   const [cle, setCle] = useState("");
   const [immat, setImmat] = useState("");
   const [at, setAt] = useState(maintenantLocal());
@@ -511,9 +512,9 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
   const [motif, setMotif] = useState("");
   const [motifChauffeur, setMotifChauffeur] = useState("Déjà présent sur le site");
   // Formation du 19/10/2026 (point 8) : véhicule hors registre (engin oublié, sous-traitant), nature, sous-traitant
-  const [horsRegistre, setHorsRegistre] = useState(false);
+  const [horsRegistre, setHorsRegistre] = useState(st);
   const [nature, setNature] = useState("camion");
-  const [sousTraitant, setSousTraitant] = useState(false);
+  const [sousTraitant, setSousTraitant] = useState(st);
   const [nomSousTraitant, setNomSousTraitant] = useState("");
   const [modele, setModele] = useState("");
   const choisirVehicule = (id) => {
@@ -530,15 +531,17 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
   const chauffeursListe = type === "personne" ? tri(personnes.filter(estChauffeur)) : [];
   const autresListe = type === "personne" ? tri(personnes.filter((p) => !estChauffeur(p))) : [];
   const choisiChauffeur = type === "personne" && !hors && chauffeursListe.some((p) => p.cle === cle);
-  const cleRessource = type === "personne" ? cle : immat ? cleVehiculeOps(immat) : "";
+  // Sous-traitant : immatriculation préfixée « ST » (ex. ST 215 LC 01)
+  const immatFinale = type === "vehicule" && sousTraitant ? immatSousTraitant(immat) : immat;
+  const cleRessource = type === "personne" ? cle : immat ? cleVehiculeOps(immatFinale) : "";
   const actuelle = actives.find((a) => a.cle === cleRessource);
   const ailleurs = actuelle && actuelle.contexte !== contexte;
   const transfertPossible = ailleurs && peutEcrireSur(u, cfg, actuelle.contexte);
-  const envoyer = (transfert) => lancer(onToast, "affecterRessource", { type, cle, immat, contexte, at: versIso(at), lieu, mission, motif, transfert, motifChauffeur: choisiChauffeur ? motifChauffeur : "",
+  const envoyer = (transfert) => lancer(onToast, "affecterRessource", { type, cle, immat: immatFinale, contexte, at: versIso(at), lieu, mission, motif, transfert, motifChauffeur: choisiChauffeur ? motifChauffeur : "",
     ...(type === "vehicule" ? { nature, sousTraitant, nomSousTraitant, modele } : {}) },
     transfert ? "Transfert enregistré" : "Affectation enregistrée");
   return (
-    <Fenetre titre={`${type === "personne" ? "Affecter du personnel" : "Affecter un véhicule"} — ${contexte}`} onClose={onClose}>
+    <Fenetre titre={`${type === "personne" ? "Affecter du personnel" : st ? "Ajouter un camion sous-traitant" : "Affecter un véhicule"} — ${contexte}`} onClose={onClose}>
       {type === "personne" ? (
         <Champ label="Personne" requis>
           <Select value={cle} onChange={(e) => setCle(e.target.value)} className={classeChamp} recherche><option value="">Choisir</option>
@@ -555,13 +558,14 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
               {ENGINS.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}
             </Select>
           </Champ>
-          {horsRegistre && <Champ label="Immatriculation ou code de l'engin" requis><input value={immat} onChange={(e) => setImmat(e.target.value.toUpperCase())} placeholder="ex. 2345AB01, PELLE-CAT-01" className={classeChamp} /></Champ>}
+          {horsRegistre && <Champ label="Immatriculation ou code de l'engin" requis><input value={immat} onChange={(e) => setImmat(e.target.value.toUpperCase())} placeholder={sousTraitant ? "ex. 215 LC 01" : "ex. 2345AB01, PELLE-CAT-01"} className={classeChamp} />
+            {sousTraitant && immat.trim() && <span className="text-xs font-bold text-ls-orange-700">Enregistré sous : {immatFinale}</span>}</Champ>}
           <div className="grid grid-cols-2 gap-2">
             <Champ label="Nature"><Select value={nature} onChange={(e) => setNature(e.target.value)} className={classeChamp}>{Object.entries(NATURES_VEHICULE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
             <Champ label="Marque / modèle"><input value={modele} onChange={(e) => setModele(e.target.value)} className={classeChamp} /></Champ>
           </div>
           <label className="flex items-center gap-2 text-sm font-bold text-slate-700"><input type="checkbox" checked={sousTraitant} onChange={(e) => setSousTraitant(e.target.checked)} className="w-5 h-5" /> Véhicule d'un sous-traitant</label>
-          {sousTraitant && <Champ label="Nom du sous-traitant" requis><input value={nomSousTraitant} onChange={(e) => setNomSousTraitant(e.target.value)} className={classeChamp} /></Champ>}
+          {sousTraitant && <Champ label="Nom du sous-traitant (facultatif)"><input value={nomSousTraitant} onChange={(e) => setNomSousTraitant(e.target.value)} className={classeChamp} /></Champ>}
         </>
       )}
       {hors && <>
@@ -583,7 +587,7 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
         </Champ>
       )}
       {transfertPossible && <Champ label="Motif du transfert" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
-      <button disabled={!cleRessource || (type === "vehicule" && immat.trim().length < 3) || (type === "vehicule" && sousTraitant && nomSousTraitant.trim().length < 2) || (transfertPossible && motif.trim().length < 4) || (choisiChauffeur && motifChauffeur.trim().length < 4)} onClick={async () => { if (await envoyer(!!transfertPossible)) onClose(); }}
+      <button disabled={!cleRessource || (type === "vehicule" && immat.trim().length < 3) || (transfertPossible && motif.trim().length < 4) || (choisiChauffeur && motifChauffeur.trim().length < 4)} onClick={async () => { if (await envoyer(!!transfertPossible)) onClose(); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
         {transfertPossible ? <><ArrowRightLeft className="w-4 h-4" /> Transférer</> : "Affecter"}
       </button>

@@ -571,4 +571,14 @@ export function infosVehicule(v = {}) {
   };
 }
 /** « 1791LR01 (sous-traitant : KONE TRANSPORT) » */
-export const libelleVehicule = (a) => `${a?.nom || a?.immat || ""}${a?.sousTraitant ? ` (sous-traitant : ${a.sousTraitant})` : ""}`;
+export const libelleVehicule = (a) => `${a?.nom || a?.immat || ""}${a?.sousTraitant ? (a.sousTraitant === "Sous-traitant" ? " (sous-traitant)" : ` (sous-traitant : ${a.sousTraitant})`) : ""}`;
+
+/**
+ * Camions des sous-traitants (demande des Opérations du 21/10/2026) : immatriculation précédée de « ST » pour ne pas
+ * les confondre avec les camions LS (ex. « ST 215 LC 01 », « ST 52460 WWCI »).
+ */
+export function immatSousTraitant(immat) {
+  const x = String(immat || "").toUpperCase().replace(/\s+/g, " ").trim();
+  if (!x) return "";
+  return /^ST[\s-]/.test(x) || /^ST\d/.test(x) ? x.replace(/^ST[\s-]*/, "ST ") : `ST ${x}`;
+}

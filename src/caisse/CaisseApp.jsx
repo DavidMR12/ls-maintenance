@@ -644,15 +644,26 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
                   <span className="text-slate-600">Cochez les demandes à valider en une seule fois.</span>
                 </div>
               )}
-              {l.map((d) => (validables.length > 1 && validables.includes(d) ? (
-                <div key={d.id} className="flex items-stretch gap-2">
-                  <button onClick={() => basculer(d.id)} aria-label={`Choisir ${d.num}`}
-                    className={`shrink-0 w-11 rounded-xl border-2 flex items-center justify-center ${choix.includes(d.id) ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-300 text-slate-400"}`}>
-                    <Check className="w-5 h-5" />
-                  </button>
-                  <div className="flex-1 min-w-0"><CarteDemande d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} /></div>
-                </div>
-              ) : <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />))}
+              {l.map((d) => {
+                const v = validables.includes(d);
+                const carte = <CarteDemande d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />;
+                return (
+                  <div key={d.id} className="space-y-1">
+                    {v && validables.length > 1 ? (
+                      <div className="flex items-stretch gap-2">
+                        <button onClick={() => basculer(d.id)} aria-label={`Choisir ${d.num}`}
+                          className={`shrink-0 w-11 rounded-xl border-2 flex items-center justify-center ${choix.includes(d.id) ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-300 text-slate-400"}`}>
+                          <Check className="w-5 h-5" />
+                        </button>
+                        <div className="flex-1 min-w-0">{carte}</div>
+                      </div>
+                    ) : carte}
+                    {/* Demande du 21/10/2026 : bouton de validation visible directement sur la demande */}
+                    {v && <button onClick={() => { setChoix([d.id]); setConfirmer(true); }} disabled={!navigator.onLine}
+                      className="w-full py-2 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Valider {d.num}</button>}
+                  </div>
+                );
+              })}
             </section>
           ))}
         </div>

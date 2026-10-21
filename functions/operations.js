@@ -22,7 +22,7 @@ import { msDe } from "./shared/caisse/index.js";
 import {
   HORS_SITE, contextesOps, fusionnerConfigOps, personnesOps, clePersonneOps, cleVehiculeOps, estChauffeur,
   peutEcrireSur, peutDeclarerEquipe, peutPreenregistrer, ecritPartout, peutParametrerOps,
-  estSiteConvoi, peutConvoyer, infosVehicule, idJournee, lignesARelancer, joursDeRetard, NOMS_DESTINATAIRES_PRODUCTION, productionRenseignee,
+  estSiteConvoi, peutConvoyer, infosVehicule, immatSousTraitant, idJournee, lignesARelancer, joursDeRetard, NOMS_DESTINATAIRES_PRODUCTION, productionRenseignee,
   conflitAffectation, messageConflit, controlerHorsSite, controlerPreenregistrement, preOuvert, controlerHeureReelle,
   idConvoi, nettoyerLigneConvoi, controlerConvoi, conducteurDe, controlerArriveeConvoi, dureeConvoi, chevauche,
   ETATS_CAMION, controlerEtatCamion, conflitEtat, indisponibiliteA, SERVICES_EQUIPE, controlerEquipe, servicesManquants,
@@ -57,10 +57,12 @@ const quand = (at) => new Date(at).toISOString().slice(0, 16).replace("T", " ");
 /** Ressource désignée par la commande : personne de la liste, ou véhicule (plaque) */
 async function ressourceDe(v) {
   if (v.type === "vehicule") {
-    const immat = texte(v.immat, 30).toUpperCase();
-    if (immat.length < 3) refus("Immatriculation manquante.", "invalid-argument");
+    const infos = infosVehicule(v);
+    // Sous-traitant : immatriculation préfixée « ST » (demande des Opérations du 21/10/2026)
+    const immat = infos.sousTraitant ? immatSousTraitant(texte(v.immat, 30)) : texte(v.immat, 30).toUpperCase();
+    if (immat.replace(/^ST /, "").length < 3) refus("Immatriculation manquante.", "invalid-argument");
     // Formation du 19/10/2026 (point 8) : engin ou camion, sous-traitant éventuel, modèle (véhicule hors registre)
-    return { type: "vehicule", cle: cleVehiculeOps(immat), nom: immat, ...infosVehicule(v) };
+    return { type: "vehicule", cle: cleVehiculeOps(immat), nom: immat, ...infos };
   }
   const p = (await lirePersonnes()).find((x) => x.cle === v.cle);
   if (!p) refus("Choisir la personne dans la liste du personnel.", "invalid-argument");

@@ -71,3 +71,14 @@ describe("Point 8 — sous-traitants et engins déclarés par les affectations",
     expect(s).toMatchObject({ camions: 3, sousTraitants: 2, engins: 1 });
   });
 });
+
+describe("Sous-traitants : préfixe ST (demande des Opérations du 21/10/2026)", async () => {
+  const { immatSousTraitant, libelleVehicule } = await import("../operations/index.js");
+  it("ajoute « ST » sans doublon", () => {
+    expect(immatSousTraitant("215 lc 01")).toBe("ST 215 LC 01");
+    expect(immatSousTraitant("52460 WWci")).toBe("ST 52460 WWCI");
+    expect(immatSousTraitant("ST 307 KL 03")).toBe("ST 307 KL 03");
+    expect(immatSousTraitant("ST-232 LC 01")).toBe("ST 232 LC 01");
+    expect(libelleVehicule({ nom: "ST 215 LC 01", sousTraitant: "Sous-traitant" })).toBe("ST 215 LC 01 (sous-traitant)");
+  });
+});
