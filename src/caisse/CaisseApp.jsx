@@ -14,7 +14,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas, peutVoirOperations,
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
-  groupePriorite, classerParPriorite, titresGroupes, peutValider, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
+  groupePriorite, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre,
 } from "../../functions/shared/caisse/index.js";
@@ -330,7 +330,14 @@ function ValidationGroupee({ demandes, onClose, onFini, onToast }) {
   const valider = async () => {
     setEnCours(true);
     try {
-      const r = await commandeCaisse("validerDemandesGroupe", { ids: demandes.map((d) => d.id), note });
+      // Demandes d'achat de la Maintenance (RAF, Direction) : visa envoyé à la Maintenance, une par une
+      const pdr = demandes.filter((d) => d.origine?.pdr && d.circuit?.[d.etape]?.maintenance);
+      const autres = demandes.filter((d) => !pdr.includes(d));
+      const r = autres.length ? await commandeCaisse("validerDemandesGroupe", { ids: autres.map((d) => d.id), note }) : { validees: [], erreurs: [] };
+      for (const d of pdr) {
+        try { await commandeCaisse("deciderDemandePieces", { id: d.origine.pdr, decision: "valider", note }); r.validees.push(d.id); }
+        catch (e) { r.erreurs.push({ id: d.id, message: messageErreur(e) }); }
+      }
       const num = (id) => demandes.find((d) => d.id === id)?.num || id;
       if (r.erreurs?.length) {
         onToast(`✅ ${r.validees.length} validée(s) · ❌ ${r.erreurs.length} non validée(s) : ${r.erreurs.map((e) => `${num(e.id)} (${e.message})`).join(" ; ")}`, "err");
@@ -494,7 +501,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   const groupes = [1, 2, 3].map((g) => ({ g, l: classees.filter((x) => x.g === g).map((x) => x.d) })).filter((x) => x.l.length);
   const avecTitres = groupes.some((x) => x.g < 3);
   // Validation groupée : demandes que la personne peut valider maintenant (même règle que le serveur)
-  const validables = classees.map((x) => x.d).filter((d) => peutValider(d, utilisateur, config) && !fournisseurManquant(d));
+  const validables = classees.map((x) => x.d).filter((d) => (peutValider(d, utilisateur, config) && !fournisseurManquant(d)) || peutValiderPdrEnCaisse(d, utilisateur));
   const [choix, setChoix] = useState([]);
   const [confirmer, setConfirmer] = useState(false);
   const choisies = validables.filter((d) => choix.includes(d.id));
