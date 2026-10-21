@@ -16,7 +16,8 @@ export const clePersonneOps = (nom) => `P_${cleNom(nom).slice(0, 80) || "X"}`;
 /** Clé d'un véhicule : sa plaque sans tirets ni espaces */
 export const cleVehiculeOps = (immat) => `V_${String(immat || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 30) || "X"}`;
 /** Chauffeur (pré-enregistrement obligatoire avant départ) : catégorie ou poste de conduite */
-export const estChauffeur = (p) => /CONDUC|CHAUFF/i.test(`${p?.categorie || ""} ${p?.poste || ""}`);
+// « CONDU » : conducteurs et catégories « CONDUITE POIDS LOURDS » / « CONDUITE D'ENGINS » (opérateurs de pelle, bulldozer…)
+export const estChauffeur = (p) => /CONDU|CHAUFF/i.test(`${p?.categorie || ""} ${p?.poste || ""}`);
 
 /** Personnes : liste du personnel + comptes, sans doublon ; les homonymes (même clé) sont signalés */
 export function personnesOps(personnel = [], comptes = []) {
