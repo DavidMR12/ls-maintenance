@@ -104,7 +104,6 @@ describe("Financier — saisie et droits", () => {
   it("cycle reçu → déposé → encaissé ; la comptabilité n'annule pas et ne modifie pas ; la RAF annule avec motif", async () => {
     const { id } = await C.creerOperationFin(CPT({ categorie: "client", dateReception: "2026-10-10", client: "PERSEUS", numero: "9", montant: 500000 }));
     await expect(C.changerStatutFin(CPT({ id, action: "encaisser", date: "2026-10-12" }))).rejects.toThrow(/Impossible/);
-    await expect(C.changerStatutFin(CPT({ id, action: "deposer", date: "2026-10-11", banque: "sgbci" }))).rejects.toThrow(/photo/);
     fichiers.add("fin/pieces/depot.jpg");
     await C.changerStatutFin(CPT({ id, action: "deposer", date: "2026-10-11", banque: "sgbci", piece: { path: "fin/pieces/depot.jpg", nom: "Chèque déposé" } }));
     await expect(C.changerStatutFin(CPT({ id, action: "encaisser", date: "2026-10-13" }))).rejects.toThrow(/RAF/);

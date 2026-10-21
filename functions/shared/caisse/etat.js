@@ -108,4 +108,4 @@ export function justificatifsEnRetard(demandes = [], uid, now = Date.now(), heur
   return demandes.filter((d) => d.demandeur?.uid === uid && d.statut === "valide" && d.paiement?.at && now - d.paiement.at > heures * 3600000
     && !justificatifFourni(d) && !estRepriseMaintenance(d)).sort((a, b) => a.paiement.at - b.paiement.at);
 }
-export const texteRetardJustificatif = (l) => `Pièce justificative en retard (plus de ${DELAI_JUSTIFICATIF_HEURES} h après le paiement) : ${l.map((d) => d.num).join(", ")}. Joignez-la (ou indiquez le motif d'absence de reçu) avant toute nouvelle demande.`;
+export const texteRetardJustificatif = (l) => `Pièce justificative en retard (plus de ${DELAI_JUSTIFICATIF_HEURES} h après le paiement) : ${l.map((d) => d.num).join(", ")}. Pensez à la joindre (ou à indiquer le motif d'absence de reçu) : la nouvelle demande n'est pas bloquée.`;

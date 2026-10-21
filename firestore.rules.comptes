@@ -286,6 +286,11 @@ service cloud.firestore {
     match /caisse_config/personnel { allow read: if opsActeur() || (compteActif() && request.auth.token.get('m', '') != ''); }
     // Point 18 : signalements, demandes d'explication, maladie et courriers RH (écrits par les fonctions) ;
     // lus par les gestionnaires RH (module déverrouillé) et par l'émetteur pour ce qu'il a émis
+    // Synthèse des notifications (demande de Mme SOULAMA du 21/10/2026) : destinataires, Direction, support
+    match /notifications/{id} {
+      allow read: if compteActif() && (request.auth.uid in resource.data.uids || request.auth.token.get('c', '') == 'DG' || request.auth.token.get('t', false) == true);
+      allow write: if false;
+    }
     match /rh_signalements/{id} {
       allow read: if (accesRH() && deverrouille('rh')) || (compteActif() && resource.data.par.uid == request.auth.uid);
       allow write: if false;

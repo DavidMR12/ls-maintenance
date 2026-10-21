@@ -172,7 +172,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             titre="Reçu de paiement (caisse)" qui={aRecuPaiement(d) ? "" : "reçu, ou preuve de transfert Wave / bancaire"}
             detail={d.paiement?.photo ? "Joint au paiement" : signe(d.recuPaiement || d.recu)} />
           <Etape n={(d.circuit || []).length + 3} etat={aJustificatif(d) ? "fait" : d.paiement && d.statut === "valide" ? "encours" : ""}
-            titre={exigePhotoArticles(d) ? "Pièce justificative et photo des articles (demandeur)" : "Pièce justificative (demandeur)"}
+            titre={exigePhotoArticles(d) ? "Pièce justificative et photo des articles (demandeur, facultatif)" : "Pièce justificative (demandeur, facultatif)"}
             qui={aJustificatif(d) ? "" : "facture, ticket ou bon"}
             detail={signe(d.justificatif || d.recu)} />
         </ol>
@@ -350,7 +350,6 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
     const sansRecuOk = action === "justificatif" && sansRecu;
     if (sansRecuOk && note.trim().length < 4) { onToast("Indiquez le motif d’absence de reçu", "err"); return; }
     if (estDocument && !photo && !sansRecuOk) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }
-    if (articles && !photoArticles && !sansRecuOk) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
     try {
       let refPhoto = null;
       if (photo) {

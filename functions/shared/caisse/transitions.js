@@ -172,7 +172,7 @@ export function joindreJustificatif(d, u, config, { now, photo, photoArticles = 
     return c;
   }
   if (!photo) refus("La photo de la pièce justificative est obligatoire.");
-  if (exigePhotoArticles(d) && !photoArticles) refus("La photo des articles achetés est obligatoire.");
+  // Justificatifs facultatifs (21/10/2026) : la photo des articles achetés est conseillée, plus exigée
   const c = copie(d);
   c.justificatif = { at: now, by: signature(u), photo, ...(photoArticles ? { photoArticles } : {}), note: String(note).trim() };
   c.histo.push(histo(u, now, "Pièce justificative jointe", c.justificatif.note));

@@ -15,6 +15,7 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { journaliser } from "./journal-notifications.js";
 import { getMessaging } from "firebase-admin/messaging";
 
 initializeApp();
@@ -64,6 +65,7 @@ const prenom = (nom) => String(nom || "").split(" (")[0];
 async function notifier(sujet, auteur, { titre, corps, url, tag }) {
   const snap = await db.collection("push_tokens").where("sujets", "array-contains", sujet).get();
   const cibles = snap.docs.filter((d) => d.data().nom !== auteur);
+  await journaliser(cibles.map((d) => d.data().uid), { titre, corps, url: url || "/", tag: tag || sujet }, "maintenance");
   if (cibles.length === 0) return;
 
   const res = await getMessaging().sendEachForMulticast({

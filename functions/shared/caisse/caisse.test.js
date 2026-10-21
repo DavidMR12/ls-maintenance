@@ -189,14 +189,15 @@ describe("Contrôles à la saisie", () => {
   });
   it("carburant : facture à joindre après le paiement (plus bloquant, formation du 19/10/2026) ; palier 3 : photo obligatoire", () => {
     expect(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [] }).bloquant).toBe(false);
-    expect(warn(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [] }))).toContain("Facture ou reçu à joindre après le paiement (pièce justificative)");
+    expect(warn(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [] })).some((m) => /facultatif/.test(m))).toBe(true);
     expect(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
-    expect(ctl({ type: "route", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [] }).bloquant).toBe(true);
+    // Justificatifs facultatifs partout (Mme SOULAMA, 21/10/2026) : même au palier à devis, la photo n'est plus bloquante
+    expect(ctl({ type: "route", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [] }).bloquant).toBe(false);
     expect(ctl({ type: "route", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
   });
   it("avertissements : date future, pas de photo, immatriculation, ration > 10 000 F", () => {
     expect(warn(ctl({ date: "2026-12-01" }))).toContain("Date dans le futur : vérifiez");
-    expect(warn(ctl({ type: "route" }, { photos: [] }))).toContain("Aucune photo jointe — recommandé pour la caisse");
+    expect(warn(ctl({ type: "route" }, { photos: [] }))).toContain("Aucune photo jointe — facultatif");
     expect(warn(ctl({ type: "route" }))).toContain("Immatriculation du camion recommandée pour ce type de dépense");
     expect(warn(ctl({ lignes: [{ date: "2026-10-05", benef: "Koné Ali", poste: "Chauffeur", engin: "1791LR01", mt: 15000 }] })).some((m) => m.startsWith("Ration supérieure"))).toBe(true);
   });
@@ -230,7 +231,7 @@ describe("Contrôles à la saisie", () => {
       expect(exigencesFamille("Lubrifiants et fluides").req).toBe(true);
       expect(pf({ lignes: [piece({ fam: "Lubrifiants et fluides", nom: "Huile moteur", ref: "" })] }).bloquant).toBe(true);
       expect(pf({ lignes: [piece({ fam: "Freinage", nom: "Tambour", pos: "Sans objet" })] }).bloquant).toBe(true);
-      expect(pf({ lignes: [piece({ ref: "" })] }).bloquant).toBe(true);
+      expect(pf({ lignes: [piece({ ref: "" })] }).bloquant).toBe(false); // référence ou photo conseillées (21/10/2026)
       const avecPhoto = pf({ lignes: [piece({ ref: "" })] }, { photos: [{ label: PHOTO_ANCIENNE_PIECE }] });
       expect(avecPhoto.bloquant).toBe(false);
       expect(warn(avecPhoto).some((m) => m.includes("identification par la photo seulement"))).toBe(true);
@@ -510,16 +511,17 @@ describe("chèque, achat pour le stock, sites ajoutés", () => {
 });
 
 describe("photos obligatoires (rations, articles achetés)", () => {
-  it("une ration sans justificatif est bloquée, même si la configuration enregistrée dit le contraire", () => {
+  it("une ration sans justificatif n'est plus bloquée (justificatifs facultatifs, 21/10/2026) ; la photo reste conseillée", () => {
     const cfg = fusionnerConfig({ types: CONFIG_DEFAUT.types.map((t) => ({ ...t, photo: false })) });
     const sans = controlerDemande(avecTotaux(form()), { config: cfg, photos: [], aujourdhui: "2026-10-06" });
-    expect(sans.bloquant).toBe(true);
+    expect(sans.bloquant).toBe(false);
+    expect(sans.checks.some((c) => c.s === "warn" && /conseillé/.test(c.m))).toBe(true);
     expect(validerConfig({ ...CONFIG_DEFAUT, types: cfg.types.map((t) => ({ ...t, photo: false })) }).config.types.find((t) => t.k === "ration").photo).toBe(true);
   });
-  it("pièces : la pièce justificative exige aussi la photo des articles achetés", () => {
+  it("pièces : la photo des articles achetés est conseillée, plus exigée (21/10/2026)", () => {
     let d = { ...nouvelle(), type: "pieces", statut: "valide", paiement: { at: NOW } };
     expect(exigePhotoArticles(d)).toBe(true);
-    expect(() => joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO })).toThrow("photo des articles");
+    expect(joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO }).justificatif.photo).toEqual(PHOTO);
     d = joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO, photoArticles: { ...PHOTO, label: "Articles achetés" } });
     expect(d.justificatif.photoArticles.label).toBe("Articles achetés");
   });

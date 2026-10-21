@@ -157,7 +157,8 @@ export function nettoyerEntete(v) {
   };
 }
 /** Lignes encore à régulariser (urgence incomplète) : photo manquante, ou référence exigée manquante */
-export const lignesARegulariser = (d) => (estPrestation(d) ? [] : (d?.lignes || []).map((l, i) => ({ l, i })).filter(({ l }) => !(l.photos || []).length || (refExigee(l, d) && !String(l.ref || "").trim())));
+// Justificatifs facultatifs (21/10/2026) : seule la référence exigée reste à régulariser, plus la photo
+export const lignesARegulariser = (d) => (estPrestation(d) ? [] : (d?.lignes || []).map((l, i) => ({ l, i })).filter(({ l }) => refExigee(l, d) && !String(l.ref || "").trim()));
 /** Contrôles avant soumission (le brouillon peut rester incomplet) : renvoie la liste des problèmes */
 export function controlerSoumission(d) {
   const pb = [];
@@ -187,7 +188,6 @@ export function controlerSoumission(d) {
     if (estPneu(l.designation, l.famille) && !String(l.ref || "").trim()) pb.push(`${n} : dimension / référence du pneu.`);
     const dispo = l.stockVu || [];
     if (dispo.some((x) => x.quantite >= (Number(l.qte) || 0)) && String(l.motifMalgreStock || "").trim().length < 4) pb.push(`${n} : pièce disponible en stock (${dispo.map((x) => `${x.site} ${x.quantite}`).join(", ")}) : sortie interne, ou motif de l'achat.`);
-    if (!l.photos?.length && !urgenceIncomplete) pb.push(`${n} : au moins une photo de la pièce ou de la référence.`);
   });
   return pb;
 }
@@ -217,7 +217,7 @@ export function decider(d, { decision, u, note = "", at }) {
   const e = ETAPES[d.etape - 1];
   const visa = { etape: d.etape, cle: e.cle, label: e.label, decision, par: { uid: u.uid, nom: u.nom }, at, note: texte(note, 500), version: d.version || 1 };
   if (decision !== "valider" && visa.note.length < 4) throw new Error("Indiquer le motif.");
-  if (decision === "valider" && d.etape === 3 && !devisFourni(d)) throw new Error("Devis ou proforma obligatoire avant la validation administrative et financière.");
+  // Justificatifs facultatifs (Mme SOULAMA, 21/10/2026) : le devis n'est plus exigé avant le visa de la RAF
   // Lot P3 : avant l'accord final, ticket exigé pour une panne / un accident, et urgence incomplète régularisée
   if (decision === "valider" && d.etape === ETAPES.length) {
     const t = controlerTicketFinal(d);
@@ -245,7 +245,7 @@ export const quiPrevenir = (d) => (d?.statut === "a_valider" ? ETAPES[d.etape - 
 export function recevoir(d, { lignes = [], bl = "", photo = null, par, at, observation = "" }) {
   if (!["approuvee", "commandee", "en_livraison", "recue_partielle"].includes(d.statut)) throw new Error("Rien à réceptionner pour cette demande.");
   if (par?.uid && par.uid === d.demandeur?.uid) throw new Error("La réception est faite par un responsable habilité du site, pas par le demandeur.");
-  if (!texte(bl)) throw new Error("Indiquer le n° du bon de livraison.");
+  // Justificatifs facultatifs (21/10/2026) : le n° du bon de livraison est conseillé, plus exigé
   const nl = d.lignes.map((l, i) => {
     const r = lignes.find((x) => x.index === i) || {};
     const ok = Math.max(0, Number(r.conforme) || 0); const ko = Math.max(0, Number(r.nonConforme) || 0);

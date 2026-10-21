@@ -12,6 +12,7 @@
 // deciderCongeRH, joindreCertificatRH, annulerCongeRH, enregistrerConfigRH.
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { journaliser } from "./journal-notifications.js";
 import { getMessaging } from "firebase-admin/messaging";
 import {
   fusionnerConfigRH, agentsRH, controlerAbsence, controlerConge, joursDuConge, franchitLeSeuil, alerteAgent,
@@ -70,6 +71,7 @@ async function prevenir(roles, message) {
   const comptes = await db().collection("utilisateurs").where("roleCaisse", "in", roles).get();
   const uids = comptes.docs.filter((c) => c.data().actif !== false).map((c) => c.id);
   if (!uids.length) return 0;
+  await journaliser(uids, { ...message, url: "/?module=rh" }, "rh");
   const jetons = (await Promise.all(Array.from({ length: Math.ceil(uids.length / 30) }, (_, i) =>
     db().collection("push_tokens").where("uid", "in", uids.slice(i * 30, i * 30 + 30)).get()))).flatMap((s) => s.docs);
   if (!jetons.length) return 0;

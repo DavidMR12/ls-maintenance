@@ -158,7 +158,7 @@ export function appliquerTransition(op, action, data, { u, cfg }) {
   if (!t) throw new Error("Action inconnue.");
   if (!t.de.includes(op.statut)) throw new Error(`Impossible depuis l'état « ${statutDe(op).nom} ».`);
   if (t.gestion && !peutGererFin(u)) throw new Error("Réservé à la RAF et à la Direction.");
-  if (t.piece && !data?.piece) throw new Error("Joindre la photo du chèque déposé (ou du bordereau de dépôt).");
+  // Justificatifs facultatifs (21/10/2026) : la photo du chèque déposé est conseillée, plus exigée
   const motif = texte(data?.motif, 300);
   if (t.motif && motif.length < 4) throw new Error("Indiquer le motif.");
   const date = texte(data?.date, 10);
@@ -244,7 +244,6 @@ export function filtrerOperations(ops, { categorie, du, au, statut, tiers, banqu
 export function controlerSaisieAvancee(op, u, pieces = []) {
   if (op.categorie !== "client") return null;
   if (op.dateEncaissement && !peutGererFin(u)) return "Seule la RAF (ou la Direction) passe un chèque « encaissé ».";
-  if (op.dateDepot && !pieces.length) return "Joindre la photo du chèque déposé (ou du bordereau de dépôt).";
   return null;
 }
 

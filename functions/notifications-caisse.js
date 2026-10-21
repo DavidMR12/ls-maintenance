@@ -10,6 +10,7 @@
 // =============================================================
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
+import { journaliser } from "./journal-notifications.js";
 import { getMessaging } from "firebase-admin/messaging";
 import { notificationValidation, notificationRepetition, notificationInfos, notificationRefusPaiement, nomCle, fusionnerConfig } from "./shared/caisse/index.js";
 
@@ -22,6 +23,7 @@ const JETON_INVALIDE = new Set([
 /** Envoie la notification aux téléphones des comptes `uids` */
 async function envoyer(db, uids, n) {
   if (!uids.length) return;
+  await journaliser(uids, { ...n, url: "/?module=caisse" }, "caisse");
   const jetons = (await Promise.all(
     Array.from({ length: Math.ceil(uids.length / 30) }, (_, i) =>
       db.collection("push_tokens").where("uid", "in", uids.slice(i * 30, i * 30 + 30)).get())

@@ -11,6 +11,7 @@
 //   mnt_sites_jour/{date}_{site}   statut du site à l'heure limite (aucune donnée / RAS / activité), alerte envoyée
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { journaliser } from "./journal-notifications.js";
 import { getMessaging } from "firebase-admin/messaging";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { fusionnerConfigRelances, creneauDu, personnelAttendu, sitesControles, statutSite, derniereSaisie, jourDe, estServiceMaintenance } from "./shared/maintenance/relances.js";
@@ -38,6 +39,7 @@ const lireConfig = async () => fusionnerConfigRelances((await db().doc("mnt_conf
 async function prevenir(uids, message, url = "/?module=maintenance") {
   const liste = [...new Set(uids.filter(Boolean))];
   if (!liste.length) return 0;
+  await journaliser(liste, { ...message, url }, "maintenance");
   const jetons = (await Promise.all(Array.from({ length: Math.ceil(liste.length / 30) }, (_, i) =>
     db().collection("push_tokens").where("uid", "in", liste.slice(i * 30, i * 30 + 30)).get()))).flatMap((s) => s.docs);
   if (!jetons.length) return 0;

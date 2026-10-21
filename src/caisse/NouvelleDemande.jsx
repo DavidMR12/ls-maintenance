@@ -491,9 +491,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </ul>
 
         {!online && <p className="text-xs font-bold text-ls-orange-700">Hors-ligne : le brouillon est gardé sur le téléphone, l’envoi se fera avec du réseau.</p>}
-        {retard.length > 0 && <p className="text-sm font-bold text-red-700 rounded-lg bg-red-50 border-2 border-red-300 p-2">⛔ {texteRetardJustificatif(retard)}</p>}
+        {retard.length > 0 && <p className="text-sm font-bold text-amber-900 rounded-lg bg-amber-50 border-2 border-amber-300 p-2">⚠️ {texteRetardJustificatif(retard).replace(/[^.]*(bloqu|impossible)[^.]*\.?/gi, "")} Pensez à les joindre (la demande n'est pas bloquée).</p>}
         <div className="flex gap-2 pt-1">
-          <button onClick={envoyer} disabled={ctl.bloquant || horsCouloir || retard.length > 0 || !!envoi || !online}
+          <button onClick={envoyer} disabled={ctl.bloquant || horsCouloir || !!envoi || !online}
             className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
             {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
             {modif ? "Renvoyer la demande" : "Envoyer la demande"}

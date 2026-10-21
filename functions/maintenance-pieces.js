@@ -10,6 +10,7 @@
 //                                   (sortie de stock + saisie « pièce changée » validée), pour le journal des mouvements
 // =============================================================
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { journaliser } from "./journal-notifications.js";
 import { getMessaging } from "firebase-admin/messaging";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import {
@@ -50,6 +51,7 @@ const prefixe = (d) => (d?.urgence && d.urgence !== "normale" ? `🔴 ${URGENCES
 async function prevenir(uids, message) {
   const liste = [...new Set(uids.filter(Boolean))];
   if (!liste.length) return 0;
+  await journaliser(liste, { ...message, url: "/?vue=pieces" }, "maintenance");
   const jetons = (await Promise.all(Array.from({ length: Math.ceil(liste.length / 30) }, (_, i) =>
     db().collection("push_tokens").where("uid", "in", liste.slice(i * 30, i * 30 + 30)).get()))).flatMap((s) => s.docs);
   if (!jetons.length) return 0;

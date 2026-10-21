@@ -20,6 +20,7 @@ import {
   banqueDe, idBanque, estDate, CATEGORIES, MODES, modeDepuisCaisse, libelleCaisse, controlerSaisieAvancee, relevesAttendus, idReleve, libelleMois, moisDe,
 } from "./shared/financier/index.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
+import { journaliser } from "./journal-notifications.js";
 import { getMessaging } from "firebase-admin/messaging";
 import { seuilsFranchis, cleAlerteDepense, bornesDepenses, dateDepense, msPeriode, PERIODES_DEPENSES } from "./shared/financier/depenses.js";
 import { formatF } from "./shared/caisse/outils.js";
@@ -240,6 +241,7 @@ const JETON_INVALIDE = new Set(["messaging/registration-token-not-registered", "
 async function prevenirCompta(message) {
   const comptes = await db().collection("utilisateurs").where("roleCaisse", "in", ["CAISSE", "RAF", "DG"]).get();
   const uids = comptes.docs.filter((c) => c.data().actif !== false).map((c) => c.id);
+  await journaliser(uids, { ...message, url: "/?module=financier" }, "financier");
   const jetons = (await Promise.all(Array.from({ length: Math.ceil(uids.length / 30) }, (_, i) =>
     db().collection("push_tokens").where("uid", "in", uids.slice(i * 30, i * 30 + 30)).get()))).flatMap((s) => s.docs);
   if (!jetons.length) return 0;

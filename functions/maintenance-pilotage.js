@@ -9,6 +9,7 @@
 //                                 responsable Maintenance (références alternatives)
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { journaliser } from "./journal-notifications.js";
 import { getMessaging } from "firebase-admin/messaging";
 import { comparerAnomalie, NATURES_ANOMALIE } from "./shared/maintenance/rapports.js";
 import { cleMateriel, GRAVITES } from "./shared/maintenance/etats.js";
@@ -33,6 +34,7 @@ function utilisateur(request) {
 async function prevenir(uids, message) {
   const liste = [...new Set(uids.filter(Boolean))];
   if (!liste.length) return 0;
+  await journaliser(liste, { ...message, url: "/?vue=dispo" }, "maintenance");
   const jetons = (await Promise.all(Array.from({ length: Math.ceil(liste.length / 30) }, (_, i) =>
     db().collection("push_tokens").where("uid", "in", liste.slice(i * 30, i * 30 + 30)).get()))).flatMap((s) => s.docs);
   if (!jetons.length) return 0;

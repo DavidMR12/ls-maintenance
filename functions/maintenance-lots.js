@@ -12,6 +12,7 @@
 //   mnt_relances_series/{date}_{site}  une relance par site et par jour
 // =============================================================
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { journaliser } from "./journal-notifications.js";
 import { getMessaging } from "firebase-admin/messaging";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { nettoyerLot, controlerLot, etatLot, ajouterSeries, peutReceptionnerLot, destinatairesLots, lotDeReprise, relancesSeries, nettoyerLignes, poserPneuEnAttente, separationFiche } from "./shared/maintenance/lots-pneus.js";
@@ -41,6 +42,7 @@ const lireCfgOps = async () => fusionnerConfigOps((await db().doc("ops_config/co
 async function prevenir(uids, message) {
   const liste = [...new Set(uids.filter(Boolean))];
   if (!liste.length) return 0;
+  await journaliser(liste, { ...message, url: "/?module=maintenance&vue=stock" }, "maintenance");
   const jetons = (await Promise.all(Array.from({ length: Math.ceil(liste.length / 30) }, (_, i) =>
     db().collection("push_tokens").where("uid", "in", liste.slice(i * 30, i * 30 + 30)).get()))).flatMap((s) => s.docs);
   if (!jetons.length) return 0;

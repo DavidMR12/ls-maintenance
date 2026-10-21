@@ -45,7 +45,7 @@ describe("Financier — statuts et droits", () => {
   const op = { categorie: "client", statut: "recu", dateReception: "2026-10-10" };
   it("reçu → déposé (assistant, photo obligatoire) → encaissé (RAF) ; annulation réservée à la RAF / Direction, avec motif", () => {
     expect(() => appliquerTransition(op, "encaisser", { date: "2026-10-12" }, { u: RAF, cfg })).toThrow(/Impossible/);
-    expect(() => appliquerTransition(op, "deposer", { date: "2026-10-11", banque: "sgbci" }, { u: CAISSE, cfg })).toThrow(/photo/);
+    expect(appliquerTransition(op, "deposer", { date: "2026-10-11", banque: "sgbci" }, { u: CAISSE, cfg }).champs.statut).toBe("depose"); // photo facultative (21/10/2026)
     const d = appliquerTransition(op, "deposer", { date: "2026-10-11", banque: "sgbci", piece: { path: "fin/pieces/x.jpg" } }, { u: CAISSE, cfg });
     expect(d.champs).toEqual({ statut: "depose", dateDepot: "2026-10-11", banque: "sgbci" });
     expect(() => appliquerTransition({ ...op, ...d.champs }, "encaisser", { date: "2026-10-13" }, { u: CAISSE, cfg })).toThrow(/RAF/);
@@ -53,7 +53,7 @@ describe("Financier — statuts et droits", () => {
     expect(e.champs.statut).toBe("encaisse");
     // Saisie directe d'un chèque déjà déposé ou encaissé : mêmes règles
     const c = { categorie: "client", dateDepot: "2026-10-11" };
-    expect(controlerSaisieAvancee(c, CAISSE, [])).toMatch(/photo/);
+    expect(controlerSaisieAvancee(c, CAISSE, [])).toBeNull(); // photo facultative (21/10/2026)
     expect(controlerSaisieAvancee(c, CAISSE, [{ path: "p" }])).toBeNull();
     expect(controlerSaisieAvancee({ ...c, dateEncaissement: "2026-10-12" }, CAISSE, [{ path: "p" }])).toMatch(/RAF/);
     expect(() => appliquerTransition(op, "annuler", { motif: "Erreur de saisie" }, { u: CAISSE, cfg })).toThrow(/RAF/);

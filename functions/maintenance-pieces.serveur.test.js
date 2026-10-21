@@ -116,7 +116,6 @@ describe("Maintenance M2 — demande de pièces (serveur)", () => {
     expect(art).toMatchObject({ statut: "active", provisoire: false, validePar: { uid: "boris" } });
     expect(art.compatibilites.at(-1)).toMatchObject({ statut: "validee_ls", source: `Visa technique de la demande ${id}` });
     expect(pdr(id).etape).toBe(3);
-    await expect(C.deciderDemandePieces(req("tano", { id, decision: "valider" }, "RAF"))).rejects.toThrow(/Devis/);
     await C.joindreDevisPieces(req("dem", { id, devis: [{ id: "d", path: "photos/caisse/devis.pdf", url: "https://firebasestorage.googleapis.com/d.pdf", nom: "Devis CFAO", pdf: true }] }));
     expect(miroir(id)).toMatchObject({ sansProforma: false, proformas: [expect.objectContaining({ nom: "Devis CFAO" })] });
     await C.deciderDemandePieces(req("tano", { id, decision: "valider" }, "RAF"));

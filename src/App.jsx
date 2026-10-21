@@ -35,6 +35,7 @@ import Tableau, { Pastille } from "./Tableau";
 import { plusieursSeries, extraireSeries, MESSAGE_UNE_SERIE } from "../functions/shared/caisse/pneus.js";
 import { CarteJournee, ControleSites } from "./maintenance/JourneeSites";
 import FicheActivite from "./FicheActivite";
+import SyntheseNotifications, { estDirectionNotif } from "./SyntheseNotifications";
 import { ficheEntree } from "./fiches";
 import { commandeMnt } from "./maintenance/maintenance-service";
 import { PNEU_CONFIGS, pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../functions/shared/maintenance/schema-pneus.js";
@@ -606,6 +607,8 @@ export default function App() {
   // Opérations : Direction, RAF, support et rôles Opérations (ops_config/config)
   const [configOps, setConfigOps] = useState(null);
   const [menuOuvert, setMenuOuvert] = useState(false);
+  // Synthèse des notifications (demande de Mme SOULAMA du 21/10/2026)
+  const [notifsOuvert, setNotifsOuvert] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState(0);
   const [majDisponible, setMajDisponible] = useState(() => !!window.__lsMajDisponible);
   const [notifStatut, setNotifStatut] = useState(() =>
@@ -1166,7 +1169,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 124 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 125 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1224,7 +1227,10 @@ export default function App() {
     );
   }
   if (modeComptes && !moduleActif) {
-    return <Portail session={session} modules={modules} onChoisir={choisirModule} onDeconnexion={seDeconnecter} version={VERSION} />;
+    return (<>
+      <Portail session={session} modules={modules} onChoisir={choisirModule} onDeconnexion={seDeconnecter} version={VERSION} onNotifications={() => setNotifsOuvert(true)} />
+      {notifsOuvert && <SyntheseNotifications session={session} onToast={showToast} onClose={() => setNotifsOuvert(false)} />}
+    </>);
   }
   if (moduleActif === "caisse" || moduleActif === "pointage" || moduleActif === "rh" || moduleActif === "operations" || moduleActif === "dossier" || moduleActif === "financier") {
     return (
@@ -1244,7 +1250,11 @@ export default function App() {
             onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
             onToast={showToast}
             onSession={setSession}
+            onNotifications={() => { setMenuOuvert(false); setNotifsOuvert(true); }}
             onClose={() => setMenuOuvert(false)} />
+        )}
+        {notifsOuvert && session && (
+          <SyntheseNotifications session={session} onToast={showToast} onClose={() => setNotifsOuvert(false)} />
         )}
         {toast && (
           <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl font-medium text-sm z-[70] max-w-[90%] text-center ${
@@ -1289,7 +1299,11 @@ export default function App() {
           onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
           onToast={showToast}
           onSession={setSession}
+          onNotifications={() => { setMenuOuvert(false); setNotifsOuvert(true); }}
           onClose={() => setMenuOuvert(false)} />
+      )}
+      {notifsOuvert && session && (
+        <SyntheseNotifications session={session} onToast={showToast} onClose={() => setNotifsOuvert(false)} />
       )}
 
       {majDisponible && (
@@ -1532,7 +1546,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
 // =====================================================================
 // PORTAIL — choix du module selon les rôles
 // =====================================================================
-function Portail({ session, modules, onChoisir, onDeconnexion, version }) {
+function Portail({ session, modules, onChoisir, onDeconnexion, version, onNotifications }) {
   const tuiles = {
     maintenance: { titre: "Maintenance", sous: "Pannes, interventions, parc, pneus, stock", icon: Wrench, couleur: "from-ls-blue-700 to-ls-blue-800" },
     caisse: { titre: "Caisse", sous: "Demandes de dépenses, validations, paiements", icon: Wallet, couleur: "from-ls-orange-500 to-ls-orange-600" },
@@ -1575,6 +1589,14 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version }) {
             </button>
           );
         })}
+        {onNotifications && (
+          <button onClick={onNotifications} className="w-full text-left rounded-2xl p-4 shadow-2xl bg-white text-ls-blue-800 flex items-center gap-3">
+            <Bell className="w-7 h-7 text-ls-orange-500" />
+            <div className="flex-1"><div className="font-black">{estDirectionNotif(session) ? "Synthèse des notifications" : "Mes notifications"}</div>
+              <div className="text-xs text-slate-500">Tous les modules · « J'ai pris connaissance »</div></div>
+            <ChevronRight className="w-5 h-5 opacity-60" />
+          </button>
+        )}
         <p className="text-center text-xs text-ls-blue-200">{version}</p>
       </div>
     </div>
@@ -1582,7 +1604,7 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version }) {
 }
 
 /** Menu du compte : rôles, changement de module, comptes (Direction), code, déconnexion */
-function MenuUtilisateur({ session, motDePassePersonnel = false, onPortail, onComptes, onDeconnexion, onToast, onClose, onSession }) {
+function MenuUtilisateur({ session, motDePassePersonnel = false, onPortail, onComptes, onNotifications, onDeconnexion, onToast, onClose, onSession }) {
   const [codeOuvert, setCodeOuvert] = useState(false);
   const [roleTest, setRoleTest] = useState(session?.roleCaisse || "");
   const [roleEnCours, setRoleEnCours] = useState(false);
@@ -1645,6 +1667,7 @@ function MenuUtilisateur({ session, motDePassePersonnel = false, onPortail, onCo
           </div>
         )}
         {onPortail && <button onClick={onPortail} className={ligne}><LayoutGrid className="w-5 h-5 text-ls-blue-700" /> Changer de module</button>}
+        {onNotifications && <button onClick={onNotifications} className={ligne}><Bell className="w-5 h-5 text-ls-blue-700" /> {estDirectionNotif(session) ? "Synthèse des notifications" : "Mes notifications"}</button>}
         {onComptes && <button onClick={onComptes} className={ligne}><Users className="w-5 h-5 text-ls-blue-700" /> Comptes du personnel</button>}
         {codeOuvert ? (
           <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
@@ -7150,7 +7173,7 @@ const isAchatEnAttente = (e) => isAchat(e) && e.validation_achat !== "validee" &
 const raisonRefusValidation = (e, me, { justificatif = true } = {}) => {
   if (e.maintenancier && e.maintenancier === me) return "Vous avez saisi cet achat : un autre responsable doit le valider.";
   if (e.paye_par && e.paye_par === me) return "Vous avez payé cet achat : un autre responsable doit le valider.";
-  if (justificatif && !e.photoURL) return "Justificatif manquant : ajoutez la photo de la facture, du reçu ou du devis.";
+  // Justificatifs facultatifs (Mme SOULAMA, 21/10/2026) : la photo de la facture n'est plus exigée pour valider un achat
   return null;
 };
 

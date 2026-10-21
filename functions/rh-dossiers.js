@@ -17,6 +17,7 @@
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
+import { journaliser } from "./journal-notifications.js";
 import { getMessaging } from "firebase-admin/messaging";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import {
@@ -73,6 +74,7 @@ const JETON_INVALIDE = new Set(["messaging/registration-token-not-registered", "
 async function prevenir(uids, message) {
   const liste = [...new Set(uids.filter(Boolean))];
   if (!liste.length) return 0;
+  await journaliser(liste, { ...message, url: "/?module=rh" }, "rh");
   const jetons = (await Promise.all(Array.from({ length: Math.ceil(liste.length / 30) }, (_, i) =>
     db().collection("push_tokens").where("uid", "in", liste.slice(i * 30, i * 30 + 30)).get()))).flatMap((s) => s.docs);
   if (!jetons.length) return 0;
