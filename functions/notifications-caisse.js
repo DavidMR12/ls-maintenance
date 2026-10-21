@@ -11,7 +11,7 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
-import { notificationValidation, notificationRepetition, notificationInfos, nomCle, fusionnerConfig } from "./shared/caisse/index.js";
+import { notificationValidation, notificationRepetition, notificationInfos, notificationRefusPaiement, nomCle, fusionnerConfig } from "./shared/caisse/index.js";
 
 const JETON_INVALIDE = new Set([
   "messaging/registration-token-not-registered",
@@ -58,6 +58,9 @@ export const onDemandeCaisseEcrite = onDocumentWritten(
     // Demande d'informations au demandeur, puis sa réponse (v108)
     const q = notificationInfos(avant, apres, event.params.id);
     if (q && q.uids.length) await envoyer(db, q.uids, q);
+    // Paiement refusé (formation du 19/10/2026, point 19)
+    const rp = notificationRefusPaiement(avant, apres, event.params.id);
+    if (rp && rp.uids.length) await envoyer(db, rp.uids, rp);
 
     const r = notificationRepetition(avant, apres, event.params.id);
     if (r) {

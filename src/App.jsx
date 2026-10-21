@@ -18,6 +18,8 @@ import { suivreConfigPointage, suivreEquipes } from "./pointage/pointage-service
 import RhApp, { accesRH } from "./rh/RhApp";
 import { MonDossier } from "./rh/DossiersRH";
 import { TYPES_INCIDENT_PNEU } from "../functions/shared/rh/tracabilite.js";
+import { suivrePersonnel } from "./caisse/caisse-service";
+import { personnesOps, estChauffeur } from "../functions/shared/operations/index.js";
 import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
 import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
 import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
@@ -400,6 +402,11 @@ const DAILY_CHECKLIST = [
     { id: "extincteur", label: "Extincteur / triangle / gilet" },
     { id: "docs_bord", label: "Documents de bord" },
   ]},
+  { group: "Lavage", items: [
+    { id: "lavage_exterieur", label: "Lavage extérieur" },
+    { id: "lavage_cabine", label: "Nettoyage cabine" },
+    { id: "lavage_moteur", label: "Lavage moteur / châssis" },
+  ]},
   { group: "Inspection visuelle", items: [
     { id: "fuites", label: "Aucune fuite (huile, gasoil, liquides)" },
     { id: "batterie", label: "Batterie (cosses, fixation)" },
@@ -408,6 +415,18 @@ const DAILY_CHECKLIST = [
     { id: "echappement", label: "Système d'échappement" },
   ]},
 ];
+
+// Formation du 19/10/2026 (point 13) : options de la maintenance journalière (cochent leurs éléments de la check-list)
+const PRESTATIONS_JOUR = [
+  { id: "lavage", label: "Lavage", groupe: "Lavage" },
+  { id: "pneus", label: "Vérification des pneus", groupe: "Pneumatiques" },
+  { id: "niveaux", label: "Vérification des niveaux", groupe: "Niveaux" },
+  { id: "freins", label: "Vérification des freins", groupe: "Freinage & direction" },
+];
+// Types de dépannage d'une panne ou d'une réparation (point 13 : soudure et électricité ajoutées)
+const TYPES_DEPANNAGE = ["Mécanique", "Électricité", "Soudure", "Pneumatique", "Hydraulique", "Carrosserie", "Autre"];
+// Saisie groupée (point 13) : plusieurs engins en une saisie, une fiche par engin
+const TYPES_GROUPABLES = ["maintenance_journaliere", "lavage", "reparation"];
 
 // Check-list de la vidange (huiles + filtres + vérifications)
 const VIDANGE_CHECKLIST = [
@@ -673,6 +692,10 @@ export default function App() {
 
   useEffect(() => suivreSession(setSession), []);
   useEffect(() => suivreAnnuaire(setAnnuaire), []);
+  // Formation du 19/10/2026 (point 12) : chauffeur concerné d'une intervention pneumatique, pris dans la liste du personnel
+  const [personnelMnt, setPersonnelMnt] = useState(null);
+  useEffect(() => (session?.uid ? suivrePersonnel(setPersonnelMnt) : undefined), [session?.uid]);
+  const chauffeursMnt = useMemo(() => personnesOps(personnelMnt?.personnel || [], []).filter(estChauffeur).map((p) => p.nom).sort(), [personnelMnt]);
   // Sites ajoutés par l'administrateur : lisibles une fois connecté
   useEffect(() => (session?.uid ? suivreSitesAjoutes(setSitesAjoutes) : undefined), [session?.uid]);
 
@@ -741,7 +764,7 @@ export default function App() {
     return () => window.removeEventListener("ls-erreur-ecriture", onErreur);
   }, []);
 
-  const handleSave = async (entry, photoFile) => {
+  const handleSave = async (entry, photoFile, autres = null) => {
     const id = entry.id || newId();
 
     let photoURL = entry.photoURL || null;
@@ -764,8 +787,9 @@ export default function App() {
     }
     // Numéro d'ordre de travail attribué au moment de l'enregistrement
     if (OT_TYPES.includes(entry.type) && !entry.ot_numero) {
-      entryToSave.ot_numero = nextOtNumber(entries);
+      entryToSave.ot_numero = nextOtNumber(autres ? [...entries, ...autres] : entries);
     }
+    if (autres) autres.unshift(entryToSave);
 
     // Écriture : confirmée par le serveur, ou gardée sur le téléphone sans réseau
     let statut;
@@ -1142,7 +1166,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 121 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 122 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1302,9 +1326,15 @@ export default function App() {
         )}
         {view === "new" && lectureSeule && <div className="p-6 text-center text-sm text-slate-600">Accès en consultation : pas de saisie dans la Maintenance.</div>}
         {view === "new" && !lectureSeule && (
-          <NewEntry me={me} entries={entries} stock={stock} preset={newPreset}
+          <NewEntry me={me} entries={entries} stock={stock} preset={newPreset} chauffeurs={chauffeursMnt}
             onSave={async (entry, photoFile) => {
-              await handleSave(entry, photoFile);
+              // Saisie groupée (formation du 19/10/2026, point 13) : une fiche par engin, liées par `groupe_saisie`
+              const liste = entry.camions_groupe;
+              if (liste?.length) {
+                const faits = []; const groupe = newId();
+                for (const c of liste) await handleSave({ ...entry, camion: c, camions_groupe: undefined, groupe_saisie: groupe, groupe_engins: liste }, photoFile, faits);
+                showToast(`✅ ${liste.length} fiches enregistrées (saisie groupée)`);
+              } else await handleSave(entry, photoFile);
               setView("home");
             }}
             onCancel={() => setView("home")} onDemandeAchat={() => setView("pieces")} />
@@ -1377,7 +1407,7 @@ export default function App() {
                 onNewReleve={(camion) => { setNewPreset({ type: "releve_compteur", camion }); setView("new"); }} />
             ) : (
               <div className="p-4">
-                <PneusView entries={entries} pneus={pneus} journalPneus={journalPneus} me={me} isAdmin={isAdmin}
+                <PneusView entries={entries} pneus={pneus} journalPneus={journalPneus} me={me} isAdmin={isAdmin} chauffeurs={chauffeursMnt}
                   onCommit={handleCommitPneus} lots={{ session, cfgOps: configOps, sites: SITES, onToast: showToast, stock }} />
               </div>
             )}
@@ -2484,7 +2514,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
 const needsMontantAchat = (type, provenance) =>
   type === "achat" || (type === "piece_changee" && provenance === "achat_direct");
 
-function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat }) {
+function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat, chauffeurs = [] }) {
   const [type, setType] = useState(preset?.type || "");
   const [camion, setCamion] = useState(preset?.camion || "");
   const [site, setSite] = useState("");
@@ -2543,6 +2573,13 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   const [coutIncident, setCoutIncident] = useState("");
   const [dateIncident, setDateIncident] = useState("");
   const [panneLiee, setPanneLiee] = useState("");
+  const [chauffeurPneu, setChauffeurPneu] = useState("");
+  const [intervenantPneu, setIntervenantPneu] = useState(MAINTENANCIERS.includes(me) ? me : "");
+  // Formation du 19/10/2026 (point 13) : options de la journalière, types de dépannage, saisie groupée
+  const [prestationsJour, setPrestationsJour] = useState([]);
+  const [typesDepannage, setTypesDepannage] = useState([]);
+  const [groupe, setGroupe] = useState(false);
+  const [camionsGroupe, setCamionsGroupe] = useState([]);
   const [dateEffet, setDateEffet] = useState("");
   const [dateExpiration, setDateExpiration] = useState("");
 
@@ -2561,7 +2598,16 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   const uncheckAll = () => setChecklist([]);
 
   // Réinitialiser la check-list quand on change de type
-  useEffect(() => { setChecklist([]); }, [type]);
+  useEffect(() => { setChecklist([]); setPrestationsJour([]); setTypesDepannage([]); if (!TYPES_GROUPABLES.includes(type)) setGroupe(false); }, [type]);
+  const basculerPrestation = (p) => {
+    const ids = (DAILY_CHECKLIST.find((g) => g.group === p.groupe)?.items || []).map((i) => i.id);
+    const actif = prestationsJour.includes(p.id);
+    setPrestationsJour((l) => (actif ? l.filter((x) => x !== p.id) : [...l, p.id]));
+    setChecklist((l) => (actif ? l.filter((x) => !ids.includes(x)) : [...new Set([...l, ...ids])]));
+  };
+  const groupable = TYPES_GROUPABLES.includes(type);
+  const enGroupe = groupable && groupe;
+  const aEngin = enGroupe ? camionsGroupe.length >= 2 : !!camion;
 
   useEffect(() => {
     setOtNature(type === "vidange" ? "Préventif" : "Correctif");
@@ -2607,7 +2653,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   const requiresClosure = typeObj?.requiresClosure;
   const engin = getEngin(camion);
   // Un attelage n'a pas de compteur ; sinon on n'affiche que le compteur de l'engin (km ou heures)
-  const showCounters = COUNTER_TYPES.includes(type) && !(engin && !engin.compteur);
+  const showCounters = COUNTER_TYPES.includes(type) && !(engin && !engin.compteur) && !enGroupe;
   const showKm = !engin || engin.compteur === "km";
   const showHeures = !engin || engin.compteur === "h";
   const isReleve = type === "releve_compteur";
@@ -2630,14 +2676,15 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
     && (pickFromStock ? stockItem && !qteTooHigh : true)
     && (isRebut ? description.trim().length > 0 : true)
     && (isRecue ? site : true)
-    && (isDaily ? (description.trim().length > 0 && checklist.length > 0 && camion) : true)
+    && (isDaily ? (description.trim().length > 0 && checklist.length > 0 && aEngin) : true)
     && (isDaily ? appoints.every((a) => a.liquide) : true)
     && (isVidange ? (description.trim().length > 0 && checklist.length > 0 && camion && (km || heures)) : true)
     && (isReleve ? (camion && (km || heures)) : true)
     && (isDocAdmin ? (camion && dateExpiration) : true)
-    && (isIncidentPneu ? (camion && incidentType && positionPneu.trim() && description.trim().length > 0) : true)
+    && (isIncidentPneu ? (camion && incidentType && positionPneu.trim() && description.trim().length > 0 && chauffeurPneu.trim() && intervenantPneu) : true)
     && (isAccident ? (camion && accidentType && accidentGravite && description.trim().length > 0) : true)
-    && (isLavage ? camion : true)
+    && (isLavage ? aEngin : true)
+    && (enGroupe ? camionsGroupe.length >= 2 : true)
     && (estAchat ? fournisseur.trim().length > 0 : true)
     && (repetitions.length ? motifRepetition.trim().length >= 4 : true)
     && (TYPES_SIGNES.includes(type) ? !!signature : true)
@@ -2665,7 +2712,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
       ts: new Date().toISOString(),
       type,
       maintenancier: me,
-      camion: camion || null,
+      camion: (enGroupe ? camionsGroupe[0] : camion) || null,
+      camions_groupe: enGroupe ? camionsGroupe : undefined,
       site: site || null,
       ...(site === "Hors site" && lieuHorsSite.trim() ? { lieu: lieuHorsSite.trim() } : {}),
       description: description.trim() || null,
@@ -2714,6 +2762,11 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
       cout_incident: isIncidentPneu ? toNum(coutIncident) : undefined,
       date_incident: isIncidentPneu ? (dateIncident ? new Date(dateIncident).toISOString() : new Date().toISOString()) : undefined,
       panne_liee: isIncidentPneu ? panneLiee || null : undefined,
+      // Formation du 19/10/2026 (point 12) : intervention liée au maintenancier, attribuée au chauffeur (dossier RH)
+      chauffeur_nom: isIncidentPneu ? chauffeurPneu.trim() : undefined,
+      intervenant_pneu: isIncidentPneu ? String(intervenantPneu).split(" (")[0] : undefined,
+      prestations_jour: isDaily && prestationsJour.length ? prestationsJour.map((id) => PRESTATIONS_JOUR.find((p) => p.id === id)?.label || id) : undefined,
+      types_depannage: (type === "panne" || type === "reparation") && typesDepannage.length ? typesDepannage : undefined,
       // Accident / incident (V5 §9) : l'immobilisation rend le matériel indisponible (panne ou arrêt complet)
       accident_type: isAccident ? accidentType : undefined,
       accident_gravite: isAccident ? accidentGravite : undefined,
@@ -2781,7 +2834,27 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             <SectionLabel>
               2. Immatriculation {type === "piece_recue" || type === "rebut" ? "(optionnel)" : ""}
             </SectionLabel>
+            {groupable && (
+              <label className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-700">
+                <input type="checkbox" checked={groupe} onChange={(e) => { setGroupe(e.target.checked); if (e.target.checked && camion && !camionsGroupe.includes(camion)) setCamionsGroupe([camion]); }} className="w-5 h-5" />
+                Saisie groupée : plusieurs engins (une fiche par engin)
+              </label>
+            )}
+            {enGroupe ? (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {camionsGroupe.map((c) => (
+                    <span key={c} className="px-2 py-1 rounded-lg bg-ls-blue-700 text-white text-xs font-mono font-bold flex items-center gap-1">{c}
+                      <button type="button" onClick={() => setCamionsGroupe((l) => l.filter((x) => x !== c))} aria-label={`Retirer ${c}`} className="ml-1 font-black">×</button></span>
+                  ))}
+                  {!camionsGroupe.length && <span className="text-xs text-slate-500">Ajoutez au moins deux engins.</span>}
+                </div>
+                <EnginSelect value="" emptyLabel="+ Ajouter un engin" onChange={(v) => { if (v && !camionsGroupe.includes(v)) setCamionsGroupe((l) => [...l, v]); }} />
+                <p className="text-[11px] text-slate-500">{camionsGroupe.length} engin(s) : la même saisie (check-list, description, photo) est enregistrée pour chacun. Les compteurs se saisissent fiche par fiche.</p>
+              </div>
+            ) : (
             <EnginSelect value={camion} onChange={(v) => { setCamion(v); if (v) setAchatGeneral(false); }} />
+            )}
             {type === "achat" && !camion && (
               <label className="mt-2 flex items-center gap-2 text-sm text-slate-700">
                 <input type="checkbox" checked={achatGeneral} onChange={(e) => setAchatGeneral(e.target.checked)}
@@ -2915,7 +2988,22 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                   </Select>
                 </div>
               )}
-              <p className="text-xs text-rose-900 italic">Décrivez les circonstances (rubrique Description, obligatoire) et joignez une photo du pneu. Le nombre d'incidents n'établit jamais une faute.</p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <SectionLabel>Chauffeur concerné <span className="text-red-600">*</span></SectionLabel>
+                  <ChoixChauffeur value={chauffeurPneu} onChange={setChauffeurPneu} chauffeurs={chauffeurs}
+                    className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!chauffeurPneu.trim() ? "border-red-300" : "border-slate-200"}`} />
+                </div>
+                <div>
+                  <SectionLabel>Maintenancier intervenant <span className="text-red-600">*</span></SectionLabel>
+                  <Select value={intervenantPneu} onChange={(e) => setIntervenantPneu(e.target.value)}
+                    className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!intervenantPneu ? "border-red-300" : "border-slate-200"}`}>
+                    <option value="">—</option>
+                    {MAINTENANCIERS_GROUPES.map((g) => <optgroup key={g.categorie} label={g.categorie}>{g.membres.map((m) => <option key={m} value={m}>{m.split(" (")[0]}</option>)}</optgroup>)}
+                  </Select>
+                </div>
+              </div>
+              <p className="text-xs text-rose-900 italic">Décrivez les circonstances (rubrique Description, obligatoire) et joignez une photo du pneu. L'incident figure dans le dossier RH du chauffeur ; le nombre d'incidents n'établit jamais une faute.</p>
             </section>
           )}
 
@@ -3070,6 +3158,17 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {/* Ordre de travail : nature, priorité, intervenants, dépenses */}
+          {(type === "panne" || type === "reparation") && (
+            <section>
+              <SectionLabel>Type de dépannage <span className="text-slate-400 normal-case font-normal">(plusieurs possibles)</span></SectionLabel>
+              <div className="flex flex-wrap gap-1.5">
+                {TYPES_DEPANNAGE.map((t) => (
+                  <button key={t} type="button" onClick={() => setTypesDepannage((l) => (l.includes(t) ? l.filter((x) => x !== t) : [...l, t]))}
+                    className={`px-3 py-2 rounded-lg text-xs font-bold border-2 ${typesDepannage.includes(t) ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white text-slate-600 border-slate-200"}`}>{t}</button>
+                ))}
+              </div>
+            </section>
+          )}
           {isOt && (
             <section className="rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -3254,6 +3353,17 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </label>
           </section>
 
+          {isDaily && (
+            <section>
+              <SectionLabel>Prestations du jour <span className="text-slate-400 normal-case font-normal">(cochent la check-list)</span></SectionLabel>
+              <div className="grid grid-cols-2 gap-1.5">
+                {PRESTATIONS_JOUR.map((p) => (
+                  <button key={p.id} type="button" onClick={() => basculerPrestation(p)}
+                    className={`py-2.5 rounded-lg text-xs font-bold border-2 ${prestationsJour.includes(p.id) ? "bg-teal-700 text-white border-teal-700" : "bg-white text-slate-600 border-slate-200"}`}>{p.label}</button>
+                ))}
+              </div>
+            </section>
+          )}
           {isDaily && <SectionAppoint appoints={appoints} onChange={setAppoints} />}
 
           {hasChecklist && (
@@ -3451,6 +3561,17 @@ function EnginSelect({ value, onChange, compact, emptyLabel = "— Sélectionner
       </Select>
       {!compact && <TruckIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />}
     </div>
+  );
+}
+
+/** Chauffeur concerné (formation du 19/10/2026, point 12) : liste du personnel, sinon saisie libre */
+function ChoixChauffeur({ value, onChange, chauffeurs, className }) {
+  if (!chauffeurs.length) return <input value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} placeholder="Nom du chauffeur" className={className} />;
+  return (
+    <Select value={value} onChange={(e) => onChange(e.target.value)} className={className} recherche>
+      <option value="">— Choisir le chauffeur —</option>
+      {chauffeurs.map((n) => <option key={n} value={n}>{n}</option>)}
+    </Select>
   );
 }
 
@@ -4211,7 +4332,7 @@ const pneuJournalBase = (ctx) => ({
   ts: new Date(`${ctx.date}T${ctx.heure}:00`).toISOString(),
   date: ctx.date, heure: ctx.heure,
   site: ctx.site || "", immat: ctx.immat || "", km: ctx.km ?? null,
-  pneumaticien: ctx.pneumaticien || "", superviseur: ctx.superviseur || "",
+  pneumaticien: ctx.pneumaticien || "", superviseur: ctx.superviseur || "", chauffeur: ctx.chauffeur || "",
   bon: ctx.bon || "", obs: ctx.obs || "", saisiPar: ctx.saisiPar || "",
 });
 
@@ -4385,7 +4506,7 @@ const PNEU_CSV_COLONNES = [
   ["SCULPTURE RETIRE (mm)", (l) => l.sculptRetire], ["DESTINATION PNEU RETIRE", (l) => l.destination],
   ["N° SERIE PNEU POSE", (l) => l.seriePose], ["ETAT PNEU POSE", (l) => l.etatPose],
   ["MARQUE / DIMENSION", (l) => l.dimension], ["SCULPTURE POSE (mm)", (l) => l.sculptPose],
-  ["PNEUMATICIEN", (l) => l.pneumaticien], ["SUPERVISEUR", (l) => l.superviseur],
+  ["PNEUMATICIEN", (l) => l.pneumaticien], ["CHAUFFEUR", (l) => l.chauffeur], ["SUPERVISEUR", (l) => l.superviseur],
   ["N° BON / FACTURE", (l) => l.bon], ["OBSERVATIONS", (l) => l.obs],
 ];
 
@@ -4438,7 +4559,7 @@ async function importerInventaireInitial(pneus, me, onCommit) {
 }
 
 // ---------- Écran ----------
-function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit, lots }) {
+function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit, lots, chauffeurs = [] }) {
   const [tab, setTab] = useState("schema");
   const [sheet, setSheet] = useState(null); // { kind, ...contexte }
 
@@ -4468,7 +4589,7 @@ function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit, lots }
       {tab === "journal" && <PneusJournalTab journalPneus={journalPneus} />}
 
       {sheet && (
-        <PneuSheet sheet={sheet} pneus={pneus} entries={entries} journalPneus={journalPneus} me={me}
+        <PneuSheet sheet={sheet} pneus={pneus} entries={entries} journalPneus={journalPneus} me={me} chauffeurs={chauffeurs}
           onCommit={onCommit} onClose={() => setSheet(null)} />
       )}
     </div>
@@ -4730,7 +4851,7 @@ function PneusJournalTab({ journalPneus }) {
           { titre: "Km", classe: "text-right", rendu: (l) => (l.km != null ? fmtNum(l.km) : "—") },
           { titre: "Site", rendu: (l) => l.site || "—" },
           { titre: "Intervenants · observations", rendu: (l) => (
-            <span className="text-xs text-slate-600">{[l.pneumaticien && l.pneumaticien.split(" (")[0], l.superviseur && `sup. ${l.superviseur.split(" (")[0]}`, l.bon && `bon ${l.bon}`, l.obs].filter(Boolean).join(" · ") || "—"}
+            <span className="text-xs text-slate-600">{[l.pneumaticien && l.pneumaticien.split(" (")[0], l.chauffeur && `chauffeur ${l.chauffeur}`, l.superviseur && `sup. ${l.superviseur.split(" (")[0]}`, l.bon && `bon ${l.bon}`, l.obs].filter(Boolean).join(" · ") || "—"}
               {l.photoURL && <a href={l.photoURL} target="_blank" rel="noreferrer" className="ml-1 font-bold text-ls-blue-700">📷</a>}</span>
           ) },
         ]} />
@@ -4739,14 +4860,14 @@ function PneusJournalTab({ journalPneus }) {
 }
 
 /** Feuille d'action (monte du bas) : un formulaire par type d'opération */
-function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose }) {
+function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], onCommit, onClose }) {
   const { kind } = sheet;
   const surCamion = ["changer", "poser", "reparer", "retirer", "permuter"].includes(kind);
   const last = surCamion ? kmConnu(entries, journalPneus, sheet.immat) : null;
   const t = sheet.tire;
   const [f, setF] = useState({
     date: todayISO(), heure: nowHHMM(), km: last ? String(last.value) : "", site: "",
-    pneumaticien: /neumaticien/i.test(me) ? me : "", superviseur: "", bon: "", obs: "",
+    pneumaticien: /neumaticien/i.test(me) ? me : MAINTENANCIERS.includes(me) ? me : "", superviseur: "", bon: "", obs: "", chauffeur: "",
     motif: kind === "permuter" ? "PERMUTATION PREVENTIVE" : "", sculptRetire: "", destination: "",
     mode: "place", poseSource: "stock", poseSerial: "",
     etat: t?.etat || "NEUF", dimension: t?.dimension || "", marque: t?.marque || "",
@@ -4775,11 +4896,14 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
   const submit = async () => {
     const ctx = {
       date: f.date, heure: f.heure, site: f.site, immat: sheet.immat || "", km: toNum(f.km),
-      pneumaticien: f.pneumaticien, superviseur: f.superviseur, bon: f.bon.trim(), obs: f.obs.trim(), saisiPar: me,
+      pneumaticien: f.pneumaticien, superviseur: f.superviseur, bon: f.bon.trim(), obs: f.obs.trim(), saisiPar: me, chauffeur: f.chauffeur.trim(),
     };
     let op;
     try {
       if (surCamion && ctx.km == null) throw new Error("Le kilométrage est obligatoire.");
+      // Formation du 19/10/2026 (point 12) : chaque intervention est liée au maintenancier et attribuée au chauffeur (dossier RH)
+      if (surCamion && !ctx.pneumaticien) throw new Error("Indiquez le maintenancier (pneumaticien) qui fait l'intervention.");
+      if (surCamion && !ctx.chauffeur) throw new Error("Indiquez le chauffeur concerné (il figure dans son dossier RH).");
       const pose = f.poseSource === "stock"
         ? { serial: f.poseSerial }
         : { serial: f.poseSerial, etat: f.etat, dimension: f.dimension.trim(), marque: f.marque, sculpture: num(f.sculpture) };
@@ -5057,7 +5181,13 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, onCommit, onClose 
                   <option value="">—</option>{SITES.map((s) => <option key={s}>{s}</option>)}
                 </Select>
               </div>
-              <PersonSelect k="pneumaticien" label="Pneumaticien" />
+              <PersonSelect k="pneumaticien" label={surCamion ? "Maintenancier / pneumaticien *" : "Pneumaticien"} />
+              {surCamion && (
+                <div>
+                  <Lbl>Chauffeur concerné *</Lbl>
+                  <ChoixChauffeur value={f.chauffeur} onChange={(v) => set("chauffeur", v)} chauffeurs={chauffeurs} className={`${fieldCls} ${!f.chauffeur ? "!border-red-300" : ""}`} />
+                </div>
+              )}
               <PersonSelect k="superviseur" label="Superviseur" />
               <div>
                 <Lbl>N° bon / facture</Lbl>

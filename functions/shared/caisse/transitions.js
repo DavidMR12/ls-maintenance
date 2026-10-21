@@ -9,7 +9,7 @@ import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, ne
 import { moisDe } from "./outils.js";
 import { peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe } from "./groupe.js";
 import {
-  peutValider, peutRefuser, peutPayer, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
+  peutValider, peutRefuser, peutPayer, peutRefuserPaiement, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, annulationParDemandeur, infosEnAttente, peutDemanderInfos, peutRepondreInfos,
 } from "./permissions.js";
 import { etatDe } from "./etat.js";
@@ -120,6 +120,19 @@ export function refuser(d, u, config, { now, motif }) {
   c.statut = "refuse";
   c.refus = { at: now, by: signature(u), motif: m };
   c.histo.push(histo(u, now, "Refusée", m));
+  c.updatedAt = now;
+  return c;
+}
+
+/** Paiement refusé (point 19) : la demande revient au demandeur, qui la corrige et la renvoie (circuit repris au début) */
+export function refuserPaiement(d, u, config, { now, motif }) {
+  if (!peutRefuserPaiement(d, u)) refus("Vous ne pouvez pas refuser le paiement de cette demande.");
+  const m = String(motif || "").trim();
+  if (m.length < 4) refus("Indiquez le motif du refus de paiement.");
+  const c = copie(d);
+  c.statut = "refuse";
+  c.refus = { at: now, by: signature(u), motif: m, paiement: true };
+  c.histo.push(histo(u, now, "Paiement refusé — renvoyée au demandeur pour correction", m));
   c.updatedAt = now;
   return c;
 }

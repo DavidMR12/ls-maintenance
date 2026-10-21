@@ -7,7 +7,7 @@
 import Select from "../Select";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText, FolderOpen,
+  User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText, FolderOpen, Flag,
 } from "lucide-react";
 import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
@@ -22,6 +22,8 @@ import {
 import { suivreConfigRH, suivreAbsences, suivreConges, envoyerPieceRH, envoyerCertificatRH, lienCertificat, commandeRH } from "./rh-service";
 import { exporterAbsences, exporterFicheAgent, libelleMoisRH } from "./pdf-rh";
 import { useDossiers, Dossiers, AlertesEcheances, ReferentielPieces } from "./DossiersRH";
+import { SignalementsRH } from "./SignalementsRH";
+import { personnesOps } from "../../functions/shared/operations/index.js";
 
 export { accesRH };
 
@@ -54,9 +56,11 @@ export default function RhApp({ session, onMenu, onToast }) {
   // Tout le personnel (lot RH2 : absences des conducteurs saisies par les RH)
   const agents = useMemo(() => agentsRH(personnel?.personnel || [], utilisateurs, { tous: true }), [personnel, utilisateurs]);
   const lignes = useMemo(() => lignesPointage(absences || [], conges), [absences, conges]);
+  // Point 18 (formation du 19/10/2026) : personnes des signalements et courriers (même liste que les Opérations)
+  const personnesSignalement = useMemo(() => personnesOps(personnel?.personnel || [], utilisateurs), [personnel, utilisateurs]);
   // Navigation : Tableau, Absences, Congés, Agents (administratifs), Dossiers (tout le personnel, RH V2) ;
   // Paramètres depuis le Tableau
-  const vues = ["tableau", "pointage", "conges", "agents", "dossiers"];
+  const vues = ["tableau", "pointage", "conges", "agents", "dossiers", "signalements"];
   const [vue, setVue] = useState("tableau");
   const [dossierOuvert, setDossierOuvert] = useState(null);
   const [ficheAgent, setFicheAgent] = useState(null);
@@ -101,13 +105,14 @@ export default function RhApp({ session, onMenu, onToast }) {
           ? <FicheAgent {...ctx} cle={ficheAgent} onRetour={() => setFicheAgent(null)} />
           : <ListeAgents {...ctx} />)}
         {vue === "param" && <Parametres {...ctx} />}
+        {vue === "signalements" && <SignalementsRH personnes={personnesSignalement} onToast={onToast} />}
         </>)}
       </main>
 
       {ouvert && <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-        <div className="max-w-3xl mx-auto grid grid-cols-5">
+        <div className="max-w-3xl mx-auto grid grid-cols-6">
           {vues.map((v) => {
-            const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], dossiers: [FolderOpen, "Dossiers"] }[v];
+            const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], dossiers: [FolderOpen, "Dossiers"], signalements: [Flag, "Signalés"] }[v];
             return (
               <button key={v} onClick={() => { setVue(v); if (v === "agents") setFicheAgent(null); if (v === "dossiers") setDossierOuvert(null); }}
                 className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>

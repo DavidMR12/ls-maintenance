@@ -99,6 +99,16 @@ export function peutPayer(d, u) {
   if (d.statut !== "valide" || d.paiement) return false;
   return estPayeur(u);
 }
+/**
+ * « Refuser le paiement » (formation du 19/10/2026, point 19 ; règle de David du 21/10/2026) : à côté de « Marquer
+ * payé », pour la caisse habilitée à payer, la RAF et la Direction ; motif obligatoire ; la demande revient au
+ * demandeur, qui la corrige et la renvoie (le circuit repart du début).
+ */
+export function peutRefuserPaiement(d, u) {
+  if (d.statut !== "valide" || d.paiement) return false;
+  return estPayeur(u) || a(u, "RAF") || a(u, "DG");
+}
+export const paiementRefuse = (d) => d?.statut === "refuse" && d?.refus?.paiement === true;
 
 // Après paiement, deux documents (cahier SAF, point 2) :
 //  - le reçu de paiement ou la preuve de transfert (Wave, banque), joint par la caisse — au paiement

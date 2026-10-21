@@ -380,8 +380,11 @@ export const onAffectationVehicule = onDocumentWritten({ document: "ops_affectat
   const ref = db().doc(`mnt_parc/${cle}`);
   const s = await ref.get();
   const site = a?.statut === "actif" ? a.contexte : null;
-  if (s.exists && s.data().site === site) return;
-  await ref.set(s.exists ? { site } : { cle, immat: a?.nom || cle, categorie: "camion", site, etat: "a_confirmer", depuis: Date.now(), episode: null, retour: null, confirmeLe: null, panneActive: null, creneauOps: null }, { merge: true });
+  // Formation du 19/10/2026 (point 8) : engin déclaré par les Opérations, sous-traitant (entre parenthèses)
+  const infos = a ? { ...(a.nature ? { categorie: a.nature === "engin" ? "engin" : "camion" } : {}), sousTraitant: a.sousTraitant || null, ...(a.modele ? { marque: a.modele } : {}) } : {};
+  const m = s.exists ? s.data() : null;
+  if (m && m.site === site && Object.entries(infos).every(([k, x]) => (m[k] ?? null) === (x ?? null))) return;
+  await ref.set(m ? { site, ...infos } : { cle, immat: a?.nom || cle, categorie: "camion", ...infos, site, etat: "a_confirmer", depuis: Date.now(), episode: null, retour: null, confirmeLe: null, panneActive: null, creneauOps: null }, { merge: true });
 });
 
 const champsMetier = ["statut", "description", "diag_systeme", "diag_sous_systeme", "diag_composant", "diag_symptome", "diag_gravite", "diag_cause", "diag_action", "photoURL", "closed_at"];

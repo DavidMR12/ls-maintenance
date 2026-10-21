@@ -119,7 +119,9 @@ export function incidentsMaintenance(entries = []) {
     if (e.type === "incident_pneu" && e.camion) {
       res.push({ id: e.id, type: "pneu", at: msDe(e.date_incident || e.ts), immat: cleImmat(e.camion), immatAffichee: e.camion, site: e.site || "",
         description: e.description || "", nature: e.incident_type || "autre", position: e.position_pneu || "", serie: e.serie_pneu || "",
-        cout: e.cout_incident ?? null, panne: e.panne_liee || null, photo: e.photoURL || null });
+        cout: e.cout_incident ?? null, panne: e.panne_liee || null, photo: e.photoURL || null,
+        // Formation du 19/10/2026 (point 12) : chauffeur concerné et maintenancier déclarés à la saisie
+        chauffeur: e.chauffeur_nom || null, maintenancier: e.intervenant_pneu || (e.maintenancier ? String(e.maintenancier).split(" (")[0] : null) });
     }
   }
   return res.filter((x) => Number.isFinite(x.at));
@@ -134,6 +136,8 @@ export function attribuerIncident(incident, sessions, liens = {}) {
   const lien = liens[incident.id];
   if (lien?.statut === "confirme" && lien.matricule) return { statut: "confirme", matricule: lien.matricule, source: "manuel", par: lien.par || null };
   if (lien?.statut === "non_determine") return { statut: "non_determine", source: "manuel", par: lien.par || null };
+  // Chauffeur déclaré par la Maintenance (déclaration pneumatique, point 12) : attribué, corrigeable par un lien manuel
+  if (incident.chauffeurMatricule) return { statut: "confirme", matricule: incident.chauffeurMatricule, source: "declaration" };
   const couvrants = sessions.filter((s) => s.source === "convoi" && s.immat === incident.immat && s.debut <= incident.at && incident.at <= (s.fin ?? s.debut + JOUR_MS));
   const mats = [...new Set(couvrants.map((s) => s.matricule))];
   if (mats.length === 1) return { statut: "confirme", matricule: mats[0], source: "convoi", convoi: couvrants[0].convoi };
@@ -198,3 +202,23 @@ export function compteursTrimestre({ trimestre, pannes = [], pneus = [], episode
   return { trimestre, du, au, compteurs, signaux };
 }
 export const cleSignal = (matricule, trimestre, indicateur) => `${matricule}_${trimestre}_${indicateur}`;
+
+/**
+ * Interventions pneumatiques du registre (journal_pneus : changement, pose, réparation, retrait, permutation) : chaque
+ * ligne liée au maintenancier (pneumaticien) et attribuée au chauffeur concerné (formation du 19/10/2026, point 12).
+ * Pour la fiche RH : listées, jamais comptées comme incident (seul l'« Incident pneu » compte dans les signaux).
+ * `resoudreNom(nom)` → matricule ou null. Renvoie [{ matricule, role: "chauffeur" | "maintenancier", ... }].
+ */
+export function interventionsPneus(lignes = [], resoudreNom = () => null) {
+  const res = [];
+  for (const l of lignes) {
+    if (!l.immat) continue;
+    const base = { id: l.id, date: l.date || String(l.ts || "").slice(0, 10), immat: l.immat, site: l.site || "", type: l.type || "", position: l.position || "",
+      serie: l.serieRetire || l.seriePose || "", chauffeur: l.chauffeur || "", maintenancier: l.pneumaticien ? String(l.pneumaticien).split(" (")[0] : "" };
+    const mc = l.chauffeur ? resoudreNom(l.chauffeur) : null;
+    const mm = base.maintenancier ? resoudreNom(base.maintenancier) : null;
+    if (mc) res.push({ ...base, matricule: mc, role: "chauffeur" });
+    if (mm && mm !== mc) res.push({ ...base, matricule: mm, role: "maintenancier" });
+  }
+  return res.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}

@@ -188,10 +188,10 @@ export function tableauDisponibilite(materiels, { site = "", categorie = "", mai
     if (categorie && m.categorie !== categorie) continue;
     const s = m.site || "Non affecté";
     if (site && s !== site) continue;
-    if (!parSite.has(s)) parSite.set(s, { site: s, total: 0, etats: Object.fromEntries(ORDRE_ETATS.map((e) => [e, 0])), pannesActives: 0, attentePanne: 0, plus48: 0, materiels: [] });
+    if (!parSite.has(s)) parSite.set(s, { site: s, total: 0, sousTraitants: 0, etats: Object.fromEntries(ORDRE_ETATS.map((e) => [e, 0])), pannesActives: 0, attentePanne: 0, plus48: 0, materiels: [] });
     const x = parSite.get(s);
     const etat = etatAffiche(m, maintenant);
-    x.total++; x.etats[etat]++; x.materiels.push({ ...m, etatAffiche: etat });
+    x.total++; x.etats[etat]++; if (m.sousTraitant) x.sousTraitants++; x.materiels.push({ ...m, etatAffiche: etat });
     if (m.panneActive) x.pannesActives++;
     if (etat === "attente_piece" && m.panneActive) x.attentePanne++;
     if (m.episode?.debut && estIndisponible(etat) && plusDe48h(m.episode.debut, maintenant)) x.plus48++;

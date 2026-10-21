@@ -21,7 +21,7 @@ import { msDe } from "./shared/caisse/index.js";
 import {
   HORS_SITE, contextesOps, fusionnerConfigOps, personnesOps, clePersonneOps, cleVehiculeOps, estChauffeur,
   peutEcrireSur, peutDeclarerEquipe, peutPreenregistrer, ecritPartout, peutParametrerOps,
-  estSiteConvoi, peutConvoyer, idJournee, lignesARelancer, joursDeRetard, NOMS_DESTINATAIRES_PRODUCTION, productionRenseignee,
+  estSiteConvoi, peutConvoyer, infosVehicule, idJournee, lignesARelancer, joursDeRetard, NOMS_DESTINATAIRES_PRODUCTION, productionRenseignee,
   conflitAffectation, messageConflit, controlerHorsSite, controlerPreenregistrement, preOuvert, controlerHeureReelle,
   idConvoi, nettoyerLigneConvoi, controlerConvoi, conducteurDe, controlerArriveeConvoi, dureeConvoi, chevauche,
   ETATS_CAMION, controlerEtatCamion, conflitEtat, indisponibiliteA, SERVICES_EQUIPE, controlerEquipe, servicesManquants,
@@ -58,7 +58,8 @@ async function ressourceDe(v) {
   if (v.type === "vehicule") {
     const immat = texte(v.immat, 30).toUpperCase();
     if (immat.length < 3) refus("Immatriculation manquante.", "invalid-argument");
-    return { type: "vehicule", cle: cleVehiculeOps(immat), nom: immat };
+    // Formation du 19/10/2026 (point 8) : engin ou camion, sous-traitant éventuel, modèle (véhicule hors registre)
+    return { type: "vehicule", cle: cleVehiculeOps(immat), nom: immat, ...infosVehicule(v) };
   }
   const p = (await lirePersonnes()).find((x) => x.cle === v.cle);
   if (!p) refus("Choisir la personne dans la liste du personnel.", "invalid-argument");
@@ -110,7 +111,13 @@ async function activer(u, cfg, ressource, cible, { fermerAvant = false, motif = 
       const c = conflitAffectation(active, cible);
       if (c) return c;
     }
-    if (active && active.contexte === cible.contexte && !active.transit && active.statut === "actif") return null; // déjà là
+    if (active && active.contexte === cible.contexte && !active.transit && active.statut === "actif") {
+      // Déjà là : seules les informations du véhicule (nature, sous-traitant, modèle) peuvent être complétées
+      if (ressource.type === "vehicule" && ["nature", "sousTraitant", "modele"].some((k) => (active[k] ?? null) !== (ressource[k] ?? null) && (ressource[k] || active[k]))) {
+        tx.update(ref, { nature: ressource.nature, sousTraitant: ressource.sousTraitant, modele: ressource.modele, majLe: Date.now() });
+      }
+      return null;
+    }
     if (active?.statut === "actif") {
       tx.set(db().collection("ops_mouvements").doc(), { ...active, cle: ressource.cle, statut: "clos", jusqu: at, closPar: signature(u), motifCloture: motif || "Transfert" });
       if (active.sejourId) tx.update(db().doc(`ops_sejours/${active.sejourId}`), { departAt: at, clos: true, closPar: signature(u) });
@@ -121,6 +128,7 @@ async function activer(u, cfg, ressource, cible, { fermerAvant = false, motif = 
       cle: ressource.cle, type: ressource.type, nom: ressource.nom, poste: ressource.poste || "", uid: ressource.uid || null, statut: "actif",
       contexte: cible.contexte, lieu: cible.lieu || "", mission: cible.mission || "", transit: !!cible.transit,
       preenregistrementId: cible.preenregistrementId || null, depuis: at, sejourId: sejourRef?.id || null,
+      ...(ressource.type === "vehicule" ? { nature: ressource.nature || "camion", sousTraitant: ressource.sousTraitant || null, modele: ressource.modele || "" } : {}),
       par: signature(u), majLe: Date.now(),
     });
     journal(tx, u, cible.transit ? "Départ / transit" : "Affectation", { cle: ressource.cle, nom: ressource.nom, contexte: cible.contexte, lieu: cible.lieu || "", avant: active?.statut === "actif" ? active.contexte : null });
@@ -354,11 +362,10 @@ async function confirmerArrivee(request) {
   if (erreur) refus(erreur);
   const retroArrivee = controlerRetroactif(u, at);
   const ressource = pre ? { type: "personne", cle: pre.cle, nom: pre.nom, poste: pre.poste, uid: pre.uid || null } : await ressourceDe({ type: "personne", cle: texte(v.cle, 90) });
+  // Formation du 19/10/2026 (point 8) : l'arrivée sans pré-enregistrement est ouverte à tout le personnel (chauffeurs
+  // compris), confirmée visuellement sur place par le superviseur du site d'accueil ; pour un chauffeur, motif tracé
   const exception = !pre && ressource.chauffeur;
-  if (exception) {
-    if (!ecritPartout(u, cfg)) refus("Chauffeur non pré-enregistré : arrivée refusée. Seuls le responsable des opérations ou le coordinateur peuvent régulariser, avec un motif.");
-    if (texte(v.motif).length < 4) refus("Régularisation exceptionnelle : motif obligatoire.");
-  }
+  if (exception && texte(v.motif).length < 4) refus("Chauffeur arrivé sans pré-enregistrement : indiquer le motif (ex. monté plus tôt, présence constatée sur le site).");
   await activer(u, cfg, ressource, { contexte: site, preenregistrementId: refPre?.id || null, depuis: Date.parse(at) }, { motif: texte(v.motif) });
   if (retroArrivee) await tracerRetroactif(u, ressource, site, at, "Arrivée confirmée");
   // Formation du 19/10/2026 (point 10) : arrivée constatée après la date prévue → alerte Opérations, service financier, Direction
@@ -371,8 +378,8 @@ async function confirmerArrivee(request) {
   }
   if (refPre) await refPre.update({ etat: "arrive", arriveeAt: Date.parse(at), ...(retard ? { retardJours: retard } : {}), histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `Arrivée confirmée à ${site} le ${quand(at)}` }) });
   if (exception) {
-    await db().collection("ops_journal").add({ at: Date.now(), par: signature(u), action: "Arrivée sans pré-enregistrement (régularisation exceptionnelle)", cle: ressource.cle, nom: ressource.nom, contexte: site, motif: texte(v.motif) });
-    await prevenir(cfg.preenregistreurs.map((x) => x.uid), { titre: `Arrivée non pré-enregistrée : ${ressource.nom}`, corps: `${site} · régularisée par ${u.nom} · ${texte(v.motif)}`, tag: `ops-exception-${ressource.cle}` }).catch(() => {});
+    await db().collection("ops_journal").add({ at: Date.now(), par: signature(u), action: "Arrivée sans pré-enregistrement (présence constatée sur le site)", cle: ressource.cle, nom: ressource.nom, contexte: site, motif: texte(v.motif) });
+    await prevenir(cfg.preenregistreurs.map((x) => x.uid), { titre: `Arrivée non pré-enregistrée : ${ressource.nom}`, corps: `${site} · constatée par ${u.nom} · ${texte(v.motif)}`, tag: `ops-exception-${ressource.cle}` }).catch(() => {});
   }
   return { ok: true };
 }

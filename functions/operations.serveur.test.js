@@ -160,10 +160,9 @@ describe("Opérations — pré-enregistrement, départ, arrivée (PRE-001)", () 
     await expect(C.confirmerArrivee(req("supT", { id, at: IL_Y_A(6) }))).rejects.toThrow(/précéder le départ/);
     await expect(C.confirmerArrivee(req("supT", { id, at: new Date(Date.now() + 3600000).toISOString() }))).rejects.toThrow(/futur/);
   });
-  it("T31 : chauffeur non pré-enregistré → refusé au superviseur ; exception du responsable avec motif, superviseur des départs prévenu", async () => {
-    await expect(C.confirmerArrivee(req("supT", { cle: P("YAO PAUL"), site: "Tongon", at: IL_Y_A(1) }))).rejects.toThrow(/non pré-enregistré/);
-    await expect(C.confirmerArrivee(req("resp", { cle: P("YAO PAUL"), site: "Tongon", at: IL_Y_A(1) }))).rejects.toThrow(/motif obligatoire/);
-    await C.confirmerArrivee(req("resp", { cle: P("YAO PAUL"), site: "Tongon", at: IL_Y_A(1), motif: "Remplacement urgent" }));
+  it("T31 (formation du 19/10/2026, point 8) : chauffeur non pré-enregistré → arrivée constatée par le superviseur du site, motif obligatoire, superviseur des départs prévenu", async () => {
+    await expect(C.confirmerArrivee(req("supT", { cle: P("YAO PAUL"), site: "Tongon", at: IL_Y_A(1) }))).rejects.toThrow(/motif/);
+    await C.confirmerArrivee(req("supT", { cle: P("YAO PAUL"), site: "Tongon", at: IL_Y_A(1), motif: "Monté plus tôt, présent sur le site" }));
     expect(actif(P("YAO PAUL")).contexte).toBe("Tongon");
     expect(envoyes.at(-1).tokens).toEqual(["jeton-ibra"]);
   });

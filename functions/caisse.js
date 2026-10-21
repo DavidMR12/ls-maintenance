@@ -19,7 +19,7 @@ import { verifierCodePersonnel, definirCodePersonnel } from "./code-personnel.js
 import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
-  creerDemande as transitionCreer, valider, refuser, demanderInfos, repondreInfos, deciderSansRecu, justificatifsEnRetard, texteRetardJustificatif, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
+  creerDemande as transitionCreer, valider, refuser, refuserPaiement, demanderInfos, repondreInfos, deciderSansRecu, justificatifsEnRetard, texteRetardJustificatif, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
   validerPersonnel, avecEtat, etatDe, ajouterValidationFinale, decalerJours, JOURS_REPETITION,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   COMPTES, compteDuMode, soldeWaveInsuffisant,
@@ -169,6 +169,10 @@ async function validerDemandesGroupe(request) {
 
 const refuserDemande = (request) => agir(request, (d, u, config, now) =>
   refuser(d, u, config, { now, motif: texte(request.data?.motif) }));
+
+/** « Refuser le paiement » (formation du 19/10/2026, point 19) : retour au demandeur avec motif */
+const refuserPaiementDemande = (request) => agir(request, (d, u, config, now) =>
+  refuserPaiement(d, u, config, { now, motif: texte(request.data?.motif) }));
 
 /** Demande d'informations complémentaires au demandeur, et sa réponse (v108, demande de la Direction du 18/10/2026) */
 const demanderInfosDemande = (request) => agir(request, (d, u, config, now) =>
@@ -564,7 +568,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
   retourAuDepot(pneu, { depot: config.depot, motif: texte(request.data?.motif) }));
 
 export const COMMANDES_CAISSE = {
-  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
+  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, refuserPaiementDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
   recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,

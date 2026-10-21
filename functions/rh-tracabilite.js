@@ -17,7 +17,7 @@ import { getMessaging } from "firebase-admin/messaging";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import {
   indexSalaries, resoudre, interventionsMaintenancier, sessionsConduite, anomaliesPointage, incidentsMaintenance, attribuerIncident, episodesAbsence,
-  compteursTrimestre, trimestreDe, trimestrePrecedent, cleSignal, INDICATEURS, jourDe,
+  compteursTrimestre, trimestreDe, trimestrePrecedent, cleSignal, INDICATEURS, jourDe, interventionsPneus,
 } from "./shared/rh/tracabilite.js";
 import { lignesPointage, fusionnerConfigRH } from "./shared/rh/index.js";
 import { gereDossiers, CONDUCTEURS } from "./shared/rh/dossiers.js";
@@ -62,7 +62,7 @@ const stable = (o) => JSON.stringify(o);
 export async function tournerTracabiliteRH(maintenant = Date.now()) {
   const depuis = jourDe(maintenant - FENETRE_JOURS * 86400000);
   const lire = async (q) => (await q.get()).docs.map((d) => ({ id: d.id, ...d.data() }));
-  const [salaries, convois, jours, entries, absences, conges, liensL, cfgRHs, cfgOpss] = await Promise.all([
+  const [salaries, convois, jours, entries, absences, conges, liensL, cfgRHs, cfgOpss, journalPneus] = await Promise.all([
     lire(db().collection("rh_salaries")),
     lire(db().collection("ops_convois").where("date", ">=", depuis)),
     lire(db().collection("pointage_jours").where("date", ">=", depuis)),
@@ -71,6 +71,7 @@ export async function tournerTracabiliteRH(maintenant = Date.now()) {
     lire(db().collection("rh_conges")),
     lire(db().collection("rh_liens_incidents")),
     db().doc("rh_config/config").get(), db().doc("ops_config/config").get(),
+    lire(db().collection("journal_pneus").where("date", ">=", depuis)),
   ]);
   const cfgRH = fusionnerConfigRH(cfgRHs.data()); const cfgOps = fusionnerConfigOps(cfgOpss.data());
   const index = indexSalaries(salaries);
@@ -78,8 +79,11 @@ export async function tournerTracabiliteRH(maintenant = Date.now()) {
   const liens = Object.fromEntries(liensL.map((l) => [l.id, l]));
   const { sessions, ambigus } = sessionsConduite({ convois, jours, index });
   const anomalies = anomaliesPointage(sessions, jours, index);
+  const matriculeDe = (nom) => (nom ? resoudre(index, { nom })?.matricule || null : null);
   const incidents = incidentsMaintenance(entries).filter((i) => jourDe(i.at) >= depuis)
+    .map((i) => ({ ...i, chauffeurMatricule: matriculeDe(i.chauffeur) }))
     .map((i) => ({ ...i, attribution: attribuerIncident(i, sessions, liens) }));
+  const pneumatiques = interventionsPneus(journalPneus, matriculeDe);
   // Avenant V94 (§2.2) : pannes prises en charge par chaque maintenancier affecté à l'OT (aucune présomption de responsabilité)
   const interventions = interventionsMaintenancier(entries, (nom) => resoudre(index, { nom })?.matricule || null);
   const episodes = episodesAbsence(lignesPointage(absences, conges)).map((e) => ({ ...e, ref: resoudre(index, { nom: e.agent }) }));
@@ -106,7 +110,8 @@ export async function tournerTracabiliteRH(maintenant = Date.now()) {
     const eps = episodes.filter((e) => e.ref?.matricule === m).map(({ ref, ...e }) => e);
     const compteurs = Object.fromEntries(trimestres.map((t) => [t, compteursTrimestre({ trimestre: t, pannes: confirmes(pannes), pneus: confirmes(pneus), episodes: eps, sessions: siennes })]));
     const parcours = { matricule: m, nom: s.nom, sessions: siennes, incidents: [...pannes, ...pneus].sort((a, b) => b.at - a.at), episodes: eps,
-      anomalies: anomalies.filter((a) => a.matricule === m), trimestres: compteurs, interventions: interventions.filter((x) => x.matricule === m).slice(0, 200) };
+      anomalies: anomalies.filter((a) => a.matricule === m), trimestres: compteurs, interventions: interventions.filter((x) => x.matricule === m).slice(0, 200),
+      pneumatiques: pneumatiques.filter((x) => x.matricule === m).slice(0, 200) };
     const ref = db().doc(`rh_parcours/${m}`);
     const avant = (await ref.get()).data();
     if (!avant || stable({ ...avant, maj: 0 }) !== stable({ ...parcours, maj: 0 })) { await ref.set({ ...parcours, maj: maintenant }); ecrits++; }

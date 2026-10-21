@@ -553,3 +553,21 @@ export function joursDeRetard(arriveePrevue, arriveeAt) {
 }
 /** Destinataires des alertes de production par défaut (réponse de David du 21/10/2026) : Mme TANO et Mme KONE */
 export const NOMS_DESTINATAIRES_PRODUCTION = ["TANO AXELLE MARIE-ANDREE", "KONE TILOKENI"];
+
+// ---------------------------------------------------------------- Formation du 19/10/2026, point 8 : parc déclaré par les Opérations
+/**
+ * Tout véhicule (camion ou engin) se déclare par son affectation à un site, y compris ceux qui ne sont pas dans le
+ * registre (engins oubliés) et ceux des sous-traitants, affichés entre parenthèses. La Maintenance compte le parc d'un
+ * site à partir de ces affectations.
+ */
+export const NATURES_VEHICULE = { camion: "Camion", engin: "Engin / machine" };
+export function infosVehicule(v = {}) {
+  const t = (x, n) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  return {
+    nature: NATURES_VEHICULE[v.nature] ? v.nature : "camion",
+    sousTraitant: v.sousTraitant === true || (typeof v.sousTraitant === "string" && t(v.sousTraitant, 80)) ? (t(v.nomSousTraitant ?? v.sousTraitant, 80) || "Sous-traitant") : null,
+    modele: t(v.modele, 80),
+  };
+}
+/** « 1791LR01 (sous-traitant : KONE TRANSPORT) » */
+export const libelleVehicule = (a) => `${a?.nom || a?.immat || ""}${a?.sousTraitant ? ` (sous-traitant : ${a.sousTraitant})` : ""}`;

@@ -81,7 +81,12 @@ export function ficheEntree(e, { types = [], statuts = [], checklists = {} } = {
     L("accident_type", "Nature", TYPES_ACCIDENT[e.accident_type] || e.accident_type), L("accident_gravite", "Gravité", GRAVITES[e.accident_gravite] || e.accident_gravite),
     L("accident_immobilise", "Immobilisation"), L("etat_resultant", "État résultant"), L("accident_hse", "Déclaration HSE"), L("accident_temoins", "Témoins"), L("accident_mesures", "Mesures prises"),
   ] });
-  sections.push({ titre: "Incident pneu", lignes: [L("incident_type", "Type"), L("position_pneu", "Position"), L("serie_pneu", "N° de série"), L("date_incident", "Date", e.date_incident ? dateLisible(e.date_incident) : ""), L("panne_liee", "Panne liée")] });
+  sections.push({ titre: "Incident pneu", lignes: [L("incident_type", "Type"), L("position_pneu", "Position"), L("serie_pneu", "N° de série"), L("date_incident", "Date", e.date_incident ? dateLisible(e.date_incident) : ""), L("panne_liee", "Panne liée"),
+    L("chauffeur_nom", "Chauffeur concerné"), L("intervenant_pneu", "Maintenancier intervenant")] });
+  // Formation du 19/10/2026 (point 13) : types de dépannage, prestations du jour, saisie groupée
+  consommes.add("groupe_saisie");
+  const liste = (k, l) => (Array.isArray(e[k]) && e[k].length ? (consommes.add(k), [l, e[k].join(", ")]) : null);
+  sections.push({ titre: "Prestations", lignes: [liste("types_depannage", "Type de dépannage"), liste("prestations_jour", "Prestations du jour"), liste("groupe_engins", "Saisie groupée (engins)")].filter(Boolean) });
   sections.push({ titre: "Lavage / document", lignes: [L("lavage_type", "Type de lavage"), L("doc_type", "Document"), L("date_expiration", "Expire le")] });
   if (Array.isArray(e.signalements) && e.signalements.length) sections.push({ titre: "Signalements", tableau: { head: ["Date", "Par", "Description", "Gravité"], body: e.signalements.map((s) => [dateLisible(s.at), nom(s.par?.nom), s.description, GRAVITES[s.gravite] || s.gravite]) } });
   if (e.type === "panne") sections.push({ titre: "Suivi du ticket", tableau: { head: ["Date", "Étape", "Par", "Note"], body: chronologie(e).map((c) => [dateLisible(c.at), ETAPES_CYCLE[c.etape] || c.etape, nom(c.par?.nom), c.note]) } });

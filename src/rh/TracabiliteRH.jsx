@@ -107,7 +107,7 @@ export function VueTracabilite({ p, matricule }) {
                     <Etiquette classe={cls}>{lib}</Etiquette>
                   </div>
                   {type === "panne" && (i.ot || i.etat) && <div className="text-[11px] text-slate-600 pl-20">{i.ot ? `Ticket ${i.ot}` : "Ticket"}{i.etat ? ` · ${i.etat}` : ""}{i.site ? ` · ${i.site}` : ""}</div>}
-                  <div className="text-[11px] text-slate-500 pl-20">{i.attribution.source === "convoi" ? `Prouvé par le convoi ${i.attribution.convoi}` : i.attribution.source === "manuel" ? `Confirmé par ${i.attribution.par?.nom || "les Opérations"}` : i.attribution.statut === "a_confirmer" ? "Conducteur déclaré au Pointage : à confirmer par les Opérations (non compté)" : ""}</div>
+                  <div className="text-[11px] text-slate-500 pl-20">{i.attribution.source === "convoi" ? `Prouvé par le convoi ${i.attribution.convoi}` : i.attribution.source === "manuel" ? `Confirmé par ${i.attribution.par?.nom || "les Opérations"}` : i.attribution.source === "declaration" ? `Chauffeur déclaré par la Maintenance${i.maintenancier ? ` (${i.maintenancier})` : ""}` : i.attribution.statut === "a_confirmer" ? "Conducteur déclaré au Pointage : à confirmer par les Opérations (non compté)" : ""}</div>
                 </div>
               );
             })}
@@ -115,6 +115,23 @@ export function VueTracabilite({ p, matricule }) {
           </Carte>
         );
       })}
+
+      {(p.pneumatiques || []).length > 0 && (
+        <Carte titre={`Interventions pneumatiques (${(p.pneumatiques || []).filter((x) => dans(x.date)).length})`}>
+          <p className="text-[11px] text-slate-500 mb-1">Déclaration pneumatique (formation du 19/10/2026) : chaque changement, pose, réparation ou permutation est lié au maintenancier et attribué au chauffeur concerné. Liste pour information : seul un « Incident pneu » compte dans les signaux.</p>
+          {(p.pneumatiques || []).filter((x) => dans(x.date)).map((x) => (
+            <div key={`${x.id}-${x.role}`} className="py-1.5 border-b border-slate-100 last:border-0 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="w-20 shrink-0 text-slate-500">{String(x.date).split("-").reverse().join("/")}</span>
+                <b className="w-24 shrink-0">{x.immat}</b>
+                <span className="flex-1 truncate">{x.type}{x.position ? ` · ${x.position}` : ""}{x.serie ? ` · n° ${x.serie}` : ""}</span>
+                <Etiquette classe={x.role === "chauffeur" ? "bg-amber-100 text-amber-900" : "bg-blue-100 text-blue-800"}>{x.role === "chauffeur" ? "Chauffeur" : "Maintenancier"}</Etiquette>
+              </div>
+              <div className="text-[11px] text-slate-500 pl-20">{x.site}{x.role === "chauffeur" && x.maintenancier ? ` · par ${x.maintenancier}` : ""}{x.role === "maintenancier" && x.chauffeur ? ` · chauffeur ${x.chauffeur}` : ""}</div>
+            </div>
+          ))}
+        </Carte>
+      )}
 
       {(p.interventions || []).length > 0 && (
         <Carte titre={`Pannes prises en charge (maintenancier) (${(p.interventions || []).filter((x) => dans(new Date(x.at).toISOString().slice(0, 10))).length})`}>

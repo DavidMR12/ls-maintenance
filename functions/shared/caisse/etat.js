@@ -1,7 +1,7 @@
 // État affiché d'une demande et classement par priorité (cahier SAF du 12/10/2026, points 1, 2, 13, 15).
 // L'état combine le statut, le paiement et les justificatifs ; le serveur le recopie dans la demande
 // (`etat`) à chaque action, pour lister les demandes à payer ou à justifier de tous les mois.
-import { etapeCourante, aRecuPaiement, aJustificatif, nomCle, rolesEtape, estPayeur, infosEnAttente, sansRecuEnAttente, justificatifFourni, estRepriseMaintenance } from "./permissions.js";
+import { paiementRefuse, etapeCourante, aRecuPaiement, aJustificatif, nomCle, rolesEtape, estPayeur, infosEnAttente, sansRecuEnAttente, justificatifFourni, estRepriseMaintenance } from "./permissions.js";
 
 export const ETATS = {
   attente: { libelle: "En attente de validation", court: "En attente", couleur: "#FFC000" },
@@ -33,6 +33,7 @@ export function niveauAttendu(d) {
 /** Libellé complet de l'état, avec le niveau attendu pour une demande en attente */
 export function libelleEtat(d) {
   if (infosEnAttente(d)) return "En attente d’informations du demandeur";
+  if (paiementRefuse(d)) return "Paiement refusé – à corriger par le demandeur";
   const k = etatDe(d);
   const n = k === "attente" ? niveauAttendu(d) : "";
   return n ? `${ETATS.attente.libelle} – ${n}` : ETATS[k].libelle;

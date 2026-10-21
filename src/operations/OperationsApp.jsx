@@ -3,13 +3,14 @@
 // chauffeurs avant départ, départ / transit, arrivées à confirmer, affectations exclusives (personnel, véhicules,
 // Hors site), sorties, rôles nominatifs. Logique : functions/shared/operations ; écritures : functions/operations.js.
 // =============================================================
-import { FACTURATIONS } from "../../functions/shared/operations/index.js";
+import { FACTURATIONS, NATURES_VEHICULE, libelleVehicule } from "../../functions/shared/operations/index.js";
+import { EmettreSignalementRH, peutSignalerRH } from "../rh/SignalementsRH";
 import { sitePrefere } from "../sitePrefere";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   User, Loader2, LayoutDashboard, Send, Users, Settings, AlertTriangle, Truck, LogOut, ArrowRightLeft, Check, X, Plus, FileCheck2, Bell, BarChart3,
-  Home, MapPin, Route, Wrench, Boxes, Wallet, Ellipsis, CalendarDays, ChevronLeft, ShieldCheck, FileText, Fuel, LineChart, MapPinned,
+  Home, MapPin, Route, Wrench, Boxes, Wallet, Ellipsis, CalendarDays, ChevronLeft, ShieldCheck, FileText, Fuel, LineChart, MapPinned, Flag,
 } from "lucide-react";
 import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
@@ -165,12 +166,15 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         {vue === "stock" && <StockOps filtre={filtre} onRetour={retour} />}
         {vue === "depenses" && <DepensesCaisse sorte="depenses" filtre={filtre} onRetour={retour} />}
         {vue === "carburant" && <DepensesCaisse sorte="carburant" filtre={filtre} onRetour={retour} />}
+        {vue === "rh" && (peutSignalerRH(u, cfg)
+          ? <EmettreSignalementRH u={u} contextes={contextes} personnes={personnes} siteDefaut={filtre.site} onToast={onToast} onRetour={retour} />
+          : <Carte titre="Signaler au service RH"><p className="text-sm text-slate-600">Réservé aux responsables des Opérations, superviseurs, dispatcheurs, à la Maintenance et à la Direction.</p></Carte>)}
         {vue === "production" && <ProductionOps ctx={ctx} filtre={filtre} donnees={donnees} onRetour={retour} onExports={() => aller("tableau")} />}
         {vue === "plus" && (
           <div className="grid grid-cols-2 gap-2">
             {[["alertes", Bell, "Alertes"], ["tableau", LayoutDashboard, "Tableau de bord"], ["production", LineChart, "Production & rentabilité"], ["suivi", MapPinned, "Suivi des camions"],
               ["bl", FileText, "BL & documents"], ["hse", ShieldCheck, "HSE & incidents"], ["equipes", Users, "Équipes du jour"], ["camions", Truck, "États des camions"],
-              ["carburant", Fuel, "Carburant"], ...(peutParametrerOps(u) ? [["reglages", Settings, "Paramètres"]] : [])].map(([v, I, l]) => (
+              ["carburant", Fuel, "Carburant"], ...(peutSignalerRH(u, cfg) ? [["rh", Flag, "Signaler aux RH (maladie, explication…)"]] : []), ...(peutParametrerOps(u) ? [["reglages", Settings, "Paramètres"]] : [])].map(([v, I, l]) => (
               <button key={v} onClick={() => aller(v)} className="rounded-xl bg-white border border-slate-200 p-3 text-left font-bold text-sm text-slate-800 flex items-center gap-2"><I className="w-5 h-5 text-ls-blue-700" /> {l}</button>
             ))}
           </div>
@@ -254,8 +258,9 @@ function LigneRessource({ a, jours, actions }) {
   return (
     <div className="flex items-center gap-2 py-2 border-b border-slate-100 last:border-0">
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-bold text-slate-900 truncate">{a.type === "vehicule" ? <Truck className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> : null}{a.nom}</div>
-        <div className="text-xs text-slate-500 truncate">{a.poste ? `${a.poste} · ` : ""}{a.contexte}{a.lieu ? ` · ${a.lieu}` : ""}{a.mission && !a.transit ? ` · ${a.mission}` : ""} · depuis {fmt(a.depuis)}</div>
+        <div className="text-sm font-bold text-slate-900 truncate">{a.type === "vehicule" ? <Truck className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> : null}{a.type === "vehicule" ? libelleVehicule(a) : a.nom}
+          {a.type === "vehicule" && a.nature === "engin" && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold align-middle">ENGIN</span>}</div>
+        <div className="text-xs text-slate-500 truncate">{a.poste ? `${a.poste} · ` : ""}{a.modele ? `${a.modele} · ` : ""}{a.contexte}{a.lieu ? ` · ${a.lieu}` : ""}{a.mission && !a.transit ? ` · ${a.mission}` : ""} · depuis {fmt(a.depuis)}</div>
       </div>
       {niveau && <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${COULEUR_SEJOUR[niveau]}`}>{jours} j</span>}
       {actions}
@@ -394,7 +399,11 @@ function Arrivees({ u, cfg, personnes, pres, ecriture, actives, onToast }) {
   );
 }
 
-/** Arrivée sans pré-enregistrement : personnel non chauffeur ; chauffeur seulement en régularisation exceptionnelle */
+/**
+ * Arrivée sans pré-enregistrement (formation du 19/10/2026, point 8) : tout le personnel, chauffeurs et maintenanciers
+ * compris (monté plus tôt) ; l'arrivée est une présence constatée sur place par le superviseur du site d'accueil ;
+ * pour un chauffeur, motif obligatoire (tracé, superviseurs des départs prévenus).
+ */
 function ArriveeSans({ u, cfg, personnes, ecriture, onToast, onClose }) {
   const [cle, setCle] = useState("");
   const [site, setSite] = useState(ecriture.find((c) => c !== HORS_SITE) || "");
@@ -402,16 +411,16 @@ function ArriveeSans({ u, cfg, personnes, ecriture, onToast, onClose }) {
   const [motif, setMotif] = useState("");
   const p = personnes.find((x) => x.cle === cle);
   const chauffeur = p && estChauffeur(p);
-  const exception = chauffeur && ecritPartout(u, cfg);
+  const exception = chauffeur;
   const valider = () => lancer(onToast, "confirmerArrivee", { cle, site, at: versIso(at), motif }, "Arrivée enregistrée");
   return (
     <Fenetre titre="Arrivée sans pré-enregistrement" onClose={onClose}>
-      <Champ label="Personne" requis><Select value={cle} onChange={(e) => setCle(e.target.value)} className={classeChamp}><option value="">Choisir</option>{personnes.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}</Select></Champ>
+      <Champ label="Personne" requis><Select value={cle} onChange={(e) => setCle(e.target.value)} className={classeChamp} recherche><option value="">Choisir</option>{personnes.map((x) => <option key={x.cle} value={x.cle}>{x.nom}{x.poste ? ` — ${x.poste}` : ""}</option>)}</Select></Champ>
       <Champ label="Site" requis><Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}>{ecriture.filter((c) => c !== HORS_SITE).map((s) => <option key={s}>{s}</option>)}</Select></Champ>
       <Champ label="Date et heure d'arrivée" requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
-      {chauffeur && !exception && <p className="text-sm font-bold text-red-700">Chauffeur non pré-enregistré : l'arrivée est refusée. Demandez le pré-enregistrement, ou une régularisation au responsable des opérations.</p>}
-      {exception && <Champ label="Motif de la régularisation exceptionnelle" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
-      <button disabled={!cle || !site || (chauffeur && (!exception || motif.trim().length < 4))} onClick={async () => { if (await valider()) onClose(); }}
+      <p className="text-[11px] text-slate-500">Confirmez seulement une personne que vous voyez sur le site : un pré-enregistrement ne vaut pas arrivée.</p>
+      {exception && <Champ label="Motif (chauffeur non pré-enregistré)" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. monté plus tôt, présence constatée" className={classeChamp} /></Champ>}
+      <button disabled={!cle || !site || (chauffeur && motif.trim().length < 4)} onClick={async () => { if (await valider()) onClose(); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Confirmer l'arrivée</button>
     </Fenetre>
   );
@@ -431,7 +440,7 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
       {peut && (
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => setAction({ sorte: "affecter", type: "personne" })} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Affecter du personnel</button>
-          <button onClick={() => setAction({ sorte: "affecter", type: "vehicule" })} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Truck className="w-4 h-4" /> Affecter un véhicule</button>
+          <button onClick={() => setAction({ sorte: "affecter", type: "vehicule" })} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Truck className="w-4 h-4" /> Camion / engin</button>
         </div>
       )}
       <Carte titre={`Personnel — ${contexte} (${ici.filter((a) => a.type === "personne").length})`}>
@@ -444,7 +453,8 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
         ))}
         {!ici.some((a) => a.type === "personne") && <p className="text-sm text-slate-500">Personne d'affecté.</p>}
       </Carte>
-      <Carte titre={`Véhicules — ${contexte} (${ici.filter((a) => a.type === "vehicule").length})`}>
+      <Carte titre={`Véhicules et engins — ${contexte} (${ici.filter((a) => a.type === "vehicule").length}${ici.some((a) => a.type === "vehicule" && a.sousTraitant) ? `, dont ${ici.filter((a) => a.type === "vehicule" && a.sousTraitant).length} sous-traitant(s)` : ""})`}>
+        <p className="text-[11px] text-slate-500 mb-1">Formation du 19/10/2026 : les Opérations déclarent ici tous les camions et engins présents sur le site (sous-traitants compris) ; la Maintenance compte le parc du site à partir de cette liste.</p>
         {ici.filter((a) => a.type === "vehicule").map((a) => (
           <LigneRessource key={a.cle} a={a}
             actions={peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>} />
@@ -500,6 +510,20 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
   const [mission, setMission] = useState("");
   const [motif, setMotif] = useState("");
   const [motifChauffeur, setMotifChauffeur] = useState("Déjà présent sur le site");
+  // Formation du 19/10/2026 (point 8) : véhicule hors registre (engin oublié, sous-traitant), nature, sous-traitant
+  const [horsRegistre, setHorsRegistre] = useState(false);
+  const [nature, setNature] = useState("camion");
+  const [sousTraitant, setSousTraitant] = useState(false);
+  const [nomSousTraitant, setNomSousTraitant] = useState("");
+  const [modele, setModele] = useState("");
+  const choisirVehicule = (id) => {
+    if (id === "__autre") { setHorsRegistre(true); setImmat(""); return; }
+    setHorsRegistre(false); setImmat(id);
+    const e = ENGINS.find((x) => x.id === id);
+    if (e) { setNature(e.famille === "CHANTIER" ? "engin" : "camion"); setModele(e.marque || ""); }
+    const deja = actives.find((a) => a.cle === cleVehiculeOps(id));
+    if (deja?.sousTraitant) { setSousTraitant(true); setNomSousTraitant(deja.sousTraitant); }
+  };
   const hors = contexte === HORS_SITE;
   // Demande du 18/10/2026 : les chauffeurs sont aussi proposés (affectation directe avec motif, tracée)
   const tri = (l) => [...l].sort((a, b) => a.nom.localeCompare(b.nom));
@@ -510,7 +534,8 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
   const actuelle = actives.find((a) => a.cle === cleRessource);
   const ailleurs = actuelle && actuelle.contexte !== contexte;
   const transfertPossible = ailleurs && peutEcrireSur(u, cfg, actuelle.contexte);
-  const envoyer = (transfert) => lancer(onToast, "affecterRessource", { type, cle, immat, contexte, at: versIso(at), lieu, mission, motif, transfert, motifChauffeur: choisiChauffeur ? motifChauffeur : "" },
+  const envoyer = (transfert) => lancer(onToast, "affecterRessource", { type, cle, immat, contexte, at: versIso(at), lieu, mission, motif, transfert, motifChauffeur: choisiChauffeur ? motifChauffeur : "",
+    ...(type === "vehicule" ? { nature, sousTraitant, nomSousTraitant, modele } : {}) },
     transfert ? "Transfert enregistré" : "Affectation enregistrée");
   return (
     <Fenetre titre={`${type === "personne" ? "Affecter du personnel" : "Affecter un véhicule"} — ${contexte}`} onClose={onClose}>
@@ -522,7 +547,22 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
           </Select>
         </Champ>
       ) : (
-        <Champ label="Véhicule" requis><Select value={immat} onChange={(e) => setImmat(e.target.value)} className={classeChamp}><option value="">Choisir</option>{ENGINS.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select></Champ>
+        <>
+          <Champ label="Camion ou engin" requis>
+            <Select value={horsRegistre ? "__autre" : immat} onChange={(e) => choisirVehicule(e.target.value)} className={classeChamp} recherche>
+              <option value="">Choisir</option>
+              <option value="__autre">➕ Autre camion / engin (hors registre, sous-traitant…)</option>
+              {ENGINS.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}
+            </Select>
+          </Champ>
+          {horsRegistre && <Champ label="Immatriculation ou code de l'engin" requis><input value={immat} onChange={(e) => setImmat(e.target.value.toUpperCase())} placeholder="ex. 2345AB01, PELLE-CAT-01" className={classeChamp} /></Champ>}
+          <div className="grid grid-cols-2 gap-2">
+            <Champ label="Nature"><Select value={nature} onChange={(e) => setNature(e.target.value)} className={classeChamp}>{Object.entries(NATURES_VEHICULE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
+            <Champ label="Marque / modèle"><input value={modele} onChange={(e) => setModele(e.target.value)} className={classeChamp} /></Champ>
+          </div>
+          <label className="flex items-center gap-2 text-sm font-bold text-slate-700"><input type="checkbox" checked={sousTraitant} onChange={(e) => setSousTraitant(e.target.checked)} className="w-5 h-5" /> Véhicule d'un sous-traitant</label>
+          {sousTraitant && <Champ label="Nom du sous-traitant" requis><input value={nomSousTraitant} onChange={(e) => setNomSousTraitant(e.target.value)} className={classeChamp} /></Champ>}
+        </>
       )}
       {hors && <>
         <Champ label="Lieu réel ou itinéraire" requis><input value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="ex. Bouaké, route Abidjan → Tongon" className={classeChamp} /></Champ>
@@ -543,7 +583,7 @@ function FenetreAffecter({ type, contexte, u, cfg, personnes, actives, onToast, 
         </Champ>
       )}
       {transfertPossible && <Champ label="Motif du transfert" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
-      <button disabled={!cleRessource || (transfertPossible && motif.trim().length < 4) || (choisiChauffeur && motifChauffeur.trim().length < 4)} onClick={async () => { if (await envoyer(!!transfertPossible)) onClose(); }}
+      <button disabled={!cleRessource || (type === "vehicule" && immat.trim().length < 3) || (type === "vehicule" && sousTraitant && nomSousTraitant.trim().length < 2) || (transfertPossible && motif.trim().length < 4) || (choisiChauffeur && motifChauffeur.trim().length < 4)} onClick={async () => { if (await envoyer(!!transfertPossible)) onClose(); }}
         className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
         {transfertPossible ? <><ArrowRightLeft className="w-4 h-4" /> Transférer</> : "Affecter"}
       </button>

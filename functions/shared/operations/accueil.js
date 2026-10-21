@@ -40,13 +40,15 @@ export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = []
   const enProduction = new Set(lignes.map((l) => l.cleVehicule || cleVehiculeOps(l.immat)));
   const posteDe = new Map(personnes.map((p) => [p.cle, p]));
 
-  const ligneSite = (site) => ({ site, camions: 0, production: 0, disponibles: 0, immobilises: 0, personnel: 0, chauffeurs: 0, malades: 0, tonnage: 0, location: 0, heures: 0, ca: 0, caInconnu: false, convois: 0, blManquants: 0 });
+  const ligneSite = (site) => ({ site, camions: 0, sousTraitants: 0, engins: 0, production: 0, disponibles: 0, immobilises: 0, personnel: 0, chauffeurs: 0, malades: 0, tonnage: 0, location: 0, heures: 0, ca: 0, caInconnu: false, convois: 0, blManquants: 0 });
   const sites = new Map();
   const de = (site) => { const k = site || HORS_SITE; if (!sites.has(k)) sites.set(k, ligneSite(k)); return sites.get(k); };
 
   const vehicules = actives.filter((a) => a.statut !== "clos" && a.type === "vehicule" && duSite(a.contexte));
   for (const a of vehicules) {
     const l = de(a.contexte); l.camions++;
+    if (a.sousTraitant) l.sousTraitants++;
+    if (a.nature === "engin") l.engins++;
     const m = etatParc.get(cleMateriel(a.nom));
     if (m && estIndisponible(m.etat)) l.immobilises++;
     else if (enProduction.has(a.cle || cleVehiculeOps(a.nom))) l.production++;
@@ -90,7 +92,7 @@ export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = []
   const anomaliesOuvertes = alertes.filter((a) => a.statut === "active" && duSite(a.contexte)).length
     + anomalies.filter((a) => !a.resoluLe && duSite(a.site)).length;
   return {
-    camions, production: somme("production"), disponibles: somme("disponibles"), immobilises: somme("immobilises"),
+    camions, sousTraitants: somme("sousTraitants"), engins: somme("engins"), production: somme("production"), disponibles: somme("disponibles"), immobilises: somme("immobilises"),
     pctProduction: pct(somme("production")), pctDisponibles: pct(somme("disponibles")), pctImmobilises: pct(somme("immobilises")),
     chauffeurs: somme("chauffeurs"), chauffeursEnService: conducteursEnService.size, personnel: somme("personnel"), malades: somme("malades"),
     convois: somme("convois"), tonnage: Math.round(somme("tonnage") * 10) / 10, location: somme("location"), heures: somme("heures"), ca: somme("ca"), caIncomplet: lignesSites.some((l) => l.caInconnu),

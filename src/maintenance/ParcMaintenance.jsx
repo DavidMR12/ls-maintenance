@@ -116,7 +116,12 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
   if (parc === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const maintenant = Date.now();
   const cartes = tableauDisponibilite(parc.filter((m) => m.categorie !== "attelage"), { site, categorie, maintenant });
-  const total = cartes.reduce((s, c) => s + c.total, 0); const ops = cartes.reduce((s, c) => s + c.etats.operationnel, 0);
+  // Formation du 19/10/2026 (point 8) : le parc d'un site est celui que les Opérations y déclarent (affectations) ;
+  // les matériels sans affectation ne comptent pas dans le total
+  const declares = cartes.filter((c) => c.site !== "Non affecté");
+  const nonDeclares = cartes.find((c) => c.site === "Non affecté")?.total || 0;
+  const total = declares.reduce((s, c) => s + c.total, 0); const ops = declares.reduce((s, c) => s + c.etats.operationnel, 0);
+  const sousTraitants = declares.reduce((s, c) => s + (c.sousTraitants || 0), 0);
   const photosRouges = (s) => entries.filter((e) => (e.site || "") === s && statutPhotos(e, maintenant) === "rouge").length;
   const peutInit = session && (session.support || session.roleCaisse === "DG" || estResponsableMnt(session, cfgOps));
   const initialiser = async () => {
@@ -145,7 +150,8 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
         </Carte>
       ) : (
         <div className="rounded-xl bg-ls-blue-700 text-white p-3 flex items-center justify-between">
-          <div><div className="text-[11px] font-bold uppercase opacity-80">{site || "Tous les sites"}</div><div className="text-2xl font-black">{ops} / {total} opérationnels</div></div>
+          <div><div className="text-[11px] font-bold uppercase opacity-80">{site || "Tous les sites"}</div><div className="text-2xl font-black">{ops} / {total} opérationnels</div>
+            {(sousTraitants > 0 || (nonDeclares > 0 && !site)) && <div className="text-[11px] opacity-90">{sousTraitants ? `dont ${sousTraitants} sous-traitant(s)` : ""}{sousTraitants && nonDeclares && !site ? " · " : ""}{nonDeclares && !site ? `${nonDeclares} matériel(s) non déclaré(s) sur un site par les Opérations (non comptés)` : ""}</div>}</div>
           <div className="text-3xl font-black">{total ? String(Math.round((ops / total) * 1000) / 10).replace(".", ",") : 0} %</div>
         </div>
       )}
@@ -158,7 +164,8 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
           return (
             <button key={c.site} onClick={() => setDetail(c.site)} className="text-left rounded-xl bg-white border-2 border-slate-200 p-3 space-y-1.5">
               <div className="flex items-center justify-between"><b className="uppercase text-ls-blue-800">{c.site}</b><span className="text-sm font-black">{String(c.taux).replace(".", ",")} %</span></div>
-              <div className="text-lg font-black">{c.etats.operationnel} / {c.total} opérationnels</div>
+              <div className="text-lg font-black">{c.etats.operationnel} / {c.total} opérationnels{c.sousTraitants ? <span className="text-xs font-bold text-slate-500"> (dont {c.sousTraitants} sous-traitant{c.sousTraitants > 1 ? "s" : ""})</span> : null}</div>
+              {c.site === "Non affecté" && <div className="text-[11px] font-bold text-amber-700">Pas d'affectation dans les Opérations : non comptés dans le total</div>}
               <div className="flex flex-wrap gap-1">{ORDRE_ETATS.filter((e) => e !== "operationnel" && c.etats[e]).map((e) => <span key={e} className="text-[11px]"><Pastille etat={e} petit /> {c.etats[e]}</span>)}</div>
               <div className="text-[11px] text-slate-600">
                 {c.pannesActives} panne(s) active(s){c.attentePanne ? ` · ${c.attentePanne} en attente de pièce (panne)` : ""}{c.plus48 ? ` · ${c.plus48} immobilisé(s) > 48 h` : ""}{photosRouges(c.site) ? ` · ${photosRouges(c.site)} dossier(s) photo rouge` : ""}

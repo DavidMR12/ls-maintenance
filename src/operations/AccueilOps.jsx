@@ -44,7 +44,7 @@ export function AccueilOps({ ctx, filtre, donnees, onVue, onPanne }) {
     pointage: donnees.pointage, alertes, anomalies: donnees.anomalies, tarifs: cfg.tarifs, tarifsJour: cfg.tarifsJour }), [filtre.site, du, au, actives, donnees, convois, personnes, alertes, cfg.tarifs, cfg.tarifsJour]);
   const libPeriode = { jour: "Aujourd'hui", semaine: "7 derniers jours", mois: "Ce mois" }[filtre.periode];
   const kpis = [
-    [Truck, "bg-blue-600", "bg-blue-50", "text-blue-700", nf(s.camions), "Camions affectés", "En service sur sites", () => onVue("suivi")],
+    [Truck, "bg-blue-600", "bg-blue-50", "text-blue-700", nf(s.camions), "Camions affectés", s.sousTraitants || s.engins ? [s.sousTraitants && `dont ${s.sousTraitants} sous-traitant(s)`, s.engins && `${s.engins} engin(s)`].filter(Boolean).join(" · ") : "En service sur sites", () => onVue("suivi")],
     [CircleCheck, "bg-emerald-600", "bg-emerald-50", "text-emerald-700", nf(s.production), "En production", `${s.pctProduction} %`.replace(".", ","), () => onVue("suivi")],
     [CirclePause, "bg-orange-500", "bg-orange-50", "text-orange-700", nf(s.disponibles), "Disponibles", `${s.pctDisponibles} %`.replace(".", ","), () => onVue("suivi")],
     [Wrench, "bg-red-600", "bg-red-50", "text-red-700", nf(s.immobilises), "Immobilisés", `${s.pctImmobilises} %`.replace(".", ","), () => onVue("maintenance")],

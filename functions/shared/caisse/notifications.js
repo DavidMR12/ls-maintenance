@@ -23,6 +23,13 @@ export function notificationInfos(avant, apres, id = "") {
   return { uids: q?.by?.uid ? [q.by.uid] : [], titre: `✅ Réponse reçue : ${apres.num}`, corps: `${dernier.by?.nom || "Le demandeur"} : ${dernier.texte || "photo jointe"}`.slice(0, 200), tag };
 }
 
+/** Paiement refusé (point 19) : le demandeur (et la personne qui a saisi la demande) est prévenu */
+export function notificationRefusPaiement(avant, apres, id = "") {
+  if (!apres?.refus?.paiement || apres.statut !== "refuse" || avant?.statut === "refuse") return null;
+  const uids = [...new Set([apres.demandeur?.uid, apres.histo?.[0]?.by?.uid].filter(Boolean))];
+  return { uids, titre: `⛔ Paiement refusé : ${apres.num}`, corps: `${apres.refus.by?.nom || "La caisse"} : ${apres.refus.motif} — corrigez puis renvoyez la demande.`.slice(0, 200), tag: `caisse-refus-paiement-${id || apres.num}` };
+}
+
 export const TYPES_NOTIFIES = ["ration", "transport"];
 
 /** Achat répété (90 jours) : notification à la Direction technique et au HSE, une seule fois par demande */

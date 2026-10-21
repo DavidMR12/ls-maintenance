@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare } from "lucide-react";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
-  peutValider, peutRefuser, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, sansRecuEnAttente, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
+  peutValider, peutRefuser, peutRefuserPaiement, paiementRefuse, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, sansRecuEnAttente, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   annulationParDemandeur, codeCaisseValide, texteRepetition, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
@@ -45,6 +45,8 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     peutDemanderInfos(d, utilisateur, config) && { k: "infos", label: "Demander des informations", icone: HelpCircle, cls: "bg-purple-700 text-white" },
     peutRepondreInfos(d, utilisateur) && { k: "repondre", label: "Fournir les informations demandées", icone: MessageSquare, cls: "bg-purple-700 text-white" },
     peutPayer(d, utilisateur) && { k: "payer", label: "Marquer payé", icone: Banknote, cls: "bg-ls-blue-700 text-white" },
+    // Formation du 19/10/2026 (point 19) : juste à côté de « Marquer payé » ; la demande revient au demandeur
+    peutRefuserPaiement(d, utilisateur) && { k: "refusPaiement", label: "Refuser le paiement", icone: X, cls: "bg-red-600 text-white" },
     peutJoindreRecuPaiement(d, utilisateur) && { k: "recuPaiement", label: "Joindre le reçu de paiement", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
     peutJoindreJustificatif(d, utilisateur) && { k: "justificatif", label: "Joindre la pièce justificative", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
     peutModifier(d, utilisateur) && { k: "modifier", label: d.statut === "refuse" ? "Corriger et renvoyer" : infosEnAttente(d) ? "Modifier la demande" : "Modifier", icone: Pencil, cls: "bg-white border-2 border-slate-300 text-slate-700" },
@@ -87,7 +89,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           <div className="text-xl font-black whitespace-nowrap">{formatF(d.total)}</div>
         </div>
         {e && <div className="text-sm flex items-start gap-1"><Clock className="w-4 h-4 mt-0.5 shrink-0" /><span>En attente de : <b>{e.label}</b> — {nomsDesRoles(e, utilisateurs)}</span></div>}
-        {d.statut === "refuse" && d.refus && <div className="text-sm"><b>Motif du refus :</b> {d.refus.motif}</div>}
+        {d.statut === "refuse" && d.refus && <div className="text-sm"><b>{paiementRefuse(d) ? "Paiement refusé" : "Motif du refus"} :</b> {d.refus.motif}{paiementRefuse(d) ? " — à corriger puis renvoyer" : ""}</div>}
         {d.statut === "attente" && fournisseurManquant(d) && (
           <div className="text-sm font-bold text-red-700">
             Fournisseur manquant : validation bloquée. Le demandeur (ou la DG) doit modifier la demande pour l’indiquer.
@@ -334,13 +336,13 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
 
   const titres = {
     valider: `Valider — ${e?.label || ""}`, refuser: `Refuser la demande ${d.num}`, payer: `Marquer payé — ${d.num}`,
-    recuPaiement: `Reçu de paiement — ${d.num}`, justificatif: `Pièce justificative — ${d.num}`, annuler: `Annuler la demande ${d.num}`,
+    refusPaiement: `Refuser le paiement — ${d.num}`, recuPaiement: `Reçu de paiement — ${d.num}`, justificatif: `Pièce justificative — ${d.num}`, annuler: `Annuler la demande ${d.num}`,
     infos: `Demander des informations — ${d.num}`, repondre: `Informations demandées — ${d.num}`,
   };
   const question = [...(d.infos?.echanges || [])].reverse().find((x) => x.sorte === "question");
 
   const confirmer = async () => {
-    if (action === "refuser" && note.trim().length < 4) { onToast("Indiquez le motif du refus", "err"); return; }
+    if ((action === "refuser" || action === "refusPaiement") && note.trim().length < 4) { onToast("Indiquez le motif du refus", "err"); return; }
     if (action === "infos" && note.trim().length < 5) { onToast("Précisez les informations demandées", "err"); return; }
     if (action === "repondre" && note.trim().length < 2 && !photosInfos.length) { onToast("Indiquez les informations demandées (texte ou photo)", "err"); return; }
     if (motifAnnulation && note.trim().length < 4) { onToast("Indiquez le motif de l’annulation", "err"); return; }
@@ -370,11 +372,12 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       if (action === "repondre") await commandeCaisse("repondreInfosDemande", { id: d.id, reponse: note, photos: refsInfos });
       if (action === "valider") await commandeCaisse("validerDemande", { id: d.id, note });
       if (action === "refuser") await commandeCaisse("refuserDemande", { id: d.id, motif: note });
+      if (action === "refusPaiement") await commandeCaisse("refuserPaiementDemande", { id: d.id, motif: note });
       if (action === "payer") await commandeCaisse("payerDemande", { id: d.id, mode, ref, photo: refPhoto, code });
       if (action === "recuPaiement") await commandeCaisse("joindreRecuPaiementDemande", { id: d.id, photo: refPhoto, note });
       if (action === "justificatif") await commandeCaisse("joindreJustificatifDemande", sansRecuOk ? { id: d.id, photo: refPhoto, sansRecu: note } : { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
       if (action === "annuler") await commandeCaisse("annulerDemande", { id: d.id, motif: note });
-      onToast({ valider: "Validation enregistrée", refuser: "Demande refusée", payer: "Paiement enregistré", recuPaiement: "Reçu de paiement enregistré",
+      onToast({ valider: "Validation enregistrée", refuser: "Demande refusée", refusPaiement: "Paiement refusé — demande renvoyée au demandeur", payer: "Paiement enregistré", recuPaiement: "Reçu de paiement enregistré",
         justificatif: "Pièce justificative enregistrée", annuler: "Demande annulée",
         infos: "Demande d’informations envoyée au demandeur", repondre: "Informations envoyées" }[action]);
       onClose();
@@ -402,6 +405,12 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
           <textarea value={note} onChange={(ev) => setNote(ev.target.value)} rows={3} placeholder="ex. Devis comparatif manquant / doublon / montant hors barème" className={classeChamp} />
         </Champ>
       )}
+      {action === "refusPaiement" && (<>
+        <p className="text-xs text-slate-600">La demande revient au demandeur, qui la corrige et la renvoie : elle repasse alors tout le circuit de validation. Le demandeur est prévenu.</p>
+        <Champ label="Motif du refus de paiement" requis>
+          <textarea value={note} onChange={(ev) => setNote(ev.target.value)} rows={3} placeholder="ex. numéro Wave erroné, bénéficiaire à corriger, montant différent de la facture" className={classeChamp} />
+        </Champ>
+      </>)}
       {action === "payer" && (
         <>
           <Champ label="Mode">
