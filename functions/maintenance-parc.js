@@ -350,7 +350,10 @@ async function declarerPanneTerrain(request) {
   const photo = typeof v.photo?.path === "string" && v.photo.path.startsWith("photos/pointage/") && String(v.photo.url || "").startsWith("https://firebasestorage.googleapis.com/") ? String(v.photo.url) : null;
   const compteur = Number(String(v.compteur ?? "").replace(/\s/g, "").replace(",", "."));
   const m = (await db().doc(`mnt_parc/${cle}`).get()).data();
-  const site = m?.site || texte(v.site, 60) || HORS_SITE;
+  // Formation du 19/10/2026 (point 7) : panne en trajet hors des sites → « Hors site » avec le lieu (ville, axe)
+  const lieu = v.horsSite === true ? texte(v.lieu, 120) : "";
+  if (v.horsSite === true && lieu.length < 2) refus("Hors site : indiquer le lieu (ville, axe).");
+  const site = lieu ? HORS_SITE : m?.site || texte(v.site, 60) || HORS_SITE;
   const now = Date.now();
   if (m?.panneActive) {
     await db().doc(`entries/${m.panneActive}`).update({ signalements: FieldValue.arrayUnion({ at: now, par: signature(u), description, gravite, photo, origine: "pointage" }),
@@ -361,7 +364,7 @@ async function declarerPanneTerrain(request) {
   }
   const ref = db().collection("entries").doc();
   await ref.set({ ts: Timestamp.fromMillis(now), type: "panne", maintenancier: u.nom, camion: immat, site, description, statut: "en_cours", gravite,
-    closed_at: null, closed_by: null, resolution_note: null, duration_ms: null, origine: "pointage", declarant: signature(u), photoURL: photo, t0: now, diagnostic_a_completer: true,
+    closed_at: null, closed_by: null, resolution_note: null, duration_ms: null, origine: "pointage", declarant: signature(u), photoURL: photo, t0: now, diagnostic_a_completer: true, ...(lieu ? { lieu } : {}),
     ...(Number.isFinite(compteur) && compteur > 0 ? { [v.unite === "h" ? "heures" : "km"]: compteur } : {}) });
   return { ok: true, id: ref.id, existant: false };
 }

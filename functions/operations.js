@@ -21,6 +21,7 @@ import { msDe } from "./shared/caisse/index.js";
 import {
   HORS_SITE, contextesOps, fusionnerConfigOps, personnesOps, clePersonneOps, cleVehiculeOps, estChauffeur,
   peutEcrireSur, peutDeclarerEquipe, peutPreenregistrer, ecritPartout, peutParametrerOps,
+  estSiteConvoi, peutConvoyer, idJournee, lignesARelancer, joursDeRetard, NOMS_DESTINATAIRES_PRODUCTION, productionRenseignee,
   conflitAffectation, messageConflit, controlerHorsSite, controlerPreenregistrement, preOuvert, controlerHeureReelle,
   idConvoi, nettoyerLigneConvoi, controlerConvoi, conducteurDe, controlerArriveeConvoi, dureeConvoi, chevauche,
   ETATS_CAMION, controlerEtatCamion, conflitEtat, indisponibiliteA, SERVICES_EQUIPE, controlerEquipe, servicesManquants,
@@ -282,6 +283,57 @@ async function corrigerDateAffectation(request) {
   return { ok: true };
 }
 
+/** Destinataires des alertes de production (point 10) : liste des Paramètres, sinon Mme TANO et Mme KONE (par leur nom) */
+async function destinatairesProduction(cfg) {
+  if (cfg.destinatairesProduction?.length) return cfg.destinatairesProduction.map((x) => x.uid);
+  const s = await db().collection("utilisateurs").where("nom", "in", NOMS_DESTINATAIRES_PRODUCTION).get();
+  return s.docs.filter((d) => d.data().actif !== false).map((d) => d.id);
+}
+
+/**
+ * « Camion journalier » (formation du 19/10/2026, points 5 et 11) : sur un site sans convoi, la journée de travail est
+ * enregistrée en une fois : une ligne par camion en production (chauffeur, production au tonnage / à la journée / à la
+ * demi-journée / à l'heure, BL). Même document que les convois (`ops_convois`, mode « journee », réalisé), donc mêmes
+ * chiffres de l'accueil, même suivi des BL et des alertes. Un camion en panne ouverte dans la Maintenance est refusé.
+ */
+async function enregistrerJourneeProduction(request) {
+  const u = utilisateur(request);
+  const cfg = await lireConfig();
+  const v = request.data || {};
+  const contexte = texte(v.contexte, 60);
+  const date = texte(v.date, 10);
+  if (!(await lireContextes()).includes(contexte) || contexte === HORS_SITE) refus("Choisir le site.", "invalid-argument");
+  if (estSiteConvoi(cfg, contexte)) refus(`${contexte} fonctionne en convois : utilisez « Créer un convoi ».`);
+  if (!peutEcrireSur(u, cfg, contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${contexte}.`, "permission-denied");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > jourLocal(Date.now())) refus("Date de la journée invalide (pas dans le futur).");
+  if (Date.now() - Date.parse(`${date}T00:00:00Z`) > 2 * 86400000 && !(u.support || u.roleCaisse === "DG")) refus("Journée de plus de 48 h : seule la Direction peut l'enregistrer.", "permission-denied");
+  const vehicules = lignesConvoi(v.vehicules, await lirePersonnes());
+  if (!vehicules.length) refus("Ajouter au moins un camion en production.");
+  const vus = new Set();
+  for (const l of vehicules) {
+    if (!l.immat) refus("Immatriculation obligatoire pour chaque camion.");
+    if (vus.has(l.cleVehicule)) refus(`${l.immat} figure deux fois.`);
+    vus.add(l.cleVehicule);
+    if (await panneOuverte(l.immat)) refus(`${l.immat} : panne ouverte dans la Maintenance, pas en production.`);
+  }
+  const refCompteur = db().doc(`ops_compteurs/JR_${cleVehiculeOps(contexte)}_${date}`);
+  const now = Date.now();
+  const id = await db().runTransaction(async (tx) => {
+    const s = await tx.get(refCompteur);
+    const n = ((s.exists && s.data().n) || 0) + 1;
+    const ident = idJournee(contexte, date, n);
+    tx.set(refCompteur, { n });
+    tx.set(db().doc(`ops_convois/${ident}`), {
+      id: ident, mode: "journee", contexte, date, mission: "Journée de production", depart: contexte, destination: contexte, lieu: "", vehicules,
+      statut: "arrive", departAt: Date.parse(`${date}T06:00:00Z`), arriveeAt: Date.parse(`${date}T18:00:00Z`), duree: null, aCompleter: [], par: signature(u), at: now,
+      histo: [{ at: now, par: signature(u), action: "Journée de production enregistrée" }],
+    });
+    journal(tx, u, "Camion journalier enregistré", { convoi: ident, contexte });
+    return ident;
+  });
+  return { ok: true, id };
+}
+
 async function confirmerArrivee(request) {
   const u = utilisateur(request);
   const cfg = await lireConfig();
@@ -309,7 +361,15 @@ async function confirmerArrivee(request) {
   }
   await activer(u, cfg, ressource, { contexte: site, preenregistrementId: refPre?.id || null, depuis: Date.parse(at) }, { motif: texte(v.motif) });
   if (retroArrivee) await tracerRetroactif(u, ressource, site, at, "Arrivée confirmée");
-  if (refPre) await refPre.update({ etat: "arrive", arriveeAt: Date.parse(at), histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `Arrivée confirmée à ${site} le ${quand(at)}` }) });
+  // Formation du 19/10/2026 (point 10) : arrivée constatée après la date prévue → alerte Opérations, service financier, Direction
+  const retard = pre ? joursDeRetard(pre.arriveePrevue, Date.parse(at)) : 0;
+  if (retard > 0) {
+    const fin = await destinatairesProduction(cfg);
+    await creerAlerte(`RET-001_${refPre.id}`, { regle: "RET-001", niveau: "orange", contexte: site, ressource: ressource.nom,
+      titre: `⏰ Arrivée en retard : ${ressource.nom}`, corps: `${site} · arrivé(e) le ${quand(at)} au lieu du ${String(pre.arriveePrevue).slice(0, 10).split("-").reverse().join("/")} (${retard} j de retard)` },
+    [...cfg.responsables, ...cfg.coordinateurs, ...cfg.preenregistreurs].map((x) => x.uid).concat(fin, await uidsParRole(["DG", "RAF"]))).catch((e) => console.error("Alerte retard :", e));
+  }
+  if (refPre) await refPre.update({ etat: "arrive", arriveeAt: Date.parse(at), ...(retard ? { retardJours: retard } : {}), histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `Arrivée confirmée à ${site} le ${quand(at)}` }) });
   if (exception) {
     await db().collection("ops_journal").add({ at: Date.now(), par: signature(u), action: "Arrivée sans pré-enregistrement (régularisation exceptionnelle)", cle: ressource.cle, nom: ressource.nom, contexte: site, motif: texte(v.motif) });
     await prevenir(cfg.preenregistreurs.map((x) => x.uid), { titre: `Arrivée non pré-enregistrée : ${ressource.nom}`, corps: `${site} · régularisée par ${u.nom} · ${texte(v.motif)}`, tag: `ops-exception-${ressource.cle}` }).catch(() => {});
@@ -422,7 +482,9 @@ async function creerConvoi(request) {
   };
   const erreur = controlerConvoi(c, { contextes: await lireContextes() });
   if (erreur) refus(erreur);
-  if (!peutEcrireSur(u, cfg, c.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${c.contexte}.`, "permission-denied");
+  // Formation du 19/10/2026 (point 5) : le convoi ne s'applique qu'aux sites à convoi (Tongon) ; ailleurs, journée de travail
+  if (c.contexte !== HORS_SITE && !estSiteConvoi(cfg, c.contexte)) refus(`${c.contexte} fonctionne à la journée : utilisez « Camion journalier » (le convoi est réservé à ${(cfg.sitesConvoi || []).join(", ") || "Tongon"}).`);
+  if (!peutConvoyer(u, cfg, c.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${c.contexte}.`, "permission-denied");
   const refCompteur = db().doc(`ops_compteurs/${cleVehiculeOps(c.contexte)}_${c.date}`);
   const now = Date.now();
   const id = await db().runTransaction(async (tx) => {
@@ -450,7 +512,7 @@ async function modifierConvoi(request) {
   if (!s.exists) refus("Convoi introuvable.", "not-found");
   const avant = s.data();
   if (avant.statut !== "prevu") refus("Seul un convoi « Prévu » se modifie ; après le départ, saisir l'arrivée.");
-  if (!peutEcrireSur(u, cfg, avant.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${avant.contexte}.`, "permission-denied");
+  if (!peutConvoyer(u, cfg, avant.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${avant.contexte}.`, "permission-denied");
   const c = { ...avant, mission: texte(v.mission ?? avant.mission, 200), depart: texte(v.depart ?? avant.depart, 120), destination: texte(v.destination ?? avant.destination, 120),
     lieu: texte(v.lieu ?? avant.lieu, 120), vehicules: v.vehicules ? lignesConvoi(v.vehicules, await lirePersonnes()) : avant.vehicules };
   const erreur = controlerConvoi(c, { contextes: await lireContextes() });
@@ -475,7 +537,7 @@ async function departConvoi(request) {
   if (!s.exists) refus("Convoi introuvable.", "not-found");
   const convoi = s.data();
   if (convoi.statut !== "prevu") refus("Ce convoi est déjà parti (ou annulé).");
-  if (!peutEcrireSur(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
+  if (!peutConvoyer(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
   const at = texte(v.at, 30);
   const erreurHeure = controlerHeureReelle(at);
   if (erreurHeure) refus(erreurHeure);
@@ -545,7 +607,7 @@ async function arriveeConvoi(request) {
     if (!s.exists) refus("Convoi introuvable.", "not-found");
     const convoi = s.data();
     if (convoi.statut !== "en_route") refus("Ce convoi n'est pas en route.");
-    if (!peutEcrireSur(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
+    if (!peutConvoyer(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
     const kms = new Map((Array.isArray(v.vehicules) ? v.vehicules : []).map((x) => [cleVehiculeOps(x.immat), nettoyerLigneConvoi(x).kmArrivee]));
     const lignes = convoi.vehicules.map((l) => {
       const kmArrivee = kms.get(l.cleVehicule) ?? l.kmArrivee;
@@ -573,7 +635,10 @@ async function completerBLConvoi(request) {
   const cfg = await lireConfig();
   const v = request.data || {};
   const bl = texte(v.bl, 120);
-  if (bl.length < 2) refus("Indiquer le n° du bon de livraison.");
+  // Formation du 19/10/2026 (point 9) : tonnage (ou jours / heures) saisi après coup, avec ou sans le BL
+  const prod = v.production ? nettoyerLigneConvoi({ facturation: v.production.facturation, tonnage: v.production.tonnage, duree: v.production.duree }) : null;
+  const avecProduction = prod && productionRenseignee(prod);
+  if (bl.length < 2 && !avecProduction) refus("Indiquer le n° du bon de livraison ou la production (tonnage, journées, heures).");
   const blPhoto = nettoyerLigneConvoi({ blPhoto: v.photo }).blPhoto;
   const ref = db().doc(`ops_convois/${texte(v.id, 60)}`);
   await db().runTransaction(async (tx) => {
@@ -581,11 +646,13 @@ async function completerBLConvoi(request) {
     if (!s.exists) refus("Convoi introuvable.", "not-found");
     const convoi = s.data();
     if (!["en_route", "arrive"].includes(convoi.statut)) refus("Le BL se complète après le départ du convoi.");
-    if (!peutEcrireSur(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
+    if (!peutConvoyer(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
     const cle = cleVehiculeOps(v.immat);
     if (!convoi.vehicules.some((l) => l.cleVehicule === cle)) refus("Véhicule absent de ce convoi.");
-    const vehicules = convoi.vehicules.map((l) => (l.cleVehicule === cle ? { ...l, bl, ...(blPhoto ? { blPhoto } : {}) } : l));
-    tx.update(ref, { vehicules, histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `BL ${bl} : ${String(v.immat || "").toUpperCase()}` }) });
+    const vehicules = convoi.vehicules.map((l) => (l.cleVehicule === cle ? { ...l, ...(bl.length >= 2 ? { bl } : {}), ...(blPhoto ? { blPhoto } : {}),
+      ...(avecProduction ? { facturation: prod.facturation, tonnage: prod.tonnage, duree: prod.duree, productionSaisieLe: Date.now() } : {}) } : l));
+    const quoi = [bl.length >= 2 && `BL ${bl}`, avecProduction && (prod.facturation === "tonnage" ? `${prod.tonnage} t` : `${prod.duree} ${prod.facturation === "heure" ? "h" : prod.facturation === "jour" ? "j" : "demi-j."}`)].filter(Boolean).join(" · ");
+    tx.update(ref, { vehicules, histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: `${quoi} : ${String(v.immat || "").toUpperCase()}` }) });
     journal(tx, u, "BL complété", { convoi: convoi.id, contexte: convoi.contexte });
   });
   return { ok: true };
@@ -602,7 +669,7 @@ async function annulerConvoi(request) {
     if (!s.exists) refus("Convoi introuvable.", "not-found");
     const convoi = s.data();
     if (!["prevu", "en_route"].includes(convoi.statut)) refus("Ce convoi est déjà arrivé ou annulé.");
-    if (!peutEcrireSur(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
+    if (!peutConvoyer(u, cfg, convoi.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${convoi.contexte}.`, "permission-denied");
     const cles = [...convoi.vehicules.map((l) => l.cleVehicule), ...convoi.vehicules.map((l) => conducteurDe(l).cle)];
     const occs = await Promise.all(cles.map((cle) => tx.get(db().doc(`ops_occupations/${cle}`))));
     occs.forEach((o) => { if (o.exists && o.data().convoi === convoi.id) tx.delete(o.ref); });
@@ -628,7 +695,7 @@ async function declarerEtatCamion(request) {
   // Maintenance V5 (réponse de David du 17/10/2026) : l'état technique (panne, entretien, lavage, arrêt) est déclaré dans la
   // Maintenance, seule source ; les Opérations ne déclarent ici que les créneaux « en service »
   if (e.etat !== "service") refus("L'état technique (panne, entretien, lavage, arrêt) se déclare dans la Maintenance ; il apparaît ici automatiquement.");
-  if (!peutEcrireSur(u, cfg, e.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${e.contexte}.`, "permission-denied");
+  if (!peutConvoyer(u, cfg, e.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${e.contexte}.`, "permission-denied");
   const cle = cleVehiculeOps(e.immat);
   const existants = await lireEtats(cle);
   const conflit = conflitEtat(e, existants);
@@ -664,7 +731,7 @@ async function terminerEtatCamion(request) {
   const e = s.data();
   if (e.etat === "panne") refus("Une panne se clôture dans la Maintenance (fermeture de la tâche et remise en service).");
   if (e.fin) refus("Ce créneau est déjà terminé.");
-  if (!peutEcrireSur(u, cfg, e.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${e.contexte}.`, "permission-denied");
+  if (!peutConvoyer(u, cfg, e.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${e.contexte}.`, "permission-denied");
   const fin = texte(request.data?.fin, 30);
   const erreur = controlerHeureReelle(fin, { apres: new Date(e.debut).toISOString() });
   if (erreur) refus(erreur);
@@ -851,8 +918,23 @@ export async function tournerAlertesOps(maintenant = Date.now()) {
   const [dg, raf, rhCfg] = await Promise.all([uidsParRole(["DG"]), uidsParRole(["RAF"]), db().doc("rh_config/config").get()]);
   const rh = [...raf, ...(rhCfg.data()?.habiliteUids || [])];
   const maint = (cfg.maintenance || []).map((x) => x.uid);
-  const bilan = { sejours: 0, camions: 0, pannes: 0, resolues: 0, rappels: 0 };
+  const bilan = { sejours: 0, camions: 0, pannes: 0, resolues: 0, rappels: 0, tonnage: 0, bl: 0 };
   const aujourdhui = jourLocal(maintenant);
+
+  // Formation du 19/10/2026 (point 10) : tonnage non renseigné 3 jours après l'opération (une alerte par camion et par
+  // opération) ; BL manquant, relancé tous les 7 jours ; destinataires : Mme TANO et Mme KONE (ou la liste des Paramètres)
+  {
+    const fin = await destinatairesProduction(cfg);
+    const recents = (await db().collection("ops_convois").where("date", ">=", jourLocal(maintenant - 90 * 86400000)).get()).docs.map((d) => d.data());
+    for (const x of lignesARelancer(recents, aujourdhui, { sorte: "tonnage", jours: 3 })) {
+      if (await creerAlerte(`TON-001_${x.convoi}_${x.cle}`, { regle: "TON-001", niveau: "orange", contexte: x.contexte, ressource: x.immat,
+        titre: `⚖️ Production non renseignée : ${x.immat}`, corps: `${x.contexte} · ${x.convoi} du ${x.date.split("-").reverse().join("/")} · ${x.jours} jours sans tonnage / durée` }, fin)) bilan.tonnage++;
+    }
+    for (const x of lignesARelancer(recents, aujourdhui, { sorte: "bl", jours: 7 })) {
+      if (await creerAlerte(`BL-001_${x.convoi}_${x.cle}_${x.rang}`, { regle: "BL-001", niveau: "orange", contexte: x.contexte, ressource: x.immat,
+        titre: `📄 BL manquant : ${x.immat}`, corps: `${x.contexte} · ${x.convoi} du ${x.date.split("-").reverse().join("/")} · ${x.jours} jours sans bon de livraison` }, fin)) bilan.bl++;
+    }
+  }
 
   // 0. Compte de la personne sur les affectations qui n'en ont pas (affectations d'avant la v82) : la personne peut lire la
   //    sienne, et le pointage du matin lui propose son site
@@ -943,7 +1025,7 @@ export const COMMANDES_OPERATIONS = { completerBLConvoi,
   enregistrerConfigOps, creerPreenregistrement, modifierPreenregistrement, annulerPreenregistrement,
   declarerDepart, confirmerArrivee, affecterRessource, sortirRessource,
   creerConvoi, modifierConvoi, departConvoi, arriveeConvoi, annulerConvoi, declarerEtatCamion, terminerEtatCamion, declarerEquipe,
-  soumettreRapport, attesterLecture, accuserAlerte, resoudreAlerte, majTicket, corrigerDateAffectation,
+  soumettreRapport, attesterLecture, accuserAlerte, resoudreAlerte, majTicket, corrigerDateAffectation, enregistrerJourneeProduction,
 };
 
 /**

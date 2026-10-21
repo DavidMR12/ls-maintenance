@@ -16,7 +16,7 @@ const OPTIONS_ENGINS = FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.f
 
 /** Déclaration d'une panne ou d'un problème par le conducteur : ticket unique de la Maintenance (responsable prévenu) */
 export function FenetrePanne({ vehicule, site, onToast, onClose }) {
-  const [v, setV] = useState({ immat: vehicule, description: "", gravite: "moyenne", compteur: "" });
+  const [v, setV] = useState({ immat: vehicule, description: "", gravite: "moyenne", compteur: "", horsSite: false, lieu: "" });
   const [photo, setPhoto] = useState(null);
   const [envoi, setEnvoi] = useState(false);
   const unite = getEngin(v.immat)?.compteur === "h" ? "h" : "km";
@@ -40,6 +40,9 @@ export function FenetrePanne({ vehicule, site, onToast, onClose }) {
           ))}
         </Select>
       </Champ>
+      {/* Formation du 19/10/2026 (point 7) : panne en cours de trajet, hors des sites (ex. entre Abidjan et Bouaké) */}
+      <label className="flex items-center gap-2 text-sm mb-1"><input type="checkbox" checked={v.horsSite} onChange={(e) => setV({ ...v, horsSite: e.target.checked })} /> Hors site / autre (panne en cours de trajet)</label>
+      {v.horsSite && <Champ label="Lieu (ville, axe)" requis><input value={v.lieu} onChange={(e) => setV({ ...v, lieu: e.target.value })} className={classeChamp} placeholder="ex. entre Abidjan et Bouaké, Toumodi" /></Champ>}
       <Champ label="Ce qui se passe" requis><textarea value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} rows={3} className={classeChamp} placeholder="Bruit, fuite, voyant allumé, ne démarre pas…" /></Champ>
       <div className="grid grid-cols-2 gap-2">
         <Champ label="Gravité"><Select value={v.gravite} onChange={(e) => setV({ ...v, gravite: e.target.value })} className={classeChamp}>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
@@ -50,7 +53,7 @@ export function FenetrePanne({ vehicule, site, onToast, onClose }) {
         <input type="file" accept="image/*" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
       </label>
       <p className="text-xs text-slate-500 mb-2">La panne est enregistrée dans la Maintenance (un seul ticket par panne). Le responsable Maintenance affecte un maintenancier.</p>
-      <button disabled={envoi || !v.immat || v.description.trim().length < 5} onClick={envoyer} className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Déclarer"}</button>
+      <button disabled={envoi || !v.immat || v.description.trim().length < 5 || (v.horsSite && v.lieu.trim().length < 2)} onClick={envoyer} className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Déclarer"}</button>
     </Fenetre>
   );
 }

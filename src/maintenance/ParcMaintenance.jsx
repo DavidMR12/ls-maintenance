@@ -3,6 +3,7 @@
 // multi-sites, journal quotidien (« Enregistrer la journée »), remise en service à deux attestations, fiche de
 // diagnostic d'une panne. Logique : functions/shared/maintenance/etats.js ; écritures : functions/maintenance-parc.js.
 // =============================================================
+import { sitePrefere } from "../sitePrefere";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -108,7 +109,7 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
 // ---------------------------------------------------------------- Tableau de bord de disponibilité (§17, §18)
 export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast, onOuvrirEntree, demo }) {
   const { parc, activite } = useParc(demo);
-  const [site, setSite] = useState("");
+  const [site, setSite] = useState(() => sitePrefere());
   const [categorie, setCategorie] = useState("");
   const [detail, setDetail] = useState(null);
   const [init, setInit] = useState(false);

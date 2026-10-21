@@ -16,6 +16,8 @@ export const cleMateriel = (immat) => String(immat || "").toUpperCase().replace(
 // ---------------------------------------------------------------- États principaux (§7)
 export const ETATS = {
   operationnel: { nom: "Opérationnel", dispo: "oui", couleur: "#00B050" },
+  // Formation du 19/10/2026 (point 7) : journée de repos, travail suspendu (ni opérationnel ni indisponible)
+  repos: { nom: "En repos", dispo: "repos", couleur: "#8E7CC3" },
   entretien: { nom: "En entretien", dispo: "non", couleur: "#2F75B5" },
   panne: { nom: "En panne", dispo: "non", couleur: "#C00000" },
   attente_piece: { nom: "En attente de pièce", dispo: "non", couleur: "#ED7D31" },
@@ -23,7 +25,7 @@ export const ETATS = {
   arret: { nom: "À l'arrêt complet", dispo: "non", couleur: "#7F7F7F" },
   a_confirmer: { nom: "À confirmer", dispo: "inconnu", couleur: "#FFC000" },
 };
-export const ORDRE_ETATS = ["operationnel", "entretien", "panne", "attente_piece", "lavage", "arret", "a_confirmer"];
+export const ORDRE_ETATS = ["operationnel", "repos", "entretien", "panne", "attente_piece", "lavage", "arret", "a_confirmer"];
 export const estIndisponible = (etat) => ETATS[etat]?.dispo === "non";
 /** Créneau miroir dans les Opérations (états camions) : la Maintenance est la source, les Opérations s'en servent */
 export const ETAT_OPERATIONS = { entretien: "maintenance", panne: "panne", attente_piece: "panne", lavage: "lavage", arret: "arret" };

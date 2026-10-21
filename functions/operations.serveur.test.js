@@ -456,3 +456,53 @@ describe("Formation du 19/10/2026 — date rétroactive (point 2) et suppression
     expect(t).toMatchObject({ collection: "entries", docId: "e1", motif: "Site CML saisi par erreur", par: { uid: "dg" }, donnees: { site: "CML" } });
   });
 });
+
+describe("Formation du 19/10/2026 — lot F2 : convoi à Tongon, Camion journalier, dispatcheurs, production après coup, alertes", () => {
+  const ligne = (immat, chauffeur, o = {}) => ({ immat, chauffeur: P(chauffeur), facturation: "tonnage", tonnage: "", ...o });
+  const jour = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  it("convoi réservé aux sites à convoi (Tongon) ; ailleurs, journée de production enregistrée en une fois", async () => {
+    await expect(C.creerConvoi(req("supC", { contexte: "Nassian", date: jour(0), mission: "Transport", destination: "Usine", vehicules: [ligne("1791LR01", "KOUASSI JEAN")] })))
+      .rejects.toThrow(/Camion journalier/);
+    await expect(C.enregistrerJourneeProduction(req("supT", { contexte: "Tongon", date: jour(0), vehicules: [ligne("1791LR01", "KOUASSI JEAN")] }))).rejects.toThrow(/convois/);
+    const r = await C.enregistrerJourneeProduction(req("supC", { contexte: "Nassian", date: jour(0), vehicules: [ligne("1791LR01", "KOUASSI JEAN", { facturation: "heure", duree: "9" }), ligne("1745KE01", "YAO PAUL", { tonnage: "32" })] }));
+    const j = base.get(`ops_convois/${r.id}`).data;
+    expect(r.id).toMatch(/^JR-\d{8}-NASSIAN-01$/);
+    expect(j).toMatchObject({ mode: "journee", statut: "arrive", contexte: "Nassian" });
+    expect(j.vehicules.map((l) => [l.immat, l.facturation, l.duree, l.tonnage])).toEqual([["1791LR01", "heure", 9, null], ["1745KE01", "tonnage", null, 32]]);
+    await expect(C.enregistrerJourneeProduction(req("supC", { contexte: "Nassian", date: jour(5), vehicules: [ligne("1791LR01", "KOUASSI JEAN")] }))).rejects.toThrow(/48 h/);
+    ecrire("entries/pz", { type: "panne", camion: "443WWCI01", statut: "en_cours" });
+    await expect(C.enregistrerJourneeProduction(req("supC", { contexte: "Nassian", date: jour(0), vehicules: [ligne("443WWCI01", "KOUASSI JEAN")] }))).rejects.toThrow(/panne ouverte/);
+  });
+
+  it("production (tonnage) saisie après coup, avec ou sans BL ; dispatcheur : convois de son site seulement", async () => {
+    const r = await C.enregistrerJourneeProduction(req("supC", { contexte: "Nassian", date: jour(0), vehicules: [ligne("1745KE01", "YAO PAUL")] }));
+    await C.completerBLConvoi(req("supC", { id: r.id, immat: "1745KE01", production: { facturation: "tonnage", tonnage: "28,5" } }));
+    expect(base.get(`ops_convois/${r.id}`).data.vehicules[0]).toMatchObject({ tonnage: 28.5, bl: "" });
+    await C.completerBLConvoi(req("supC", { id: r.id, immat: "1745KE01", bl: "BL-778" }));
+    expect(base.get(`ops_convois/${r.id}`).data.vehicules[0]).toMatchObject({ tonnage: 28.5, bl: "BL-778" });
+    ecrire("ops_config/config", { dispatcheurs: [{ uid: "disp", nom: "MPAYOULOU", sites: ["Tongon"] }] }, true);
+    const c = await C.creerConvoi(req("disp", { contexte: "Tongon", date: jour(0), mission: "Convoi de nuit", destination: "Port", vehicules: [ligne("1791LR01", "KOUASSI JEAN")] }));
+    expect(c.id).toMatch(/^CV-/);
+    await expect(C.enregistrerJourneeProduction(req("disp", { contexte: "Nassian", date: jour(0), vehicules: [ligne("1791LR01", "KOUASSI JEAN")] }))).rejects.toMatchObject({ code: "permission-denied" });
+  });
+
+  it("alertes : tonnage non renseigné à 3 jours, BL manquant tous les 7 jours, à Mme TANO et Mme KONE ; arrivée en retard", async () => {
+    const { tournerAlertesOps } = await import("./operations.js");
+    for (const [uid, nom] of [["tano", "TANO AXELLE MARIE-ANDREE"], ["kone", "KONE TILOKENI"]]) { ecrire(`utilisateurs/${uid}`, { nom }); ecrire(`push_tokens/${uid}`, { uid, token: `jeton-${uid}` }); }
+    ecrire("ops_convois/JR-A", { id: "JR-A", mode: "journee", contexte: "Nassian", date: jour(4), statut: "arrive", vehicules: [{ immat: "1745KE01", cleVehicule: "V_1745KE01", facturation: "tonnage", tonnage: null, bl: "" }] });
+    ecrire("ops_convois/JR-B", { id: "JR-B", mode: "journee", contexte: "Nassian", date: jour(8), statut: "arrive", vehicules: [{ immat: "1791LR01", cleVehicule: "V_1791LR01", facturation: "jour", duree: 1, bl: "" }] });
+    await tournerAlertesOps();
+    const cles = dansCollection("ops_alertes").map((k) => k.split("/")[1]);
+    expect(cles).toEqual(expect.arrayContaining(["TON-001_JR-A_V_1745KE01", "BL-001_JR-B_V_1791LR01_1"]));
+    expect(cles.some((k) => k.startsWith("TON-001_JR-B") || k.startsWith("BL-001_JR-A"))).toBe(false);
+    expect(envoyes.some((e) => e.tokens.includes("jeton-tano") && e.tokens.includes("jeton-kone"))).toBe(true);
+    const n = dansCollection("ops_alertes").length;
+    await tournerAlertesOps();
+    expect(dansCollection("ops_alertes").length).toBe(n); // une seule fois par seuil
+    // Retard d'arrivée : prévue la veille, confirmée aujourd'hui
+    const { id } = await C.creerPreenregistrement(req("ibra", { cle: P("KOUASSI JEAN"), destination: "Tongon", departPrevu: IL_Y_A(50), arriveePrevue: jour(1) }));
+    await C.confirmerArrivee(req("supT", { id, at: IL_Y_A(0.01) }, "DG"));
+    expect(dansCollection("ops_alertes").some((k) => k.includes("RET-001"))).toBe(true);
+    expect(base.get(`ops_preenregistrements/${id}`).data.retardJours).toBe(1);
+  });
+});

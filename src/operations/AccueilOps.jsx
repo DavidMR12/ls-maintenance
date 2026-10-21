@@ -14,7 +14,7 @@ import {
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
-import { HORS_SITE, conducteurDe } from "../../functions/shared/operations/index.js";
+import { HORS_SITE, conducteurDe , productionRenseignee, FACTURATIONS } from "../../functions/shared/operations/index.js";
 import { syntheseAccueil, bornesAccueil, tarifSite } from "../../functions/shared/operations/accueil.js";
 import { ETATS, estIndisponible, cleMateriel } from "../../functions/shared/maintenance/etats.js";
 import { etatTicket } from "../../functions/shared/maintenance/cycle.js";
@@ -39,7 +39,7 @@ export const ouvrirModule = (module, vue) => window.location.assign(`/?module=${
 // ---------------------------------------------------------------- Accueil
 export function AccueilOps({ ctx, filtre, donnees, onVue, onPanne }) {
   const { actives, convois, personnes, alertes, journal, cfg } = ctx;
-  const { du, au } = bornesAccueil(filtre.periode);
+  const { du, au } = bornesAccueil(filtre.periode, Date.now(), filtre.date);
   const s = useMemo(() => syntheseAccueil({ contexte: filtre.site, du, au, actives, parc: donnees.parc || [], convois, personnes,
     pointage: donnees.pointage, alertes, anomalies: donnees.anomalies, tarifs: cfg.tarifs, tarifsJour: cfg.tarifsJour }), [filtre.site, du, au, actives, donnees, convois, personnes, alertes, cfg.tarifs, cfg.tarifsJour]);
   const libPeriode = { jour: "Aujourd'hui", semaine: "7 derniers jours", mois: "Ce mois" }[filtre.periode];
@@ -58,7 +58,7 @@ export function AccueilOps({ ctx, filtre, donnees, onVue, onPanne }) {
   const tuiles = [
     ["01", "Tableau de bord", "Vue globale & par site", LayoutDashboard, "from-[#1E3A6E] to-[#14294F]", () => onVue("tableau")],
     ["02", "Créer un convoi", "Affecter camions & chauffeurs", FilePlus2, "from-emerald-600 to-emerald-700", () => onVue("convois")],
-    ["03", "Camion journalier", "Suivi des départs / arrivées", ListChecks, "from-blue-600 to-blue-700", () => onVue("convois")],
+    ["03", "Camion journalier", "Production à la journée (hors Tongon)", ListChecks, "from-blue-600 to-blue-700", () => onVue("journalier")],
     ["04", "Déclarer une panne", "Signalement rapide", AlertTriangle, "from-red-600 to-red-700", onPanne],
     ["05", "Suivi en temps réel", "Positions & statuts camions", MapPinned, "from-orange-500 to-orange-600", () => onVue("suivi")],
     ["06", "Affectation", "Personnel & camions : arrivées, présences", Users, "from-purple-600 to-purple-700", () => onVue("chauffeurs")],
@@ -241,15 +241,15 @@ export function BLDocuments({ ctx, filtre, onRetour }) {
   const [vue, setVue] = useState("manquants");
   const [saisie, setSaisie] = useState(null);
   const [fiche, setFiche] = useState(null);
-  const { du, au } = bornesAccueil(filtre.periode === "jour" ? "semaine" : filtre.periode);
+  const { du, au } = bornesAccueil(filtre.periode === "jour" ? "semaine" : filtre.periode, Date.now(), filtre.date);
   const lignes = convois.filter((c) => ["en_route", "arrive"].includes(c.statut) && c.date >= du && c.date <= au && (!filtre.site || c.contexte === filtre.site))
-    .flatMap((c) => (c.vehicules || []).map((v) => ({ c, v }))).filter(({ v }) => (vue === "manquants" ? !String(v.bl || "").trim() : true))
+    .flatMap((c) => (c.vehicules || []).map((v) => ({ c, v }))).filter(({ v }) => (vue === "manquants" ? !String(v.bl || "").trim() : vue === "production" ? !productionRenseignee(v) : true))
     .sort((a, b) => b.c.date.localeCompare(a.c.date));
   return (
     <div className="space-y-3">
       <Retour onRetour={onRetour} titre="BL & documents" />
-      <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
-        {[["manquants", "BL manquants"], ["tous", "Tous les BL"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={`py-2 rounded-lg font-bold text-sm ${vue === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>)}
+      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+        {[["manquants", "BL manquants"], ["production", "Production à saisir"], ["tous", "Tous les BL"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={`py-2 rounded-lg font-bold text-sm ${vue === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>)}
       </div>
       <p className="text-xs text-slate-500">{lignes.length} véhicule(s) · du {du} au {au}</p>
       {fiche && <FicheActivite fiche={ficheConvoi(fiche)} auteur={ctx.u?.nom} onClose={() => setFiche(null)} />}
@@ -260,7 +260,9 @@ export function BLDocuments({ ctx, filtre, onRetour }) {
           { titre: "Camion", rendu: ({ v }) => <b className="whitespace-nowrap">{v.immat}</b> },
           { titre: "Convoi", rendu: ({ c }) => <span className="text-xs whitespace-nowrap">{c.id}</span> },
           { titre: "Trajet", rendu: ({ c }) => <span className="text-xs">{c.contexte} → {c.destination || "?"}</span> },
-          { titre: "Facturation", rendu: ({ v }) => <span className="whitespace-nowrap text-xs">{libelleFacturation(v) || "—"}</span> },
+          { titre: "Production", rendu: ({ c, v }) => (productionRenseignee(v) ? <span className="whitespace-nowrap text-xs">{libelleFacturation(v)}</span>
+            : ecriture.includes(c.contexte) ? <button onClick={() => setSaisie({ c, v, bl: v.bl || "", photo: null, prod: { facturation: v.facturation || "tonnage", tonnage: "", duree: "" } })} className="px-2 py-1 rounded-lg bg-amber-600 text-white text-xs font-bold whitespace-nowrap">Saisir la production</button>
+              : <Pastille classe="bg-amber-100 text-amber-800">À saisir</Pastille>) },
           { titre: "BL", rendu: ({ c, v }) => (String(v.bl || "").trim() ? (
             <span className="whitespace-nowrap"><b className="text-emerald-700">{v.bl}</b>
               {v.blPhoto?.url ? <a href={v.blPhoto.url} target="_blank" rel="noreferrer" className="ml-1.5 font-bold text-ls-blue-700">📷</a>
@@ -271,9 +273,17 @@ export function BLDocuments({ ctx, filtre, onRetour }) {
       {saisie && (
         <Fenetre titre={`BL — ${saisie.v.immat}`} onClose={() => setSaisie(null)}>
           <p className="text-xs text-slate-500 mb-2">Convoi {saisie.c.id} du {saisie.c.date}</p>
-          <Champ label="N° du bon de livraison" requis><input value={saisie.bl} onChange={(e) => setSaisie({ ...saisie, bl: e.target.value })} className={classeChamp} /></Champ>
+          {saisie.prod && (
+            <div className="grid grid-cols-2 gap-2">
+              <Champ label="Unité"><Select recherche={false} value={saisie.prod.facturation} onChange={(e) => setSaisie({ ...saisie, prod: { ...saisie.prod, facturation: e.target.value } })} className={classeChamp}>{Object.entries(FACTURATIONS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
+              <Champ label={saisie.prod.facturation === "tonnage" ? "Tonnage (t)" : saisie.prod.facturation === "heure" ? "Heures" : saisie.prod.facturation === "jour" ? "Journées" : "Demi-journées"} requis>
+                <input inputMode="decimal" value={saisie.prod.facturation === "tonnage" ? saisie.prod.tonnage : saisie.prod.duree}
+                  onChange={(e) => setSaisie({ ...saisie, prod: { ...saisie.prod, [saisie.prod.facturation === "tonnage" ? "tonnage" : "duree"]: e.target.value } })} className={classeChamp} /></Champ>
+            </div>
+          )}
+          <Champ label="N° du bon de livraison" requis={!saisie.prod}><input value={saisie.bl} onChange={(e) => setSaisie({ ...saisie, bl: e.target.value })} className={classeChamp} /></Champ>
           <div className="mb-3"><PhotoBL photo={saisie.photo} onPhoto={(p) => setSaisie((x) => ({ ...x, photo: p }))} onToast={onToast} /></div>
-          <button disabled={saisie.bl.trim().length < 2} onClick={async () => { if (await lancer(onToast, "completerBLConvoi", { id: saisie.c.id, immat: saisie.v.immat, bl: saisie.bl, photo: saisie.photo }, "BL enregistré")) setSaisie(null); }}
+          <button disabled={saisie.prod ? !(saisie.prod.tonnage || saisie.prod.duree) : saisie.bl.trim().length < 2} onClick={async () => { if (await lancer(onToast, "completerBLConvoi", { id: saisie.c.id, immat: saisie.v.immat, bl: saisie.bl, photo: saisie.photo, ...(saisie.prod ? { production: saisie.prod } : {}) }, "Enregistré")) setSaisie(null); }}
             className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
         </Fenetre>
       )}

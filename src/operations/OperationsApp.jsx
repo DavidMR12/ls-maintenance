@@ -3,6 +3,8 @@
 // chauffeurs avant départ, départ / transit, arrivées à confirmer, affectations exclusives (personnel, véhicules,
 // Hors site), sorties, rôles nominatifs. Logique : functions/shared/operations ; écritures : functions/operations.js.
 // =============================================================
+import { FACTURATIONS } from "../../functions/shared/operations/index.js";
+import { sitePrefere } from "../sitePrefere";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -76,7 +78,7 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   useEffect(() => suivreAnomaliesMateriel(setAnomalies), []);
   useEffect(() => suivreDemandesAchat(setDemandesAchat), []);
   useEffect(() => suivreSynthesePointage(bornesAccueil("jour").au, setPointage), []);
-  const [filtre, setFiltre] = useState({ site: "", periode: "jour" });
+  const [filtre, setFiltre] = useState(() => ({ site: sitePrefere(), periode: "jour", date: "" }));
   const [panne, setPanne] = useState(false);
   const [anomalie, setAnomalie] = useState(false);
   const u = session;
@@ -95,13 +97,14 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const donnees = { parc, pannes, anomalies, demandesAchat, pointage };
   const aller = (v) => {
     if (v === "convois") { setVue("exploitation"); setSousExpl("convois"); }
+    else if (v === "journalier") { setVue("exploitation"); setSousExpl("journalier"); }
     else if (v === "camions" || v === "equipes") { setVue("exploitation"); setSousExpl(v); }
     else if (v === "chauffeurs") { setVue("personnel"); setSousVue("departs"); }
     else if (v === "sites") { setVue("personnel"); setSousVue("affectations"); }
     else setVue(v);
     window.scrollTo(0, 0);
   };
-  const navActive = { exploitation: sousExpl === "convois" ? "convois" : "plus", personnel: sousVue === "affectations" ? "sites" : "chauffeurs" }[vue] || vue;
+  const navActive = { exploitation: ["convois", "journalier"].includes(sousExpl) ? "convois" : "plus", personnel: sousVue === "affectations" ? "sites" : "chauffeurs" }[vue] || vue;
   const NAV = [["accueil", Home, "Accueil"], ["sites", MapPin, "Sites"], ["convois", Route, "Convois"], ["chauffeurs", Users, "Affectation"], ["maintenance", Wrench, "Maintenance"],
     ["stock", Boxes, "Stock"], ["depenses", Wallet, "Dépenses"], ["rapports", BarChart3, "Rapports"], ["plus", Ellipsis, "Plus"]];
   const retour = () => aller("accueil");
@@ -127,6 +130,8 @@ export default function OperationsApp({ session, onMenu, onToast }) {
                 {Object.entries(PERIODES_ACCUEIL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </Select>
             </label>
+            {filtre.periode === "date" && <input type="date" value={filtre.date || ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setFiltre({ ...filtre, date: e.target.value })}
+              aria-label="Jour" className="px-3 py-2 rounded-xl bg-ls-blue-900/40 border border-white/40 text-white text-sm font-bold" />}
           </div>
           <button onClick={() => aller("alertes")} title="Alertes" className="relative w-11 h-11 rounded-xl border border-white/40 bg-ls-blue-900/40 flex items-center justify-center">
             <Bell className="w-5 h-5" />
@@ -183,13 +188,14 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         {vue === "personnel" && sousVue === "arrivees" && <Arrivees {...ctx} />}
         {vue === "personnel" && sousVue === "affectations" && <Affectations {...ctx} />}
         {vue === "exploitation" && (
-          <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
-            {[["convois", "Convois"], ["camions", "Camions"], ["equipes", "Équipes"]].map(([k, l]) => (
-              <button key={k} onClick={() => setSousExpl(k)} className={`py-2 rounded-lg font-bold text-sm ${sousExpl === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
+          <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl">
+            {[["convois", "Convois"], ["journalier", "Camion journalier"], ["camions", "Camions"], ["equipes", "Équipes"]].map(([k, l]) => (
+              <button key={k} onClick={() => setSousExpl(k)} className={`py-2 rounded-lg font-bold text-xs sm:text-sm ${sousExpl === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
             ))}
           </div>
         )}
         {vue === "exploitation" && sousExpl === "convois" && <Convois {...ctx} />}
+        {vue === "exploitation" && sousExpl === "journalier" && <Convois {...ctx} mode="journee" />}
         {vue === "exploitation" && sousExpl === "camions" && <Camions {...ctx} />}
         {vue === "exploitation" && sousExpl === "equipes" && <Equipes {...ctx} />}
         {vue === "rapports" && <Rapports {...ctx} />}
@@ -640,17 +646,54 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
           </div>
         )}
       </Carte>
+      <Carte titre="Sites à convoi et dispatcheurs">
+        <p className="text-xs text-slate-500">Le convoi ne s'applique qu'aux sites cochés (Tongon). Les autres sites enregistrent leur production à la journée (« Camion journalier »).</p>
+        <div className="grid grid-cols-2 gap-1 max-h-40 overflow-y-auto">
+          {contextes.filter((x) => x !== HORS_SITE).map((site) => (
+            <label key={site} className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={(c.sitesConvoi || []).includes(site)}
+              onChange={(e) => setC((v) => ({ ...v, sitesConvoi: e.target.checked ? [...(v.sitesConvoi || []), site] : (v.sitesConvoi || []).filter((y) => y !== site) }))} /> {site}</label>
+          ))}
+        </div>
+        <p className="text-xs text-slate-500 mt-2">Dispatcheurs : suivent les convois de nuit de leurs sites (création, départ, arrivée, états des camions).</p>
+        {(c.dispatcheurs || []).map((d) => (
+          <div key={d.uid} className="text-sm py-1 border-b border-slate-100 flex items-center gap-2">
+            <span className="flex-1"><b>{d.nom}</b> · {(d.sites || []).join(", ") || "aucun site"}</span>
+            <button onClick={() => setC((v) => ({ ...v, dispatcheurs: v.dispatcheurs.filter((y) => y.uid !== d.uid) }))} className="text-xs text-red-600 underline">retirer</button>
+          </div>
+        ))}
+        <Select value="" onChange={(e) => { const x = comptes.find((y) => y.uid === e.target.value); if (x) setC((v) => ({ ...v, dispatcheurs: [...(v.dispatcheurs || []).filter((y) => y.uid !== x.uid), { uid: x.uid, nom: x.nom, sites: [...(v.sitesConvoi || ["Tongon"])] }] })); }} className={classeChamp}>
+          <option value="">Ajouter un dispatcheur (sites à convoi)…</option>{comptes.map((x) => <option key={x.uid} value={x.uid}>{x.nom}</option>)}
+        </Select>
+      </Carte>
+      {liste("destinatairesProduction", "Alertes tonnage non renseigné et BL manquant", "Reçoivent les alertes « production non renseignée 3 jours après » et « BL manquant » (tous les 7 jours). Vide : Mme TANO et Mme KONE.")}
+      <Carte titre="Unité de production par site">
+        <p className="text-xs text-slate-500">Unité proposée par défaut dans les convois et le Camion journalier : tonnage, journée, demi-journée ou heure.</p>
+        <div className="grid grid-cols-[1fr_9rem] gap-x-2 gap-y-1 max-h-60 overflow-y-auto text-xs items-center">
+          {contextes.filter((x) => x !== HORS_SITE).map((site) => (
+            <React.Fragment key={site}>
+              <span className="truncate">{site}</span>
+              <Select recherche={false} value={c.unites?.[site] || "tonnage"} onChange={(e) => setC((v) => ({ ...v, unites: { ...(v.unites || {}), [site]: e.target.value } }))} className="border rounded px-1 py-1">
+                {Object.entries(FACTURATIONS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </Select>
+            </React.Fragment>
+          ))}
+        </div>
+      </Carte>
       <Carte titre="Tarifs par site (CA estimé)">
         <p className="text-xs text-slate-500">Au tonnage : FCFA par tonne. En location : FCFA par journée (une demi-journée = la moitié). CA estimé = tonnage × tarif par tonne, ou jours × tarif par jour, du site de départ. Laisser vide si inconnu.</p>
         <div className="grid grid-cols-[1fr_6rem_6rem] gap-x-2 gap-y-1 max-h-72 overflow-y-auto text-xs items-center">
-          <span className="font-bold text-slate-500">Site</span><span className="font-bold text-slate-500 text-right">F / tonne</span><span className="font-bold text-slate-500 text-right">F / jour</span>
+          <span className="font-bold text-slate-500">Site</span><span className="font-bold text-slate-500 text-right">F / tonne</span><span className="font-bold text-slate-500 text-right">F / jour · F / h</span>
           {contextes.filter((x) => x !== HORS_SITE).map((site) => (
             <React.Fragment key={site}>
               <span className="truncate">{site}</span>
               <input inputMode="numeric" aria-label={`Tarif par tonne ${site}`} value={c.tarifs?.[site] ?? ""} onChange={(e) => setC((v) => ({ ...v, tarifs: { ...(v.tarifs || {}), [site]: e.target.value.replace(/[^0-9]/g, "") } }))}
                 className="w-full border rounded px-2 py-1 text-right" placeholder="F / t" />
-              <input inputMode="numeric" aria-label={`Tarif par jour ${site}`} value={c.tarifsJour?.[site] ?? ""} onChange={(e) => setC((v) => ({ ...v, tarifsJour: { ...(v.tarifsJour || {}), [site]: e.target.value.replace(/[^0-9]/g, "") } }))}
-                className="w-full border rounded px-2 py-1 text-right" placeholder="F / jour" />
+              <span className="flex gap-1">
+                <input inputMode="numeric" aria-label={`Tarif par jour ${site}`} value={c.tarifsJour?.[site] ?? ""} onChange={(e) => setC((v) => ({ ...v, tarifsJour: { ...(v.tarifsJour || {}), [site]: e.target.value.replace(/[^0-9]/g, "") } }))}
+                  className="w-full border rounded px-2 py-1 text-right" placeholder="F / jour" />
+                <input inputMode="numeric" aria-label={`Tarif par heure ${site}`} value={c.tarifsHeure?.[site] ?? ""} onChange={(e) => setC((v) => ({ ...v, tarifsHeure: { ...(v.tarifsHeure || {}), [site]: e.target.value.replace(/[^0-9]/g, "") } }))}
+                  className="w-full border rounded px-2 py-1 text-right" placeholder="F / h" />
+              </span>
             </React.Fragment>
           ))}
         </div>

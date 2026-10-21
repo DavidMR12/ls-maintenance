@@ -22,6 +22,7 @@ import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
 import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
 import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
 import { DemandesPieces } from "./maintenance/DemandesPieces";
+import { sitePrefere, siteDejaChoisi, choisirSitePrefere } from "./sitePrefere";
 import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 import { ListeTickets } from "./maintenance/Tickets";
 import { PiecesDirection } from "./maintenance/PiecesDirection";
@@ -601,6 +602,7 @@ export default function App() {
   SITES = tousLesSites(sitesAjoutes);
   const me = modeComptes ? (session ? nomActuel(session.nom) : null) : meChoisi;
   const isAdmin = modeComptes ? session?.roleMaintenance === "responsable" : adminPin;
+  const [siteChoisi, setSiteChoisi] = useState(() => siteDejaChoisi());
   // Formation du 19/10/2026 (point 3) : service financier sans rôle Maintenance (ou rôle « consultation ») = consultation seule
   const lectureSeule = modeComptes && !!session && (!session.roleMaintenance || session.roleMaintenance === "consultation");
   const choisirModule = (m) => {
@@ -1140,7 +1142,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 120 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 121 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1179,6 +1181,24 @@ export default function App() {
       configRH && !accesRH(session, configRH) && annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel" && "dossier"].filter(Boolean)
     : ["maintenance"];
   const moduleActif = modules.includes(module) ? module : modules.length === 1 ? modules[0] : null;
+  // Formation du 19/10/2026 (point 4) : choix du site en premier, à chaque connexion (vue générale possible)
+  if (modeComptes && session && !siteChoisi) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-ls-blue-700 to-[#14294F] flex items-center justify-center p-4">
+        <div className="bg-white rounded-3xl w-full max-w-md p-5 space-y-3">
+          <h2 className="text-xl font-black text-ls-blue-700">Votre site aujourd'hui</h2>
+          <p className="text-sm text-slate-600">Les tableaux de bord s'ouvriront sur ce site. Vous pourrez changer de site à tout moment.</p>
+          <button onClick={() => { choisirSitePrefere(""); setSiteChoisi(true); }} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold">Vue générale (tous les sites)</button>
+          <div className="grid grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto">
+            {SITES.filter((x) => x !== "Hors site").map((x) => (
+              <button key={x} onClick={() => { choisirSitePrefere(x); setSiteChoisi(true); }}
+                className={`py-2.5 px-2 rounded-xl border-2 text-sm font-bold ${sitePrefere() === x ? "border-ls-orange-500 bg-ls-orange-50 text-ls-orange-800" : "border-slate-200 text-slate-700"}`}>{x}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (modeComptes && !moduleActif) {
     return <Portail session={session} modules={modules} onChoisir={choisirModule} onDeconnexion={seDeconnecter} version={VERSION} />;
   }
@@ -2468,6 +2488,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   const [type, setType] = useState(preset?.type || "");
   const [camion, setCamion] = useState(preset?.camion || "");
   const [site, setSite] = useState("");
+  const [lieuHorsSite, setLieuHorsSite] = useState("");
   const [description, setDescription] = useState("");
   const [piece, setPiece] = useState("");
   const [pieceCustom, setPieceCustom] = useState("");
@@ -2646,6 +2667,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
       maintenancier: me,
       camion: camion || null,
       site: site || null,
+      ...(site === "Hors site" && lieuHorsSite.trim() ? { lieu: lieuHorsSite.trim() } : {}),
       description: description.trim() || null,
       piece: needsPiece ? finalPiece : null,
       quantite: qte,
@@ -2787,6 +2809,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <option value="">— Sélectionner un site —</option>
               {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
             </Select>
+            {site === "Hors site" && <input value={lieuHorsSite} onChange={(e) => setLieuHorsSite(e.target.value)} placeholder="Lieu (ville, axe) — ex. entre Abidjan et Bouaké"
+              className="mt-2 w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-white text-sm" />}
           </section>
 
           {/* Compteurs : kilométrage + heures moteur */}

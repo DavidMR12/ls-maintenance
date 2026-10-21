@@ -4,12 +4,15 @@
 // affectations des Opérations (site), état technique de la Maintenance (mnt_parc), convois (production, tonnage, BL),
 // synthèse du Pointage (malades par site), alertes et anomalies. Aucune dépendance Firebase.
 // =============================================================
-import { HORS_SITE, cleVehiculeOps, estChauffeur, conducteurDe, jourLocal, joursLocation } from "./index.js";
+import { HORS_SITE, cleVehiculeOps, estChauffeur, conducteurDe, jourLocal, joursLocation, heuresLocation } from "./index.js";
 import { estIndisponible, cleMateriel } from "../maintenance/etats.js";
 
-export const PERIODES_ACCUEIL = { jour: "Aujourd'hui", semaine: "7 derniers jours", mois: "Ce mois" };
-/** Bornes [du, au] (AAAA-MM-JJ, heure d'Abidjan = UTC) d'une période de l'accueil */
-export function bornesAccueil(periode, maintenant = Date.now()) {
+// Formation du 19/10/2026 (point 9) : consulter les tableaux de bord des jours précédents (hier, ou un jour choisi)
+export const PERIODES_ACCUEIL = { jour: "Aujourd'hui", hier: "Hier", date: "Un jour précis…", semaine: "7 derniers jours", mois: "Ce mois" };
+/** Bornes [du, au] (AAAA-MM-JJ, heure d'Abidjan = UTC) d'une période de l'accueil ; `date` pour un jour précis */
+export function bornesAccueil(periode, maintenant = Date.now(), date = "") {
+  if (periode === "hier") { const h = jourLocal(maintenant - 86400000); return { du: h, au: h }; }
+  if (periode === "date" && /^\d{4}-\d{2}-\d{2}$/.test(String(date))) return { du: date, au: date };
   const au = jourLocal(maintenant);
   if (periode === "semaine") return { du: jourLocal(maintenant - 6 * 86400000), au };
   if (periode === "mois") return { du: `${au.slice(0, 8)}01`, au };
@@ -29,7 +32,7 @@ export const tarifSite = (tarifs, site) => (Number(tarifs?.[site]) > 0 ? Number(
  *   (véhicule parti sans n° de BL).
  * - Malades = journées « Malade » du Pointage du jour (synthèse par site, sans nom).
  */
-export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = [], convois = [], personnes = [], pointage = null, alertes = [], anomalies = [], tarifs = {}, tarifsJour = {} }) {
+export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = [], convois = [], personnes = [], pointage = null, alertes = [], anomalies = [], tarifs = {}, tarifsJour = {}, tarifsHeure = {} }) {
   const duSite = (c) => !contexte || c === contexte;
   const etatParc = new Map(parc.map((m) => [m.cle || cleMateriel(m.immat), m]));
   const cv = convois.filter((c) => c.date >= du && c.date <= au && ["en_route", "arrive"].includes(c.statut));
@@ -37,7 +40,7 @@ export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = []
   const enProduction = new Set(lignes.map((l) => l.cleVehicule || cleVehiculeOps(l.immat)));
   const posteDe = new Map(personnes.map((p) => [p.cle, p]));
 
-  const ligneSite = (site) => ({ site, camions: 0, production: 0, disponibles: 0, immobilises: 0, personnel: 0, chauffeurs: 0, malades: 0, tonnage: 0, location: 0, ca: 0, caInconnu: false, convois: 0, blManquants: 0 });
+  const ligneSite = (site) => ({ site, camions: 0, production: 0, disponibles: 0, immobilises: 0, personnel: 0, chauffeurs: 0, malades: 0, tonnage: 0, location: 0, heures: 0, ca: 0, caInconnu: false, convois: 0, blManquants: 0 });
   const sites = new Map();
   const de = (site) => { const k = site || HORS_SITE; if (!sites.has(k)) sites.set(k, ligneSite(k)); return sites.get(k); };
 
@@ -59,9 +62,14 @@ export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = []
     const l = de(c.contexte); l.convois++;
     const t = tarifSite(tarifs, c.contexte);
     const tj = tarifSite(tarifsJour, c.contexte);
+    const th = tarifSite(tarifsHeure, c.contexte);
     for (const v of c.vehicules || []) {
       const jours = joursLocation(v);
-      if (v.facturation === "jour" || v.facturation === "demi_journee") {
+      if (v.facturation === "heure") {
+        const h = heuresLocation(v);
+        l.heures += h;
+        if (h) { if (th) l.ca += h * th; else l.caInconnu = true; }
+      } else if (v.facturation === "jour" || v.facturation === "demi_journee") {
         // Location à la journée / demi-journée (demande du 18/10/2026) : CA = jours × tarif de location du site
         l.location += jours;
         if (jours) { if (tj) l.ca += jours * tj; else l.caInconnu = true; }
@@ -85,7 +93,7 @@ export function syntheseAccueil({ contexte = "", du, au, actives = [], parc = []
     camions, production: somme("production"), disponibles: somme("disponibles"), immobilises: somme("immobilises"),
     pctProduction: pct(somme("production")), pctDisponibles: pct(somme("disponibles")), pctImmobilises: pct(somme("immobilises")),
     chauffeurs: somme("chauffeurs"), chauffeursEnService: conducteursEnService.size, personnel: somme("personnel"), malades: somme("malades"),
-    convois: somme("convois"), tonnage: Math.round(somme("tonnage") * 10) / 10, location: somme("location"), ca: somme("ca"), caIncomplet: lignesSites.some((l) => l.caInconnu),
+    convois: somme("convois"), tonnage: Math.round(somme("tonnage") * 10) / 10, location: somme("location"), heures: somme("heures"), ca: somme("ca"), caIncomplet: lignesSites.some((l) => l.caInconnu),
     blManquants: somme("blManquants"), anomalies: anomaliesOuvertes, sites: lignesSites,
   };
 }

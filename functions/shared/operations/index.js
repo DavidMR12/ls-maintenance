@@ -61,9 +61,20 @@ export function fusionnerConfigOps(c) {
     // Tarif de location par site (FCFA par journée ; une demi-journée = la moitié) : CA estimé des locations
     tarifsJour: Object.fromEntries(Object.entries(c?.tarifsJour && typeof c.tarifsJour === "object" ? c.tarifsJour : {})
       .map(([k, v]) => [texte(k, 60), Math.round(Number(v))]).filter(([k, v]) => k && Number.isFinite(v) && v > 0).slice(0, 100)),
+    // Formation du 19/10/2026 (lot F2) : tarif horaire, unité de production par site, sites à convoi (Tongon), dispatcheurs
+    // (suivi des convois de nuit), destinataires des alertes « tonnage non renseigné » et « BL manquant »
+    tarifsHeure: Object.fromEntries(Object.entries(c?.tarifsHeure && typeof c.tarifsHeure === "object" ? c.tarifsHeure : {})
+      .map(([k, v]) => [texte(k, 60), Math.round(Number(v))]).filter(([k, v]) => k && Number.isFinite(v) && v > 0).slice(0, 100)),
+    unites: Object.fromEntries(Object.entries(c?.unites && typeof c.unites === "object" ? c.unites : {})
+      .map(([k, v]) => [texte(k, 60), String(v)]).filter(([k, v]) => k && FACTURATIONS[v]).slice(0, 100)),
+    sitesConvoi: Array.isArray(c?.sitesConvoi) ? [...new Set(c.sitesConvoi.map((s) => texte(s, 60)).filter(Boolean))] : [...SITES_CONVOI_DEFAUT],
+    dispatcheurs: (Array.isArray(c?.dispatcheurs) ? c.dispatcheurs : []).filter((x) => x && typeof x.uid === "string" && x.uid)
+      .map((x) => ({ uid: x.uid.slice(0, 128), nom: texte(x.nom, 80), sites: [...new Set((x.sites || []).map((s) => texte(s, 60)).filter(Boolean))] }))
+      .filter((x, i, t) => t.findIndex((y) => y.uid === x.uid) === i),
+    destinatairesProduction: personnes(c?.destinatairesProduction),
   };
   // Comptes qui ont accès au module (règles Firestore)
-  cfg.acteurUids = [...new Set([...cfg.responsables, ...cfg.coordinateurs, ...cfg.preenregistreurs, ...cfg.superviseurs, ...cfg.maintenance, ...cfg.hse].map((x) => x.uid))];
+  cfg.acteurUids = [...new Set([...cfg.responsables, ...cfg.coordinateurs, ...cfg.preenregistreurs, ...cfg.superviseurs, ...cfg.maintenance, ...cfg.hse, ...cfg.dispatcheurs, ...cfg.destinatairesProduction].map((x) => x.uid))];
   return cfg;
 }
 
@@ -170,18 +181,36 @@ export const STATUTS_CONVOI = { prevu: "Prévu", en_route: "En route", arrive: "
 const slugSite = (s) => cleNom(s).replace(/_/g, "").slice(0, 12) || "SITE";
 /** Identifiant lisible et immuable : CV-AAAAMMJJ-SITE-NN (numéro propre au site et à la journée) */
 export const idConvoi = (contexte, date, n) => `CV-${String(date).replace(/-/g, "")}-${slugSite(contexte)}-${String(n).padStart(2, "0")}`;
+/** Journée de production « Camion journalier » d'un site sans convoi : JR-AAAAMMJJ-SITE-NN */
+export const idJournee = (contexte, date, n) => `JR-${String(date).replace(/-/g, "")}-${slugSite(contexte)}-${String(n).padStart(2, "0")}`;
+
+/**
+ * Formation du 19/10/2026 (point 5) : le module convoi ne s'applique qu'aux sites listés (Tongon) ; les autres sites
+ * fonctionnent à la journée (« Camion journalier » : une ligne par camion en production, même BL et même facturation).
+ */
+export const SITES_CONVOI_DEFAUT = ["Tongon"];
+export const estSiteConvoi = (cfg, site) => (cfg?.sitesConvoi || SITES_CONVOI_DEFAUT).includes(site);
+/** Dispatcheurs (Tongon : Guide Justin MPAYOULOU, Ange Kouassi Pascal) : suivent les convois de nuit de leurs sites */
+export const estDispatcheur = (u, cfg, site) => !!u?.uid && (cfg?.dispatcheurs || []).some((x) => x.uid === u.uid && (!site || x.sites.includes(site)));
+/** Saisie des convois et des états des camions : droits du site, ou dispatcheur du site */
+export const peutConvoyer = (u, cfg, site) => peutEcrireSur(u, cfg, site) || estDispatcheur(u, cfg, site);
+/** Unité de production par défaut d'un site (tonnage par défaut) */
+export const uniteDuSite = (cfg, site) => cfg?.unites?.[site] || "tonnage";
 
 /**
  * Mode de facturation d'un véhicule du convoi (demande du 18/10/2026) : au tonnage transporté, ou en location à la
  * journée ou à la demi-journée (durée = nombre de journées ou de demi-journées).
  */
-export const FACTURATIONS = { tonnage: "Au tonnage", jour: "Location à la journée", demi_journee: "Location à la demi-journée" };
+export const FACTURATIONS = { tonnage: "Au tonnage", jour: "Location à la journée", demi_journee: "Location à la demi-journée", heure: "Location à l'heure" };
+/** Heures travaillées d'une ligne facturée à l'heure */
+export const heuresLocation = (l) => (l?.facturation === "heure" ? Number(l.duree) || 0 : 0);
 /** Jours de location d'une ligne (une demi-journée = 0,5 jour) */
 export const joursLocation = (l) => (l?.facturation === "jour" ? Number(l.duree) || 0 : l?.facturation === "demi_journee" ? (Number(l.duree) || 0) / 2 : 0);
 /** Libellé court de la facturation d'une ligne : « 32 t », « 2 j », « 3 demi-j. » */
 export function libelleFacturation(l) {
   if (l?.facturation === "jour") return l.duree != null ? `${l.duree} j location` : "location (jours à saisir)";
   if (l?.facturation === "demi_journee") return l.duree != null ? `${l.duree} demi-j. location` : "location (demi-journées à saisir)";
+  if (l?.facturation === "heure") return l.duree != null ? `${l.duree} h` : "heures à saisir";
   return l?.tonnage != null ? `${l.tonnage} t` : "";
 }
 /** Photo du BL : seulement une image envoyée dans photos/bl/ */
@@ -491,3 +520,36 @@ export function indicateursOps({ du, au, contexte = "", convois = [], etats = []
       convois: cv.filter((c) => c.contexte === HORS_SITE).length },
   };
 }
+
+// ---------------------------------------------------------------- Formation du 19/10/2026 : alertes de production (point 10)
+/** Production attendue d'une ligne (tonnage, ou jours / heures de location) */
+export const productionRenseignee = (l) => (l?.facturation && l.facturation !== "tonnage" ? l.duree != null && l.duree !== "" : l?.tonnage != null && l.tonnage !== "");
+/**
+ * Lignes d'opérations réalisées (convois partis ou arrivés, journées de production) dont la production n'est pas saisie
+ * `jours` jours après l'opération (TON-001, 3 jours) ou dont le BL manque (BL-001, tous les 7 jours : `rang` = nombre de
+ * périodes de 7 jours écoulées, une alerte par rang).
+ */
+export function lignesARelancer(convois = [], aujourdhui, { sorte = "tonnage", jours = 3 } = {}) {
+  const j = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86400000);
+  const res = [];
+  for (const c of convois) {
+    if (!["en_route", "arrive"].includes(c.statut) || !c.date) continue;
+    const ecart = j(aujourdhui) - j(c.date);
+    if (ecart < jours) continue;
+    for (const l of c.vehicules || []) {
+      const manque = sorte === "tonnage" ? !productionRenseignee(l) : !String(l.bl || "").trim();
+      if (manque) res.push({ convoi: c.id, contexte: c.contexte, date: c.date, immat: l.immat, cle: l.cleVehicule || cleVehiculeOps(l.immat), jours: ecart, rang: Math.floor(ecart / jours) });
+    }
+  }
+  return res;
+}
+/** Retard d'arrivée (point 10) : jours entre la date d'arrivée prévue et l'arrivée réelle (0 si à l'heure ou sans date prévue) */
+export function joursDeRetard(arriveePrevue, arriveeAt) {
+  if (!arriveePrevue || !arriveeAt) return 0;
+  const j = (t) => Math.floor(new Date(t).getTime() / 86400000);
+  const prevue = /^\d{4}-\d{2}-\d{2}$/.test(String(arriveePrevue)) ? Date.parse(`${arriveePrevue}T00:00:00Z`) : Date.parse(arriveePrevue);
+  if (!Number.isFinite(prevue)) return 0;
+  return Math.max(0, j(arriveeAt) - j(prevue));
+}
+/** Destinataires des alertes de production par défaut (réponse de David du 21/10/2026) : Mme TANO et Mme KONE */
+export const NOMS_DESTINATAIRES_PRODUCTION = ["TANO AXELLE MARIE-ANDREE", "KONE TILOKENI"];
