@@ -146,6 +146,11 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           {doublons.map((m) => <div key={m}>• {m}</div>)}
         </div>
       )}
+      {d.origine?.pdr && d.statut === "attente" && (
+        <a href={`/?module=maintenance&vue=pieces&pdr=${encodeURIComponent(d.origine.pdr)}`} className="block rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 p-3 text-sm font-bold text-ls-blue-800">
+          🔧 Ouvrir la demande d'achat {d.origine.pdr} dans la Maintenance (ticket de la panne, renvoi pour correction…)
+        </a>
+      )}
       {accordFinalPdrReserve(d, utilisateur) && (
         <div className="rounded-xl bg-amber-50 border-2 border-amber-300 p-3 text-sm text-amber-900">
           <b>Accord final réservé à M. ou Mme SOULAMA.</b> Le compte support ne peut pas le donner : ils voient le bouton « Valider » ici (Caisse) et dans Maintenance &gt; Demandes d'achat.

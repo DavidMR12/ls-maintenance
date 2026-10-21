@@ -65,7 +65,8 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   // Deux options séparées (note du SAF du 20/10/2026) : achats de pièces / règlements de prestations
   const [type, setType] = useState(preset?.typeDemande === "prestation" ? "prestation" : "pieces");
   const [form, setForm] = useState(preset ? { ...preset } : null);
-  const [ouverte, setOuverte] = useState(null);
+  // Lien direct vers une demande (« /?module=maintenance&vue=pieces&pdr=PDR-… », depuis la fiche Caisse)
+  const [ouverte, setOuverte] = useState(() => new URLSearchParams(window.location.search).get("pdr"));
   const [referentiel, setReferentiel] = useState(false);
   if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const tous = demandes;
@@ -468,12 +469,20 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       <div className="text-sm text-slate-700 mb-2">{d.site} · {ORIGINES[d.origine] || ""} · {NATURES[d.nature] || ""} · demandée par {d.demandeur?.nom}{d.soumiseLe ? ` le ${formatDateHeure(d.soumiseLe)}` : ""}</div>
       {d.motif && <p className="text-sm mb-2">{d.motif}</p>}
       <div className="text-xs text-slate-700 mb-2"><b>{TYPES_DEMANDE[d.typeDemande || "pieces"]}</b>{d.modePaiement || d.wave || d.beneficiaire ? ` · règlement : ${[d.modePaiement || "mode à préciser", d.beneficiaire, d.wave && `Wave ${d.wave}`].filter(Boolean).join(" · ")}` : ""}{estPrestation(d) ? " · clôturée au paiement" : ""}</div>
+      {/* Ticket exigé avant l'accord final : alerte et bouton bien visibles (signalement du 21/10/2026) */}
+      {ticketExige(d) && !(d.ticket?.id || d.lien) && !["cloturee", "annulee", "refusee"].includes(d.statut) && (
+        <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 mb-2 space-y-2">
+          <div className="text-sm font-bold text-red-800">🎫 Ticket de la panne à choisir : la Direction ne peut pas donner l'accord final sans lui.</div>
+          {peutLier ? <button onClick={() => setLien(true)} className="w-full py-2.5 rounded-lg bg-red-600 text-white font-bold text-sm">Choisir le ticket de la panne</button>
+            : <div className="text-xs text-red-800">À faire par le demandeur, M. Boris, un responsable Maintenance ou la Direction.</div>}
+        </div>
+      )}
       <div className="rounded-lg border border-slate-200 p-2 mb-2 text-xs space-y-1">
         {d.ticket?.id || d.lien ? <button onClick={() => ticketEntree && setTicketVu(true)} className="text-left"><b>🎫 Ticket lié :</b> <span className="font-mono text-ls-blue-700 underline">{d.ticket?.numero || ticketEntree?.ot_numero || d.lien}</span>{ticketEntree ? ` — ${resumeTicket(ticketEntree).texte}` : ""}</button>
           : <div><b>Sans ticket :</b> {d.motifSansTicket ? `${MOTIFS_SANS_TICKET[d.motifSansTicket.code]}${d.motifSansTicket.precision ? ` (${d.motifSansTicket.precision})` : ""}` : "—"}{ticketExige(d) ? <span className="text-red-700 font-bold"> · ticket exigé avant l'accord final</span> : null}</div>}
         {d.justificationDivergence && <div className="text-amber-800">Écart justifié : {d.justificationDivergence}</div>}
         {(d.liaisons || []).map((x, k) => <div key={k} className="text-slate-500">{formatDateHeure(x.at)} · {x.par?.nom} : {x.avant} → {x.apres}{x.motif ? ` (${x.motif})` : ""}</div>)}
-        {peutLier && <button onClick={() => setLien(true)} className="text-ls-blue-700 font-bold underline">Corriger le lien</button>}
+        {peutLier && !(ticketExige(d) && !(d.ticket?.id || d.lien)) && <button onClick={() => setLien(true)} className="text-ls-blue-700 font-bold underline">Corriger le lien</button>}
       </div>
       {ecarts.length > 0 && (
         <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-2 mb-2 text-xs text-amber-900 space-y-1">
