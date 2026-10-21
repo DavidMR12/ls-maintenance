@@ -65,10 +65,14 @@ export function peutValiderPdrEnCaisse(d, u) {
   const e = etapeCourante(d);
   if (!e?.maintenance) return false;
   if (d.demandeur?.uid && d.demandeur.uid === u?.uid) return false;
-  if (e.niveauPdr === 3) return a(u, "RAF");
-  if (e.niveauPdr === 4) return a(u, "DG") && u?.support !== true;
+  // Anciennes demandes (avant la v117) : pas de niveauPdr dans la copie Caisse, niveau déduit de l'étape
+  const niveau = Number(e.niveauPdr) || (e.finale || (e.roles || []).includes("DG") ? 4 : (e.roles || []).includes("RAF") ? 3 : 0);
+  if (niveau === 3) return a(u, "RAF");
+  if (niveau === 4) return a(u, "DG") && u?.support !== true;
   return false;
 }
+/** Accord final d'une demande d'achat Maintenance en attente : réservé à M. ou Mme SOULAMA (message au compte support) */
+export const accordFinalPdrReserve = (d, u) => d?.statut === "attente" && !!d?.origine?.pdr && u?.support === true && !!etapeCourante(d)?.finale;
 
 export function peutValider(d, u, config) {
   return !infosEnAttente(d) && peutValiderEtape(d, u, config);

@@ -531,6 +531,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
         return <div key={e.niveau} className={`text-xs py-0.5 ${courant ? "font-bold text-amber-800" : ""}`}>{v ? "✅" : courant ? "⏳" : "○"} {e.niveau}. {e.label}{e.qui === "superviseur" && d.superviseur ? ` (${d.superviseur.nom})` : ""}{v ? ` — ${v.par.nom}, ${formatDateHeure(v.at)}${v.note ? ` : ${v.note}` : ""}` : ""}</div>;
       })}
       <div className="flex flex-wrap gap-1.5 mt-3">
+        {session?.support && d.statut === "a_valider" && d.etape === 4 && <p className="w-full text-xs font-bold text-amber-800">Accord final réservé à M. ou Mme SOULAMA : le compte support ne peut pas le donner.</p>}
         {peutDecider(d, session) && <>
           <button onClick={() => setAction("valider")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Valider</button>
           <button onClick={() => setAction("renvoyer")} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-bold flex items-center gap-1"><Undo2 className="w-3.5 h-3.5" /> Renvoyer</button>

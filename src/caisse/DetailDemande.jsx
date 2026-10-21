@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare } from "lucide-react";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
-  peutValider, peutValiderPdrEnCaisse, peutRefuser, peutRefuserPaiement, paiementRefuse, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, sansRecuEnAttente, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
+  peutValider, peutValiderPdrEnCaisse, accordFinalPdrReserve, peutRefuser, peutRefuserPaiement, paiementRefuse, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, sansRecuEnAttente, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   annulationParDemandeur, codeCaisseValide, texteRepetition, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
@@ -144,6 +144,11 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
           <b>Alerte rations</b>
           {doublons.map((m) => <div key={m}>• {m}</div>)}
+        </div>
+      )}
+      {accordFinalPdrReserve(d, utilisateur) && (
+        <div className="rounded-xl bg-amber-50 border-2 border-amber-300 p-3 text-sm text-amber-900">
+          <b>Accord final réservé à M. ou Mme SOULAMA.</b> Le compte support ne peut pas le donner : ils voient le bouton « Valider » ici (Caisse) et dans Maintenance &gt; Demandes d'achat.
         </div>
       )}
       {boutons.length > 0 && (

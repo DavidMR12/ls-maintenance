@@ -26,6 +26,14 @@ describe("Demandes d'achat de la Maintenance validées depuis la Caisse", () => 
     // Le bouton Caisse habituel reste fermé (la décision passe par la Maintenance)
     expect(peutValider(d(2), DG, {})).toBe(false);
   });
+  it("anciennes demandes sans niveauPdr : niveau déduit de l'étape ; message pour le support à l'accord final", async () => {
+    const { accordFinalPdrReserve } = await import("./index.js");
+    const ancien = circuit.map(({ niveauPdr, ...c }) => c);
+    expect(peutValiderPdrEnCaisse(d(2, { circuit: ancien }), DG)).toBe(true);
+    expect(peutValiderPdrEnCaisse(d(1, { circuit: ancien }), RAF)).toBe(true);
+    expect(accordFinalPdrReserve(d(2), SUPPORT)).toBe(true);
+    expect(accordFinalPdrReserve(d(2), DG)).toBe(false);
+  });
   it("« À valider par moi » pour la RAF et la Direction à leur étape", () => {
     expect(groupePriorite(d(1), RAF)).toBe(1);
     expect(groupePriorite(d(2), DG)).toBe(1);
