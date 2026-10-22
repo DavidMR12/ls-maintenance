@@ -17,6 +17,7 @@ import { getEngin } from "../data/parc";
 import { EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure, BoutonPdf } from "./ui";
 import { exporterFicheDemande } from "./pdf";
 import EncadreRefus from "../EncadreRefus";
+import { EncadreAValider, BoutonDecision } from "../EncadreValidation";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier, soldeWave }) {
@@ -157,9 +158,22 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           <b>Accord final réservé à M. ou Mme SOULAMA.</b> Le compte support ne peut pas le donner : ils voient le bouton « Valider » ici (Caisse) et dans Maintenance &gt; Demandes d'achat.
         </div>
       )}
+      {/* Validation bien visible (demande du 22/10/2026) : décisions du valideur dans un encadré vert */}
+      {boutons.some((b) => ["valider", "validerPdr", "refuser", "infos"].includes(b.k)) && boutons.some((b) => ["valider", "validerPdr"].includes(b.k)) && (
+        <EncadreAValider etape={e?.label} montant={formatF(d.total)}
+          consignes={d.origine?.pdr ? "Demande d'achat de la Maintenance : votre visa est enregistré ici et dans la Maintenance." : "Vérifiez la demande (lignes, pièces jointes, bénéficiaire), puis choisissez."}>
+          {boutons.filter((b) => ["valider", "validerPdr"].includes(b.k)).map((b) => (
+            <BoutonDecision key={b.k} disabled={!online} onClick={() => setAction(b.k)}><Check className="w-5 h-5" /> Valider cette demande</BoutonDecision>
+          ))}
+          <div className="grid grid-cols-2 gap-2">
+            {boutons.filter((b) => b.k === "infos").map((b) => <BoutonDecision key={b.k} couleur="violet" disabled={!online} onClick={() => setAction(b.k)}>❓ Demander des infos</BoutonDecision>)}
+            {boutons.filter((b) => b.k === "refuser").map((b) => <BoutonDecision key={b.k} couleur="rouge" disabled={!online} onClick={() => setAction(b.k)}><X className="w-5 h-5" /> Refuser</BoutonDecision>)}
+          </div>
+        </EncadreAValider>
+      )}
       {boutons.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {boutons.map((b) => (
+          {boutons.filter((b) => !(boutons.some((x) => ["valider", "validerPdr"].includes(x.k)) && ["valider", "validerPdr", "refuser", "infos"].includes(b.k))).map((b) => (
             <button key={b.k} disabled={!online} onClick={() => (b.k === "modifier" ? onModifier(d) : setAction(b.k))}
               className={`flex items-center justify-center gap-2 py-3 px-3 rounded-lg font-bold text-sm disabled:opacity-40 ${b.cls}`}>
               <b.icone className="w-4 h-4 shrink-0" /> <span className="truncate">{b.label}</span>

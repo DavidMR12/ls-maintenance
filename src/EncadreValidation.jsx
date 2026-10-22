@@ -1,0 +1,41 @@
+// =============================================================
+// Encadrés de validation (demande de David du 22/10/2026 : « les validations doivent être évidentes, avec de vrais
+// encadrés, très explicites ») : « À VOUS DE VALIDER » en vert, avec l'étape, ce qu'il faut vérifier et de grands
+// boutons ; « EN ATTENTE DE … » en orange quand c'est à quelqu'un d'autre.
+// =============================================================
+import React from "react";
+
+export function EncadreAValider({ etape, montant, consignes, children }) {
+  return (
+    <div className="rounded-2xl border-4 border-emerald-500 bg-emerald-50 p-3 space-y-2 shadow-md" role="region" aria-label="À vous de valider">
+      <div className="flex items-center gap-2">
+        <span className="text-2xl">✅</span>
+        <div className="flex-1">
+          <div className="text-base font-black uppercase tracking-wide text-emerald-800">À vous de valider</div>
+          {etape && <div className="text-sm font-bold text-emerald-900">Étape : {etape}</div>}
+        </div>
+        {montant && <div className="text-lg font-black text-emerald-900 whitespace-nowrap">{montant}</div>}
+      </div>
+      <p className="text-sm text-slate-700">{consignes || "Vérifiez la demande ci-dessous, puis choisissez : Valider (elle passe à l'étape suivante), Renvoyer pour correction ou Refuser (motif obligatoire)."}</p>
+      <div className="grid gap-2">{children}</div>
+    </div>
+  );
+}
+
+export function EncadreEnAttente({ qui, etape }) {
+  return (
+    <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 flex items-center gap-2">
+      <span className="text-xl">⏳</span>
+      <div className="text-sm text-amber-900"><b>En attente de validation</b>{etape ? ` — ${etape}` : ""}{qui ? ` : ${qui}` : ""}. Ce n'est pas à vous de valider cette étape.</div>
+    </div>
+  );
+}
+
+/** Grand bouton de décision */
+export const BoutonDecision = ({ couleur = "vert", onClick, disabled, children }) => (
+  <button onClick={onClick} disabled={disabled}
+    className={`w-full py-3.5 rounded-xl text-white text-base font-black flex items-center justify-center gap-2 disabled:opacity-40 ${
+      { vert: "bg-emerald-600 hover:bg-emerald-700", orange: "bg-amber-500 hover:bg-amber-600", rouge: "bg-red-600 hover:bg-red-700", violet: "bg-purple-700 hover:bg-purple-800" }[couleur]}`}>
+    {children}
+  </button>
+);

@@ -36,6 +36,7 @@ import {
 import { MOTIFS_SANS_TICKET, instantaneTicket, divergencesTicket, ticketExige, origineDuTicket, resumeTicket, nettoyerMotifSansTicket } from "../../functions/shared/maintenance/tickets.js";
 import { ficheDemandeAchat } from "../fiches";
 import EncadreRefus from "../EncadreRefus";
+import { EncadreAValider, EncadreEnAttente, BoutonDecision } from "../EncadreValidation";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 
 const Pastille = ({ d }) => (
@@ -467,6 +468,21 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
     <Fenetre titre={`${d.id} — ${d.immat}`} onClose={onClose}>
       <button onClick={() => exporterFiche({ ...ficheDemandeAchat(d), auteur: session.nom })} className="mb-2 px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">📄 Rapport PDF</button>
       <div className="flex flex-wrap items-center gap-2 mb-2"><Pastille d={d} />{d.caisseNum && d.caisseNum !== d.id && <span className="text-xs text-slate-600">Caisse {d.caisseNum}</span>}{d.urgence !== "normale" && <span className="text-xs font-bold text-red-700">{URGENCES[d.urgence]}</span>}</div>
+      {/* Validation bien visible (demande du 22/10/2026) */}
+      {peutDecider(d, session) ? (
+        <div className="mb-3">
+          <EncadreAValider etape={ETAPES.find((e) => e.niveau === d.etape)?.label} montant={formatF(totalDemande(d))}
+            consignes={d.etape === 2 ? "Contrôle technique : vérifiez les pièces, leurs références et le camion. En validant, les fiches de pièces et la compatibilité avec ce modèle sont enregistrées à votre nom." : undefined}>
+            <BoutonDecision onClick={() => setAction("valider")}><Check className="w-5 h-5" /> Valider cette demande</BoutonDecision>
+            <div className="grid grid-cols-2 gap-2">
+              <BoutonDecision couleur="orange" onClick={() => setAction("renvoyer")}><Undo2 className="w-5 h-5" /> Renvoyer</BoutonDecision>
+              <BoutonDecision couleur="rouge" onClick={() => setAction("refuser")}><X className="w-5 h-5" /> Refuser</BoutonDecision>
+            </div>
+          </EncadreAValider>
+        </div>
+      ) : d.statut === "a_valider" && (
+        <div className="mb-3"><EncadreEnAttente etape={ETAPES.find((e) => e.niveau === d.etape)?.label} qui={d.etape === 1 ? d.superviseur?.nom : ""} /></div>
+      )}
       <div className="text-sm text-slate-700 mb-2">{d.site} · {ORIGINES[d.origine] || ""} · {NATURES[d.nature] || ""} · demandée par {d.demandeur?.nom}{d.soumiseLe ? ` le ${formatDateHeure(d.soumiseLe)}` : ""}</div>
       {d.motif && <p className="text-sm mb-2">{d.motif}</p>}
       <div className="text-xs text-slate-700 mb-2"><b>{TYPES_DEMANDE[d.typeDemande || "pieces"]}</b>{d.modePaiement || d.wave || d.beneficiaire ? ` · règlement : ${[d.modePaiement || "mode à préciser", d.beneficiaire, d.wave && `Wave ${d.wave}`].filter(Boolean).join(" · ")}` : ""}{estPrestation(d) ? " · clôturée au paiement" : ""}</div>
@@ -542,11 +558,6 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       })}
       <div className="flex flex-wrap gap-1.5 mt-3">
         {session?.support && d.statut === "a_valider" && d.etape === 4 && <p className="w-full text-xs font-bold text-amber-800">Accord final réservé à M. ou Mme SOULAMA : le compte support ne peut pas le donner.</p>}
-        {peutDecider(d, session) && <>
-          <button onClick={() => setAction("valider")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Valider</button>
-          <button onClick={() => setAction("renvoyer")} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-bold flex items-center gap-1"><Undo2 className="w-3.5 h-3.5" /> Renvoyer</button>
-          <button onClick={() => setAction("refuser")} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold flex items-center gap-1"><X className="w-3.5 h-3.5" /> Refuser</button>
-        </>}
         {peutModifier && <button onClick={onModifier} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">{d.statut === "renvoyee" ? "Corriger et renvoyer" : "Compléter / soumettre"}</button>}
         {(d.demandeur?.uid === moi || ["TECH", "RAF", "DG"].includes(session.roleCaisse)) && ["brouillon", "renvoyee", "a_valider"].includes(d.statut) && d.etape <= 3 && (
           <label className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">+ Devis<input type="file" accept="application/pdf,image/*" className="hidden" onChange={async (e) => {
