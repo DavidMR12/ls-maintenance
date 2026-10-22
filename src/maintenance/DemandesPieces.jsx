@@ -26,7 +26,7 @@ import { HORS_SITE, superviseursPour } from "../../functions/shared/operations/i
 import { commandeMnt } from "./maintenance-service";
 import { exporterFiche } from "../FicheActivite";
 import { Referentiel, FicheArticle, ChoixArticle, EditeurArticle, PastilleArticle, useArticles, useGabarits, useMateriels, materielPour, PastilleCompat, EditeurCompat } from "./Articles";
-import { articlePourLigne, refPrincipale, peutValiderArticle } from "../../functions/shared/maintenance/articles.js";
+import { articlePourLigne, refPrincipale, peutValiderArticle, manquesValidation, STATUTS_ARTICLE } from "../../functions/shared/maintenance/articles.js";
 import { compatibiliteEtendue, niveauConfirme } from "../../functions/shared/maintenance/compatibilites.js";
 import { SelecteurTicket, FicheTicket } from "./Tickets";
 import { useConfigAchats } from "./PiecesDirection";
@@ -535,6 +535,24 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
               const c = a && materiel ? compatibiliteEtendue(a, materiel, articles) : null;
               return <>
                 <button onClick={() => setFicheVue(l.articleId)} className="ml-1 inline-flex items-center gap-1 align-middle"><span className="font-mono text-ls-blue-700 underline">{l.articleCode}</span>{a && <PastilleArticle a={a} />}</button>
+                {/* Fiche de pièce à valider : encadré bien visible (signalement du 22/10/2026) */}
+                {a && a.statut !== "active" && (() => {
+                  const manques = manquesValidation(a, gabarits);
+                  return (
+                    <div className="mt-1.5 rounded-xl border-2 border-amber-400 bg-amber-50 p-2.5 space-y-1.5">
+                      <div className="text-sm font-black text-amber-900">📋 Fiche de pièce {a.code} : {a.statut === "a_valider" || a.statut === "brouillon" ? "à valider" : STATUTS_ARTICLE[a.statut]?.nom}</div>
+                      {manques.length > 0
+                        ? <div className="text-xs text-amber-900">Fiche incomplète : {manques.join(" ")} {valideurArt ? "Ouvrez la fiche pour la compléter, puis validez-la." : "M. Boris (ou son suppléant) doit la compléter."} Le visa de la demande n'est pas bloqué pour autant.</div>
+                        : <div className="text-xs text-amber-900">{valideurArt ? "La fiche est complète : validez-la pour l'ajouter au référentiel (le visa technique la valide aussi automatiquement)." : "À valider par M. Boris (ou son suppléant) ; son visa technique la valide automatiquement."}</div>}
+                      {valideurArt && (
+                        <div className="grid grid-cols-2 gap-2">
+                          {!manques.length && ["a_valider", "brouillon"].includes(a.statut) && <button onClick={() => lancer(onToast, "changerStatutArticle", { id: a.id, action: "valider" }, "Fiche validée")} className="py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-black">✅ Valider la fiche</button>}
+                          <button onClick={() => setFicheVue(l.articleId)} className={`py-2.5 rounded-lg bg-ls-blue-700 text-white text-sm font-black ${manques.length ? "col-span-2" : ""}`}>{manques.length ? "✏️ Ouvrir et compléter la fiche" : "Voir la fiche"}</button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 {c && <div className="mt-0.5 flex items-center gap-1 flex-wrap"><PastilleCompat c={c} /><span className="text-slate-500">{c.raison}</span>
                   {valideurArt && !niveauConfirme(c.niveau) && c.niveau !== "incompatible" && <button onClick={() => setConfirmer(a)} className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Confirmer pour {materiel.modele || materiel.id}</button>}</div>}
               </>;
