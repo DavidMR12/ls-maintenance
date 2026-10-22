@@ -384,7 +384,7 @@ describe("Circuit selon le demandeur (décision de Mme SOULAMA du 19/10/2026) et
     expect([pdr(id).etape, miroir(id).etape]).toEqual([3, 1]);
   });
 
-  it("M. Bouandzi (responsable Maintenance) : M. Boris, RAF, Direction ; M. Boris : RAF puis Direction (contrôles des fiches au visa de la RAF)", async () => {
+  it("M. Bouandzi (responsable Maintenance) : M. Boris, RAF, Direction ; M. Boris : RAF puis Direction (pas de contrôle technique au visa de la RAF)", async () => {
     const a = await C.enregistrerDemandePieces(req("loic", { ...entete, lignes }, "SUP", "responsable"));
     await C.soumettreDemandePieces(req("loic", { id: a.id }, "SUP", "responsable"));
     expect(pdr(a.id)).toMatchObject({ etapes: [2, 3, 4], etape: 2 });
@@ -394,7 +394,9 @@ describe("Circuit selon le demandeur (décision de Mme SOULAMA du 19/10/2026) et
     expect(envoyes.at(-1).tokens).toEqual(["jeton-tano"]);
     expect(miroir(b.id)).toMatchObject({ wave: "0707070707", benef: "CFAO MOTORS", mode: "Mobile money (Wave)" });
     await C.joindreDevisPieces(req("boris", { id: b.id, devis: [{ id: "d", path: "photos/caisse/devis.pdf", url: "https://firebasestorage.googleapis.com/d.pdf", nom: "Devis", pdf: true }] }));
-    await expect(C.deciderDemandePieces(req("tano", { id: b.id, decision: "valider" }, "RAF"))).rejects.toThrow(/Fiche article à valider/);
+    // 22/10/2026 : la RAF ne fait pas de contrôle technique ; une fiche encore « à valider » ne la bloque plus
+    await C.deciderDemandePieces(req("tano", { id: b.id, decision: "valider" }, "RAF"));
+    expect(pdr(b.id).etape).toBe(4);
   });
 
   it("maintenancier (saisie) : superviseur désigné obligatoire, circuit complet ; numéro Wave contrôlé", async () => {
@@ -440,5 +442,21 @@ describe("Prestations, règlement et M. Boris premier valideur (note du service 
     expect(pdr(id)).toMatchObject({ etapes: [1, 3, 4], etape: 1, superviseur: { uid: "boris" } });
     expect(miroir(id)).toMatchObject({ mode: "Mobile money (Wave)", wave: "0707070707" });
     expect(envoyes.at(-1).tokens).toEqual(["jeton-boris"]);
+  });
+});
+
+describe("Visa technique non bloqué par une fiche incomplète (22/10/2026)", () => {
+  it("fiche provisoire sans référence : le visa passe, la fiche reste « à valider », noté dans l'historique", async () => {
+    const id = await brouillon();
+    await C.soumettreDemandePieces(req("dem", { id }));
+    await C.deciderDemandePieces(req("sup", { id, decision: "valider" }, "SUP"));
+    const fiche = pdr(id).lignes[0];
+    // La fiche perd sa référence (cas réel : goujons de roues saisis sans référence)
+    const art = base.get(`mnt_articles/${fiche.articleId}`).data;
+    base.set(`mnt_articles/${fiche.articleId}`, { data: { ...art, references: [], refsNorm: [] }, v: 99 });
+    await C.deciderDemandePieces(req("boris", { id, decision: "valider" }, "TECH"));
+    expect(pdr(id).etape).toBe(3);
+    expect(base.get(`mnt_articles/${fiche.articleId}`).data.statut).toBe("a_valider");
+    expect(pdr(id).histo.some((h) => /Fiche\(s\) de pièce à compléter/.test(h.action || ""))).toBe(true);
   });
 });

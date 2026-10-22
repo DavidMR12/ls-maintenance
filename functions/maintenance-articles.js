@@ -262,14 +262,16 @@ export async function materielServeur(d) {
  * Visa technique (lot P2) : chaque ligne rattachée à une fiche doit être compatible avec le matériel (confirmée, ou par
  * équivalence validée). Renvoie les lignes à confirmer [{ ligne, code, raison }].
  */
+export const FICHES_BLOQUANTES = ["remplacee", "obsolete", "suspendue"];
 export async function compatibilitesAConfirmer(d) {
   const lignes = (d.lignes || []).filter((l) => l.articleId);
   if (!lignes.length) return [];
   const [articles, m] = [await lireArticles(), await materielServeur(d)];
   const parId = new Map(articles.map((a) => [a.id, a]));
   // D'abord les fiches à valider (lot P1), puis la compatibilité
-  const inactives = lignes.map((l) => parId.get(l.articleId)).filter((a) => a && a.statut !== "active");
-  if (inactives.length) refus(`Fiche article à valider avant le visa technique : ${[...new Set(inactives.map((a) => `${a.code} (${a.designation})`))].join(", ")}. Ouvrez la fiche depuis la ligne et validez-la.`);
+  // Une fiche remplacée, obsolète ou suspendue bloque ; une fiche encore « à valider » (provisoire) ne bloque plus
+  const inactives = lignes.map((l) => parId.get(l.articleId)).filter((a) => a && FICHES_BLOQUANTES.includes(a.statut));
+  if (inactives.length) refus(`Fiche à remplacer dans la demande : ${[...new Set(inactives.map((a) => `${a.code} (${a.designation}) « ${STATUTS_ARTICLE[a.statut]?.nom || a.statut} »`))].join(", ")}. Renvoyez la demande pour choisir une fiche active.`);
   return lignes.map((l) => {
     const a = parId.get(l.articleId);
     const c = a ? compatibiliteEtendue(a, m, articles) : { niveau: "inconnue", raison: "Fiche introuvable" };
@@ -289,7 +291,7 @@ export async function validerPourVisa(d, u) {
   if (!lignes.length) return { fiches: 0, compat: 0 };
   const [gabarits, m] = [await lireGabarits(), await materielServeur(d)];
   const source = `Visa technique de la demande ${d.num || d.id}`;
-  let fiches = 0; let compat = 0;
+  let fiches = 0; let compat = 0; const incompletes = [];
   for (const id of [...new Set(lignes.map((l) => l.articleId))]) {
     await db().runTransaction(async (tx) => {
       const s = await tx.get(ref(id));
@@ -297,10 +299,14 @@ export async function validerPourVisa(d, u) {
       const a = { id, ...s.data() };
       const maj = {}; const lignesHisto = [];
       if (["brouillon", "a_valider"].includes(a.statut)) {
-        const c = metier(() => changerStatut(a, "valider", { gabarits }));
-        Object.assign(maj, c, { valideLe: Date.now(), validePar: signature(u), provisoire: false });
-        lignesHisto.push(entree(u, "Valider la fiche → Active", { motif: source }));
-        fiches++;
+        // Fiche incomplète (ex. sans référence) : elle reste « à valider », le visa n'est pas bloqué (signalement du 22/10/2026)
+        let c = null;
+        try { c = changerStatut(a, "valider", { gabarits }); } catch (e) { incompletes.push(`${a.code} (${e.message.replace(/^Fiche incomplète : /, "")})`); }
+        if (c) {
+          Object.assign(maj, c, { valideLe: Date.now(), validePar: signature(u), provisoire: false });
+          lignesHisto.push(entree(u, "Valider la fiche → Active", { motif: source }));
+          fiches++;
+        }
       } else if (a.statut !== "active") refus(`${a.code} (${a.designation}) est « ${STATUTS_ARTICLE[a.statut]?.nom || a.statut} » : choisissez une fiche active dans la ligne.`);
       const articles = (await tx.get(db().collection("mnt_articles"))).docs.map((x) => ({ id: x.id, ...x.data() }));
       const ce = compatibiliteEtendue({ ...a, ...maj }, m, articles);
@@ -318,7 +324,7 @@ export async function validerPourVisa(d, u) {
       if (lignesHisto.length) tx.update(ref(id), { ...maj, majLe: Date.now(), histo: FieldValue.arrayUnion(...lignesHisto) });
     });
   }
-  return { fiches, compat };
+  return { fiches, compat, incompletes };
 }
 
 // ---------------------------------------------------------------- Lot P2 : compatibilités, équivalences, matériels

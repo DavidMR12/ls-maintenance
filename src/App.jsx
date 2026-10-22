@@ -1170,7 +1170,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 130 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 131 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1258,7 +1258,7 @@ export default function App() {
           <SyntheseNotifications session={session} onToast={showToast} onClose={() => setNotifsOuvert(false)} />
         )}
         {toast && (
-          <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl font-medium text-sm z-[70] max-w-[90%] text-center ${
+          <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl font-medium text-sm z-[90] max-w-[90%] text-center ${
             toast.type === "err" ? "bg-red-600 text-white" : "bg-emerald-600 text-white"
           }`}>
             {toast.msg}
@@ -1463,7 +1463,7 @@ export default function App() {
       )}
 
       {toast && (
-        <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl font-medium text-sm z-50 max-w-[90%] text-center ${
+        <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl font-medium text-sm z-[90] max-w-[90%] text-center ${
           toast.type === "err" ? "bg-red-600 text-white"
           : toast.type === "info" ? "bg-ls-blue-600 text-white"
           : "bg-emerald-600 text-white"

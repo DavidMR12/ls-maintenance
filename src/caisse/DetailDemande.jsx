@@ -16,6 +16,7 @@ import { iconeArticle } from "../IconeArticle";
 import { getEngin } from "../data/parc";
 import { EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure, BoutonPdf } from "./ui";
 import { exporterFicheDemande } from "./pdf";
+import EncadreRefus from "../EncadreRefus";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier, soldeWave }) {
@@ -345,6 +346,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   const [sansRecu, setSansRecu] = useState(false);
   const articles = action === "justificatif" && exigePhotoArticles(d);
   const estDocument = action === "recuPaiement" || action === "justificatif";
+  const [erreurAction, setErreurAction] = useState("");
   const [enCours, setEnCours] = useState("");
 
   const titres = {
@@ -355,6 +357,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   const question = [...(d.infos?.echanges || [])].reverse().find((x) => x.sorte === "question");
 
   const confirmer = async () => {
+    setErreurAction("");
     if ((action === "refuser" || action === "refusPaiement") && note.trim().length < 4) { onToast("Indiquez le motif du refus", "err"); return; }
     if (action === "infos" && note.trim().length < 5) { onToast("Précisez les informations demandées", "err"); return; }
     if (action === "repondre" && note.trim().length < 2 && !photosInfos.length) { onToast("Indiquez les informations demandées (texte ou photo)", "err"); return; }
@@ -397,6 +400,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       onClose();
     } catch (err) {
       onToast("❌ " + messageErreur(err), "err");
+      setErreurAction(messageErreur(err));
     } finally {
       setEnCours("");
     }
@@ -410,6 +414,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
 
   return (
     <Fenetre titre={titres[action]} onClose={() => !enCours && onClose()}>
+      <EncadreRefus message={erreurAction} />
       <p className="text-sm text-slate-600">{d.num} · {d.objet} · <b>{formatF(d.total)}</b> pour {d.benef}{d.wave ? ` · ${d.wave}` : ""}</p>
       {action === "validerPdr" && <p className="text-xs text-slate-600">Demande d'achat de la Maintenance ({d.origine?.pdr}) : votre visa est enregistré dans la Maintenance et ici.</p>}
       {(action === "valider" || action === "validerPdr") && (

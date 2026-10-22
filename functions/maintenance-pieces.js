@@ -23,7 +23,7 @@ import {
 } from "./shared/maintenance/stock-pose.js";
 import { instantaneTicket, origineDuTicket, estTicket, nettoyerMotifSansTicket, divergencesTicket, MOTIFS_SANS_TICKET } from "./shared/maintenance/tickets.js";
 import { preparerLot } from "./maintenance-lots.js";
-import { rattacherLignes, compatibilitesAConfirmer, validerPourVisa } from "./maintenance-articles.js";
+import { rattacherLignes, compatibilitesAConfirmer, validerPourVisa, FICHES_BLOQUANTES } from "./maintenance-articles.js";
 import { peutDecider } from "./shared/maintenance/pieces.js";
 import { peutValiderArticle } from "./shared/maintenance/articles.js";
 import { fusionnerConfig, avecEtat } from "./shared/caisse/index.js";
@@ -236,12 +236,14 @@ async function deciderDemandePieces(request) {
   const refMiroir = db().doc(`demandes/${idMiroir(id)}`);
   const now = Date.now();
   // Lot P2 : visa technique seulement si chaque pièce est compatible avec le matériel (confirmée ou équivalence validée)
+  let fichesIncompletes = [];
   if (request.data?.decision === "valider") {
     const d0 = (await ref.get()).data();
-    // Visa technique, ou visa de la RAF quand la demande n'a pas de visa technique (demande de M. Boris lui-même)
-    if (d0?.statut === "a_valider" && (d0.etape === 2 || (d0.etape === 3 && !etapesDe(d0).includes(2)))) {
-      // Visa technique en un seul geste : fiches provisoires et compatibilité validées par le valideur lui-même
-      if (d0.etape === 2 && peutDecider({ id, ...d0 }, u) && peutValiderArticle(u, await lireCfgOps())) await validerPourVisa({ id, ...d0 }, u);
+    // Visa technique : fiches provisoires et compatibilité validées par le valideur lui-même ; une fiche incomplète reste
+    // « à valider » sans bloquer (22/10/2026). Demande de M. Boris lui-même (pas de visa technique) : la RAF ne fait
+    // aucun contrôle technique (elle ne peut ni valider une fiche ni confirmer une compatibilité).
+    if (d0?.statut === "a_valider" && d0.etape === 2) {
+      if (peutDecider({ id, ...d0 }, u) && peutValiderArticle(u, await lireCfgOps())) fichesIncompletes = (await validerPourVisa({ id, ...d0 }, u)).incompletes || [];
       const manque = await compatibilitesAConfirmer({ id, ...d0 });
       if (manque.length) refus(`Compatibilité à confirmer avant le visa technique : ${manque.map((x) => `${x.code} (${x.ligne}) — ${x.raison}`).join(" ; ")}. Confirmez-la dans la fiche de la pièce.`);
     }
@@ -255,15 +257,16 @@ async function deciderDemandePieces(request) {
     if (request.data?.decision === "valider" && d.statut === "a_valider" && (d.etape === 2 || (d.etape === 3 && !etapesDe(d).includes(2)))) {
       const ids = [...new Set((d.lignes || []).map((l) => l.articleId).filter(Boolean))];
       const fiches = await Promise.all(ids.map((x) => tx.get(db().doc(`mnt_articles/${x}`))));
-      const aValider = fiches.filter((f) => f.exists && f.data().statut !== "active");
-      if (aValider.length) refus(`Fiche article à valider avant le visa technique : ${aValider.map((f) => `${f.data().code} (${f.data().designation})`).join(", ")}. Ouvrez la fiche depuis la ligne et validez-la.`);
+      const bloquees = fiches.filter((f) => f.exists && FICHES_BLOQUANTES.includes(f.data().statut));
+      if (bloquees.length) refus(`Fiche à remplacer dans la demande : ${bloquees.map((f) => `${f.data().code} (${f.data().designation})`).join(", ")}. Renvoyez la demande pour choisir une fiche active.`);
     }
     const n = metier(() => decider(d, { decision: ["valider", "refuser", "renvoyer"].includes(request.data?.decision) ? request.data.decision : "", u, note: request.data?.note, at: now }));
     const m = await tx.get(refMiroir);
     if (m.exists) tx.set(refMiroir, avecEtat(miroirApresDecision(m.data(), n, now)));
     const v = n.visas.at(-1);
     tx.update(ref, { statut: n.statut, etape: n.etape, visas: n.visas, ...(n.approuveeLe ? { approuveeLe: n.approuveeLe } : {}), majLe: now,
-      histo: FieldValue.arrayUnion(histo(u, `${v.decision === "valider" ? "Validé" : v.decision === "refuser" ? "Refusé" : "Renvoyé pour correction"} : ${v.label}`, v.note)) });
+      histo: FieldValue.arrayUnion(histo(u, `${v.decision === "valider" ? "Validé" : v.decision === "refuser" ? "Refusé" : "Renvoyé pour correction"} : ${v.label}`, v.note),
+        ...(fichesIncompletes.length ? [histo(u, "Fiche(s) de pièce à compléter dans le référentiel (visa non bloqué)", fichesIncompletes.join(" ; "))] : [])) });
     return n;
   });
   if (apres.statut === "a_valider") await prevenir(await valideurs(apres), { titre: `${prefixe(apres)}🧾 Demande d'achat à valider : ${apres.immat}`,

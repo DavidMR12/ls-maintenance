@@ -35,14 +35,15 @@ import {
 } from "../../functions/shared/maintenance/stock-pose.js";
 import { MOTIFS_SANS_TICKET, instantaneTicket, divergencesTicket, ticketExige, origineDuTicket, resumeTicket, nettoyerMotifSansTicket } from "../../functions/shared/maintenance/tickets.js";
 import { ficheDemandeAchat } from "../fiches";
+import EncadreRefus from "../EncadreRefus";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 
 const Pastille = ({ d }) => (
   <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
 );
-async function lancer(onToast, type, data, message) {
+async function lancer(onToast, type, data, message, onErreur) {
   try { const r = await commandeMnt(type, data); if (message) onToast("✅ " + message); return r || true; }
-  catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
+  catch (e) { onToast("❌ " + messageErreur(e), "err"); onErreur?.(messageErreur(e)); return false; }
 }
 export function useDemandesPieces() {
   const [l, setL] = useState(null);
@@ -583,21 +584,24 @@ function FenetreAction({ d, action, onToast, onClose }) {
   const [pose, setPose] = useState({ datePose: new Date().toISOString().slice(0, 10), immat: d.immat, compteur: "", unite: getEngin(d.immat)?.compteur === "h" ? "h" : "km", serie: "", garantieMois: "", deposee: { etat: "", serie: "", note: "" }, test: "", resultat: "" });
   const [liv, setLiv] = useState({ transporteur: "", reference: "", arriveePrevue: "" });
   const [envoi, setEnvoi] = useState(false);
+  // Refus du serveur : message affiché dans la fenêtre elle-même (signalement du 22/10/2026)
+  const [erreur, setErreur] = useState("");
   const titres = { valider: "Valider", renvoyer: "Renvoyer pour correction", refuser: "Refuser", annuler: "Annuler la demande", reception: "Réception sur site", montage: "Montage", livraison: "En livraison" };
   const go = async () => {
-    setEnvoi(true);
+    setEnvoi(true); setErreur("");
     let ok;
-    if (["valider", "renvoyer", "refuser"].includes(action)) ok = await lancer(onToast, "deciderDemandePieces", { id: d.id, decision: action, note, version: d.version }, titres[action]);
-    else if (action === "annuler") ok = await lancer(onToast, "annulerDemandePieces", { id: d.id, motif: note }, "Demande annulée");
-    else if (action === "reception") ok = await lancer(onToast, "receptionnerPieces", { id: d.id, bl, photo, observation: note, lignes: lignes.filter((l) => Number(l.conforme) || Number(l.nonConforme)) }, "Réception enregistrée");
-    else if (action === "montage") ok = await lancer(onToast, "monterPiece", { id: d.id, ...mont, pose }, "Montage enregistré");
-    else ok = await lancer(onToast, "marquerLivraisonPieces", { id: d.id, ...liv }, "Livraison enregistrée");
+    if (["valider", "renvoyer", "refuser"].includes(action)) ok = await lancer(onToast, "deciderDemandePieces", { id: d.id, decision: action, note, version: d.version }, titres[action], setErreur);
+    else if (action === "annuler") ok = await lancer(onToast, "annulerDemandePieces", { id: d.id, motif: note }, "Demande annulée", setErreur);
+    else if (action === "reception") ok = await lancer(onToast, "receptionnerPieces", { id: d.id, bl, photo, observation: note, lignes: lignes.filter((l) => Number(l.conforme) || Number(l.nonConforme)) }, "Réception enregistrée", setErreur);
+    else if (action === "montage") ok = await lancer(onToast, "monterPiece", { id: d.id, ...mont, pose }, "Montage enregistré", setErreur);
+    else ok = await lancer(onToast, "marquerLivraisonPieces", { id: d.id, ...liv }, "Livraison enregistrée", setErreur);
     setEnvoi(false);
     if (ok) onClose();
   };
   const motifRequis = ["renvoyer", "refuser", "annuler"].includes(action);
   return (
     <Fenetre titre={titres[action]} onClose={onClose}>
+      <EncadreRefus message={erreur} />
       {action === "reception" && (<>
         {d.lignes.map((l, i) => (l.recue || 0) < l.qte && (
           <div key={i} className="py-1.5 border-b border-slate-100 text-xs space-y-1">
