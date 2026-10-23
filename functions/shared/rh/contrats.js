@@ -54,6 +54,7 @@ export function nettoyerLigneContrat(r = {}) {
 /** Message d'erreur, ou "" */
 export function controlerContrat(c) {
   if (!c.nom) return "Nom manquant.";
+  if (!c.debut && !c.fin && !c.type) return "Ligne sans date ni type de contrat (note ou ligne vide).";
   if (c.debut && c.fin && c.fin < c.debut) return "Date de fin avant la date de début.";
   if (c.type === "cdd" && !c.fin) return "CDD sans date de fin.";
   return "";
@@ -84,3 +85,33 @@ export const ETATS_CONTRAT = {
 /** Notification : une fois par contrat (salarié + date de fin), dès qu'on entre dans les 5 derniers jours */
 export const alerteContratDue = (c, jour) => { const j = joursAvantFin(c, jour); return j != null && j >= 0 && j <= DELAI_ALERTE_CONTRAT; };
 export const cleAlerteContrat = (matricule, fin) => `CONTRAT_${matricule}_${fin}`;
+
+// ---------------------------------------------------------------- Rapprochement des noms (import, 23/10/2026)
+/** Distance d'édition (Levenshtein) */
+function distance(a, b) {
+  const m = a.length; const n = b.length;
+  if (!m) return n; if (!n) return m;
+  let prec = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cour = [i];
+    for (let j = 1; j <= n; j++) cour[j] = Math.min(prec[j] + 1, cour[j - 1] + 1, prec[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prec = cour;
+  }
+  return prec[n];
+}
+/** Ressemblance de deux noms, de 0 à 1 (orthographe proche, mots dans le désordre, un mot en plus) */
+export function similariteNoms(a, b) {
+  const x = cleNom(a); const y = cleNom(b);
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  const brut = 1 - distance(x, y) / Math.max(x.length, y.length);
+  const mx = x.split(" "); const my = y.split(" ");
+  const [court, long] = mx.length <= my.length ? [mx, my] : [my, mx];
+  const parMot = court.reduce((s, w) => s + Math.max(...long.map((v) => 1 - distance(w, v) / Math.max(w.length, v.length))), 0) / court.length;
+  return Math.round(Math.max(brut, parMot * 0.97) * 100) / 100;
+}
+/** Fiches les plus proches d'un nom : [{ matricule, nom, score }] (score ≥ seuil), meilleure d'abord */
+export function fichesProches(nom, salaries = [], { seuil = 0.75, max = 3 } = {}) {
+  return salaries.map((s) => ({ matricule: s.matricule, nom: s.nom, score: similariteNoms(nom, s.nom) }))
+    .filter((x) => x.score >= seuil && x.score < 1).sort((a, b) => b.score - a.score).slice(0, max);
+}

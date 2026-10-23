@@ -20,7 +20,7 @@ import {
   envoyerFichierDossier, ouvrirPieceDossier, commandeRH,
 } from "./rh-service";
 import { TracabiliteSalarie, SignauxRouges } from "./TracabiliteRH";
-import { nettoyerLigneContrat, controlerContrat, etatContrat, joursAvantFin, ETATS_CONTRAT, TYPES_CONTRAT } from "../../functions/shared/rh/contrats.js";
+import { nettoyerLigneContrat, controlerContrat, etatContrat, joursAvantFin, ETATS_CONTRAT, TYPES_CONTRAT, fichesProches } from "../../functions/shared/rh/contrats.js";
 import { lireXlsx, lireCsv } from "./lireXlsx";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -93,6 +93,8 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
   const [creation, setCreation] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [importContrats, setImportContrats] = useState(false);
+  // Marquage en lot des chauffeurs communautaires (filtre « Contrat non renseigné »)
+  const [choix, setChoix] = useState([]);
   const jour = aujourdhui();
   if (salaries === null) return <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-ls-blue-700 animate-spin" /></div>;
   const sal = salaries.find((s) => s.matricule === ouvert);
@@ -105,7 +107,8 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
       : filtre === "expire" ? c.expirees.length : filtre === "sortis" ? s.statut === "sorti"
       : filtre === "contrat_fin" ? s.statut !== "sorti" && ["alerte", "fin_proche"].includes(etatContrat(s.contrat, jour))
       : filtre === "contrat_echu" ? s.statut !== "sorti" && etatContrat(s.contrat, jour) === "echu"
-      : filtre === "contrat_absent" ? s.statut !== "sorti" && etatContrat(s.contrat, jour) === "inconnu" : s.statut !== "sorti"))
+      : filtre === "contrat_absent" ? s.statut !== "sorti" && !s.communautaire && etatContrat(s.contrat, jour) === "inconnu"
+      : filtre === "communautaires" ? s.statut !== "sorti" && s.communautaire === true : s.statut !== "sorti"))
     .sort((a, b) => a.s.nom.localeCompare(b.s.nom));
   const initialiser = async () => {
     setEnvoi(true);
@@ -139,7 +142,7 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
           <Select value={filtre} onChange={(e) => setFiltre(e.target.value)} className={classeChamp} aria-label="Filtre">
             <option value="">Salariés actifs</option><option value="incomplet">Dossiers incomplets</option><option value="verifier">Pièces à vérifier</option>
             <option value="expire">Pièces expirées</option><option value="contrat_fin">Contrats : fin dans 30 jours</option><option value="contrat_echu">Contrats échus</option>
-            <option value="contrat_absent">Contrat non renseigné</option><option value="sortis">Sortis</option>
+            <option value="contrat_absent">Contrat non renseigné (hors communautaires)</option><option value="communautaires">Chauffeurs communautaires</option><option value="sortis">Sortis</option>
           </Select>
         </div>
         <div className="flex items-center justify-between text-xs text-slate-600">
@@ -150,17 +153,35 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
           </span>
         </div>
         <button onClick={() => setImportContrats(true)} className="w-full py-2.5 rounded-xl border-2 border-ls-blue-700 text-ls-blue-700 font-bold text-sm flex items-center justify-center gap-2"><Upload className="w-4 h-4" /> Importer les contrats (tableur .xlsx)</button>
+        {(filtre === "contrat_absent" || filtre === "communautaires") && lignes.length > 0 && (
+          <div className="rounded-xl border-2 border-teal-300 bg-teal-50 p-3 space-y-2 text-sm">
+            <div className="text-teal-900">{filtre === "contrat_absent"
+              ? <>Cochez les <b>chauffeurs communautaires</b> (recrutés au village de l'exploitation, sans contrat) : ils sortiront de cette liste.</>
+              : <>Cochez ceux qui ne sont plus communautaires (par exemple, s'ils ont signé un contrat).</>}</div>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setChoix(choix.length === lignes.length ? [] : lignes.map(({ s }) => s.matricule))} className="px-3 py-1.5 rounded-lg bg-white border border-teal-300 font-bold text-teal-800 text-xs">{choix.length === lignes.length ? "Tout décocher" : `Tout cocher (${lignes.length})`}</button>
+              <button disabled={!choix.length || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "marquerCommunautairesRH", { matricules: choix, valeur: filtre === "contrat_absent" }); if (r) { onToast(`✅ ${r.n} fiche(s) mise(s) à jour`); setChoix([]); } setEnvoi(false); }}
+                className="px-3 py-1.5 rounded-lg bg-teal-700 disabled:bg-slate-300 text-white font-bold text-xs">{filtre === "contrat_absent" ? `Marquer chauffeurs communautaires (${choix.length})` : `Retirer « communautaire » (${choix.length})`}</button>
+            </div>
+          </div>
+        )}
         <Carte titre="Salariés">
           {lignes.map(({ s, c }) => (
-            <button key={s.matricule} onClick={() => setOuvert(s.matricule)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2">
+            <div key={s.matricule} className="flex items-center gap-2 border-b border-slate-100 last:border-0">
+            {(filtre === "contrat_absent" || filtre === "communautaires") && (
+              <input type="checkbox" checked={choix.includes(s.matricule)} onChange={() => setChoix((l) => (l.includes(s.matricule) ? l.filter((x) => x !== s.matricule) : [...l, s.matricule]))} className="w-5 h-5 shrink-0" aria-label={`Choisir ${s.nom}`} />
+            )}
+            <button onClick={() => setOuvert(s.matricule)} className="flex-1 min-w-0 text-left py-2 flex items-center gap-2">
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-sm text-slate-900 truncate">{s.nom}</div>
                 <div className="text-xs text-slate-500 truncate">{s.matricule} · {GROUPES_RH[s.groupe] || s.groupe}{s.poste ? ` · ${s.poste}` : ""}</div>
               </div>
               {c.expirees.length > 0 && <Etiquette classe="bg-red-600 text-white">Expirée</Etiquette>}
               {["alerte", "fin_proche", "echu"].includes(etatContrat(s.contrat, jour)) && <Etiquette classe={ETATS_CONTRAT[etatContrat(s.contrat, jour)].couleur}>{etatContrat(s.contrat, jour) === "echu" ? "Contrat échu" : `Fin contrat J-${joursAvantFin(s.contrat, jour)}`}</Etiquette>}
+              {s.communautaire && <Etiquette classe="bg-teal-100 text-teal-800">Communautaire</Etiquette>}
               <Etiquette classe={c.complet ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}>{c.ok}/{c.obligatoires}</Etiquette>
             </button>
+            </div>
           ))}
           {!lignes.length && <p className="text-sm text-slate-500">Aucun salarié.</p>}
         </Carte>
@@ -192,7 +213,8 @@ function BlocContrat({ s, onToast }) {
           {k.observation && <div className="text-amber-800 text-xs">⚠ {k.observation}</div>}
           <div className="text-[11px] text-slate-500">La Direction et les RH sont prévenus 5 jours avant la fin du contrat.</div>
         </div>
-      ) : <p className="text-sm text-slate-500">Contrat non renseigné.</p>}
+      ) : s.communautaire ? <p className="text-sm text-teal-800"><b>Chauffeur communautaire</b> : recruté au village de l'exploitation, sans contrat de travail.</p>
+        : <p className="text-sm text-slate-500">Contrat non renseigné.</p>}
       <button onClick={() => setModif(true)} className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">{k ? "Modifier le contrat" : "Renseigner le contrat"}</button>
       {modif && <FenetreContrat s={s} onToast={onToast} onClose={() => setModif(false)} />}
     </Carte>
@@ -223,7 +245,8 @@ function FenetreContrat({ s, onToast, onClose }) {
 function FenetreImportContrats({ salaries, onToast, onClose }) {
   const [lignes, setLignes] = useState(null);
   const [erreur, setErreur] = useState("");
-  const [creer, setCreer] = useState(false);
+  // Rapprochement des noms introuvables : index de ligne → "m:MATRICULE" | "creer" | "ignorer"
+  const [rapproche, setRapproche] = useState({});
   const [envoi, setEnvoi] = useState(false);
   const [resultat, setResultat] = useState(null);
   const jour = aujourdhui();
@@ -231,7 +254,13 @@ function FenetreImportContrats({ salaries, onToast, onClose }) {
     setErreur(""); setLignes(null); setResultat(null);
     try {
       const brutes = /\.csv$/i.test(f.name) ? lireCsv(await f.text()) : await lireXlsx(f);
-      setLignes(brutes.map(nettoyerLigneContrat).filter((c) => c.nom));
+      // Les notes du tableur (ligne sans date ni type) sont écartées
+      const l = brutes.map(nettoyerLigneContrat).filter((c) => c.nom && (c.debut || c.fin || c.type));
+      setLignes(l);
+      // Proposition par défaut : la fiche au nom le plus proche, sinon « ne pas importer » (à choisir)
+      const connusLocal = new Set((salaries || []).map((s) => cleNom(s.nom)));
+      setRapproche(Object.fromEntries(l.map((c, i) => [i, c]).filter(([, c]) => !connusLocal.has(cleNom(c.nom)))
+        .map(([i, c]) => { const p = fichesProches(c.nom, salaries || [])[0]; return [i, p ? `m:${p.matricule}` : "ignorer"]; })));
     } catch (e) { setErreur(e.message || "Lecture impossible."); }
   };
   const connus = new Set((salaries || []).map((s) => cleNom(s.nom)));
@@ -240,8 +269,14 @@ function FenetreImportContrats({ salaries, onToast, onClose }) {
   const importer = async () => {
     setEnvoi(true);
     const total = { misAJour: 0, crees: 0, nonTrouves: [], ambigus: [], erreurs: [] };
-    for (let i = 0; i < lignes.length; i += 100) {
-      const r = await lancer(onToast, "importerContratsRH", { lignes: lignes.slice(i, i + 100), creerManquants: creer });
+    const aEnvoyer = lignes.map((c, i) => {
+      const ch = rapproche[i];
+      if (!ch) return c;
+      if (ch === "ignorer") return null;
+      return ch === "creer" ? { ...c, creer: true } : { ...c, matricule: ch.slice(2) };
+    }).filter(Boolean);
+    for (let i = 0; i < aEnvoyer.length; i += 100) {
+      const r = await lancer(onToast, "importerContratsRH", { lignes: aEnvoyer.slice(i, i + 100) });
       if (!r) { setEnvoi(false); return; }
       total.misAJour += r.misAJour; total.crees += r.crees; total.nonTrouves.push(...r.nonTrouves); total.ambigus.push(...r.ambigus); total.erreurs.push(...r.erreurs);
     }
@@ -263,10 +298,25 @@ function FenetreImportContrats({ salaries, onToast, onClose }) {
           <div className="rounded-lg bg-emerald-50 p-2"><div className="text-lg font-black text-emerald-800">{trouves.length}</div>fiches trouvées</div>
         </div>
         {lignes.length > trouves.length && (
-          <label className="flex items-start gap-2 text-sm rounded-lg bg-amber-50 border border-amber-200 p-2">
-            <input type="checkbox" checked={creer} onChange={(e) => setCreer(e.target.checked)} className="mt-1" />
-            <span><b>{lignes.length - trouves.length} personne(s) sans fiche RH</b> (nom différent ou fiche absente) : créer leur fiche (matricule suivant) avec le contrat. Sinon elles seront listées pour vérification.</span>
-          </label>
+          <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-2.5 space-y-2">
+            <div className="text-sm text-amber-900"><b>{lignes.length - trouves.length} nom(s) sans fiche identique</b> : pour chacun, choisissez la fiche de la même personne (orthographe différente), « nouvelle personne » ou « ne pas importer ».</div>
+            {Object.keys(rapproche).map((k) => {
+              const c = lignes[k]; const props = fichesProches(c.nom, salaries || []);
+              return (
+                <div key={k} className="bg-white rounded-lg border border-amber-200 p-2 space-y-1">
+                  <div className="text-xs"><b>{c.nom}</b> · {c.type === "cdi" ? "CDI" : "CDD"}{c.fin ? ` · fin ${jourFr(c.fin)}` : ""}</div>
+                  <Select value={rapproche[k]} onChange={(e) => setRapproche((r) => ({ ...r, [k]: e.target.value }))} recherche className={classeChamp}>
+                    {props.length > 0 && <optgroup label="Même personne (nom proche)">{props.map((p) => <option key={p.matricule} value={`m:${p.matricule}`}>{p.nom} ({p.matricule}) — ressemblance {Math.round(p.score * 100)} %</option>)}</optgroup>}
+                    <optgroup label="Autre choix">
+                      <option value="creer">Nouvelle personne : créer sa fiche</option>
+                      <option value="ignorer">Ne pas importer cette ligne</option>
+                    </optgroup>
+                    <optgroup label="Toutes les fiches">{(salaries || []).filter((s) => !props.some((p) => p.matricule === s.matricule)).sort((a, b) => a.nom.localeCompare(b.nom)).map((s) => <option key={s.matricule} value={`m:${s.matricule}`}>{s.nom} ({s.matricule})</option>)}</optgroup>
+                  </Select>
+                </div>
+              );
+            })}
+          </div>
         )}
         <div className="max-h-48 overflow-y-auto text-xs border border-slate-200 rounded-lg">
           {lignes.map((c, i) => (
@@ -275,12 +325,12 @@ function FenetreImportContrats({ salaries, onToast, onClose }) {
             </div>
           ))}
         </div>
-        <button disabled={envoi || !lignes.length} onClick={importer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Import…" : `Importer ${lignes.length} contrat(s)`}</button>
+        <button disabled={envoi || !lignes.length} onClick={importer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Import…" : `Importer ${lignes.length - Object.values(rapproche).filter((x) => x === "ignorer").length} contrat(s)`}</button>
       </>)}
       {resultat && (
         <div className="space-y-2 text-sm">
           <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2"><b>{resultat.misAJour}</b> fiche(s) mise(s) à jour{resultat.crees ? `, ${resultat.crees} fiche(s) créée(s)` : ""}.</div>
-          {resultat.nonTrouves.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 p-2"><b>Sans fiche ({resultat.nonTrouves.length})</b> : {resultat.nonTrouves.join(", ")}. Relancez l'import en cochant « créer leur fiche », ou corrigez le nom.</div>}
+          {resultat.nonTrouves.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 p-2"><b>Sans fiche ({resultat.nonTrouves.length})</b> : {resultat.nonTrouves.join(", ")}. Relancez l'import et choisissez la fiche ou « nouvelle personne ».</div>}
           {resultat.ambigus.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 p-2"><b>Homonymes ({resultat.ambigus.length})</b> : {resultat.ambigus.join(", ")} — à saisir sur la bonne fiche.</div>}
           {resultat.erreurs.length > 0 && <div className="rounded-lg bg-red-50 border border-red-200 p-2"><b>Lignes refusées</b> : {resultat.erreurs.join(" ; ")}</div>}
           <button onClick={onClose} className="w-full py-2.5 rounded-lg bg-slate-100 font-bold text-sm">Fermer</button>
@@ -308,6 +358,8 @@ function FenetreSalarie({ titre, initial = {}, personnes = [], onClose, onValide
           <option value="">Aucun</option>{comptes.map((p) => <option key={p.uid} value={p.uid}>{p.nom}</option>)}
         </Select>
       </Champ>
+      <label className="flex items-start gap-2 text-sm mb-2"><input type="checkbox" checked={v.communautaire === true} onChange={(e) => setV({ ...v, communautaire: e.target.checked })} className="mt-1 w-4 h-4" />
+        <span><b>Chauffeur communautaire</b> (recruté au village de l'exploitation, sans contrat de travail)</span></label>
       {modification && (<>
         <Champ label="Statut">
           <Select value={v.statut} onChange={(e) => setV({ ...v, statut: e.target.value })} className={classeChamp}><option value="actif">En poste</option><option value="sorti">Sorti(e) de l'entreprise</option></Select>

@@ -108,3 +108,23 @@ describe("Contrats RH", () => {
     expect(await R.tournerAlertesRH("2026-10-26")).toBe(0); // déjà prévenu
   });
 });
+
+describe("Import avec rapprochement et chauffeurs communautaires", () => {
+  it("ligne rattachée à une fiche choisie (autre orthographe) ; nouvelle personne créée sur demande", async () => {
+    ecrire("rh_salaries/LS-0002", { matricule: "LS-0002", nom: "HIEN AMED", cleNom: "HIEN AMED", statut: "actif" });
+    const r = await C.importerContratsRH(req("dg", { lignes: [
+      { "Nom et prénoms": "HIEN HAMED", "Date de fin": "2026-12-31", "Type de contrat": "Durée déterminée", matricule: "LS-0002" },
+      { "Nom et prénoms": "NOUVEAU CHAUFFEUR", "Date de fin": "2027-01-31", "Type de contrat": "Durée déterminée", creer: true },
+      { "Nom et prénoms": "INCONNU TOTAL", "Date de fin": "2027-01-31", "Type de contrat": "Durée déterminée" },
+    ] }, "DG"));
+    expect(r).toMatchObject({ misAJour: 1, crees: 1, nonTrouves: ["INCONNU TOTAL"] });
+    expect(base.get("rh_salaries/LS-0002").data).toMatchObject({ contrat: { fin: "2026-12-31" }, autresNoms: ["HIEN HAMED"] });
+  });
+  it("marquer des chauffeurs communautaires (sans contrat)", async () => {
+    const r = await C.marquerCommunautairesRH(req("dg", { matricules: ["LS-0001"] }, "DG"));
+    expect(r.n).toBe(1);
+    expect(base.get("rh_salaries/LS-0001").data.communautaire).toBe(true);
+    expect((await C.marquerCommunautairesRH(req("dg", { matricules: ["LS-0001"], valeur: false }, "DG"))).n).toBe(1);
+    expect(base.get("rh_salaries/LS-0001").data.communautaire).toBe(null);
+  });
+});

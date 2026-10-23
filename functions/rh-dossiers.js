@@ -122,6 +122,8 @@ async function initialiserSalariesRH(request) {
 const champsSalarie = (v) => ({
   nom: texte(v.nom, 80).toUpperCase(), poste: texte(v.poste, 80), categorie: texte(v.categorie, 60), groupe: texte(v.groupe, 40),
   site: texte(v.site, 60), dateEntree: texte(v.dateEntree, 10), uid: texte(v.uid, 60) || null,
+  // Chauffeur communautaire (recruté au village de l'exploitation, sans contrat) — 23/10/2026
+  communautaire: v.communautaire === true ? true : null,
 });
 /** Nouvelle fiche (embauche) : matricule suivant du compteur */
 async function creerSalarieRH(request) {
@@ -401,23 +403,28 @@ const contratPropre = (c, u, source) => ({ debut: c.debut, fin: c.fin, type: c.t
  */
 async function importerContratsRH(request) {
   const { u } = await gestionnaire(request);
-  const lignes = (Array.isArray(request.data?.lignes) ? request.data.lignes : []).slice(0, 300).map(nettoyerLigneContrat);
-  const creer = request.data?.creerManquants === true;
+  // Chaque ligne peut porter le rattachement choisi à l'écran : `matricule` (même personne, autre orthographe) ou `creer`
+  const brutes = (Array.isArray(request.data?.lignes) ? request.data.lignes : []).slice(0, 300);
+  const lignes = brutes.map((r) => ({ ...nettoyerLigneContrat(r), matricule: texte(r?.matricule, 20), creer: r?.creer === true }));
+  const creerTous = request.data?.creerManquants === true;
   const salaries = (await db().collection("rh_salaries").get()).docs.map((d) => d.data());
   const res = { misAJour: 0, crees: 0, nonTrouves: [], ambigus: [], erreurs: [] };
   for (const c of lignes) {
     const err = controlerContrat(c);
     if (err) { res.erreurs.push(`${c.nom || "?"} : ${err}`); continue; }
-    const memes = salaries.filter((s) => s.cleNom === cleNom(c.nom));
+    const choisie = c.matricule ? salaries.find((s) => s.matricule === c.matricule) : null;
+    if (c.matricule && !choisie) { res.erreurs.push(`${c.nom} : fiche ${c.matricule} introuvable`); continue; }
+    const memes = choisie ? [choisie] : salaries.filter((s) => s.cleNom === cleNom(c.nom));
     if (memes.length > 1) { res.ambigus.push(c.nom); continue; }
     const now = Date.now();
     if (memes.length === 1) {
       const s = memes[0];
       await db().doc(`rh_salaries/${s.matricule}`).update({ contrat: contratPropre(c, u, "import"), ...(c.contact && !s.telephone ? { telephone: c.contact } : {}), ...(c.debut && !s.dateEntree ? { dateEntree: c.debut } : {}),
-        majLe: now, histo: FieldValue.arrayUnion({ at: now, par: signature(u), action: `Contrat importé : ${TYPES_CONTRAT[c.type] || "type ?"}${c.fin ? `, fin le ${c.fin.split("-").reverse().join("/")}` : ""}` }) });
+        ...(choisie && cleNom(c.nom) !== s.cleNom ? { autresNoms: FieldValue.arrayUnion(c.nom) } : {}),
+        majLe: now, histo: FieldValue.arrayUnion({ at: now, par: signature(u), action: `Contrat importé : ${TYPES_CONTRAT[c.type] || "type ?"}${c.fin ? `, fin le ${c.fin.split("-").reverse().join("/")}` : ""}${choisie && cleNom(c.nom) !== s.cleNom ? ` (nom au contrat : ${c.nom})` : ""}` }) });
       auditer(u, "import_contrat", `rh_salaries/${s.matricule}`, { matricule: s.matricule });
       res.misAJour++;
-    } else if (creer) {
+    } else if (c.creer || creerTous) {
       const m = await db().runTransaction(async (tx) => {
         const ref = db().doc("rh_config/matricules");
         let n = ((await tx.get(ref)).data()?.dernier || 0) + 1;
@@ -436,6 +443,24 @@ async function importerContratsRH(request) {
     } else res.nonTrouves.push(c.nom);
   }
   return res;
+}
+/** Chauffeurs communautaires (sans contrat) : marquer / retirer plusieurs fiches à la fois */
+async function marquerCommunautairesRH(request) {
+  const { u } = await gestionnaire(request);
+  const matricules = [...new Set((Array.isArray(request.data?.matricules) ? request.data.matricules : []).map((m) => texte(m, 20)).filter(Boolean))].slice(0, 300);
+  const valeur = request.data?.valeur !== false;
+  if (!matricules.length) refus("Aucune fiche choisie.", "invalid-argument");
+  let n = 0;
+  for (const m of matricules) {
+    const ref = db().doc(`rh_salaries/${m}`);
+    const s = await ref.get();
+    if (!s.exists || (s.data().communautaire === true) === valeur) continue;
+    const now = Date.now();
+    await ref.update({ communautaire: valeur ? true : null, majLe: now, histo: FieldValue.arrayUnion({ at: now, par: signature(u), action: valeur ? "Marqué chauffeur communautaire (sans contrat)" : "N'est plus chauffeur communautaire" }) });
+    n++;
+  }
+  auditer(u, "communautaires", "rh_salaries", { nombre: n, valeur });
+  return { ok: true, n };
 }
 /** Contrat saisi ou corrigé à la main sur la fiche (gestionnaires RH) */
 async function enregistrerContratRH(request) {
@@ -466,6 +491,6 @@ async function acquitterAlerteRH(request) {
 
 export const COMMANDES_RH_DOSSIERS = {
   initialiserSalariesRH, creerSalarieRH, modifierSalarieRH, deposerPieceRH, verifierPieceRH, archiverPieceRH, ouvrirPieceRH, voirNumeroRH,
-  enregistrerReferentielRH, tracerExportRH, acquitterAlerteRH, importerContratsRH, enregistrerContratRH,
+  enregistrerReferentielRH, tracerExportRH, acquitterAlerteRH, importerContratsRH, enregistrerContratRH, marquerCommunautairesRH,
 };
 export { GROUPES_RH };
