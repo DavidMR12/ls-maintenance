@@ -36,6 +36,7 @@ import {
 import { MOTIFS_SANS_TICKET, instantaneTicket, divergencesTicket, ticketExige, origineDuTicket, resumeTicket, nettoyerMotifSansTicket } from "../../functions/shared/maintenance/tickets.js";
 import { ficheDemandeAchat } from "../fiches";
 import EncadreRefus from "../EncadreRefus";
+import { immatSousTraitant } from "../../functions/shared/operations/index.js";
 import { EncadreAValider, EncadreEnAttente, BoutonDecision } from "../EncadreValidation";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 
@@ -218,6 +219,8 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   const maj = (c) => setD((x) => ({ ...x, ...c }));
   const majLigne = (i, c) => setD((x) => ({ ...x, lignes: x.lignes.map((l, j) => (j === i ? { ...l, ...c } : l)) }));
   const engin = getEngin(d.immat);
+  // Autre matériel (hors registre : engin, sous-traitant « ST », autre immatriculation) — demande du 23/10/2026
+  const [autreMat, setAutreMat] = useState(() => !!initial.immat && !getEngin(initial.immat));
   // Superviseurs du site d'abord, puis tous les autres (tout superviseur peut valider : décision du 18/10/2026)
   // Niveau 1 : superviseurs, puis responsables Maintenance des Opérations > Paramètres (M. Boris, décision du 20/10/2026)
   const superviseurs = [...superviseursPour(cfgOps, d.site), ...(cfgOps?.maintenance || []).map((x) => ({ ...x, nom: `${x.nom} (responsable Maintenance)` }))]
@@ -294,8 +297,23 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Site" requis><Select value={d.site} onChange={(e) => maj({ site: e.target.value, superviseur: null })} className={classeChamp}><option value="">Choisir…</option>{[...sites, HORS_SITE].map((s) => <option key={s} value={s}>{s}</option>)}</Select></Champ>
-          <Champ label={`Matériel (${materiels.length})`} requis><Select value={d.immat} onChange={(e) => maj({ immat: e.target.value, lien: null })} className={classeChamp}><option value="">Choisir…</option>{(materiels.some((e) => e.id === d.immat) || !d.immat ? materiels : [getEngin(d.immat) || { id: d.immat, marque: "" }, ...materiels]).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select></Champ>
+          <Champ label={`Matériel (${materiels.length})`} requis><Select value={autreMat ? "__autre" : d.immat} onChange={(e) => { if (e.target.value === "__autre") { setAutreMat(true); maj({ immat: "", marque: "", lien: null }); } else { setAutreMat(false); maj({ immat: e.target.value, lien: null }); } }} className={classeChamp} recherche>
+            <option value="">Choisir…</option>
+            <option value="__autre">➕ Autre matériel / autre immatriculation…</option>
+            {(materiels.some((e) => e.id === d.immat) || !d.immat || autreMat ? materiels : [getEngin(d.immat) || { id: d.immat, marque: "" }, ...materiels]).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}
+          </Select></Champ>
         </div>
+        {autreMat && (
+          <div className="rounded-xl border-2 border-ls-orange-300 bg-ls-orange-50 p-2.5 mb-2 space-y-2">
+            <div className="text-xs font-bold text-ls-orange-900">Matériel hors registre (engin, camion d'un sous-traitant, autre immatriculation)</div>
+            <div className="grid grid-cols-2 gap-2">
+              <Champ label="Immatriculation / code" requis><input value={d.immat} onChange={(e) => maj({ immat: e.target.value.toUpperCase(), lien: null })} placeholder="ex. ST 215 LC 01" className={classeChamp} /></Champ>
+              <Champ label="Marque / modèle"><input value={d.marque || ""} onChange={(e) => maj({ marque: e.target.value })} placeholder="ex. SINOTRUCK HOWO 8X4" className={classeChamp} /></Champ>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-700"><input type="checkbox" checked={/^ST /.test(d.immat || "")}
+              onChange={(e) => maj({ immat: e.target.checked ? immatSousTraitant(d.immat) : String(d.immat || "").replace(/^ST /, "") })} className="w-4 h-4" /> Camion d'un sous-traitant (préfixe « ST »)</label>
+          </div>
+        )}
         {engin && <p className="text-[11px] text-slate-500 -mt-1 mb-2">{engin.marque} · {engin.famille}{engin.compteur ? ` · compteur ${engin.compteur}` : ""}</p>}
         {avecSuperviseur ? (
           <Champ label="Superviseur valideur (niveau 1)" requis>
