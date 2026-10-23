@@ -16,7 +16,7 @@ import {
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
   groupePriorite, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
-  voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre,
+  voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, montantPaye, resteAPayer, acomptesDe,
 } from "../../functions/shared/caisse/index.js";
 import MonCodeCaisse from "./CodeCaisse";
 import {
@@ -400,6 +400,7 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
         )}
         {d.statut === "refuse" && d.refus && <div className="text-xs text-slate-700">Motif du rejet : {d.refus.motif}</div>}
         {infosEnAttente(d) && <div className="text-xs font-bold text-purple-800">❓ Informations demandées : {d.infos.echanges[d.infos.echanges.length - 1]?.texte}</div>}
+        {acomptesDe(d).length > 0 && !d.paiement && <div className="text-xs font-bold" style={{ color: "#8E2BC4" }}>Payé {formatF(montantPaye(d))} · reste {formatF(resteAPayer(d))} ({acomptesDe(d).length} acompte{acomptesDe(d).length > 1 ? "s" : ""})</div>}
         {manque.length > 0 && <div className="text-xs font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>}
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
           {estRepriseMaintenance(d) && <span className="font-bold text-purple-700">Saisie Maintenance · {d.origine.maintenancier}</span>}
@@ -418,12 +419,13 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
 
 // Filtres de la liste. « paye » = payées (justifiées ou non). Les états à traiter se suivent sur tous les mois.
 const FILTRES = [
-  ["tous", "Toutes"], ["attente", "En attente"], ["a_payer", "À payer"], ["paye", "Payées"],
+  ["tous", "Toutes"], ["attente", "En attente"], ["a_payer", "À payer"], ["paiement_partiel", "Paiement partiel"], ["paye", "Payées"],
   ["paye_attente", "Justificatifs en attente"], ["refuse", "Rejetées"], ["annule", "Annulées"],
 ];
-const TOUS_LES_MOIS = ["attente", "a_payer", "paye_attente"];
+const TOUS_LES_MOIS = ["attente", "a_payer", "paiement_partiel", "paye_attente"];
 const PAYEES = ["paye_attente", "justifiee"];
-const correspond = (d, f) => (f === "paye" ? PAYEES.includes(etatDe(d)) : etatDe(d) === f);
+// « À payer » comprend les demandes en paiement partiel (SAF, 23/10/2026)
+const correspond = (d, f) => (f === "paye" ? PAYEES.includes(etatDe(d)) : f === "a_payer" ? ["a_payer", "paiement_partiel"].includes(etatDe(d)) : etatDe(d) === f);
 
 /** Filtres par date (jour, période, mois ; création ou paiement) et par montant, avec « Réinitialiser » */
 function FiltresDateMontant({ dm, paye, onChange, onReinitialiser }) {

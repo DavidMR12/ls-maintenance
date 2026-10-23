@@ -7,6 +7,7 @@ export * from "./circuit.js";
 export * from "./permissions.js";
 export * from "./controles.js";
 export * from "./transitions.js";
+export * from "./acomptes.js";
 export * from "./numerotation.js";
 export * from "./pneus.js";
 export * from "./config.js";

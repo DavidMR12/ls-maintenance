@@ -132,8 +132,9 @@ describe("Permissions", () => {
     expect(peutJoindreRecuPaiement(p, CAISSE)).toBe(true);
     expect(peutJoindreRecuPaiement(p, RAF)).toBe(true);
     expect(peutJoindreRecuPaiement(p, SUP)).toBe(false);
-    expect(peutJoindreRecuPaiement({ ...p, paiement: { at: 1, photo: PHOTO } }, CAISSE)).toBe(false);
-    expect(peutJoindreRecuPaiement({ ...p, recuPaiement: { at: 1 } }, CAISSE)).toBe(false);
+    // SAF, 23/10/2026 : plusieurs reçus possibles (un par acompte), même si un reçu est déjà joint
+    expect(peutJoindreRecuPaiement({ ...p, paiement: { at: 1, photo: PHOTO } }, CAISSE)).toBe(true);
+    expect(peutJoindreRecuPaiement({ ...p, paiement: null }, CAISSE)).toBe(false);
   });
   it("pièce justificative : validée et payée, par le demandeur seulement, une seule fois", () => {
     const p = { ...d(), statut: "valide", paiement: { at: 1 } };
@@ -727,9 +728,9 @@ describe("classement par priorité de validation (point 15)", () => {
     expect(groupePriorite({ ...v, paiement: { at: 1 } }, CAISSE)).toBe(2);
     expect(groupePriorite({ ...v, paiement: { at: 1 }, recu: { at: 1 } }, CAISSE)).toBe(3);
   });
-  it("dans un groupe, la plus ancienne d'abord", () => {
+  it("dans un groupe, la plus récente d'abord (SAF, 23/10/2026)", () => {
     const l = classerParPriorite([maint({ id: "b", etape: 1, createdAt: 3 }), maint({ id: "c", createdAt: 1 }), maint({ id: "a", etape: 1, createdAt: 2 })], RAF);
-    expect(l.map((x) => x.d.id)).toEqual(["a", "b", "c"]);
+    expect(l.map((x) => x.d.id)).toEqual(["b", "a", "c"]);
     expect(l.map((x) => x.g)).toEqual([1, 1, 2]);
   });
 });

@@ -19,7 +19,7 @@ import { verifierCodePersonnel, definirCodePersonnel } from "./code-personnel.js
 import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
-  creerDemande as transitionCreer, valider, refuser, refuserPaiement, demanderInfos, repondreInfos, deciderSansRecu, justificatifsEnRetard, texteRetardJustificatif, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
+  creerDemande as transitionCreer, valider, refuser, refuserPaiement, payerAcompte, resteAPayer, acomptesDe, montantSaisi, demanderInfos, repondreInfos, deciderSansRecu, justificatifsEnRetard, texteRetardJustificatif, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
   validerPersonnel, avecEtat, etatDe, ajouterValidationFinale, decalerJours, JOURS_REPETITION,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   COMPTES, compteDuMode, soldeWaveInsuffisant,
@@ -68,6 +68,7 @@ function photoPropre(p, now) {
     id: String(p.id || p.path.slice(PREFIXE_STOCKAGE.length)).slice(0, 80),
     label: String(p.label || "Photo").slice(0, 60),
     at: Number(p.at) || now, path: p.path, url,
+    ...(p.pdf === true || /\.pdf$/i.test(p.path) ? { pdf: true } : {}), ...(p.nom ? { nom: String(p.nom).slice(0, 120) } : {}),
   };
 }
 const photosPropres = (l, now) => (Array.isArray(l) ? l : []).slice(0, 20).map((p) => photoPropre(p, now)).filter(Boolean);
@@ -255,7 +256,8 @@ async function payerApresCode(request, u) {
     const mode = config.modes.includes(request.data?.mode) ? request.data.mode : snap.data().mode;
     const compte = compteDuMode(mode);
     const solde = await tx.get(refSolde(compte));
-    const total = Number(snap.data().total) || 0;
+    // Demande déjà payée en partie (acomptes, SAF 23/10/2026) : seul le reste sort du compte
+    const total = acomptesDe(snap.data()).length ? resteAPayer(snap.data()) : Number(snap.data().total) || 0;
     if (compte === "wave" && solde.exists && soldeWaveInsuffisant(Number(solde.data().montant), total)) {
       throw new ErreurCaisse("failed-precondition",
         `Solde Wave insuffisant (${new Intl.NumberFormat("fr-FR").format(solde.data().montant)} F) : approvisionnez le compte Wave avant de payer.`);
@@ -264,11 +266,43 @@ async function payerApresCode(request, u) {
       now, mode, ref: texte(request.data?.ref, 120), photo: photoPropre(request.data?.photo, now),
     })));
     tx.set(ref, d);
-    tx.set(refSolde(compte), { montant: FieldValue.increment(-d.total), majLe: FieldValue.serverTimestamp() }, { merge: true });
-    ecrireMouvement(tx, { type: "paiement", compte, montant: -d.total, at: now, par: signature(u), demande: resumeDemande(id, d) });
+    tx.set(refSolde(compte), { montant: FieldValue.increment(-total), majLe: FieldValue.serverTimestamp() }, { merge: true });
+    ecrireMouvement(tx, { type: "paiement", compte, montant: -total, at: now, par: signature(u), demande: resumeDemande(id, d), ...(acomptesDe(snap.data()).length ? { note: "Paiement du reste (après acomptes)" } : {}) });
     return { id, num: d.num, statut: d.statut };
   });
 }
+
+/**
+ * Acompte (paiement partiel, demande du SAF du 23/10/2026) : payeur habilité avec son code ; le montant de l'acompte
+ * sort du compte de son mode dans la même transaction ; le dernier acompte solde la demande.
+ */
+const payerAcompteDemande = async (request) => {
+  const payeur = await profilPayeur(request);
+  await verifierCodePersonnel(payeur.uid, request.data?.code);
+  const id = String(request.data?.id || "");
+  if (!id) throw new ErreurCaisse("invalid-argument", "Demande manquante.");
+  const config = await lireConfig();
+  const ref = db().doc(`demandes/${id}`);
+  return db().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new ErreurCaisse("not-found", "Demande introuvable.");
+    const now = Date.now();
+    const mode = config.modes.includes(request.data?.mode) ? request.data.mode : snap.data().mode;
+    const compte = compteDuMode(mode);
+    const montant = montantSaisi(request.data?.montant);
+    const solde = await tx.get(refSolde(compte));
+    if (compte === "wave" && solde.exists && soldeWaveInsuffisant(Number(solde.data().montant), montant)) {
+      throw new ErreurCaisse("failed-precondition", `Solde Wave insuffisant (${new Intl.NumberFormat("fr-FR").format(solde.data().montant)} F) : approvisionnez le compte Wave avant de payer.`);
+    }
+    const d = avecEtat(metier(() => payerAcompte(snap.data(), payeur, config, {
+      now, montant, mode, date: texte(request.data?.date, 10), ref: texte(request.data?.ref, 120), photo: photoPropre(request.data?.photo, now),
+    })));
+    tx.set(ref, d);
+    tx.set(refSolde(compte), { montant: FieldValue.increment(-montant), majLe: FieldValue.serverTimestamp() }, { merge: true });
+    ecrireMouvement(tx, { type: "paiement", compte, montant: -montant, at: now, par: signature(payeur), demande: resumeDemande(id, d), note: `Acompte n° ${d.acomptes.length}` });
+    return { id, num: d.num, statut: d.statut, reste: resteAPayer(d) };
+  });
+};
 
 /** Recomptage du solde : RAF et Direction (et le support) */
 function exigerRecomptage(request) {
@@ -323,7 +357,7 @@ async function definirSoldeCaisse(request) {
 
 /** Reçu de paiement / preuve de transfert, joint par la caisse */
 const joindreRecuPaiementDemande = (request) => agir(request, (d, u, config, now) =>
-  joindreRecuPaiement(d, u, config, { now, photo: photoPropre(request.data?.photo, now), note: texte(request.data?.note) }));
+  joindreRecuPaiement(d, u, config, { now, photo: photoPropre(request.data?.photo, now), photos: photosPropres(request.data?.photos, now), note: texte(request.data?.note), acompteId: texte(request.data?.acompteId, 10) }));
 
 /** Pièce justificative de la dépense (et photo des articles achetés), jointe par le demandeur */
 const joindreJustificatifDemande = (request) => agir(request, (d, u, config, now) =>
@@ -570,7 +604,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
   retourAuDepot(pneu, { depot: config.depot, motif: texte(request.data?.motif) }));
 
 export const COMMANDES_CAISSE = {
-  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, refuserPaiementDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
+  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, refuserPaiementDemande, payerAcompteDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
   recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,

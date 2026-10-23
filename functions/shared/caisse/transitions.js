@@ -16,6 +16,7 @@ import { etatDe } from "./etat.js";
 import { estDemandeMaintenance, nettoyerProformas } from "./proformas.js";
 import { sorteLignes, nettoyerLigne, enginsParLigne, camionsDesLignes, chauffeursDesLignes } from "./lignes.js";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../justificatifs.js";
+import { acomptesDe, resteAPayer, controlerAcompte } from "./acomptes.js";
 
 export class ErreurMetier extends Error {}
 const refus = (m) => { throw new ErreurMetier(m); };
@@ -141,20 +142,56 @@ export function refuserPaiement(d, u, config, { now, motif }) {
 export function payer(d, u, config, { now, mode, ref = "", photo = null }) {
   if (!peutPayer(d, u)) refus("Vous ne pouvez pas enregistrer le paiement de cette demande.");
   const c = copie(d);
-  c.paiement = { at: now, by: signature(u), mode: mode || c.mode, ref: String(ref).trim(), photo };
+  // Demande déjà payée en partie : le paiement solde le reste, enregistré comme dernier acompte
+  if (acomptesDe(d).length) {
+    const reste = resteAPayer(d);
+    c.acomptes = [...acomptesDe(d), { id: `a${acomptesDe(d).length + 1}`, at: now, date: new Date(now).toISOString().slice(0, 10), montant: reste, mode: mode || c.mode, ref: String(ref).trim(), by: signature(u), recus: photo ? [photo] : [], solde: true }];
+    if (photo) c.recusPaiement = [...(d.recusPaiement || []), { id: `r${(d.recusPaiement || []).length + 1}`, at: now, by: signature(u), photo, note: "Paiement du reste", acompteId: c.acomptes.at(-1).id }];
+  }
+  c.paiement = { at: now, by: signature(u), mode: mode || c.mode, ref: String(ref).trim(), photo, ...(acomptesDe(d).length ? { acomptes: true } : {}) };
   c.mode = mode || c.mode;
-  c.histo.push(histo(u, now, "Paiement effectué", c.paiement.ref));
+  c.histo.push(histo(u, now, acomptesDe(d).length ? "Paiement du reste — demande soldée" : "Paiement effectué", c.paiement.ref));
+  c.updatedAt = now;
+  return c;
+}
+
+/**
+ * Acompte (paiement partiel, demande du SAF du 23/10/2026) : date, montant (jamais plus que le reste), mode, référence,
+ * reçu facultatif. Le dernier acompte qui solde la demande la passe « Payée » (paiement posé).
+ */
+export function payerAcompte(d, u, config, { now, montant, mode, date = "", ref = "", photo = null }) {
+  if (!peutPayer(d, u)) refus("Vous ne pouvez pas enregistrer de paiement sur cette demande.");
+  const m = Math.round(Number(montant) || 0);
+  const erreur = controlerAcompte(d, m);
+  if (erreur) refus(erreur);
+  const jour = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? String(date) : new Date(now).toISOString().slice(0, 10);
+  const c = copie(d);
+  const id = `a${acomptesDe(d).length + 1}`;
+  c.acomptes = [...acomptesDe(d), { id, at: now, date: jour, montant: m, mode: mode || c.mode, ref: String(ref).trim(), by: signature(u), recus: photo ? [photo] : [] }];
+  if (photo) c.recusPaiement = [...(d.recusPaiement || []), { id: `r${(d.recusPaiement || []).length + 1}`, at: now, by: signature(u), photo, note: `Acompte du ${jour.split("-").reverse().join("/")}`, acompteId: id }];
+  const reste = resteAPayer(c);
+  c.histo.push(histo(u, now, `Acompte de ${new Intl.NumberFormat("fr-FR").format(m)} F (${mode || c.mode})`, reste ? `Reste à payer : ${new Intl.NumberFormat("fr-FR").format(reste)} F` : "Demande soldée"));
+  if (!reste) {
+    c.paiement = { at: now, by: signature(u), mode: mode || c.mode, ref: String(ref).trim(), photo, acomptes: true };
+    c.mode = mode || c.mode;
+  }
   c.updatedAt = now;
   return c;
 }
 
 /** Reçu de paiement ou preuve de transfert (Wave, banque), joint par la caisse après le paiement */
-export function joindreRecuPaiement(d, u, config, { now, photo, note = "" }) {
+export function joindreRecuPaiement(d, u, config, { now, photo, photos = [], note = "", acompteId = "" }) {
   if (!peutJoindreRecuPaiement(d, u)) refus("Vous ne pouvez pas joindre le reçu de paiement de cette demande.");
-  if (!photo) refus("La photo du reçu de paiement est obligatoire.");
+  const fichiers = [...(photo ? [photo] : []), ...(photos || [])].filter(Boolean);
+  if (!fichiers.length) refus("Joignez au moins un reçu (photo ou PDF).");
   const c = copie(d);
-  c.recuPaiement = { at: now, by: signature(u), photo, note: String(note).trim() };
-  c.histo.push(histo(u, now, "Reçu de paiement joint", c.recuPaiement.note));
+  const acompte = acompteId ? acomptesDe(d).find((x) => x.id === acompteId) : null;
+  const base = (d.recusPaiement || []).length;
+  const nouveaux = fichiers.map((f, i) => ({ id: `r${base + i + 1}`, at: now, by: signature(u), photo: f, note: String(note).trim(), ...(acompte ? { acompteId: acompte.id } : {}) }));
+  c.recusPaiement = [...(d.recusPaiement || []), ...nouveaux];
+  if (!c.recuPaiement) c.recuPaiement = { at: now, by: signature(u), photo: fichiers[0], note: String(note).trim() }; // ancien champ, pour les écrans existants
+  if (acompte) c.acomptes = acomptesDe(d).map((x) => (x.id === acompte.id ? { ...x, recus: [...(x.recus || []), ...fichiers] } : x));
+  c.histo.push(histo(u, now, `Reçu de paiement joint (${fichiers.length})${acompte ? ` — acompte du ${String(acompte.date).split("-").reverse().join("/")}` : ""}`, String(note).trim()));
   c.updatedAt = now;
   return c;
 }

@@ -117,7 +117,8 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   // Urgentes et critiques d'abord (même circuit complet, sans plafond : réponse de David du 17/10/2026)
   const rangUrgence = (d) => ({ critique: 0, urgente: 1 }[d.urgence] ?? 2);
   const liste = (onglet === "moi" ? aMoi : onglet === "mes" ? demandesType.filter((d) => d.demandeur?.uid === session.uid) : demandesType)
-    .sort((a, b) => (onglet === "moi" ? rangUrgence(a) - rangUrgence(b) : 0) || (b.majLe || 0) - (a.majLe || 0));
+    // SAF, 23/10/2026 : la plus récente d'abord (date de création) ; à valider par moi : urgences d'abord
+    .sort((a, b) => (onglet === "moi" ? rangUrgence(a) - rangUrgence(b) : 0) || (b.creeLe || b.soumiseLe || b.at || 0) - (a.creeLe || a.soumiseLe || a.at || 0));
   const fiche = ouverte && demandes.find((d) => d.id === ouverte);
   if (referentiel) return <Referentiel session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onBack={() => setReferentiel(false)} />;
   if (form) return <FormulairePieces initial={form} session={session} cfgOps={cfgOps} sites={sites} entries={entries} stock={stock} demandes={demandes} articles={articles || []} gabarits={gabarits} fichesTech={materiels} onToast={onToast} onClose={(id) => { setForm(null); if (id) setOuverte(id); }} />;

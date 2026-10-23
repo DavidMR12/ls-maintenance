@@ -6,6 +6,8 @@ import { peutValiderPdrEnCaisse, paiementRefuse, etapeCourante, aRecuPaiement, a
 export const ETATS = {
   attente: { libelle: "En attente de validation", court: "En attente", couleur: "#FFC000" },
   a_payer: { libelle: "Validée – à payer", court: "À payer", couleur: "#2F75B5" },
+  // Paiement par acomptes (SAF, 23/10/2026) : violet clair, distinct du violet foncé des demandes annulées
+  paiement_partiel: { libelle: "Paiement partiel", court: "Paiement partiel", couleur: "#B05CE0" },
   paye_attente: { libelle: "Payée – justificatif en attente", court: "Justif. en attente", couleur: "#ED7D31" },
   justifiee: { libelle: "Payée – justifiée", court: "Justifiée", couleur: "#00B050" },
   refuse: { libelle: "Rejetée", court: "Rejetée", couleur: "#808080" },
@@ -16,7 +18,7 @@ export const ETATS = {
 /** Clé de l'état : attente | a_payer | paye_attente | justifiee | refuse | annule */
 export function etatDe(d) {
   if (d.statut !== "valide") return ETATS[d.statut] ? d.statut : "annule";
-  if (!d.paiement) return "a_payer";
+  if (!d.paiement) return Array.isArray(d.acomptes) && d.acomptes.length ? "paiement_partiel" : "a_payer";
   return aRecuPaiement(d) && aJustificatif(d) ? "justifiee" : "paye_attente";
 }
 
@@ -75,7 +77,7 @@ export function groupePriorite(d, u) {
   }
   if (estPayeur(u)) {
     const k = etatDe(d);
-    if (k === "a_payer") return 1;
+    if (k === "a_payer" || k === "paiement_partiel") return 1;
     if (k === "paye_attente") return 2;
   }
   return 3;
@@ -95,7 +97,8 @@ export function titresGroupes(u) {
 export function classerParPriorite(liste, u) {
   return liste
     .map((d) => ({ d, g: groupePriorite(d, u) }))
-    .sort((x, y) => x.g - y.g || (x.d.createdAt || 0) - (y.d.createdAt || 0));
+    // Demande du SAF du 23/10/2026 : dans chaque groupe, la plus récente d'abord (date de création)
+    .sort((x, y) => x.g - y.g || (y.d.createdAt || 0) - (x.d.createdAt || 0));
 }
 
 /**

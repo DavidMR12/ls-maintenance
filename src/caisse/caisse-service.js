@@ -120,7 +120,7 @@ export function suivreDemandesEnAttente(callback, onErreur) {
 
 /** Validées à payer et payées sans justificatif complet, tous mois confondus (champ `etat`, v52) */
 export function suivreDemandesATraiter(callback, onErreur) {
-  return onSnapshot(query(collection(db, "demandes"), where("etat", "in", ["a_payer", "paye_attente"])),
+  return onSnapshot(query(collection(db, "demandes"), where("etat", "in", ["a_payer", "paiement_partiel", "paye_attente"])),
     (snap) => callback(versListe(snap)), (err) => { console.error("Demandes à payer / à justifier :", err); onErreur?.(err); });
 }
 

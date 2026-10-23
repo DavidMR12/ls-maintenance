@@ -8,10 +8,11 @@ import {
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   annulationParDemandeur, codeCaisseValide, texteRepetition, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
+  acomptesDe, montantPaye, resteAPayer, recusDe, montantSaisi, controlerAcompte,
 } from "../../functions/shared/caisse/index.js";
 import { ChampCode } from "./CodeCaisse";
 import { messageErreur } from "../session";
-import { suivreDemande, compresserImage, envoyerPhotoCaisse, commandeCaisse } from "./caisse-service";
+import { suivreDemande, compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
 import { iconeArticle } from "../IconeArticle";
 import { getEngin } from "../data/parc";
 import { EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure, BoutonPdf } from "./ui";
@@ -49,10 +50,12 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     // Troisième choix (demande de la Direction du 18/10/2026) : la demande reste en suspens jusqu'à la réponse du demandeur
     peutDemanderInfos(d, utilisateur, config) && { k: "infos", label: "Demander des informations", icone: HelpCircle, cls: "bg-purple-700 text-white" },
     peutRepondreInfos(d, utilisateur) && { k: "repondre", label: "Fournir les informations demandées", icone: MessageSquare, cls: "bg-purple-700 text-white" },
-    peutPayer(d, utilisateur) && { k: "payer", label: "Marquer payé", icone: Banknote, cls: "bg-ls-blue-700 text-white" },
+    peutPayer(d, utilisateur) && { k: "payer", label: acomptesDe(d).length ? `Payer le reste (${formatF(resteAPayer(d))})` : "Marquer payé", icone: Banknote, cls: "bg-ls-blue-700 text-white" },
+    // Paiement partiel (SAF, 23/10/2026) : un ou plusieurs acomptes jusqu'au solde
+    peutPayer(d, utilisateur) && { k: "acompte", label: "Enregistrer un acompte", icone: Banknote, cls: "bg-purple-600 text-white" },
     // Formation du 19/10/2026 (point 19) : juste à côté de « Marquer payé » ; la demande revient au demandeur
     peutRefuserPaiement(d, utilisateur) && { k: "refusPaiement", label: "Refuser le paiement", icone: X, cls: "bg-red-600 text-white" },
-    peutJoindreRecuPaiement(d, utilisateur) && { k: "recuPaiement", label: "Joindre le reçu de paiement", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
+    peutJoindreRecuPaiement(d, utilisateur) && { k: "recuPaiement", label: aRecuPaiement(d) ? "Joindre un autre reçu de paiement" : "Joindre le reçu de paiement", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
     peutJoindreJustificatif(d, utilisateur) && { k: "justificatif", label: "Joindre la pièce justificative", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
     peutModifier(d, utilisateur) && { k: "modifier", label: d.statut === "refuse" ? "Corriger et renvoyer" : infosEnAttente(d) ? "Modifier la demande" : "Modifier", icone: Pencil, cls: "bg-white border-2 border-slate-300 text-slate-700" },
     peutAnnuler(d, utilisateur) && { k: "annuler", label: "Annuler la demande", icone: Trash2, cls: "bg-white border-2 border-slate-300 text-slate-700" },
@@ -111,6 +114,29 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         )}
         {d.justificatif?.sansRecu && d.justificatif.validation === "validee" && <div className="text-xs text-emerald-800">Sans reçu validé par {d.justificatif.validePar?.nom} — {d.justificatif.motif}</div>}
         {d.statut === "annule" && d.annulation && <div className="text-sm">Annulée par {d.annulation.by?.nom}{d.annulation.motif ? ` · ${d.annulation.motif}` : ""}</div>}
+        {d.statut === "valide" && (acomptesDe(d).length > 0 || recusDe(d).length > 0) && (
+          <div className="rounded-xl border-2 p-3 space-y-2" style={{ borderColor: "#B05CE0", backgroundColor: "#B05CE00F" }}>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div><div className="text-[11px] font-bold uppercase text-slate-500">Total</div><div className="font-black">{formatF(d.total)}</div></div>
+              <div><div className="text-[11px] font-bold uppercase text-slate-500">Déjà payé</div><div className="font-black text-emerald-700">{formatF(montantPaye(d))}</div></div>
+              <div><div className="text-[11px] font-bold uppercase text-slate-500">Reste à payer</div><div className="font-black" style={{ color: resteAPayer(d) ? "#8E2BC4" : "#00B050" }}>{formatF(resteAPayer(d))}</div></div>
+            </div>
+            {acomptesDe(d).length > 0 && (
+              <div className="space-y-1">
+                <div className="text-xs font-black uppercase text-slate-600">Acomptes</div>
+                {acomptesDe(d).map((a, i) => (
+                  <div key={a.id || i} className="text-xs bg-white rounded-lg border border-slate-200 px-2 py-1.5">
+                    <b>{i + 1}. {String(a.date || "").split("-").reverse().join("/")} · {formatF(a.montant)}</b> · {a.mode}{a.ref ? ` · réf. ${a.ref}` : ""} · {a.by?.nom}{a.solde ? " · solde" : ""}
+                    <div className="flex flex-wrap gap-1.5 mt-0.5">{(a.recus || []).length ? a.recus.map((r, k) => <a key={k} href={r.url} target="_blank" rel="noreferrer" className="text-ls-blue-700 font-bold underline">{r.pdf ? "📄" : "🖼"} Reçu {k + 1}</a>) : <span className="text-amber-700 font-bold">Reçu à joindre</span>}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {recusDe(d).length > 0 && (
+              <div className="text-xs"><b>Reçus de paiement ({recusDe(d).length}) :</b> {recusDe(d).map((r, k) => <a key={r.id || k} href={r.photo?.url} target="_blank" rel="noreferrer" className="ml-1.5 text-ls-blue-700 font-bold underline">{r.photo?.pdf ? "📄" : "🖼"} {r.photo?.nom || `Reçu ${k + 1}`}</a>)}</div>
+            )}
+          </div>
+        )}
         {d.statut === "valide" && (
           <div className="flex flex-wrap gap-3 text-sm font-bold">
             {d.paiement ? <span className="flex items-center gap-1"><Check className="w-4 h-4" /> Payé le {formatDateHeure(d.paiement.at)}</span>
@@ -358,6 +384,11 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   const [photosInfos, setPhotosInfos] = useState([]);
   // Point 15 : pas de reçu (dépannage sur la route, paiement sur place) → motif, validation de la Direction
   const [sansRecu, setSansRecu] = useState(false);
+  // Acompte et reçus multiples (SAF, 23/10/2026)
+  const [montantAcompte, setMontantAcompte] = useState("");
+  const [dateAcompte, setDateAcompte] = useState(new Date().toISOString().slice(0, 10));
+  const [fichiersRecus, setFichiersRecus] = useState([]);
+  const [acompteId, setAcompteId] = useState("");
   const articles = action === "justificatif" && exigePhotoArticles(d);
   const estDocument = action === "recuPaiement" || action === "justificatif";
   const [erreurAction, setErreurAction] = useState("");
@@ -365,7 +396,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
 
   const titres = {
     valider: `Valider — ${e?.label || ""}`, validerPdr: `Valider — ${e?.label || ""}`, refuser: `Refuser la demande ${d.num}`, payer: `Marquer payé — ${d.num}`,
-    refusPaiement: `Refuser le paiement — ${d.num}`, recuPaiement: `Reçu de paiement — ${d.num}`, justificatif: `Pièce justificative — ${d.num}`, annuler: `Annuler la demande ${d.num}`,
+    refusPaiement: `Refuser le paiement — ${d.num}`, acompte: `Acompte — ${d.num}`, recuPaiement: `Reçu de paiement — ${d.num}`, justificatif: `Pièce justificative — ${d.num}`, annuler: `Annuler la demande ${d.num}`,
     infos: `Demander des informations — ${d.num}`, repondre: `Informations demandées — ${d.num}`,
   };
   const question = [...(d.infos?.echanges || [])].reverse().find((x) => x.sorte === "question");
@@ -376,11 +407,13 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
     if (action === "infos" && note.trim().length < 5) { onToast("Précisez les informations demandées", "err"); return; }
     if (action === "repondre" && note.trim().length < 2 && !photosInfos.length) { onToast("Indiquez les informations demandées (texte ou photo)", "err"); return; }
     if (motifAnnulation && note.trim().length < 4) { onToast("Indiquez le motif de l’annulation", "err"); return; }
-    if (action === "payer" && !codeCaisseValide(code)) { onToast("Saisissez votre code de caisse", "err"); return; }
+    if ((action === "payer" || action === "acompte") && !codeCaisseValide(code)) { onToast("Saisissez votre code de caisse", "err"); return; }
+    if (action === "acompte") { const m = controlerAcompte(d, montantSaisi(montantAcompte)); if (m) { onToast(m, "err"); return; } }
+    if (action === "recuPaiement" && !fichiersRecus.length) { onToast("Choisissez au moins un reçu (photo ou PDF)", "err"); return; }
     const sansRecuOk = action === "justificatif" && sansRecu;
     if (justificatifsExiges() && articles && !photoArticles && !sansRecuOk) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
     if (sansRecuOk && note.trim().length < 4) { onToast("Indiquez le motif d’absence de reçu", "err"); return; }
-    if (estDocument && !photo && !sansRecuOk) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }
+    if (estDocument && action !== "recuPaiement" && !photo && !sansRecuOk) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }
     try {
       let refPhoto = null;
       if (photo) {
@@ -405,10 +438,19 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       if (action === "refuser") await commandeCaisse("refuserDemande", { id: d.id, motif: note });
       if (action === "refusPaiement") await commandeCaisse("refuserPaiementDemande", { id: d.id, motif: note });
       if (action === "payer") await commandeCaisse("payerDemande", { id: d.id, mode, ref, photo: refPhoto, code });
-      if (action === "recuPaiement") await commandeCaisse("joindreRecuPaiementDemande", { id: d.id, photo: refPhoto, note });
+      if (action === "acompte") {
+        const recu = fichiersRecus[0] ? await envoyerProforma(fichiersRecus[0]) : null;
+        await commandeCaisse("payerAcompteDemande", { id: d.id, montant: montantSaisi(montantAcompte), date: dateAcompte, mode, ref, photo: recu ? { ...recu, label: "Reçu de paiement" } : null, code });
+      }
+      if (action === "recuPaiement") {
+        const recus = [];
+        for (const [i, f] of fichiersRecus.entries()) { setEnCours(`Envoi du reçu ${i + 1} / ${fichiersRecus.length}…`); recus.push({ ...(await envoyerProforma(f)), label: "Reçu de paiement" }); }
+        setEnCours("Enregistrement…");
+        await commandeCaisse("joindreRecuPaiementDemande", { id: d.id, photos: recus, note, acompteId });
+      }
       if (action === "justificatif") await commandeCaisse("joindreJustificatifDemande", sansRecuOk ? { id: d.id, photo: refPhoto, sansRecu: note } : { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
       if (action === "annuler") await commandeCaisse("annulerDemande", { id: d.id, motif: note });
-      onToast({ valider: "Validation enregistrée", validerPdr: "Validation enregistrée (aussi dans la Maintenance)", refuser: "Demande refusée", refusPaiement: "Paiement refusé — demande renvoyée au demandeur", payer: "Paiement enregistré", recuPaiement: "Reçu de paiement enregistré",
+      onToast({ valider: "Validation enregistrée", validerPdr: "Validation enregistrée (aussi dans la Maintenance)", refuser: "Demande refusée", refusPaiement: "Paiement refusé — demande renvoyée au demandeur", payer: "Paiement enregistré", acompte: "Acompte enregistré", recuPaiement: "Reçu de paiement enregistré",
         justificatif: "Pièce justificative enregistrée", annuler: "Demande annulée",
         infos: "Demande d’informations envoyée au demandeur", repondre: "Informations envoyées" }[action]);
       onClose();
@@ -457,9 +499,36 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
             : <p className="text-sm font-bold text-red-700">Choisissez d’abord votre code de caisse : Paramètres → Mon code de caisse.</p>}
         </>
       )}
+      {action === "acompte" && (
+        <>
+          <p className="text-sm text-slate-700">Total {formatF(d.total)} · déjà payé <b>{formatF(montantPaye(d))}</b> · reste à payer <b style={{ color: "#8E2BC4" }}>{formatF(resteAPayer(d))}</b></p>
+          <div className="grid grid-cols-2 gap-2">
+            <Champ label="Date du paiement" requis><input type="date" value={dateAcompte} max={new Date().toISOString().slice(0, 10)} onChange={(ev) => setDateAcompte(ev.target.value)} className={classeChamp} /></Champ>
+            <Champ label="Montant payé (F)" requis><input inputMode="numeric" value={montantAcompte ? new Intl.NumberFormat("fr-FR").format(montantSaisi(montantAcompte)) : ""} onChange={(ev) => setMontantAcompte(ev.target.value)} className={classeChamp} /></Champ>
+          </div>
+          {montantAcompte && controlerAcompte(d, montantSaisi(montantAcompte)) && <p className="text-xs font-bold text-red-700">{controlerAcompte(d, montantSaisi(montantAcompte))}</p>}
+          <Champ label="Mode"><Select value={mode} onChange={(ev) => setMode(ev.target.value)} className={classeChamp}>{config.modes.map((m) => <option key={m}>{m}</option>)}</Select></Champ>
+          <Champ label="Référence / n° de transaction"><input value={ref} onChange={(ev) => setRef(ev.target.value)} placeholder="ex. Wave TXN…" className={classeChamp} /></Champ>
+          <Champ label="Reçu de cet acompte (photo ou PDF, facultatif)"><input type="file" accept="image/*,application/pdf" onChange={(ev) => setFichiersRecus(ev.target.files?.[0] ? [ev.target.files[0]] : [])} className="block w-full text-sm" /></Champ>
+          {utilisateur?.codeCaisse
+            ? <ChampCode label="Mon code de caisse" valeur={code} onChange={setCode} />
+            : <p className="text-sm font-bold text-red-700">Choisissez d’abord votre code de caisse : Paramètres → Mon code de caisse.</p>}
+        </>
+      )}
       {action === "recuPaiement" && (
         <>
-          {fichierPhoto("Photo du reçu de paiement ou capture du transfert", true)}
+          <Champ label="Reçus de paiement ou preuves de transfert (photo ou PDF, plusieurs possibles)" requis>
+            <input type="file" multiple accept="image/*,application/pdf" onChange={(ev) => setFichiersRecus([...(ev.target.files || [])].slice(0, 10))} className="block w-full text-sm" />
+            {fichiersRecus.length > 0 && <span className="text-xs text-slate-600">{fichiersRecus.length} fichier(s) choisi(s)</span>}
+          </Champ>
+          {acomptesDe(d).length > 0 && (
+            <Champ label="Rattacher à l'acompte">
+              <Select value={acompteId} onChange={(ev) => setAcompteId(ev.target.value)} recherche={false} className={classeChamp}>
+                <option value="">Paiement de la demande (sans acompte précis)</option>
+                {acomptesDe(d).map((a, i) => <option key={a.id} value={a.id}>{i + 1}. {String(a.date).split("-").reverse().join("/")} · {formatF(a.montant)}</option>)}
+              </Select>
+            </Champ>
+          )}
           <Champ label="Note"><input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="ex. Wave TXN 4F2A…" className={classeChamp} /></Champ>
         </>
       )}
@@ -504,7 +573,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
         <button onClick={confirmer} disabled={!!enCours}
           className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-black text-white disabled:opacity-50 ${action === "refuser" || action === "annuler" ? "bg-red-600" : action === "infos" || action === "repondre" ? "bg-purple-700" : "bg-emerald-600"}`}>
           {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
-          {{ valider: "Valider", refuser: "Refuser", payer: "Confirmer le paiement", recuPaiement: "Enregistrer", justificatif: "Enregistrer", annuler: "Annuler la demande", infos: "Envoyer la demande", repondre: "Envoyer" }[action]}
+          {{ valider: "Valider", refuser: "Refuser", payer: "Confirmer le paiement", acompte: "Enregistrer l'acompte", recuPaiement: "Enregistrer", justificatif: "Enregistrer", annuler: "Annuler la demande", infos: "Envoyer la demande", repondre: "Envoyer" }[action]}
         </button>
         <button onClick={onClose} disabled={!!enCours} className="px-4 py-3 rounded-lg border-2 border-slate-300 font-bold text-slate-700">Fermer</button>
       </div>

@@ -172,13 +172,20 @@ export async function exporterFicheDemande(d, { config, auteur, autres = [] }) {
         d.paiement ? [d.paiement.mode, d.paiement.ref && `réf. ${d.paiement.ref}`].filter(Boolean).join(" · ") : ""],
     ],
   });
+  // Paiement partiel (SAF, 23/10/2026) : acomptes, déjà payé, reste
+  if ((d.acomptes || []).length) {
+    section(`Acomptes — payé ${formatF((d.acomptes || []).reduce((x, a) => x + (Number(a.montant) || 0), 0))} · reste ${formatF(Math.max(0, (d.total || 0) - (d.acomptes || []).reduce((x, a) => x + (Number(a.montant) || 0), 0)))}`);
+    tableau({ head: [["Date", "Montant", "Mode", "Référence", "Par", "Reçus"]],
+      body: d.acomptes.map((a) => [String(a.date || "").split("-").reverse().join("/"), formatF(a.montant), a.mode || "", a.ref || "", a.by?.nom || "", String((a.recus || []).length)]) });
+  }
 
   section("Justificatifs");
   const just = [
     ...(d.photos || []).map((p) => [p.label || "Photo jointe à la demande", d.demandeur?.nom || "", formatDateHeure(p.at || d.createdAt)]),
     ...(d.proformas || []).map((p, i) => [`Proforma ${i + 1} — ${p.fournisseur}`, d.demandeur?.nom || "", formatDateHeure(p.at || d.createdAt)]),
     d.paiement?.photo && ["Reçu de paiement (joint au paiement)", d.paiement.by?.nom || "", formatDateHeure(d.paiement.at)],
-    d.recuPaiement && ["Reçu de paiement", d.recuPaiement.by?.nom || "", formatDateHeure(d.recuPaiement.at)],
+    ...((d.recusPaiement || []).length ? d.recusPaiement.map((r, i) => [`Reçu de paiement ${i + 1}${r.photo?.pdf ? " (PDF)" : ""}${r.note ? ` — ${r.note}` : ""}`, r.by?.nom || "", formatDateHeure(r.at)])
+      : [d.recuPaiement && ["Reçu de paiement", d.recuPaiement.by?.nom || "", formatDateHeure(d.recuPaiement.at)]]),
     d.justificatif && ["Pièce justificative", d.justificatif.by?.nom || "", formatDateHeure(d.justificatif.at)],
     d.justificatif?.photoArticles && ["Photo des articles achetés", d.justificatif.by?.nom || "", formatDateHeure(d.justificatif.at)],
     d.recu && ["Reçu (ancien format)", d.recu.by?.nom || "", formatDateHeure(d.recu.at)],

@@ -124,7 +124,7 @@ export function peutPayer(d, u) {
  * demandeur, qui la corrige et la renvoie (le circuit repart du début).
  */
 export function peutRefuserPaiement(d, u) {
-  if (d.statut !== "valide" || d.paiement) return false;
+  if (d.statut !== "valide" || d.paiement || avecAcomptes(d)) return false; // un acompte déjà versé : plus de refus
   return estPayeur(u) || a(u, "RAF") || a(u, "DG");
 }
 export const paiementRefuse = (d) => d?.statut === "refuse" && d?.refus?.paiement === true;
@@ -134,7 +134,8 @@ export const paiementRefuse = (d) => d?.statut === "refuse" && d?.refus?.paiemen
 //    (`paiement.photo`) ou après (`recuPaiement`) ;
 //  - la pièce justificative de la dépense (facture, ticket, bon), jointe par le demandeur (`justificatif`).
 // Une demande payée avant ce découpage avec son ancien « reçu » (`recu`) compte comme complète.
-export const aRecuPaiement = (d) => !!(d?.paiement?.photo || d?.recuPaiement || d?.recu);
+export const aRecuPaiement = (d) => !!(d?.paiement?.photo || d?.recuPaiement || d?.recu || (d?.recusPaiement || []).length);
+const avecAcomptes = (d) => Array.isArray(d?.acomptes) && d.acomptes.length > 0;
 /** Justificatif accepté : pièce jointe, ou « sans reçu » validé par la Direction (formation du 19/10/2026, point 15) */
 export const aJustificatif = (d) => !!((d?.justificatif && (!d.justificatif.sansRecu || d.justificatif.validation === "validee")) || d?.recu);
 /** Le demandeur a fait sa part : pièce jointe, ou motif d'absence de reçu (même en attente de la Direction) */
@@ -143,8 +144,9 @@ export const sansRecuEnAttente = (d) => d?.justificatif?.sansRecu === true && d.
 
 /** Reçu de paiement : la caisse, ou la personne habilitée qui a payé */
 export function peutJoindreRecuPaiement(d, u) {
-  if (d.statut !== "valide" || !d.paiement || aRecuPaiement(d)) return false;
-  // Demande du 23/10/2026 : la RAF joint aussi la preuve de transfert Wave (pas seulement la caisse)
+  // Demande du SAF du 23/10/2026 : la comptabilité (CAISSE, RAF, payeurs habilités) joint les reçus d'une demande payée
+  // ou en paiement partiel ; plusieurs reçus possibles (un par acompte), même si un reçu est déjà joint
+  if (d.statut !== "valide" || !(d.paiement || avecAcomptes(d))) return false;
   return a(u, "CAISSE") || a(u, "RAF") || estPayeur(u);
 }
 
@@ -168,7 +170,7 @@ export function peutModifier(d, u) {
 /** Le demandeur avant la première validation ; la RAF et la Direction, avec motif, jusqu'au paiement */
 export const annulationParDemandeur = (d, u) => avantPremiereValidation(d) && estDemandeur(d, u) && !estRepriseMaintenance(d);
 export function peutAnnuler(d, u) {
-  if (d.statut === "annule" || d.paiement) return false;
+  if (d.statut === "annule" || d.paiement || avecAcomptes(d)) return false;
   if (annulationParDemandeur(d, u)) return true;
   return (a(u, "RAF") || a(u, "DG")) && (d.statut === "attente" || d.statut === "valide");
 }
