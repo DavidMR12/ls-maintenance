@@ -25,6 +25,7 @@ import {
   controlerPiece, masquer, enVigueur, palierAlerte, cleAlerteRH, libellePalier, gereDossiers, accesMonDossier, visibleParSalarie,
 } from "./shared/rh/dossiers.js";
 import { fusionnerConfigRH, peutParametrerRH } from "./shared/rh/index.js";
+import { nettoyerLigneContrat, controlerContrat, groupeContrat, alerteContratDue, cleAlerteContrat, joursAvantFin, TYPES_CONTRAT } from "./shared/rh/contrats.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
 
 const db = () => getFirestore();
@@ -366,10 +367,91 @@ export async function tournerAlertesRH(jour = aujourdhui()) {
       corps: "Ouvrez le module RH pour voir le dossier concerné.", tag: `rh-${cle}`,
     }).catch((e) => console.error("Notification échéance RH :", e));
   }
-  console.log(`Alertes RH : ${creees} nouvelle(s) sur ${docs.size} pièce(s) datée(s)`);
+  // Fins de contrat (Mme SOULAMA, 23/10/2026) : la Direction et les RH sont prévenus 5 jours avant (une fois par contrat)
+  const contrats = await db().collection("rh_salaries").where("contrat.fin", ">", "").get();
+  for (const d of contrats.docs) {
+    const s = d.data();
+    if (s.statut === "sorti" || !alerteContratDue(s.contrat, jour)) continue;
+    const cle = cleAlerteContrat(s.matricule, s.contrat.fin);
+    const aRef = db().doc(`rh_alertes/${cle}`);
+    const n = joursAvantFin(s.contrat, jour);
+    const creee = await db().runTransaction(async (tx) => {
+      if ((await tx.get(aRef)).exists) return false;
+      tx.set(aRef, { cle, regle: "FIN_CONTRAT", palier: n, matricule: s.matricule, nom: s.nom, type: "contrat", libelleType: `Contrat de travail (${s.contrat.type === "cdd" ? "CDD" : "contrat"})`, fin: s.contrat.fin,
+        statut: "active", at: Date.now(), destinataires: gestionnaires, acquittements: {} });
+      return true;
+    });
+    if (!creee) continue;
+    creees++;
+    await prevenir(gestionnaires, {
+      titre: n === 0 ? "📄 Fin de contrat aujourd'hui" : `📄 Fin de contrat dans ${n} jour${n > 1 ? "s" : ""}`,
+      corps: `${s.nom} — fin le ${s.contrat.fin.split("-").reverse().join("/")}. Ouvrez le module RH.`, tag: `rh-${cle}`,
+    }).catch((e) => console.error("Notification fin de contrat :", e));
+  }
+  console.log(`Alertes RH : ${creees} nouvelle(s) sur ${docs.size} pièce(s) datée(s) et ${contrats.size} contrat(s)`);
   return creees;
 }
 export const alertesRH = onSchedule({ schedule: "every day 06:00", timeZone: "Africa/Abidjan", region: "europe-west1" }, () => tournerAlertesRH());
+
+// ---------------------------------------------------------------- Contrats (demande de Mme SOULAMA du 23/10/2026)
+const contratPropre = (c, u, source) => ({ debut: c.debut, fin: c.fin, type: c.type, fonction: c.fonction, observation: c.observation, source, majLe: Date.now(), par: signature(u) });
+/**
+ * Import du tableur des contrats (lignes lues dans l'application) : rattachement par le nom (une seule fiche) ;
+ * sinon, si demandé, création de la fiche (matricule suivant). Renvoie les noms non trouvés et les homonymes.
+ */
+async function importerContratsRH(request) {
+  const { u } = await gestionnaire(request);
+  const lignes = (Array.isArray(request.data?.lignes) ? request.data.lignes : []).slice(0, 300).map(nettoyerLigneContrat);
+  const creer = request.data?.creerManquants === true;
+  const salaries = (await db().collection("rh_salaries").get()).docs.map((d) => d.data());
+  const res = { misAJour: 0, crees: 0, nonTrouves: [], ambigus: [], erreurs: [] };
+  for (const c of lignes) {
+    const err = controlerContrat(c);
+    if (err) { res.erreurs.push(`${c.nom || "?"} : ${err}`); continue; }
+    const memes = salaries.filter((s) => s.cleNom === cleNom(c.nom));
+    if (memes.length > 1) { res.ambigus.push(c.nom); continue; }
+    const now = Date.now();
+    if (memes.length === 1) {
+      const s = memes[0];
+      await db().doc(`rh_salaries/${s.matricule}`).update({ contrat: contratPropre(c, u, "import"), ...(c.contact && !s.telephone ? { telephone: c.contact } : {}), ...(c.debut && !s.dateEntree ? { dateEntree: c.debut } : {}),
+        majLe: now, histo: FieldValue.arrayUnion({ at: now, par: signature(u), action: `Contrat importé : ${TYPES_CONTRAT[c.type] || "type ?"}${c.fin ? `, fin le ${c.fin.split("-").reverse().join("/")}` : ""}` }) });
+      auditer(u, "import_contrat", `rh_salaries/${s.matricule}`, { matricule: s.matricule });
+      res.misAJour++;
+    } else if (creer) {
+      const m = await db().runTransaction(async (tx) => {
+        const ref = db().doc("rh_config/matricules");
+        let n = ((await tx.get(ref)).data()?.dernier || 0) + 1;
+        // Matricule déjà pris (fiche créée hors compteur) : on passe au suivant
+        for (let k = 0; k < 50 && (await tx.get(db().doc(`rh_salaries/${formatMatricule(n)}`))).exists; k++) n++;
+        const mat = formatMatricule(n);
+        tx.set(ref, { dernier: n }, { merge: true });
+        tx.create(db().doc(`rh_salaries/${mat}`), { nom: c.nom, cleNom: cleNom(c.nom), poste: c.fonction, categorie: c.categorie, groupe: groupeContrat(c.categorie, c.fonction), site: "", dateEntree: c.debut, uid: null,
+          telephone: c.contact, matricule: mat, statut: "actif", creeLe: now, par: signature(u), contrat: contratPropre(c, u, "import"),
+          histo: [{ at: now, par: signature(u), action: "Fiche créée à l'import des contrats" }] });
+        return mat;
+      });
+      salaries.push({ matricule: m, cleNom: cleNom(c.nom) });
+      auditer(u, "creation_salarie", `rh_salaries/${m}`, { matricule: m, source: "import_contrats" });
+      res.crees++;
+    } else res.nonTrouves.push(c.nom);
+  }
+  return res;
+}
+/** Contrat saisi ou corrigé à la main sur la fiche (gestionnaires RH) */
+async function enregistrerContratRH(request) {
+  const { u } = await gestionnaire(request);
+  const c = nettoyerLigneContrat({ ...request.data, nom: "x" });
+  const err = controlerContrat(c);
+  if (err) refus(err);
+  const ref = db().doc(`rh_salaries/${texte(request.data?.matricule, 20)}`);
+  const s = await ref.get();
+  if (!s.exists) refus("Fiche introuvable.", "not-found");
+  const now = Date.now();
+  await ref.update({ contrat: contratPropre(c, u, "saisie"), majLe: now,
+    histo: FieldValue.arrayUnion({ at: now, par: signature(u), action: `Contrat : ${TYPES_CONTRAT[c.type] || "type ?"}${c.debut ? ` du ${c.debut.split("-").reverse().join("/")}` : ""}${c.fin ? ` au ${c.fin.split("-").reverse().join("/")}` : ""}`, motif: texte(request.data?.motif) }) });
+  auditer(u, "contrat", ref.path, { matricule: s.id });
+  return { ok: true };
+}
 
 /** Acquittement d'une alerte (prise en charge), sans la supprimer */
 async function acquitterAlerteRH(request) {
@@ -384,6 +466,6 @@ async function acquitterAlerteRH(request) {
 
 export const COMMANDES_RH_DOSSIERS = {
   initialiserSalariesRH, creerSalarieRH, modifierSalarieRH, deposerPieceRH, verifierPieceRH, archiverPieceRH, ouvrirPieceRH, voirNumeroRH,
-  enregistrerReferentielRH, tracerExportRH, acquitterAlerteRH,
+  enregistrerReferentielRH, tracerExportRH, acquitterAlerteRH, importerContratsRH, enregistrerContratRH,
 };
 export { GROUPES_RH };

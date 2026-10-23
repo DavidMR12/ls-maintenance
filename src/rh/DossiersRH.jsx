@@ -20,6 +20,8 @@ import {
   envoyerFichierDossier, ouvrirPieceDossier, commandeRH,
 } from "./rh-service";
 import { TracabiliteSalarie, SignauxRouges } from "./TracabiliteRH";
+import { nettoyerLigneContrat, controlerContrat, etatContrat, joursAvantFin, ETATS_CONTRAT, TYPES_CONTRAT } from "../../functions/shared/rh/contrats.js";
+import { lireXlsx, lireCsv } from "./lireXlsx";
 
 const pad = (n) => String(n).padStart(2, "0");
 const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -90,6 +92,7 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
   const [filtre, setFiltre] = useState("");
   const [creation, setCreation] = useState(false);
   const [envoi, setEnvoi] = useState(false);
+  const [importContrats, setImportContrats] = useState(false);
   const jour = aujourdhui();
   if (salaries === null) return <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-ls-blue-700 animate-spin" /></div>;
   const sal = salaries.find((s) => s.matricule === ouvert);
@@ -99,7 +102,10 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
     .filter(({ s }) => !recherche || cleNom(`${s.nom} ${s.matricule} ${s.poste}`).includes(cleNom(recherche)))
     .filter(({ s }) => !groupe || s.groupe === groupe)
     .filter(({ s, c }) => (filtre === "incomplet" ? !c.complet && s.statut !== "sorti" : filtre === "verifier" ? c.aVerifier.length || pieces.some((p) => p.matricule === s.matricule && p.statut === "a_verifier")
-      : filtre === "expire" ? c.expirees.length : filtre === "sortis" ? s.statut === "sorti" : s.statut !== "sorti"))
+      : filtre === "expire" ? c.expirees.length : filtre === "sortis" ? s.statut === "sorti"
+      : filtre === "contrat_fin" ? s.statut !== "sorti" && ["alerte", "fin_proche"].includes(etatContrat(s.contrat, jour))
+      : filtre === "contrat_echu" ? s.statut !== "sorti" && etatContrat(s.contrat, jour) === "echu"
+      : filtre === "contrat_absent" ? s.statut !== "sorti" && etatContrat(s.contrat, jour) === "inconnu" : s.statut !== "sorti"))
     .sort((a, b) => a.s.nom.localeCompare(b.s.nom));
   const initialiser = async () => {
     setEnvoi(true);
@@ -132,7 +138,8 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
           </Select>
           <Select value={filtre} onChange={(e) => setFiltre(e.target.value)} className={classeChamp} aria-label="Filtre">
             <option value="">Salariés actifs</option><option value="incomplet">Dossiers incomplets</option><option value="verifier">Pièces à vérifier</option>
-            <option value="expire">Pièces expirées</option><option value="sortis">Sortis</option>
+            <option value="expire">Pièces expirées</option><option value="contrat_fin">Contrats : fin dans 30 jours</option><option value="contrat_echu">Contrats échus</option>
+            <option value="contrat_absent">Contrat non renseigné</option><option value="sortis">Sortis</option>
           </Select>
         </div>
         <div className="flex items-center justify-between text-xs text-slate-600">
@@ -142,6 +149,7 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
             <button disabled={envoi} onClick={initialiser} className="font-bold text-ls-blue-700">Ajouter les nouveaux de la liste</button>
           </span>
         </div>
+        <button onClick={() => setImportContrats(true)} className="w-full py-2.5 rounded-xl border-2 border-ls-blue-700 text-ls-blue-700 font-bold text-sm flex items-center justify-center gap-2"><Upload className="w-4 h-4" /> Importer les contrats (tableur .xlsx)</button>
         <Carte titre="Salariés">
           {lignes.map(({ s, c }) => (
             <button key={s.matricule} onClick={() => setOuvert(s.matricule)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2">
@@ -150,15 +158,135 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
                 <div className="text-xs text-slate-500 truncate">{s.matricule} · {GROUPES_RH[s.groupe] || s.groupe}{s.poste ? ` · ${s.poste}` : ""}</div>
               </div>
               {c.expirees.length > 0 && <Etiquette classe="bg-red-600 text-white">Expirée</Etiquette>}
+              {["alerte", "fin_proche", "echu"].includes(etatContrat(s.contrat, jour)) && <Etiquette classe={ETATS_CONTRAT[etatContrat(s.contrat, jour)].couleur}>{etatContrat(s.contrat, jour) === "echu" ? "Contrat échu" : `Fin contrat J-${joursAvantFin(s.contrat, jour)}`}</Etiquette>}
               <Etiquette classe={c.complet ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}>{c.ok}/{c.obligatoires}</Etiquette>
             </button>
           ))}
           {!lignes.length && <p className="text-sm text-slate-500">Aucun salarié.</p>}
         </Carte>
       </>)}
+      {importContrats && <FenetreImportContrats salaries={salaries} onToast={onToast} onClose={() => setImportContrats(false)} />}
       {creation && <FenetreSalarie titre="Nouvelle fiche" personnes={personnes} onClose={() => setCreation(false)}
         onValider={async (v) => { const r = await lancer(onToast, "creerSalarieRH", v); if (r) { onToast(`✅ Fiche ${r.matricule} créée`); setOuvert(r.matricule); } return !!r; }} />}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- Contrats (demande de Mme SOULAMA du 23/10/2026)
+const jourFr = (j) => (j ? String(j).split("-").reverse().join("/") : "—");
+/** Contrat de travail sur la fiche : type, dates, jours restants (notification Direction + RH à J-5), modification */
+function BlocContrat({ s, onToast }) {
+  const [modif, setModif] = useState(false);
+  const jour = aujourdhui();
+  const k = s.contrat ? s.contrat : null;
+  const etat = etatContrat(k, jour);
+  const j = joursAvantFin(k, jour);
+  return (
+    <Carte titre="Contrat de travail">
+      {k ? (
+        <div className="text-sm space-y-1">
+          <div className="flex flex-wrap items-center gap-2"><b>{TYPES_CONTRAT[k.type] || "Type non précisé"}</b><Etiquette classe={ETATS_CONTRAT[etat].couleur}>{ETATS_CONTRAT[etat].libelle}</Etiquette></div>
+          <div>Début : <b>{jourFr(k.debut)}</b>{k.fin ? <> · Fin : <b>{jourFr(k.fin)}</b>{j != null && j >= 0 ? ` (dans ${j} jour${j > 1 ? "s" : ""})` : j != null ? ` (échu depuis ${-j} jour${-j > 1 ? "s" : ""})` : ""}</> : ""}</div>
+          {k.fonction && <div className="text-slate-600">Fonction au contrat : {k.fonction}</div>}
+          {s.telephone && <div className="text-slate-600">Contact : {s.telephone}</div>}
+          {k.observation && <div className="text-amber-800 text-xs">⚠ {k.observation}</div>}
+          <div className="text-[11px] text-slate-500">La Direction et les RH sont prévenus 5 jours avant la fin du contrat.</div>
+        </div>
+      ) : <p className="text-sm text-slate-500">Contrat non renseigné.</p>}
+      <button onClick={() => setModif(true)} className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">{k ? "Modifier le contrat" : "Renseigner le contrat"}</button>
+      {modif && <FenetreContrat s={s} onToast={onToast} onClose={() => setModif(false)} />}
+    </Carte>
+  );
+}
+function FenetreContrat({ s, onToast, onClose }) {
+  const k = s.contrat || {};
+  const [v, setV] = useState({ type: k.type || "cdd", debut: k.debut || "", fin: k.fin || "", fonction: k.fonction || s.poste || "", observation: k.observation || "", motif: "" });
+  const [envoi, setEnvoi] = useState(false);
+  const err = controlerContrat({ ...nettoyerLigneContrat({ ...v, nom: s.nom }) });
+  return (
+    <Fenetre titre={`Contrat — ${s.nom}`} onClose={onClose}>
+      <Champ label="Type de contrat" requis><Select value={v.type} onChange={(e) => setV({ ...v, type: e.target.value })} recherche={false} className={classeChamp}>{Object.entries(TYPES_CONTRAT).map(([x, l]) => <option key={x} value={x}>{l}</option>)}</Select></Champ>
+      <div className="grid grid-cols-2 gap-2">
+        <Champ label="Date de début"><input type="date" value={v.debut} onChange={(e) => setV({ ...v, debut: e.target.value })} className={classeChamp} /></Champ>
+        {v.type === "cdd" && <Champ label="Date de fin" requis><input type="date" value={v.fin} onChange={(e) => setV({ ...v, fin: e.target.value })} className={classeChamp} /></Champ>}
+      </div>
+      <Champ label="Fonction au contrat"><input value={v.fonction} onChange={(e) => setV({ ...v, fonction: e.target.value })} className={classeChamp} /></Champ>
+      <Champ label="Observation"><input value={v.observation} onChange={(e) => setV({ ...v, observation: e.target.value })} className={classeChamp} /></Champ>
+      <Champ label="Motif (renouvellement, correction…)"><input value={v.motif} onChange={(e) => setV({ ...v, motif: e.target.value })} className={classeChamp} /></Champ>
+      {err && <p className="text-xs text-red-700">{err}</p>}
+      <button disabled={!!err || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "enregistrerContratRH", { matricule: s.matricule, ...v, fin: v.type === "cdi" ? "" : v.fin }, "Contrat enregistré")) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+    </Fenetre>
+  );
+}
+/** Import du tableur des contrats : lecture dans le téléphone / l'ordinateur, aperçu, puis envoi au serveur */
+function FenetreImportContrats({ salaries, onToast, onClose }) {
+  const [lignes, setLignes] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [creer, setCreer] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [resultat, setResultat] = useState(null);
+  const jour = aujourdhui();
+  const lire = async (f) => {
+    setErreur(""); setLignes(null); setResultat(null);
+    try {
+      const brutes = /\.csv$/i.test(f.name) ? lireCsv(await f.text()) : await lireXlsx(f);
+      setLignes(brutes.map(nettoyerLigneContrat).filter((c) => c.nom));
+    } catch (e) { setErreur(e.message || "Lecture impossible."); }
+  };
+  const connus = new Set((salaries || []).map((s) => cleNom(s.nom)));
+  const trouves = (lignes || []).filter((c) => connus.has(cleNom(c.nom)));
+  const compte = (f) => (lignes || []).filter(f).length;
+  const importer = async () => {
+    setEnvoi(true);
+    const total = { misAJour: 0, crees: 0, nonTrouves: [], ambigus: [], erreurs: [] };
+    for (let i = 0; i < lignes.length; i += 100) {
+      const r = await lancer(onToast, "importerContratsRH", { lignes: lignes.slice(i, i + 100), creerManquants: creer });
+      if (!r) { setEnvoi(false); return; }
+      total.misAJour += r.misAJour; total.crees += r.crees; total.nonTrouves.push(...r.nonTrouves); total.ambigus.push(...r.ambigus); total.erreurs.push(...r.erreurs);
+    }
+    setResultat(total); setEnvoi(false);
+    onToast(`✅ Contrats importés : ${total.misAJour} fiche(s) mise(s) à jour${total.crees ? `, ${total.crees} créée(s)` : ""}`);
+  };
+  return (
+    <Fenetre titre="Importer les contrats" onClose={onClose}>
+      <p className="text-xs text-slate-600">Tableur avec les colonnes « Nom et prénoms », « Fonction », « Catégorie », « Date de début », « Date de fin », « Type de contrat », « Contact », « Observation » (format .xlsx ou .csv). Chaque ligne est rattachée à la fiche du même nom.</p>
+      <input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={(e) => e.target.files?.[0] && lire(e.target.files[0])} className="block w-full text-sm" />
+      {erreur && <p className="text-sm font-bold text-red-700">{erreur}</p>}
+      {lignes && !resultat && (<>
+        <div className="grid grid-cols-3 gap-2 text-center text-xs">
+          <div className="rounded-lg bg-slate-50 p-2"><div className="text-lg font-black">{lignes.length}</div>lignes</div>
+          <div className="rounded-lg bg-slate-50 p-2"><div className="text-lg font-black">{compte((c) => c.type === "cdd")}</div>CDD</div>
+          <div className="rounded-lg bg-slate-50 p-2"><div className="text-lg font-black">{compte((c) => c.type === "cdi")}</div>CDI</div>
+          <div className="rounded-lg bg-red-50 p-2"><div className="text-lg font-black text-red-700">{compte((c) => etatContrat(c, jour) === "echu")}</div>déjà échus</div>
+          <div className="rounded-lg bg-amber-50 p-2"><div className="text-lg font-black text-amber-800">{compte((c) => ["alerte", "fin_proche"].includes(etatContrat(c, jour)))}</div>fin dans 30 j</div>
+          <div className="rounded-lg bg-emerald-50 p-2"><div className="text-lg font-black text-emerald-800">{trouves.length}</div>fiches trouvées</div>
+        </div>
+        {lignes.length > trouves.length && (
+          <label className="flex items-start gap-2 text-sm rounded-lg bg-amber-50 border border-amber-200 p-2">
+            <input type="checkbox" checked={creer} onChange={(e) => setCreer(e.target.checked)} className="mt-1" />
+            <span><b>{lignes.length - trouves.length} personne(s) sans fiche RH</b> (nom différent ou fiche absente) : créer leur fiche (matricule suivant) avec le contrat. Sinon elles seront listées pour vérification.</span>
+          </label>
+        )}
+        <div className="max-h-48 overflow-y-auto text-xs border border-slate-200 rounded-lg">
+          {lignes.map((c, i) => (
+            <div key={i} className={`px-2 py-1 border-b border-slate-100 ${connus.has(cleNom(c.nom)) ? "" : "bg-amber-50"}`}>
+              <b>{c.nom}</b> · {TYPES_CONTRAT[c.type] ? (c.type === "cdi" ? "CDI" : "CDD") : "type ?"} · {jourFr(c.debut)} → {c.fin ? jourFr(c.fin) : "—"}{controlerContrat(c) ? <span className="text-red-700"> · {controlerContrat(c)}</span> : ""}
+            </div>
+          ))}
+        </div>
+        <button disabled={envoi || !lignes.length} onClick={importer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Import…" : `Importer ${lignes.length} contrat(s)`}</button>
+      </>)}
+      {resultat && (
+        <div className="space-y-2 text-sm">
+          <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2"><b>{resultat.misAJour}</b> fiche(s) mise(s) à jour{resultat.crees ? `, ${resultat.crees} fiche(s) créée(s)` : ""}.</div>
+          {resultat.nonTrouves.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 p-2"><b>Sans fiche ({resultat.nonTrouves.length})</b> : {resultat.nonTrouves.join(", ")}. Relancez l'import en cochant « créer leur fiche », ou corrigez le nom.</div>}
+          {resultat.ambigus.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 p-2"><b>Homonymes ({resultat.ambigus.length})</b> : {resultat.ambigus.join(", ")} — à saisir sur la bonne fiche.</div>}
+          {resultat.erreurs.length > 0 && <div className="rounded-lg bg-red-50 border border-red-200 p-2"><b>Lignes refusées</b> : {resultat.erreurs.join(" ; ")}</div>}
+          <button onClick={onClose} className="w-full py-2.5 rounded-lg bg-slate-100 font-bold text-sm">Fermer</button>
+        </div>
+      )}
+    </Fenetre>
   );
 }
 
@@ -335,6 +463,7 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
         </div>
         <button onClick={() => setModif(true)} className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Modifier la fiche</button>
       </Carte>
+      <BlocContrat s={s} onToast={onToast} />
       <Carte titre={`Pièces obligatoires : ${c.ok} / ${c.obligatoires}`}>
         {c.complet ? <p className="text-sm text-emerald-700 font-bold">Dossier complet.</p> : (
           <div className="text-sm space-y-1">
