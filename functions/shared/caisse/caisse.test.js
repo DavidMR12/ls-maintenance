@@ -127,10 +127,10 @@ describe("Permissions", () => {
     expect(peutPayer({ ...v, paiement: { at: 1 } }, CAISSE)).toBe(false);
     expect(peutPayer(d(), CAISSE)).toBe(false);
   });
-  it("reçu de paiement : validée et payée sans reçu, la caisse seulement", () => {
+  it("reçu de paiement : validée et payée sans reçu, la caisse et la RAF (23/10/2026)", () => {
     const p = { ...d(), statut: "valide", paiement: { at: 1 } };
     expect(peutJoindreRecuPaiement(p, CAISSE)).toBe(true);
-    expect(peutJoindreRecuPaiement(p, RAF)).toBe(false);
+    expect(peutJoindreRecuPaiement(p, RAF)).toBe(true);
     expect(peutJoindreRecuPaiement(p, SUP)).toBe(false);
     expect(peutJoindreRecuPaiement({ ...p, paiement: { at: 1, photo: PHOTO } }, CAISSE)).toBe(false);
     expect(peutJoindreRecuPaiement({ ...p, recuPaiement: { at: 1 } }, CAISSE)).toBe(false);

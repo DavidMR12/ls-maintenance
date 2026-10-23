@@ -144,7 +144,8 @@ export const sansRecuEnAttente = (d) => d?.justificatif?.sansRecu === true && d.
 /** Reçu de paiement : la caisse, ou la personne habilitée qui a payé */
 export function peutJoindreRecuPaiement(d, u) {
   if (d.statut !== "valide" || !d.paiement || aRecuPaiement(d)) return false;
-  return a(u, "CAISSE") || estPayeur(u);
+  // Demande du 23/10/2026 : la RAF joint aussi la preuve de transfert Wave (pas seulement la caisse)
+  return a(u, "CAISSE") || a(u, "RAF") || estPayeur(u);
 }
 
 /** Pièce justificative : le demandeur (ou le coursier) pour ses propres demandes */

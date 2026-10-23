@@ -46,6 +46,42 @@ async function lancer(onToast, type, data, message, onErreur) {
   try { const r = await commandeMnt(type, data); if (message) onToast("✅ " + message); return r || true; }
   catch (e) { onToast("❌ " + messageErreur(e), "err"); onErreur?.(messageErreur(e)); return false; }
 }
+/** Carte d'une demande d'achat : statut en couleur, montant, camion, étapes de validation et qui doit agir */
+function CarteAchat({ d, session, onOuvrir }) {
+  const aMoi = peutDecider(d, session);
+  const couleur = STATUTS[d.statut]?.couleur || "#999";
+  const etapes = ETAPES.filter((e) => etapesDe(d).includes(e.niveau));
+  const valides = new Set(visasValables(d).map((v) => v.etape));
+  const enCours = d.statut === "a_valider" ? ETAPES.find((e) => e.niveau === d.etape) : null;
+  return (
+    <button onClick={onOuvrir} className={`w-full text-left rounded-xl bg-white shadow-sm border-2 overflow-hidden flex ${aMoi ? "border-emerald-500" : "border-slate-200"}`}>
+      <div className="w-2 shrink-0" style={{ background: couleur }} />
+      <div className="flex-1 min-w-0 p-3 space-y-1.5">
+        {aMoi && <div className="inline-block px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-black">✅ À VOUS DE VALIDER</div>}
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="font-black text-base text-slate-900 truncate">{estPrestation(d) ? "🛠 " : "🚚 "}{d.immat}{d.urgence !== "normale" ? <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] align-middle">{URGENCES[d.urgence]}</span> : null}</div>
+            <div className="text-xs text-slate-600 truncate">{d.id} · {d.site} · {d.lignes?.length || 0} ligne(s) · {d.demandeur?.nom}</div>
+          </div>
+          <div className="text-right shrink-0"><div className="text-lg font-black text-slate-900">{formatF(totalDemande(d))}</div><Pastille d={d} /></div>
+        </div>
+        {d.lignes?.length > 0 && <div className="text-xs text-slate-700 truncate">{d.lignes.slice(0, 3).map((l) => `${l.qte} × ${l.designation}`).join(" · ")}{d.lignes.length > 3 ? " …" : ""}</div>}
+        {etapes.length > 0 && ["a_valider", "approuvee", "commandee", "en_livraison", "recue_partielle", "recue", "montee", "cloturee"].includes(d.statut) && (
+          <div className="flex flex-wrap gap-1">
+            {etapes.map((e) => {
+              const fait = valides.has(e.niveau); const ici = enCours?.niveau === e.niveau;
+              return <span key={e.niveau} className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${fait ? "bg-emerald-50 border-emerald-300 text-emerald-800" : ici ? "bg-amber-100 border-amber-400 text-amber-900" : "bg-slate-50 border-slate-200 text-slate-500"}`}>
+                {fait ? "✓" : ici ? "⏳" : "○"} {({ superviseur: "Superviseur", technique: "M. Boris", administratif: "RAF", direction: "Direction" })[e.cle] || e.label}</span>;
+            })}
+          </div>
+        )}
+        {enCours && !aMoi && <div className="text-xs font-bold text-amber-800">En attente de : {enCours.label}{d.etape === 1 && d.superviseur?.nom ? ` (${d.superviseur.nom})` : ""}</div>}
+        {d.troisiemeAchat && <div className="text-xs font-bold text-red-700">⚠ 3e achat de cette pièce</div>}
+      </div>
+    </button>
+  );
+}
+
 export function useDemandesPieces() {
   const [l, setL] = useState(null);
   useEffect(() => onSnapshot(collection(db, "mnt_demandes"), (s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setL([])), []);
@@ -109,18 +145,22 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
           <button key={k} onClick={() => setOnglet(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${onglet === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
         ))}
       </div>
-      <Carte titre={`${liste.length} demande(s)`}>
-        {liste.map((d) => (
-          <button key={d.id} onClick={() => setOuverte(d.id)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2">
-            <div className="flex-1 min-w-0">
-              <div className="font-bold text-sm truncate">{d.urgence !== "normale" ? "🔴 " : ""}{estPrestation(d) ? "🛠 Prestation · " : ""}{d.immat} · {d.lignes?.length || 0} ligne(s) · {formatF(totalDemande(d))}{d.troisiemeAchat ? " · ⚠ 3e achat" : ""}</div>
-              <div className="text-xs text-slate-500 truncate">{d.id} · {d.site} · {d.demandeur?.nom}{d.caisseNum && d.caisseNum !== d.id ? ` · Caisse ${d.caisseNum}` : ""}{d.urgence !== "normale" ? ` · ${URGENCES[d.urgence]}` : ""}</div>
-            </div>
-            <Pastille d={d} />
+      {/* Vue d'ensemble (demande du 23/10/2026 : demandes plus visibles, pas une simple ligne) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {[["À valider par moi", aMoi.length, "bg-emerald-600", () => setOnglet("moi")],
+          ["En validation", demandesType.filter((d) => d.statut === "a_valider").length, "bg-amber-500", () => setOnglet("toutes")],
+          ["Approuvées (à payer / en cours)", demandesType.filter((d) => ["approuvee", "commandee", "en_livraison", "recue_partielle"].includes(d.statut)).length, "bg-ls-blue-700", () => setOnglet("toutes")],
+          ["Renvoyées / refusées", demandesType.filter((d) => ["renvoyee", "refusee"].includes(d.statut)).length, "bg-red-600", () => setOnglet("toutes")]].map(([l, n, c, f]) => (
+          <button key={l} onClick={f} className={`rounded-xl ${c} text-white p-3 text-left shadow`}>
+            <div className="text-2xl font-black">{n}</div><div className="text-[11px] font-bold uppercase leading-tight opacity-95">{l}</div>
           </button>
         ))}
-        {!liste.length && <p className="text-sm text-slate-500">Aucune demande.</p>}
-      </Carte>
+      </div>
+      <div className="text-sm font-bold text-slate-600">{liste.length} demande(s)</div>
+      <div className="space-y-2">
+        {liste.map((d) => <CarteAchat key={d.id} d={d} session={session} onOuvrir={() => setOuverte(d.id)} />)}
+        {!liste.length && <p className="text-sm text-slate-500 bg-white rounded-xl border-2 border-dashed border-slate-200 p-6 text-center">{onglet === "moi" ? "Rien à valider pour vous en ce moment." : "Aucune demande."}</p>}
+      </div>
       {fiche && <FichePieces d={fiche} entries={entries} sites={sites} session={session} cfgOps={cfgOps} articles={articles || []} gabarits={gabarits} materiels={materiels} stock={stock} demandes={demandes} onToast={onToast} onModifier={() => { setForm(fiche); setOuverte(null); }} onClose={() => setOuverte(null)} />}
     </div>
   );

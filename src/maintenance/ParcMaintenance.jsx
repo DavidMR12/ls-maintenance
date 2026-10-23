@@ -91,8 +91,16 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
         {mesSites.length > 0 && <button onClick={() => onVue("journal")} className="rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 px-2 py-1.5 text-left">📋 Saisie du jour attendue : {mesSites.join(", ")}</button>}
         <button onClick={() => onVue("open")} className="rounded-lg bg-red-50 border border-red-200 text-red-800 px-2 py-1.5 text-left">🔴 Pannes actives : {pannesActives}</button>
         <button onClick={() => onVue("alertes")} className={`rounded-lg px-2 py-1.5 text-left border ${photos ? "bg-amber-50 border-amber-300 text-amber-900" : "bg-slate-50 border-slate-200 text-slate-600"}`}>📷 Photos à compléter : {photos}</button>
-        {(aApprouver > 0 || isAdmin) && <button onClick={() => onVue(aApprouver ? "pieces" : "controle")} className="rounded-lg bg-purple-50 border border-purple-200 text-purple-900 px-2 py-1.5 text-left">✍️ Achats en attente de mon approbation : {aApprouver + achats}</button>}
       </div>
+      {/* Demandes d'achat bien visibles (demande du 23/10/2026) */}
+      {(aApprouver > 0 || (isAdmin && achats > 0)) && (
+        <button onClick={() => onVue(aApprouver ? "pieces" : "controle")} className="w-full rounded-2xl border-4 border-emerald-500 bg-emerald-50 p-3 text-left flex items-center gap-3 shadow-md">
+          <span className="text-3xl">🧾</span>
+          <div className="flex-1"><div className="text-base font-black text-emerald-900 uppercase">Demandes d'achat à valider par vous : {aApprouver + achats}</div>
+            <div className="text-xs text-emerald-800">Touchez pour ouvrir la liste et valider.</div></div>
+          <span className="text-2xl font-black text-emerald-700">›</span>
+        </button>
+      )}
       <div className="grid grid-cols-3 gap-2">
         {tuiles.map(([k, titre, I, couleur, action], i) => (
           <button key={k} onClick={action} className={`rounded-xl p-2.5 text-white bg-gradient-to-br ${couleur} shadow flex flex-col items-start gap-1 min-h-[76px] active:scale-[0.98]`}>
