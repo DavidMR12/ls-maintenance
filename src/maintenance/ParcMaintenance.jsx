@@ -24,6 +24,7 @@ import { commandeOps } from "../operations/operations-service";
 import { useDemandesPieces } from "./DemandesPieces";
 import { AnomaliesDG } from "./RapportsMaintenance";
 import { peutDecider } from "../../functions/shared/maintenance/pieces.js";
+import { corrigerTexte } from "../correction.js";
 
 const aujourdhui = () => jourDe(Date.now());
 const jourFr = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
@@ -317,7 +318,10 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
   const maintenance = personnes.filter((p) => /MAINTENANCE|MECANI|PNEUMATI|ELECTRI|GRAISS|SOUDEU|HYDRAUL/i.test(`${p.categorie || ""} ${p.poste || ""}`));
   const signer = async () => {
     setEnvoi(true);
-    const r = await lancer(onToast, "signerJournal", { ...journal, equipe: etat.equipe, signature: etat.signature, motifCorrection: etat.motifCorrection, debutSaisie });
+    // Correction orthographique automatique (LanguageTool) des motifs de chaque ligne et du motif de correction
+    const lignesCorrigees = await Promise.all(journal.lignes.map(async (l) => (l.motif ? { ...l, motif: await corrigerTexte(l.motif) } : l)));
+    const motifCorrection = etat.motifCorrection ? await corrigerTexte(etat.motifCorrection) : etat.motifCorrection;
+    const r = await lancer(onToast, "signerJournal", { ...journal, lignes: lignesCorrigees, equipe: etat.equipe, signature: etat.signature, motifCorrection, debutSaisie });
     if (r) {
       try { localStorage.removeItem(brouillonCle(site, date)); } catch {}
       onToast(`✅ Journal de ${site} signé (version ${r.version})`);

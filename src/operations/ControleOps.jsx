@@ -10,6 +10,7 @@ import {
 } from "../../functions/shared/operations/index.js";
 import { aujourdhuiLocal, fmt, lancer, Bouton, FenetreMotif, ChoixContexte } from "./ui-ops";
 import { ConducteursIncidents } from "./ConducteursIncidents";
+import { corrigerTexte } from "../correction.js";
 
 const COULEUR_LECTURE = { lu: "bg-emerald-100 text-emerald-800", a_lire: "bg-amber-100 text-amber-900", a_relire: "bg-orange-200 text-orange-900", non_soumis: "bg-slate-200 text-slate-700" };
 const Etiquette = ({ classe, children }) => <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${classe}`}>{children}</span>;
@@ -37,7 +38,9 @@ export function Rapports({ u, cfg, contextes, ecriture, actives, convois, equipe
   const ouvrir = (c, j) => { setContexte(c); setDate(j); window.scrollTo(0, 0); };
   const soumettre = async () => {
     setEnvoi(true);
-    if (await lancer(onToast, "soumettreRapport", { contexte, date, observations, neant, motifNeant }, `Rapport soumis — version ${(rapport?.version || 0) + 1}`)) { setObservations(""); setNeant(false); setMotifNeant(""); }
+    // Correction orthographique automatique (LanguageTool) des observations et du motif « néant »
+    const [obs, motif] = await Promise.all([corrigerTexte(observations), corrigerTexte(motifNeant)]);
+    if (await lancer(onToast, "soumettreRapport", { contexte, date, observations: obs, neant, motifNeant: motif }, `Rapport soumis — version ${(rapport?.version || 0) + 1}`)) { setObservations(""); setNeant(false); setMotifNeant(""); }
     setEnvoi(false);
   };
   return (
