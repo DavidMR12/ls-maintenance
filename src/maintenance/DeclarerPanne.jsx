@@ -11,6 +11,7 @@ import { compresserImage } from "../caisse/caisse-service";
 import { envoyerPhotoPointage } from "../pointage/pointage-service";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { GRAVITES } from "../../functions/shared/maintenance/etats.js";
+import { corrigerTexte } from "../correction.js";
 
 const OPTIONS_ENGINS = FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.filter((e) => e.famille === f.id && e.compteur) })).filter((g) => g.engins.length);
 
@@ -24,7 +25,8 @@ export function FenetrePanne({ vehicule, site, onToast, onClose }) {
     setEnvoi(true);
     try {
       const refPhoto = photo ? await envoyerPhotoPointage(await compresserImage(photo)) : null;
-      const r = await appeler("declarerPanneTerrain", { ...v, unite, site, photo: refPhoto });
+      const description = await corrigerTexte(v.description);
+      const r = await appeler("declarerPanneTerrain", { ...v, description, unite, site, photo: refPhoto });
       onToast(r?.existant ? "✅ Signalement ajouté à la panne déjà ouverte" : "✅ Panne déclarée : la Maintenance est prévenue");
       onClose();
     } catch (e) { onToast("❌ " + messageErreur(e), "err"); }

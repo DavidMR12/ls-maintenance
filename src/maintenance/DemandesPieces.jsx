@@ -39,6 +39,7 @@ import EncadreRefus from "../EncadreRefus";
 import { immatSousTraitant } from "../../functions/shared/operations/index.js";
 import { EncadreAValider, EncadreEnAttente, BoutonDecision } from "../EncadreValidation";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
+import { corrigerChamps } from "../correction.js";
 
 const Pastille = ({ d }) => (
   <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
@@ -265,7 +266,11 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   };
   const enregistrer = async (soumettre) => {
     setEnvoi(true);
-    const r = await lancer(onToast, "enregistrerDemandePieces", { ...d, marque: engin?.marque || d.marque || "" }, soumettre ? null : "Brouillon enregistré");
+    // Correction orthographique automatique des textes libres (LanguageTool) avant l'enregistrement
+    const dc = await corrigerChamps(d, ["motif", "justificationDoublon", "motifReachat", "justificationDivergence", "justificationIncomplet", "justificationPoseRapprochee", "motifMalgreStock"]);
+    for (const k of Object.keys(dc)) if (k.endsWith("_original")) delete dc[k];
+    if (Object.keys(dc).some((k) => dc[k] !== d[k])) setD(dc);
+    const r = await lancer(onToast, "enregistrerDemandePieces", { ...dc, marque: engin?.marque || d.marque || "" }, soumettre ? null : "Brouillon enregistré");
     if (r && soumettre) {
       let s;
       try { await commandeMnt("soumettreDemandePieces", { id: r.id }); onToast("✅ Demande soumise au superviseur (même demande dans la Caisse)"); s = true; }

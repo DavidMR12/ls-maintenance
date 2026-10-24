@@ -20,6 +20,7 @@ import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
 import { IconeType, Champ, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
+import { corrigerChamps } from "../correction.js";
 
 const CLE_BROUILLON = "caisse-draft";
 const lireBrouillon = () => { try { return JSON.parse(localStorage.getItem(CLE_BROUILLON) || "null"); } catch { return null; } };
@@ -203,13 +204,17 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         setEnvoi(`Envoi de la photo ${i + 1}/${photos.length}…`);
         refs.push(await envoyerPhotoCaisse(photos[i].blob, photos[i].label));
       }
+      setEnvoi("Correction de l'orthographe…");
+      // Correction orthographique automatique (LanguageTool) des observations et du motif
+      const vc = await corrigerChamps(v, ["obs", "motifRepetition"]);
+      delete vc.obs_original; delete vc.motifRepetition_original;
       setEnvoi("Enregistrement…");
       if (modif) {
-        await commandeCaisse("modifierDemande", { id: modif.id, v: { ...v, reponseInfos }, photos: refs });
+        await commandeCaisse("modifierDemande", { id: modif.id, v: { ...vc, reponseInfos }, photos: refs });
         onToast(modif.infos?.attente ? `Demande ${modif.num} corrigée : retour à ${modif.circuit?.[modif.etape]?.label || "la validation"}` : `Demande ${modif.num} renvoyée en validation`);
         onEnvoyee(modif.id);
       } else {
-        const r = await commandeCaisse("creerDemande", { v, photos: refs });
+        const r = await commandeCaisse("creerDemande", { v: vc, photos: refs });
         ecrireBrouillon(null);
         onToast(`Demande ${r.num} envoyée — ${r.etape}`);
         onEnvoyee(r.id);

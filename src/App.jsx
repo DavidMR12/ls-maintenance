@@ -1,4 +1,5 @@
 import Select from "./Select";
+import { corrigerChamps } from "./correction.js";
 import { justificatifsExiges } from "../functions/shared/justificatifs.js";
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -768,6 +769,7 @@ export default function App() {
     return () => window.removeEventListener("ls-erreur-ecriture", onErreur);
   }, []);
 
+  const TYPES_CORRIGES = ["panne", "reparation", "attente_piece", "accident", "incident_pneu"];
   const handleSave = async (entry, photoFile, autres = null) => {
     const id = entry.id || newId();
 
@@ -781,6 +783,8 @@ export default function App() {
       photoPending = !photoURL;
     }
 
+    // Correction orthographique automatique des tickets (LanguageTool ; texte d'origine gardé dans description_original)
+    if (TYPES_CORRIGES.includes(entry.type)) entry = await corrigerChamps(entry, ["description"]);
     // Préparer l'enregistrement
     const entryToSave = { ...entry, id, photoURL, photoPending };
     if (OUTFLOW_TYPES.includes(entry.type) && !entry.validation) {
@@ -1025,12 +1029,14 @@ export default function App() {
 
   const handleClose = async (entry, closeData) => {
     if (!peutAgirSurTache(entry, me, isAdmin)) { refusTache(entry); return; }
+    closeData = await corrigerChamps(closeData, ["resolution_note"]);
     const updated = {
       ...entry,
       statut: "termine",
       closed_at: closeData.closed_at,
       closed_by: closeData.closed_by,
       resolution_note: closeData.resolution_note,
+      ...(closeData.resolution_note_original ? { resolution_note_original: closeData.resolution_note_original } : {}),
       signature_fermeture: closeData.signature || null,
       duration_ms: new Date(closeData.closed_at).getTime() - new Date(entry.ts).getTime(),
     };
@@ -1170,7 +1176,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 138 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 139 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
