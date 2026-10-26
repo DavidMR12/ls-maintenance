@@ -174,8 +174,10 @@ const refuserDemande = (request) => agir(request, (d, u, config, now) =>
   refuser(d, u, config, { now, motif: texte(request.data?.motif) }));
 
 /** « Refuser le paiement » (formation du 19/10/2026, point 19) : retour au demandeur avec motif */
-const refuserPaiementDemande = (request) => agir(request, (d, u, config, now) =>
-  refuserPaiement(d, u, config, { now, motif: texte(request.data?.motif) }));
+// L'habilitation à payer est dans le profil, pas dans le jeton : sans elle, une caissière habilitée (Mme KONE
+// TILOKENI) voyait le bouton « Refuser le paiement » mais le serveur refusait (26/10/2026)
+const refuserPaiementDemande = async (request) => agir(request, (d, u, config, now) =>
+  refuserPaiement(d, u, config, { now, motif: texte(request.data?.motif) }), null, await utilisateurAvecPayeur(request));
 
 /** Demande d'informations complémentaires au demandeur, et sa réponse (v108, demande de la Direction du 18/10/2026) */
 const demanderInfosDemande = (request) => agir(request, (d, u, config, now) =>
@@ -204,6 +206,13 @@ function ecrireMouvement(tx, m) {
 // de suite bloquent le code jusqu'à sa réinitialisation par la Direction.
 // =============================================================
 const refCode = (uid) => db().doc(`codes_caisse/${uid}`);
+/** Utilisateur Caisse avec son habilitation à payer lue dans le profil (sans erreur s'il n'est pas habilité) */
+async function utilisateurAvecPayeur(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.some((r) => ROLES_PAYEURS.includes(r))) return u;
+  const p = await db().doc(`utilisateurs/${u.uid}`).get();
+  return { ...u, payeur: p.exists && p.data().payeur === true };
+}
 /** Compte Caisse habilité à payer (le jeton donne le rôle, le profil donne l'habilitation) */
 async function profilPayeur(request) {
   const u = utilisateurCaisse(request);
