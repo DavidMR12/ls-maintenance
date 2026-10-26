@@ -28,6 +28,7 @@ import { peutDecider } from "./shared/maintenance/pieces.js";
 import { peutValiderArticle } from "./shared/maintenance/articles.js";
 import { fusionnerConfig, avecEtat } from "./shared/caisse/index.js";
 import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
+import { NATURES_JUSTIFICATIF } from "./shared/caisse/transitions.js";
 
 const db = () => getFirestore();
 class ErreurPdr extends Error {
@@ -634,11 +635,19 @@ export const onDemandeMiroirEcrite = onDocumentWritten({ document: "demandes/{id
     if (d.statut === "montee") { maj.statut = "cloturee"; maj.clotureeLe = Date.now(); }
     maj.commandeeLe = maj.paiement.at;
   }
+  // Pièce justificative jointe dans la Caisse ou depuis la Maintenance : résumé recopié (affichage dans la fiche)
+  const j = m.justificatif ? { at: m.justificatif.at || null, par: m.justificatif.by || null, nature: m.justificatif.nature || null,
+    sansRecu: m.justificatif.sansRecu === true, validation: m.justificatif.validation || null, motif: m.justificatif.motif || "",
+    photo: m.justificatif.photo ? { url: m.justificatif.photo.url, pdf: m.justificatif.photo.pdf === true, nom: m.justificatif.photo.nom || "" } : null, note: m.justificatif.note || "" } : null;
+  if (JSON.stringify(j) !== JSON.stringify(d.justificatif ?? null)) maj.justificatif = j;
   if (m.statut === "refuse" && avant?.statut !== "refuse" && !["refusee", "annulee"].includes(d.statut)) Object.assign(maj, { statut: "refusee", refusCaisse: m.refus || null });
   if (m.statut === "annule" && avant?.statut !== "annule" && !["refusee", "annulee"].includes(d.statut)) Object.assign(maj, { statut: "annulee", annulation: m.annulation || null });
   if (!Object.keys(maj).length) return;
   if (maj.paiement) await alerteTroisiemeAchat({ id: m.origine.pdr, ...d, ...maj }).catch((e) => console.error("3e achat :", e.message));
-  await ref.update({ ...maj, majLe: Date.now(), histo: FieldValue.arrayUnion({ at: Date.now(), par: { uid: null, nom: "Caisse" }, action: maj.statut === "commandee" || maj.paiement ? `Payé dans la Caisse (${m.num})` : `Caisse : ${maj.statut}`, note: "" }) });
+  const action = maj.statut === "commandee" || maj.paiement ? `Payé dans la Caisse (${m.num})` : maj.statut ? `Caisse : ${maj.statut}`
+    : j ? (j.sansRecu ? `Sans reçu : ${j.validation === "validee" ? "validé par la Direction" : "validation de la Direction attendue"}` : `Pièce justificative jointe : ${NATURES_JUSTIFICATIF[j.nature] || "document"}`)
+    : "Pièce justificative à joindre de nouveau";
+  await ref.update({ ...maj, majLe: Date.now(), histo: FieldValue.arrayUnion({ at: Date.now(), par: { uid: null, nom: "Caisse" }, action, note: "" }) });
 });
 
 /**

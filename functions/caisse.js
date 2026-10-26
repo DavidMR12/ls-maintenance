@@ -365,6 +365,25 @@ const joindreJustificatifDemande = (request) => agir(request, (d, u, config, now
     now, photo: photoPropre(request.data?.photo, now), photoArticles: photoPropre(request.data?.photoArticles, now), note: texte(request.data?.note),
     sansRecu: texte(request.data?.sansRecu), nature: texte(request.data?.nature, 30),
   }));
+/**
+ * Pièce justificative d'une demande d'achat de la Maintenance (miroir `pdr-…`), jointe depuis la Maintenance
+ * (26/10/2026) : le maintenancier demandeur n'a pas toujours de rôle Caisse. Mêmes règles que dans la Caisse
+ * (facture, reçu d'achat ou reçu de prestation ; jamais la preuve de transfert Wave ; « pas de reçu » motivé).
+ */
+const joindreJustificatifPdr = (request) => {
+  if (!request.auth || request.auth.token.actif !== true) throw new ErreurCaisse("permission-denied", "Compte actif requis.");
+  const pdr = String(request.data?.pdr || "");
+  if (!pdr) throw new ErreurCaisse("invalid-argument", "Demande d'achat manquante.");
+  const t = request.auth.token;
+  const u = { uid: request.auth.uid, nom: request.auth.nom || "", roles: ROLES[t.c] ? [t.c] : [], support: t.t === true };
+  return agir({ ...request, data: { ...request.data, id: `pdr-${pdr}` } }, (d, u2, config, now) => {
+    if (d.origine?.pdr !== pdr) throw new Error("Demande d'achat introuvable dans la Caisse.");
+    return joindreJustificatif(d, u2, config, {
+      now, photo: photoPropre(request.data?.photo, now), note: texte(request.data?.note),
+      sansRecu: texte(request.data?.sansRecu), nature: texte(request.data?.nature, 30),
+    });
+  }, null, u);
+};
 /** Opération sans reçu validée ou refusée par la Direction (formation du 19/10/2026, point 15) */
 const deciderSansRecuDemande = (request) => agir(request, (d, u, config, now) =>
   deciderSansRecu(d, u, config, { now, decision: request.data?.decision === "valider" ? "valider" : "refuser", note: texte(request.data?.note) }));
@@ -604,7 +623,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
   retourAuDepot(pneu, { depot: config.depot, motif: texte(request.data?.motif) }));
 
 export const COMMANDES_CAISSE = {
-  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, refuserPaiementDemande, payerAcompteDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande,
+  creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, refuserPaiementDemande, payerAcompteDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande, joindreJustificatifPdr,
   recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,

@@ -40,6 +40,7 @@ import { immatSousTraitant } from "../../functions/shared/operations/index.js";
 import { EncadreAValider, EncadreEnAttente, BoutonDecision } from "../EncadreValidation";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 import { corrigerChamps } from "../correction.js";
+import { NATURES_JUSTIFICATIF } from "../../functions/shared/caisse/transitions.js";
 
 const Pastille = ({ d }) => (
   <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
@@ -653,6 +654,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
         {!d.paiement && estOuverte(d) && (gestion || (d.demandeur?.uid === moi && ["a_valider", "renvoyee"].includes(d.statut))) && <button onClick={() => setAction("annuler")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Annuler</button>}
         {d.demandeur?.uid === moi && d.statut === "brouillon" && <button onClick={() => setAction("annuler")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Annuler</button>}
       </div>
+      {d.paiement && <BlocJustificatif d={d} moi={moi} session={session} onToast={onToast} />}
       {d.receptions?.length > 0 && <div className="mt-3"><div className="text-xs font-bold text-slate-500 uppercase mb-1">Réceptions</div>{d.receptions.map((r, k) => <div key={k} className="text-xs">{formatDateHeure(r.at)} · BL {r.bl} · {r.par?.nom}{r.anomalies?.length ? ` · ⚠ ${r.anomalies.map((a) => `${a.quantite} non conforme(s) : ${a.motif}`).join(", ")}` : ""}</div>)}</div>}
       <div className="text-xs font-bold text-slate-500 uppercase mt-3 mb-1">Historique</div>
       {(d.histo || []).slice().reverse().map((h, k) => <div key={k} className="text-[11px] py-0.5"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
@@ -664,6 +666,64 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       {defaillance && <FenetreDefaillance d={d} {...defaillance} onToast={onToast} onClose={() => setDefaillance(null)} />}
       {regul && <FenetreRegularisation d={d} lignes={aRegulariser} onToast={onToast} onClose={() => setRegul(false)} />}
       {ficheArt && <FicheArticle a={ficheArt} articles={articles} gabarits={gabarits} materiels={materiels} session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onClose={() => setFicheVue(null)} onOuvrir={setFicheVue} />}
+    </Fenetre>
+  );
+}
+
+/**
+ * Pièce justificative après le paiement (26/10/2026, même règle que la Caisse) : facture, reçu d'achat ou reçu de
+ * prestation de service. La preuve de transfert Wave n'en est pas une (la comptabilité la joint comme reçu de paiement).
+ */
+function BlocJustificatif({ d, moi, session, onToast }) {
+  const [ouvert, setOuvert] = useState(false);
+  const j = d.justificatif;
+  const peut = !j && (d.demandeur?.uid === moi || ["TECH", "RAF", "DG"].includes(session?.roleCaisse));
+  return (
+    <div className={`mt-3 rounded-xl border-2 p-3 ${j ? "border-emerald-300 bg-emerald-50" : "border-amber-400 bg-amber-50"}`}>
+      <div className="text-xs font-bold uppercase mb-1">{j ? "✅ Pièce justificative" : "📎 Pièce justificative à joindre"}</div>
+      {j?.sansRecu ? <div className="text-sm">Sans reçu — {j.motif} · {j.validation === "validee" ? "validé par la Direction" : "validation de la Direction attendue"}</div>
+        : j ? <div className="text-sm"><b>{NATURES_JUSTIFICATIF[j.nature] || "Document"}</b> · {j.par?.nom} · {formatDateHeure(j.at)}{j.note ? ` · ${j.note}` : ""}{j.photo?.url && <> · <a href={j.photo.url} target="_blank" rel="noopener noreferrer" className="text-ls-blue-700 underline">voir</a></>}</div>
+        : <div className="text-sm text-amber-900">La demande est payée : joignez la <b>facture</b>, le <b>reçu d'achat</b> ou le <b>reçu de prestation de service</b>. La preuve de transfert Wave n'est pas acceptée.</div>}
+      {peut && <button onClick={() => setOuvert(true)} className="mt-2 px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">Joindre la pièce justificative</button>}
+      {ouvert && <FenetreJustificatif d={d} onToast={onToast} onClose={() => setOuvert(false)} />}
+    </div>
+  );
+}
+function FenetreJustificatif({ d, onToast, onClose }) {
+  const [nature, setNature] = useState("");
+  const [fichier, setFichier] = useState(null);
+  const [note, setNote] = useState("");
+  const [sansRecu, setSansRecu] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const ok = sansRecu ? note.trim().length >= 4 : !!(NATURES_JUSTIFICATIF[nature] && fichier);
+  const go = async () => {
+    setEnvoi(true);
+    try {
+      const photo = fichier ? await envoyerProforma(fichier) : null;
+      const data = sansRecu ? { pdr: d.id, sansRecu: note, photo } : { pdr: d.id, nature, note, photo: { ...photo, label: NATURES_JUSTIFICATIF[nature] } };
+      if (await lancer(onToast, "joindreJustificatifPdr", data, "Pièce justificative enregistrée")) { onClose(); return; }
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+    setEnvoi(false);
+  };
+  return (
+    <Fenetre titre={`Pièce justificative — ${d.id}`} onClose={onClose}>
+      <label className="flex items-start gap-2 text-sm rounded-lg bg-amber-50 border border-amber-200 p-2 mb-2"><input type="checkbox" checked={sansRecu} onChange={(e) => setSansRecu(e.target.checked)} className="mt-1" />
+        <span><b>Pas de reçu</b> (dépannage sur la route, paiement sur place…) : indiquez le motif ; la Direction validera l'opération.</span></label>
+      {sansRecu ? <Champ label="Motif d'absence de reçu" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ> : <>
+        <Champ label="Document joint" requis>
+          <div className="space-y-1.5">
+            {Object.entries(NATURES_JUSTIFICATIF).map(([k, l]) => (
+              <label key={k} className={`flex items-center gap-2 text-sm rounded-lg border-2 p-2 ${nature === k ? "border-ls-blue-600 bg-ls-blue-50 font-bold" : "border-slate-200"}`}>
+                <input type="radio" name="natureJustifPdr" checked={nature === k} onChange={() => setNature(k)} className="w-4 h-4" /> {l}
+              </label>
+            ))}
+          </div>
+        </Champ>
+        <div className="rounded-lg bg-red-50 border-2 border-red-300 p-2 text-xs text-red-800 mb-2"><b>La preuve de transfert Wave n'est pas acceptée</b> comme pièce justificative : elle montre que l'argent a été envoyé, pas ce qu'il a payé.</div>
+        <Champ label="Photo ou PDF du document" requis><input type="file" accept="image/*,application/pdf" onChange={(e) => setFichier(e.target.files?.[0] || null)} className="block w-full text-sm" /></Champ>
+        <Champ label="Note"><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} placeholder="ex. Facture n° 0245 ETS SENE" /></Champ>
+      </>}
+      <button disabled={envoi || !ok} onClick={go} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
