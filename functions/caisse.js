@@ -363,7 +363,7 @@ const joindreRecuPaiementDemande = (request) => agir(request, (d, u, config, now
 const joindreJustificatifDemande = (request) => agir(request, (d, u, config, now) =>
   joindreJustificatif(d, u, config, {
     now, photo: photoPropre(request.data?.photo, now), photoArticles: photoPropre(request.data?.photoArticles, now), note: texte(request.data?.note),
-    sansRecu: texte(request.data?.sansRecu),
+    sansRecu: texte(request.data?.sansRecu), nature: texte(request.data?.nature, 30),
   }));
 /** Opération sans reçu validée ou refusée par la Direction (formation du 19/10/2026, point 15) */
 const deciderSansRecuDemande = (request) => agir(request, (d, u, config, now) =>

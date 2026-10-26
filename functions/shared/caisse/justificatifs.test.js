@@ -29,3 +29,14 @@ describe("Justificatifs : blocage après 48 h et opération sans reçu", () => {
     expect([r.justificatif, peutJoindreJustificatif(r, SUP)]).toEqual([null, true]);
   });
 });
+
+describe("Nature de la pièce justificative (SAF, 26/10/2026)", async () => {
+  const { NATURES_JUSTIFICATIF } = await import("./transitions.js");
+  it("facture, reçu d'achat ou reçu de prestation exigé ; la preuve Wave n'en est pas une", () => {
+    expect(Object.keys(NATURES_JUSTIFICATIF)).toEqual(["facture", "recu_achat", "recu_prestation"]);
+    const d = payee("LS-8", 10);
+    expect(() => joindreJustificatif(d, SUP, {}, { now: NOW, photo: { id: "f" } })).toThrow(/Wave/);
+    expect(() => joindreJustificatif(d, SUP, {}, { now: NOW, photo: { id: "f" }, nature: "preuve_wave" })).toThrow(/Wave/);
+    expect(joindreJustificatif(d, SUP, {}, { now: NOW, photo: { id: "f" }, nature: "recu_prestation" }).justificatif.nature).toBe("recu_prestation");
+  });
+});

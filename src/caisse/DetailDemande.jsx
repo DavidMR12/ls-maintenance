@@ -20,6 +20,7 @@ import { exporterFicheDemande } from "./pdf";
 import EncadreRefus from "../EncadreRefus";
 import { EncadreAValider, BoutonDecision } from "../EncadreValidation";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
+import { NATURES_JUSTIFICATIF, MESSAGE_NATURE_JUSTIFICATIF, libelleNatureJustificatif } from "../../functions/shared/caisse/transitions.js";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier, soldeWave }) {
   const chargee = toutes.find((d) => d.id === id);
@@ -65,7 +66,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     ...(d.photos || []),
     ...(d.paiement?.photo ? [{ ...d.paiement.photo, label: "Reçu de paiement" }] : []),
     ...(d.recuPaiement?.photo ? [{ ...d.recuPaiement.photo, label: "Reçu de paiement" }] : []),
-    ...(d.justificatif?.photo ? [{ ...d.justificatif.photo, label: "Pièce justificative" }] : []),
+    ...(d.justificatif?.photo ? [{ ...d.justificatif.photo, label: libelleNatureJustificatif(d.justificatif) || "Pièce justificative" }] : []),
     ...(d.justificatif?.photoArticles ? [{ ...d.justificatif.photoArticles, label: "Articles achetés" }] : []),
     ...(d.recu?.photo ? [{ ...d.recu.photo, label: "Reçu" }] : []),
     ...(d.recu?.photoArticles ? [{ ...d.recu.photoArticles, label: "Articles achetés" }] : []),
@@ -227,8 +228,8 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             detail={d.paiement?.photo ? "Joint au paiement" : signe(d.recuPaiement || d.recu)} />
           <Etape n={(d.circuit || []).length + 3} etat={aJustificatif(d) ? "fait" : d.paiement && d.statut === "valide" ? "encours" : ""}
             titre={exigePhotoArticles(d) ? "Pièce justificative et photo des articles (demandeur)" : "Pièce justificative (demandeur)"}
-            qui={aJustificatif(d) ? "" : "facture, ticket ou bon"}
-            detail={signe(d.justificatif || d.recu)} />
+            qui={aJustificatif(d) ? "" : "facture, reçu d'achat ou reçu de prestation (pas la preuve Wave)"}
+            detail={[libelleNatureJustificatif(d.justificatif), signe(d.justificatif || d.recu)].filter(Boolean).join(" · ")} />
         </ol>
       </Carte>
 
@@ -384,6 +385,8 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   const [photosInfos, setPhotosInfos] = useState([]);
   // Point 15 : pas de reçu (dépannage sur la route, paiement sur place) → motif, validation de la Direction
   const [sansRecu, setSansRecu] = useState(false);
+  // Nature de la pièce justificative (facture, reçu d'achat, reçu de prestation) : jamais la preuve de transfert Wave
+  const [natureJustif, setNatureJustif] = useState("");
   // Acompte et reçus multiples (SAF, 23/10/2026)
   const [montantAcompte, setMontantAcompte] = useState("");
   const [dateAcompte, setDateAcompte] = useState(new Date().toISOString().slice(0, 10));
@@ -412,6 +415,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
     if (action === "recuPaiement" && !fichiersRecus.length) { onToast("Choisissez au moins un reçu (photo ou PDF)", "err"); return; }
     const sansRecuOk = action === "justificatif" && sansRecu;
     if (justificatifsExiges() && articles && !photoArticles && !sansRecuOk) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
+    if (action === "justificatif" && !sansRecuOk && !NATURES_JUSTIFICATIF[natureJustif]) { onToast(MESSAGE_NATURE_JUSTIFICATIF, "err"); return; }
     if (sansRecuOk && note.trim().length < 4) { onToast("Indiquez le motif d’absence de reçu", "err"); return; }
     if (estDocument && action !== "recuPaiement" && !photo && !sansRecuOk) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }
     try {
@@ -448,7 +452,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
         setEnCours("Enregistrement…");
         await commandeCaisse("joindreRecuPaiementDemande", { id: d.id, photos: recus, note, acompteId });
       }
-      if (action === "justificatif") await commandeCaisse("joindreJustificatifDemande", sansRecuOk ? { id: d.id, photo: refPhoto, sansRecu: note } : { id: d.id, photo: refPhoto, photoArticles: refArticles, note });
+      if (action === "justificatif") await commandeCaisse("joindreJustificatifDemande", sansRecuOk ? { id: d.id, photo: refPhoto, sansRecu: note } : { id: d.id, photo: refPhoto, photoArticles: refArticles, note, nature: natureJustif });
       if (action === "annuler") await commandeCaisse("annulerDemande", { id: d.id, motif: note });
       onToast({ valider: "Validation enregistrée", validerPdr: "Validation enregistrée (aussi dans la Maintenance)", refuser: "Demande refusée", refusPaiement: "Paiement refusé — demande renvoyée au demandeur", payer: "Paiement enregistré", acompte: "Acompte enregistré", recuPaiement: "Reçu de paiement enregistré",
         justificatif: "Pièce justificative enregistrée", annuler: "Demande annulée",
@@ -537,7 +541,17 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
           <label className="flex items-start gap-2 text-sm rounded-lg bg-amber-50 border border-amber-200 p-2"><input type="checkbox" checked={sansRecu} onChange={(e) => setSansRecu(e.target.checked)} className="mt-1" />
             <span><b>Pas de reçu</b> (dépannage sur la route, paiement sur place…) : indiquez le motif ci-dessous ; la Direction validera l’opération.</span></label>
           {sansRecu ? <Champ label="Motif d’absence de reçu" requis><input value={note} onChange={(ev) => setNote(ev.target.value)} className={classeChamp} placeholder="ex. soudure sur la route entre Bouaké et Korhogo, payée sur place" /></Champ> : <>
-          {fichierPhoto("Photo de la facture, du ticket ou du bon", true)}
+          <Champ label="Document joint" requis>
+            <div className="space-y-1.5">
+              {Object.entries(NATURES_JUSTIFICATIF).map(([k, l]) => (
+                <label key={k} className={`flex items-center gap-2 text-sm rounded-lg border-2 p-2 ${natureJustif === k ? "border-ls-blue-600 bg-ls-blue-50 font-bold" : "border-slate-200"}`}>
+                  <input type="radio" name="natureJustif" checked={natureJustif === k} onChange={() => setNatureJustif(k)} className="w-4 h-4" /> {l}
+                </label>
+              ))}
+            </div>
+          </Champ>
+          <div className="rounded-lg bg-red-50 border-2 border-red-300 p-2 text-xs text-red-800"><b>La preuve de transfert Wave n'est pas acceptée</b> comme pièce justificative : elle montre que l'argent a été envoyé, pas ce qu'il a payé. Joignez la facture ou le reçu remis par le fournisseur ou le prestataire.</div>
+          {fichierPhoto(natureJustif ? `Photo : ${NATURES_JUSTIFICATIF[natureJustif].toLowerCase()}` : "Photo de la facture ou du reçu", true)}
           {articles && (
             <Champ label="Photo des articles achetés" requis>
               <input type="file" accept="image/*" onChange={(ev) => setPhotoArticles(ev.target.files?.[0] || null)} className="block w-full text-sm" />

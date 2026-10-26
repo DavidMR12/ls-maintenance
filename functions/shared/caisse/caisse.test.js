@@ -286,12 +286,12 @@ describe("Transitions", () => {
     d = payer(d, CAISSE, config, { now: NOW, mode: "Espèces", ref: "C-12" });
     expect(d.paiement.ref).toBe("C-12");
     expect(() => joindreRecuPaiement(d, CAISSE, config, { now: NOW, photo: null })).toThrow(/photo/);
-    expect(() => joindreJustificatif(d, CAISSE, config, { now: NOW, photo: { id: "f" } })).toThrow(/justificative/);
+    expect(() => joindreJustificatif(d, CAISSE, config, { now: NOW, nature: "facture", photo: { id: "f" } })).toThrow(/justificative/);
     d = joindreRecuPaiement(d, CAISSE, config, { now: NOW, photo: { id: "r" } });
     expect(d.recuPaiement.photo.id).toBe("r");
-    d = joindreJustificatif(d, SUP, config, { now: NOW, photo: { id: "f" }, note: "Facture 0245" });
+    d = joindreJustificatif(d, SUP, config, { now: NOW, nature: "facture", photo: { id: "f" }, note: "Facture 0245" });
     expect(d.justificatif.photo.id).toBe("f");
-    expect(d.histo.at(-1).action).toBe("Pièce justificative jointe");
+    expect(d.histo.at(-1).action).toBe("Pièce justificative jointe : Facture");
   });
   it("modification : retour en attente à l'étape 0, circuit recalculé, paiement et reçu effacés, photos ajoutées", () => {
     const r = refuser(maint(), RAF, config, { now: NOW, motif: "Montant trop élevé" });
@@ -524,14 +524,14 @@ describe("photos obligatoires (rations, articles achetés)", () => {
   it("pièces : la pièce justificative exige aussi la photo des articles achetés", () => {
     let d = { ...nouvelle(), type: "pieces", statut: "valide", paiement: { at: NOW } };
     expect(exigePhotoArticles(d)).toBe(true);
-    expect(() => joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO })).toThrow("photo des articles");
-    d = joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO, photoArticles: { ...PHOTO, label: "Articles achetés" } });
+    expect(() => joindreJustificatif(d, SUP, config, { now: NOW, nature: "facture", photo: PHOTO })).toThrow("photo des articles");
+    d = joindreJustificatif(d, SUP, config, { now: NOW, nature: "facture", photo: PHOTO, photoArticles: { ...PHOTO, label: "Articles achetés" } });
     expect(d.justificatif.photoArticles.label).toBe("Articles achetés");
   });
   it("ration : la pièce justificative seule suffit", () => {
     const d = { ...nouvelle(), statut: "valide", paiement: { at: NOW } };
     expect(exigePhotoArticles(d)).toBe(false);
-    expect(joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO }).justificatif.photo).toEqual(PHOTO);
+    expect(joindreJustificatif(d, SUP, config, { now: NOW, nature: "facture", photo: PHOTO }).justificatif.photo).toEqual(PHOTO);
   });
 });
 
@@ -680,7 +680,7 @@ describe("statuts, couleurs et justificatifs (cahier SAF, points 1, 2, 13)", () 
     expect(justificatifsManquants(d)).toEqual(["reçu de paiement", "pièce justificative"]);
     d = joindreRecuPaiement(d, CAISSE, config, { now: NOW, photo: PHOTO });
     expect(justificatifsManquants(d)).toEqual(["pièce justificative"]);
-    d = joindreJustificatif(d, SUP, config, { now: NOW, photo: PHOTO });
+    d = joindreJustificatif(d, SUP, config, { now: NOW, nature: "facture", photo: PHOTO });
     expect(etatDe(d)).toBe("justifiee");
     expect(libelleEtat(d)).toBe("Payée – justifiée");
     expect(avecEtat(d).etat).toBe("justifiee");

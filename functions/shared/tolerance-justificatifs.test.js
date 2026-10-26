@@ -38,9 +38,9 @@ describe("Tolérance sur les justificatifs jusqu'au 25/10/2026 à 6 h", () => {
     const SUP = { uid: "sup", nom: "Sup", roles: ["SUP"] };
     const PHOTO = { id: "p", path: "photos/caisse/p.jpg", url: "u", label: "Justificatif" };
     a(AVANT);
-    expect(joindreJustificatif(d, SUP, {}, { now: AVANT.getTime(), photo: PHOTO }).justificatif.photo).toEqual(PHOTO);
+    expect(joindreJustificatif(d, SUP, {}, { now: AVANT.getTime(), nature: "facture", photo: PHOTO }).justificatif.photo).toEqual(PHOTO);
     a(APRES);
-    expect(() => joindreJustificatif(d, SUP, {}, { now: APRES.getTime(), photo: PHOTO })).toThrow(/photo des articles/);
+    expect(() => joindreJustificatif(d, SUP, {}, { now: APRES.getTime(), nature: "facture", photo: PHOTO })).toThrow(/photo des articles/);
   });
 
   it("Maintenance : photo par ligne, devis avant la RAF, BL à la réception", () => {

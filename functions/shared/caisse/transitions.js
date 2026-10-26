@@ -197,7 +197,12 @@ export function joindreRecuPaiement(d, u, config, { now, photo, photos = [], not
 }
 
 /** Pièce justificative de la dépense (facture, ticket, bon), jointe par le demandeur ; photo des articles pour un achat */
-export function joindreJustificatif(d, u, config, { now, photo, photoArticles = null, note = "", sansRecu = "" }) {
+/** Pièce justificative acceptée (demande du SAF du 26/10/2026) : la preuve de transfert Wave ne prouve pas l'usage des fonds */
+export const NATURES_JUSTIFICATIF = { facture: "Facture", recu_achat: "Reçu d'achat", recu_prestation: "Reçu de prestation de service" };
+export const MESSAGE_NATURE_JUSTIFICATIF = "Choisissez le document joint : facture, reçu d'achat ou reçu de prestation de service. La preuve de transfert Wave n'est pas une pièce justificative.";
+export const libelleNatureJustificatif = (j) => NATURES_JUSTIFICATIF[j?.nature] || "";
+
+export function joindreJustificatif(d, u, config, { now, photo, photoArticles = null, note = "", sansRecu = "", nature = "" }) {
   if (!peutJoindreJustificatif(d, u)) refus("Vous ne pouvez pas joindre la pièce justificative de cette demande.");
   // Pas de reçu (dépannage sur la route, paiement sur place…) : motif, puis validation manuelle de la Direction
   const motif = String(sansRecu || "").trim();
@@ -209,12 +214,13 @@ export function joindreJustificatif(d, u, config, { now, photo, photoArticles = 
     c.updatedAt = now;
     return c;
   }
+  if (!NATURES_JUSTIFICATIF[nature]) refus(MESSAGE_NATURE_JUSTIFICATIF);
   if (!photo) refus("La photo de la pièce justificative est obligatoire.");
   // Tolérance jusqu'au 25/10/2026 à 6 h (Mme SOULAMA) : la photo des articles achetés redevient exigée ensuite
   if (justificatifsExiges() && exigePhotoArticles(d) && !photoArticles) refus("La photo des articles achetés est obligatoire.");
   const c = copie(d);
-  c.justificatif = { at: now, by: signature(u), photo, ...(photoArticles ? { photoArticles } : {}), note: String(note).trim() };
-  c.histo.push(histo(u, now, "Pièce justificative jointe", c.justificatif.note));
+  c.justificatif = { at: now, by: signature(u), nature, photo, ...(photoArticles ? { photoArticles } : {}), note: String(note).trim() };
+  c.histo.push(histo(u, now, `Pièce justificative jointe : ${NATURES_JUSTIFICATIF[nature]}`, c.justificatif.note));
   c.updatedAt = now;
   return c;
 }

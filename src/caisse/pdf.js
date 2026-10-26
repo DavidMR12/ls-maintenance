@@ -7,6 +7,7 @@ import {
   proformaRetenue, alerteAchatMaintenance, texteRepetition, TEXTE_ALERTE_MAINTENANCE, justificatifsManquants, enginDeLigne, doublonsRations,
 } from "../../functions/shared/caisse/index.js";
 import { formatDateHeure } from "./ui";
+import { NATURES_JUSTIFICATIF } from "../../functions/shared/caisse/transitions.js";
 
 const BLEU = [30, 77, 139];
 const ORANGE = [233, 122, 40];
@@ -186,7 +187,7 @@ export async function exporterFicheDemande(d, { config, auteur, autres = [] }) {
     d.paiement?.photo && ["Reçu de paiement (joint au paiement)", d.paiement.by?.nom || "", formatDateHeure(d.paiement.at)],
     ...((d.recusPaiement || []).length ? d.recusPaiement.map((r, i) => [`Reçu de paiement ${i + 1}${r.photo?.pdf ? " (PDF)" : ""}${r.note ? ` — ${r.note}` : ""}`, r.by?.nom || "", formatDateHeure(r.at)])
       : [d.recuPaiement && ["Reçu de paiement", d.recuPaiement.by?.nom || "", formatDateHeure(d.recuPaiement.at)]]),
-    d.justificatif && ["Pièce justificative", d.justificatif.by?.nom || "", formatDateHeure(d.justificatif.at)],
+    d.justificatif && [d.justificatif.nature ? `Pièce justificative : ${NATURES_JUSTIFICATIF[d.justificatif.nature] || d.justificatif.nature}` : "Pièce justificative", d.justificatif.by?.nom || "", formatDateHeure(d.justificatif.at)],
     d.justificatif?.photoArticles && ["Photo des articles achetés", d.justificatif.by?.nom || "", formatDateHeure(d.justificatif.at)],
     d.recu && ["Reçu (ancien format)", d.recu.by?.nom || "", formatDateHeure(d.recu.at)],
     ...justificatifsManquants(d).map((m) => [`À joindre : ${m}`, "", ""]),
