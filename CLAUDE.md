@@ -376,7 +376,7 @@ La preuve de transfert Wave n'est plus acceptée comme pièce justificative (ell
 
 Fichier `Downloads/Demande_David_Valideurs_Frais_Route_Chauffeurs_26-10-2026.docx`.
 - **Frais de route** (type `route`) : même circuit imposé que les rations et le transport, `CIRCUIT_TRANSPORT_RATION` = N1 (TRAORE IBRAHIMA) → RAF → SOULAMA (`TYPES_CIRCUIT_N1`, config.js) ; visibles par le N1 (`TYPES_N1`, règles `demandes` et `caisse_mouvements` dans `firestore.rules` et `firestore.rules.comptes`) ; notification au valideur suivant (`TYPES_NOTIFIES`). Les demandes déjà en attente gardent leur circuit. Les tests qui prenaient « route » comme type ordinaire utilisent maintenant « carburant ».
-- **Comptes** ajoutés à `comptes-initiaux.json` (bouton « Créer ces comptes » de l'écran Comptes) : YTE FATIMAH KPILE (chargée RH, administratif, sans rôle ; accès RH à cocher dans RH > Paramètres, mot de passe personnel) et DOUMBIA MOHAMED (maintenancier, Maintenance « saisie »).
+- **Comptes** ajoutés à `comptes-initiaux.json` (bouton « Créer ces comptes » de l'écran Comptes) : YTE FATIMAH KPILE (chargée RH, demandeur en Caisse `SUP` comme KOUMA OUMOU, car un compte exige au moins un rôle ; accès RH à cocher dans RH > Paramètres, mot de passe personnel) et DOUMBIA MOHAMED (maintenancier, Maintenance « saisie »).
 - **Chauffeur DOUMBIA SOULEYMANE 2** : homonyme de DOUMBIA SOULEYMANE déjà dans la liste du personnel ; à ajouter par la Direction dans Caisse > Paramètres > Personnel (catégorie conducteurs), pas de compte.
 - Refus de paiement : jamais après un acompte (confirmé par Mme KONE TILOKENI le 26/10/2026).
 

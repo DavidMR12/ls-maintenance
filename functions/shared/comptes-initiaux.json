@@ -1,5 +1,5 @@
 {
- "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026 — ajouts d'octobre 2026 : SOULAMA ADAMA (mêmes droits que la DG), KOUMA OUMOU (coordinatrice RH, demandeur en caisse) ; coursiers DJAKI KOFFI BRAHIMAN et SANGARE MOHAMED (cahier SAF du 12/10/2026) ; TRAORE IBRAHIMA valideur N1 (transport et ration) ; DJIROBO ALEXANDRA (HSE, demandeur, demande du SAF du 13/10/2026) ; TRAORE NAMORY coursier en caisse (demande du SAF du 13/10/2026) ; ASSERO MARTIN (responsable HSE, profil HSE, demande du SAF du 16/10/2026) ; demande du SAF du 26/10/2026 : YTE FATIMAH KPILE (chargée RH), DOUMBIA MOHAMED (maintenancier)",
+ "source": "LISTE_PERSONNEL_SEPTEMBRE_2026.xlsx + validation du 06/10/2026 — ajouts d'octobre 2026 : SOULAMA ADAMA (mêmes droits que la DG), KOUMA OUMOU (coordinatrice RH, demandeur en caisse) ; coursiers DJAKI KOFFI BRAHIMAN et SANGARE MOHAMED (cahier SAF du 12/10/2026) ; TRAORE IBRAHIMA valideur N1 (transport et ration) ; DJIROBO ALEXANDRA (HSE, demandeur, demande du SAF du 13/10/2026) ; TRAORE NAMORY coursier en caisse (demande du SAF du 13/10/2026) ; ASSERO MARTIN (responsable HSE, profil HSE, demande du SAF du 16/10/2026) ; demande du SAF du 26/10/2026 : YTE FATIMAH KPILE (chargée RH, demandeur en caisse comme KOUMA OUMOU), DOUMBIA MOHAMED (maintenancier)",
  "comptes": [
   {
    "nom": "SOULAMA LEONIE",
@@ -343,7 +343,7 @@
    "categorie": "ADMINISTRATION",
    "site": "SIEGE",
    "roleMaintenance": null,
-   "roleCaisse": null
+   "roleCaisse": "SUP"
   },
   {
    "nom": "DOUMBIA MOHAMED",
