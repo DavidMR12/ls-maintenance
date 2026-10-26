@@ -57,7 +57,7 @@ service cloud.firestore {
     match /demandes/{id} {
       allow read: if voitToutesDemandes()
         || (membreCaisse() && resource.data.demandeur.uid == request.auth.uid)
-        || (membreCaisse() && request.auth.token.get('c', '') == 'N1' && resource.data.type in ['ration', 'transport']);
+        || (membreCaisse() && request.auth.token.get('c', '') == 'N1' && resource.data.type in ['ration', 'transport', 'route']);
       allow write: if false;
     }
     match /lots_pneus/{id} {
@@ -84,7 +84,7 @@ service cloud.firestore {
     match /caisse_mouvements/{id} {
       allow read: if voitSolde()
         || (request.auth != null && request.auth.token.get('actif', false) == true && request.auth.token.get('c', '') == 'N1'
-            && resource.data.demande.type in ['ration', 'transport']);
+            && resource.data.demande.type in ['ration', 'transport', 'route']);
       allow write: if false;
     }
     match /caisse_config/{doc} {

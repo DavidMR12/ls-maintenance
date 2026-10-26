@@ -15,7 +15,7 @@ const RAF = u("raf", ["RAF"], { payeur: true });
 const CAISSE = u("caisse", ["CAISSE"], { payeur: true });
 const SUP = u("sup", ["SUP"]);
 const form = (o = {}) => ({
-  type: "route", service: "Opération", site: "Tongon", sites: ["Tongon"], date: "2026-10-14", objet: "Frais de route Tongon",
+  type: "carburant", service: "Opération", site: "Tongon", sites: ["Tongon"], date: "2026-10-14", objet: "Frais de route Tongon",
   lignes: [{ lib: "Route", mt: 20000 }], benef: "KOUASSI JEAN", fournisseur: "Péage", mode: "Espèces",
   executant: "c", executantNom: "Caisse", demandeurNom: "Nom sup", camions: ["1791LR01"], ...o,
 });
@@ -81,5 +81,15 @@ describe("Validation finale M. ou Mme SOULAMA", () => {
     expect(ajouterValidationFinale(ancienne({ statut: "valide", paiement: { at: 1 }, circuit: [] }), NOW)).toBeNull();
     expect(ajouterValidationFinale(ancienne({ statut: "refuse", circuit: [] }), NOW)).toBeNull();
     expect(ajouterValidationFinale(a, NOW)).toBeNull();
+  });
+});
+
+describe("Frais de route : premier valideur N1 (SAF, 26/10/2026)", async () => {
+  const { fusionnerConfig, CIRCUIT_TRANSPORT_RATION } = await import("./config.js");
+  const { TYPES_N1 } = await import("./permissions.js");
+  it("le type « route » reçoit le circuit N1 → RAF → Direction et est visible du N1", () => {
+    const c = fusionnerConfig(null);
+    expect(c.types.find((t) => t.k === "route").circuit).toEqual(CIRCUIT_TRANSPORT_RATION);
+    expect(TYPES_N1).toContain("route");
   });
 });

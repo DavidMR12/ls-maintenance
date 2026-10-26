@@ -30,7 +30,7 @@ export function notificationRefusPaiement(avant, apres, id = "") {
   return { uids, titre: `⛔ Paiement refusé : ${apres.num}`, corps: `${apres.refus.by?.nom || "La caisse"} : ${apres.refus.motif} — corrigez puis renvoyez la demande.`.slice(0, 200), tag: `caisse-refus-paiement-${id || apres.num}` };
 }
 
-export const TYPES_NOTIFIES = ["ration", "transport"];
+export const TYPES_NOTIFIES = ["ration", "transport", "route"];
 
 /** Achat répété (90 jours) : notification à la Direction technique et au HSE, une seule fois par demande */
 export function notificationRepetition(avant, apres, id = "") {

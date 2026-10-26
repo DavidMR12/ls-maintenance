@@ -823,7 +823,7 @@ describe("circuit transport et ration : N1 TRAORE IBRAHIMA → RAF → Direction
     expect(niveauAttendu(m)).toBe("N1");
   });
   it("les autres types gardent leur circuit", () => {
-    expect(d({ type: "route", lignes: [{ lib: "Route", mt: 5000 }] }).circuit.some((e) => e.niveau && !e.finale)).toBe(false);
+    expect(d({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }).circuit.some((e) => e.niveau && !e.finale)).toBe(false);
   });
   it("notification au valideur suivant : création, validation, renvoi ; rien pour les autres types", () => {
     const c = d();
@@ -835,7 +835,7 @@ describe("circuit transport et ration : N1 TRAORE IBRAHIMA → RAF → Direction
     expect(notificationValidation(v1, fin)).toBeNull();
     const r = refuser(v1, RAF, cfg, { now: NOW, motif: "Barème non respecté" });
     expect(notificationValidation(r, modifier(r, form(), SUP, cfg, { now: NOW })).roles).toEqual(["N1"]);
-    expect(notificationValidation(undefined, d({ type: "route", lignes: [{ lib: "Route", mt: 5000 }] }))).toBeNull();
+    expect(notificationValidation(undefined, d({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }))).toBeNull();
   });
 });
 

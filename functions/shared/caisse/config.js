@@ -10,7 +10,8 @@ const TYPES_IMPOSES = ["salaire", "heures_sup", "repas", "avance", "sante", "tra
 export const CIRCUIT_SALAIRE = [{ role: "RAF" }, { role: "DG" }];
 // Rations et transport du personnel (cahier SAF, point 7) : valideur N1 (TRAORE IBRAHIMA), puis RAF, puis Direction
 export const CIRCUIT_TRANSPORT_RATION = [{ role: "N1", niveau: "N1" }, { role: "RAF" }, { role: "DG" }];
-const TYPES_CIRCUIT_N1 = ["ration", "transport"];
+// Frais de route (demande du SAF du 26/10/2026) : même premier valideur N1 (TRAORE IBRAHIMA)
+const TYPES_CIRCUIT_N1 = ["ration", "transport", "route"];
 /** Circuit imposé d'un type (ou rien) */
 // Transport / ration du personnel administratif (demande du SAF du 13/10/2026) : RAF puis Direction, sans le N1
 const circuitImpose = (k) => (k === "salaire" || k === "transport_admin" ? CIRCUIT_SALAIRE

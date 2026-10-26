@@ -14,7 +14,7 @@ const CAISSE = u("caisse", ["CAISSE"], { payeur: true });
 const CAISSE_NON = u("caisse2", ["CAISSE"]);
 const SUP = u("sup", ["SUP"]);
 const form = (o = {}) => ({
-  type: "route", service: "Opération", site: "Tongon", sites: ["Tongon"], date: "2026-10-14", objet: "Frais de route Tongon",
+  type: "carburant", service: "Opération", site: "Tongon", sites: ["Tongon"], date: "2026-10-14", objet: "Frais de route Tongon",
   lignes: [{ lib: "Route", mt: 20000 }], benef: "KOUASSI JEAN", fournisseur: "Péage", mode: "Espèces",
   executant: "c", executantNom: "Caisse", demandeurNom: "Nom sup", camions: ["1791LR01"], ...o,
 });
