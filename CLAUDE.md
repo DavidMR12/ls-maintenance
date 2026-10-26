@@ -79,6 +79,7 @@ Types (`EVENT_TYPES`) : `panne`, `reparation`, `maintenance_journaliere`, `vidan
 ## Pièges connus (à ne pas redécouvrir)
 
 - **cleanUndefined** ne doit descendre que dans les objets simples : avant la v15 il transformait les Timestamp en maps `{seconds, nanoseconds}` et `serverTimestamp()` en `{_methodName}`. Les anciennes entrées ont donc un `ts` en map, d'où le tri des entrées côté client dans `subscribeEntries`.
+- **`comptes-initiaux.json`** est lu par l'écran Comptes ET par le serveur (`creerComptesInitiaux`, comptes.js) : après une modification, déployer aussi les fonctions (`deploie.cmd /auto`, pas `/front`), sinon « Créer ces comptes » utilise l'ancienne liste (cas du 26/10/2026).
 - **Nouvelles collections** : `firestore.rules` bloque tout ce qui n'est pas listé ; toute nouvelle collection exige de republier les règles (console Firebase ou `firebase deploy --only firestore:rules`).
 
 - **Dates** : toujours passer par `normalizeTs()` (dans `firestore-service.js`) avant `.slice()` ou tout traitement de chaîne. Les champs créés à la main dans la console Firebase peuvent avoir un format inattendu (`{seconds, nanoseconds}`) et provoquaient un écran blanc (`e.ts.slice is not a function`).
