@@ -4,7 +4,7 @@
 // Chaque ligne ouvre la fiche de l'opération (point 14).
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, CalendarDays, ArrowDownCircle, ArrowUpCircle, Scale, Loader2 } from "lucide-react";
+import { ChevronLeft, CalendarDays, ArrowDownCircle, ArrowUpCircle, Scale, Loader2, ClipboardCopy, FileSpreadsheet } from "lucide-react";
 import {
   formatF, aujourdhui, ETATS, COMPTES, ORDRE_COMPTES, compteDe, libelleMouvement, periodeRaccourci, bornesPeriode,
   filtrerOperations, totauxOperations, TYPES_N1,
@@ -12,6 +12,7 @@ import {
 import { suivreOperations, lireDemandeUneFois } from "./caisse-service";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, EtiquetteEtat, BoutonPdf } from "./ui";
 import { exporterOperations } from "./pdf";
+import { lignesSaisieCaisse, texteSaisie } from "../../functions/shared/caisse/export-saisie.js";
 
 const ICONES = {
   appro: { icone: ArrowUpCircle, couleur: "text-emerald-700" },
@@ -163,7 +164,43 @@ export default function Operations({ config, utilisateur, toutes, onOuvrirDemand
             f.statut && `Statut : ${ETATS[f.statut]?.libelle}`, f.compte && `Moyen : ${COMPTES[f.compte].nom}`, f.q && `Nom : ${f.q}`,
           ].filter(Boolean).join(" · ") || "Sans filtre",
         })} />
+      {!estN1 && <ExportSaisie liste={liste} periode={periode} onToast={onToast} />}
       {fiche && <FicheMouvement m={fiche} onClose={() => setFiche(null)} />}
     </div>
+  );
+}
+
+/**
+ * Export pour l'onglet « SAISIE CAISSE » du tableau de bord (demande du SAF du 29/10/2026) : les 22 colonnes B à W,
+ * une ligne par sortie d'argent (paiement complet ou acompte), sans titre ni total. « Copier » met les lignes dans le
+ * presse-papiers : un clic sur la cellule B de la première ligne vide, puis Ctrl+V dans Excel. Les filtres affichés s'appliquent.
+ */
+function ExportSaisie({ liste, periode, onToast }) {
+  const paiements = liste.filter((m) => m.type === "paiement" && Number(m.montant) < 0);
+  const lignes = lignesSaisieCaisse(liste);
+  const enAttente = paiements.length - lignes.length; // demandes encore en cours de lecture
+  const aVerifier = lignes.filter((l) => /Poste à vérifier/.test(l[20])).length;
+  const copier = async () => {
+    try { await navigator.clipboard.writeText(texteSaisie(lignes) + "\r\n"); onToast(`✅ ${lignes.length} ligne(s) copiée(s) : collez-les dans SAISIE CAISSE (colonne B)`); }
+    catch { onToast("❌ Copie impossible sur cet appareil : utilisez « Télécharger »", "err"); }
+  };
+  const telecharger = () => {
+    const blob = new Blob(["\ufeff" + texteSaisie(lignes) + "\r\n"], { type: "text/tab-separated-values;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `SAISIE_CAISSE_${periode.debut}${periode.fin !== periode.debut ? `_${periode.fin}` : ""}.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  return (
+    <Carte titre="Export pour le tableau de bord (SAISIE CAISSE)">
+      <p className="text-xs text-slate-600">{lignes.length} sortie(s) d'argent : paiements et acomptes de la période, 22 colonnes (B à W) dans l'ordre du tableau, sans titre ni total. Dans Excel, cliquez sur la cellule <b>B</b> de la première ligne vide de l'onglet SAISIE CAISSE, puis collez.</p>
+      {enAttente > 0 && <p className="text-xs text-amber-800">⏳ {enAttente} paiement(s) en cours de chargement : patientez avant de copier.</p>}
+      {aVerifier > 0 && <p className="text-xs text-amber-800">⚠ {aVerifier} ligne(s) avec un poste repris par défaut (« Poste à vérifier » dans les observations).</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <button disabled={!lignes.length || enAttente > 0} onClick={copier} className="py-2.5 rounded-lg bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5"><ClipboardCopy className="w-4 h-4" /> Copier</button>
+        <button disabled={!lignes.length || enAttente > 0} onClick={telecharger} className="py-2.5 rounded-lg bg-white border-2 border-emerald-700 text-emerald-800 disabled:border-slate-300 disabled:text-slate-400 font-bold text-sm flex items-center justify-center gap-1.5"><FileSpreadsheet className="w-4 h-4" /> Télécharger</button>
+      </div>
+    </Carte>
   );
 }

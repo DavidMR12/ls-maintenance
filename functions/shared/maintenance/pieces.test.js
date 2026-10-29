@@ -16,7 +16,7 @@ vi.setSystemTime(new Date("2026-10-26T08:00:00Z"));
 const DEM = { uid: "dem", nom: "MECANICIEN" }; const SUP = { uid: "sup", nom: "SUP TONGON", roleCaisse: "SUP" };
 const BORIS = { uid: "boris", nom: "BORIS", roleCaisse: "TECH" }; const TANO = { uid: "tano", nom: "TANO", roleCaisse: "RAF" }; const DG = { uid: "dg", nom: "SOULAMA", roleCaisse: "DG" };
 const ligne = (o = {}) => nettoyerLigne({ famille: "freinage", designation: "Plaquettes de frein", ref: "wva-29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [{ path: "photos/caisse/a.jpg", url: "https://x/a.jpg" }], ...o });
-const base = () => ({ id: "PDR-2026-000001", ...nettoyerEntete({ site: "Tongon", immat: "1791lr01", origine: "panne", nature: "remplacement", motif: "Freinage défaillant" }),
+const base = () => ({ id: "PDR-2026-000001", ...nettoyerEntete({ site: "Tongon", immat: "1791lr01", origine: "panne", chauffeur: "FOFANA HAROUNA", nature: "remplacement", motif: "Freinage défaillant" }),
   ticket: { id: "t1", numero: "PAN-2026-10-0001", site: "Tongon", immat: "1791LR01" },
   demandeur: DEM, superviseur: { uid: "sup", nom: "SUP TONGON" }, lignes: [ligne(), ligne({ designation: "Disque", ref: "D-1", qte: 1, pu: 120000 })], statut: "a_valider", etape: 1, version: 1, visas: [], devis: [] });
 
@@ -144,5 +144,14 @@ describe("Suppléants de M. Boris Anoma au visa technique (décision du 19/10/20
     const n = { ...d([{ etape: 2, decision: "valider", version: 1, par: { uid: "dg" } }]), etape: 4 };
     expect(peutDecider(n, { uid: "dg", roleCaisse: "DG" })).toBe(false);
     expect(peutDecider(n, { uid: "dg2", roleCaisse: "DG" })).toBe(true);
+  });
+});
+
+describe("Chauffeur présent sur le camion (SAF, 29/10/2026)", () => {
+  it("obligatoire pour une demande liée à une panne, pas pour un entretien", () => {
+    const msg = /chauffeur présent sur le camion/;
+    expect(controlerSoumission({ ...base(), chauffeur: "" }).some((p) => msg.test(p))).toBe(true);
+    expect(controlerSoumission(base()).some((p) => msg.test(p))).toBe(false);
+    expect(controlerSoumission({ ...base(), origine: "entretien", chauffeur: "" }).some((p) => msg.test(p))).toBe(false);
   });
 });

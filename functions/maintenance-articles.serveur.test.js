@@ -142,7 +142,7 @@ describe("Lot P1 — référentiel des pièces (serveur)", () => {
   it("demande d'achat : ligne rattachée à la fiche de même référence ; fiche remplacée refusée", async () => {
     const a = await A.creerArticle(req("boris", { v: { ...filtre, designation: "Plaquettes de frein", famille: "freinage", references: [{ valeur: "WVA 29087" }] }, valider: true }, "TECH"));
     const lignes = [{ famille: "freinage", designation: "Plaquettes", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo] }];
-    const entete = { site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Freinage", superviseur: { uid: "sup", nom: "SUP" } };
+    const entete = { site: "Tongon", immat: "1791LR01", origine: "panne", chauffeur: "FOFANA HAROUNA", nature: "remplacement", motif: "Freinage", superviseur: { uid: "sup", nom: "SUP" } };
     const { id } = await P.enregistrerDemandePieces(req("dem", { ...entete, lignes }));
     await P.soumettreDemandePieces(req("dem", { id }));
     expect(base.get(`mnt_demandes/${id}`).data.lignes[0]).toMatchObject({ articleId: a.id, articleCode: "LS-PIE-FRE-000001", articleStatut: "active" });
@@ -156,7 +156,7 @@ describe("Lot P1 — référentiel des pièces (serveur)", () => {
 
 describe("Lot P2 — compatibilités et équivalences (serveur)", () => {
   const plaquettes = { designation: "Plaquettes de frein AV", famille: "freinage", origine: "constructeur", references: [{ valeur: "WVA29087" }] };
-  const entete = { site: "Tongon", immat: "1791LR01", marque: "SINOTRUCK HOWO 8X4", origine: "panne", nature: "remplacement", motif: "Freinage", superviseur: { uid: "sup", nom: "SUP" } };
+  const entete = { site: "Tongon", immat: "1791LR01", marque: "SINOTRUCK HOWO 8X4", origine: "panne", chauffeur: "FOFANA HAROUNA", nature: "remplacement", motif: "Freinage", superviseur: { uid: "sup", nom: "SUP" } };
   const ligne = (o = {}) => ({ famille: "freinage", designation: "Plaquettes", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo], ...o });
   const jusquAuVisaTechnique = async (lignes) => {
     const { id } = await P.enregistrerDemandePieces(req("dem", { ...entete, lignes }));

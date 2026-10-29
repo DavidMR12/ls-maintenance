@@ -90,7 +90,7 @@ beforeEach(() => {
 });
 
 const brouillon = async () => (await C.enregistrerDemandePieces(req("dem", {
-  site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Freinage défaillant", urgence: "critique", ticketId: "t1",
+  site: "Tongon", immat: "1791LR01", origine: "panne", chauffeur: "FOFANA HAROUNA", nature: "remplacement", motif: "Freinage défaillant", urgence: "critique", ticketId: "t1",
   superviseur: { uid: "sup", nom: "SUP TONGON" },
   lignes: [{ famille: "freinage", designation: "Plaquettes de frein", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo] }],
 }))).id;
@@ -176,7 +176,7 @@ describe("Avenant V94 — achats en un seul couloir (serveur)", () => {
     paiement: { at: Date.now() - joursAvant * 86400000 }, lignes: [{ designation: "Plaquettes de frein", ref, qte: 2, pu: 44000, fournisseur: "CFAO" }] });
 
   it("T03 / T04 : référence obligatoire ; même identifiant dans la Caisse ; pièce en stock → sortie interne ou motif", async () => {
-    const id = (await C.enregistrerDemandePieces(req("dem", { site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Freinage", superviseur: { uid: "sup", nom: "SUP" },
+    const id = (await C.enregistrerDemandePieces(req("dem", { site: "Tongon", immat: "1791LR01", origine: "panne", chauffeur: "FOFANA HAROUNA", nature: "remplacement", motif: "Freinage", superviseur: { uid: "sup", nom: "SUP" },
       lignes: [{ famille: "freinage", designation: "Plaquettes de frein", ref: "", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo] }] }))).id;
     await expect(C.soumettreDemandePieces(req("dem", { id }))).rejects.toThrow(/référence/);
     ecrire(`mnt_demandes/${id}`, { lignes: [{ ...pdr(id).lignes[0], ref: "WVA29087" }] }, true);
@@ -222,7 +222,7 @@ describe("Avenant V94 — achats en un seul couloir (serveur)", () => {
 
 
 describe("Lot P3 — ticket lié et urgence incomplète (serveur)", () => {
-  const entete = { site: "Tongon", immat: "1791LR01", nature: "remplacement", motif: "Besoin", superviseur: { uid: "sup", nom: "SUP TONGON" } };
+  const entete = { site: "Tongon", immat: "1791LR01", nature: "remplacement", motif: "Besoin", chauffeur: "FOFANA HAROUNA", superviseur: { uid: "sup", nom: "SUP TONGON" } };
   const ligne = (o = {}) => ({ famille: "freinage", designation: "Plaquettes de frein", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo], ...o });
   const A = async () => (await import("./maintenance-articles.js")).COMMANDES_ARTICLES;
   /** Fiches validées et compatibles (lots P1 / P2) pour atteindre l'accord final */
@@ -256,7 +256,7 @@ describe("Lot P3 — ticket lié et urgence incomplète (serveur)", () => {
     await C.enregistrerDemandePieces(req("dem", { id: a.id, ...entete, origine: "entretien", motifSansTicket: { code: "preventif" }, lignes: [ligne()] }));
     await C.soumettreDemandePieces(req("dem", { id: a.id }));
     expect(pdr(a.id).statut).toBe("a_valider");
-    const b = await C.enregistrerDemandePieces(req("dem", { ...entete, immat: "1791LR01", origine: "panne", lignes: [ligne({ ref: "WVA29088" })] }));
+    const b = await C.enregistrerDemandePieces(req("dem", { ...entete, immat: "1791LR01", origine: "panne", chauffeur: "FOFANA HAROUNA", lignes: [ligne({ ref: "WVA29088" })] }));
     await jusquALaDirection(b.id);
     await expect(C.deciderDemandePieces(req("dg", { id: b.id, decision: "valider" }, "DG"))).rejects.toThrow(/choisir le ticket avant la validation finale/);
     await C.lierTicketDemande(req("dem", { id: b.id, ticketId: "t1", motif: "Ticket retrouvé" }));
@@ -289,7 +289,7 @@ describe("Lot P3 — ticket lié et urgence incomplète (serveur)", () => {
 });
 
 describe("Lot P4 — stock, pose, garantie, écarts, alertes (serveur)", () => {
-  const entete = { site: "Tongon", immat: "1791LR01", nature: "remplacement", motif: "Besoin", superviseur: { uid: "sup", nom: "SUP TONGON" }, ticketId: "t1" };
+  const entete = { site: "Tongon", immat: "1791LR01", nature: "remplacement", motif: "Besoin", chauffeur: "FOFANA HAROUNA", superviseur: { uid: "sup", nom: "SUP TONGON" }, ticketId: "t1" };
   const ligne = (o = {}) => ({ famille: "freinage", designation: "Plaquettes de frein", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo], ...o });
   const pose = (o = {}) => ({ datePose: new Date().toISOString().slice(0, 10), compteur: 125400, deposee: { etat: "rebut" }, test: "Essai de freinage", resultat: "ok", garantieMois: 6, ...o });
   /** Demande approuvée, payée puis reçue (sans passer par les visas : état écrit directement) */
@@ -362,7 +362,7 @@ describe("Lot P4 — stock, pose, garantie, écarts, alertes (serveur)", () => {
 });
 
 describe("Circuit selon le demandeur (décision de Mme SOULAMA du 19/10/2026) et numéro Wave", () => {
-  const entete = { site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Freins", ticketId: "t1" };
+  const entete = { site: "Tongon", immat: "1791LR01", origine: "panne", chauffeur: "FOFANA HAROUNA", nature: "remplacement", motif: "Freins", ticketId: "t1" };
   const lignes = [{ famille: "freinage", designation: "Plaquettes de frein", ref: "WVA29087", qte: 2, pu: 45000, fournisseur: "CFAO", photos: [photo] }];
   const X = async () => (await import("./maintenance-articles.js")).COMMANDES_ARTICLES;
   async function fichesPretes(id) {
@@ -409,7 +409,7 @@ describe("Circuit selon le demandeur (décision de Mme SOULAMA du 19/10/2026) et
 });
 
 describe("Prestations, règlement et M. Boris premier valideur (note du service Maintenance du 20/10/2026)", () => {
-  const entete = { site: "Tongon", immat: "1791LR01", origine: "panne", nature: "remplacement", motif: "Réparation", ticketId: "t1" };
+  const entete = { site: "Tongon", immat: "1791LR01", origine: "panne", chauffeur: "FOFANA HAROUNA", nature: "remplacement", motif: "Réparation", ticketId: "t1" };
   it("main-d'œuvre / prestation : ni fiche article, ni stock, ni photo par ligne ; Caisse « prestation » ; payée → clôturée", async () => {
     const presta = { ...entete, typeDemande: "prestation", superviseur: { uid: "sup", nom: "SUP TONGON" },
       modePaiement: "Virement bancaire", beneficiaire: "GARAGE SAMACI", lignes: [{ designation: "Réfection boîte de vitesses", qte: 1, unite: "forfait", pu: 350000, fournisseur: "GARAGE SAMACI" }] };

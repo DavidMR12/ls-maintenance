@@ -348,6 +348,9 @@ async function declarerPanneTerrain(request) {
   if (!cle) refus("Choisir le véhicule ou l'engin.");
   const description = texte(v.description, 500);
   if (description.length < 5) refus("Décrire la panne ou le problème (5 caractères au moins).");
+  // SAF, 29/10/2026 : chauffeur présent sur le camion obligatoire (suivi des pannes par chauffeur)
+  const chauffeur = texte(v.chauffeur, 100).toUpperCase();
+  if (chauffeur.length < 3) refus("Indiquer le chauffeur présent sur le camion.");
   const gravite = GRAVITES[v.gravite] ? v.gravite : "moyenne";
   const photo = typeof v.photo?.path === "string" && v.photo.path.startsWith("photos/pointage/") && String(v.photo.url || "").startsWith("https://firebasestorage.googleapis.com/") ? String(v.photo.url) : null;
   const compteur = Number(String(v.compteur ?? "").replace(/\s/g, "").replace(",", "."));
@@ -358,7 +361,7 @@ async function declarerPanneTerrain(request) {
   const site = lieu ? HORS_SITE : m?.site || texte(v.site, 60) || HORS_SITE;
   const now = Date.now();
   if (m?.panneActive) {
-    await db().doc(`entries/${m.panneActive}`).update({ signalements: FieldValue.arrayUnion({ at: now, par: signature(u), description, gravite, photo, origine: "pointage" }),
+    await db().doc(`entries/${m.panneActive}`).update({ signalements: FieldValue.arrayUnion({ at: now, par: signature(u), description, gravite, photo, origine: "pointage", chauffeur }),
       cycle: FieldValue.arrayUnion(etapeCycle("declaration", { at: now, par: signature(u), note: `Nouveau signalement (Pointage) : ${description.slice(0, 120)}` })) });
     const cfg = await lireCfgOps();
     await prevenir(await uidsResponsablesMaintenance(cfg), { titre: `🛠️ ${immat} : nouveau signalement`, corps: `${u.nom} · ${description.slice(0, 100)}`, tag: `mnt-signal-${m.panneActive}` }, "/").catch(() => {});
@@ -366,7 +369,7 @@ async function declarerPanneTerrain(request) {
   }
   const ref = db().collection("entries").doc();
   await ref.set({ ts: Timestamp.fromMillis(now), type: "panne", maintenancier: u.nom, camion: immat, site, description, statut: "en_cours", gravite,
-    closed_at: null, closed_by: null, resolution_note: null, duration_ms: null, origine: "pointage", declarant: signature(u), photoURL: photo, t0: now, diagnostic_a_completer: true, ...(lieu ? { lieu } : {}),
+    closed_at: null, closed_by: null, resolution_note: null, duration_ms: null, origine: "pointage", declarant: signature(u), chauffeur_nom: chauffeur, photoURL: photo, t0: now, diagnostic_a_completer: true, ...(lieu ? { lieu } : {}),
     ...(Number.isFinite(compteur) && compteur > 0 ? { [v.unite === "h" ? "heures" : "km"]: compteur } : {}) });
   return { ok: true, id: ref.id, existant: false };
 }

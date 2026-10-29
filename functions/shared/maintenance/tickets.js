@@ -51,7 +51,7 @@ export function resumeTicket(e) {
   return r;
 }
 /** Instantané gardé dans une demande (lien explicite vers l'id + affichage) */
-export const instantaneTicket = (e) => { const r = resumeTicket(e); return { id: r.id, numero: r.numero, type: r.type, site: r.site, immat: r.immat, at: r.at, description: r.description }; };
+export const instantaneTicket = (e) => { const r = resumeTicket(e); return { id: r.id, numero: r.numero, type: r.type, site: r.site, immat: r.immat, at: r.at, description: r.description, chauffeur: e?.chauffeur_nom || "" }; };
 
 export const FENETRE_TICKETS_JOURS = 61;
 /**

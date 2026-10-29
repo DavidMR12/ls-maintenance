@@ -11,7 +11,8 @@ import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
-import { compresserImage, envoyerPhotoCaisse, envoyerProforma } from "../caisse/caisse-service";
+import { compresserImage, envoyerPhotoCaisse, envoyerProforma, suivrePersonnel } from "../caisse/caisse-service";
+import { personnesOps, estChauffeur } from "../../functions/shared/operations/index.js";
 import { formatF } from "../../functions/shared/caisse/outils.js";
 import { ENGINS, FAMILLES as FAMILLES_ENGINS, getEngin } from "../data/parc";
 import Scanner, { lireQr } from "../qr/Scanner";
@@ -235,6 +236,12 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   // Lot P3 : ticket lié (instantané relu sur le ticket), motif sans ticket, divergences, urgence incomplète
   const ticketEntree = d.ticketId ? entries.find((e) => e.id === d.ticketId) : null;
   const ticketVu = ticketEntree ? instantaneTicket(ticketEntree) : d.ticket || null;
+  // SAF, 29/10/2026 : chauffeur présent sur le camion pour une demande liée à une panne (repris de la déclaration)
+  const [personnel, setPersonnel] = useState(null);
+  useEffect(() => suivrePersonnel(setPersonnel), []);
+  const chauffeurs = useMemo(() => personnesOps(personnel?.personnel || [], []).filter(estChauffeur).map((p) => p.nom).sort(), [personnel]);
+  const lieePanne = d.origine === "panne" || ticketVu?.type === "panne";
+  useEffect(() => { if (lieePanne && !d.chauffeur && ticketVu?.chauffeur) setD((x) => ({ ...x, chauffeur: ticketVu.chauffeur })); }, [lieePanne, ticketVu?.chauffeur]);
   const divergences = divergencesTicket(ticketVu, d);
   // Circuit selon le demandeur : superviseurs, M. Boris, M. Bouandzi n'ont pas de superviseur valideur
   const etapes = etapesPour(session, cfgOps);
@@ -337,6 +344,16 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           {!presta && <Champ label="Nature" requis><Select value={d.nature} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>{Object.entries(NATURES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>}
           <Champ label="Urgence"><Select value={d.urgence} onChange={(e) => maj({ urgence: e.target.value })} className={classeChamp}>{Object.entries(URGENCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
         </div>
+        {lieePanne && (
+          <Champ label="Chauffeur présent sur le camion" requis>
+            {chauffeurs.length ? (
+              <Select value={d.chauffeur || ""} onChange={(e) => maj({ chauffeur: e.target.value })} className={`${classeChamp} ${!d.chauffeur ? "!border-red-300" : ""}`} recherche>
+                <option value="">— Choisir le chauffeur —</option>
+                {[...new Set([d.chauffeur, ...chauffeurs].filter(Boolean))].map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+            ) : <input value={d.chauffeur || ""} onChange={(e) => maj({ chauffeur: e.target.value.toUpperCase() })} className={classeChamp} placeholder="Nom du chauffeur" />}
+          </Champ>
+        )}
         <div className="rounded-xl border-2 border-slate-200 p-2 mb-2 space-y-1.5">
           <div className="text-xs font-bold text-slate-600">Ticket lié (panne, incident, accident)</div>
           {ticketVu ? (
@@ -450,7 +467,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
       <button onClick={() => maj({ lignes: [...d.lignes, ligneVide(presta)] })} className="w-full py-2.5 rounded-xl bg-white border-2 border-dashed border-slate-300 text-slate-700 font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
       {confirmer && materiel && <EditeurCompat a={confirmer} valideur materiels={fichesTech} initial={{ portee: "modele", modele: materiel.modele, statut: "validee_ls" }} onToast={onToast} onClose={() => setConfirmer(null)} />}
       {choixTicket && <SelecteurTicket entries={entries} sites={sites} immat={d.immat} onClose={() => setChoixTicket(false)} onChoisir={(e) => {
-        maj({ ticketId: e.id, motifSansTicket: null, ...(!d.site && e.site ? { site: e.site } : {}), ...(!d.immat && e.camion ? { immat: getEngin(e.camion)?.id || e.camion } : {}), ...(!d.origine ? { origine: origineDuTicket(e) } : {}) });
+        maj({ ticketId: e.id, motifSansTicket: null, ...(!d.site && e.site ? { site: e.site } : {}), ...(!d.immat && e.camion ? { immat: getEngin(e.camion)?.id || e.camion } : {}), ...(!d.origine ? { origine: origineDuTicket(e) } : {}), ...(!d.chauffeur && e.chauffeur_nom ? { chauffeur: e.chauffeur_nom } : {}) });
         setChoixTicket(false);
       }} />}
       {choix !== null && <ChoixArticle articles={articles} stock={stock} materiel={materiel} rechercheInitiale={d.lignes[choix]?.ref || d.lignes[choix]?.designation || ""} onClose={() => setChoix(null)}

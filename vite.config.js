@@ -35,6 +35,8 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api/, /firestore\.googleapis\.com/, /firebase/],
         cleanupOutdatedCaches: true,
+        // Le paquet principal dépasse 2 Mo (29/10/2026) : il doit rester en cache pour le hors-ligne
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Réception des notifications « push » (voir public/push-handler.js)
         importScripts: ["push-handler.js"],
         clientsClaim: true,

@@ -187,7 +187,7 @@ function MaJournee({ session, config, sites, onToast }) {
         <AlertTriangle className="w-5 h-5" /> Déclarer une panne / un problème
       </button>
       {ficheJour && <FicheActivite fiche={ficheJourPointage({ ...ficheJour, nom: session.nom })} auteur={session.nom} onClose={() => setFicheJour(null)} />}
-      {panne && <FenetrePanne vehicule={jour?.details?.vehicule || ""} site={jour?.site || ""} onToast={onToast} onClose={() => setPanne(false)} />}
+      {panne && <FenetrePanne vehicule={jour?.details?.vehicule || ""} site={jour?.site || ""} chauffeurDefaut={session?.nom || ""} onToast={onToast} onClose={() => setPanne(false)} />}
       {soirAttendu(jour) && (
         <Carte titre={`Fin de journée (pointage du soir, à partir de ${soir})`}>
           <div className="flex items-center justify-between gap-2 flex-wrap">

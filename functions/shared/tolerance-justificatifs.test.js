@@ -44,7 +44,7 @@ describe("Tolérance sur les justificatifs jusqu'au 25/10/2026 à 6 h", () => {
   });
 
   it("Maintenance : photo par ligne, devis avant la RAF, BL à la réception", () => {
-    const d = { immat: "1791LR01", site: "Tongon", origine: "panne", nature: "achat", motif: "Panne frein", superviseur: { uid: "sup" }, demandeur: { uid: "dem" },
+    const d = { immat: "1791LR01", site: "Tongon", origine: "panne", chauffeur: "FOFANA HAROUNA", nature: "achat", motif: "Panne frein", superviseur: { uid: "sup" }, demandeur: { uid: "dem" },
       etapes: [2, 3, 4], ticketId: null, motifSansTicket: { code: "preventif" },
       lignes: [{ designation: "Plaquettes", qte: 2, pu: 1000, fournisseur: "CFAO", ref: "WG9100443050", famille: "freinage", photos: [] }] };
     expect(controlerSoumission(d, AVANT.getTime()).some((m) => /photo/.test(m))).toBe(false);

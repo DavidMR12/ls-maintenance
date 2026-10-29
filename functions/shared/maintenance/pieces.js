@@ -155,6 +155,8 @@ export function nettoyerEntete(v) {
     // Paiement par Wave (demande du 20/10/2026) : bénéficiaire et numéro repris dans la demande de la Caisse
     beneficiaire: texte(v?.beneficiaire, 120), wave: String(v?.wave || "").replace(/\D/g, "").slice(0, 10),
     typeDemande: TYPES_DEMANDE[v?.typeDemande] ? v.typeDemande : "pieces", modePaiement: MODES_REGLEMENT.includes(v?.modePaiement) ? v.modePaiement : "",
+    // SAF, 29/10/2026 : chauffeur présent sur le camion (demande liée à une panne), repris de la déclaration, modifiable
+    chauffeur: texte(v?.chauffeur, 100).toUpperCase(),
   };
 }
 /** Lignes encore à régulariser (urgence incomplète) : photo manquante, ou référence exigée manquante */
@@ -174,6 +176,7 @@ export function controlerSoumission(d, maintenant = Date.now()) {
   if (estModeWave(d.modePaiement) && !d.wave) pb.push("Règlement par Wave : indiquer le numéro Wave du bénéficiaire.");
   const presta = estPrestation(d);
   if (!d.origine) pb.push("Indiquer l'origine (panne, entretien…).");
+  if ((d.origine === "panne" || d.ticket?.type === "panne") && !String(d.chauffeur || "").trim()) pb.push("Indiquer le chauffeur présent sur le camion (demande liée à une panne).");
   if (!d.nature) pb.push("Indiquer la nature de la demande.");
   if (String(d.motif || "").length < 4) pb.push("Décrire le besoin et l'urgence.");
   if (!(d.lignes || []).length) pb.push("Ajouter au moins une pièce.");

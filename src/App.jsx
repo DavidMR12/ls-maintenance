@@ -30,6 +30,7 @@ import { sitePrefere, siteDejaChoisi, choisirSitePrefere } from "./sitePrefere";
 import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 import { ListeTickets } from "./maintenance/Tickets";
 import { PiecesDirection } from "./maintenance/PiecesDirection";
+import { PannesChauffeurs } from "./maintenance/PannesChauffeurs";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
 import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe, peutAgirSurTache } from "../functions/shared/maintenance/cycle.js";
 import { OngletPneumatiques, ReprisePneus, BoutonReceptionLot, SeparerFiche } from "./maintenance/PneusStock";
@@ -565,7 +566,7 @@ export default function App() {
   const [view, setView] = useState(() => {
     // Lien d'une notification Maintenance (ex. « /?vue=dispo ») : ouvre directement la vue
     const v = new URLSearchParams(window.location.search).get("vue");
-    return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif", "sites", "tickets", "direction_pieces"].includes(v) ? v : "home";
+    return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif", "sites", "tickets", "direction_pieces", "chauffeurs_pannes"].includes(v) ? v : "home";
   });
   // Maintenance V5 : fiche de diagnostic ouverte (panne)
   const [ficheDiagId, setFicheDiagId] = useState(null);
@@ -1176,7 +1177,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 145 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 146 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1395,6 +1396,7 @@ export default function App() {
         {view === "journal" && <JournalJour session={session} cfgOps={configOps} sites={SITES} personnes={(annuaire || []).filter((p) => p.actif !== false)}
           onBack={() => setView("home")} onToast={showToast} onPanneCreee={(id) => { setView("home"); setFicheDiagId(id); }} />}
         {view === "rapports" && <RapportsMaintenance session={session} sites={SITES} entries={entries} journalPneus={journalPneus} onBack={() => setView("home")} onToast={showToast} />}
+        {view === "chauffeurs_pannes" && <PannesChauffeurs entries={entries} sites={SITES} onBack={() => setView("home")} onDetail={(e) => setFicheId(e.id)} />}
         {view === "direction_pieces" && <PiecesDirection session={session || {}} entries={entries} stock={stock} sites={SITES} onBack={() => setView("home")} onToast={showToast} />}
         {view === "tickets" && <ListeTickets session={session || {}} entries={entries} sites={SITES} onBack={() => setView("home")} />}
         {view === "sites" && <ControleSites session={session || {}} sites={SITES} entries={entries} onBack={() => setView("home")} onToast={showToast} />}
@@ -2713,6 +2715,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
     && (isDocAdmin ? (camion && dateExpiration) : true)
     && (isIncidentPneu ? (camion && incidentType && positionPneu.trim() && description.trim().length > 0 && chauffeurPneu.trim() && intervenantPneu) : true)
     && (isAccident ? (camion && accidentType && accidentGravite && description.trim().length > 0) : true)
+    // SAF, 29/10/2026 : chauffeur présent sur le camion obligatoire pour déclarer une panne
+    && (type === "panne" ? chauffeurPneu.trim().length > 0 : true)
     && (isLavage ? aEngin : true)
     && (enGroupe ? camionsGroupe.length >= 2 : true)
     && (estAchat ? fournisseur.trim().length > 0 : true)
@@ -2793,7 +2797,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
       date_incident: isIncidentPneu ? (dateIncident ? new Date(dateIncident).toISOString() : new Date().toISOString()) : undefined,
       panne_liee: isIncidentPneu ? panneLiee || null : undefined,
       // Formation du 19/10/2026 (point 12) : intervention liée au maintenancier, attribuée au chauffeur (dossier RH)
-      chauffeur_nom: isIncidentPneu ? chauffeurPneu.trim() : undefined,
+      chauffeur_nom: isIncidentPneu || type === "panne" ? chauffeurPneu.trim() : undefined,
       intervenant_pneu: isIncidentPneu ? String(intervenantPneu).split(" (")[0] : undefined,
       prestations_jour: isDaily && prestationsJour.length ? prestationsJour.map((id) => PRESTATIONS_JOUR.find((p) => p.id === id)?.label || id) : undefined,
       types_depannage: (type === "panne" || type === "reparation") && typesDepannage.length ? typesDepannage : undefined,
@@ -3187,6 +3191,14 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
 
+          {type === "panne" && (
+            <section>
+              <SectionLabel>Chauffeur présent sur le camion <span className="text-red-600">*</span></SectionLabel>
+              <ChoixChauffeur value={chauffeurPneu} onChange={setChauffeurPneu} chauffeurs={chauffeurs}
+                className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!chauffeurPneu.trim() ? "border-red-300" : "border-slate-200"}`} />
+              {!chauffeurPneu.trim() && <p className="text-xs text-red-700 mt-1">Obligatoire : la panne ne peut pas être déclarée sans le chauffeur.</p>}
+            </section>
+          )}
           {/* Ordre de travail : nature, priorité, intervenants, dépenses */}
           {(type === "panne" || type === "reparation") && (
             <section>
