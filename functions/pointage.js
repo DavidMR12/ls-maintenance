@@ -27,6 +27,8 @@ import { tousLesSites } from "./shared/sites.js";
 import { clePersonneOps, rapprochementPointage } from "./shared/operations/index.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
 import { exigerMotDePasse } from "./mot-de-passe.js";
+import { planningSiBlocage } from "./planning.js";
+import { inscrit, MESSAGE_NON_INSCRIT } from "./shared/planning/index.js";
 
 const db = () => getFirestore();
 
@@ -85,6 +87,9 @@ async function declarerSituation(request) {
   if (!config.actif) refus("Le pointage n'est pas encore en service.");
   const membre = (await lireParticipants()).find((m) => m.cle === cle);
   if (!membre) refus("Cette personne n'est pas dans la liste des personnes attendues au pointage.");
+  // Planning (SAF, 29/10/2026) : pointage sur site réservé aux personnes inscrites au planning (blocage actif)
+  const planning = await planningSiBlocage();
+  if (planning && !inscrit(planning.index, membre.nom)) refus(`${MESSAGE_NON_INSCRIT} : ${membre.nom}. Voir la chargée RH.`);
   const ajouts = (await db().doc("config/sites").get()).data()?.ajouts || [];
   const site = texte(v.site, 80);
   if (site && !tousLesSites(ajouts).includes(site)) refus("Site inconnu.", "invalid-argument");

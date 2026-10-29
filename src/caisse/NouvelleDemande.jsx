@@ -1,5 +1,7 @@
 // Formulaire de demande (création ou modification). Contrôles en direct avec les
 // mêmes règles que le serveur ; brouillon gardé sur le téléphone (caisse-draft).
+import { usePlanning } from "../planning/planning-service";
+import { TYPES_NOURRITURE, filtrerPersonnesPlanning, personnesNourries, inscrit, MESSAGE_NON_INSCRIT } from "../../functions/shared/planning/index.js";
 import Select from "../Select";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText } from "lucide-react";
@@ -102,7 +104,9 @@ function valeurs(f, config, executants) {
   };
 }
 
-export default function NouvelleDemande({ config, utilisateur, utilisateurs, personnes = [], toutes, onToast, modif, online, onAnnuler, onEnvoyee }) {
+export default function NouvelleDemande({ config, utilisateur, utilisateurs, personnes: tousLesNoms = [], toutes, onToast, modif, online, onAnnuler, onEnvoyee }) {
+  // Planning (SAF, 29/10/2026) : pas de droit à la nourriture sans inscription au planning (blocage activé par la Direction)
+  const planning = usePlanning();
   const executants = useMemo(
     () => executantsPossibles(utilisateurs),
     [utilisateurs]
@@ -128,6 +132,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   useEffect(() => { if (!modif) ecrireBrouillon(f); }, [f, modif]);
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const nourriture = TYPES_NOURRITURE.includes(f.type);
+  const personnes = useMemo(() => (nourriture ? filtrerPersonnesPlanning(tousLesNoms, planning.index, planning.cfg) : tousLesNoms),
+    [nourriture, tousLesNoms, planning.index, planning.cfg]);
   // Transport du personnel : toujours une ligne par trajet (libellé, chauffeur, numéro Wave, montant)
   const parTrajet = groupeParTrajet(f.type);
   const groupeActif = peutEtreGroupe(f.type) && (!!f.groupeActif || parTrajet);
@@ -141,6 +148,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const t = typeDe(f.type, config);
   const anciennesPhotos = modif?.photos || [];
   const [reponseInfos, setReponseInfos] = useState("");
+  // Personnes nourries par la demande et absentes du planning (avertissement, ou blocage si activé)
+  const nonInscrits = planning.pret ? personnesNourries(v).filter((n) => !inscrit(planning.index, n)) : [];
   const ctl = controlerDemande(v, {
     config, photos: [...photos, ...anciennesPhotos], autres: toutes.filter((d) => d.id !== modif?.id),
   });
@@ -501,7 +510,12 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           ? <p className="text-sm font-bold text-red-700 rounded-lg bg-red-50 border-2 border-red-300 p-2">⛔ {texteRetardJustificatif(retard)}</p>
           : <p className="text-sm font-bold text-amber-900 rounded-lg bg-amber-50 border-2 border-amber-300 p-2">⚠️ Pièce justificative en retard : {retard.map((d) => d.num).join(", ")}. Pensez à la joindre. {TEXTE_TOLERANCE}</p>)}
         <div className="flex gap-2 pt-1">
-          <button onClick={envoyer} disabled={ctl.bloquant || horsCouloir || (retard.length > 0 && justificatifsExiges()) || !!envoi || !online}
+          {nonInscrits.length > 0 && (
+            <div className={`rounded-xl border-2 p-3 text-sm mb-2 ${planning.cfg.blocage ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+              <b>{MESSAGE_NON_INSCRIT}</b> : {nonInscrits.join(", ")}.{planning.cfg.blocage ? " Pas de droit à la nourriture : voir la chargée RH." : " Le blocage n'est pas encore activé : la demande passe, mais pensez à faire inscrire ces personnes."}
+            </div>
+          )}
+          <button onClick={envoyer} disabled={(planning.cfg.blocage && nonInscrits.length > 0) || ctl.bloquant || horsCouloir || (retard.length > 0 && justificatifsExiges()) || !!envoi || !online}
             className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
             {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
             {modif ? "Renvoyer la demande" : "Envoyer la demande"}

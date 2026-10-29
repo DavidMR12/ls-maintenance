@@ -1,0 +1,98 @@
+// =============================================================
+// Module Planning : rotation du personnel sur les sites (demande du SAF du 29/10/2026, point 1).
+// Deux rubriques : (a) chauffeurs, maintenanciers, superviseurs de site — en activité (affecté à un site) ou en repos ;
+// (b) personnel administratif sur site. Une personne doit d'abord être inscrite au planning pour être pointée sur le
+// site et avoir droit à la nourriture (rations, plats). Tenu par la chargée RH seule, Mme YTE FATIMAH KPILE (dite
+// Mme SORO, réponse de David du 29/10/2026) ; le blocage s'active par un interrupteur de la Direction.
+// Logique pure (aucune dépendance Firebase).
+// =============================================================
+
+export const POSTES_PLANNING = { chauffeur: "Chauffeur", maintenancier: "Maintenancier", superviseur: "Superviseur site", administratif: "Personnel administratif" };
+export const RUBRIQUES_PLANNING = {
+  terrain: { libelle: "Chauffeurs, maintenanciers et superviseurs site", postes: ["chauffeur", "maintenancier", "superviseur"] },
+  administratif: { libelle: "Personnel administratif sur site", postes: ["administratif"] },
+};
+export const rubriqueDe = (poste) => (poste === "administratif" ? "administratif" : "terrain");
+export const SITUATIONS_PLANNING = { activite: "En activité", repos: "En repos" };
+export const MESSAGE_NON_INSCRIT = "Personne non inscrite au planning";
+/** Gestionnaire par défaut (une seule personne) tant que la Direction n'en a pas désigné une autre */
+export const GESTIONNAIRE_PLANNING_DEFAUT = "YTE FATIMAH KPILE";
+
+export const clePlanning = (nom) => String(nom || "").split(" (")[0].toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+  .replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const texte = (s, max = 120) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const jourValide = (j) => /^\d{4}-\d{2}-\d{2}$/.test(String(j || ""));
+
+/** Réglages : { gestionnaires: [{ uid, nom }], blocage } */
+export function fusionnerConfigPlanning(c) {
+  return { gestionnaires: Array.isArray(c?.gestionnaires) ? c.gestionnaires.filter((g) => g?.uid).map((g) => ({ uid: String(g.uid), nom: texte(g.nom) })) : [], blocage: c?.blocage === true };
+}
+/** Seule la chargée RH renseigne le planning (gestionnaire désignée, sinon Mme YTE par son nom) */
+export function estGestionnairePlanning(u, cfg) {
+  const c = fusionnerConfigPlanning(cfg);
+  if (c.gestionnaires.length) return c.gestionnaires.some((g) => g.uid === u?.uid);
+  return clePlanning(u?.nom) === GESTIONNAIRE_PLANNING_DEFAUT;
+}
+/** Réglages (désigner la gestionnaire, interrupteur du blocage) : Direction et support */
+export const peutReglerPlanning = (u) => !!(u?.support || u?.c === "DG" || u?.roleCaisse === "DG" || (Array.isArray(u?.roles) && u.roles.includes("DG")));
+
+export function nettoyerInscription(v = {}) {
+  return {
+    nom: texte(v.nom, 100).toUpperCase(), poste: POSTES_PLANNING[v.poste] ? v.poste : "", site: texte(v.site, 60),
+    debut: jourValide(v.debut) ? v.debut : "", finPrevue: jourValide(v.finPrevue) ? v.finPrevue : "",
+    situation: SITUATIONS_PLANNING[v.situation] ? v.situation : "activite", note: texte(v.note, 300),
+  };
+}
+/** Message d'erreur, ou "" */
+export function controlerInscription(p) {
+  if (!p.nom) return "Choisir la personne dans la liste du personnel.";
+  if (!p.poste) return "Choisir le poste.";
+  if (p.situation === "activite" && !p.site) return "En activité : choisir le site d'affectation.";
+  if (p.poste === "administratif" && !p.site) return "Choisir le site où se trouve la personne.";
+  if (!p.debut) return "Indiquer la date de début de la période.";
+  if (p.finPrevue && p.finPrevue < p.debut) return "La fin prévue est avant le début.";
+  return "";
+}
+
+/** Index des inscriptions actives (non retirées) par clé de nom */
+export function indexPlanning(docs = []) {
+  const m = new Map();
+  for (const d of docs) if (d && !d.retire && d.nom) m.set(clePlanning(d.nom), d);
+  return m;
+}
+export const inscrit = (index, nom) => index.has(clePlanning(nom));
+export const enActivite = (index, nom) => index.get(clePlanning(nom))?.situation === "activite";
+
+// ---------------------------------------------------------------- Nourriture : rations et plats
+/** Natures de la Caisse qui donnent droit à la nourriture */
+export const TYPES_NOURRITURE = ["ration", "repas", "transport_admin"];
+/** Noms des personnes nourries par une demande de la Caisse */
+export function personnesNourries(d) {
+  if (!TYPES_NOURRITURE.includes(d?.type)) return [];
+  const noms = [];
+  for (const l of Array.isArray(d.lignes) ? d.lignes : []) {
+    if (d.type === "transport_admin" && !/ration/i.test(l?.nature || "")) continue;
+    if (l?.benef) noms.push(l.benef);
+  }
+  if (d.type === "ration") noms.push(...(d.beneficiaires || []));
+  if (d.type === "repas") noms.push(...(d.groupe || []).map((g) => g?.nom));
+  return [...new Set(noms.filter(Boolean).map((n) => String(n).toUpperCase().trim()))];
+}
+/** Personnes nourries non inscrites au planning (blocage actif seulement) */
+export function nonInscritsNourriture(d, index, cfg) {
+  if (!fusionnerConfigPlanning(cfg).blocage) return [];
+  return personnesNourries(d).filter((n) => !inscrit(index, n));
+}
+export const texteNonInscrits = (noms) => `${MESSAGE_NON_INSCRIT} : ${noms.join(", ")}. Pas de droit à la nourriture tant que la chargée RH ne l'a pas inscrite.`;
+/** Personnes proposées dans les listes de nourriture et de pointage : blocage actif → inscrits seulement */
+export function filtrerPersonnesPlanning(personnes, index, cfg, { activiteSeulement = false } = {}) {
+  if (!fusionnerConfigPlanning(cfg).blocage) return personnes;
+  return personnes.filter((p) => (activiteSeulement ? enActivite(index, p.nom) : inscrit(index, p.nom)));
+}
+
+/** Situation visible dans les listes (avertissement avant le blocage) */
+export function etatPlanning(index, nom) {
+  const p = index.get(clePlanning(nom));
+  if (!p) return { code: "non_inscrit", libelle: MESSAGE_NON_INSCRIT };
+  return { code: p.situation, libelle: p.situation === "repos" ? "En repos" : `En activité · ${p.site}`, inscription: p };
+}

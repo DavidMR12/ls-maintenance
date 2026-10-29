@@ -28,6 +28,8 @@ import {
   achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE,
 } from "./shared/caisse/index.js";
 import { justificatifsExiges } from "./shared/justificatifs.js";
+import { planningSiBlocage } from "./planning.js";
+import { nonInscritsNourriture, texteNonInscrits } from "./shared/planning/index.js";
 
 const db = () => getFirestore();
 
@@ -96,6 +98,7 @@ async function creerDemande(request) {
   const config = await lireConfig();
   const photos = photosPropres(request.data?.photos, now);
   if (achatMaintenanceHorsCouloir(v)) throw new ErreurCaisse("failed-precondition", MESSAGE_ACHAT_PAR_LA_MAINTENANCE);
+  await controlerPlanningNourriture(v);
   // Point 15 : justificatif en retard de plus de 48 h → nouvelles demandes bloquées
   if (u.uid) {
     const miennes = (await db().collection("demandes").where("demandeur.uid", "==", u.uid).get()).docs.map((x) => ({ id: x.id, ...x.data() }));
@@ -469,7 +472,15 @@ async function completerMouvements(request) {
   return { ok: true, n };
 }
 
+// Planning (SAF, 29/10/2026) : pas de droit à la nourriture sans inscription au planning (blocage actif)
+async function controlerPlanningNourriture(v) {
+  const p = await planningSiBlocage();
+  const manquants = p ? nonInscritsNourriture(v, p.index, p.cfg) : [];
+  if (manquants.length) throw new ErreurCaisse("failed-precondition", texteNonInscrits(manquants));
+}
+
 const modifierDemande = async (request) => {
+  await controlerPlanningNourriture(valeursPropres(request.data?.v, Date.now()));
   const autres = await demandesRecentes(request.data?.v?.date);
   return agir(request, (d, u, config, now) =>
     modifier(d, valeursPropres(request.data?.v, now), u, config, { now, nouvellesPhotos: photosPropres(request.data?.photos, now), autres }));

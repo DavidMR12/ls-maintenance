@@ -2,6 +2,8 @@
 // Module Pointage (étape 1, sans argent) : situation du jour de chaque salarié, pointage assisté par
 // le responsable, équipe du jour, réglages de la Direction. Règles : functions/shared/pointage/.
 // =============================================================
+import { usePlanning } from "../planning/planning-service";
+import { filtrerPersonnesPlanning, etatPlanning } from "../../functions/shared/planning/index.js";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -413,8 +415,13 @@ export function FormSituation({ donnees, assiste = false, nomPersonne = "", site
 }
 
 // ---------------------------------------------------------------- Équipe du jour
-function EquipeDuJour({ session, admin, participants, sites, onToast }) {
+function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites, onToast }) {
   const { date } = horloge();
+  // Planning (SAF, 29/10/2026) : blocage activé → seules les personnes inscrites et en activité sont attendues sur site
+  const planning = usePlanning();
+  const participants = useMemo(() => filtrerPersonnesPlanning(tousLesParticipants, planning.index, planning.cfg, { activiteSeulement: true }),
+    [tousLesParticipants, planning.index, planning.cfg]);
+  const horsPlanning = tousLesParticipants.length - participants.length;
   const [filtreSite, setFiltreSite] = useState("");
   const [jours, setJours] = useState(null);
   useEffect(() => suivreJoursDuJour(date, admin ? null : session.uid, setJours), [date, admin, session.uid]);
@@ -439,6 +446,7 @@ function EquipeDuJour({ session, admin, participants, sites, onToast }) {
   };
   return (
     <div className="space-y-4">
+      {horsPlanning > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2">{horsPlanning} personne(s) non inscrite(s) au planning ou en repos : masquée(s) (blocage du planning activé).</p>}
       <Select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} className={classeChamp} aria-label="Site">
         <option value="">Tous les sites ({participants.length} personnes attendues)</option>
         {sitesDuJour.map((s) => <option key={s} value={s}>{s} ({(jours || []).filter((j) => j.site === s).length})</option>)}
@@ -463,6 +471,7 @@ function EquipeDuJour({ session, admin, participants, sites, onToast }) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-bold text-slate-900 text-sm">{m.nom}</div>
+                    {planning.pret && etatPlanning(planning.index, m.nom).code !== "activite" && <div className="text-xs font-bold text-amber-800">⚠ {etatPlanning(planning.index, m.nom).libelle}</div>}
                     <div className="text-xs text-slate-500">{m.fonction || ""}{!m.uid ? " · sans compte" : ""}{j?.site ? ` · ${j.site}` : ""}</div>
                     {j?.ecartSite && <div className="text-xs font-bold text-amber-800">⚠ Affecté(e) à {j.affectationOps?.site} dans les Opérations</div>}
                   </div>
