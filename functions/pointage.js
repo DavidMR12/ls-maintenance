@@ -27,10 +27,12 @@ import { tousLesSites } from "./shared/sites.js";
 import { clePersonneOps, rapprochementPointage } from "./shared/operations/index.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
 import { exigerMotDePasse } from "./mot-de-passe.js";
-import { planningSiBlocage } from "./planning.js";
+import { planningSiBlocage, casesDesMois } from "./planning.js";
 import { inscrit, MESSAGE_NON_INSCRIT } from "./shared/planning/index.js";
+import { droitDuJour } from "./shared/planning/grille.js";
 
 const db = () => getFirestore();
+const SITUATIONS_AU_TRAVAIL = ["en_fonction_camion", "sans_camion", "mission"];
 
 class ErreurPointage extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -90,6 +92,11 @@ async function declarerSituation(request) {
   // Planning (SAF, 29/10/2026) : pointage sur site réservé aux personnes inscrites au planning (blocage actif)
   const planning = await planningSiBlocage();
   if (planning && !inscrit(planning.index, membre.nom)) refus(`${MESSAGE_NON_INSCRIT} : ${membre.nom}. Voir la chargée RH.`);
+  // Calendrier : pas de pointage au travail un jour de repos, de congé… ; repos, maladie et congé réels restent déclarables
+  if (planning && SITUATIONS_AU_TRAVAIL.includes(v.situation)) {
+    const droit = droitDuJour(planning.index, await casesDesMois([date.slice(0, 7)]), membre.nom, date);
+    if (!droit.ok) refus(`${membre.nom} : ${droit.libelle} ce jour. S'il s'agit d'un remplacement, la chargée RH corrige le planning.`);
+  }
   const ajouts = (await db().doc("config/sites").get()).data()?.ajouts || [];
   const site = texte(v.site, 80);
   if (site && !tousLesSites(ajouts).includes(site)) refus("Site inconnu.", "invalid-argument");

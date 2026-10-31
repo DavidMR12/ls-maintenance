@@ -1,7 +1,8 @@
 // Formulaire de demande (création ou modification). Contrôles en direct avec les
 // mêmes règles que le serveur ; brouillon gardé sur le téléphone (caisse-draft).
-import { usePlanning } from "../planning/planning-service";
-import { TYPES_NOURRITURE, filtrerPersonnesPlanning, personnesNourries, inscrit, MESSAGE_NON_INSCRIT } from "../../functions/shared/planning/index.js";
+import { usePlanning, useCasesPlanning } from "../planning/planning-service";
+import { TYPES_NOURRITURE, filtrerPersonnesPlanning } from "../../functions/shared/planning/index.js";
+import { refusNourriture, listeRefusNourriture } from "../../functions/shared/planning/grille.js";
 import Select from "../Select";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText } from "lucide-react";
@@ -107,6 +108,7 @@ function valeurs(f, config, executants) {
 export default function NouvelleDemande({ config, utilisateur, utilisateurs, personnes: tousLesNoms = [], toutes, onToast, modif, online, onAnnuler, onEnvoyee }) {
   // Planning (SAF, 29/10/2026) : pas de droit à la nourriture sans inscription au planning (blocage activé par la Direction)
   const planning = usePlanning();
+  const casesPlanning = useCasesPlanning();
   const executants = useMemo(
     () => executantsPossibles(utilisateurs),
     [utilisateurs]
@@ -148,8 +150,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const t = typeDe(f.type, config);
   const anciennesPhotos = modif?.photos || [];
   const [reponseInfos, setReponseInfos] = useState("");
-  // Personnes nourries par la demande et absentes du planning (avertissement, ou blocage si activé)
-  const nonInscrits = planning.pret ? personnesNourries(v).filter((n) => !inscrit(planning.index, n)) : [];
+  // Personnes nourries sans droit selon le planning : non inscrites, ou jour non travaillé (avertissement, ou blocage si activé)
+  const nonInscrits = planning.pret ? refusNourriture(v, planning.index, casesPlanning) : [];
   const ctl = controlerDemande(v, {
     config, photos: [...photos, ...anciennesPhotos], autres: toutes.filter((d) => d.id !== modif?.id),
   });
@@ -512,7 +514,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         <div className="flex gap-2 pt-1">
           {nonInscrits.length > 0 && (
             <div className={`rounded-xl border-2 p-3 text-sm mb-2 ${planning.cfg.blocage ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
-              <b>{MESSAGE_NON_INSCRIT}</b> : {nonInscrits.join(", ")}.{planning.cfg.blocage ? " Pas de droit à la nourriture : voir la chargée RH." : " Le blocage n'est pas encore activé : la demande passe, mais pensez à faire inscrire ces personnes."}
+              <b>Pas de droit à la nourriture selon le planning</b> : {listeRefusNourriture(nonInscrits)}.{planning.cfg.blocage ? " Voir la chargée RH." : " Le blocage n'est pas encore activé : la demande passe, mais pensez à faire corriger le planning."}
             </div>
           )}
           <button onClick={envoyer} disabled={(planning.cfg.blocage && nonInscrits.length > 0) || ctl.bloquant || horsCouloir || (retard.length > 0 && justificatifsExiges()) || !!envoi || !online}

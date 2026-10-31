@@ -11,7 +11,7 @@ import {
 } from "./shared/planning/index.js";
 import {
   nettoyerSaisie, controlerSaisie, casesDeSaisie, appliquerCases, depassement, placerReposObligatoires, moisAutour, joursDesLignes, lignesParMois,
-  CODES_GRILLE, EFFACER,
+  CODES_GRILLE, EFFACER, casesParPersonne,
 } from "./shared/planning/grille.js";
 
 const db = () => getFirestore();
@@ -110,6 +110,11 @@ export async function planningSiBlocage() {
   const cfg = await lireConfigPlanning();
   if (!cfg.blocage) return null;
   return { cfg, index: indexPlanning((await db().collection("planning").get()).docs.map((x) => x.data())) };
+}
+/** Cases du calendrier pour ces mois : Map clé → cases */
+export async function casesDesMois(mois) {
+  if (!mois.length) return new Map();
+  return casesParPersonne((await db().collection("planning_lignes").where("mois", "in", mois.slice(0, 30)).get()).docs.map((x) => x.data()));
 }
 
 /**

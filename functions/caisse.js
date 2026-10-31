@@ -28,8 +28,8 @@ import {
   achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE,
 } from "./shared/caisse/index.js";
 import { justificatifsExiges } from "./shared/justificatifs.js";
-import { planningSiBlocage } from "./planning.js";
-import { nonInscritsNourriture, texteNonInscrits } from "./shared/planning/index.js";
+import { planningSiBlocage, casesDesMois } from "./planning.js";
+import { refusNourriture, moisDesNourritures, texteRefusNourriture } from "./shared/planning/grille.js";
 
 const db = () => getFirestore();
 
@@ -472,11 +472,11 @@ async function completerMouvements(request) {
   return { ok: true, n };
 }
 
-// Planning (SAF, 29/10/2026) : pas de droit à la nourriture sans inscription au planning (blocage actif)
+// Planning (SAF, 29/10/2026) : pas de droit à la nourriture sans inscription, ni un jour non travaillé au calendrier (blocage actif)
 async function controlerPlanningNourriture(v) {
   const p = await planningSiBlocage();
-  const manquants = p ? nonInscritsNourriture(v, p.index, p.cfg) : [];
-  if (manquants.length) throw new ErreurCaisse("failed-precondition", texteNonInscrits(manquants));
+  const refus = p ? refusNourriture(v, p.index, await casesDesMois(moisDesNourritures(v))) : [];
+  if (refus.length) throw new ErreurCaisse("failed-precondition", texteRefusNourriture(refus));
 }
 
 const modifierDemande = async (request) => {

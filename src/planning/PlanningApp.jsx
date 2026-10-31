@@ -86,7 +86,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
           {cfg.blocage ? <Lock className="w-5 h-5 shrink-0" /> : <Unlock className="w-5 h-5 shrink-0" />}
           <div className="flex-1">
             {cfg.blocage
-              ? <><b>Blocage actif</b> : seules les personnes inscrites sont pointées et ont droit aux rations et aux plats ; en repos, elles n'apparaissent pas dans le pointage du site.</>
+              ? <><b>Blocage actif</b> : le calendrier commande. Un jour de repos, de congé ou d'absence, la personne n'est pas pointée au travail et n'a pas droit aux rations ni aux plats. Un jour vide, c'est la fiche qui compte.</>
               : <><b>Blocage pas encore activé</b> : les listes de pointage et de rations montrent encore tout le monde. La Direction l'activera quand le planning sera rempli.</>}
             <div className="text-xs mt-1">Planning tenu par <b>{gestionnaire}</b>{gere ? " (vous)" : " ; consultation seulement"}.</div>
           </div>
@@ -242,7 +242,7 @@ function FenetreReglages({ cfg, comptes, onToast, onClose }) {
     <Fenetre titre="Réglages du planning (Direction)" onClose={onClose}>
       <label className={`flex items-start gap-2 text-sm rounded-xl border-2 p-3 mb-3 ${blocage ? "border-red-300 bg-red-50" : "border-slate-200"}`}>
         <input type="checkbox" checked={blocage} onChange={(e) => setBlocage(e.target.checked)} className="mt-1 w-5 h-5" />
-        <span><b>Activer le blocage</b> : une personne non inscrite au planning n'est plus proposée au pointage du site, ni dans les rations et les plats de la Caisse (« Personne non inscrite au planning »). Une personne en repos n'apparaît pas dans le pointage du site.</span>
+        <span><b>Activer le blocage</b> : une personne non inscrite n'est plus proposée au pointage ni dans les rations et les plats. Un jour marqué repos, congé, permission, maladie ou absent au calendrier, elle n'est pas pointée au travail et n'a pas droit à la nourriture. Un jour vide, c'est la fiche qui compte.</span>
       </label>
       <Champ label="Gestionnaire du planning (une seule personne)">
         <Select value={g} onChange={(e) => setG(e.target.value)} className={classeChamp} recherche>

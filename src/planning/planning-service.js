@@ -4,6 +4,7 @@ import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { appeler } from "../session";
 import { fusionnerConfigPlanning, indexPlanning } from "../../functions/shared/planning/index.js";
+import { casesParPersonne } from "../../functions/shared/planning/grille.js";
 
 export function suivrePlanning(callback) {
   return onSnapshot(collection(db, "planning"), (s) => callback(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
@@ -19,6 +20,14 @@ export function suivreLignes(mois, callback) {
     (err) => { console.error("Planning (grille) :", err); callback([]); });
 }
 export const commandePlanning = (type, data) => appeler(type, data);
+
+const decalerMois = (mois, n) => { const [a, m] = mois.split("-").map(Number); return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7); };
+/** Cases du calendrier autour du mois en cours, pour les autres modules : Map clé → cases */
+export function useCasesPlanning() {
+  const [lignes, setLignes] = useState([]);
+  useEffect(() => { const m = new Date().toISOString().slice(0, 7); return suivreLignes([decalerMois(m, -1), m, decalerMois(m, 1)], setLignes); }, []);
+  return useMemo(() => casesParPersonne(lignes), [lignes]);
+}
 
 /** Planning et réglages pour les autres modules : { docs, index, cfg, pret } */
 export function usePlanning() {

@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import {
   nettoyerSaisie, controlerSaisie, casesDeSaisie, appliquerCases, depassement, placerReposObligatoires, serieA, syntheseMois,
   joursEntre, ajouterJours, moisAutour, joursDesLignes, lignesParMois, csvPresence, EFFACER,
+  casesParPersonne, droitDuJour, nourrituresDatees, refusNourriture, moisDesNourritures, texteRefusNourriture,
 } from "./grille.js";
+import { indexPlanning } from "./index.js";
 
 const travail = (du, n, c = "J") => Object.fromEntries(joursEntre(du, ajouterJours(du, n - 1)).map((d) => [d, { c, s: "", n: "" }]));
 const saisie = (o = {}) => nettoyerSaisie({ cles: ["Koné Ali"], du: "2026-11-01", au: "2026-11-30", code: "J", ...o });
@@ -62,6 +64,33 @@ describe("Règle des 22 jours d'affilée", () => {
   });
   it("les mois voisins sont relus", () => {
     expect(moisAutour("2026-11-01", "2026-11-30")).toEqual(["2026-10", "2026-11", "2026-12"]);
+  });
+});
+
+describe("Le calendrier commande le pointage et les rations", () => {
+  const index = indexPlanning([{ nom: "KONE ALI", situation: "activite" }, { nom: "FOFANA HAROUNA", situation: "repos" }]);
+  const cases = casesParPersonne([{ cle: "KONE ALI", mois: "2026-11", j: { 10: { c: "R" }, 11: { c: "V" } } }, { cle: "FOFANA HAROUNA", mois: "2026-11", j: { 11: { c: "J" } } }]);
+  it("une case remplie décide, un jour vide retombe sur la fiche", () => {
+    expect(droitDuJour(index, cases, "Koné Ali", "2026-11-10")).toEqual({ ok: false, libelle: "Repos / récupération au planning" });
+    expect(droitDuJour(index, cases, "KONE ALI", "2026-11-11").ok).toBe(true);
+    expect(droitDuJour(index, cases, "KONE ALI", "2026-11-12").ok).toBe(true);
+    expect(droitDuJour(index, cases, "INCONNU", "2026-11-12").ok).toBe(false);
+    // Pointage : fiche en repos et jour vide → pas attendu ; une case de travail l'emporte sur la fiche
+    expect(droitDuJour(index, cases, "FOFANA HAROUNA", "2026-11-12", { situation: true })).toEqual({ ok: false, libelle: "En repos" });
+    expect(droitDuJour(index, cases, "FOFANA HAROUNA", "2026-11-11", { situation: true }).ok).toBe(true);
+    // Rations : l'inscription suffit un jour vide
+    expect(droitDuJour(index, cases, "FOFANA HAROUNA", "2026-11-12").ok).toBe(true);
+  });
+  it("rations : chaque ligne est contrôlée à sa date ; autres natures ignorées", () => {
+    const d = { type: "ration", date: "2026-11-12", lignes: [{ benef: "KONE ALI", date: "2026-11-10" }, { benef: "KONE ALI", date: "2026-11-11" }], beneficiaires: ["KONE ALI", "SEA JORES"] };
+    expect(nourrituresDatees(d)).toHaveLength(3);
+    expect(moisDesNourritures(d)).toEqual(["2026-11"]);
+    const r = refusNourriture(d, index, cases);
+    expect(r.map((x) => [x.nom, x.date])).toEqual([["KONE ALI", "2026-11-10"], ["SEA JORES", "2026-11-12"]]);
+    expect(texteRefusNourriture(r)).toContain("KONE ALI le 10/11/2026 (Repos / récupération au planning)");
+    expect(refusNourriture({ type: "carburant", lignes: [{ benef: "INCONNU" }] }, index, cases)).toEqual([]);
+    expect(refusNourriture({ type: "transport_admin", lignes: [{ benef: "INCONNU", nature: "Transport" }] }, index, cases)).toEqual([]);
+    expect(refusNourriture({ type: "repas", date: "2026-11-10", groupe: [{ nom: "KONE ALI" }] }, index, cases)).toHaveLength(1);
   });
 });
 

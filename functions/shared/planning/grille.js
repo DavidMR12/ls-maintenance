@@ -5,7 +5,7 @@
 // Une personne a un jeu de cases { "AAAA-MM-JJ": { c, s, n } } : code, site (vide = site d'affectation), note.
 // Logique pure (aucune dépendance Firebase).
 // =============================================================
-import { clePlanning } from "./index.js";
+import { clePlanning, MESSAGE_NON_INSCRIT, TYPES_NOURRITURE } from "./index.js";
 
 export const MAX_JOURS_AFFILEE = 22;
 export const EFFACER = "EFFACER";
@@ -153,6 +153,51 @@ export function lignesParMois(jours, mois) {
   for (const [d, x] of Object.entries(jours)) { const m = d.slice(0, 7); if (r[m]) r[m][d.slice(8)] = x; }
   return r;
 }
+/** Cases de chaque personne : Map clé → { "AAAA-MM-JJ": case } */
+export function casesParPersonne(lignes = []) {
+  const m = new Map();
+  for (const l of lignes) m.set(l.cle, { ...(m.get(l.cle) || {}), ...joursDesLignes([l]) });
+  return m;
+}
+/**
+ * Le calendrier commande le pointage et les rations (décision de David du 31/10/2026) : une case remplie décide (travail ou
+ * non) ; un jour vide retombe sur la fiche, pour que personne ne soit bloqué par un calendrier pas encore rempli.
+ * `situation` : pointage = la fiche doit être « en activité » ; sinon la seule inscription suffit.
+ */
+export function droitDuJour(index, cases, nom, date, { situation = false } = {}) {
+  const cle = clePlanning(nom);
+  const fiche = index.get(cle);
+  if (!fiche) return { ok: false, libelle: MESSAGE_NON_INSCRIT };
+  const x = cases.get(cle)?.[date];
+  if (x) return { ok: estTravail(x.c), libelle: `${CODES_GRILLE[x.c]?.libelle || x.c} au planning` };
+  if (situation && fiche.situation !== "activite") return { ok: false, libelle: "En repos" };
+  return { ok: true, libelle: "" };
+}
+/** Personnes nourries avec le jour concerné : date de la ligne, sinon date de la demande */
+export function nourrituresDatees(d) {
+  if (!TYPES_NOURRITURE.includes(d?.type)) return [];
+  const r = [];
+  for (const l of Array.isArray(d.lignes) ? d.lignes : []) {
+    if (!l?.benef || (d.type === "transport_admin" && !/ration/i.test(l.nature || ""))) continue;
+    r.push({ nom: String(l.benef).toUpperCase().trim(), date: l.date || d.date || "" });
+  }
+  const deja = new Set(r.map((x) => x.nom));
+  const autres = d.type === "ration" ? d.beneficiaires || [] : d.type === "repas" ? (d.groupe || []).map((g) => g?.nom) : [];
+  for (const n of autres) {
+    const nom = String(n || "").toUpperCase().trim();
+    if (nom && !deja.has(nom)) r.push({ nom, date: d.date || "" });
+  }
+  return r;
+}
+/** Nourritures sans droit : [{ nom, date, libelle }] */
+export function refusNourriture(d, index, cases) {
+  return nourrituresDatees(d).map((x) => ({ ...x, ...droitDuJour(index, cases, x.nom, x.date) })).filter((x) => !x.ok);
+}
+export const moisDesNourritures = (d) => [...new Set(nourrituresDatees(d).map((x) => String(x.date).slice(0, 7)).filter((m) => /^\d{4}-\d{2}$/.test(m)))];
+const ligneRefus = (x) => `${x.nom}${x.date ? ` le ${x.date.split("-").reverse().join("/")}` : ""} (${x.libelle})`;
+export const listeRefusNourriture = (refus) => refus.map(ligneRefus).join(", ");
+export const texteRefusNourriture = (refus) => `Pas de droit à la nourriture selon le planning : ${listeRefusNourriture(refus)}. Voir la chargée RH.`;
+
 export const COLONNES_PRESENCE = ["Nom", "Poste", "Site d'affectation", "Jours de présence", "Repos", "Congés", "Permissions", "Maladie", "Absences", "Non planifiés", "Plus longue série"];
 /** Fichier pour la paie (tableur français : séparateur point-virgule) */
 export function csvPresence(lignes) {

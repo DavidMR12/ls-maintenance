@@ -99,6 +99,12 @@ describe("Grille du planning (serveur)", () => {
     expect(j["23"]).toMatchObject({ c: "R", auto: true, par: "YTE FATIMAH KPILE" });
     expect(j["24"].c).toBe("J");
   });
+  it("cases du calendrier relues par la Caisse et le Pointage", async () => {
+    await saisir({ du: "2026-11-10", au: "2026-11-10", code: "R" });
+    const m = await P.casesDesMois(["2026-11"]);
+    expect(m.get("FOFANA HAROUNA")["2026-11-10"].c).toBe("R");
+    expect((await P.casesDesMois([])).size).toBe(0);
+  });
   it("la série commencée le mois d'avant est vue", async () => {
     await saisir({ du: "2026-10-20", au: "2026-11-10" });
     const r = await saisir({ du: "2026-11-11", au: "2026-11-11" });
