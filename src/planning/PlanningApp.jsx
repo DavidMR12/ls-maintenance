@@ -21,6 +21,7 @@ import {
   controlerInscription, clePlanning, GESTIONNAIRE_PLANNING_DEFAUT,
 } from "../../functions/shared/planning/index.js";
 import { usePlanning, commandePlanning } from "./planning-service";
+import GrilleMois from "./GrilleMois";
 
 const jour = (j) => (j ? j.split("-").reverse().join("/") : "—");
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
@@ -45,6 +46,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
   const gere = estGestionnairePlanning(u, cfg);
   const regle = peutReglerPlanning(u);
   const sites = tousLesSites();
+  const [onglet, setOnglet] = useState("grille");
   const [rubrique, setRubrique] = useState("terrain");
   const [situation, setSituation] = useState("activite");
   const [site, setSite] = useState("");
@@ -79,7 +81,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
           </button>
         </div>
       </header>
-      <main className="max-w-3xl mx-auto px-4 py-4 space-y-3">
+      <main className={`${onglet === "grille" ? "max-w-6xl" : "max-w-3xl"} mx-auto px-4 py-4 space-y-3`}>
         <div className={`rounded-xl border-2 p-3 text-sm flex items-start gap-2 ${cfg.blocage ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
           {cfg.blocage ? <Lock className="w-5 h-5 shrink-0" /> : <Unlock className="w-5 h-5 shrink-0" />}
           <div className="flex-1">
@@ -91,6 +93,13 @@ export default function PlanningApp({ session, onMenu, onToast }) {
           {regle && <button onClick={() => setReglages(true)} className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-3.5 h-3.5" /> Réglages</button>}
         </div>
 
+        <div className="grid grid-cols-2 gap-2">
+          {[["grille", "Planning du mois"], ["inscriptions", "Personnes inscrites"]].map(([k, l]) => (
+            <button key={k} onClick={() => setOnglet(k)} className={`py-2.5 rounded-xl text-sm font-bold border-2 ${onglet === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
+          ))}
+        </div>
+        {onglet === "grille" && <GrilleMois personnes={actifs} sites={sites} gere={gere} onToast={onToast} />}
+        {onglet === "inscriptions" && <>
         <div className="grid grid-cols-2 gap-2">
           {Object.entries(RUBRIQUES_PLANNING).map(([k, r]) => (
             <button key={k} onClick={() => setRubrique(k)} className={`rounded-xl border-2 p-2.5 text-left ${rubrique === k ? "border-ls-blue-700 bg-ls-blue-50" : "border-slate-200 bg-white"}`}>
@@ -123,6 +132,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
               ]} />
           )}
         </Carte>
+        </>}
       </main>
       {inscrire && <FenetreInscription personnes={personnes} docs={docs} sites={sites} onToast={onToast} onClose={() => setInscrire(false)} />}
       {ouverte && <FichePlanning d={ouverte} gere={gere} sites={sites} onToast={onToast} onClose={() => setFiche(null)} />}

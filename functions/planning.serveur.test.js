@@ -77,6 +77,36 @@ const req = (uid, data, { nom = "", c = "", t = false } = {}) => ({ auth: { uid,
 const YTE = ["yte", { nom: "YTE FATIMAH KPILE", c: "SUP" }];
 const ins = (o = {}) => ({ nom: "FOFANA HAROUNA", poste: "chauffeur", site: "Tongon", situation: "activite", debut: "2026-10-29", ...o });
 
+describe("Grille du planning (serveur)", () => {
+  const dg = { nom: "SOULAMA LEONIE", c: "DG" };
+  const saisir = (o = {}, r = YTE) => P.COMMANDES_PLANNING.saisirPlanning(req(r[0], { cles: ["FOFANA HAROUNA"], du: "2026-11-01", au: "2026-11-30", code: "J", ...o }, r[1]));
+  beforeEach(async () => { base.clear(); await P.COMMANDES_PLANNING.inscrirePlanning(req(YTE[0], ins(), YTE[1])); });
+
+  it("seule la RH saisit, et seulement pour une personne inscrite", async () => {
+    await expect(saisir({}, ["dg", dg])).rejects.toThrow(/chargée RH/);
+    await expect(saisir({ cles: ["KONE ALI"], au: "2026-11-02" })).rejects.toThrow(/pas inscrit/);
+    await saisir({ au: "2026-11-02", site: "Tengréla" });
+    const l = base.get("planning_lignes/2026-11_FOFANA HAROUNA").data;
+    expect(l).toMatchObject({ cle: "FOFANA HAROUNA", mois: "2026-11" });
+    expect(l.j["01"]).toMatchObject({ c: "J", s: "Tengréla", par: "YTE FATIMAH KPILE" });
+    expect(dansCollection("planning_journal")).toHaveLength(1);
+  });
+  it("23e jour refusé sans rien écrire, puis repos obligatoire posé à la demande", async () => {
+    expect(await saisir()).toEqual({ refus: [{ nom: "FOFANA HAROUNA", date: "2026-11-23" }] });
+    expect(dansCollection("planning_lignes")).toHaveLength(0);
+    expect(await saisir({ placerRepos: true })).toEqual({ ok: true, poses: 1 });
+    const j = base.get("planning_lignes/2026-11_FOFANA HAROUNA").data.j;
+    expect(j["23"]).toMatchObject({ c: "R", auto: true, par: "YTE FATIMAH KPILE" });
+    expect(j["24"].c).toBe("J");
+  });
+  it("la série commencée le mois d'avant est vue", async () => {
+    await saisir({ du: "2026-10-20", au: "2026-11-10" });
+    const r = await saisir({ du: "2026-11-11", au: "2026-11-11" });
+    expect(r.refus[0].date).toBe("2026-11-11");
+    expect((await saisir({ du: "2026-11-11", au: "2026-11-11", code: "R" })).ok).toBe(true);
+  });
+});
+
 describe("Planning (serveur)", () => {
   beforeEach(() => { base.clear(); });
   it("seule la chargée RH inscrit ; changements de site et de situation tracés ; retrait motivé", async () => {

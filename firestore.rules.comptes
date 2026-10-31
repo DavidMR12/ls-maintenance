@@ -245,6 +245,8 @@ service cloud.firestore {
     // Module Planning (SAF, 29/10/2026) : consultation par tout compte actif, écrit par les fonctions
     match /planning/{id} { allow read: if compteActif(); allow write: if false; }
     match /planning_config/{id} { allow read: if compteActif(); allow write: if false; }
+    match /planning_lignes/{id} { allow read: if compteActif(); allow write: if false; }
+    match /planning_journal/{id} { allow read: if compteActif(); allow write: if false; }
     match /suppressions/{id} { allow read: if compteActif() && (request.auth.token.get('c', '') == 'DG' || request.auth.token.get('t', false) == true); allow write: if false; }
     match /mnt_mouvements/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_alertes_reachat/{id} { allow read: if compteActif(); allow write: if false; }

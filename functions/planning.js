@@ -9,6 +9,10 @@ import {
   nettoyerInscription, controlerInscription, clePlanning, estGestionnairePlanning, peutReglerPlanning, fusionnerConfigPlanning,
   POSTES_PLANNING, SITUATIONS_PLANNING, rubriqueDe, indexPlanning,
 } from "./shared/planning/index.js";
+import {
+  nettoyerSaisie, controlerSaisie, casesDeSaisie, appliquerCases, depassement, placerReposObligatoires, moisAutour, joursDesLignes, lignesParMois,
+  CODES_GRILLE, EFFACER,
+} from "./shared/planning/grille.js";
 
 const db = () => getFirestore();
 class ErreurPlanning extends Error { constructor(code, message) { super(message); this.code = code; } }
@@ -108,4 +112,49 @@ export async function planningSiBlocage() {
   return { cfg, index: indexPlanning((await db().collection("planning").get()).docs.map((x) => x.data())) };
 }
 
-export const COMMANDES_PLANNING = { inscrirePlanning, modifierPlanning, retirerPlanning, enregistrerConfigPlanning };
+/**
+ * Grille du planning (dossier RH du 31/10/2026) : planning_lignes/{AAAA-MM}_{clé} { cle, nom, mois, j: { JJ: { c, s, n, par, at } } }.
+ * Réservée à la RH, personnes inscrites seulement. Un 23e jour de travail d'affilée n'est pas enregistré : la commande renvoie
+ * `refus` [{ nom, date }] sans rien écrire ; avec `placerRepos`, un repos est posé à cette date et le reste est enregistré.
+ */
+async function saisirPlanning(request) {
+  const u = await gestionnaire(request);
+  const s = nettoyerSaisie(request.data);
+  const err = controlerSaisie(s);
+  if (err) refus(err, "invalid-argument");
+  const mois = moisAutour(s.du, s.au);
+  const now = Date.now();
+  const cases = casesDeSaisie(s).map((x) => ({ date: x.date, case: x.case && { ...x.case, par: u.nom, at: now } }));
+  return db().runTransaction(async (tx) => {
+    const fiches = await Promise.all(s.cles.map((c) => tx.get(db().doc(`planning/${c}`))));
+    const absent = fiches.find((f) => !f.exists || f.data().retire);
+    if (absent) refus(`${absent.id} n'est pas inscrit(e) au planning.`, "not-found");
+    const refs = s.cles.flatMap((c) => mois.map((m) => db().doc(`planning_lignes/${m}_${c}`)));
+    const lus = await Promise.all(refs.map((r) => tx.get(r)));
+    const ecritures = []; const refuses = []; let poses = 0;
+    s.cles.forEach((cle, i) => {
+      const lignes = mois.map((m, k) => lus[i * mois.length + k]).filter((x) => x.exists).map((x) => x.data());
+      const avant = joursDesLignes(lignes);
+      let { jours, ecrits } = appliquerCases(avant, cases, { ecraser: s.ecraser });
+      const jourDeTrop = depassement(jours, ecrits);
+      if (jourDeTrop) {
+        if (!s.placerRepos) { refuses.push({ nom: fiches[i].data().nom, date: jourDeTrop }); return; }
+        const r = placerReposObligatoires(jours, ecrits);
+        jours = r.jours; poses += r.poses.length;
+        r.poses.forEach((d) => { jours[d] = { ...jours[d], par: u.nom, at: now }; });
+      }
+      const parMois = lignesParMois(jours, mois);
+      mois.forEach((m, k) => {
+        if (JSON.stringify(parMois[m]) === JSON.stringify(lus[i * mois.length + k].data()?.j || {})) return;
+        ecritures.push([refs[i * mois.length + k], { cle, nom: fiches[i].data().nom, mois: m, j: parMois[m], majLe: now, majPar: signature(u) }]);
+      });
+    });
+    if (refuses.length) return { refus: refuses };
+    ecritures.forEach(([ref, d]) => tx.set(ref, d));
+    tx.set(db().collection("planning_journal").doc(), { at: now, par: signature(u), du: s.du, au: s.au, code: s.code, site: s.site, personnes: s.cles.length, noms: s.cles.slice(0, 20), rotation: s.rotation, poses,
+      action: s.code === EFFACER ? "Jours effacés" : CODES_GRILLE[s.code].libelle });
+    return { ok: true, poses };
+  });
+}
+
+export const COMMANDES_PLANNING = { inscrirePlanning, modifierPlanning, retirerPlanning, enregistrerConfigPlanning, saisirPlanning };
