@@ -255,7 +255,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             onOuvrirDemande={ouvrir} onOperations={voitOperations ? () => aller("operations") : null} />
         )}
         {vue === "operations" && voitOperations && (
-          <Operations config={config} utilisateur={utilisateur} toutes={toutes} onOuvrirDemande={ouvrir} onRetour={() => aller("liste")} onToast={onToast} />
+          <Operations config={config} utilisateur={utilisateur} personnes={personnes} toutes={toutes} onOuvrirDemande={ouvrir} onRetour={() => aller("liste")} onToast={onToast} />
         )}
         {vue === "pneus" && <Pneus {...contexte} />}
         {vue === "param" && utilisateur.payeur && <MonCodeCaisse utilisateur={utilisateur} onToast={onToast} />}

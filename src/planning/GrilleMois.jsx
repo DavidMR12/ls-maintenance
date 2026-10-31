@@ -21,7 +21,17 @@ const moisVoisin = (mois, n) => {
 const libelleMois = (mois) => new Date(`${mois}-01T00:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
 const abrege = (site) => String(site || "").replace(/[^A-Za-zÀ-ÿ]/g, "").slice(0, 3).toUpperCase();
 
-export default function GrilleMois({ personnes, sites, gere, onToast }) {
+/** Filtre sur une personne : tout le personnel, pour que la recherche réponde même si elle n'est pas encore inscrite */
+export function ChoixPersonne({ value, onChange, personnel }) {
+  return (
+    <Select value={value} onChange={(e) => onChange(e.target.value)} className={classeChamp} recherche aria-label="Personne">
+      <option value="">Toutes les personnes</option>
+      {[...personnel].sort((a, b) => a.nom.localeCompare(b.nom)).map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
+    </Select>
+  );
+}
+
+export default function GrilleMois({ personnes, personnel = [], sites, gere, onToast }) {
   const [mois, setMois] = useState(() => new Date().toISOString().slice(0, 7));
   const [vue, setVue] = useState("grille");
   const [lignes, setLignes] = useState(null);
@@ -66,10 +76,7 @@ export default function GrilleMois({ personnes, sites, gere, onToast }) {
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{sites.map((s) => <option key={s}>{s}</option>)}</Select>
-        <Select value={q} onChange={(e) => setQ(e.target.value)} className={classeChamp} recherche aria-label="Personne">
-          <option value="">Toutes les personnes</option>
-          {[...personnes].filter((p) => !site || p.site === site).sort((a, b) => a.nom.localeCompare(b.nom)).map((p) => <option key={p.nom} value={p.nom}>{p.nom} — {POSTES_PLANNING[p.poste]}</option>)}
-        </Select>
+        <ChoixPersonne value={q} onChange={setQ} personnel={personnel} />
       </div>
       {gere && vue === "grille" && (
         <button onClick={() => setSaisie({ cles: rangees.map((r) => r.cle), du: `${mois}-01`, au: jours[jours.length - 1] })} disabled={!rangees.length}
@@ -110,7 +117,7 @@ export default function GrilleMois({ personnes, sites, gere, onToast }) {
                     <td className="px-2 text-center font-black">{r.s.presence}</td>
                   </tr>
                 ))}
-                {!rangees.length && <tr><td colSpan={jours.length + 2} className="p-3 text-slate-500">Personne dans cette liste. Inscrivez d'abord les personnes au planning.</td></tr>}
+                {!rangees.length && <tr><td colSpan={jours.length + 2} className="p-3 text-slate-500">{q ? `${q} n'est pas encore inscrit(e) au planning (onglet « Personnes inscrites »).` : "Personne dans cette liste. Inscrivez d'abord les personnes au planning."}</td></tr>}
               </tbody>
               {rangees.length > 0 && (
                 <tfoot>
@@ -130,7 +137,7 @@ export default function GrilleMois({ personnes, sites, gere, onToast }) {
       ) : (
         <Carte titre="Jours de présence (base de la paie)">
           <button onClick={exporter} disabled={!rangees.length} className="mb-2 px-3 py-2 rounded-lg bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center gap-1.5"><Download className="w-4 h-4" /> Télécharger pour la paie (.csv)</button>
-          <Tableau lignes={rangees} cle={(r) => r.cle} vide="Personne dans cette liste." largeurMin={720}
+          <Tableau lignes={rangees} cle={(r) => r.cle} vide={q ? `${q} n'est pas encore inscrit(e) au planning.` : "Personne dans cette liste."} largeurMin={720}
             colonnes={[
               { titre: "Nom", rendu: (r) => <b>{r.nom}</b> },
               { titre: "Site", rendu: (r) => r.site || "—" },

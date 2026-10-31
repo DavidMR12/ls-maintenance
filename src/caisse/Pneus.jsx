@@ -32,7 +32,7 @@ const STATUTS = {
 const lieuDe = (p, st, depot) => (st === "stock" ? depot : st === "site" ? p.lieu
   : st === "monte" ? [p.immat, p.position].filter(Boolean).join(" · ") : st === "reforme" ? "Réformé" : p.location);
 
-export default function Pneus({ config, utilisateur, toutes, onToast }) {
+export default function Pneus({ config, utilisateur, personnes = [], toutes, onToast }) {
   const [pneus, setPneus] = useState(null);
   const [vue, setVue] = useState("liste");
   const [fiche, setFiche] = useState(null);
@@ -173,7 +173,7 @@ export default function Pneus({ config, utilisateur, toutes, onToast }) {
         </div>
       )}
       {action && (
-        <FenetreMouvement action={action} choisis={choisis} config={config} onToast={onToast}
+        <FenetreMouvement action={action} choisis={choisis} config={config} personnes={personnes} onToast={onToast}
           onClose={(fait) => { setAction(null); if (fait) setSelection(new Set()); }} />
       )}
     </div>
@@ -181,7 +181,7 @@ export default function Pneus({ config, utilisateur, toutes, onToast }) {
 }
 
 /** Envoi vers un site ou retour au dépôt des pneus sélectionnés */
-function FenetreMouvement({ action, choisis, config, onToast, onClose }) {
+function FenetreMouvement({ action, choisis, config, personnes, onToast, onClose }) {
   const [site, setSite] = useState("");
   const [remisA, setRemisA] = useState("");
   const [convoi, setConvoi] = useState("");
@@ -216,7 +216,14 @@ function FenetreMouvement({ action, choisis, config, onToast, onClose }) {
               {config.sites.map((s) => <option key={s}>{s}</option>)}
             </Select>
           </Champ>
-          <Champ label="Remis à" requis><input value={remisA} onChange={(e) => setRemisA(e.target.value)} placeholder="Nom de la personne qui reçoit les pneus" className={classeChamp} /></Champ>
+          <Champ label="Remis à" requis>
+            {personnes.length ? (
+              <Select value={remisA} onChange={(e) => setRemisA(e.target.value)} className={classeChamp} recherche aria-label="Remis à">
+                <option value="">Rechercher la personne…</option>
+                {personnes.map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
+              </Select>
+            ) : <input value={remisA} onChange={(e) => setRemisA(e.target.value)} placeholder="Nom de la personne qui reçoit les pneus" className={classeChamp} />}
+          </Champ>
           <Champ label="Camion de transport"><input value={convoi} onChange={(e) => setConvoi(e.target.value)} placeholder="ex. 443WWCI01" autoCapitalize="characters" className={classeChamp} /></Champ>
         </>
       ) : (

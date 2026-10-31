@@ -58,7 +58,7 @@ export function FicheMouvement({ m, onClose }) {
   );
 }
 
-export default function Operations({ config, utilisateur, toutes, onOuvrirDemande, onRetour, onToast }) {
+export default function Operations({ config, utilisateur, personnes = [], toutes, onOuvrirDemande, onRetour, onToast }) {
   const estN1 = utilisateur.roles.includes("N1") && !utilisateur.roles.some((r) => ["RAF", "DG", "CAISSE"].includes(r));
   const [periode, setPeriode] = useState(() => periodeRaccourci("jour", aujourdhui()));
   const [f, setF] = useState({ site: "", service: "", nature: "", statut: "", compte: "", q: "" });
@@ -132,7 +132,10 @@ export default function Operations({ config, utilisateur, toutes, onOuvrirDemand
             <option value="">Tous les moyens de paiement</option>
             {ORDRE_COMPTES.map((c) => <option key={c} value={c}>{COMPTES[c].nom}</option>)}
           </Select>
-          <input type="search" value={f.q} onChange={(e) => set("q", e.target.value)} placeholder="Demandeur ou bénéficiaire" className={classeChamp} />
+          <Select value={f.q} onChange={(e) => set("q", e.target.value)} className={classeChamp} recherche aria-label="Demandeur ou bénéficiaire">
+            <option value="">Tous les demandeurs et bénéficiaires</option>
+            {personnes.map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
+          </Select>
         </div>
       </Carte>
 

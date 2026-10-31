@@ -6,10 +6,9 @@
 // personnel défini ici par l'administrateur (plus de mot de passe commun depuis octobre 2026) ;
 // DG : mot de passe personnel.
 // =====================================================================
-import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 import Select from "./Select";
 import React, { useEffect, useState } from "react";
-import { Users, Loader2, Plus, KeyRound, Search, Check } from "lucide-react";
+import { Users, Loader2, Plus, KeyRound, Check } from "lucide-react";
 import {
   appeler, messageErreur, suivreUtilisateurs, suivreEtatMotDePasseCaisse, LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
 } from "./session";
@@ -264,7 +263,7 @@ export default function Comptes({ session }) {
   const existants = new Set((utilisateurs || []).map((u) => u.nom));
   const restants = comptesInitiaux.comptes.filter((c) => !existants.has(c.nom.toUpperCase()));
   const sansMdp = (utilisateurs || []).filter((u) => u.actif !== false && sorte(u) === "a_definir");
-  const visibles = (utilisateurs || []).filter((u) => !recherche || correspondRecherche({ libelle: u.nom }, recherche));
+  const visibles = (utilisateurs || []).filter((u) => !recherche || u.nom === recherche);
 
   const creerListe = async () => {
     if (!confirm(`Créer ${restants.length} compte(s) de la liste validée ?`)) return;
@@ -315,11 +314,11 @@ export default function Comptes({ session }) {
         </button>
       )}
 
-      <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher…"
-          className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-white" />
-      </div>
+      <Select value={recherche} onChange={(e) => setRecherche(e.target.value)} recherche aria-label="Compte"
+        className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-white">
+        <option value="">Tous les comptes</option>
+        {[...(utilisateurs || [])].sort((a, b) => a.nom.localeCompare(b.nom)).map((u) => <option key={u.uid} value={u.nom}>{u.nom}</option>)}
+      </Select>
 
       {utilisateurs === null ? (
         <Loader2 className="w-6 h-6 animate-spin text-ls-orange-500 mx-auto" />

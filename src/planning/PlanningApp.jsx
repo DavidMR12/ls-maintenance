@@ -20,7 +20,7 @@ import {
   controlerInscription, clePlanning, GESTIONNAIRE_PLANNING_DEFAUT,
 } from "../../functions/shared/planning/index.js";
 import { usePlanning, commandePlanning } from "./planning-service";
-import GrilleMois from "./GrilleMois";
+import GrilleMois, { ChoixPersonne } from "./GrilleMois";
 
 const jour = (j) => (j ? j.split("-").reverse().join("/") : "—");
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
@@ -97,7 +97,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
             <button key={k} onClick={() => setOnglet(k)} className={`py-2.5 rounded-xl text-sm font-bold border-2 ${onglet === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
           ))}
         </div>
-        {onglet === "grille" && <GrilleMois personnes={actifs} sites={sites} gere={gere} onToast={onToast} />}
+        {onglet === "grille" && <GrilleMois personnes={actifs} personnel={personnes} sites={sites} gere={gere} onToast={onToast} />}
         {onglet === "inscriptions" && <>
         <div className="grid grid-cols-2 gap-2">
           {Object.entries(RUBRIQUES_PLANNING).map(([k, r]) => (
@@ -116,15 +116,12 @@ export default function PlanningApp({ session, onMenu, onToast }) {
         )}
         <div className="grid grid-cols-2 gap-2">
           <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{sites.map((s) => <option key={s}>{s}</option>)}</Select>
-          <Select value={q} onChange={(e) => setQ(e.target.value)} className={classeChamp} recherche aria-label="Personne">
-          <option value="">Toutes les personnes</option>
-          {[...actifs].filter((p) => !site || p.site === site).sort((a, b) => a.nom.localeCompare(b.nom)).map((p) => <option key={p.nom} value={p.nom}>{p.nom} — {POSTES_PLANNING[p.poste]}</option>)}
-        </Select>
+          <ChoixPersonne value={q} onChange={setQ} personnel={personnes} />
         </div>
         {gere && <button onClick={() => setInscrire(true)} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Inscrire une personne au planning</button>}
         <Carte titre={`${lignes.length} personne(s)`}>
           {!pret ? <p className="text-sm text-slate-500">Chargement…</p> : (
-            <Tableau lignes={lignes} cle={(d) => d.id} onLigne={(d) => setFiche(d.id)} vide="Personne dans cette liste." largeurMin={560}
+            <Tableau lignes={lignes} cle={(d) => d.id} onLigne={(d) => setFiche(d.id)} vide={q ? `${q} n'est pas encore inscrit(e) au planning, ou pas dans cette liste.` : "Personne dans cette liste."} largeurMin={560}
               colonnes={[
                 { titre: "Nom", rendu: (d) => <b>{d.nom}</b> },
                 { titre: "Poste", rendu: (d) => POSTES_PLANNING[d.poste] },

@@ -636,14 +636,12 @@ function Reglages({ config, participants, onToast }) {
 function EditeurEquipe({ participants, utilisateurs, personnel, onToast }) {
   const [membres, setMembres] = useState(participants || []);
   useEffect(() => setMembres(participants || []), [participants]);
-  const [filtre, setFiltre] = useState("");
   const [enCours, setEnCours] = useState(false);
   const compteDe = (nom) => utilisateurs.find((u) => u.actif !== false && u.nom === nom)?.uid || null;
   const candidats = useMemo(() => {
     const vus = new Set(membres.map((m) => m.nom));
-    const q = filtre.trim().toUpperCase();
-    return personnel.filter((p) => !vus.has(p.nom) && (!q || p.nom.includes(q) || String(p.site || "").toUpperCase().includes(q) || String(p.categorie || "").includes(q))).slice(0, 40);
-  }, [personnel, membres, filtre]);
+    return personnel.filter((p) => !vus.has(p.nom)).sort((a, b) => a.nom.localeCompare(b.nom));
+  }, [personnel, membres]);
   const ajouter = (p) => setMembres((l) => [...l, { nom: p.nom, uid: compteDe(p.nom), fonction: p.poste || "" }]);
   // Ajout en bloc par catégorie de la paie (ex. tous les conducteurs)
   const categories = [...new Set(personnel.map((p) => p.categorie).filter(Boolean))].sort();
@@ -679,15 +677,12 @@ function EditeurEquipe({ participants, utilisateurs, personnel, onToast }) {
             </button>
           ))}
         </div>
-        <input value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder="Chercher dans le personnel (nom, site, catégorie)…" className={`${classeChamp} mt-2`} />
-        <ul className="divide-y divide-slate-100 max-h-56 overflow-y-auto">
-          {candidats.map((p) => (
-            <li key={p.nom} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-              <span className="min-w-0 truncate">{p.nom} <span className="text-xs text-slate-500">{[p.poste, p.site].filter(Boolean).join(" · ")}</span></span>
-              <button onClick={() => ajouter(p)} className="px-2 py-1 rounded-md bg-ls-blue-50 text-ls-blue-700 text-xs font-bold">Ajouter</button>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-2">
+          <Select value="" onChange={(e) => { const p = candidats.find((x) => x.nom === e.target.value); if (p) ajouter(p); }} className={classeChamp} recherche aria-label="Ajouter une personne">
+            <option value="">Ajouter une personne…</option>
+            {candidats.map((p) => <option key={p.nom} value={p.nom}>{p.nom}{[p.poste, p.site].filter(Boolean).length ? ` — ${[p.poste, p.site].filter(Boolean).join(" · ")}` : ""}</option>)}
+          </Select>
+        </div>
       </div>
       <button onClick={enregistrer} disabled={enCours} className="w-full py-2.5 rounded-lg bg-emerald-600 text-white font-bold text-sm disabled:opacity-50">
         {enCours ? "Enregistrement…" : "Enregistrer la liste"}

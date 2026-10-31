@@ -1114,7 +1114,7 @@ function EditeurGroupe({ groupe, personnes, mobile, onChange }) {
         {groupe.map((p, i) => (
           <div key={i} className="rounded-xl border-2 border-slate-200 p-2 space-y-1.5">
             <div className="flex gap-2">
-              <input value={p.nom} onChange={(e) => maj(i, { nom: e.target.value })} list="caisse-personnes" placeholder="Nom et prénom" className={`${classeSaisie} flex-1 min-w-0`} />
+              <div className="flex-1 min-w-0"><SelectPersonne valeur={p.nom} personnes={personnes} vide="Choisir la personne" onChange={(nom) => maj(i, { nom })} /></div>
               <button type="button" onClick={() => onChange(groupe.filter((_, j) => j !== i))} aria-label="Retirer" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 shrink-0"><X className="w-4 h-4" /></button>
             </div>
             <div className="flex gap-2">
@@ -1126,7 +1126,6 @@ function EditeurGroupe({ groupe, personnes, mobile, onChange }) {
           </div>
         ))}
         {!groupe.length && <p className="text-xs text-slate-500">Ajoutez les personnes ci-dessous.</p>}
-        <datalist id="caisse-personnes">{personnes.map((p) => <option key={p.nom} value={p.nom} />)}</datalist>
       </div>
 
       <div className="flex flex-wrap gap-2">

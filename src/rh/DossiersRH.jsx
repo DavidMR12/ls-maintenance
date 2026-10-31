@@ -101,7 +101,7 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
   if (sal) return <FicheSalarie u={u} salarie={sal} pieces={pieces} referentiel={referentiel} personnes={personnes} onToast={onToast} onRetour={() => setOuvert(null)} />;
 
   const lignes = salaries.map((s) => ({ s, c: completude(s, pieces, referentiel, jour) }))
-    .filter(({ s }) => !recherche || cleNom(`${s.nom} ${s.matricule} ${s.poste}`).includes(cleNom(recherche)))
+    .filter(({ s }) => !recherche || s.matricule === recherche)
     .filter(({ s }) => !groupe || s.groupe === groupe)
     .filter(({ s, c }) => (filtre === "incomplet" ? !c.complet && s.statut !== "sorti" : filtre === "verifier" ? c.aVerifier.length || pieces.some((p) => p.matricule === s.matricule && p.statut === "a_verifier")
       : filtre === "expire" ? c.expirees.length : filtre === "sortis" ? s.statut === "sorti"
@@ -132,7 +132,10 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
         </Carte>
       ) : (<>
         <div className="flex gap-2">
-          <div className="relative flex-1"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Nom, matricule, poste" className={`${classeChamp} pl-9`} /></div>
+          <div className="flex-1 min-w-0"><Select value={recherche} onChange={(e) => setRecherche(e.target.value)} className={classeChamp} recherche aria-label="Salarié">
+            <option value="">Tous les salariés</option>
+            {[...salaries].sort((a, b) => a.nom.localeCompare(b.nom)).map((s) => <option key={s.matricule} value={s.matricule}>{s.nom} — {s.matricule}{s.poste ? ` — ${s.poste}` : ""}</option>)}
+          </Select></div>
           <button onClick={() => setCreation(true)} title="Nouvelle fiche" className="px-3 rounded-lg bg-ls-blue-700 text-white"><Plus className="w-5 h-5" /></button>
         </div>
         <div className="grid grid-cols-2 gap-2">

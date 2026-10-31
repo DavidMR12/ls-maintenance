@@ -12,7 +12,6 @@ import Select from "../Select";
 import Tableau, { Pastille } from "../Tableau";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { appeler, messageErreur } from "../session";
-import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import {
   SORTES_SIGNALEMENT, MOTIFS_SIGNALEMENT, STATUTS_SIGNALEMENT, SORTES_COURRIER, STATUTS_COURRIER, POPULATIONS,
   nettoyerSignalement, controlerSignalement, compteursCourriers, totauxParPopulation, peutSignalerRH,
@@ -173,13 +172,16 @@ function Recus({ sigs, onFiche }) {
   const [statut, setStatut] = useState("ouverts");
   const [q, setQ] = useState("");
   const l = sigs.filter((s) => (!sorte || s.sorte === sorte) && (statut === "tous" || (statut === "ouverts" ? s.statut !== "clos" : s.statut === statut))
-    && (!q || correspondRecherche({ libelle: [s.personne?.nom, s.site, s.motif, s.description, s.par?.nom].join(" ") }, q)));
+    && (!q || s.personne?.nom === q));
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
         <Select value={sorte} onChange={(e) => setSorte(e.target.value)} className={classeChamp} aria-label="Type"><option value="">Tous les types</option><option value="signalement">Signalements</option><option value="maladie">Maladie</option></Select>
         <Select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp} aria-label="Suite"><option value="ouverts">À traiter</option>{Object.entries(STATUTS_SIGNALEMENT).map(([k, s]) => <option key={k} value={k}>{s.libelle}</option>)}<option value="tous">Tous</option></Select>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" className={classeChamp} />
+        <Select value={q} onChange={(e) => setQ(e.target.value)} className={classeChamp} recherche aria-label="Personne">
+          <option value="">Toutes les personnes</option>
+          {[...new Set(sigs.map((x) => x.personne?.nom).filter(Boolean))].sort().map((n) => <option key={n}>{n}</option>)}
+        </Select>
       </div>
       <Tableau lignes={l} vide="Aucun signalement." onLigne={onFiche} colonnes={[
         { titre: "Reçu le", rendu: (x) => quand(x.at) },
@@ -197,7 +199,7 @@ function Recus({ sigs, onFiche }) {
 function Courriers({ cous, onFiche, onNouveau }) {
   const [sorte, setSorte] = useState("");
   const [q, setQ] = useState("");
-  const l = cous.filter((c) => (!sorte || c.sorte === sorte) && (!q || correspondRecherche({ libelle: [c.personne?.nom, c.objet, c.site, c.par?.nom].join(" ") }, q)));
+  const l = cous.filter((c) => (!sorte || c.sorte === sorte) && (!q || c.personne?.nom === q));
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
@@ -206,7 +208,10 @@ function Courriers({ cous, onFiche, onNouveau }) {
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Select value={sorte} onChange={(e) => setSorte(e.target.value)} className={classeChamp} aria-label="Type"><option value="">Tous les courriers</option>{Object.entries(SORTES_COURRIER).map(([k, s]) => <option key={k} value={k}>{s.libelle}</option>)}</Select>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" className={classeChamp} />
+        <Select value={q} onChange={(e) => setQ(e.target.value)} className={classeChamp} recherche aria-label="Personne">
+          <option value="">Toutes les personnes</option>
+          {[...new Set(cous.map((x) => x.personne?.nom).filter(Boolean))].sort().map((n) => <option key={n}>{n}</option>)}
+        </Select>
       </div>
       <Tableau lignes={l} vide="Aucun courrier." onLigne={onFiche} classeLigne={(c) => (c.annule ? "opacity-50" : "")} colonnes={[
         { titre: "Date", rendu: (x) => jour(x.date) },
