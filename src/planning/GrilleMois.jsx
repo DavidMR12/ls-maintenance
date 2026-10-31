@@ -8,7 +8,6 @@ import Select from "../Select";
 import Tableau from "../Tableau";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
-import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import { POSTES_PLANNING, clePlanning } from "../../functions/shared/planning/index.js";
 import {
   CODES_GRILLE, EFFACER, MAX_JOURS_AFFILEE, estTravail, joursDuMois, joursDesLignes, syntheseMois, serieA, csvPresence, nettoyerSaisie, controlerSaisie,
@@ -39,7 +38,7 @@ export default function GrilleMois({ personnes, sites, gere, onToast }) {
   }, [lignes]);
   const rangees = useMemo(() => personnes
     .filter((p) => !site || p.site === site)
-    .filter((p) => !q || correspondRecherche({ libelle: `${p.nom} ${POSTES_PLANNING[p.poste]}` }, q))
+    .filter((p) => !q || p.nom === q)
     .sort((a, b) => (a.site || "").localeCompare(b.site || "") || a.nom.localeCompare(b.nom))
     .map((p) => {
       const j = joursDesLignes(parCle.get(clePlanning(p.nom)));
@@ -67,7 +66,10 @@ export default function GrilleMois({ personnes, sites, gere, onToast }) {
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{sites.map((s) => <option key={s}>{s}</option>)}</Select>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, poste…" className={classeChamp} />
+        <Select value={q} onChange={(e) => setQ(e.target.value)} className={classeChamp} recherche aria-label="Personne">
+          <option value="">Toutes les personnes</option>
+          {[...personnes].filter((p) => !site || p.site === site).sort((a, b) => a.nom.localeCompare(b.nom)).map((p) => <option key={p.nom} value={p.nom}>{p.nom} — {POSTES_PLANNING[p.poste]}</option>)}
+        </Select>
       </div>
       {gere && vue === "grille" && (
         <button onClick={() => setSaisie({ cles: rangees.map((r) => r.cle), du: `${mois}-01`, au: jours[jours.length - 1] })} disabled={!rangees.length}

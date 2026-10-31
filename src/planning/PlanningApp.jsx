@@ -15,7 +15,6 @@ import { suivrePersonnel } from "../caisse/caisse-service";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
 import { personnesOps, estChauffeur } from "../../functions/shared/operations/index.js";
 import { tousLesSites } from "../../functions/shared/sites.js";
-import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import {
   POSTES_PLANNING, RUBRIQUES_PLANNING, SITUATIONS_PLANNING, estGestionnairePlanning, peutReglerPlanning, nettoyerInscription,
   controlerInscription, clePlanning, GESTIONNAIRE_PLANNING_DEFAUT,
@@ -59,7 +58,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
     .filter((d) => (d.rubrique || (d.poste === "administratif" ? "administratif" : "terrain")) === rubrique)
     .filter((d) => rubrique !== "terrain" || d.situation === situation)
     .filter((d) => !site || d.site === site)
-    .filter((d) => !q || correspondRecherche({ libelle: `${d.nom} ${POSTES_PLANNING[d.poste]} ${d.site}` }, q))
+    .filter((d) => !q || d.nom === q)
     .sort((a, b) => (a.site || "").localeCompare(b.site || "") || a.nom.localeCompare(b.nom));
   const compte = (r, s) => actifs.filter((d) => (d.rubrique || "terrain") === r && (!s || d.situation === s)).length;
   const gestionnaire = cfg.gestionnaires[0]?.nom || GESTIONNAIRE_PLANNING_DEFAUT;
@@ -117,7 +116,10 @@ export default function PlanningApp({ session, onMenu, onToast }) {
         )}
         <div className="grid grid-cols-2 gap-2">
           <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{sites.map((s) => <option key={s}>{s}</option>)}</Select>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, poste…" className={classeChamp} />
+          <Select value={q} onChange={(e) => setQ(e.target.value)} className={classeChamp} recherche aria-label="Personne">
+          <option value="">Toutes les personnes</option>
+          {[...actifs].filter((p) => !site || p.site === site).sort((a, b) => a.nom.localeCompare(b.nom)).map((p) => <option key={p.nom} value={p.nom}>{p.nom} — {POSTES_PLANNING[p.poste]}</option>)}
+        </Select>
         </div>
         {gere && <button onClick={() => setInscrire(true)} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Inscrire une personne au planning</button>}
         <Carte titre={`${lignes.length} personne(s)`}>
