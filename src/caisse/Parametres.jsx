@@ -1,4 +1,4 @@
-// Paramètres de la caisse : modifiables par la DG, consultables par les autres.
+// Paramètres de la caisse : modifiables par la DG, consultables par les autres (la RAF ajoute une personne au personnel).
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
 import { Plus, Trash2, Save, Loader2, Lock, Users, Download } from "lucide-react";
@@ -12,7 +12,7 @@ const copie = (c) => JSON.parse(JSON.stringify(c));
 const lignes = (l) => (l || []).join("\n");
 const versListe = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
 
-export default function Parametres({ config, utilisateurs, personnel, sitesAjoutes = [], onToast, lectureSeule }) {
+export default function Parametres({ config, utilisateurs, personnel, sitesAjoutes = [], onToast, lectureSeule, ajoutPersonne }) {
   const [c, setC] = useState(() => copie(config));
   const [modifie, setModifie] = useState(false);
   const [enCours, setEnCours] = useState(false);
@@ -39,13 +39,20 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
   const equipe = utilisateurs.filter((u) => u.roleCaisse && u.actif !== false);
 
   return (
-    <fieldset disabled={ro || enCours} className="space-y-4 min-w-0">
+    <div className="space-y-4 min-w-0">
       <h2 className="text-xl font-black text-ls-blue-700">Paramètres de la caisse</h2>
       {ro && (
         <div className="flex items-start gap-2 rounded-xl bg-slate-100 border-2 border-slate-200 p-3 text-sm text-slate-700">
-          <Lock className="w-4 h-4 mt-0.5 shrink-0" /> Consultation seulement : les paramètres sont modifiés par la Direction générale.
+          <Lock className="w-4 h-4 mt-0.5 shrink-0" /> {ajoutPersonne
+            ? "Consultation seulement, sauf l’ajout d’une personne au personnel : les autres paramètres sont modifiés par la Direction générale."
+            : "Consultation seulement : les paramètres sont modifiés par la Direction générale."}
         </div>
       )}
+
+      {/* Hors du fieldset : la RAF, en consultation pour le reste, peut ajouter une personne */}
+      <CartePersonnel personnel={personnel} sites={config.sites} onToast={onToast} lectureSeule={ro} ajoutPersonne={ajoutPersonne} />
+
+      <fieldset disabled={ro || enCours} className="space-y-4 min-w-0">
 
       <Carte titre="Général">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -192,8 +199,6 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
 
       <CarteSites sites={config.sites} ajouts={sitesAjoutes} onToast={onToast} lectureSeule={ro} />
 
-      <CartePersonnel personnel={personnel} sites={config.sites} onToast={onToast} lectureSeule={ro} />
-
       <Carte titre="Équipe">
         <p className="text-xs text-slate-500">L’équipe de la caisse, ce sont les comptes avec un rôle Caisse (écran Comptes de la Direction).</p>
         <ul className="divide-y divide-slate-100">
@@ -217,7 +222,8 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
           </div>
         </div>
       )}
-    </fieldset>
+      </fieldset>
+    </div>
   );
 }
 
@@ -238,7 +244,7 @@ const depuisTexte = (t) => String(t || "").split("\n").map((l) => {
 }).filter((p) => p.nom);
 
 /** Liste du personnel proposée dans les demandes (bénéficiaire, rations) */
-function CartePersonnel({ personnel, sites, onToast, lectureSeule }) {
+function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne }) {
   const [texte, setTexte] = useState(null);
   const [nouveau, setNouveau] = useState({ nom: "", poste: "CHAUFFEUR POIDS LOURD", categorie: "CONDUITE POIDS LOURDS", site: "" });
   const categories = [...new Set([...(personnel?.personnel || []).map((p) => p.categorie), "CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"])].filter(Boolean).sort();
@@ -261,6 +267,19 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule }) {
     }
   };
 
+  const ajouter = async () => {
+    setEnCours(true);
+    try {
+      const r = await commandeCaisse("ajouterPersonne", { personne: nouveau });
+      onToast(`${r.nom} ajouté(e) : ${r.nombre} personne(s)`);
+      setNouveau((x) => ({ ...x, nom: "" }));
+    } catch (e) {
+      onToast("❌ " + messageErreur(e), "err");
+    } finally {
+      setEnCours(false);
+    }
+  };
+
   return (
     <Carte titre="Personnel (bénéficiaires)">
       <p className="text-xs text-slate-500">
@@ -275,9 +294,9 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule }) {
             : <span className="text-orange-700 font-bold">Liste pas encore chargée.</span>}
         </div>
       )}
-      {!lectureSeule && (
+      {(!lectureSeule || ajoutPersonne) && (
         <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
+          {!lectureSeule && <div className="flex flex-wrap gap-2">
             {!liste.length && (
               <button type="button" disabled={enCours} onClick={() => envoyer({}, "Liste chargée")}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">
@@ -288,7 +307,7 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule }) {
               <button type="button" onClick={() => setTexte(versTexte(liste))}
                 className="px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm">Modifier la liste</button>
             )}
-          </div>
+          </div>}
           {liste.length > 0 && texte === null && (
             <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
               <div className="text-xs font-black uppercase text-slate-500">Ajouter une personne (chauffeur, nouvel employé…)</div>
@@ -304,7 +323,7 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule }) {
                 </Select>
               </div>
               <button type="button" disabled={enCours || nouveau.nom.trim().length < 3}
-                onClick={() => envoyer({ personnel: [...liste, nouveau] }, `${nouveau.nom.trim().toUpperCase()} ajouté(e)`).then((ok) => ok && setNouveau((x) => ({ ...x, nom: "" })))}
+                onClick={ajouter}
                 className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
                 {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Ajouter à la liste
               </button>

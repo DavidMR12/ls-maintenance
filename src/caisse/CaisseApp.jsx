@@ -17,6 +17,7 @@ import {
   groupePriorite, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, montantPaye, resteAPayer, acomptesDe,
+  peutAjouterPersonne,
 } from "../../functions/shared/caisse/index.js";
 import MonCodeCaisse from "./CodeCaisse";
 import {
@@ -258,7 +259,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
         )}
         {vue === "pneus" && <Pneus {...contexte} />}
         {vue === "param" && utilisateur.payeur && <MonCodeCaisse utilisateur={utilisateur} onToast={onToast} />}
-        {vue === "param" && <Parametres {...contexte} personnel={personnel} sitesAjoutes={sitesAjoutes} lectureSeule={!estDG && !session.support} />}
+        {vue === "param" && <Parametres {...contexte} personnel={personnel} sitesAjoutes={sitesAjoutes} lectureSeule={!estDG && !session.support} ajoutPersonne={peutAjouterPersonne({ ...utilisateur, support: session.support })} />}
       </main>
 
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">

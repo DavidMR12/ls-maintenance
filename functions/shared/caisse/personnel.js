@@ -24,3 +24,17 @@ export function validerPersonnel(liste) {
   if (personnel.length > 2000) erreurs.push("Liste trop longue (2 000 personnes au maximum).");
   return { personnel, erreurs };
 }
+
+/** Ajout d'une personne (chauffeur, nouvel employé) : accessible à la RAF, qui ne modifie pas le reste de la liste */
+export const peutAjouterPersonne = (u) => u.roles.includes("DG") || u.roles.includes("RAF") || !!u.support;
+
+/** Ajoute une personne à la liste : personne d'autre n'est modifié, un nom déjà présent est refusé */
+export function ajouterPersonne(liste, p) {
+  const { personnel, erreurs } = validerPersonnel([p]);
+  if (erreurs.length) return { personnel: liste, erreurs: [net(p?.nom) ? erreurs[0] : "Nom obligatoire."] };
+  const nouveau = personnel[0];
+  if (liste.some((x) => x.nom === nouveau.nom)) {
+    return { personnel: liste, erreurs: [`${nouveau.nom} est déjà dans la liste. Pour un homonyme, ajoutez un chiffre (ex. ${nouveau.nom} 2).`] };
+  }
+  return { personnel: [...liste, nouveau], nom: nouveau.nom, erreurs: [] };
+}
