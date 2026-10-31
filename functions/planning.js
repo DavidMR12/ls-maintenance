@@ -51,6 +51,34 @@ async function inscrirePlanning(request) {
   return { ok: true, id: ref.id };
 }
 
+/** Inscription de plusieurs personnes avec les mêmes site et dates ; le poste est propre à chacune ; les déjà inscrites sont laissées */
+async function inscrirePlanningGroupe(request) {
+  const u = await gestionnaire(request);
+  const liste = Array.isArray(request.data?.personnes) ? request.data.personnes : [];
+  if (!liste.length) refus("Cocher au moins une personne.", "invalid-argument");
+  if (liste.length > 400) refus("400 personnes au maximum par inscription.", "invalid-argument");
+  const commun = request.data?.commun || {};
+  const fiches = liste.map((x) => nettoyerInscription({ ...commun, nom: x?.nom, poste: x?.poste }));
+  for (const p of fiches) {
+    const err = controlerInscription(p);
+    if (err) refus(p.nom ? `${p.nom} : ${err}` : err, "invalid-argument");
+  }
+  const now = Date.now();
+  return db().runTransaction(async (tx) => {
+    const refs = fiches.map((p) => db().doc(`planning/${clePlanning(p.nom)}`));
+    const lus = await Promise.all(refs.map((r) => tx.get(r)));
+    const deja = [];
+    let inscrits = 0;
+    fiches.forEach((p, i) => {
+      if (lus[i].exists && !lus[i].data().retire) { deja.push(p.nom); return; }
+      const histo = [...(lus[i].exists ? lus[i].data().histo || [] : []), { at: now, par: signature(u), action: `Inscription : ${resume(p)}`, note: p.note }];
+      tx.set(refs[i], { ...p, rubrique: rubriqueDe(p.poste), retire: false, inscritLe: now, inscritPar: signature(u), majLe: now, majPar: signature(u), histo });
+      inscrits++;
+    });
+    return { inscrits, deja };
+  });
+}
+
 /** Changement de site, de situation (activité / repos), de poste ou de dates ; tracé champ par champ */
 async function modifierPlanning(request) {
   const u = await gestionnaire(request);
@@ -162,4 +190,4 @@ async function saisirPlanning(request) {
   });
 }
 
-export const COMMANDES_PLANNING = { inscrirePlanning, modifierPlanning, retirerPlanning, enregistrerConfigPlanning, saisirPlanning };
+export const COMMANDES_PLANNING = { inscrirePlanning, inscrirePlanningGroupe, modifierPlanning, retirerPlanning, enregistrerConfigPlanning, saisirPlanning };

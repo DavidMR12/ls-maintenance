@@ -8,6 +8,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { User, Plus, Settings, Lock, Unlock } from "lucide-react";
 import Select from "../Select";
+import ListeCoches from "../ListeCoches";
 import Tableau from "../Tableau";
 import Logo from "../Logo";
 import { suivreUtilisateurs, messageErreur } from "../session";
@@ -118,7 +119,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
           <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{sites.map((s) => <option key={s}>{s}</option>)}</Select>
           <ChoixPersonne value={q} onChange={setQ} personnel={personnes} />
         </div>
-        {gere && <button onClick={() => setInscrire(true)} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Inscrire une personne au planning</button>}
+        {gere && <button onClick={() => setInscrire(true)} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Inscrire au planning (une, plusieurs ou toutes)</button>}
         <Carte titre={`${lignes.length} personne(s)`}>
           {!pret ? <p className="text-sm text-slate-500">Chargement…</p> : (
             <Tableau lignes={lignes} cle={(d) => d.id} onLigne={(d) => setFiche(d.id)} vide={q ? `${q} n'est pas encore inscrit(e) au planning, ou pas dans cette liste.` : "Personne dans cette liste."} largeurMin={560}
@@ -140,10 +141,10 @@ export default function PlanningApp({ session, onMenu, onToast }) {
   );
 }
 
-function ChampsInscription({ v, setV, sites }) {
+function ChampsInscription({ v, setV, sites, posteFacultatif = false }) {
   return (<>
     <div className="grid grid-cols-2 gap-2">
-      <Champ label="Poste" requis><Select value={v.poste} onChange={(e) => setV({ ...v, poste: e.target.value })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(POSTES_PLANNING).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
+      <Champ label="Poste" requis={!posteFacultatif}><Select value={v.poste} onChange={(e) => setV({ ...v, poste: e.target.value })} className={classeChamp}><option value="">{posteFacultatif ? "Selon la liste du personnel" : "Choisir…"}</option>{Object.entries(POSTES_PLANNING).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
       <Champ label="Situation" requis><Select value={v.situation} onChange={(e) => setV({ ...v, situation: e.target.value })} className={classeChamp} recherche={false}>{Object.entries(SITUATIONS_PLANNING).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
     </div>
     <Champ label={v.situation === "repos" && v.poste !== "administratif" ? "Site d'affectation (facultatif en repos)" : "Site d'affectation"} requis={v.situation === "activite" || v.poste === "administratif"}>
@@ -157,28 +158,35 @@ function ChampsInscription({ v, setV, sites }) {
 }
 
 function FenetreInscription({ personnes, docs, sites, onToast, onClose }) {
-  const [v, setV] = useState({ nom: "", poste: "", site: "", debut: aujourdhui(), finPrevue: "", situation: "activite", note: "" });
+  const [noms, setNoms] = useState([]);
+  const [v, setV] = useState({ poste: "", site: "", debut: aujourdhui(), finPrevue: "", situation: "activite", note: "" });
   const [envoi, setEnvoi] = useState(false);
   const actifs = new Set(docs.filter((d) => !d.retire).map((d) => clePlanning(d.nom)));
   const libres = personnes.filter((p) => !actifs.has(clePlanning(p.nom))).sort((a, b) => a.nom.localeCompare(b.nom));
-  const erreur = controlerInscription(nettoyerInscription(v));
+  // Poste choisi pour tout le groupe, sinon celui de la liste du personnel
+  const cochees = noms.map((nom) => { const p = libres.find((x) => x.nom === nom); return { nom, poste: v.poste || posteDevine(p) }; });
+  const sansPoste = cochees.filter((p) => !p.poste);
+  const erreur = !cochees.length ? "Cocher au moins une personne." : sansPoste.length
+    ? `Poste à choisir pour : ${sansPoste.slice(0, 5).map((p) => p.nom).join(", ")}${sansPoste.length > 5 ? ` et ${sansPoste.length - 5} autre(s)` : ""}.`
+    : controlerInscription(nettoyerInscription({ ...v, nom: cochees[0].nom, poste: cochees[0].poste }));
   const go = async () => {
     setEnvoi(true);
-    try { await commandePlanning("inscrirePlanning", v); onToast(`✅ ${v.nom} inscrit(e) au planning`); onClose(); }
-    catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
+    try {
+      const r = await commandePlanning("inscrirePlanningGroupe", { personnes: cochees, commun: v });
+      onToast(`✅ ${r.inscrits} personne(s) inscrite(s) au planning${r.deja.length ? ` ; ${r.deja.length} déjà inscrite(s)` : ""}`);
+      onClose();
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
   };
   return (
     <Fenetre titre="Inscrire au planning" onClose={onClose}>
-      <Champ label="Personne (liste du personnel)" requis>
-        <Select value={v.nom} recherche className={classeChamp} onChange={(e) => { const p = personnes.find((x) => x.nom === e.target.value); setV({ ...v, nom: e.target.value, poste: v.poste || posteDevine(p) }); }}>
-          <option value="">Rechercher le nom…</option>
-          {libres.map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
-        </Select>
+      <Champ label="Personnes (une, plusieurs ou toutes)" requis>
+        <ListeCoches options={libres.map((p) => ({ valeur: p.nom, libelle: `${p.nom}${p.poste ? ` — ${p.poste}` : ""}` }))} valeurs={noms} onChange={setNoms} vide="Rechercher et cocher…" className={classeChamp} />
       </Champ>
-      <ChampsInscription v={v} setV={setV} sites={sites} />
+      <p className="text-xs text-slate-500 mb-2">Le site et les dates s'appliquent à toutes les personnes cochées. Laissez le poste vide pour reprendre celui de la liste du personnel.</p>
+      <ChampsInscription v={v} setV={setV} sites={sites} posteFacultatif />
       <Champ label="Note"><input value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} className={classeChamp} /></Champ>
-      {erreur && v.nom && <p className="text-xs text-red-700 mb-2">{erreur}</p>}
-      <button disabled={envoi || !!erreur} onClick={go} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Enregistrement…" : "Inscrire"}</button>
+      {erreur && noms.length > 0 && <p className="text-xs text-red-700 mb-2">{erreur}</p>}
+      <button disabled={envoi || !!erreur} onClick={go} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Enregistrement…" : `Inscrire ${noms.length || ""} personne(s)`}</button>
     </Fenetre>
   );
 }

@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, CalendarDays } from "lucide-react";
 import Select from "../Select";
+import ListeCoches from "../ListeCoches";
 import Tableau from "../Tableau";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
@@ -166,7 +167,6 @@ function FenetreSaisie({ depart, rangees, sites, onToast, onClose }) {
   const [envoi, setEnvoi] = useState(false);
   const donnees = { ...v, rotation: rotation ? rot : null };
   const erreur = controlerSaisie(nettoyerSaisie(donnees));
-  const basculer = (cle) => setV((x) => ({ ...x, cles: x.cles.includes(cle) ? x.cles.filter((c) => c !== cle) : [...x.cles, cle] }));
 
   const go = async (placerRepos) => {
     setEnvoi(true);
@@ -181,23 +181,9 @@ function FenetreSaisie({ depart, rangees, sites, onToast, onClose }) {
   return (
     <Fenetre titre={seul ? v.nom : "Saisie groupée"} onClose={onClose}>
       {!seul && (
-        <div className="mb-2">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-600 mb-1">
-            <span>{v.cles.length} personne(s)</span>
-            <span className="flex gap-2">
-              <button type="button" className="underline" onClick={() => setV({ ...v, cles: rangees.map((r) => r.cle) })}>Tous</button>
-              <button type="button" className="underline" onClick={() => setV({ ...v, cles: [] })}>Aucun</button>
-            </span>
-          </div>
-          <div className="max-h-40 overflow-y-auto rounded-lg border-2 border-slate-200 divide-y divide-slate-100">
-            {rangees.map((r) => (
-              <label key={r.cle} className="flex items-center gap-2 px-2 py-1.5 text-sm">
-                <input type="checkbox" checked={v.cles.includes(r.cle)} onChange={() => basculer(r.cle)} className="w-4 h-4" />
-                <span className="truncate">{r.nom}</span><span className="text-xs text-slate-500 ml-auto shrink-0">{r.site}</span>
-              </label>
-            ))}
-          </div>
-        </div>
+        <Champ label="Personnes (une, plusieurs ou toutes)" requis>
+          <ListeCoches options={rangees.map((r) => ({ valeur: r.cle, libelle: `${r.nom}${r.site ? ` — ${r.site}` : ""}` }))} valeurs={v.cles} onChange={(cles) => setV({ ...v, cles })} vide="Rechercher et cocher…" className={classeChamp} />
+        </Champ>
       )}
       <Champ label="Code" requis>
         <Select value={v.code} onChange={(e) => setV({ ...v, code: e.target.value })} className={classeChamp}>

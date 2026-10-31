@@ -105,6 +105,14 @@ describe("Grille du planning (serveur)", () => {
     expect(m.get("FOFANA HAROUNA")["2026-11-10"].c).toBe("R");
     expect((await P.casesDesMois([])).size).toBe(0);
   });
+  it("inscription de plusieurs personnes : réservée à la RH, déjà inscrites laissées, poste propre à chacune", async () => {
+    const data = { personnes: [{ nom: "FOFANA HAROUNA", poste: "chauffeur" }, { nom: "KONE ALI", poste: "maintenancier" }, { nom: "SEA JORES", poste: "superviseur" }], commun: { site: "Tongon", situation: "activite", debut: "2026-11-01" } };
+    await expect(P.COMMANDES_PLANNING.inscrirePlanningGroupe(req("dg", data, dg))).rejects.toThrow(/chargée RH/);
+    expect(await P.COMMANDES_PLANNING.inscrirePlanningGroupe(req(YTE[0], data, YTE[1]))).toEqual({ inscrits: 2, deja: ["FOFANA HAROUNA"] });
+    expect(base.get("planning/KONE ALI").data).toMatchObject({ poste: "maintenancier", site: "Tongon", rubrique: "terrain", retire: false });
+    await expect(P.COMMANDES_PLANNING.inscrirePlanningGroupe(req(YTE[0], { ...data, personnes: [{ nom: "AUTRE NOM", poste: "" }] }, YTE[1]))).rejects.toThrow(/AUTRE NOM : Choisir le poste/);
+    await expect(P.COMMANDES_PLANNING.inscrirePlanningGroupe(req(YTE[0], { ...data, personnes: [] }, YTE[1]))).rejects.toThrow(/Cocher/);
+  });
   it("la série commencée le mois d'avant est vue", async () => {
     await saisir({ du: "2026-10-20", au: "2026-11-10" });
     const r = await saisir({ du: "2026-11-11", au: "2026-11-11" });
