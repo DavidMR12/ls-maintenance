@@ -190,6 +190,9 @@ const exigerResponsable = async (u) => {
   await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
 };
 
+/** Corrections du lot, relues dans la transaction : une décision et une signature ne peuvent pas se croiser */
+const corrections = async (tx, idLot) => (await tx.get(db().collection("rations_ajustements").where("lot", "==", idLot))).docs.map((d) => d.data());
+
 /** Modifie la remise d'un lot : lot et demande relus dans la transaction */
 async function surLot(id, fn) {
   const refLot = db().doc(`rations_lots/${String(id || "x").slice(0, 120)}`);
@@ -231,6 +234,7 @@ async function ficheRemise(request) {
   const lot = s.data();
   const dem = (await db().doc(`demandes/${lot.demande}`).get()).data() || {};
   const paye = montantPaye(dem);
+  const ajustements = await ajustementsDuLot(lot.id);
   const preuves = (await db().collection("rations_emargements").where("lot", "==", lot.id).get()).docs.map((d) => d.data());
   const signatures = new Map(preuves.filter((x) => !x.tentative).map((x) => [x.cle, x]));
   const brute = remiseDe(lot);
@@ -239,10 +243,10 @@ async function ficheRemise(request) {
   const reste = resteAPayer(dem);
   const config = fusionnerConfig((await db().doc("caisse_config/config").get()).data());
   return {
-    ajustements: await ajustementsDuLot(lot.id), baremes: baremesDe((await refBaremes().get()).data()), modes: config.modes,
+    ajustements, baremes: baremesDe((await refBaremes().get()).data()), modes: config.modes,
     id: lot.id, num: lot.num, site: lot.site, du: lot.du, au: lot.au, par: lot.par, remise: r, personnes, lignes: lot.lignes.map(({ date, cle, nom, poste, montant }) => ({ date, cle, nom, poste, montant })),
     etat: etatRemise(lot, paye), bilan: bilanRemise(lot, paye), statutDemande: dem.statut, numDemande: dem.num,
-    blocages: blocagesCloture(lot, { paye, resteAPayer: reste, direction: droits.direction, motif: "motif" }),
+    blocages: blocagesCloture(lot, { paye, resteAPayer: reste, direction: droits.direction, motif: "motif", ajustements }),
     peut: { uid: u.uid, agir: droits.preparer && !r.cloture, confirmer: droits.confirmer, cloturer: droits.finance && !r.cloture, direction: droits.direction, codeRequis: droits.codeRequis,
       corriger: droits.preparer && paye > 0 && !lot.complementDe, decider: decideCorrection(u) },
   };
@@ -293,12 +297,13 @@ async function emargerRation(request) {
   await exigerResponsable(u);
   const v = request.data || {};
   if (!signatureValide(v.signature)) refus("La signature de la personne est obligatoire.", "invalid-argument");
-  return depuisFileSansBlocage(v, () => surLot(v.id, (tx, ref, lot, dem) => {
+  return depuisFileSansBlocage(v, () => surLot(v.id, async (tx, ref, lot, dem) => {
     if (dejaTraitee(lot, v.horsLigneId)) return { ok: true };
+    const ajustements = await corrections(tx, lot.id);
     const { now, recuLe, horlogeSuspecte } = momentDe(v);
     const cle = String(v.cle || "");
     let resultat;
-    try { resultat = emarger(lot, cle, { now, par: nomPar(u), paye: montantPaye(dem), horsLigneId: v.horsLigneId || null, recuLe }); }
+    try { resultat = emarger(lot, cle, { now, par: nomPar(u), paye: montantPaye(dem), horsLigneId: v.horsLigneId || null, recuLe, ajustements }); }
     catch (e) {
       if (!v.depuisFile) refus(e.message);
       const p = personnesDuLot(lot).find((x) => x.cle === cle);
@@ -349,8 +354,9 @@ async function cloturerRemiseRations(request) {
   const droits = await droitsRemise(u);
   if (!droits.finance) refus("Réservé à la RAF et à la Direction.", "permission-denied");
   const v = request.data || {};
-  return surLot(v.id, (tx, ref, lot, dem) => {
-    const { remise, lignesLiberees } = metier(() => cloturer(lot, { now: Date.now(), par: nomPar(u), paye: montantPaye(dem), resteAPayer: resteAPayer(dem), direction: droits.direction, motif: v.motif }));
+  return surLot(v.id, async (tx, ref, lot, dem) => {
+    const ajustements = await corrections(tx, lot.id);
+    const { remise, lignesLiberees } = metier(() => cloturer(lot, { now: Date.now(), par: nomPar(u), paye: montantPaye(dem), resteAPayer: resteAPayer(dem), direction: droits.direction, motif: v.motif, ajustements }));
     tx.update(ref, { remise });
     lignesLiberees.forEach((cle) => tx.update(db().doc(`rations_droits/${cle}`), { libere: true }));
     return { ok: true, liberees: lignesLiberees.length };
@@ -414,18 +420,19 @@ async function traiterCorrectionRation(request) {
       const s = await tx.get(ref);
       if (!s.exists) refus("Correction introuvable.", "not-found");
       const a = { id: ref.id, ...s.data() };
-      const suite = metier(() => deciderAjustement(a, v.decision, { now, par, motif: v.motif }));
+      const lotCorrige = (await tx.get(db().doc(`rations_lots/${a.lot}`))).data();
+      const emarge = remiseDe(lotCorrige).emarges.some((x) => x.cle === a.cle);
+      const suite = metier(() => deciderAjustement(a, v.decision, { now, par, motif: v.motif, emarge }));
       if (suite.etat !== "complement") { const { id, ...doc } = suite; tx.set(ref, doc); return { ok: true }; }
       if (!config.modes.includes(mode)) refus("Choisissez le mode de paiement.", "invalid-argument");
       if (estMobileMoney(mode) && !/^0\d{9}$/.test(wave)) refus("Indiquez le numéro Wave du responsable (10 chiffres).", "invalid-argument");
       const c = await tx.get(refCompteur);
-      const lotOrigine = (await tx.get(db().doc(`rations_lots/${a.lot}`))).data();
       const n = ((c.exists && c.data().n) || 0) + 1;
       const num = formaterNumero("LS", mois, n);
-      const mini = lotDuComplement(a, { id: refLot.id, num, demande: refDemande.id, now, par: lotOrigine.par });
+      const mini = lotDuComplement(a, { id: refLot.id, num, demande: refDemande.id, now, par: lotCorrige.par });
       tx.set(refCompteur, { n, at: FieldValue.serverTimestamp() });
       tx.set(refLot, mini);
-      tx.set(refDemande, avecEtat(demandeDuLot(mini, { config, now, demandeur: lotOrigine.par, mode, wave })));
+      tx.set(refDemande, avecEtat(demandeDuLot(mini, { config, now, demandeur: lotCorrige.par, mode, wave })));
       const { id, ...doc } = suite;
       tx.set(ref, { ...doc, complement: { lot: refLot.id, demande: refDemande.id, num } });
       return { ok: true, num };

@@ -183,8 +183,13 @@ describe("correction après paiement", () => {
     return { lot: r.id.replace("rat-", ""), demande: r.id };
   };
   const correction = (lot, cle, valeur) => ({ id: lot, date: "2026-11-03", cle, valeur, motif: "Erreur de situation" });
+  const dejaSignee = async (lot, cle) => {
+    await C.recevoirFondsRations(req("sup", "SUP", { id: lot, montant: 7500 }));
+    await C.emargerRation(req("sup", "SUP", { id: lot, cle, signature: `data:image/png;base64,${"A".repeat(200)}` }));
+  };
   it("REC26 : trop payé : ajustement lié, lot et paiement inchangés, remboursement au solde", async () => {
     const { lot, demande } = await lotPaye();
+    await dejaSignee(lot, "a");
     const avantLot = JSON.stringify(base.get(`rations_lots/${lot}`));
     const avantDem = JSON.stringify(base.get(`demandes/${demande}`));
     const { id } = await C.proposerCorrectionRation(req("sup", "SUP", correction(lot, "a", "reduit")));
@@ -219,11 +224,51 @@ describe("correction après paiement", () => {
     const lot = r.id.replace("rat-", "");
     await expect(C.proposerCorrectionRation(req("sup", "SUP", correction(lot, "a", "reduit")))).rejects.toThrow(/pas encore payé/);
     base.set(`demandes/${r.id}`, { ...base.get(`demandes/${r.id}`), statut: "valide", paiement: { at: 1, mode: "Espèces" } });
+    await dejaSignee(lot, "a");
     const { id } = await C.proposerCorrectionRation(req("dg", "DG", correction(lot, "a", "reduit")));
     await expect(C.traiterCorrectionRation(req("dg", "DG", { id, sorte: "decider", decision: "valider" }))).rejects.toThrow(/propre correction/);
     await C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "decider", decision: "valider" }));
     await expect(C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "abandonner", motif: "Personne partie" }))).rejects.toMatchObject({ code: "permission-denied" });
     await C.traiterCorrectionRation(req("dg", "DG", { id, sorte: "abandonner", motif: "Personne partie" }));
     expect(base.get(`rations_ajustements/${id}`).etat).toBe("abandonne");
+  });
+});
+
+describe("remise et correction", () => {
+  const SIG = `data:image/png;base64,${"A".repeat(200)}`;
+  const pret = async () => {
+    const r = await C.soumettreLotRations(req("sup", "SUP", periode));
+    base.set(`demandes/${r.id}`, { ...base.get(`demandes/${r.id}`), statut: "valide", paiement: { at: 1, mode: "Espèces" } });
+    const lot = r.id.replace("rat-", "");
+    await C.recevoirFondsRations(req("sup", "SUP", { id: lot, montant: 7500 }));
+    return lot;
+  };
+  const cor = (lot) => ({ id: lot, date: "2026-11-03", cle: "a", valeur: "reduit", motif: "Était en repos" });
+  it("signature refusée pendant la correction ; baisse validée avant signature : déduite, pas de remboursement", async () => {
+    const lot = await pret();
+    const { id } = await C.proposerCorrectionRation(req("sup", "SUP", cor(lot)));
+    await expect(C.emargerRation(req("sup", "SUP", { id: lot, cle: "a", signature: SIG }))).rejects.toThrow(/bloquée/);
+    await C.emargerRation(req("sup", "SUP", { id: lot, cle: "b", signature: SIG }));
+    await expect(C.cloturerRemiseRations(req("raf", "RAF", { id: lot }))).rejects.toThrow(/décision de la Finance/);
+    await C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "decider", decision: "valider" }));
+    expect(base.get(`rations_ajustements/${id}`).etat).toBe("deduite");
+    await C.emargerRation(req("sup", "SUP", { id: lot, cle: "a", signature: SIG }));
+    expect(base.get(`rations_emargements/${lot}_a`).montant).toBe(2500);
+  });
+  it("déjà signée : la baisse reste un remboursement", async () => {
+    const lot = await pret();
+    await C.emargerRation(req("sup", "SUP", { id: lot, cle: "a", signature: SIG }));
+    const { id } = await C.proposerCorrectionRation(req("sup", "SUP", cor(lot)));
+    await C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "decider", decision: "valider" }));
+    expect(base.get(`rations_ajustements/${id}`).etat).toBe("a_rembourser");
+  });
+  it("signature arrivée de la file pendant une correction : gardée, pas comptée", async () => {
+    const lot = await pret();
+    await C.proposerCorrectionRation(req("sup", "SUP", cor(lot)));
+    const r = await C.emargerRation(req("sup", "SUP", { id: lot, cle: "a", signature: SIG, horsLigneId: "h", heureAppareil: Date.now() - 1000, depuisFile: true }));
+    expect(r.nonRetenue).toMatch(/bloquée/);
+    const f = await C.ficheRemise(req("raf", "RAF", { id: lot }));
+    expect(f.bilan.distribue).toBe(0);
+    expect(f.remise.tentatives[0]).toMatchObject({ sorte: "emargement", signature: SIG });
   });
 });

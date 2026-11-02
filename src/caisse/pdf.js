@@ -275,7 +275,7 @@ export async function exporterEmargement(f, { auteur }) {
   tableau({
     head: [["Nom", "Jours", "Montant", "Remis le", "Par", "Signature"]],
     columnStyles: { 2: { halign: "right" }, 5: { cellWidth: 42, minCellHeight: 13 } },
-    body: f.personnes.map((p) => [p.nom, String(p.jours), formatF(p.montant), p.emargement ? formatDateHeure(p.emargement.at) : "Non remis", p.emargement?.par?.nom || "", ""]),
+    body: f.personnes.map((p) => [p.nom, String(p.jours), formatF(p.emargement?.montant ?? p.aRemettre), p.emargement ? formatDateHeure(p.emargement.at) : "Non remis", p.emargement?.par?.nom || "", ""]),
     didDrawCell: (c) => {
       const image = c.section === "body" && c.column.index === 5 ? f.personnes[c.row.index]?.emargement?.signature : null;
       if (image) doc.addImage(image, "PNG", c.cell.x + 1, c.cell.y + 1, 33, 11);

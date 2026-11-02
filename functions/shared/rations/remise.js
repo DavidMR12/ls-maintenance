@@ -42,6 +42,16 @@ export function bilanRemise(lot, paye = 0) {
   };
 }
 
+/**
+ * Ce qui revient à la personne, corrections comprises. Tant qu'une correction attend une décision, sa remise est bloquée ;
+ * une baisse validée avant la signature se déduit (`deduite`) : la personne ne reçoit que le bon montant, le surplus part en reliquat.
+ */
+export function remiseDePersonne(p, ajustements = []) {
+  const siennes = ajustements.filter((a) => a.cle === p.cle);
+  const aRemettre = p.montant + siennes.filter((a) => a.etat === "deduite").reduce((s, a) => s + a.ecart, 0);
+  return { aRemettre, bloquee: siennes.some((a) => ["proposee", "a_rembourser"].includes(a.etat)) };
+}
+
 export const ETATS_REMISE = {
   attente: "Pas encore décaissé",
   decaisse: "Décaissé, à recevoir sur site",
@@ -73,15 +83,18 @@ export function ajouterReception(lot, { montant, note = "" }, { now, par, paye, 
 }
 
 /** Émargement : tout le dû de la personne, une seule fois, et seulement avec de l'argent reçu et encore disponible */
-export function emarger(lot, cle, { now, par, paye, horsLigneId = null, recuLe = null }) {
+export function emarger(lot, cle, { now, par, paye, horsLigneId = null, recuLe = null, ajustements = [] }) {
   ouvert(lot);
   const p = personnesDuLot(lot).find((x) => x.cle === cle);
   if (!p) throw new Error("Cette personne n'est pas dans le lot.");
   const r = remiseDe(lot);
   if (r.emarges.some((x) => x.cle === cle)) throw new Error(`${p.nom} a déjà émargé.`);
+  const { aRemettre, bloquee } = remiseDePersonne(p, ajustements);
+  if (bloquee) throw new Error(`Correction en cours pour ${p.nom} : remise bloquée jusqu'à la décision de la Finance.`);
+  if (aRemettre <= 0) throw new Error(`Rien à remettre à ${p.nom} après correction.`);
   const b = bilanRemise(lot, paye);
-  if (p.montant > b.resteADistribuer) throw new Error(`Il reste ${f(b.resteADistribuer)} sur site : pas assez pour remettre ${f(p.montant)} à ${p.nom}.`);
-  return { remise: { ...r, emarges: [...r.emarges, { cle, nom: p.nom, montant: p.montant, at: now, par, ...(horsLigneId ? { horsLigneId, recuLe } : {}) }] }, personne: p };
+  if (aRemettre > b.resteADistribuer) throw new Error(`Il reste ${f(b.resteADistribuer)} sur site : pas assez pour remettre ${f(aRemettre)} à ${p.nom}.`);
+  return { remise: { ...r, emarges: [...r.emarges, { cle, nom: p.nom, montant: aRemettre, at: now, par, ...(horsLigneId ? { horsLigneId, recuLe } : {}) }] }, personne: { ...p, montant: aRemettre } };
 }
 
 /** Reliquat : le responsable déclare ce qu'il rend, la caisse le confirme quand elle a l'argent */
@@ -107,11 +120,12 @@ export function confirmerRetour(lot, id, { now, par, compte }) {
 }
 
 /** Ce qui empêche de clôturer ; `direction` : seule la Direction accepte, avec un motif, de l'argent reçu en moins sur site */
-export function blocagesCloture(lot, { paye, resteAPayer = 0, direction = false, motif = "" }) {
+export function blocagesCloture(lot, { paye, resteAPayer = 0, direction = false, motif = "", ajustements = [] }) {
   const r = remiseDe(lot);
   const b = bilanRemise(lot, paye);
   const manques = [];
   if (r.cloture) manques.push("Ce lot est déjà clôturé.");
+  if (ajustements.some((a) => a.etat === "proposee")) manques.push("Une correction attend la décision de la Finance.");
   if (resteAPayer > 0) manques.push(`Il reste ${f(resteAPayer)} à payer sur la demande.`);
   if (!b.recu) manques.push("Aucune réception sur site enregistrée.");
   const decide = direction && nettoyer(motif).length >= 4;
@@ -123,14 +137,16 @@ export function blocagesCloture(lot, { paye, resteAPayer = 0, direction = false,
 }
 
 /** Clôture : le rapprochement est figé ; les personnes non servies sont listées et leurs journées libérées */
-export function cloturer(lot, { now, par, paye, resteAPayer = 0, direction = false, motif = "" }) {
-  const manques = blocagesCloture(lot, { paye, resteAPayer, direction, motif });
+export function cloturer(lot, { now, par, paye, resteAPayer = 0, direction = false, motif = "", ajustements = [] }) {
+  const manques = blocagesCloture(lot, { paye, resteAPayer, direction, motif, ajustements });
   if (manques.length) throw new Error(manques[0]);
   const r = remiseDe(lot);
   const servis = new Set(r.emarges.map((x) => x.cle));
-  const nonRemis = personnesDuLot(lot).filter((p) => !servis.has(p.cle));
+  const nonRemis = personnesDuLot(lot).filter((p) => !servis.has(p.cle) && remiseDePersonne(p, ajustements).aRemettre > 0);
   // Un lot de complément ne porte pas le droit de la journée : le lot d'origine le garde, rien à libérer
-  const lignesLiberees = lot.complementDe ? [] : (lot.lignes || []).filter((l) => !servis.has(l.cle)).map((l) => `${l.date}_${l.cle}`);
+  // Une journée ramenée à zéro par une correction ne revient pas non plus : elle n'est plus due
+  const annulees = new Set(ajustements.filter((a) => a.etat === "deduite" && a.apres === 0).map((a) => `${a.date}_${a.cle}`));
+  const lignesLiberees = lot.complementDe ? [] : (lot.lignes || []).filter((l) => !servis.has(l.cle)).map((l) => `${l.date}_${l.cle}`).filter((k) => !annulees.has(k));
   return {
     remise: { ...r, cloture: { at: now, par, motif: nettoyer(motif), bilan: bilanRemise(lot, paye), nonRemis: nonRemis.map(({ cle, nom, montant }) => ({ cle, nom, montant })) } },
     lignesLiberees,
@@ -143,6 +159,7 @@ export function cloturer(lot, { now, par, paye, resteAPayer = 0, direction = fal
  */
 export function ficheAvecAttente(fiche, attentes = []) {
   const lot = { total: fiche.bilan.droit, lignes: fiche.lignes, remise: fiche.remise };
+  const ajustements = fiche.ajustements || [];
   const paye = fiche.bilan.decaisse;
   const signees = new Map();
   let courant = lot;
@@ -151,14 +168,14 @@ export function ficheAvecAttente(fiche, attentes = []) {
     try {
       if (e.type === "recevoirFondsRations") courant = { ...courant, remise: ajouterReception(courant, e.data, { now: e.at, par, paye, id: e.id }) };
       if (e.type === "emargerRation") {
-        courant = { ...courant, remise: emarger(courant, e.data.cle, { now: e.at, par, paye }).remise };
+        courant = { ...courant, remise: emarger(courant, e.data.cle, { now: e.at, par, paye, ajustements }).remise };
         signees.set(e.data.cle, { at: e.at, par, signature: e.data.signature, enAttente: true });
       }
     } catch { /* le serveur tranchera à l'envoi */ }
   }
   return {
     ...fiche, remise: courant.remise, bilan: bilanRemise(courant, paye), etat: etatRemise(courant, paye),
-    personnes: fiche.personnes.map((p) => (signees.has(p.cle) ? { ...p, emargement: signees.get(p.cle) } : p)),
+    personnes: fiche.personnes.map((p) => ({ ...p, ...remiseDePersonne(p, ajustements), ...(signees.has(p.cle) ? { emargement: signees.get(p.cle) } : {}) })),
   };
 }
 

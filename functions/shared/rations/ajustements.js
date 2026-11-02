@@ -1,7 +1,8 @@
 // Correction d'une journée de ration après paiement (cahier V1.1, §18, COR-01, COR-05, REC26) : logique pure.
 // Aucune réécriture : ni le lot, ni le paiement, ni la journée du Pointage ne changent ; la correction est un ajustement lié.
 // Le nouveau montant est celui du barème à la date de la journée (plein, réduit ou rien), jamais un montant libre.
-// Complément : mini-lot et demande de Caisse, avec tout le circuit puis remise signée. Trop payé : remboursement confirmé par la caisse,
+// Tant qu'une correction attend, la remise de la personne est bloquée (remise.js). Une baisse validée avant sa signature se déduit de ce
+// qu'elle recevra. Complément : mini-lot et demande de Caisse, avec tout le circuit puis remise signée. Trop payé : remboursement confirmé par la caisse,
 // ou abandon motivé par la Direction ; rien n'est retenu d'office sur un salaire ou un lot suivant (§27).
 import { baremeDu } from "./index.js";
 
@@ -11,12 +12,13 @@ const nettoyer = (t, max = 300) => String(t || "").replace(/\s+/g, " ").trim().s
 export const ETATS_AJUSTEMENT = {
   proposee: "À décider par la Finance",
   complement: "Validée : complément envoyé en Caisse",
+  deduite: "Validée : déduite de la remise",
   a_rembourser: "Validée : à rembourser",
   rembourse: "Remboursée",
   abandonne: "Remboursement abandonné par la Direction",
   refusee: "Refusée",
 };
-const COMPTE_DANS_LE_MONTANT = ["complement", "a_rembourser", "rembourse", "abandonne"];
+const COMPTE_DANS_LE_MONTANT = ["complement", "deduite", "a_rembourser", "rembourse", "abandonne"];
 const OUVERTS = ["proposee", "a_rembourser"];
 export const VALEURS = { plein: "Montant plein", reduit: "Montant réduit", zero: "Aucune ration" };
 
@@ -56,7 +58,7 @@ export function proposerAjustement(lot, ajustements, v, { paye, baremes, now, pa
 }
 
 /** Décision de la Finance : jamais par la personne qui a proposé */
-export function deciderAjustement(a, decision, { now, par, motif = "" }) {
+export function deciderAjustement(a, decision, { now, par, motif = "", emarge = true }) {
   if (a.etat !== "proposee") throw new Error("Cette correction a déjà été décidée.");
   if (a.demandeur?.uid === par.uid) throw new Error("Vous ne pouvez pas décider votre propre correction.");
   const note = nettoyer(motif);
@@ -65,7 +67,7 @@ export function deciderAjustement(a, decision, { now, par, motif = "" }) {
     return { ...a, etat: "refusee", decision: { at: now, par, motif: note }, histo: [...a.histo, { at: now, par, action: "Refusée", note }] };
   }
   if (decision !== "valider") throw new Error("Décision inconnue.");
-  const etat = a.ecart > 0 ? "complement" : "a_rembourser";
+  const etat = a.ecart > 0 ? "complement" : emarge ? "a_rembourser" : "deduite";
   return { ...a, etat, decision: { at: now, par, motif: note }, histo: [...a.histo, { at: now, par, action: "Validée", note }] };
 }
 

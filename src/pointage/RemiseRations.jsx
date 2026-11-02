@@ -72,16 +72,16 @@ function Emargement({ lot, p, session, onFait, onClose, onToast }) {
     setEnCours(true);
     try {
       const { enAttente } = await pointer({ uid: session.uid, type: "emargerRation", data: { id: lot.id, cle: p.cle, signature }, assiste: true, remise: true, nomPersonne: p.nom, par: { uid: session.uid, nom: session.nom } });
-      onToast(enAttente ? `📴 ${p.nom} : signature gardée sur ce téléphone` : `✅ ${p.nom} : ${f(p.montant)} remis`);
+      onToast(enAttente ? `📴 ${p.nom} : signature gardée sur ce téléphone` : `✅ ${p.nom} : ${f(p.aRemettre)} remis`);
       await onFait();
     }
     catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnCours(false); }
   };
   return (
     <Fenetre titre={`Émargement — ${p.nom}`} onClose={onClose}>
-      <p className="text-sm text-slate-700">Remettez <b>{f(p.montant)}</b> ({p.jours} jour{p.jours > 1 ? "s" : ""} : {p.dates.map(jourFr).join(", ")}), puis faites signer la personne elle-même.</p>
+      <p className="text-sm text-slate-700">Remettez <b>{f(p.aRemettre)}</b> ({p.jours} jour{p.jours > 1 ? "s" : ""} : {p.dates.map(jourFr).join(", ")}), puis faites signer la personne elle-même.</p>
       <SignaturePad value={signature} onChange={setSignature} label={`Signature de ${p.nom}`} />
-      <button disabled={!signature || enCours} onClick={signer} className="w-full py-3 rounded-lg bg-ls-orange-500 disabled:bg-slate-300 text-white font-black text-sm">Confirmer la remise de {f(p.montant)}</button>
+      <button disabled={!signature || enCours} onClick={signer} className="w-full py-3 rounded-lg bg-ls-orange-500 disabled:bg-slate-300 text-white font-black text-sm">Confirmer la remise de {f(p.aRemettre)}</button>
     </Fenetre>
   );
 }
@@ -157,12 +157,13 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
             <li key={p.cle} className="py-2 flex items-center gap-2">
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-bold">{p.nom}</div>
-                <div className="text-xs text-slate-600">{p.jours} jour{p.jours > 1 ? "s" : ""} · {f(p.montant)}</div>
+                <div className="text-xs text-slate-600">{p.jours} jour{p.jours > 1 ? "s" : ""} · {f(p.emargement?.montant ?? p.aRemettre)}{!p.emargement && p.aRemettre !== p.montant ? ` (au lieu de ${f(p.montant)})` : ""}</div>
+                {!p.emargement && p.bloquee && <div className="text-xs font-bold text-red-700">Correction en cours : remise bloquée</div>}
                 {p.emargement && <SignatureAffichee titre="Remis par" s={{ image: p.emargement.signature, nom: p.emargement.par?.nom, at: p.emargement.at }} />}
                 {p.emargement?.enAttente && <div className="text-xs font-bold text-amber-800">📴 Signée, à envoyer</div>}
               </div>
               {p.emargement ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                : peut.agir && <button disabled={p.montant > b.resteADistribuer} onClick={() => setFenetre({ k: "emarger", p })} className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-orange-500 disabled:bg-slate-300 text-white text-xs font-bold"><PenLine className="w-4 h-4" /> Émarger</button>}
+                : peut.agir && !p.bloquee && p.aRemettre > 0 && <button disabled={p.aRemettre > b.resteADistribuer} onClick={() => setFenetre({ k: "emarger", p })} className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-orange-500 disabled:bg-slate-300 text-white text-xs font-bold"><PenLine className="w-4 h-4" /> Émarger</button>}
             </li>
           ))}
         </ul>

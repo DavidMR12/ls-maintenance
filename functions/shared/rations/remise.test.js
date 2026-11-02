@@ -10,6 +10,7 @@ const base = { id: "L", total: 57500, lignes: [
 ] };
 const opts = (now = 1) => ({ now, par, paye: 57500, id: `r${now}` });
 const recu = (montant = 57500) => ({ ...base, remise: ajouterReception(base, { montant }, opts()) });
+const remiseVide = () => recu().remise;
 const signe = (lot, cle) => ({ ...lot, remise: emarger(lot, cle, opts(2)).remise });
 
 describe("remise sur site", () => {
@@ -101,5 +102,40 @@ describe("sans réseau", () => {
     lot = { ...lot, remise: { ...lot.remise, tentatives: [{ id: "x", nom: "A", montant: 10000, raison: "déjà émargé" }] } };
     expect(blocagesCloture(lot, { paye: 57500 })[0]).toMatch(/sans réseau/);
     expect(blocagesCloture(lot, { paye: 57500, direction: true, motif: "Vérifié sur site" })).toEqual([]);
+  });
+});
+
+describe("remise bloquée par une correction", () => {
+  const a = (etat, plus = {}) => ({ cle: "a", date: "2026-11-03", etat, ecart: -2500, apres: 2500, ...plus });
+  it("correction en attente : la personne ne signe pas, les autres si", () => {
+    const lot = recu();
+    expect(() => emarger(lot, "a", { ...opts(2), ajustements: [a("proposee")] })).toThrow(/bloquée/);
+    expect(() => emarger(lot, "a", { ...opts(2), ajustements: [a("a_rembourser")] })).toThrow(/bloquée/);
+    expect(emarger(lot, "b", { ...opts(2), ajustements: [a("proposee")] }).personne.nom).toBe("B");
+  });
+  it("décision prise : refus = montant d'origine ; baisse = bon montant, le surplus reste à retourner", () => {
+    expect(emarger(recu(), "a", { ...opts(2), ajustements: [a("refusee")] }).personne.montant).toBe(10000);
+    const { remise, personne } = emarger(recu(), "a", { ...opts(2), ajustements: [a("deduite")] });
+    expect(personne.montant).toBe(7500);
+    expect(bilanRemise({ ...base, remise }, 57500)).toMatchObject({ distribue: 7500, resteADistribuer: 50000 });
+  });
+  it("journée ramenée à zéro : rien à signer, et elle ne revient pas au calcul à la clôture", () => {
+    const seule = { id: "S", total: 5000, lignes: [{ date: "2026-11-03", cle: "a", nom: "A", montant: 5000 }] };
+    const aj = [a("deduite", { ecart: -5000, apres: 0 })];
+    const lot = { ...seule, remise: ajouterReception(seule, { montant: 5000 }, { now: 1, par, paye: 5000, id: "r" }) };
+    expect(() => emarger(lot, "a", { now: 2, par, paye: 5000, ajustements: aj })).toThrow(/Rien à remettre/);
+    const avecRetour = { ...lot, remise: declarerRetour(lot, { montant: 5000, motif: "Corrigé" }, { now: 3, par, paye: 5000, id: "x" }) };
+    const pret = { ...avecRetour, remise: confirmerRetour(avecRetour, "x", { now: 4, par, compte: "especes" }).remise };
+    const fin = cloturer(pret, { now: 5, par, paye: 5000, ajustements: aj });
+    expect(fin.lignesLiberees).toEqual([]);
+    expect(fin.remise.cloture.nonRemis).toEqual([]);
+  });
+  it("pas de clôture tant qu'une correction attend ; la fiche sans réseau applique le même blocage", () => {
+    const lot = signe(signe(signe(recu(), "a"), "b"), "c");
+    expect(blocagesCloture(lot, { paye: 57500, ajustements: [a("proposee")] })[0]).toMatch(/décision de la Finance/);
+    const fiche = { id: "L", lignes: base.lignes, remise: remiseVide(), bilan: bilanRemise(recu(), 57500), personnes: personnesDuLot(base), ajustements: [a("proposee")] };
+    const f = ficheAvecAttente(fiche, [{ id: "s", type: "emargerRation", at: 2, par, data: { id: "L", cle: "a", signature: "x" } }]);
+    expect(f.personnes.find((p) => p.cle === "a")).toMatchObject({ bloquee: true, aRemettre: 10000 });
+    expect(f.personnes.find((p) => p.cle === "a").emargement).toBeUndefined();
   });
 });
