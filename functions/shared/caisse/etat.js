@@ -1,7 +1,7 @@
 // État affiché d'une demande et classement par priorité (cahier SAF du 12/10/2026, points 1, 2, 13, 15).
 // L'état combine le statut, le paiement et les justificatifs ; le serveur le recopie dans la demande
 // (`etat`) à chaque action, pour lister les demandes à payer ou à justifier de tous les mois.
-import { peutValiderPdrEnCaisse, paiementRefuse, etapeCourante, aRecuPaiement, aJustificatif, nomCle, rolesEtape, estPayeur, infosEnAttente, sansRecuEnAttente, justificatifFourni, estRepriseMaintenance } from "./permissions.js";
+import { peutValiderPdrEnCaisse, peutJoindreJustificatif, estDemandeur, paiementRefuse, etapeCourante, aRecuPaiement, aJustificatif, nomCle, rolesEtape, estPayeur, infosEnAttente, sansRecuEnAttente, justificatifFourni, estRepriseMaintenance } from "./permissions.js";
 
 export const ETATS = {
   attente: { libelle: "En attente de validation", court: "En attente", couleur: "#FFC000" },
@@ -83,20 +83,44 @@ export function groupePriorite(d, u) {
   return 3;
 }
 
-/** Titres des groupes : ceux de la caisse quand la personne n'a que ce rôle de traitement */
-export function titresGroupes(u) {
-  if (estPayeur(u) && roles(u).includes("RAF")) {
-    return { 1: "À valider ou à payer par moi", 2: "En attente d’un niveau précédent ou d’un justificatif", 3: "Autres demandes" };
-  }
-  return estPayeur(u)
-    ? { 1: "À payer", 2: "Payées – justificatif en attente", 3: "Autres demandes" }
-    : { 1: "À valider par moi", 2: "En attente d’une validation préalable", 3: "Autres demandes" };
+/** Ce que le demandeur doit faire lui-même sur sa demande (pour un achat repris, le rappel reste à son auteur) */
+const actionDemandeur = (d, u) => {
+  if (!estDemandeur(d, u)) return "";
+  if (paiementRefuse(d)) return "Paiement refusé : à corriger et renvoyer";
+  return peutJoindreJustificatif(d, u) ? "Pièce justificative à joindre" : "";
+};
+
+/**
+ * Groupe d'affichage selon la personne connectée (demande de David du 02/11/2026) :
+ * 1 = à faire par elle ; 2 = ses demandes en cours ; 3 = arrivera chez elle ; 4 = autres demandes en attente ; 5 = le reste.
+ */
+export function groupeAffichage(d, u) {
+  const p = groupePriorite(d, u);
+  if (p === 1 || actionDemandeur(d, u)) return 1;
+  const k = etatDe(d);
+  if (estDemandeur(d, u) && ["attente", "a_payer", "paiement_partiel"].includes(k)) return 2;
+  if (p === 2) return 3;
+  return k === "attente" ? 4 : 5;
 }
 
-/** Classement : groupe 1, puis 2, puis 3 ; dans chaque groupe, la plus ancienne (soumission) d'abord */
+/** Action attendue, affichée sur une demande du groupe 1 */
+export function actionAttendue(d, u) {
+  if (groupePriorite(d, u) === 1) return d.statut === "attente" ? "À valider" : "À payer";
+  return actionDemandeur(d, u);
+}
+
+/** Titres des groupes : le groupe 3 dépend du rôle de traitement de la personne */
+export function titresGroupes(u) {
+  const payeur = estPayeur(u);
+  const t3 = !payeur ? "Arriveront chez moi après une validation préalable"
+    : roles(u).includes("RAF") ? "En attente d’un niveau précédent ou d’un justificatif" : "Payées – justificatif en attente";
+  return { 1: "À faire par moi", 2: "Mes demandes en cours", 3: t3, 4: "Autres demandes en attente", 5: "Autres demandes" };
+}
+
+/** Classement : groupes d'affichage dans l'ordre */
 export function classerParPriorite(liste, u) {
   return liste
-    .map((d) => ({ d, g: groupePriorite(d, u) }))
+    .map((d) => ({ d, g: groupeAffichage(d, u) }))
     // Demande du SAF du 23/10/2026 : dans chaque groupe, la plus récente d'abord (date de création)
     .sort((x, y) => x.g - y.g || (y.d.createdAt || 0) - (x.d.createdAt || 0));
 }

@@ -14,7 +14,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas, peutVoirOperations,
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
-  groupePriorite, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
+  groupeAffichage, actionAttendue, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, montantPaye, resteAPayer, acomptesDe,
   peutAjouterPersonne,
@@ -487,7 +487,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   // Avec un filtre de dates, le mois affiché ne compte plus : seule la plage choisie s'applique
   const parDates = !!plageDuFiltre(filtre.dm);
   let items = filtre.statut === "tous"
-    ? toutes.filter((d) => parDates || d.mois === mois || d.statut === "attente" || groupePriorite(d, utilisateur) < 3)
+    ? toutes.filter((d) => parDates || d.mois === mois || d.statut === "attente" || groupeAffichage(d, utilisateur) < 4)
     : toutes.filter((d) => correspond(d, filtre.statut) && (parDates || TOUS_LES_MOIS.includes(filtre.statut) || d.mois === mois)
       && (filtre.statut !== "paye_attente" || visible(d)));
   const surPayees = filtre.statut === "paye" || filtre.statut === "paye_attente";
@@ -498,13 +498,14 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
     const q = norm(filtre.q);
     items = items.filter((d) => norm([d.num, d.objet, d.benef, d.site, d.camion, d.typeNom, d.service, d.demandeur?.nom, d.fournisseur, d.executantNom, ...(d.beneficiaires || [])].join(" ")).includes(q));
   }
-  // Classement par priorité (point 15) : à valider par moi, en attente d'un niveau précédent, autres ; plus anciennes d'abord
+  // Classement selon la personne connectée : à faire par moi, mes demandes en cours, à venir, autres en attente, le reste
   const classees = classerParPriorite(items, utilisateur);
   const titres = titresGroupes(utilisateur);
-  const groupes = [1, 2, 3].map((g) => ({ g, l: classees.filter((x) => x.g === g).map((x) => x.d) })).filter((x) => x.l.length);
-  const avecTitres = groupes.some((x) => x.g < 3);
-  // Validation groupée : demandes que la personne peut valider maintenant (même règle que le serveur)
-  const validables = classees.map((x) => x.d).filter((d) => (peutValider(d, utilisateur, config) && !fournisseurManquant(d)) || peutValiderPdrEnCaisse(d, utilisateur));
+  const groupes = [1, 2, 3, 4, 5].map((g) => ({ g, l: classees.filter((x) => x.g === g).map((x) => x.d) })).filter((x) => x.l.length);
+  const avecTitres = groupes.some((x) => x.g < 5);
+  // Validation groupée : demandes du groupe « à faire » que la personne peut valider maintenant (même règle que le serveur).
+  // Une demande validable seulement par la validation « partout » de la Direction se valide depuis sa fiche.
+  const validables = classees.filter((x) => x.g === 1).map((x) => x.d).filter((d) => (peutValider(d, utilisateur, config) && !fournisseurManquant(d)) || peutValiderPdrEnCaisse(d, utilisateur));
   const [choix, setChoix] = useState([]);
   const [confirmer, setConfirmer] = useState(false);
   const choisies = validables.filter((d) => choix.includes(d.id));
@@ -512,6 +513,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   const aCompleter = toutes.filter((d) => peutRepondreInfos(d, utilisateur));
   // Point 15 : opérations sans reçu à valider par la Direction
   const sansRecu = (utilisateur.roles || []).includes("DG") ? toutes.filter(sansRecuEnAttente) : [];
+  const nbAFaire = (groupes.find((x) => x.g === 1)?.l.length || 0) + aCompleter.length + sansRecu.length;
   const basculer = (id) => setChoix((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   const filtrer = (statut) => setFiltre((f) => ({ ...f, statut: f.statut === statut && statut !== "tous" ? "tous" : statut }));
 
@@ -552,6 +554,14 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         <div className="font-black text-ls-blue-700 capitalize">{libelleMois(mois)}</div>
         <button onClick={() => setMois(decalerMois(mois, 1))} aria-label="Mois suivant" className="p-2 rounded-lg hover:bg-slate-100"><ChevronRight className="w-5 h-5" /></button>
       </div>
+
+      {/* Sur téléphone, la liste commence sous les tuiles et les filtres : accès direct à ce que la personne a à faire */}
+      {nbAFaire > 0 && (
+        <button onClick={() => document.getElementById("a-faire")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-ls-orange-500 text-white font-black text-sm">
+          <Clock className="w-4 h-4" /> {nbAFaire} à faire par moi
+        </button>
+      )}
 
       {/* Tuiles du mois (point 13) : la colonne « Validées » est divisée en « À payer » et « Payé » */}
       <div className="grid grid-cols-2 sm:grid-cols-4 grid-flow-row-dense gap-2">
@@ -609,6 +619,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
           <b className="whitespace-nowrap">{formatF(items.reduce((a, d) => a + (d.total || 0), 0))}</b>
         </div>
       )}
+      <div id="a-faire" className="scroll-mt-20" />
       {sansRecu.length > 0 && (
         <section className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 space-y-2">
           <h3 className="text-sm font-black text-amber-900">🧾 Opérations sans reçu à valider ({sansRecu.length})</h3>
@@ -652,6 +663,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
                 const carte = <CarteDemande d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />;
                 return (
                   <div key={d.id} className="space-y-1">
+                    {g === 1 && <div className="text-xs font-black text-ls-orange-800">{actionAttendue(d, utilisateur)}</div>}
                     {v && validables.length > 1 ? (
                       <div className="flex items-stretch gap-2">
                         <button onClick={() => basculer(d.id)} aria-label={`Choisir ${d.num}`}

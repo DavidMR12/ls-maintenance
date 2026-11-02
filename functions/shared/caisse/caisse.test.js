@@ -731,7 +731,7 @@ describe("classement par priorité de validation (point 15)", () => {
   it("dans un groupe, la plus récente d'abord (SAF, 23/10/2026)", () => {
     const l = classerParPriorite([maint({ id: "b", etape: 1, createdAt: 3 }), maint({ id: "c", createdAt: 1 }), maint({ id: "a", etape: 1, createdAt: 2 })], RAF);
     expect(l.map((x) => x.d.id)).toEqual(["b", "a", "c"]);
-    expect(l.map((x) => x.g)).toEqual([1, 1, 2]);
+    expect(l.map((x) => x.g)).toEqual([1, 1, 3]);
   });
 });
 
