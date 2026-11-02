@@ -16,6 +16,7 @@ import { exporterEmargement } from "../caisse/pdf";
 import { ETATS_REMISE, ficheAvecAttente } from "../../functions/shared/rations/remise.js";
 import { erreurReseau } from "../../functions/shared/pointage/attente.js";
 import { pointer, suivreAttente, synchroniserPointage } from "./attente-service";
+import CorrectionsRations from "./CorrectionsRations";
 
 const jourFr = (d) => String(d || "").split("-").reverse().join("/");
 const f = (n) => `${Number(n || 0).toLocaleString("fr-FR")} F`;
@@ -191,6 +192,7 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
           ))}
         </Carte>
       )}
+      <CorrectionsRations lot={lot} enLigne={enLigne} onFait={charger} onToast={onToast} />
       {remise.cloture ? (
         <Carte titre="Clôture">
           <p className="text-sm">Clôturé le {quand(remise.cloture.at)} par {remise.cloture.par?.nom}{remise.cloture.motif ? ` : ${remise.cloture.motif}` : ""}.</p>
@@ -273,7 +275,7 @@ export default function RemiseRations({ session, enLigne, sites, sitesPilotes, o
   );
   if (ouvert) return <div className="space-y-4">{bandeau}<FicheLot key={actualiser} id={ouvert} session={session} enLigne={enLigne} attentes={attentes} onRetour={() => setOuvert(null)} onToast={onToast} /></div>;
   const colonnes = [
-    { titre: "Lot", rendu: (l) => l.num }, { titre: "Période", rendu: (l) => `${jourFr(l.du)} – ${jourFr(l.au)}` }, { titre: "Personnes", rendu: (l) => l.personnes },
+    { titre: "Lot", rendu: (l) => `${l.num}${l.complementDe ? " (complément)" : ""}${l.corrections ? ` · ${l.corrections} correction(s) à traiter` : ""}` }, { titre: "Période", rendu: (l) => `${jourFr(l.du)} – ${jourFr(l.au)}` }, { titre: "Personnes", rendu: (l) => l.personnes },
     { titre: "Reçu", rendu: (l) => f(l.bilan.recu) }, { titre: "Distribué", rendu: (l) => f(l.bilan.distribue) }, { titre: "État", rendu: (l) => ETATS_REMISE[l.etat] },
   ];
   return (

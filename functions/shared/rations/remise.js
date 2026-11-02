@@ -129,7 +129,8 @@ export function cloturer(lot, { now, par, paye, resteAPayer = 0, direction = fal
   const r = remiseDe(lot);
   const servis = new Set(r.emarges.map((x) => x.cle));
   const nonRemis = personnesDuLot(lot).filter((p) => !servis.has(p.cle));
-  const lignesLiberees = (lot.lignes || []).filter((l) => !servis.has(l.cle)).map((l) => `${l.date}_${l.cle}`);
+  // Un lot de complément ne porte pas le droit de la journée : le lot d'origine le garde, rien à libérer
+  const lignesLiberees = lot.complementDe ? [] : (lot.lignes || []).filter((l) => !servis.has(l.cle)).map((l) => `${l.date}_${l.cle}`);
   return {
     remise: { ...r, cloture: { at: now, par, motif: nettoyer(motif), bilan: bilanRemise(lot, paye), nonRemis: nonRemis.map(({ cle, nom, montant }) => ({ cle, nom, montant })) } },
     lignesLiberees,

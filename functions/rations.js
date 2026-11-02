@@ -6,6 +6,8 @@
 //   rations_droits/{date}_{cle}  { lot, demande, montant, libere } : un droit journalier engagé une seule fois (RAT-02, CAI-05)
 //   rations_lots/{id}.remise     réceptions sur site, émargements, retours, clôture (shared/rations/remise.js)
 //   rations_emargements/{lot}_{cle} { lot, cle, nom, montant, dates, signature, par, at } : preuve nominative (CAI-04)
+//   rations_ajustements/{id}     correction après paiement, liée à son lot (COR-01, shared/rations/ajustements.js)
+// Un complément validé devient un mini-lot (complementDe) avec sa demande de Caisse ; un trop payé revient par `retour_ration`.
 // Sans réseau, réception et émargement attendent sur le téléphone (src/pointage/attente-service.js) et partent avec le code personnel.
 // Ce que le serveur ne peut pas retenir à l'arrivée n'est jamais perdu : il reste dans remise.tentatives, signature comprise.
 // Une demande rejetée ou annulée libère ses journées pour un nouveau lot. L'argent reste à la Caisse : le lot crée une demande de
@@ -20,6 +22,8 @@ import { fusionnerConfigOps } from "./shared/operations/index.js";
 import { exigerDeverrouillage, verifierCodePersonnel } from "./code-personnel.js";
 import { ajouterReception, emarger, declarerRetour, confirmerRetour, cloturer, bilanRemise, etatRemise, personnesDuLot, remiseDe, blocagesCloture, signatureValide } from "./shared/rations/remise.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
+import { proposerAjustement, deciderAjustement, lotDuComplement, reglerRemboursement, abandonnerRemboursement } from "./shared/rations/ajustements.js";
+import { journaliser } from "./journal-notifications.js";
 import { COMPTES, montantPaye, resteAPayer } from "./shared/caisse/index.js";
 
 const db = () => getFirestore();
@@ -206,12 +210,13 @@ async function listeRemises(request) {
   const site = String(request.data?.site || "").slice(0, 80);
   if (!site) refus("Choisissez un site.", "invalid-argument");
   const lots = (await db().collection("rations_lots").where("site", "==", site).get()).docs.map((d) => d.data()).sort((a, b) => b.at - a.at).slice(0, 40);
+  const aDecider = (await db().collection("rations_ajustements").where("site", "==", site).get()).docs.map((d) => d.data()).filter((a) => ["proposee", "a_rembourser"].includes(a.etat));
   const lignes = [];
   for (const lot of lots) {
     const dem = (await db().doc(`demandes/${lot.demande}`).get()).data();
     if (!dem || ["refuse", "annule"].includes(dem.statut)) continue;
     const paye = montantPaye(dem);
-    lignes.push({ id: lot.id, num: lot.num, site: lot.site, du: lot.du, au: lot.au, personnes: personnesDuLot(lot).length, etat: etatRemise(lot, paye), bilan: bilanRemise(lot, paye) });
+    lignes.push({ id: lot.id, num: lot.num, complementDe: lot.complementDe || null, corrections: aDecider.filter((a) => a.lot === lot.id).length, site: lot.site, du: lot.du, au: lot.au, personnes: personnesDuLot(lot).length, etat: etatRemise(lot, paye), bilan: bilanRemise(lot, paye) });
   }
   return { lots: lignes };
 }
@@ -232,11 +237,14 @@ async function ficheRemise(request) {
   const r = { ...brute, tentatives: brute.tentatives.map((t) => ({ ...t, signature: preuves.find((x) => x.tentative === t.id)?.signature || null })) };
   const personnes = personnesDuLot(lot).map((p) => ({ ...p, emargement: signatures.get(p.cle) || null }));
   const reste = resteAPayer(dem);
+  const config = fusionnerConfig((await db().doc("caisse_config/config").get()).data());
   return {
+    ajustements: await ajustementsDuLot(lot.id), baremes: baremesDe((await refBaremes().get()).data()), modes: config.modes,
     id: lot.id, num: lot.num, site: lot.site, du: lot.du, au: lot.au, par: lot.par, remise: r, personnes, lignes: lot.lignes.map(({ date, cle, nom, poste, montant }) => ({ date, cle, nom, poste, montant })),
     etat: etatRemise(lot, paye), bilan: bilanRemise(lot, paye), statutDemande: dem.statut, numDemande: dem.num,
     blocages: blocagesCloture(lot, { paye, resteAPayer: reste, direction: droits.direction, motif: "motif" }),
-    peut: { agir: droits.preparer && !r.cloture, confirmer: droits.confirmer && !r.cloture, cloturer: droits.finance && !r.cloture, direction: droits.direction, codeRequis: droits.codeRequis },
+    peut: { uid: u.uid, agir: droits.preparer && !r.cloture, confirmer: droits.confirmer, cloturer: droits.finance && !r.cloture, direction: droits.direction, codeRequis: droits.codeRequis,
+      corriger: droits.preparer && paye > 0 && !lot.complementDe, decider: decideCorrection(u) },
   };
 }
 
@@ -349,4 +357,110 @@ async function cloturerRemiseRations(request) {
   });
 }
 
-export const COMMANDES_RATIONS = { apercuRations, exceptionRation, soumettreLotRations, lireBaremesRations, modifierBaremeRations, listeRemises, ficheRemise, recevoirFondsRations, emargerRation, declarerRetourRations, confirmerRetourRations, cloturerRemiseRations };
+// ---------------------------------------------------------------- Correction après paiement (COR-01)
+const decideCorrection = (u) => ["RAF", "DG"].includes(u.c) && !u.support;
+
+/** Corrections d'un lot ; un complément rejeté ou annulé en Caisse est signalé et ne compte pas */
+async function ajustementsDuLot(idLot) {
+  const liste = (await db().collection("rations_ajustements").where("lot", "==", idLot).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  return Promise.all(liste.map(async (a) => {
+    if (!a.complement) return a;
+    const dem = (await db().doc(`demandes/${a.complement.demande}`).get()).data();
+    return { ...a, complementNum: a.complement.num, rejete: !dem || ["refuse", "annule"].includes(dem.statut) };
+  }));
+}
+async function prevenirFinance(a) {
+  try {
+    const s = await db().collection("utilisateurs").where("roleCaisse", "in", ["RAF", "DG"]).get();
+    await journaliser(s.docs.filter((d) => d.data().actif !== false).map((d) => d.id), { titre: "Correction de ration à décider", corps: `${a.nom}, ${a.date} : ${a.avant} F → ${a.apres} F (${a.site}, lot ${a.lotNum})`, url: "/?module=pointage", tag: "correction-ration" }, "pointage");
+  } catch (e) { console.error("Correction de ration :", e.message); }
+}
+
+async function proposerCorrectionRation(request) {
+  const u = utilisateur(request);
+  await exigerResponsable(u);
+  const v = request.data || {};
+  const baremes = baremesDe((await refBaremes().get()).data());
+  const ajustements = await ajustementsDuLot(String(v.id || "x").slice(0, 120));
+  const ref = db().collection("rations_ajustements").doc();
+  const a = await surLot(v.id, (tx, _r, lot, dem) => {
+    const doc = metier(() => proposerAjustement(lot, ajustements, { date: String(v.date || ""), cle: String(v.cle || ""), valeur: String(v.valeur || ""), motif: v.motif, preuve: preuvePropre(v.preuve) }, { paye: montantPaye(dem), baremes, now: Date.now(), par: nomPar(u) }));
+    tx.set(ref, doc);
+    return doc;
+  });
+  await prevenirFinance(a);
+  return { ok: true, id: ref.id };
+}
+const PREFIXE_PREUVE = "photos/pointage/";
+const preuvePropre = (p) => (p && String(p.path || "").startsWith(PREFIXE_PREUVE) && String(p.url || "").startsWith("https://firebasestorage.googleapis.com/") ? { path: p.path, url: p.url } : null);
+
+/** Décision, remboursement ou abandon d'une correction */
+async function traiterCorrectionRation(request) {
+  const u = utilisateur(request);
+  const droits = await droitsRemise(u);
+  const v = request.data || {};
+  const ref = db().doc(`rations_ajustements/${String(v.id || "x").slice(0, 120)}`);
+  const now = Date.now();
+  const par = nomPar(u);
+  if (v.sorte === "decider") {
+    if (!decideCorrection(u)) refus("Réservé à la RAF et à la Direction.", "permission-denied");
+    const config = fusionnerConfig((await db().doc("caisse_config/config").get()).data());
+    const mode = String(v.mode || ""); const wave = String(v.wave || "").replace(/\s/g, "");
+    const mois = new Date(now).toISOString().slice(0, 7);
+    const refCompteur = db().doc(`compteurs/${cleCompteur("LS", mois)}`);
+    const refLot = db().collection("rations_lots").doc();
+    const refDemande = db().doc(`demandes/rat-${refLot.id}`);
+    return db().runTransaction(async (tx) => {
+      const s = await tx.get(ref);
+      if (!s.exists) refus("Correction introuvable.", "not-found");
+      const a = { id: ref.id, ...s.data() };
+      const suite = metier(() => deciderAjustement(a, v.decision, { now, par, motif: v.motif }));
+      if (suite.etat !== "complement") { const { id, ...doc } = suite; tx.set(ref, doc); return { ok: true }; }
+      if (!config.modes.includes(mode)) refus("Choisissez le mode de paiement.", "invalid-argument");
+      if (estMobileMoney(mode) && !/^0\d{9}$/.test(wave)) refus("Indiquez le numéro Wave du responsable (10 chiffres).", "invalid-argument");
+      const c = await tx.get(refCompteur);
+      const lotOrigine = (await tx.get(db().doc(`rations_lots/${a.lot}`))).data();
+      const n = ((c.exists && c.data().n) || 0) + 1;
+      const num = formaterNumero("LS", mois, n);
+      const mini = lotDuComplement(a, { id: refLot.id, num, demande: refDemande.id, now, par: lotOrigine.par });
+      tx.set(refCompteur, { n, at: FieldValue.serverTimestamp() });
+      tx.set(refLot, mini);
+      tx.set(refDemande, avecEtat(demandeDuLot(mini, { config, now, demandeur: lotOrigine.par, mode, wave })));
+      const { id, ...doc } = suite;
+      tx.set(ref, { ...doc, complement: { lot: refLot.id, demande: refDemande.id, num } });
+      return { ok: true, num };
+    });
+  }
+  if (v.sorte === "rembourser") {
+    if (!droits.confirmer) refus("Réservé à la RAF, à la Direction et à la caisse habilitée.", "permission-denied");
+    if (droits.codeRequis) await verifierCodePersonnel(u.uid, v.code);
+    const compte = COMPTES[v.compte] && v.compte !== "banque" ? v.compte : refus("Choisissez le compte qui reçoit l'argent.", "invalid-argument");
+    return db().runTransaction(async (tx) => {
+      const s = await tx.get(ref);
+      if (!s.exists) refus("Correction introuvable.", "not-found");
+      const a = s.data();
+      const suite = metier(() => reglerRemboursement(a, { now, par, compte }));
+      const dem = (await tx.get(db().doc(`demandes/${a.demande}`))).data() || {};
+      const montant = -a.ecart;
+      tx.set(ref, suite);
+      tx.set(db().doc(`caisse_solde/${COMPTES[compte].doc}`), { montant: FieldValue.increment(montant), majLe: FieldValue.serverTimestamp() }, { merge: true });
+      tx.set(db().collection("caisse_mouvements").doc(), {
+        type: "retour_ration", compte, montant, at: now, par, note: `Remboursement de ${a.nom}, journée du ${a.date}, lot ${a.lotNum}`, enregistreLe: FieldValue.serverTimestamp(),
+        demande: { id: a.demande, num: dem.num || "", objet: dem.objet || "", benef: a.nom, mode: dem.paiement?.mode || dem.mode || "", site: a.site, service: dem.service || "", type: dem.type || "ration", typeNom: dem.typeNom || "", demandeur: dem.demandeur?.nom || "" },
+      });
+      return { ok: true };
+    });
+  }
+  if (v.sorte === "abandonner") {
+    if (!droits.direction) refus("Réservé à la Direction.", "permission-denied");
+    return db().runTransaction(async (tx) => {
+      const s = await tx.get(ref);
+      if (!s.exists) refus("Correction introuvable.", "not-found");
+      tx.set(ref, metier(() => abandonnerRemboursement(s.data(), { now, par, motif: v.motif })));
+      return { ok: true };
+    });
+  }
+  return refus("Action inconnue.", "invalid-argument");
+}
+
+export const COMMANDES_RATIONS = { proposerCorrectionRation, traiterCorrectionRation, apercuRations, exceptionRation, soumettreLotRations, lireBaremesRations, modifierBaremeRations, listeRemises, ficheRemise, recevoirFondsRations, emargerRation, declarerRetourRations, confirmerRetourRations, cloturerRemiseRations };

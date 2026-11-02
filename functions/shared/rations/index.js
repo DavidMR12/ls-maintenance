@@ -125,10 +125,10 @@ export function demandeDuLot(lot, { config, now, demandeur, mode, wave = "" }) {
   const date = new Date(now).toISOString().slice(0, 10);
   return {
     type: "ration", typeNom: type?.nom || "Ration", poste: type?.poste || "", service: "Opération", sites: [lot.site], site: lot.site, date, mois: date.slice(0, 7),
-    objet: `Rations ${lot.site} du ${lot.du} au ${lot.au}`, camions, camion: camions.join(", "), lignes, montant, frais, total, mode,
+    objet: lot.complementDe ? `Complément de ration ${lot.site} (correction de ${lot.complementDe})` : `Rations ${lot.site} du ${lot.du} au ${lot.au}`, camions, camion: camions.join(", "), lignes, montant, frais, total, mode,
     benef: demandeur.nom, groupe: [], beneficiaires: [...new Set(lignes.map((l) => l.benef))], wave, executant: "", executantNom: "", obs: "Lot calculé par le Pointage ; remise par le superviseur.",
     modele: "", fournisseur: "Rations du personnel", cause: "", devis: "", palier, proformas: [], sansProforma: false, motifSansProforma: "",
-    origine: { module: "pointage", id: lot.id, type: "lot_rations", typeNom: "Lot de rations (Pointage)" },
+    origine: { module: "pointage", id: lot.id, type: "lot_rations", typeNom: "Lot de rations (Pointage)", ...(lot.ajustement ? { ajustement: lot.ajustement } : {}) },
     num: lot.num, photos: [], circuit: etapes, etape: 0, statut: "attente", refus: null, demandeur, paiement: null, recuPaiement: null, justificatif: null, annulation: null,
     createdAt: now, updatedAt: now, histo: [{ at: now, by: demandeur, action: `Lot de rations ${lot.id} envoyé par le Pointage`, note: "" }],
   };

@@ -384,7 +384,7 @@ const COMMANDES = {
 const SANS_CONNEXION = ["initialiserComptes", "connexionSansMotDePasse", "definirPremierMotDePasse"];
 /** Commandes dont les données contiennent un mot de passe : effacées dès le traitement */
 const DONNEES_SECRETES = ["initialiserComptes", "definirMotDePasseCompte", "definirPremierMotDePasse",
-  "payerDemande", "payerAcompteDemande", "approvisionnerCaisse", "definirCodeCaisse", "confirmerRetourRations"];
+  "payerDemande", "payerAcompteDemande", "approvisionnerCaisse", "definirCodeCaisse", "confirmerRetourRations", "traiterCorrectionRation"];
 
 /** Exécute une commande déposée par l'application et y écrit la réponse */
 export const traiterCommande = onDocumentCreated(

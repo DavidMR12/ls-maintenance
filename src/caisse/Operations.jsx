@@ -43,7 +43,7 @@ export function LigneMouvement({ m, onOuvrir }) {
 /** Fiche d'un approvisionnement ou d'un recomptage (un paiement ouvre la fiche de sa demande) */
 export function FicheMouvement({ m, onClose }) {
   const lignes = [
-    ["Opération", { appro: "Approvisionnement", retour_ration: "Retour de reliquat des rations" }[m.type] || "Solde compté"], ["Compte", COMPTES[compteDe(m)].nom],
+    ["Opération", { appro: "Approvisionnement", retour_ration: "Retour d'argent des rations" }[m.type] || "Solde compté"], ["Compte", COMPTES[compteDe(m)].nom],
     ["Montant", formatF(m.montant)], ["Date", formatDateHeure(m.at)], ["Par", m.par?.nom || "—"],
     m.type === "solde" && m.ecart != null && ["Écart avec le solde précédent", `${m.ecart > 0 ? "+" : ""}${formatF(m.ecart)}`],
     m.note && ["Note", m.note],

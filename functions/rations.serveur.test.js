@@ -11,7 +11,7 @@ const docRef = (chemin) => ({
 });
 const docsDe = (nom, f = () => true) => [...base.keys()].filter((k) => k.startsWith(`${nom}/`) && f(base.get(k))).map((k) => ({ id: k.slice(nom.length + 1), data: () => base.get(k) }));
 const requete = (nom, filtres) => ({
-  where: (c, op, v) => requete(nom, [...filtres, (d) => (op === ">=" ? d[c] >= v : op === "==" ? d[c] === v : d[c] <= v)]),
+  where: (c, op, v) => requete(nom, [...filtres, (d) => (op === ">=" ? d[c] >= v : op === "==" ? d[c] === v : op === "in" ? v.includes(d[c]) : d[c] <= v)]),
   get: async () => ({ docs: docsDe(nom, (d) => filtres.every((x) => x(d))) }),
 });
 const db = {
@@ -173,5 +173,57 @@ describe("barème à l'écran", () => {
     expect((await C.apercuRations(req("sup", "SUP", periode))).total).toBe(7500);
     await C.modifierBaremeRations(req("dg", "DG", { annuler: demain }));
     expect((await C.lireBaremesRations(req("dg", "DG", {}))).baremes).toHaveLength(1);
+  });
+});
+
+describe("correction après paiement", () => {
+  const lotPaye = async () => {
+    const r = await C.soumettreLotRations(req("sup", "SUP", periode));
+    base.set(`demandes/${r.id}`, { ...base.get(`demandes/${r.id}`), statut: "valide", paiement: { at: 1, mode: "Espèces" } });
+    return { lot: r.id.replace("rat-", ""), demande: r.id };
+  };
+  const correction = (lot, cle, valeur) => ({ id: lot, date: "2026-11-03", cle, valeur, motif: "Erreur de situation" });
+  it("REC26 : trop payé : ajustement lié, lot et paiement inchangés, remboursement au solde", async () => {
+    const { lot, demande } = await lotPaye();
+    const avantLot = JSON.stringify(base.get(`rations_lots/${lot}`));
+    const avantDem = JSON.stringify(base.get(`demandes/${demande}`));
+    const { id } = await C.proposerCorrectionRation(req("sup", "SUP", correction(lot, "a", "reduit")));
+    await expect(C.proposerCorrectionRation(req("sup", "SUP", correction(lot, "a", "zero")))).rejects.toThrow(/déjà ouverte/);
+    await expect(C.traiterCorrectionRation(req("o", "OPS", { id, sorte: "decider", decision: "valider" }))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "decider", decision: "valider" }));
+    expect(base.get(`rations_ajustements/${id}`)).toMatchObject({ etat: "a_rembourser", avant: 5000, apres: 2500, ecart: -2500 });
+    await C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "rembourser", compte: "especes" }));
+    expect(docsDe("caisse_mouvements")[0].data()).toMatchObject({ type: "retour_ration", montant: 2500, compte: "especes" });
+    expect(JSON.stringify(base.get(`rations_lots/${lot}`))).toBe(avantLot);
+    expect(JSON.stringify(base.get(`demandes/${demande}`))).toBe(avantDem);
+    const f = await C.ficheRemise(req("raf", "RAF", { id: lot }));
+    expect(f.ajustements[0].etat).toBe("rembourse");
+    await expect(C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "rembourser", compte: "especes" }))).rejects.toThrow(/Rien à rembourser/);
+  });
+  it("complément : mini-lot et demande de Caisse liés ; rejeté en Caisse, il ne compte pas", async () => {
+    const { lot } = await lotPaye();
+    const { id } = await C.proposerCorrectionRation(req("sup", "SUP", correction(lot, "b", "plein")));
+    await expect(C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "decider", decision: "valider" }))).rejects.toThrow(/mode/);
+    const r = await C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "decider", decision: "valider", mode: "Espèces" }));
+    const a = base.get(`rations_ajustements/${id}`);
+    expect(a.etat).toBe("complement");
+    expect(base.get(`rations_lots/${a.complement.lot}`)).toMatchObject({ complementDe: base.get(`rations_lots/${lot}`).num, total: 2500 });
+    expect(base.get(`demandes/${a.complement.demande}`)).toMatchObject({ type: "ration", total: 2500, statut: "attente", benef: "SUP", num: r.num });
+    base.set(`demandes/${a.complement.demande}`, { ...base.get(`demandes/${a.complement.demande}`), statut: "refuse" });
+    const f = await C.ficheRemise(req("raf", "RAF", { id: lot }));
+    expect(f.ajustements[0].rejete).toBe(true);
+    await expect(C.proposerCorrectionRation(req("sup", "SUP", correction(lot, "b", "plein")))).resolves.toBeTruthy();
+  });
+  it("jamais sa propre correction, pas avant le paiement, abandon par la Direction seule", async () => {
+    const r = await C.soumettreLotRations(req("sup", "SUP", periode));
+    const lot = r.id.replace("rat-", "");
+    await expect(C.proposerCorrectionRation(req("sup", "SUP", correction(lot, "a", "reduit")))).rejects.toThrow(/pas encore payé/);
+    base.set(`demandes/${r.id}`, { ...base.get(`demandes/${r.id}`), statut: "valide", paiement: { at: 1, mode: "Espèces" } });
+    const { id } = await C.proposerCorrectionRation(req("dg", "DG", correction(lot, "a", "reduit")));
+    await expect(C.traiterCorrectionRation(req("dg", "DG", { id, sorte: "decider", decision: "valider" }))).rejects.toThrow(/propre correction/);
+    await C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "decider", decision: "valider" }));
+    await expect(C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "abandonner", motif: "Personne partie" }))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.traiterCorrectionRation(req("dg", "DG", { id, sorte: "abandonner", motif: "Personne partie" }));
+    expect(base.get(`rations_ajustements/${id}`).etat).toBe("abandonne");
   });
 });

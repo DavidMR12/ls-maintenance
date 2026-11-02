@@ -35,7 +35,7 @@ export function libelleMouvement(m) {
   if (m.type === "appro") return `Siège – Approvisionnement ${COMPTES[compteDe(m)].nom} – ${montant}`;
   if (m.type === "solde") return `Siège – Solde compté ${COMPTES[compteDe(m)].nom} – ${montant}`;
   const d = m.demande || {};
-  if (m.type === "retour_ration") return `${d.site || "Site non précisé"} – Retour de reliquat des rations – ${montant}`;
+  if (m.type === "retour_ration") return `${d.site || "Site non précisé"} – Retour d'argent des rations – ${montant}`;
   return `${d.site || "Site non précisé"} – ${d.typeNom || "Paiement"} – ${montant}`;
 }
 

@@ -58,6 +58,11 @@ describe("reliquat et clôture", () => {
     expect(fin.remise.cloture.bilan).toMatchObject({ distribue: 50000, retourConfirme: 7500 });
     expect(() => emarger({ ...base, remise: fin.remise }, "c", opts())).toThrow(/clôturé/);
   });
+  it("lot de complément non remis : la journée d'origine, déjà payée, ne revient jamais au calcul", () => {
+    let lot = { ...avecRetour(), complementDe: "LS-1" };
+    lot = conf(lot);
+    expect(cloturer(lot, { now: 5, par, paye: 57500 }).lignesLiberees).toEqual([]);
+  });
   it("argent resté sur site, demande pas soldée : pas de clôture", () => {
     expect(() => cloturer(recu(), { now: 5, par, paye: 57500 })).toThrow(/restent sur site/);
     expect(blocagesCloture(recu(), { paye: 57500, resteAPayer: 100 })[0]).toMatch(/à payer/);
