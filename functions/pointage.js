@@ -334,7 +334,7 @@ export const COMMANDES_POINTAGE = { declarerSituation: avecTentative(declarerSit
 // ---------------------------------------------------------------
 const JETON_INVALIDE = new Set(["messaging/registration-token-not-registered", "messaging/invalid-registration-token", "messaging/invalid-argument"]);
 
-async function envoyer(uids, message) {
+export async function envoyer(uids, message) {
   const liste = [...new Set(uids.filter(Boolean))];
   if (!liste.length) return 0;
   await journaliser(liste, { ...message, url: "/?module=pointage" }, "pointage");

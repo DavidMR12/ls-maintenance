@@ -142,8 +142,8 @@ export const peutValiderActivites = (p) => metiersValides(p).length > 0;
 export const peutDeciderActivite = (p, l) => metiersValides(p).includes(l?.metier) && l?.uid !== p?.uid && l?.saisiePar?.uid !== p?.uid;
 
 /** Saisie assistée : le responsable du terrain pour une personne sans téléphone (les 46 chauffeurs de Tongon n'ont pas de compte) */
-export const peutAssisterActivites = (p) => ["DG", "OPS", "N1"].includes(p?.roleCaisse) || !!p?.support || metierDe(p) === "superviseur";
-export const metierAssistable = (metier) => TERRAIN.includes(metier);
+export const metiersAssistes = (p) => (["DG", "OPS", "N1"].includes(p?.roleCaisse) || p?.support || metierDe(p) === "superviseur" ? TERRAIN : metiersValides(p).filter((m) => TERRAIN.includes(m)));
+export const peutAssisterActivites = (p) => metiersAssistes(p).length > 0;
 
 /** Un salarié en repos, malade ou en congé n'invente pas d'activité (§14) */
 export const SITUATIONS_SANS_ACTIVITE = ["repos", "malade", "conge"];

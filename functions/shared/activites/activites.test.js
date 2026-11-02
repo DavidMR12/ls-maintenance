@@ -33,7 +33,7 @@ describe("rapports d'activité", () => {
     expect(metiersValides({ poste: "MECANICIEN", roleMaintenance: "saisie" })).toEqual([]);
     expect(metiersValides({ poste: "RESPONSABLE MAINTENANCE ET PARC", roleCaisse: "TECH", roleMaintenance: "responsable" })).toEqual(["maintenance"]);
     expect(metiersValides({ poste: "ASSISTANTE COMPTABLE", roleCaisse: "CAISSE", roleMaintenance: "responsable" })).toEqual([]);
-    expect([peutAssisterActivites(sup), peutAssisterActivites({ roleCaisse: "RAF" })]).toEqual([true, false]);
+    expect([peutAssisterActivites(sup), peutAssisterActivites({ roleCaisse: "RAF" }), peutAssisterActivites({ roleCaisse: "CAISSE" })]).toEqual([true, true, false]);
   });
   it("production avec son unité imposée ; heures dans l'ordre", () => {
     const ctl = (v, m = "chauffeur") => controlerActivite(nettoyerActivite({ statut: "terminee", resultat: "Livré à la mine", ...v }, m), m);

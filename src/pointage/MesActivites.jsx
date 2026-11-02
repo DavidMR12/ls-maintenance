@@ -4,14 +4,15 @@
 // =============================================================
 import Select from "../Select";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Camera, Check, Loader2 } from "lucide-react";
+import { AlertTriangle, Camera, Check, Loader2, Play } from "lucide-react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { compresserImage, suivrePersonnel } from "../caisse/caisse-service";
 import { commandePointage, envoyerPhotoPointage } from "./pointage-service";
-import { CATALOGUE, METIERS, STATUTS_ACTIVITE, ETATS_ACTIVITE, metierDe, metierAssistable, peutValiderActivites, peutAssisterActivites, activiteDe, nettoyerActivite, controlerActivite } from "../../functions/shared/activites/index.js";
+import { CATALOGUE, METIERS, STATUTS_ACTIVITE, ETATS_ACTIVITE, metierDe, metiersValides, metiersAssistes, peutValiderActivites, peutAssisterActivites, activiteDe, nettoyerActivite, controlerActivite } from "../../functions/shared/activites/index.js";
+import { ETATS_TACHE, tacheEnRetard, tacheOuverte, nettoyerTache, controlerTache } from "../../functions/shared/activites/taches.js";
 
 const JOURS_AFFICHES = 14;
 const depuis = () => new Date(Date.now() - JOURS_AFFICHES * 86400000).toISOString().slice(0, 10);
@@ -28,6 +29,7 @@ const Details = ({ a }) => (
     <div className="text-xs text-slate-600">{[a.debut && a.fin ? `${a.debut} – ${a.fin}` : a.debut, ...Object.values(a.champs || {})].filter(Boolean).join(" · ")}</div>
     <div className="text-sm">{STATUTS_ACTIVITE[a.statut]} : {a.resultat}</div>
     {a.motif && <div className="text-xs text-amber-800">Motif : {a.motif}</div>}
+    {a.tacheTitre && <div className="text-xs font-bold text-ls-blue-700">Tâche affectée : {a.tacheTitre}</div>}
     {a.saisiePar && <div className="text-xs text-slate-500">Saisie par {a.saisiePar.nom}</div>}
     {a.preuve?.url && <a href={a.preuve.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-ls-blue-700">Voir la preuve</a>}
   </>
@@ -38,13 +40,20 @@ export default function MesActivites({ session, onToast }) {
   const valideur = peutValiderActivites(session);
   const assistant = peutAssisterActivites(session);
   const [liste, setListe] = useState(null);
-  const recharger = useCallback(() => commandePointage("listerActivites", {}).then(setListe).catch(() => setListe({ aValider: [], saisies: [] })), []);
-  useEffect(() => { if (valideur || assistant) recharger(); }, [valideur, assistant, recharger]);
+  const [taches, setTaches] = useState(null);
+  const [rapportPour, setRapportPour] = useState(null);
+  const rechargerTaches = useCallback(() => commandePointage("listerTaches", {}).then(setTaches).catch(() => setTaches({ miennes: [], affectees: [], aujourdhui: "" })), []);
+  const recharger = useCallback(() => {
+    rechargerTaches();
+    if (valideur || assistant) commandePointage("listerActivites", {}).then(setListe).catch(() => setListe({ aValider: [], saisies: [] }));
+  }, [valideur, assistant, rechargerTaches]);
+  useEffect(() => { recharger(); }, [recharger]);
   return (
     <div className="space-y-4">
       {valideur && <ActivitesAValider lignes={liste?.aValider} onDecision={recharger} onToast={onToast} />}
-      {metier && <MaSaisie session={session} metier={metier} onToast={onToast} />}
-      {assistant && <SaisieAssistee lignes={liste?.saisies} onEnregistre={recharger} onToast={onToast} />}
+      {valideur && <AffecterTache session={session} taches={taches} onChange={recharger} onRapport={setRapportPour} onToast={onToast} />}
+      {metier && <MaSaisie session={session} metier={metier} taches={taches} onChange={recharger} onToast={onToast} />}
+      {assistant && <SaisieAssistee session={session} lignes={liste?.saisies} initial={rapportPour} onEnregistre={recharger} onToast={onToast} />}
       {!metier && !valideur && !assistant && <Carte titre="Mes activités"><p className="text-xs text-slate-500">Votre poste n'est pas encore rattaché à un métier : demandez à la Direction de le renseigner sur votre compte.</p></Carte>}
     </div>
   );
@@ -65,25 +74,91 @@ function ListeLignes({ titre, lignes, onCorriger }) {
   );
 }
 
-function MaSaisie({ session, metier, onToast }) {
+/** Ligne de rapport préremplie : « Autre » avec le titre de la tâche, l'employé peut choisir une activité plus précise */
+const ligneDeTache = (metier, t) => {
+  const autre = CATALOGUE[metier].at(-1);
+  return { ...VIDE, tache: t.id, tacheTitre: t.titre, code: autre.code, champs: { objet: t.titre } };
+};
+
+function LigneTache({ t, aujourdhui, personne, children }) {
+  const retard = tacheEnRetard(t, aujourdhui);
+  return (
+    <div className="py-2 border-b border-slate-100 last:border-0">
+      <div className="flex items-center justify-between gap-2">
+        <b className="text-sm min-w-0 truncate">{t.titre}</b>
+        <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${ETATS_TACHE[t.etat]?.classe || ""}`}>{ETATS_TACHE[t.etat]?.libelle || t.etat}</span>
+      </div>
+      <div className={`text-xs ${retard ? "font-bold text-red-700" : "text-slate-600"}`}>{personne} · échéance {jourFr(t.echeance)}{retard ? " · en retard" : ""}</div>
+      {t.consigne && <div className="text-xs text-slate-600">{t.consigne}</div>}
+      {t.blocage && <div className="text-xs font-bold text-red-700">Blocage : {t.blocage}</div>}
+      {children}
+    </div>
+  );
+}
+
+/** Boutons de la personne, ou du responsable pour une personne sans compte */
+function ActionsTache({ t, onAgir, onBloquer, onRapport }) {
+  const cl = "inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold";
+  return (
+    <div className="flex flex-wrap gap-2 mt-1">
+      {["affectee", "bloquee"].includes(t.etat) && <button onClick={() => onAgir(t, "prendre")} className={`${cl} bg-ls-blue-700 text-white`}><Check className="w-3.5 h-3.5" /> {t.etat === "bloquee" ? "Reprendre" : "Je prends en charge"}</button>}
+      {["affectee", "prise"].includes(t.etat) && <button onClick={() => onBloquer(t)} className={`${cl} bg-slate-100 text-slate-700`}><AlertTriangle className="w-3.5 h-3.5" /> Signaler un blocage</button>}
+      {t.etat === "prise" && <button onClick={() => onRapport(t)} className={`${cl} bg-emerald-600 text-white`}><Play className="w-3.5 h-3.5" /> Faire le rapport</button>}
+    </div>
+  );
+}
+
+function useActionsTache(onChange, onToast) {
+  const [fenetre, setFenetre] = useState(null);
+  const [motif, setMotif] = useState("");
+  const agir = async (t, action, m = "") => {
+    try { await commandePointage("agirTache", { id: t.id, action, motif: m }); setFenetre(null); setMotif(""); onChange(); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+  };
+  const dialogue = fenetre && (
+    <Fenetre titre={fenetre.action === "annuler" ? "Annuler la tâche" : "Signaler un blocage"} onClose={() => setFenetre(null)}>
+      <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
+      <button disabled={motif.trim().length < 4} onClick={() => agir(fenetre.t, fenetre.action, motif)} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Confirmer</button>
+    </Fenetre>
+  );
+  return { agir, demander: (t, action) => setFenetre({ t, action }), dialogue };
+}
+
+function MaSaisie({ session, metier, taches, onChange, onToast }) {
   const [liste, setListe] = useState(null);
   const [v, setV] = useState(VIDE);
+  const { agir, demander, dialogue } = useActionsTache(onChange, onToast);
   useEffect(() => suivre([where("uid", "==", session.uid)], setListe), [session.uid]);
+  const ouvertes = (taches?.miennes || []).filter(tacheOuverte);
   return (
     <>
-      <Formulaire metier={metier} v={v} setV={setV} onToast={onToast} />
+      {ouvertes.length > 0 && (
+        <Carte titre={`Mes tâches affectées (${ouvertes.length})`}>
+          {ouvertes.map((t) => (
+            <LigneTache key={t.id} t={t} aujourdhui={taches.aujourdhui} personne={`Par ${t.par?.nom}`}>
+              <ActionsTache t={t} onAgir={agir} onBloquer={(x) => demander(x, "bloquer")} onRapport={(x) => setV(ligneDeTache(metier, x))} />
+            </LigneTache>
+          ))}
+          {dialogue}
+        </Carte>
+      )}
+      <Formulaire metier={metier} v={v} setV={setV} onToast={onToast} onEnregistre={onChange} />
       <ListeLignes titre={`Mes activités (${JOURS_AFFICHES} derniers jours)`} lignes={liste} onCorriger={(x) => setV({ ...VIDE, ...x, motif: x.motif || "" })} />
     </>
   );
 }
 
 /** Personnel sans téléphone : le responsable du terrain saisit, un autre responsable valide */
-function SaisieAssistee({ lignes, onEnregistre, onToast }) {
+function SaisieAssistee({ session, lignes, initial, onEnregistre, onToast }) {
   const [personnel, setPersonnel] = useState(undefined);
   const [nom, setNom] = useState("");
   const [v, setV] = useState(VIDE);
   useEffect(() => suivrePersonnel(setPersonnel), []);
-  const personnes = useMemo(() => (personnel?.personnel || []).filter((p) => metierAssistable(metierDe(p))).sort((a, b) => a.nom.localeCompare(b.nom)), [personnel]);
+  useEffect(() => { if (initial) { setNom(initial.nom); setV(ligneDeTache(initial.metier, initial)); } }, [initial]);
+  const personnes = useMemo(() => {
+    const metiers = metiersAssistes(session);
+    return (personnel?.personnel || []).filter((p) => metiers.includes(metierDe(p))).sort((a, b) => a.nom.localeCompare(b.nom));
+  }, [personnel, session.uid]);
   const personne = personnes.find((p) => p.nom === nom);
   const corriger = (x) => { setNom(x.nom); setV({ ...VIDE, ...x, motif: x.motif || "" }); };
   return (
@@ -103,6 +178,56 @@ function SaisieAssistee({ lignes, onEnregistre, onToast }) {
   );
 }
 
+/** ACT-03 : le responsable affecte une tâche à une personne de ses métiers et suit ce qu'il a affecté */
+function AffecterTache({ session, taches, onChange, onRapport, onToast }) {
+  const [personnel, setPersonnel] = useState(undefined);
+  const [v, setV] = useState({ pour: "", titre: "", consigne: "", echeance: "" });
+  const [envoi, setEnvoi] = useState(false);
+  const { agir, demander, dialogue } = useActionsTache(onChange, onToast);
+  useEffect(() => suivrePersonnel(setPersonnel), []);
+  const personnes = useMemo(() => {
+    const metiers = metiersValides(session);
+    return (personnel?.personnel || []).filter((p) => metiers.includes(metierDe(p)) && p.nom !== session.nom).sort((a, b) => a.nom.localeCompare(b.nom));
+  }, [personnel, session.uid]);
+  const erreur = !v.pour ? "Choisir la personne." : controlerTache(nettoyerTache(v), taches?.aujourdhui || "");
+  const envoyer = async () => {
+    setEnvoi(true);
+    try { await commandePointage("affecterTache", v); onToast("✅ Tâche affectée"); setV({ pour: "", titre: "", consigne: "", echeance: "" }); onChange(); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(false); }
+  };
+  const affectees = taches?.affectees || [];
+  return (
+    <>
+      <Carte titre="Affecter une tâche">
+        <Champ label="Personne" requis>
+          <Select recherche value={v.pour} onChange={(e) => setV({ ...v, pour: e.target.value })} className={classeChamp}>
+            <option value="">Choisir…</option>
+            {personnes.map((p) => <option key={p.nom} value={p.nom}>{p.nom} · {METIERS[metierDe(p)]}</option>)}
+          </Select>
+        </Champ>
+        <Champ label="Tâche" requis><input value={v.titre} onChange={(e) => setV({ ...v, titre: e.target.value })} className={classeChamp} /></Champ>
+        <Champ label="Consigne"><input value={v.consigne} onChange={(e) => setV({ ...v, consigne: e.target.value })} className={classeChamp} /></Champ>
+        <Champ label="Échéance" requis><input type="date" value={v.echeance} onChange={(e) => setV({ ...v, echeance: e.target.value })} className={classeChamp} /></Champ>
+        {erreur && <p className="text-xs font-bold text-red-700">{erreur}</p>}
+        <button onClick={envoyer} disabled={!!erreur || envoi} className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-blue-700 text-white font-black disabled:opacity-40">
+          {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} Affecter
+        </button>
+      </Carte>
+      {affectees.length > 0 && (
+        <Carte titre={`Tâches que j'ai affectées (${affectees.length})`}>
+          {affectees.map((t) => (
+            <LigneTache key={t.id} t={t} aujourdhui={taches.aujourdhui} personne={t.sansCompte ? `${t.nom} (sans téléphone)` : t.nom}>
+              {t.sansCompte && tacheOuverte(t) && <ActionsTache t={t} onAgir={agir} onBloquer={(x) => demander(x, "bloquer")} onRapport={onRapport} />}
+              {tacheOuverte(t) && t.etat !== "realisee" && <button onClick={() => demander(t, "annuler")} className="text-xs font-bold text-slate-500 mt-1">Annuler la tâche</button>}
+            </LigneTache>
+          ))}
+          {dialogue}
+        </Carte>
+      )}
+    </>
+  );
+}
+
 function Formulaire({ metier, pour, v, setV, onToast, onEnregistre }) {
   const [photo, setPhoto] = useState(null);
   const [envoi, setEnvoi] = useState(false);
@@ -112,7 +237,7 @@ function Formulaire({ metier, pour, v, setV, onToast, onEnregistre }) {
     setEnvoi(true);
     try {
       const preuve = photo ? await envoyerPhotoPointage(photo) : null;
-      await commandePointage("enregistrerActivite", { ...nettoyerActivite(v, metier), id: v.id, pour, preuve });
+      await commandePointage("enregistrerActivite", { ...nettoyerActivite(v, metier), id: v.id, pour, preuve, tache: v.tache });
       onToast(v.id ? "✅ Activité corrigée" : "✅ Activité enregistrée");
       setV(VIDE); setPhoto(null); onEnregistre?.();
     } catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(false); }
@@ -125,6 +250,7 @@ function Formulaire({ metier, pour, v, setV, onToast, onEnregistre }) {
           {CATALOGUE[metier].map((x) => <option key={x.code} value={x.code}>{x.libelle}</option>)}
         </Select>
       </Champ>
+      {v.tacheTitre && <p className="text-xs font-bold text-ls-blue-700">Tâche affectée : {v.tacheTitre}</p>}
       {a?.note && <p className="text-xs font-bold text-amber-800">{a.note}</p>}
       {a?.champs.map((c) => (
         <Champ key={c.k} label={c.label} requis={!!c.requis}>

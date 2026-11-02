@@ -14,13 +14,15 @@ const db = {
   collection: (nom) => ({
     doc: () => docRef(`${nom}/a${++n}`),
     where: (champ, op, val) => {
-      const trouve = () => [...base.entries()].filter(([k, d]) => k.startsWith(`${nom}/`) && (op === "==" ? d[champ] === val : d[champ] >= val)).map(([k, d]) => ({ id: k.split("/").pop(), data: () => d }));
+      const trouve = () => [...base.entries()].filter(([k, d]) => k.startsWith(`${nom}/`) && ((x) => (op === "==" ? x === val : x >= val))(champ.split(".").reduce((o, c) => o?.[c], d))).map(([k, d]) => ({ id: k.split("/").pop(), data: () => d }));
       return { get: async () => ({ docs: trouve() }), limit: () => ({ get: async () => ({ docs: trouve() }) }) };
     },
   }),
   runTransaction: async (fn) => fn({ get: (r) => r.get(), update: (r, d) => r.update(d) }),
 };
 vi.mock("firebase-admin/firestore", () => ({ getFirestore: () => db, FieldValue: { arrayUnion: (...x) => ({ __union: x }) } }));
+const envoyer = vi.fn(async () => 1);
+vi.mock("./pointage.js", () => ({ envoyer }));
 const { COMMANDES_ACTIVITES: C } = await import("./activites.js");
 
 const req = (uid, c, data) => ({ auth: { uid, nom: uid.toUpperCase(), token: { actif: true, c } }, data });
@@ -76,6 +78,41 @@ describe("rapports d'activité : commandes", () => {
     await C.enregistrerActivite(req("sup", "SUP", { ...v, id, champs: { camion: "AA-1" } }));
     expect(base.get(`activites/${id}`)).toMatchObject({ etat: "soumise", nom: "KONE ALI" });
     expect((await C.listerActivites(req("sup", "SUP"))).saisies).toHaveLength(1);
+  });
+  it("ACT-03 : tâche affectée, prise en charge, blocage, rapport, retour puis validation", async () => {
+    envoyer.mockClear();
+    base.set("utilisateurs/sup", { poste: "SUPERVISEUR SITE" });
+    base.set("utilisateurs/ch1", { nom: "KONE ALI", poste: "CHAUFFEUR POIDS LOURD" });
+    base.set("caisse_config/personnel", { personnel: [{ nom: "KONE ALI", poste: "CHAUFFEUR POIDS LOURD" }, { nom: "SANS TEL", poste: "CHAUFFEUR" }] });
+    const nouvelle = { pour: "KONE ALI", titre: "Livrer le gravier", echeance: "2099-01-01" };
+    await expect(C.affecterTache(req("raf", "RAF", nouvelle))).rejects.toThrow(/responsable/);
+    const { id } = await C.affecterTache(req("sup", "SUP", nouvelle));
+    expect(envoyer.mock.calls[0][0]).toEqual(["ch1"]);
+    await expect(C.agirTache(req("autre", "SUP", { id, action: "prendre" }))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.agirTache(req("ch1", "SUP", { id, action: "prendre" }));
+    await C.agirTache(req("ch1", "SUP", { id, action: "bloquer", motif: "Pas de carburant" }));
+    expect(envoyer.mock.calls[1][0]).toEqual(["sup"]);
+    await C.agirTache(req("ch1", "SUP", { id, action: "prendre" }));
+    const fait = { code: "CHA99", champs: { objet: "Livrer le gravier" }, statut: "terminee", resultat: "Gravier livré à la mine", tache: id };
+    await expect(C.enregistrerActivite(req("x", "COURSIER", { ...fait, code: "COU08" }))).rejects.toThrow(/Tâche/);
+    const { id: ligne } = await C.enregistrerActivite(req("ch1", "SUP", fait));
+    expect(base.get(`activites_taches/${id}`)).toMatchObject({ etat: "realisee", ligne });
+    expect(base.get(`activites/${ligne}`)).toMatchObject({ tache: id, tacheTitre: "Livrer le gravier" });
+    await C.decisionActivite(req("dg", "DG", { id: ligne, decision: "retourner", motif: "Bon manquant" }));
+    expect(base.get(`activites_taches/${id}`)).toMatchObject({ etat: "prise", ligne: null });
+    await C.enregistrerActivite(req("ch1", "SUP", { ...fait, id: ligne }));
+    await C.decisionActivite(req("sup", "SUP", { id: ligne, decision: "valider" }));
+    expect(base.get(`activites_taches/${id}`).etat).toBe("validee");
+    expect((await C.listerTaches(req("ch1", "SUP"))).miennes).toHaveLength(1);
+    expect((await C.listerTaches(req("sup", "SUP"))).affectees).toHaveLength(1);
+  });
+  it("ACT-03 : personne sans compte : le responsable agit et rédige pour elle", async () => {
+    base.set("utilisateurs/sup", { poste: "SUPERVISEUR SITE" });
+    base.set("caisse_config/personnel", { personnel: [{ nom: "SANS TEL", poste: "CHAUFFEUR" }] });
+    const { id } = await C.affecterTache(req("sup", "SUP", { pour: "SANS TEL", titre: "Laver le camion", echeance: "2099-01-01" }));
+    await C.agirTache(req("sup", "SUP", { id, action: "prendre" }));
+    const { id: ligne } = await C.enregistrerActivite(req("sup", "SUP", { code: "CHA99", champs: { objet: "Lavage" }, statut: "terminee", resultat: "Camion lavé", pour: "SANS TEL", tache: id }));
+    expect(base.get(`activites_taches/${id}`)).toMatchObject({ etat: "realisee", ligne });
   });
   it("la RAF ne valide pas sa propre ligne ; la Direction le peut", async () => {
     const { id } = await C.enregistrerActivite(req("raf", "RAF", { code: "TRE01", statut: "en_cours", resultat: "Lot préparé, non payé" }));
