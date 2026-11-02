@@ -19,7 +19,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   SITUATIONS, MOTIFS_SANS_CAMION, ETATS_JOUR, situationDe, controlerDeclaration, horloge, clePersonne,
   cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, controlerFinDeJournee, ecartCompteur,
-  participantsDe, dernierSite,
+  participantsDe, dernierSite, estResponsableNomme,
 } from "../../functions/shared/pointage/index.js";
 import { rapprochementPointage } from "../../functions/shared/operations/index.js";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
@@ -47,7 +47,7 @@ function EtatJour({ etat }) {
 /** Accès au module : Direction / support ; une fois en service, les responsables et les personnes attendues */
 export function accesPointage(session, config, docsEquipes) {
   if (!session) return false;
-  if (session.roleCaisse === "DG" || session.support) return true;
+  if (session.roleCaisse === "DG" || session.support || estResponsableNomme(session.nom)) return true;
   if (!config?.actif) return false;
   return (config.superviseurUids || []).includes(session.uid) || participantsDe(docsEquipes).some((m) => m.uid === session.uid);
 }
@@ -65,9 +65,10 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const participants = useMemo(() => participantsDe(equipes), [equipes]);
   const moi = config?.actif ? participants.find((m) => m.uid === session.uid) || null : null;
   // Responsables : tous les superviseurs, pour tous les sites (ils changent de site)
+  const nommee = estResponsableNomme(session.nom);
   const responsable = admin || (config?.superviseurUids || []).includes(session.uid);
   // Équipe du jour : toujours visible pour la Direction / le support ; pour les superviseurs, une fois en service
-  const vues = [moi && "jour", (admin || (responsable && config?.actif)) && "equipe", admin && "reglages"].filter(Boolean);
+  const vues = [moi && "jour", (admin || nommee || (responsable && config?.actif)) && "equipe", admin && "reglages"].filter(Boolean);
   const [vue, setVue] = useState(null);
   const vueActive = vues.includes(vue) ? vue : vues[0] || null;
   // Équipe du jour et Réglages : code personnel à chaque ouverture du module (Direction et support dispensés)
@@ -107,7 +108,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
             {participants.length > 0 && !config.actif ? <><b>Pointage arrêté.</b> Cochez « Pointage en service » dans Réglages, puis « Enregistrer les réglages ».</> : null}
           </div>
         )}
-        {!verrou && vueActive === "equipe" && <EquipeDuJour session={session} admin={admin} participants={participants} sites={sites} onToast={onToast} />}
+        {!verrou && vueActive === "equipe" && <EquipeDuJour session={session} admin={admin || nommee} participants={participants} sites={sites} onToast={onToast} />}
         {!verrou && vueActive === "reglages" && <Reglages config={config} participants={participants} onToast={onToast} />}
       </main>
 

@@ -1,7 +1,7 @@
 // =============================================================
 // Module Planning (demande du SAF du 29/10/2026, point 1) : inscription du personnel au planning des sites, passage
-// en activité / en repos, changement de site, retrait. Écritures réservées à la chargée RH (Mme YTE FATIMAH KPILE,
-// dite Mme SORO) ; réglages (gestionnaire, interrupteur du blocage) : Direction et support. Chaque changement est
+// en activité / en repos, changement de site, retrait. Écritures réservées aux gestionnaires (Mme YTE FATIMAH KPILE,
+// dite Mme SORO, Mme KONE TILOKENI, Mme TANO AXELLE) ; réglages (gestionnaire, interrupteur du blocage) : Direction et support. Chaque changement est
 // gardé dans l'historique de la fiche (date, auteur). Logique : shared/planning/index.js.
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -28,7 +28,7 @@ function compte(request) {
 export const lireConfigPlanning = async () => fusionnerConfigPlanning((await db().doc("planning_config/config").get()).data());
 async function gestionnaire(request) {
   const u = compte(request);
-  if (!estGestionnairePlanning(u, await lireConfigPlanning())) refus("Seule la chargée RH renseigne le planning.", "permission-denied");
+  if (!estGestionnairePlanning(u, await lireConfigPlanning())) refus("Seules les gestionnaires du planning le renseignent.", "permission-denied");
   return u;
 }
 const signature = (u) => ({ uid: u.uid, nom: u.nom });
@@ -116,7 +116,7 @@ async function retirerPlanning(request) {
   return { ok: true };
 }
 
-/** Réglages : gestionnaire du planning (une seule personne) et interrupteur du blocage — Direction et support */
+/** Réglages : gestionnaire ajoutée (une personne, en plus des trois habituelles) et interrupteur du blocage — Direction et support */
 async function enregistrerConfigPlanning(request) {
   const u = compte(request);
   if (!peutReglerPlanning(u)) refus("Réglages du planning réservés à la Direction.", "permission-denied");
@@ -128,7 +128,7 @@ async function enregistrerConfigPlanning(request) {
   });
   const now = Date.now();
   const action = cfg.blocage !== actuel.blocage ? (cfg.blocage ? "Blocage activé : pointage et nourriture réservés aux inscrits" : "Blocage désactivé")
-    : `Gestionnaire : ${cfg.gestionnaires[0]?.nom || "Mme YTE (par défaut)"}`;
+    : `Gestionnaire ajoutée : ${cfg.gestionnaires[0]?.nom || "aucune"}`;
   await db().doc("planning_config/config").set({ ...cfg, majLe: now, majPar: signature(u), journal: FieldValue.arrayUnion({ at: now, par: signature(u), action }) }, { merge: true });
   return { ok: true, ...cfg };
 }

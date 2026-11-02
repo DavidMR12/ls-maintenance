@@ -21,7 +21,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
   situationDe, controlerDeclaration, fusionnerConfigPointage, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
-  rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu,
+  rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme,
 } from "./shared/pointage/index.js";
 import { tousLesSites } from "./shared/sites.js";
 import { clePersonneOps, rapprochementPointage } from "./shared/operations/index.js";
@@ -72,7 +72,7 @@ async function lireParticipants() {
 }
 
 /** Un responsable (superviseur, commun à tous les sites) ou la Direction */
-const estResponsable = (u, config) => u.admin || config.superviseurUids.includes(u.uid);
+const estResponsable = (u, config) => u.admin || config.superviseurUids.includes(u.uid) || estResponsableNomme(u.nom);
 
 /**
  * Déclaration de la situation du jour, par la personne elle-même ou, en pointage assisté (PNT-05),

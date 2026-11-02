@@ -15,8 +15,8 @@ export const RUBRIQUES_PLANNING = {
 export const rubriqueDe = (poste) => (poste === "administratif" ? "administratif" : "terrain");
 export const SITUATIONS_PLANNING = { activite: "En activité", repos: "En repos" };
 export const MESSAGE_NON_INSCRIT = "Personne non inscrite au planning";
-/** Gestionnaire par défaut (une seule personne) tant que la Direction n'en a pas désigné une autre */
-export const GESTIONNAIRE_PLANNING_DEFAUT = "YTE FATIMAH KPILE";
+/** Gestionnaires du planning, reconnues par leur nom (demande de David du 02/11/2026) ; la Direction peut en désigner une de plus */
+export const GESTIONNAIRES_PLANNING_DEFAUT = ["YTE FATIMAH KPILE", "KONE TILOKENI", "TANO AXELLE"];
 
 export const clePlanning = (nom) => String(nom || "").split(" (")[0].toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
   .replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
@@ -27,11 +27,10 @@ const jourValide = (j) => /^\d{4}-\d{2}-\d{2}$/.test(String(j || ""));
 export function fusionnerConfigPlanning(c) {
   return { gestionnaires: Array.isArray(c?.gestionnaires) ? c.gestionnaires.filter((g) => g?.uid).map((g) => ({ uid: String(g.uid), nom: texte(g.nom) })) : [], blocage: c?.blocage === true };
 }
-/** Seule la chargée RH renseigne le planning (gestionnaire désignée, sinon Mme YTE par son nom) */
+/** Seules les gestionnaires renseignent le planning (les trois noms ci-dessus, plus celle désignée par la Direction) */
 export function estGestionnairePlanning(u, cfg) {
   const c = fusionnerConfigPlanning(cfg);
-  if (c.gestionnaires.length) return c.gestionnaires.some((g) => g.uid === u?.uid);
-  return clePlanning(u?.nom) === GESTIONNAIRE_PLANNING_DEFAUT;
+  return GESTIONNAIRES_PLANNING_DEFAUT.includes(clePlanning(u?.nom)) || c.gestionnaires.some((g) => g.uid === u?.uid);
 }
 /** Réglages (désigner la gestionnaire, interrupteur du blocage) : Direction et support */
 export const peutReglerPlanning = (u) => !!(u?.support || u?.c === "DG" || u?.roleCaisse === "DG" || (Array.isArray(u?.roles) && u.roles.includes("DG")));

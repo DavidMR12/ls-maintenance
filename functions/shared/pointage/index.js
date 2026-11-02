@@ -11,6 +11,12 @@
 //   attendu → declaree → validee | retournee (re-déclarable) ; non_renseignee à la clôture de la fenêtre.
 // Le silence ne vaut jamais absence (NTF-06) : « non renseignée » reste une anomalie à traiter.
 
+import { clePlanning } from "../planning/index.js";
+
+/** Responsables du pointage par leur nom, pour tout le personnel (demande de David du 02/11/2026) ; réglages : Direction seule */
+export const RESPONSABLES_POINTAGE = ["KONE TILOKENI", "TANO AXELLE"];
+export const estResponsableNomme = (nom) => RESPONSABLES_POINTAGE.includes(clePlanning(nom));
+
 /** Situations du jour (PNT-09, NTF-02) */
 // `soir` : la situation appelle le pointage de fin de journée (pas pour malade ni congé)
 export const SITUATIONS = [

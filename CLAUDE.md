@@ -403,6 +403,8 @@ Fichiers `Downloads/LS_RH_Planning_dossier.pdf` et `LS_RH_Planning_module` : mod
 
 **v153** : `src/ListeCoches.jsx` (liste déroulante à cocher avec recherche, « Tout cocher » sur les personnes affichées) : inscription au planning d'une, plusieurs ou toutes les personnes (commande `inscrirePlanningGroupe` : mêmes site et dates, poste commun ou repris de la liste du personnel, déjà inscrites laissées) et saisie groupée de la grille.
 
+**v154 (demande de David du 02/11/2026)** : gestionnaires du planning = `GESTIONNAIRES_PLANNING_DEFAUT` (YTE FATIMAH KPILE, KONE TILOKENI, TANO AXELLE, par leur nom, toujours) ; la gestionnaire désignée dans les Réglages s'y ajoute et ne les remplace plus. Pointage : `RESPONSABLES_POINTAGE` (KONE TILOKENI, TANO AXELLE ; `estResponsableNomme`) : Équipe du jour de tout le personnel, pointage assisté, confirmer / retourner, avec le code personnel ; pas les Réglages (Direction). Règle `pointage_jours` : `token.name`, à garder identique dans les deux fichiers de règles.
+
 ## Module Pointage (v62 — étape 1, sans argent)
 
 Cahier des charges « Pointage et rapport d'activité » V1.1 du 13/10/2026 (`Downloads/Cahier_des_charges_LS.pdf`, 34 pages) et schéma (`Schema_module_pointage_rations_LS.pdf`). Réponses de la Direction (14/10/2026) : rations pour tout le personnel sauf le siège (sur site et hors site) ; prise de service à 8 h ; photo obligatoire, GPS facultatif ; 22 jours = jours pointés sur site, au travail ou non. En attente : le cas à 10 000 F, l'attente sans camion, la remise à zéro du compteur, alerte ou blocage à J22, le site pilote, D06 (circuit) et D07 (versement).

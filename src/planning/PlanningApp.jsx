@@ -18,7 +18,7 @@ import { personnesOps, estChauffeur } from "../../functions/shared/operations/in
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   POSTES_PLANNING, RUBRIQUES_PLANNING, SITUATIONS_PLANNING, estGestionnairePlanning, peutReglerPlanning, nettoyerInscription,
-  controlerInscription, clePlanning, GESTIONNAIRE_PLANNING_DEFAUT,
+  controlerInscription, clePlanning, GESTIONNAIRES_PLANNING_DEFAUT,
 } from "../../functions/shared/planning/index.js";
 import { usePlanning, commandePlanning } from "./planning-service";
 import GrilleMois, { ChoixPersonne } from "./GrilleMois";
@@ -62,7 +62,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
     .filter((d) => !q || d.nom === q)
     .sort((a, b) => (a.site || "").localeCompare(b.site || "") || a.nom.localeCompare(b.nom));
   const compte = (r, s) => actifs.filter((d) => (d.rubrique || "terrain") === r && (!s || d.situation === s)).length;
-  const gestionnaire = cfg.gestionnaires[0]?.nom || GESTIONNAIRE_PLANNING_DEFAUT;
+  const gestionnaire = [...GESTIONNAIRES_PLANNING_DEFAUT, ...cfg.gestionnaires.map((g) => g.nom)].join(", ");
   const ouverte = fiche ? docs.find((d) => d.id === fiche) : null;
 
   return (
@@ -88,7 +88,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
             {cfg.blocage
               ? <><b>Blocage actif</b> : le calendrier commande. Un jour de repos, de congé ou d'absence, la personne n'est pas pointée au travail et n'a pas droit aux rations ni aux plats. Un jour vide, c'est la fiche qui compte.</>
               : <><b>Blocage pas encore activé</b> : les listes de pointage et de rations montrent encore tout le monde. La Direction l'activera quand le planning sera rempli.</>}
-            <div className="text-xs mt-1">Planning tenu par <b>{gestionnaire}</b>{gere ? " (vous)" : " ; consultation seulement"}.</div>
+            <div className="text-xs mt-1">Planning tenu par <b>{gestionnaire}</b>{gere ? "" : " ; consultation seulement"}.</div>
           </div>
           {regle && <button onClick={() => setReglages(true)} className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-3.5 h-3.5" /> Réglages</button>}
         </div>
@@ -251,9 +251,9 @@ function FenetreReglages({ cfg, comptes, onToast, onClose }) {
         <input type="checkbox" checked={blocage} onChange={(e) => setBlocage(e.target.checked)} className="mt-1 w-5 h-5" />
         <span><b>Activer le blocage</b> : une personne non inscrite n'est plus proposée au pointage ni dans les rations et les plats. Un jour marqué repos, congé, permission, maladie ou absent au calendrier, elle n'est pas pointée au travail et n'a pas droit à la nourriture. Un jour vide, c'est la fiche qui compte.</span>
       </label>
-      <Champ label="Gestionnaire du planning (une seule personne)">
+      <Champ label="Gestionnaire supplémentaire (en plus des trois habituelles)">
         <Select value={g} onChange={(e) => setG(e.target.value)} className={classeChamp} recherche>
-          <option value="">{GESTIONNAIRE_PLANNING_DEFAUT} (chargée RH, par défaut)</option>
+          <option value="">Aucune</option>
           {comptes.filter((x) => x.actif !== false).sort((a, b) => a.nom.localeCompare(b.nom)).map((x) => <option key={x.uid} value={x.uid}>{x.nom}</option>)}
         </Select>
       </Champ>

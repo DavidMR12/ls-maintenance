@@ -83,7 +83,7 @@ describe("Grille du planning (serveur)", () => {
   beforeEach(async () => { base.clear(); await P.COMMANDES_PLANNING.inscrirePlanning(req(YTE[0], ins(), YTE[1])); });
 
   it("seule la RH saisit, et seulement pour une personne inscrite", async () => {
-    await expect(saisir({}, ["dg", dg])).rejects.toThrow(/chargée RH/);
+    await expect(saisir({}, ["dg", dg])).rejects.toThrow(/gestionnaires du planning/);
     await expect(saisir({ cles: ["KONE ALI"], au: "2026-11-02" })).rejects.toThrow(/pas inscrit/);
     await saisir({ au: "2026-11-02", site: "Tengréla" });
     const l = base.get("planning_lignes/2026-11_FOFANA HAROUNA").data;
@@ -107,7 +107,7 @@ describe("Grille du planning (serveur)", () => {
   });
   it("inscription de plusieurs personnes : réservée à la RH, déjà inscrites laissées, poste propre à chacune", async () => {
     const data = { personnes: [{ nom: "FOFANA HAROUNA", poste: "chauffeur" }, { nom: "KONE ALI", poste: "maintenancier" }, { nom: "SEA JORES", poste: "superviseur" }], commun: { site: "Tongon", situation: "activite", debut: "2026-11-01" } };
-    await expect(P.COMMANDES_PLANNING.inscrirePlanningGroupe(req("dg", data, dg))).rejects.toThrow(/chargée RH/);
+    await expect(P.COMMANDES_PLANNING.inscrirePlanningGroupe(req("dg", data, dg))).rejects.toThrow(/gestionnaires du planning/);
     expect(await P.COMMANDES_PLANNING.inscrirePlanningGroupe(req(YTE[0], data, YTE[1]))).toEqual({ inscrits: 2, deja: ["FOFANA HAROUNA"] });
     expect(base.get("planning/KONE ALI").data).toMatchObject({ poste: "maintenancier", site: "Tongon", rubrique: "terrain", retire: false });
     await expect(P.COMMANDES_PLANNING.inscrirePlanningGroupe(req(YTE[0], { ...data, personnes: [{ nom: "AUTRE NOM", poste: "" }] }, YTE[1]))).rejects.toThrow(/AUTRE NOM : Choisir le poste/);
@@ -124,7 +124,7 @@ describe("Grille du planning (serveur)", () => {
 describe("Planning (serveur)", () => {
   beforeEach(() => { base.clear(); });
   it("seule la chargée RH inscrit ; changements de site et de situation tracés ; retrait motivé", async () => {
-    await expect(P.COMMANDES_PLANNING.inscrirePlanning(req("dg", ins(), { nom: "SOULAMA LEONIE", c: "DG" }))).rejects.toThrow(/chargée RH/);
+    await expect(P.COMMANDES_PLANNING.inscrirePlanning(req("dg", ins(), { nom: "SOULAMA LEONIE", c: "DG" }))).rejects.toThrow(/gestionnaires du planning/);
     const { id } = await P.COMMANDES_PLANNING.inscrirePlanning(req(YTE[0], ins(), YTE[1]));
     expect(id).toBe("FOFANA HAROUNA");
     await expect(P.COMMANDES_PLANNING.inscrirePlanning(req(YTE[0], ins(), YTE[1]))).rejects.toThrow(/déjà inscrit/);

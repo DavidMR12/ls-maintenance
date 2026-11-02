@@ -20,11 +20,14 @@ describe("Planning du personnel", () => {
     expect(controlerInscription(nettoyerInscription({ nom: "x", poste: "", debut: "2026-10-29" }))).toMatch(/poste/);
     expect([rubriqueDe("chauffeur"), rubriqueDe("superviseur"), rubriqueDe("administratif")]).toEqual(["terrain", "terrain", "administratif"]);
   });
-  it("seule la chargée RH (Mme YTE, dite Mme SORO) renseigne ; la Direction règle", () => {
+  it("seules les gestionnaires (Mme YTE, Mme KONE TILOKENI, Mme TANO) renseignent ; la Direction règle", () => {
     expect(estGestionnairePlanning({ uid: "y", nom: "YTE FATIMAH KPILE" }, null)).toBe(true);
     expect(estGestionnairePlanning({ uid: "k", nom: "KOUMA OUMOU" }, null)).toBe(false);
     expect(estGestionnairePlanning({ uid: "dg", nom: "SOULAMA LEONIE", c: "DG" }, null)).toBe(false);
-    expect(estGestionnairePlanning({ uid: "y", nom: "YTE FATIMAH KPILE" }, { gestionnaires: [{ uid: "autre" }] })).toBe(false);
+    expect(estGestionnairePlanning({ uid: "t", nom: "KONE TILOKENI" }, null)).toBe(true);
+    expect(estGestionnairePlanning({ uid: "a", nom: "TANO AXELLE" }, null)).toBe(true);
+    expect(estGestionnairePlanning({ uid: "y", nom: "YTE FATIMAH KPILE" }, { gestionnaires: [{ uid: "autre" }] })).toBe(true);
+    expect(estGestionnairePlanning({ uid: "autre", nom: "AUTRE" }, { gestionnaires: [{ uid: "autre" }] })).toBe(true);
     expect([peutReglerPlanning({ c: "DG" }), peutReglerPlanning({ support: true }), peutReglerPlanning({ c: "RAF" })]).toEqual([true, true, false]);
   });
   it("inscrits, en activité ; une personne retirée n'est plus inscrite", () => {

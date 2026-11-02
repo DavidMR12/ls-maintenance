@@ -110,6 +110,16 @@ describe("code personnel des responsables", () => {
     base.set("deverrouillages/sup1", { pointage: { toMillis: () => Date.now() - 1 } });
     await expect(COMMANDES_POINTAGE.decisionPointage(req("sup1", { id: "2026-10-14_n:yao-paul", decision: "valider" }))).rejects.toThrow(/Code personnel/);
   });
+  it("Mme KONE TILOKENI et Mme TANO sont responsables avec leur code, sans les réglages ; un autre compte non", async () => {
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("autre", { cle: "n:yao-paul", site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "Pas de téléphone" })))
+      .rejects.toThrow(/responsable/);
+    base.set("deverrouillages/kone tilokeni", { pointage: { toMillis: () => Date.now() + 60000 } });
+    await COMMANDES_POINTAGE.declarerSituation(req("kone tilokeni", { cle: "n:yao-paul", site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "Pas de téléphone" }, "CAISSE"));
+    await COMMANDES_POINTAGE.decisionPointage(req("kone tilokeni", { id: "2026-10-14_n:yao-paul", decision: "valider" }, "CAISSE"));
+    expect(base.get("pointage_jours/2026-10-14_n:yao-paul").etat).toBe("validee");
+    await expect(COMMANDES_POINTAGE.enregistrerConfigPointage(req("kone tilokeni", {}, "CAISSE"))).rejects.toThrow(/Direction/);
+    base.delete("pointage_jours/2026-10-14_n:yao-paul");
+  });
   it("la Direction n'a pas besoin du code : une connexion suffit (décision du 16/10/2026)", async () => {
     await COMMANDES_POINTAGE.declarerSituation(req("dg1", { cle: "n:yao-paul", site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "Pas de téléphone" }, "DG"));
     await COMMANDES_POINTAGE.decisionPointage(req("dg1", { id: "2026-10-14_n:yao-paul", decision: "valider" }, "DG"));
