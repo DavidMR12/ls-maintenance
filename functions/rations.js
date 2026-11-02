@@ -53,15 +53,17 @@ async function droitsDe(u) {
   };
 }
 
-/** Journées engagées dans un lot dont la demande n'est ni rejetée ni annulée */
-async function clesEngagees(du, au) {
+/** Journées engagées dans un lot dont la demande n'est ni rejetée ni annulée, et montants corrigés qui restent attachés aux journées */
+async function etatDroits(du, au) {
   const snap = await db().collection("rations_droits").where("date", ">=", du).where("date", "<=", au).get();
   const engages = new Set();
+  const corriges = new Map();
   for (const d of snap.docs) {
+    if (typeof d.data().montantCorrige === "number") corriges.set(d.id, d.data().montantCorrige);
     const dem = (await db().doc(`demandes/${d.data().demande}`).get()).data();
     if (dem && !d.data().libere && !["refuse", "annule"].includes(dem.statut)) engages.add(d.id);
   }
-  return engages;
+  return { engages, corriges };
 }
 
 const refBaremes = () => db().doc("pointage_config/baremes");
@@ -74,7 +76,7 @@ async function calcul(v) {
   const index = indexPlanning((await db().collection("planning").get()).docs.map((d) => d.data()));
   const posteDe = (nom) => index.get(clePlanning(nom))?.poste || "";
   const baremes = baremesDe((await refBaremes().get()).data());
-  return { site, du, au, baremes, r: calculerRations(jours, { site, du, au, posteDe, baremes, engages: await clesEngagees(du, au) }) };
+  return { site, du, au, baremes, r: calculerRations(jours, { site, du, au, posteDe, baremes, ...(await etatDroits(du, au)) }) };
 }
 
 /** Calcul proposé, sans rien écrire */
@@ -138,12 +140,12 @@ async function soumettreLotRations(request) {
     }
     const n = ((c.exists && c.data().n) || 0) + 1;
     const num = formaterNumero("LS", mois, n);
-    const lignes = r.droits.map(({ date, cle, nom, poste, engin, situation, montant, raison }) => ({ date, cle, nom, poste, engin, situation, montant, raison }));
+    const lignes = r.droits.map(({ date, cle, nom, poste, engin, situation, montant, raison, corrige }) => ({ date, cle, nom, poste, engin, situation, montant, raison, ...(corrige ? { corrige } : {}) }));
     const lot = { id: refLot.id, num, site, du, au, lignes, total: r.total, nbAConfirmer: r.aConfirmer.length, nbSansDroit: r.sansDroit.length, demande: refDemande.id, par: { uid: u.uid, nom: u.nom }, at: now };
     tx.set(refCompteur, { n, at: FieldValue.serverTimestamp() });
     tx.set(refLot, lot);
     tx.set(refDemande, avecEtat(demandeDuLot(lot, { config, now, demandeur: { uid: u.uid, nom: u.nom }, mode, wave })));
-    refsDroits.forEach((ref, i) => tx.set(ref, { date: lignes[i].date, cle: lignes[i].cle, lot: refLot.id, demande: refDemande.id, montant: lignes[i].montant, at: now }));
+    refsDroits.forEach((ref, i) => tx.set(ref, { date: lignes[i].date, cle: lignes[i].cle, lot: refLot.id, demande: refDemande.id, montant: lignes[i].montant, at: now, ...(lignes[i].corrige ? { montantCorrige: lignes[i].montant } : {}) }));
     return { id: refDemande.id, num, total: r.total, lignes: lignes.length };
   });
 }
@@ -191,7 +193,12 @@ const exigerResponsable = async (u) => {
 };
 
 /** Corrections du lot, relues dans la transaction : une décision et une signature ne peuvent pas se croiser */
-const corrections = async (tx, idLot) => (await tx.get(db().collection("rations_ajustements").where("lot", "==", idLot))).docs.map((d) => d.data());
+const corrections = async (tx, idLot) => Promise.all((await tx.get(db().collection("rations_ajustements").where("lot", "==", idLot))).docs.map(async (d) => {
+  const a = d.data();
+  if (!a.complement) return a;
+  const dem = (await tx.get(db().doc(`demandes/${a.complement.demande}`))).data();
+  return { ...a, rejete: !dem || ["refuse", "annule"].includes(dem.statut) };
+}));
 
 /** Modifie la remise d'un lot : lot et demande relus dans la transaction */
 async function surLot(id, fn) {
@@ -356,9 +363,9 @@ async function cloturerRemiseRations(request) {
   const v = request.data || {};
   return surLot(v.id, async (tx, ref, lot, dem) => {
     const ajustements = await corrections(tx, lot.id);
-    const { remise, lignesLiberees } = metier(() => cloturer(lot, { now: Date.now(), par: nomPar(u), paye: montantPaye(dem), resteAPayer: resteAPayer(dem), direction: droits.direction, motif: v.motif, ajustements }));
+    const { remise, lignesLiberees, montantsCorriges } = metier(() => cloturer(lot, { now: Date.now(), par: nomPar(u), paye: montantPaye(dem), resteAPayer: resteAPayer(dem), direction: droits.direction, motif: v.motif, ajustements }));
     tx.update(ref, { remise });
-    lignesLiberees.forEach((cle) => tx.update(db().doc(`rations_droits/${cle}`), { libere: true }));
+    lignesLiberees.forEach((cle) => tx.update(db().doc(`rations_droits/${cle}`), { libere: true, ...(cle in montantsCorriges ? { montantCorrige: montantsCorriges[cle] } : {}) }));
     return { ok: true, liberees: lignesLiberees.length };
   });
 }

@@ -144,12 +144,22 @@ export function cloturer(lot, { now, par, paye, resteAPayer = 0, direction = fal
   const servis = new Set(r.emarges.map((x) => x.cle));
   const nonRemis = personnesDuLot(lot).filter((p) => !servis.has(p.cle) && remiseDePersonne(p, ajustements).aRemettre > 0);
   // Un lot de complément ne porte pas le droit de la journée : le lot d'origine le garde, rien à libérer
-  // Une journée ramenée à zéro par une correction ne revient pas non plus : elle n'est plus due
-  const annulees = new Set(ajustements.filter((a) => a.etat === "deduite" && a.apres === 0).map((a) => `${a.date}_${a.cle}`));
-  const lignesLiberees = lot.complementDe ? [] : (lot.lignes || []).filter((l) => !servis.has(l.cle)).map((l) => `${l.date}_${l.cle}`).filter((k) => !annulees.has(k));
+  // Journée corrigée : elle revient au montant corrigé, pas à celui du pointage ; ramenée à zéro, elle n'est plus due.
+  // Un complément validé est payé à part par son mini-lot : il n'entre pas dans ce montant.
+  const corrigees = new Map();
+  for (const a of ajustements) {
+    if (a.rejete || !["deduite", "complement"].includes(a.etat)) continue;
+    const k = `${a.date}_${a.cle}`;
+    corrigees.set(k, (corrigees.get(k) || 0) + (a.etat === "deduite" ? a.ecart : 0));
+  }
+  const liberees = lot.complementDe ? [] : (lot.lignes || []).filter((l) => !servis.has(l.cle))
+    .map((l) => { const k = `${l.date}_${l.cle}`; return { k, montant: corrigees.has(k) ? l.montant + corrigees.get(k) : null }; })
+    .filter((x) => x.montant === null || x.montant > 0);
+  const lignesLiberees = liberees.map((x) => x.k);
+  const montantsCorriges = Object.fromEntries(liberees.filter((x) => x.montant !== null).map((x) => [x.k, x.montant]));
   return {
     remise: { ...r, cloture: { at: now, par, motif: nettoyer(motif), bilan: bilanRemise(lot, paye), nonRemis: nonRemis.map(({ cle, nom, montant }) => ({ cle, nom, montant })) } },
-    lignesLiberees,
+    lignesLiberees, montantsCorriges,
   };
 }
 

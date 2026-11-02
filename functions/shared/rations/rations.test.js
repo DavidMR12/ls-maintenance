@@ -107,3 +107,14 @@ describe("barème modifiable (REF-06)", () => {
     expect(baremeDu("2026-12-02", baremesDe(fin)).plein).toBe(5000);
   });
 });
+
+describe("montant corrigé dans le calcul", () => {
+  const jours = [j("en_fonction_camion", { id: "1", cle: "a", nom: "A" }), j("repos", { id: "2", cle: "b", nom: "B", etat: "declaree" })];
+  const corriges = new Map([["2026-11-03_a", 2500], ["2026-11-03_b", 1000]]);
+  it("prime sur le pointage pour un droit, jamais pour une journée non confirmée", () => {
+    const r = calculerRations(jours, { site: "Tongon", du: "2026-11-03", au: "2026-11-03", corriges });
+    expect(r.total).toBe(2500);
+    expect(r.droits[0]).toMatchObject({ montant: 2500, corrige: true });
+    expect(r.aConfirmer.map((l) => l.nom)).toEqual(["B"]);
+  });
+});

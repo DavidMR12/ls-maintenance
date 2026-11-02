@@ -139,3 +139,22 @@ describe("remise bloquée par une correction", () => {
     expect(f.personnes.find((p) => p.cle === "a").emargement).toBeUndefined();
   });
 });
+
+describe("clôture et montant corrigé", () => {
+  const seule = { id: "S", total: 5000, lignes: [{ date: "2026-11-03", cle: "a", nom: "A", montant: 5000 }] };
+  const pret = () => {
+    const lot = { ...seule, remise: ajouterReception(seule, { montant: 5000 }, { now: 1, par, paye: 5000, id: "r" }) };
+    const r = { ...lot, remise: declarerRetour(lot, { montant: 5000, motif: "Absent" }, { now: 2, par, paye: 5000, id: "x" }) };
+    return { ...r, remise: confirmerRetour(r, "x", { now: 3, par, compte: "especes" }).remise };
+  };
+  const aj = (plus) => ({ cle: "a", date: "2026-11-03", ...plus });
+  const fin = (ajustements) => cloturer(pret(), { now: 4, par, paye: 5000, ajustements });
+  it("sans correction : pas de montant imposé, le pointage décide", () => { expect(fin([]).montantsCorriges).toEqual({}); });
+  it("baisse validée : le montant corrigé suit la journée", () => {
+    expect(fin([aj({ etat: "deduite", ecart: -2500, apres: 2500 })]).montantsCorriges).toEqual({ "2026-11-03_a": 2500 });
+  });
+  it("complément validé : payé à part, la journée revient à son montant d'origine ; rejeté, rien n'est imposé", () => {
+    expect(fin([aj({ etat: "complement", ecart: 2500 })]).montantsCorriges).toEqual({ "2026-11-03_a": 5000 });
+    expect(fin([aj({ etat: "complement", ecart: 2500, rejete: true })]).montantsCorriges).toEqual({});
+  });
+});

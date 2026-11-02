@@ -71,14 +71,17 @@ export function droitJour(j, { chauffeur = false, baremes = BAREMES } = {}) {
 /** Camion de la ligne : celui de la journée, sinon les cas sans camion acceptés par la Caisse */
 const enginDe = (j) => j.details?.vehicule || (j.situation === "malade" ? "Malade" : "Pas de camion");
 
-/** Calcul d'un site sur une période ; `posteDe(nom)` : poste du planning ; `engages` : clés date_cle déjà dans un lot actif */
-export function calculerRations(jours, { site, du, au, posteDe = () => "", engages = new Set(), baremes = BAREMES }) {
+/** Calcul d'un site sur une période ; `posteDe(nom)` : poste du planning ; `engages` : clés date_cle déjà dans un lot actif ; `corriges` : clé → montant */
+export function calculerRations(jours, { site, du, au, posteDe = () => "", engages = new Set(), baremes = BAREMES, corriges = new Map() }) {
   const r = { droits: [], aConfirmer: [], sansDroit: [], dejaEngages: [], total: 0 };
   for (const j of jours) {
     if (j.site !== site || j.date < du || j.date > au) continue;
     const poste = posteDe(j.nom);
     const chauffeur = estChauffeur(j.fonction, poste);
-    const d = droitJour(j, { chauffeur, baremes });
+    const brut = droitJour(j, { chauffeur, baremes });
+    // Journée corrigée après paiement puis revenue au calcul : le montant décidé par la Finance prime sur le pointage
+    const corrige = brut.sorte === "droit" ? corriges.get(`${j.date}_${j.cle}`) : undefined;
+    const d = corrige === undefined ? brut : { ...brut, montant: corrige, raison: `${brut.raison} (montant corrigé)`, corrige: true };
     const l = { id: j.id, date: j.date, cle: j.cle, nom: j.nom, poste: j.fonction || poste, engin: enginDe(j), situation: j.situation || "", ...d,
       exceptionPossible: chauffeur && j.situation === "sans_camion" && j.etat === "validee", exception: j.exception || null };
     if (d.sorte === "droit" && engages.has(`${j.date}_${j.cle}`)) r.dejaEngages.push(l);

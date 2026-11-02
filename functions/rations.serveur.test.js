@@ -272,3 +272,34 @@ describe("remise et correction", () => {
     expect(f.remise.tentatives[0]).toMatchObject({ sorte: "emargement", signature: SIG });
   });
 });
+
+describe("journée corrigée revenue au calcul", () => {
+  const SIG = `data:image/png;base64,${"A".repeat(200)}`;
+  const nonServieCorrigee = async () => {
+    const r = await C.soumettreLotRations(req("sup", "SUP", periode));
+    base.set(`demandes/${r.id}`, { ...base.get(`demandes/${r.id}`), statut: "valide", paiement: { at: 1, mode: "Espèces" } });
+    const lot = r.id.replace("rat-", "");
+    await C.recevoirFondsRations(req("sup", "SUP", { id: lot, montant: 7500 }));
+    await C.emargerRation(req("sup", "SUP", { id: lot, cle: "b", signature: SIG }));
+    const { id } = await C.proposerCorrectionRation(req("sup", "SUP", { id: lot, date: "2026-11-03", cle: "a", valeur: "reduit", motif: "Était en repos" }));
+    await C.traiterCorrectionRation(req("raf", "RAF", { id, sorte: "decider", decision: "valider" }));
+    await C.declarerRetourRations(req("sup", "SUP", { id: lot, montant: 5000, motif: "A absent" }));
+    const retour = base.get(`rations_lots/${lot}`).remise.retours[0].id;
+    await C.confirmerRetourRations(req("raf", "RAF", { id: lot, retour, compte: "especes" }));
+    await C.cloturerRemiseRations(req("raf", "RAF", { id: lot }));
+  };
+  it("elle revient au montant corrigé, pas à celui du pointage", async () => {
+    await nonServieCorrigee();
+    const a = await C.apercuRations(req("sup", "SUP", periode));
+    expect(a.droits.map((l) => [l.nom, l.montant])).toEqual([["A", 2500]]);
+    expect(a.total).toBe(2500);
+    expect(a.droits[0].raison).toMatch(/corrigé/);
+  });
+  it("le nouveau lot garde ce montant ; rejeté, la journée le garde encore", async () => {
+    await nonServieCorrigee();
+    const r = await C.soumettreLotRations(req("sup", "SUP", periode));
+    expect(r.total).toBe(2500);
+    base.set(`demandes/${r.id}`, { ...base.get(`demandes/${r.id}`), statut: "refuse" });
+    expect((await C.apercuRations(req("sup", "SUP", periode))).total).toBe(2500);
+  });
+});
