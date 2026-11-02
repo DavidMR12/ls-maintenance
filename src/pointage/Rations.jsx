@@ -10,15 +10,16 @@ import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { commandePointage } from "./pointage-service";
 import Tableau from "../Tableau";
 import RemiseRations from "./RemiseRations";
+import Bareme from "./Bareme";
 import { suivreAttente } from "./attente-service";
-import { ETATS_EXCEPTION } from "../../functions/shared/rations/index.js";
+import { ETATS_EXCEPTION, baremeDu } from "../../functions/shared/rations/index.js";
 import { estMobileMoney } from "../../functions/shared/caisse/index.js";
 
 const jourFr = (d) => String(d || "").split("-").reverse().join("/");
 const f = (n) => `${Number(n || 0).toLocaleString("fr-FR")} F`;
-const LIBELLES = { justifier: "Justifier", transmettre: "Transmettre à la Direction", valider: "Valider (2 500 F)", refuser: "Refuser" };
+const LIBELLES = { justifier: "Justifier", transmettre: "Transmettre à la Direction", valider: "Valider", refuser: "Refuser" };
 
-function Lignes({ titre, lignes, montant, onAction }) {
+function Lignes({ titre, lignes, montant, baremes, onAction }) {
   if (!lignes.length) return null;
   const colonnes = [
     { titre: "Date", rendu: (l) => jourFr(l.date) }, { titre: "Nom", rendu: (l) => l.nom }, { titre: "Camion", rendu: (l) => l.engin },
@@ -32,7 +33,7 @@ function Lignes({ titre, lignes, montant, onAction }) {
           <div className="text-sm font-bold">{l.nom} · {jourFr(l.date)}</div>
           {l.exception && <div className="text-xs text-slate-600">{ETATS_EXCEPTION[l.exception.etat]} : {l.exception.motif}</div>}
           <div className="flex flex-wrap gap-2 mt-1">
-            {(l.actions || []).map((a) => <button key={a} onClick={() => onAction(l, a)} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">{LIBELLES[a]}</button>)}
+            {(l.actions || []).map((a) => <button key={a} onClick={() => onAction(l, a)} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">{a === "valider" ? `Valider (${f(baremeDu(l.date, baremes)?.reduit)})` : LIBELLES[a]}</button>)}
           </div>
         </div>
       ))}
@@ -76,12 +77,13 @@ export default function Rations({ session, sites, sitesPilotes, onToast }) {
   const avecMotif = (l, a) => (["justifier", "refuser"].includes(a) ? setFenetre({ l, a }) : agir(l, a));
 
   const onglets = (
-    <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
-      {[["calcul", "Calcul et envoi"], ["remise", `Remise sur site${enAttente ? ` (${enAttente} à envoyer)` : ""}`]].map(([k, l]) => (
+    <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+      {[["calcul", "Calcul"], ["remise", `Remise sur site${enAttente ? ` (${enAttente} à envoyer)` : ""}`], ["bareme", "Barème"]].map(([k, l]) => (
         <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-lg text-sm font-bold ${onglet === k ? "bg-white text-ls-blue-800 shadow" : "text-slate-600"}`}>{l}</button>
       ))}
     </div>
   );
+  if (onglet === "bareme") return <div className="space-y-4">{onglets}<Bareme onToast={onToast} /></div>;
   if (onglet === "remise") return <div className="space-y-4">{onglets}<RemiseRations session={session} enLigne sites={sites} sitesPilotes={sitesPilotes} onToast={onToast} /></div>;
 
   return (
@@ -108,10 +110,10 @@ export default function Rations({ session, sites, sitesPilotes, onToast }) {
             <span className="text-sm"><b>{r.droits.length}</b> journée{r.droits.length > 1 ? "s" : ""} avec droit</span>
             <b className="text-lg">{f(r.total)}</b>
           </div>
-          <Lignes titre="À payer" lignes={r.droits} montant onAction={avecMotif} />
-          <Lignes titre="À confirmer (non compté)" lignes={r.aConfirmer} onAction={avecMotif} />
-          <Lignes titre="Sans droit" lignes={r.sansDroit} onAction={avecMotif} />
-          <Lignes titre="Déjà dans un lot" lignes={r.dejaEngages} montant onAction={avecMotif} />
+          <Lignes titre="À payer" lignes={r.droits} montant baremes={r.baremes} onAction={avecMotif} />
+          <Lignes titre="À confirmer (non compté)" lignes={r.aConfirmer} baremes={r.baremes} onAction={avecMotif} />
+          <Lignes titre="Sans droit" lignes={r.sansDroit} baremes={r.baremes} onAction={avecMotif} />
+          <Lignes titre="Déjà dans un lot" lignes={r.dejaEngages} montant baremes={r.baremes} onAction={avecMotif} />
           {r.peutEnvoyer && r.droits.length > 0 && (
             <Carte titre="Envoyer en Caisse">
               <Champ label="Mode de paiement" requis>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { droitJour, calculerRations, estChauffeur, avancerException, actionsException, demandeDuLot } from "./index.js";
+import { droitJour, calculerRations, estChauffeur, avancerException, actionsException, demandeDuLot, ajouterBareme, annulerBareme, baremesDe, baremeDu } from "./index.js";
 import { fusionnerConfig } from "../caisse/index.js";
 
 const j = (situation, plus = {}) => ({ id: "x", date: "2026-11-03", cle: "n:a", nom: "A", site: "Tongon", etat: "validee", situation, soir: { etat: "declaree" }, ...plus });
@@ -78,5 +78,32 @@ describe("demande de caisse du lot", () => {
     expect(d.circuit.map((e) => e.roles[0])).toEqual(["N1", "RAF", "DG"]);
     expect(d.circuit.at(-1).finale).toBe(true);
     expect(d.objet).toContain("Rations Tongon");
+  });
+});
+
+describe("barème modifiable (REF-06)", () => {
+  const ctx = { aujourdhui: "2026-11-15", now: 1, par: { uid: "d", nom: "DG" } };
+  const nouveau = { depuis: "2026-12-01", plein: "6 000", reduit: 3000, motif: "Décision de la Direction" };
+  it("les journées passées gardent leur barème, les suivantes prennent le nouveau", () => {
+    const b = baremesDe(ajouterBareme(null, nouveau, ctx));
+    expect(droitJour(j("en_fonction_camion", { date: "2026-11-30" }), { baremes: b }).montant).toBe(5000);
+    expect(droitJour(j("en_fonction_camion", { date: "2026-12-01" }), { baremes: b }).montant).toBe(6000);
+    expect(droitJour(j("repos", { date: "2026-12-15" }), { baremes: b }).montant).toBe(3000);
+  });
+  it("jamais rétroactif, montants cohérents, motif obligatoire, pas deux barèmes à la même date", () => {
+    expect(() => ajouterBareme(null, { ...nouveau, depuis: "2026-11-15" }, ctx)).toThrow(/à venir/);
+    expect(() => ajouterBareme(null, { ...nouveau, reduit: 7000 }, ctx)).toThrow(/dépasser/);
+    expect(() => ajouterBareme(null, { ...nouveau, plein: "abc" }, ctx)).toThrow(/invalides/);
+    expect(() => ajouterBareme(null, { ...nouveau, motif: "" }, ctx)).toThrow(/motif/);
+    expect(() => ajouterBareme(ajouterBareme(null, nouveau, ctx), nouveau, ctx)).toThrow(/existe déjà/);
+  });
+  it("annulation avant l'entrée en vigueur seulement, journal conservé", () => {
+    const doc = ajouterBareme(null, nouveau, ctx);
+    const fin = annulerBareme(doc, "2026-12-01", ctx);
+    expect(fin.lignes).toEqual([]);
+    expect(fin.journal.map((x) => x.action)).toEqual(["ajout", "annulation"]);
+    expect(() => annulerBareme(doc, "2026-12-01", { ...ctx, aujourdhui: "2026-12-01" })).toThrow(/vigueur/);
+    expect(() => annulerBareme(null, "2026-11-03", ctx)).toThrow(/introuvable/);
+    expect(baremeDu("2026-12-02", baremesDe(fin)).plein).toBe(5000);
   });
 });

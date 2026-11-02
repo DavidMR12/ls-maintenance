@@ -7,9 +7,34 @@ import { circuitPour } from "../caisse/circuit.js";
 import { calculerTotaux } from "../caisse/montants.js";
 import { nettoyerLigne } from "../caisse/lignes.js";
 
-/** Barèmes datés (REF-06) : un changement ajoute une ligne, les journées passées gardent leur barème */
+/** Barèmes datés (REF-06) : un changement ajoute une ligne à venir, les journées passées gardent leur barème. Premier barème : décisions de David */
 export const BAREMES = [{ depuis: "2026-11-03", plein: 5000, reduit: 2500 }];
-export const baremeDu = (date) => [...BAREMES].reverse().find((b) => b.depuis <= date) || null;
+const entierF = (x) => { const n = Number(String(x ?? "").replace(/[\s\u202F\u00A0]/g, "")); return Number.isInteger(n) ? n : 0; };
+export const MONTANT_MAX_BAREME = 100000;
+/** Barèmes en vigueur : le premier, plus ceux décidés à l'écran (pointage_config/baremes), du plus ancien au plus récent */
+export const baremesDe = (doc) => [...BAREMES, ...(doc?.lignes || [])].sort((a, b) => a.depuis.localeCompare(b.depuis));
+export const baremeDu = (date, baremes = BAREMES) => [...baremes].reverse().find((b) => b.depuis <= date) || null;
+
+/** Nouveau barème : toujours à une date à venir, jamais rétroactif ; motif obligatoire, tout changement reste au journal */
+export function ajouterBareme(doc, v, { aujourdhui, now, par }) {
+  const depuis = String(v.depuis || "");
+  const plein = entierF(v.plein); const reduit = entierF(v.reduit);
+  const motif = String(v.motif || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(depuis) || depuis <= aujourdhui) throw new Error("Choisissez une date à venir : un barème n'est jamais rétroactif.");
+  if (plein <= 0 || reduit <= 0 || plein > MONTANT_MAX_BAREME) throw new Error("Montants invalides.");
+  if (reduit > plein) throw new Error("Le montant réduit ne peut pas dépasser le montant plein.");
+  if (motif.length < 4) throw new Error("Indiquez le motif du changement.");
+  if (baremesDe(doc).some((b) => b.depuis === depuis)) throw new Error("Un barème existe déjà à cette date : annulez-le d'abord.");
+  const ligne = { depuis, plein, reduit, motif, par, at: now };
+  return { lignes: [...(doc?.lignes || []), ligne], journal: [...(doc?.journal || []), { action: "ajout", ...ligne }] };
+}
+/** Un barème pas encore entré en vigueur peut être annulé ; une fois commencé, on le remplace par un nouveau */
+export function annulerBareme(doc, depuis, { aujourdhui, now, par }) {
+  const ligne = (doc?.lignes || []).find((b) => b.depuis === depuis);
+  if (!ligne) throw new Error("Barème introuvable.");
+  if (depuis <= aujourdhui) throw new Error("Ce barème est déjà entré en vigueur : ajoutez-en un nouveau.");
+  return { lignes: doc.lignes.filter((b) => b.depuis !== depuis), journal: [...(doc.journal || []), { action: "annulation", depuis, plein: ligne.plein, reduit: ligne.reduit, par, at: now }] };
+}
 export const SITE_SIEGE = "Siège LS";
 export const HORS_SITE = "Hors site";
 export const MAX_LIGNES_LOT = 400;
@@ -21,10 +46,10 @@ const sansDroit = (raison) => ({ sorte: "sans_droit", montant: 0, raison });
 const aConfirmer = (raison) => ({ sorte: "a_confirmer", montant: null, raison });
 
 /** Droit d'une journée ; `chauffeur` : la personne relève de la règle « sans camion » */
-export function droitJour(j, { chauffeur = false } = {}) {
+export function droitJour(j, { chauffeur = false, baremes = BAREMES } = {}) {
   if (j.site === SITE_SIEGE) return sansDroit("Siège : pas de ration");
   if (j.etat !== "validee") return aConfirmer(j.situation ? "Journée pas encore confirmée par le responsable" : "Situation non déclarée");
-  const b = baremeDu(j.date);
+  const b = baremeDu(j.date, baremes);
   if (!b) return aConfirmer("Aucun barème à cette date");
   switch (j.situation) {
     case "en_fonction_camion":
@@ -47,13 +72,13 @@ export function droitJour(j, { chauffeur = false } = {}) {
 const enginDe = (j) => j.details?.vehicule || (j.situation === "malade" ? "Malade" : "Pas de camion");
 
 /** Calcul d'un site sur une période ; `posteDe(nom)` : poste du planning ; `engages` : clés date_cle déjà dans un lot actif */
-export function calculerRations(jours, { site, du, au, posteDe = () => "", engages = new Set() }) {
+export function calculerRations(jours, { site, du, au, posteDe = () => "", engages = new Set(), baremes = BAREMES }) {
   const r = { droits: [], aConfirmer: [], sansDroit: [], dejaEngages: [], total: 0 };
   for (const j of jours) {
     if (j.site !== site || j.date < du || j.date > au) continue;
     const poste = posteDe(j.nom);
     const chauffeur = estChauffeur(j.fonction, poste);
-    const d = droitJour(j, { chauffeur });
+    const d = droitJour(j, { chauffeur, baremes });
     const l = { id: j.id, date: j.date, cle: j.cle, nom: j.nom, poste: j.fonction || poste, engin: enginDe(j), situation: j.situation || "", ...d,
       exceptionPossible: chauffeur && j.situation === "sans_camion" && j.etat === "validee", exception: j.exception || null };
     if (d.sorte === "droit" && engages.has(`${j.date}_${j.cle}`)) r.dejaEngages.push(l);

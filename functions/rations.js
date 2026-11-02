@@ -1,6 +1,7 @@
 // =============================================================
 // Rations (cahier V1.1, §15 à §17) : calcul depuis les journées confirmées du Pointage, exception « sans camion », lot envoyé en Caisse.
 // Logique pure : shared/rations/index.js. Collections écrites uniquement ici :
+//   pointage_config/baremes      { lignes, journal } : barèmes décidés par la Direction, toujours à une date à venir (REF-06)
 //   rations_lots/{id}            { site, du, au, lignes, total, demande, num, par, at } : photographie du lot
 //   rations_droits/{date}_{cle}  { lot, demande, montant, libere } : un droit journalier engagé une seule fois (RAT-02, CAI-05)
 //   rations_lots/{id}.remise     réceptions sur site, émargements, retours, clôture (shared/rations/remise.js)
@@ -11,9 +12,9 @@
 // ration qui suit son circuit (N1, RAF, validation finale) ; rien n'est payé ici. Une journée non remise est libérée à la clôture du lot.
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { calculerRations, demandeDuLot, actionsException, avancerException, MAX_LIGNES_LOT } from "./shared/rations/index.js";
+import { calculerRations, demandeDuLot, actionsException, avancerException, MAX_LIGNES_LOT, baremesDe, ajouterBareme, annulerBareme } from "./shared/rations/index.js";
 import { fusionnerConfig, avecEtat, estMobileMoney, cleCompteur, formaterNumero } from "./shared/caisse/index.js";
-import { fusionnerConfigPointage, estResponsableNomme } from "./shared/pointage/index.js";
+import { fusionnerConfigPointage, estResponsableNomme, horloge } from "./shared/pointage/index.js";
 import { indexPlanning, clePlanning } from "./shared/planning/index.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
 import { exigerDeverrouillage, verifierCodePersonnel } from "./code-personnel.js";
@@ -59,6 +60,8 @@ async function clesEngagees(du, au) {
   return engages;
 }
 
+const refBaremes = () => db().doc("pointage_config/baremes");
+
 async function calcul(v) {
   const site = String(v.site || "").slice(0, 80);
   const du = dateIso(v.du); const au = dateIso(v.au);
@@ -66,7 +69,8 @@ async function calcul(v) {
   const jours = (await db().collection("pointage_jours").where("date", ">=", du).where("date", "<=", au).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
   const index = indexPlanning((await db().collection("planning").get()).docs.map((d) => d.data()));
   const posteDe = (nom) => index.get(clePlanning(nom))?.poste || "";
-  return { site, du, au, r: calculerRations(jours, { site, du, au, posteDe, engages: await clesEngagees(du, au) }) };
+  const baremes = baremesDe((await refBaremes().get()).data());
+  return { site, du, au, baremes, r: calculerRations(jours, { site, du, au, posteDe, baremes, engages: await clesEngagees(du, au) }) };
 }
 
 /** Calcul proposé, sans rien écrire */
@@ -74,10 +78,10 @@ async function apercuRations(request) {
   const u = utilisateur(request);
   const droits = await droitsDe(u);
   if (!droits.preparer && !droits.ops && !["RAF", "CAISSE"].includes(u.c)) refus("Réservé aux responsables, aux Opérations et à la Finance.", "permission-denied");
-  const { r } = await calcul(request.data || {});
+  const { r, baremes } = await calcul(request.data || {});
   const avecActions = (l) => ({ ...l, actions: l.exceptionPossible ? actionsException(l.exception, droits) : [] });
   const config = fusionnerConfig((await db().doc("caisse_config/config").get()).data());
-  return { ...r, aConfirmer: r.aConfirmer.map(avecActions), sansDroit: r.sansDroit.map(avecActions), droits: r.droits.map(avecActions), modes: config.modes, peutEnvoyer: droits.preparer };
+  return { ...r, aConfirmer: r.aConfirmer.map(avecActions), sansDroit: r.sansDroit.map(avecActions), droits: r.droits.map(avecActions), modes: config.modes, peutEnvoyer: droits.preparer, baremes };
 }
 
 /** Exception « sans camion » : la RH justifie, les Opérations transmettent, la Direction décide */
@@ -137,6 +141,31 @@ async function soumettreLotRations(request) {
     tx.set(refDemande, avecEtat(demandeDuLot(lot, { config, now, demandeur: { uid: u.uid, nom: u.nom }, mode, wave })));
     refsDroits.forEach((ref, i) => tx.set(ref, { date: lignes[i].date, cle: lignes[i].cle, lot: refLot.id, demande: refDemande.id, montant: lignes[i].montant, at: now }));
     return { id: refDemande.id, num, total: r.total, lignes: lignes.length };
+  });
+}
+
+// ---------------------------------------------------------------- Barème (REF-06)
+/** Barèmes en vigueur et à venir, journal ; seule la Direction les change (jamais le support) */
+async function lireBaremesRations(request) {
+  const u = utilisateur(request);
+  const droits = await droitsDe(u);
+  if (!droits.preparer && !droits.ops && !["RAF", "CAISSE"].includes(u.c)) refus("Réservé aux responsables, aux Opérations et à la Finance.", "permission-denied");
+  const doc = (await refBaremes().get()).data();
+  return { baremes: baremesDe(doc), journal: doc?.journal || [], aujourdhui: horloge(Date.now()).date, peutModifier: droits.direction };
+}
+async function modifierBaremeRations(request) {
+  const u = utilisateur(request);
+  if (!(await droitsDe(u)).direction) refus("Réservé à la Direction.", "permission-denied");
+  const v = request.data || {};
+  const now = Date.now();
+  const ctx = { aujourdhui: horloge(now).date, now, par: { uid: u.uid, nom: u.nom } };
+  return db().runTransaction(async (tx) => {
+    const doc = (await tx.get(refBaremes())).data() || null;
+    let suite;
+    try { suite = v.annuler ? annulerBareme(doc, String(v.annuler), ctx) : ajouterBareme(doc, v, ctx); }
+    catch (e) { refus(e.message); }
+    tx.set(refBaremes(), suite);
+    return { ok: true };
   });
 }
 
@@ -320,4 +349,4 @@ async function cloturerRemiseRations(request) {
   });
 }
 
-export const COMMANDES_RATIONS = { apercuRations, exceptionRation, soumettreLotRations, listeRemises, ficheRemise, recevoirFondsRations, emargerRation, declarerRetourRations, confirmerRetourRations, cloturerRemiseRations };
+export const COMMANDES_RATIONS = { apercuRations, exceptionRation, soumettreLotRations, lireBaremesRations, modifierBaremeRations, listeRemises, ficheRemise, recevoirFondsRations, emargerRation, declarerRetourRations, confirmerRetourRations, cloturerRemiseRations };

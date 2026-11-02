@@ -157,3 +157,21 @@ describe("remise sans réseau", () => {
     await expect(C.emargerRation(req("x", "SUP", file({ id: lot, cle: "a", signature: SIG, horsLigneId: "h" })))).rejects.toMatchObject({ code: "permission-denied" });
   });
 });
+
+describe("barème à l'écran", () => {
+  const demain = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  const v = { depuis: demain, plein: 6000, reduit: 3000, motif: "Nouvelle décision" };
+  it("seule la Direction le change, le support non ; le calcul s'en sert", async () => {
+    await expect(C.modifierBaremeRations(req("raf", "RAF", v))).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.modifierBaremeRations({ auth: { uid: "t", nom: "T", token: { actif: true, c: "DG", t: true } }, data: v })).rejects.toMatchObject({ code: "permission-denied" });
+    await C.modifierBaremeRations(req("dg", "DG", v));
+    const r = await C.lireBaremesRations(req("raf", "RAF", {}));
+    expect(r.baremes.map((b) => b.plein)).toEqual([5000, 6000]);
+    expect(r.peutModifier).toBe(false);
+    base.set("pointage_jours/9", jour("z", { date: demain, situation: "repos" }));
+    expect((await C.apercuRations(req("sup", "SUP", { site: "Tongon", du: demain, au: demain }))).total).toBe(3000);
+    expect((await C.apercuRations(req("sup", "SUP", periode))).total).toBe(7500);
+    await C.modifierBaremeRations(req("dg", "DG", { annuler: demain }));
+    expect((await C.lireBaremesRations(req("dg", "DG", {}))).baremes).toHaveLength(1);
+  });
+});

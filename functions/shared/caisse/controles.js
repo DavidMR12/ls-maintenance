@@ -203,7 +203,7 @@ export function controlerDemande(v, ctx) {
     n ? ok(`${n} bénéficiaire(s) des rations`) : warn("Préciser qui bénéficie des rations");
   }
   if (v.type === "ration" && lignes.some((l) => l.mt > 10000)) {
-    warn("Ration supérieure à 10 000 F sur une ligne : vérifiez le barème (5 000 / 2 500 F)");
+    warn("Ration supérieure à 10 000 F sur une ligne : vérifiez le barème");
   }
 
   if (pieces) {
