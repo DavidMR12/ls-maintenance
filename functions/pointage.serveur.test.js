@@ -40,6 +40,7 @@ const { tournerRappels, COMMANDES_POINTAGE } = await import("./pointage.js");
 
 const t = (h, m = 0) => Date.UTC(2026, 9, 14, h, m);
 const PHOTO = { id: "p", path: "photos/pointage/p.jpg", url: "https://firebasestorage.googleapis.com/p" };
+import { estResponsableNomme } from "./shared/pointage/index.js";
 const req = (uid, data, c = "SUP") => ({ auth: { uid, nom: uid.toUpperCase(), token: { actif: true, c } }, data });
 
 beforeEach(() => {
@@ -118,6 +119,7 @@ describe("code personnel des responsables", () => {
     await COMMANDES_POINTAGE.decisionPointage(req("kone tilokeni", { id: "2026-10-14_n:yao-paul", decision: "valider" }, "CAISSE"));
     expect(base.get("pointage_jours/2026-10-14_n:yao-paul").etat).toBe("validee");
     await expect(COMMANDES_POINTAGE.enregistrerConfigPointage(req("kone tilokeni", {}, "CAISSE"))).rejects.toThrow(/Direction/);
+    expect(estResponsableNomme("TANO AXELLE MARIE-ANDREE")).toBe(true);
     base.delete("pointage_jours/2026-10-14_n:yao-paul");
   });
   it("la Direction n'a pas besoin du code : une connexion suffit (décision du 16/10/2026)", async () => {

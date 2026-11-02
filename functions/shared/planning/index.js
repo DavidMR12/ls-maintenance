@@ -16,7 +16,7 @@ export const rubriqueDe = (poste) => (poste === "administratif" ? "administratif
 export const SITUATIONS_PLANNING = { activite: "En activité", repos: "En repos" };
 export const MESSAGE_NON_INSCRIT = "Personne non inscrite au planning";
 /** Gestionnaires du planning, reconnues par leur nom (demande de David du 02/11/2026) ; la Direction peut en désigner une de plus */
-export const GESTIONNAIRES_PLANNING_DEFAUT = ["YTE FATIMAH KPILE", "KONE TILOKENI", "TANO AXELLE"];
+export const GESTIONNAIRES_PLANNING_DEFAUT = ["YTE FATIMAH KPILE", "KONE TILOKENI", "TANO AXELLE MARIE-ANDREE"];
 
 export const clePlanning = (nom) => String(nom || "").split(" (")[0].toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
   .replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
@@ -30,7 +30,7 @@ export function fusionnerConfigPlanning(c) {
 /** Seules les gestionnaires renseignent le planning (les trois noms ci-dessus, plus celle désignée par la Direction) */
 export function estGestionnairePlanning(u, cfg) {
   const c = fusionnerConfigPlanning(cfg);
-  return GESTIONNAIRES_PLANNING_DEFAUT.includes(clePlanning(u?.nom)) || c.gestionnaires.some((g) => g.uid === u?.uid);
+  return GESTIONNAIRES_PLANNING_DEFAUT.some((n) => clePlanning(n) === clePlanning(u?.nom)) || c.gestionnaires.some((g) => g.uid === u?.uid);
 }
 /** Réglages (désigner la gestionnaire, interrupteur du blocage) : Direction et support */
 export const peutReglerPlanning = (u) => !!(u?.support || u?.c === "DG" || u?.roleCaisse === "DG" || (Array.isArray(u?.roles) && u.roles.includes("DG")));

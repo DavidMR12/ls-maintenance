@@ -122,7 +122,7 @@ service cloud.firestore {
       allow read: if compteActif() && (resource.data.uid == request.auth.uid
         || ((request.auth.uid in resource.data.superviseurUids
           || request.auth.token.get('c', '') in ['DG', 'RAF', 'OPS'] || request.auth.token.get('t', false) == true
-          || request.auth.token.get('name', '') in ['KONE TILOKENI', 'TANO AXELLE'])
+          || request.auth.token.get('name', '') in ['KONE TILOKENI', 'TANO AXELLE MARIE-ANDREE'])
           && deverrouille('pointage')));
       allow write: if false;
     }

@@ -14,8 +14,8 @@
 import { clePlanning } from "../planning/index.js";
 
 /** Responsables du pointage par leur nom, pour tout le personnel (demande de David du 02/11/2026) ; réglages : Direction seule */
-export const RESPONSABLES_POINTAGE = ["KONE TILOKENI", "TANO AXELLE"];
-export const estResponsableNomme = (nom) => RESPONSABLES_POINTAGE.includes(clePlanning(nom));
+export const RESPONSABLES_POINTAGE = ["KONE TILOKENI", "TANO AXELLE MARIE-ANDREE"];
+export const estResponsableNomme = (nom) => RESPONSABLES_POINTAGE.some((n) => clePlanning(n) === clePlanning(nom));
 
 /** Situations du jour (PNT-09, NTF-02) */
 // `soir` : la situation appelle le pointage de fin de journée (pas pour malade ni congé)

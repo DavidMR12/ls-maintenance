@@ -403,7 +403,7 @@ Fichiers `Downloads/LS_RH_Planning_dossier.pdf` et `LS_RH_Planning_module` : mod
 
 **v153** : `src/ListeCoches.jsx` (liste déroulante à cocher avec recherche, « Tout cocher » sur les personnes affichées) : inscription au planning d'une, plusieurs ou toutes les personnes (commande `inscrirePlanningGroupe` : mêmes site et dates, poste commun ou repris de la liste du personnel, déjà inscrites laissées) et saisie groupée de la grille.
 
-**v154 (demande de David du 02/11/2026)** : gestionnaires du planning = `GESTIONNAIRES_PLANNING_DEFAUT` (YTE FATIMAH KPILE, KONE TILOKENI, TANO AXELLE, par leur nom, toujours) ; la gestionnaire désignée dans les Réglages s'y ajoute et ne les remplace plus. Pointage : `RESPONSABLES_POINTAGE` (KONE TILOKENI, TANO AXELLE ; `estResponsableNomme`) : Équipe du jour de tout le personnel, pointage assisté, confirmer / retourner, avec le code personnel ; pas les Réglages (Direction). Règle `pointage_jours` : `token.name`, à garder identique dans les deux fichiers de règles.
+**v154 (demande de David du 02/11/2026)** : gestionnaires du planning = `GESTIONNAIRES_PLANNING_DEFAUT` (YTE FATIMAH KPILE, KONE TILOKENI, TANO AXELLE MARIE-ANDREE, nom exact du compte, toujours) ; la gestionnaire désignée dans les Réglages s'y ajoute et ne les remplace plus. Pointage : `RESPONSABLES_POINTAGE` (KONE TILOKENI, TANO AXELLE MARIE-ANDREE ; `estResponsableNomme`) : Équipe du jour de tout le personnel, pointage assisté, confirmer / retourner, avec le code personnel ; pas les Réglages (Direction). Règle `pointage_jours` : `token.name`, à garder identique dans les deux fichiers de règles.
 
 ## Module Pointage (v62 — étape 1, sans argent)
 

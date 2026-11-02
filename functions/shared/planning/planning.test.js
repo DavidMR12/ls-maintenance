@@ -25,7 +25,7 @@ describe("Planning du personnel", () => {
     expect(estGestionnairePlanning({ uid: "k", nom: "KOUMA OUMOU" }, null)).toBe(false);
     expect(estGestionnairePlanning({ uid: "dg", nom: "SOULAMA LEONIE", c: "DG" }, null)).toBe(false);
     expect(estGestionnairePlanning({ uid: "t", nom: "KONE TILOKENI" }, null)).toBe(true);
-    expect(estGestionnairePlanning({ uid: "a", nom: "TANO AXELLE" }, null)).toBe(true);
+    expect(estGestionnairePlanning({ uid: "a", nom: "TANO AXELLE MARIE-ANDREE" }, null)).toBe(true);
     expect(estGestionnairePlanning({ uid: "y", nom: "YTE FATIMAH KPILE" }, { gestionnaires: [{ uid: "autre" }] })).toBe(true);
     expect(estGestionnairePlanning({ uid: "autre", nom: "AUTRE" }, { gestionnaires: [{ uid: "autre" }] })).toBe(true);
     expect([peutReglerPlanning({ c: "DG" }), peutReglerPlanning({ support: true }), peutReglerPlanning({ c: "RAF" })]).toEqual([true, true, false]);
