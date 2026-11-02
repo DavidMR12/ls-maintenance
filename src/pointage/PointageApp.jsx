@@ -22,6 +22,8 @@ import {
   participantsDe, dernierSite, estResponsableNomme,
 } from "../../functions/shared/pointage/index.js";
 import { rapprochementPointage } from "../../functions/shared/operations/index.js";
+import { jourAvecAttente } from "../../functions/shared/pointage/attente.js";
+import { pointer, suivreAttente } from "./attente-service";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, suivrePersonnel } from "../caisse/caisse-service";
 import { Carte, Champ, Fenetre, Visionneuse, classeChamp, formatDateHeure } from "../caisse/ui";
@@ -136,7 +138,10 @@ function MaJournee({ session, config, sites, onToast }) {
   const cle = clePersonne({ uid: session.uid });
   const [jours, setJours] = useState(null);
   useEffect(() => suivreMesJours(session.uid, setJours), [session.uid]);
-  const jour = (jours || []).find((j) => j.date === date) || null;
+  // Hors connexion : les déclarations gardées sur le téléphone s'affichent comme si elles étaient parties
+  const [attente, setAttente] = useState([]);
+  useEffect(() => suivreAttente(session.uid, setAttente), [session.uid]);
+  const jour = jourAvecAttente((jours || []).find((j) => j.date === date) || null, attente, date);
   const etat = jour?.etat || "attendu";
   const [modifier, setModifier] = useState(false);
   const [notif, setNotif] = useState(() => pushActifPour(session.uid));
@@ -167,6 +172,11 @@ function MaJournee({ session, config, sites, onToast }) {
           </div>
         </div>
       )}
+      {attente.length > 0 && (
+        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <b>{attente.length} pointage(s) gardé(s) sur ce téléphone.</b> Ils partiront seuls au retour du réseau. Gardez l'application installée et ne vous déconnectez pas avant l'envoi.
+        </div>
+      )}
       <Carte titre={`Ma situation du ${dateFr(date)}`}>
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="text-sm font-bold text-slate-700">{jour?.site || "Site à indiquer"}</span>
@@ -176,9 +186,10 @@ function MaJournee({ session, config, sites, onToast }) {
         {jour?.declaration?.assiste && <p className="text-xs text-slate-500">Pointé par {jour.declaration.par?.nom} ({jour.declaration.motifAssistance})</p>}
         {etat === "retournee" && jour?.decision?.motif && <p className="text-sm font-bold text-red-700">Retournée par {jour.decision.par?.nom} : {jour.decision.motif}</p>}
         {etat === "validee" && <p className="text-sm text-emerald-700 font-bold">Confirmée par {jour.decision?.par?.nom}.</p>}
+        {(jour?.tentatives || []).map((t) => <p key={t.id} className="text-xs font-bold text-amber-800">⚠ Pointage hors connexion non retenu : {t.motif}</p>)}
       </Carte>
       {(etat === "attendu" || etat === "non_renseignee" || etat === "retournee" || modifier) && etat !== "validee" ? (
-        <FormSituation onToast={onToast} onFini={() => setModifier(false)} donnees={{ cle }} sites={sites}
+        <FormSituation uid={session.uid} onToast={onToast} onFini={() => setModifier(false)} donnees={{ cle }} sites={sites}
           siteParDefaut={jour?.site || (rappro && !rappro.transit ? rappro.siteAffecte : "") || dernierSite(jours)} siteAffecte={rappro && !rappro.transit ? rappro.siteAffecte : ""} />
       ) : etat === "declaree" ? (
         <button onClick={() => setModifier(true)} className="w-full py-2.5 rounded-lg border-2 border-slate-300 bg-white font-bold text-sm text-slate-700">
@@ -198,7 +209,7 @@ function MaJournee({ session, config, sites, onToast }) {
             <EtatSoir etat={etatSoir} />
           </div>
           {etatSoir !== "declaree" || modifierSoir ? (
-            <FormFinDeJournee jour={jour} donnees={{ cle }} onToast={onToast} onFini={() => setModifierSoir(false)} />
+            <FormFinDeJournee uid={session.uid} jour={jour} donnees={{ cle }} onToast={onToast} onFini={() => setModifierSoir(false)} />
           ) : (
             <button onClick={() => setModifierSoir(true)} className="w-full py-2 rounded-lg border-2 border-slate-300 bg-white font-bold text-sm text-slate-700">Corriger ma fin de journée</button>
           )}
@@ -230,7 +241,7 @@ function EtatSoir({ etat }) {
  * Pointage du soir : compteur de fin pour un véhicule (≥ départ ; inchangé avec un motif), photo
  * obligatoire. Par la personne, ou par un responsable (motif obligatoire).
  */
-function FormFinDeJournee({ jour, donnees, assiste = false, nomPersonne = "", onToast, onFini }) {
+function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "", onToast, onFini }) {
   const [v, setV] = useState({ compteurFin: "", motifEcart: "", commentaire: "", motifAssistance: "" });
   const [photo, setPhoto] = useState(null);
   const [apercu, setApercu] = useState(null);
@@ -249,11 +260,15 @@ function FormFinDeJournee({ jour, donnees, assiste = false, nomPersonne = "", on
   const envoyer = async () => {
     if (erreurs.length) { onToast(erreurs[0], "err"); return; }
     try {
-      setEnvoi("Envoi de la photo…");
-      const refPhoto = await envoyerPhotoPointage(photo);
+      const donneesSoir = { ...donnees, ...v, gps: gps || null };
       setEnvoi("Enregistrement…");
-      await commandePointage("declarerFinDeJournee", { ...donnees, ...v, photo: refPhoto, gps: gps || null, heureAppareil: Date.now() });
-      onToast(assiste ? `Fin de journée de ${nomPersonne} enregistrée` : "✅ Fin de journée enregistrée");
+      if (assiste) {
+        await commandePointage("declarerFinDeJournee", { ...donneesSoir, photo: await envoyerPhotoPointage(photo), heureAppareil: Date.now() });
+        onToast(`Fin de journée de ${nomPersonne} enregistrée`);
+      } else {
+        const { enAttente } = await pointer({ uid, type: "declarerFinDeJournee", data: donneesSoir, photo });
+        onToast(enAttente ? "📴 Fin de journée gardée sur ce téléphone : envoi au retour du réseau" : "✅ Fin de journée enregistrée");
+      }
       onFini?.();
     } catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(""); }
   };
@@ -302,7 +317,7 @@ const OPTIONS_ENGINS = FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.f
  * Déclaration de la situation du jour. `donnees.cle` = personne pointée ; `assiste` = le responsable
  * pointe pour elle (motif obligatoire). Photo obligatoire (décision du 14/10/2026), GPS facultatif.
  */
-export function FormSituation({ donnees, assiste = false, nomPersonne = "", sites = [], siteParDefaut = "", siteAffecte = "", onToast, onFini }) {
+export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "", sites = [], siteParDefaut = "", siteAffecte = "", onToast, onFini }) {
   const [v, setV] = useState({ site: siteParDefaut, situation: "", vehicule: "", compteur: "", motif: "", lieu: "", commentaire: "", motifAssistance: "" });
   const [photo, setPhoto] = useState(null);
   const [apercu, setApercu] = useState(null);
@@ -323,14 +338,18 @@ export function FormSituation({ donnees, assiste = false, nomPersonne = "", site
   const envoyer = async () => {
     if (erreurs.length) { onToast(erreurs[0], "err"); return; }
     try {
-      let refPhoto = null;
-      if (photo) { setEnvoi("Envoi de la photo…"); refPhoto = await envoyerPhotoPointage(photo); }
-      setEnvoi("Enregistrement…");
-      await commandePointage("declarerSituation", {
+      const declaration = {
         ...donnees, situation: v.situation, vehicule: v.vehicule, compteur: v.compteur, unite, motif: v.motif, lieu: v.lieu,
-        commentaire: v.commentaire, motifAssistance: v.motifAssistance, photo: refPhoto, gps: gps || null, heureAppareil: Date.now(), site: v.site,
-      });
-      onToast(assiste ? `Situation de ${nomPersonne} enregistrée` : "✅ Situation du jour enregistrée");
+        commentaire: v.commentaire, motifAssistance: v.motifAssistance, gps: gps || null, site: v.site,
+      };
+      setEnvoi("Enregistrement…");
+      if (assiste) {
+        await commandePointage("declarerSituation", { ...declaration, photo: photo ? await envoyerPhotoPointage(photo) : null, heureAppareil: Date.now() });
+        onToast(`Situation de ${nomPersonne} enregistrée`);
+      } else {
+        const { enAttente } = await pointer({ uid, type: "declarerSituation", data: declaration, photo });
+        onToast(enAttente ? "📴 Situation gardée sur ce téléphone : envoi au retour du réseau" : "✅ Situation du jour enregistrée");
+      }
       onFini?.();
     } catch (e) {
       onToast("❌ " + messageErreur(e), "err");
@@ -493,10 +512,15 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
                       {resumeJour(j)}
                       <span className="block text-[11px] text-slate-500">
                         {formatDateHeure(j.declaration?.recuLe)}{j.declaration?.assiste ? ` · pointé par ${j.declaration.par?.nom}` : ""}{j.gps ? " · GPS" : ""}
+                        {j.declaration?.horsLigne ? ` · saisi hors connexion le ${formatDateHeure(j.declaration.heureAppareil)}` : ""}
                       </span>
+                      {j.declaration?.horlogeSuspecte && <span className="block text-[11px] font-bold text-amber-800">⚠ Heure du téléphone incohérente : à vérifier</span>}
                     </span>
                   </div>
                 )}
+                {(j?.tentatives || []).map((t) => (
+                  <p key={t.id} className="text-[11px] font-bold text-amber-800">⚠ Pointage hors connexion non retenu ({formatDateHeure(t.heureAppareil)}) : {t.motif}{t.situation ? ` · ${situationDe(t.situation)?.court || t.situation}` : ""}{t.vehicule ? ` · ${t.vehicule}` : ""}</p>
+                ))}
                 {(j?.rappels || []).length > 0 && etat === "attendu" && <p className="text-[11px] text-orange-700">{j.rappels.length} rappel(s) envoyé(s)</p>}
                 {soirAttendu(j) && (
                   <div className="flex items-center gap-2 text-xs">

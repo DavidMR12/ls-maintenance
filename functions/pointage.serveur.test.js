@@ -55,6 +55,53 @@ beforeEach(() => {
   for (const uid of ["sup1", "sup2"]) base.set(`deverrouillages/${uid}`, { pointage: { toMillis: () => Date.now() + 3600000 } });
 });
 
+describe("hors connexion (TEC-03, TEC-04, REC34, REC46)", () => {
+  const matin = Date.UTC(2026, 9, 13, 8, 30);
+  const decl = (o = {}) => ({ site: "Tongon", situation: "repos", photo: PHOTO, horsLigneId: "h1", heureAppareil: matin, depuisFile: true, ...o });
+  const soir = "pointage_jours/2026-10-13_u:ch1";
+  it("garde la date de saisie, signale l'envoi tardif ; reçue deux fois, une seule prise en compte", async () => {
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", decl()));
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", decl()));
+    const j = base.get(soir);
+    expect(j).toMatchObject({ date: "2026-10-13", etat: "declaree", situation: "repos", horsLigneIds: ["h1"] });
+    expect(j.declaration).toMatchObject({ horsLigne: true, horlogeSuspecte: false, heureAppareil: matin });
+    expect(j.histo).toHaveLength(1);
+    expect(base.has("pointage_jours/2026-10-14_u:ch1")).toBe(false);
+  });
+  it("une journée « non renseignée » se complète ; le soir suit le matin ; un relevé plus récent du camion reste le dernier", async () => {
+    base.set(soir, { date: "2026-10-13", cle: "u:ch1", etat: "non_renseignee" });
+    base.set("pointage_compteurs/1791LR01", { valeur: 5000, date: "2026-10-14" });
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", decl({ situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 4000 })));
+    await COMMANDES_POINTAGE.declarerFinDeJournee(req("ch1", { photo: PHOTO, compteurFin: 4100, horsLigneId: "h2", heureAppareil: matin + 3600000, depuisFile: true }));
+    expect(base.get(soir)).toMatchObject({ etat: "declaree", soir: { etat: "declaree", compteurFin: 4100 } });
+    expect(base.get("pointage_compteurs/1791LR01")).toMatchObject({ valeur: 5000, date: "2026-10-14" });
+  });
+  it("ce qui ne peut être retenu n'est pas perdu : journée confirmée, autre déclaration, trop ancienne ; rejouée, une seule trace", async () => {
+    base.set(soir, { date: "2026-10-13", cle: "u:ch1", uid: "ch1", etat: "validee", situation: "repos" });
+    const r = await COMMANDES_POINTAGE.declarerSituation(req("ch1", decl()));
+    expect(r.nonRetenue).toMatch(/confirmée/);
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", decl()));
+    expect(base.get(soir).tentatives).toHaveLength(1);
+    expect(base.get(soir)).toMatchObject({ etat: "validee" });
+    base.set(soir, { date: "2026-10-13", cle: "u:ch1", etat: "declaree", situation: "mission", declaration: { par: { uid: "sup1" }, recuLe: matin + 60000 } });
+    expect((await COMMANDES_POINTAGE.declarerSituation(req("ch1", decl({ horsLigneId: "h3" })))).nonRetenue).toMatch(/autre déclaration/);
+    expect(base.get(soir).situation).toBe("mission");
+    const vieux = Date.UTC(2026, 9, 1, 8);
+    expect((await COMMANDES_POINTAGE.declarerSituation(req("ch1", decl({ horsLigneId: "h4", heureAppareil: vieux })))).nonRetenue).toMatch(/trop ancienne/);
+    expect(base.get("pointage_jours/2026-10-01_u:ch1")).toMatchObject({ etat: "non_renseignee", tentatives: [expect.objectContaining({ id: "h4" })] });
+  });
+  it("heure du téléphone dans le futur : date du serveur et anomalie ; hors reprise de file, un refus reste un refus", async () => {
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", decl({ heureAppareil: Date.UTC(2026, 9, 20, 8) })));
+    expect(base.get("pointage_jours/2026-10-14_u:ch1").declaration).toMatchObject({ horlogeSuspecte: true });
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "repos" }))).rejects.toThrow(/Photo/);
+  });
+  it("pointage assisté : jamais antidaté", async () => {
+    await COMMANDES_POINTAGE.declarerSituation(req("sup1", decl({ cle: "n:yao-paul", depuisFile: false, motifAssistance: "Sans téléphone" })));
+    expect(base.has("pointage_jours/2026-10-14_n:yao-paul")).toBe(true);
+    expect(base.has("pointage_jours/2026-10-13_n:yao-paul")).toBe(false);
+  });
+});
+
 describe("planificateur du pointage (matin 8 h, soir 21 h)", () => {
   it("rien avant 8 h ; à 8 h : notification au chauffeur, alerte aux deux responsables pour la personne sans compte", async () => {
     expect((await tournerRappels(t(7, 50))).personnes).toBe(0);

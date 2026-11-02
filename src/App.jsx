@@ -16,6 +16,7 @@ import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
 import PointageApp, { accesPointage } from "./pointage/PointageApp";
+import { synchroniserPointage } from "./pointage/attente-service";
 import { suivreConfigPointage, suivreEquipes } from "./pointage/pointage-service";
 import RhApp, { accesRH } from "./rh/RhApp";
 import { MonDossier } from "./rh/DossiersRH";
@@ -698,6 +699,18 @@ export default function App() {
   }, []);
 
   useEffect(() => suivreSession(setSession), []);
+  // Pointages gardés sur le téléphone : au démarrage, au retour du réseau et toutes les 2 minutes (le signal « en ligne » ne suffit pas sur réseau faible)
+  useEffect(() => {
+    if (!session?.uid) return undefined;
+    const envoyer = async () => {
+      const r = await synchroniserPointage(session.uid);
+      if (r?.envoyes) showToast(r.nonRetenues.length ? `⚠ Pointage hors connexion non retenu : ${r.nonRetenues[0]}` : `✅ ${r.envoyes} pointage(s) envoyé(s)`, r.nonRetenues.length ? "err" : "ok");
+    };
+    envoyer();
+    window.addEventListener("online", envoyer);
+    const minuterie = setInterval(envoyer, 120000);
+    return () => { window.removeEventListener("online", envoyer); clearInterval(minuterie); };
+  }, [session?.uid]);
   useEffect(() => suivreAnnuaire(setAnnuaire), []);
   // Formation du 19/10/2026 (point 12) : chauffeur concerné d'une intervention pneumatique, pris dans la liste du personnel
   const [personnelMnt, setPersonnelMnt] = useState(null);
@@ -1178,7 +1191,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 158 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 159 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">

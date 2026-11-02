@@ -14,6 +14,9 @@
 // enregistrerEquipePointage, enregistrerConfigPointage, congesDuJourPointage. Planificateur : rappelsPointage (toutes
 // les 15 min). Lien RH (cahier RH V2, §09) : une personne en congé validé n'est plus attendue ni relancée ; l'écran du
 // responsable n'en reçoit que le nom, jamais la nature ni le motif.
+// Hors connexion (TEC-03, TEC-04) : une déclaration porte `horsLigneId` (une seule prise en compte, `horsLigneIds`) et
+// `heureAppareil` ; reprise de la file (`depuisFile`), une déclaration qui ne peut pas être retenue n'est jamais perdue :
+// elle reste sur la journée (`tentatives`), visible du responsable.
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { journaliser } from "./journal-notifications.js";
@@ -25,6 +28,7 @@ import {
   situationDe, controlerDeclaration, fusionnerConfigPointage, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
   rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
+import { dateDeclaration } from "./shared/pointage/attente.js";
 import { enCongeLe } from "./shared/rh/tracabilite.js";
 import { cleNom } from "./shared/rh/dossiers.js";
 import { tousLesSites } from "./shared/sites.js";
@@ -94,10 +98,13 @@ async function declarerSituation(request) {
   const u = utilisateur(request);
   const config = await lireConfig();
   const v = request.data || {};
-  const { date } = horloge();
   const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
   const assiste = cle !== `u:${u.uid}`;
+  // Pointage assisté : jamais antidaté (NTF-05)
+  const { date, horsLigne, horlogeSuspecte, tropAncienne } = dateDeclaration(assiste ? {} : v);
+  const idHorsLigne = assiste ? "" : texte(v.horsLigneId, 60);
   if (!config.actif) refus("Le pointage n'est pas encore en service.");
+  if (tropAncienne) refus("Déclaration trop ancienne : à régulariser avec les RH.");
   const membre = (await lireParticipants()).find((m) => m.cle === cle);
   if (!membre) refus("Cette personne n'est pas dans la liste des personnes attendues au pointage.");
   // Planning (SAF, 29/10/2026) : pointage sur site réservé aux personnes inscrites au planning (blocage actif)
@@ -132,17 +139,25 @@ async function declarerSituation(request) {
   await db().runTransaction(async (tx) => {
     const jour = await tx.get(refJour);
     const compteur = refCompteur ? await tx.get(refCompteur) : null;
+    if (idHorsLigne && (jour.data()?.horsLigneIds || []).includes(idHorsLigne)) return;
     const etat = jour.exists ? jour.data().etat : "attendu";
     if (etat === "validee") refus("Cette journée est déjà confirmée par le responsable : demandez-lui une correction.");
+    // Reprise de la file : une déclaration plus récente, ou d'une autre personne, n'est pas remplacée en silence
+    const existante = jour.data()?.situation ? jour.data().declaration : null;
+    if (v.depuisFile && existante && (existante.par?.uid !== u.uid || (existante.heureAppareil || existante.recuLe || 0) > Number(v.heureAppareil))) {
+      refus("Une autre déclaration existe déjà pour ce jour.");
+    }
+    // Un relevé plus récent du véhicule est déjà connu : il ne sert pas de borne et reste le dernier relevé
+    const plusRecent = compteur?.exists && compteur.data().date > date;
     // Dernier relevé d'un autre jour (une nouvelle déclaration le même jour remplace la précédente)
-    const dernier = compteur?.exists && compteur.data().date !== date ? Number(compteur.data().valeur) : compteur?.exists ? Number(compteur.data().avant ?? NaN) : null;
+    const dernier = plusRecent ? null : compteur?.exists && compteur.data().date !== date ? Number(compteur.data().valeur) : compteur?.exists ? Number(compteur.data().avant ?? NaN) : null;
     const erreurs = controlerDeclaration({ ...v, ...details, site, photo }, {
       dernierCompteur: Number.isFinite(dernier) ? dernier : null, assiste,
     });
     if (erreurs.length) refus(erreurs[0], "invalid-argument");
     const auteur = { uid: u.uid, nom: u.nom };
     const histo = (jour.exists ? jour.data().histo || [] : []).concat([{
-      at: now, par: auteur, action: etat === "attendu" ? "Situation déclarée" : "Situation corrigée",
+      at: now, par: auteur, action: `${etat === "attendu" ? "Situation déclarée" : "Situation corrigée"}${horsLigne ? " (hors connexion)" : ""}`,
       situation: s.k, ...(assiste ? { assiste: true, motif: texte(v.motifAssistance, 200) } : {}),
     }]);
     tx.set(refJour, {
@@ -152,12 +167,13 @@ async function declarerSituation(request) {
       etat: "declaree", situation: s.k, details, photo: photo || null, gps: gpsPropre(v.gps),
       declaration: {
         par: auteur, assiste, motifAssistance: assiste ? texte(v.motifAssistance, 200) : "",
-        heureAppareil: Number(v.heureAppareil) || null, recuLe: now,
+        heureAppareil: Number(v.heureAppareil) || null, recuLe: now, horsLigne, horlogeSuspecte,
       },
       decision: null, histo, majLe: FieldValue.serverTimestamp(),
+      ...(idHorsLigne ? { horsLigneIds: FieldValue.arrayUnion(idHorsLigne) } : {}),
       ...(jour.exists ? {} : { rappels: [], escalade: null }),
     }, { merge: true });
-    if (refCompteur) {
+    if (refCompteur && !plusRecent) {
       const avant = compteur?.exists ? (compteur.data().date === date ? compteur.data().avant ?? null : compteur.data().valeur) : null;
       tx.set(refCompteur, { vehicule: details.vehicule, valeur: details.compteur, unite: details.unite, date, cle, avant, majLe: FieldValue.serverTimestamp() });
     }
@@ -173,9 +189,11 @@ async function declarerFinDeJournee(request) {
   const u = utilisateur(request);
   const config = await lireConfig();
   const v = request.data || {};
-  const { date } = horloge();
   const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
   const assiste = cle !== `u:${u.uid}`;
+  const { date, horsLigne, horlogeSuspecte, tropAncienne } = dateDeclaration(assiste ? {} : v);
+  const idHorsLigne = assiste ? "" : texte(v.horsLigneId, 60);
+  if (tropAncienne) refus("Déclaration trop ancienne : à régulariser avec les RH.");
   if (assiste && !estResponsable(u, config)) refus("Seul un responsable peut pointer pour une autre personne.", "permission-denied");
   if (assiste) await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
   const photo = photoPropre(v.photo);
@@ -183,27 +201,31 @@ async function declarerFinDeJournee(request) {
   const now = Date.now();
   await db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
+    if (idHorsLigne && (s.data()?.horsLigneIds || []).includes(idHorsLigne)) return;
     if (!s.exists || !soirAttendu(s.data())) refus("Déclarez d'abord la situation du matin.");
     const j = s.data();
     const erreurs = controlerFinDeJournee({ ...v, photo }, j, { assiste });
     if (erreurs.length) refus(erreurs[0], "invalid-argument");
     const auteur = { uid: u.uid, nom: u.nom };
     const vehicule = situationDe(j.situation)?.vehicule;
+    const refCompteur = vehicule && j.details?.vehicule ? db().doc(`pointage_compteurs/${cleVehicule(j.details.vehicule)}`) : null;
+    const compteur = refCompteur ? await tx.get(refCompteur) : null;
     const soir = {
       etat: "declaree",
       ...(vehicule ? { compteurFin: Number(v.compteurFin), motifEcart: texte(v.motifEcart, 200) } : {}),
       commentaire: texte(v.commentaire, 300), photo, gps: gpsPropre(v.gps),
-      declaration: { par: auteur, assiste, motifAssistance: assiste ? texte(v.motifAssistance, 200) : "", heureAppareil: Number(v.heureAppareil) || null, recuLe: now },
+      declaration: { par: auteur, assiste, motifAssistance: assiste ? texte(v.motifAssistance, 200) : "", heureAppareil: Number(v.heureAppareil) || null, recuLe: now, horsLigne, horlogeSuspecte },
       rappels: j.soir?.rappels || [], escalade: j.soir?.escalade || null,
     };
     tx.update(ref, {
       soir,
-      histo: FieldValue.arrayUnion({ at: now, par: auteur, action: j.soir?.etat === "declaree" ? "Fin de journée corrigée" : "Fin de journée pointée",
+      histo: FieldValue.arrayUnion({ at: now, par: auteur, action: `${j.soir?.etat === "declaree" ? "Fin de journée corrigée" : "Fin de journée pointée"}${horsLigne ? " (hors connexion)" : ""}`,
         ...(assiste ? { assiste: true, motif: soir.declaration.motifAssistance } : {}) }),
       majLe: FieldValue.serverTimestamp(),
+      ...(idHorsLigne ? { horsLigneIds: FieldValue.arrayUnion(idHorsLigne) } : {}),
     });
-    if (vehicule && j.details?.vehicule) {
-      tx.set(db().doc(`pointage_compteurs/${cleVehicule(j.details.vehicule)}`), {
+    if (refCompteur && !(compteur.exists && compteur.data().date > date)) {
+      tx.set(refCompteur, {
         vehicule: j.details.vehicule, valeur: Number(v.compteurFin), unite: j.details.unite, date, cle, fin: true, majLe: FieldValue.serverTimestamp(),
       }, { merge: true });
     }
@@ -268,7 +290,30 @@ async function congesDuJourPointage(request) {
   return { cles: [...await personnesEnConge(await lireParticipants(), horloge().date)] };
 }
 
-export const COMMANDES_POINTAGE = { declarerSituation, declarerFinDeJournee, decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage, congesDuJourPointage };
+/** Reprise de la file du téléphone : ce que le serveur ne peut pas retenir reste sur la journée, pour le responsable */
+const avecTentative = (commande) => async (request) => {
+  const v = request.data || {};
+  try { return await commande(request); } catch (e) {
+    if (!v.depuisFile || !v.horsLigneId || !(e instanceof ErreurPointage) || !["failed-precondition", "invalid-argument"].includes(e.code)) throw e;
+    const u = utilisateur(request);
+    const { date } = dateDeclaration(v);
+    const ref = db().doc(`pointage_jours/${idJour(date, `u:${u.uid}`)}`);
+    const jour = await ref.get();
+    const id = texte(v.horsLigneId, 60);
+    if ((jour.data()?.horsLigneIds || []).includes(id)) return { ok: true };
+    const config = await lireConfig();
+    await ref.set({
+      ...(jour.exists ? {} : { ...baseJour(date, { cle: `u:${u.uid}`, nom: u.nom, uid: u.uid }, config), etat: date < horloge().date ? "non_renseignee" : "attendu" }),
+      horsLigneIds: FieldValue.arrayUnion(id),
+      tentatives: FieldValue.arrayUnion({ id, at: Date.now(), heureAppareil: Number(v.heureAppareil) || null, motif: e.message, moment: request.data?.compteurFin !== undefined ? "soir" : "matin",
+        situation: texte(v.situation, 40), site: texte(v.site, 80), vehicule: texte(v.vehicule, 40).toUpperCase(), compteur: texte(v.compteur ?? v.compteurFin, 20), photo: photoPropre(v.photo) }),
+      majLe: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    return { ok: true, nonRetenue: e.message };
+  }
+};
+
+export const COMMANDES_POINTAGE = { declarerSituation: avecTentative(declarerSituation), declarerFinDeJournee: avecTentative(declarerFinDeJournee), decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage, congesDuJourPointage };
 
 // ---------------------------------------------------------------
 // Rappels (sections 21 à 23) : une sollicitation par personne attendue et par jour ; rappels selon la
