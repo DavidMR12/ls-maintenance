@@ -88,7 +88,7 @@ export function VueTracabilite({ p, matricule }) {
         {!sessions.length && <p className="text-sm text-slate-500">Aucune conduite sur ce trimestre.</p>}
         {sessions.some((s) => s.source === "pointage") && <p className="text-[11px] text-slate-500 mt-1">« Pointage ? » : véhicule déclaré au Pointage, à confirmer (pas encore prouvé par un convoi).</p>}
         {p.anomalies?.filter((a) => dans(a.date)).map((a) => (
-          <div key={a.date} className="mt-1 text-xs text-amber-800 flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> {jourFr(a.date)} : « {a.situation} » au Pointage mais conduite prouvée par un convoi (à vérifier).</div>
+          <div key={a.date} className="mt-1 text-xs text-amber-800 flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> {jourFr(a.date)} : {a.situation === "manquant" ? "aucun pointage" : `« ${a.situation} » au Pointage`} mais conduite prouvée par un convoi (à vérifier).</div>
         ))}
       </Carte>
 
@@ -189,6 +189,41 @@ export function SignauxRouges({ onOuvrir, onToast }) {
       <button disabled={envoi} onClick={recalculer} className="mt-2 text-xs font-bold text-ls-blue-700 flex items-center gap-1 disabled:opacity-50"><RefreshCw className={`w-3.5 h-3.5 ${envoi ? "animate-spin" : ""}`} /> Recalculer maintenant</button>
       {cloture && <FenetreCloture signal={cloture} onToast={onToast} onClose={() => setCloture(null)} />}
     </Carte>
+  );
+}
+
+// ---------------------------------------------------------------- Tableau RH : pointages à régulariser (§15)
+export function PointagesARegulariser({ onOuvrir, onToast }) {
+  const [liste, setListe] = useState(null);
+  const [classe, setClasse] = useState(null);
+  useEffect(() => onSnapshot(doc(db, "rh_regularisation", "liste"), (s) => setListe(s.data() || null), () => setListe(null)), []);
+  if (!liste?.lignes?.length) return null;
+  return (
+    <Carte titre={`Pointages à régulariser (${liste.total})`}>
+      <p className="text-xs text-slate-500 mb-1">Journée non renseignée au Pointage : ce n'est pas une absence. Si la personne était absente, saisissez l'absence ou le congé (la ligne disparaît au prochain calcul). Sinon, classez la journée.</p>
+      {liste.lignes.map((l) => (
+        <div key={l.id} className="py-2 border-b border-slate-100 last:border-0 text-sm flex items-start gap-2">
+          <button disabled={!l.matricule} onClick={() => onOuvrir(l.matricule)} className="flex-1 min-w-0 text-left">
+            <div className="font-bold truncate">{l.nom}{l.matricule ? <span className="text-slate-500 font-normal"> · {l.matricule}</span> : ""}</div>
+            <div className="text-xs text-slate-600">{jourFr(l.date)}{l.conduite ? <b className="text-amber-800"> · conduite prouvée par un convoi</b> : ""}</div>
+          </button>
+          <button onClick={() => setClasse(l)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Classer</button>
+        </div>
+      ))}
+      {classe && <FenetreClassement ligne={classe} onToast={onToast} onClose={() => setClasse(null)} />}
+    </Carte>
+  );
+}
+function FenetreClassement({ ligne, onToast, onClose }) {
+  const [note, setNote] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Fenetre titre={`Classer — ${ligne.nom}`} onClose={onClose}>
+      <p className="text-xs text-slate-600 mb-2">Journée du {jourFr(ligne.date)}. Le Pointage n'est pas modifié.</p>
+      <Champ label="Ce qui a été constaté" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
+      <button disabled={note.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "classerPointageRH", { id: ligne.id, note }, "Journée classée")) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Classer"}</button>
+    </Fenetre>
   );
 }
 function FenetreCloture({ signal, onToast, onClose }) {

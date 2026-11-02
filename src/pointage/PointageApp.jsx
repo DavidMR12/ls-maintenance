@@ -428,10 +428,15 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
   const [filtreSite, setFiltreSite] = useState("");
   const [jours, setJours] = useState(null);
   useEffect(() => suivreJoursDuJour(date, admin ? null : session.uid, setJours), [date, admin, session.uid]);
+  // Congés validés par les RH (cahier RH V2, §09) : le nom seulement, jamais la nature ni le motif
+  const [enConge, setEnConge] = useState([]);
+  useEffect(() => { commandePointage("congesDuJourPointage", {}).then((r) => setEnConge(r?.cles || [])).catch(() => {}); }, [date]);
   const [assisteSoir, setAssisteSoir] = useState(null);
   const parCle = new Map((jours || []).map((j) => [j.cle, j]));
+  const conges = participants.filter((m) => enConge.includes(m.cle) && !parCle.get(m.cle)?.situation);
   // Filtre : site déclaré ce jour (« __aucun » = pas encore déclaré)
   const visibles = participants.filter((m) => {
+    if (conges.includes(m)) return false;
     const j = parCle.get(m.cle);
     if (!filtreSite) return true;
     if (filtreSite === "__aucun") return !j?.site;
@@ -450,8 +455,9 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
   return (
     <div className="space-y-4">
       {horsPlanning > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2">{horsPlanning} personne(s) non inscrite(s) au planning ou en repos : masquée(s) (blocage du planning activé).</p>}
+      {conges.length > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2"><b>En congé ({conges.length}) :</b> {conges.map((m) => m.nom).join(", ")}</p>}
       <Select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} className={classeChamp} aria-label="Site">
-        <option value="">Tous les sites ({participants.length} personnes attendues)</option>
+        <option value="">Tous les sites ({participants.length - conges.length} personnes attendues)</option>
         {sitesDuJour.map((s) => <option key={s} value={s}>{s} ({(jours || []).filter((j) => j.site === s).length})</option>)}
         <option value="__aucun">Pas encore déclaré</option>
       </Select>
@@ -566,7 +572,7 @@ function Reglages({ config, participants, onToast }) {
   return (
     <div className="space-y-4">
       <div className={`rounded-xl border-2 p-3 text-sm ${c.actif && participants.length ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
-        <b>État enregistré :</b> {config.actif ? "en service" : "arrêté"} · {participants.length} personne(s) attendue(s) · {config.superviseurs.length} responsable(s).
+        <b>État enregistré :</b> {config.actif ? `en service${config.enServiceDepuis ? ` depuis le ${config.enServiceDepuis.split("-").reverse().join("/")}` : ""}` : "arrêté"} · {participants.length} personne(s) attendue(s) · {config.superviseurs.length} responsable(s).
         {" "}La validation des pointages se fait dans l’onglet <b>Équipe du jour</b> (en bas de l’écran).
       </div>
       <Carte titre="Pointage : mise en service et horaires">

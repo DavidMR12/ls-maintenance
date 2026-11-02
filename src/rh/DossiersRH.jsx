@@ -19,7 +19,7 @@ import {
   suivreSalaries, suivreDocumentsRH, suivreAlertesRH, suivreAuditSalarie, suivreReferentielRH, suivreMaFiche, suivreMesPieces,
   envoyerFichierDossier, ouvrirPieceDossier, commandeRH,
 } from "./rh-service";
-import { TracabiliteSalarie, SignauxRouges } from "./TracabiliteRH";
+import { TracabiliteSalarie, SignauxRouges, PointagesARegulariser } from "./TracabiliteRH";
 import { nettoyerLigneContrat, controlerContrat, etatContrat, joursAvantFin, ETATS_CONTRAT, TYPES_CONTRAT, fichesProches } from "../../functions/shared/rh/contrats.js";
 import { lireXlsx, lireCsv } from "./lireXlsx";
 
@@ -66,6 +66,7 @@ export function AlertesEcheances({ dossiers, onOuvrir, onToast }) {
         <div className={`rounded-xl p-3 ${actives.length ? "bg-red-600 text-white" : "bg-white border-2 border-slate-200"}`}><div className="text-2xl font-black">{actives.length}</div><div className="text-[11px] font-bold">Échéances à traiter</div></div>
       </div>
       <SignauxRouges onOuvrir={onOuvrir} onToast={onToast} />
+      <PointagesARegulariser onOuvrir={onOuvrir} onToast={onToast} />
       {actives.length > 0 && (
         <Carte titre="Pièces arrivant à échéance">
           {actives.map((a) => (

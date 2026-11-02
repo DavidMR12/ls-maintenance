@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import {
   indexSalaries, resoudre, sessionsConduite, anomaliesPointage, resumeParcours, incidentsMaintenance, attribuerIncident,
-  episodesAbsence, compteursTrimestre, trimestreDe, bornesTrimestre,
+  episodesAbsence, compteursTrimestre, trimestreDe, bornesTrimestre, aRegulariser, enCongeLe,
 } from "./tracabilite.js";
 
 const T = (iso) => Date.parse(iso);
@@ -51,6 +51,34 @@ describe("RH2 — parcours véhicules", () => {
   });
   it("R03 : « repos » au Pointage et conduite prouvée le même jour → anomalie, sans écraser les sources", () => {
     expect(anomaliesPointage(sessions, jours, index)).toEqual([{ matricule: "LS-0001", date: "2026-10-02", situation: "repos", motif: expect.any(String) }]);
+  });
+  it("§13 : conduite prouvée sans pointage → anomalie, seulement pour un attendu, depuis la mise en service et pour un jour écoulé", () => {
+    const s = (date) => ({ matricule: "LS-0001", date, source: "convoi" });
+    const attendus = [{ nom: "KOUASSI JEAN", uid: "jean" }];
+    const base = { attendus, du: "2026-10-10", avant: "2026-10-20" };
+    const lance = (date, o = base, j = []) => anomaliesPointage([s(date)], j, index, o).map((a) => [a.date, a.situation]);
+    expect(lance("2026-10-12")).toEqual([["2026-10-12", "manquant"]]);
+    expect(lance("2026-10-09")).toEqual([]); // avant la mise en service
+    expect(lance("2026-10-20")).toEqual([]); // journée en cours
+    expect(lance("2026-10-12", { ...base, au: "2026-10-11" })).toEqual([]); // pointage arrêté
+    expect(lance("2026-10-12", { ...base, du: null })).toEqual([]); // jamais mis en service
+    expect(lance("2026-10-12", { ...base, attendus: [] })).toEqual([]); // pas attendu au pointage
+    expect(lance("2026-10-12", base, [{ date: "2026-10-12", uid: "jean", nom: "KOUASSI JEAN", situation: "mission" }])).toEqual([]);
+  });
+  it("§15 et R09 : pointage non renseigné = à régulariser, jamais un épisode d'absence ; une saisie RH ou un classement le retire", () => {
+    const j = { id: "2026-10-12_u:jean", date: "2026-10-12", uid: "jean", nom: "KOUASSI JEAN", etat: "non_renseignee" };
+    const service = { du: "2026-10-10", avant: "2026-10-20", index };
+    expect(aRegulariser({ ...service, jours: [j] })).toEqual([{ id: j.id, date: j.date, nom: j.nom, matricule: "LS-0001" }]);
+    expect(aRegulariser({ ...service, du: null, jours: [j] })).toEqual([]);
+    expect(aRegulariser({ ...service, jours: [j], classes: [j.id] })).toEqual([]);
+    expect(aRegulariser({ ...service, jours: [j], lignes: [{ agent: "Kouassi Jean", date: j.date }] })).toEqual([]);
+    expect(aRegulariser({ ...service, jours: [{ ...j, etat: "declaree" }] })).toEqual([]);
+    expect(episodesAbsence([])).toEqual([]);
+  });
+  it("§09 : congés qui dispensent du pointage (exceptionnel accordé, maladie non annulée)", () => {
+    const c = (agent, nature, statut) => ({ agent, nature, statut, jours: ["2026-10-12"] });
+    expect([...enCongeLe([c("Yao Paul", "exceptionnel", "accorde"), c("A", "exceptionnel", "attente"), c("B", "exceptionnel", "refuse"), c("C", "maladie", "justificatif_attente"), c("D", "maladie", "annule")], "2026-10-12")]).toEqual(["YAO PAUL", "C"]);
+    expect(enCongeLe([c("Yao Paul", "maladie", "justifie")], "2026-10-13").size).toBe(0);
   });
 
   const entries = [

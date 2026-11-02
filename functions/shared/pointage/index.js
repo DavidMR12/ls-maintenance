@@ -91,6 +91,12 @@ export function fenetre(config, moment = "matin") {
   return moment === "soir" ? { debut: minutes(c.heureSoir), fin: minutes(c.finSoir) } : { debut: minutes(c.heure), fin: minutes(c.fin) };
 }
 
+/** Période de service du pointage, fixée par le serveur : chaque remise en service repart de ce jour */
+export function periodeService(avant, actif, date) {
+  if (actif) return { enServiceDepuis: (avant?.actif && avant.enServiceDepuis) || date, arreteLe: null };
+  return { enServiceDepuis: avant?.enServiceDepuis || null, arreteLe: avant?.actif ? date : avant?.arreteLe || null };
+}
+
 /**
  * Cadence des sollicitations (section 22) : à l'heure prévue, +30 min, +1 h, puis toutes les 2 h
  * jusqu'à la fin de la fenêtre. Rang 2 (2e rappel) : alerte nominative aux responsables.

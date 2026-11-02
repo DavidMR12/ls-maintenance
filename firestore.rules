@@ -205,6 +205,7 @@ service cloud.firestore {
     match /rh_parcours/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
     match /rh_alertes_rouges/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
     match /rh_liens_incidents/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
+    match /rh_regularisation/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
     match /rh_conges/{id} {
       allow read: if accesRH() && deverrouille('rh');
       allow write: if false;

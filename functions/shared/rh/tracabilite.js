@@ -12,6 +12,7 @@
 // =============================================================
 import { cleNom } from "./dossiers.js";
 import { etatTicket, interventionsMaintenancier } from "../maintenance/cycle.js";
+import { congeDansLePointage } from "./index.js";
 export { interventionsMaintenancier };
 
 const JOUR_MS = 86400000;
@@ -84,8 +85,14 @@ export function sessionsConduite({ convois = [], jours = [], index }) {
   return { sessions: res.sort((a, b) => a.debut - b.debut), ambigus };
 }
 
-/** R03 : journée « repos », « malade » ou « congé » au Pointage et conduite prouvée par un convoi → anomalie (sources intactes) */
-export function anomaliesPointage(sessions, jours, index) {
+const dansService = (date, { du, au, avant }) => !!du && date >= du && (!au || date <= au) && date < avant;
+/**
+ * R03 : journée « repos », « malade » ou « congé » au Pointage et conduite prouvée par un convoi → anomalie (sources intactes).
+ * §13 : conduite prouvée sans aucun pointage ce jour-là → anomalie aussi, jamais une absence. Seulement pour les personnes
+ * attendues au pointage, depuis sa mise en service (`du`, `au`) et pour les journées écoulées (`avant`) : sinon tous les
+ * anciens convois sortiraient en anomalie.
+ */
+export function anomaliesPointage(sessions, jours, index, { attendus = [], du = null, au = null, avant = "" } = {}) {
   const conduite = new Set(sessions.filter((s) => s.source === "convoi").map((s) => `${s.matricule}|${s.date}`));
   const res = [];
   for (const j of jours) {
@@ -93,8 +100,32 @@ export function anomaliesPointage(sessions, jours, index) {
     const r = resoudre(index, { uid: j.uid, nom: j.nom });
     if (r?.matricule && conduite.has(`${r.matricule}|${j.date}`)) res.push({ matricule: r.matricule, date: j.date, situation: j.situation, motif: "Conduite prouvée par un convoi le même jour" });
   }
+  const prevus = new Set(attendus.map((m) => resoudre(index, m)?.matricule).filter(Boolean));
+  const declares = new Set(jours.filter((j) => j.situation).map((j) => `${resoudre(index, { uid: j.uid, nom: j.nom })?.matricule}|${j.date}`));
+  for (const cle of conduite) {
+    const [matricule, date] = cle.split("|");
+    if (prevus.has(matricule) && !declares.has(cle) && dansService(date, { du, au, avant })) {
+      res.push({ matricule, date, situation: "manquant", motif: "Conduite prouvée par un convoi, aucun pointage ce jour-là" });
+    }
+  }
   return res;
 }
+
+/**
+ * §15 : journée « non renseignée » au Pointage = « à régulariser », pas une absence (R09 : aucun épisode n'est créé).
+ * La ligne disparaît dès que les RH saisissent une absence ou un congé ce jour-là, ou classent la journée (`classes`).
+ */
+export function aRegulariser({ jours = [], lignes = [], classes = [], index, du = null, au = null, avant = "" }) {
+  const couverts = new Set(lignes.map((l) => `${cleNom(l.agent)}|${l.date}`));
+  const fermes = new Set(classes);
+  return jours.filter((j) => j.etat === "non_renseignee" && dansService(j.date, { du, au, avant }) && !fermes.has(j.id) && !couverts.has(`${cleNom(j.nom)}|${j.date}`))
+    .map((j) => ({ id: j.id, date: j.date, nom: j.nom, matricule: resoudre(index, { uid: j.uid, nom: j.nom })?.matricule || null }))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.nom.localeCompare(b.nom));
+}
+
+/** §09 : personnes en congé validé par les RH ce jour-là (noms normalisés), sans nature ni motif */
+export const enCongeLe = (conges = [], date) =>
+  new Set(conges.filter((c) => congeDansLePointage(c) && (c.jours || []).includes(date)).map((c) => cleNom(c.agent)));
 
 /** Résumé du parcours sur une période : véhicules distincts (un véhicule compté une fois), jours de conduite attestés */
 export function resumeParcours(sessions, { du, au } = {}) {

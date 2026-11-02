@@ -96,6 +96,24 @@ beforeEach(() => {
 });
 
 describe("RH2 — calcul serveur de la traçabilité", () => {
+  it("Pointage en service : conduite sans pointage et journée à régulariser, classée par les RH sans toucher au Pointage", async () => {
+    ecrire("pointage_config/config", { actif: true, enServiceDepuis: "2026-09-01" });
+    ecrire("pointage_equipes/tous", { membres: [{ cle: "u:jean", nom: "KOUASSI JEAN", uid: "jean" }] });
+    const jour = { date: "2026-10-01", cle: "u:jean", uid: "jean", nom: "KOUASSI JEAN", etat: "non_renseignee" };
+    ecrire("pointage_jours/2026-10-01_u:jean", jour);
+    await tournerTracabiliteRH(MAINTENANT);
+    expect(base.get("rh_parcours/LS-0001").data.anomalies).toEqual([expect.objectContaining({ date: "2026-10-01", situation: "manquant" })]);
+    const liste = base.get("rh_regularisation/liste").data;
+    expect(liste).toMatchObject({ total: 1, lignes: [{ id: "2026-10-01_u:jean", matricule: "LS-0001", conduite: true }] });
+    expect(base.get("rh_parcours/LS-0001").data.episodes).toEqual([]);
+    await expect(C.classerPointageRH(req("jean", { id: "2026-10-01_u:jean", note: "Présent" }))).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.classerPointageRH(req("oumou", { id: "2026-10-01_u:jean", note: "" }))).rejects.toThrow(/constaté/);
+    await C.classerPointageRH(req("oumou", { id: "2026-10-01_u:jean", note: "Présent, a oublié de pointer" }));
+    expect(base.get("rh_regularisation/liste").data).toMatchObject({ total: 0, lignes: [] });
+    expect(base.get("pointage_jours/2026-10-01_u:jean").data).toEqual(jour);
+    await tournerTracabiliteRH(MAINTENANT);
+    expect(base.get("rh_regularisation/liste").data.total).toBe(0);
+  });
   it("parcours, incidents attribués, épisodes (maladie comprise) et signaux rouges : une alerte par indicateur, notifiée une fois", async () => {
     const r = await tournerTracabiliteRH(MAINTENANT);
     const jean = base.get("rh_parcours/LS-0001").data;

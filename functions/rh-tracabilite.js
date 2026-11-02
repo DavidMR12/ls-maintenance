@@ -9,6 +9,8 @@
 //   rh_parcours/{matricule}        sessions de conduite, incidents attribués, épisodes, anomalies, compteurs par trimestre
 //   rh_tracabilite/incidents       pannes et incidents de pneus sans conducteur confirmé (écran des Opérations)
 //   rh_liens_incidents/{incident}  conducteur confirmé (ou « non déterminé ») par le responsable des opérations ou un superviseur
+//   rh_regularisation/liste        journées « non renseignée » au Pointage, à régulariser (§15, jamais une absence)
+//   rh_regularisation/{jour}       journée classée par les RH (note, auteur) ; la journée du Pointage n'est pas modifiée
 //   rh_alertes_rouges/{matricule}_{trimestre}_{indicateur}  signal rouge : une seule alerte par salarié, indicateur et
 //                                  trimestre ; compteur mis à jour sans nouvelle notification ; levé (jamais effacé)
 // =============================================================
@@ -18,11 +20,12 @@ import { getMessaging } from "firebase-admin/messaging";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import {
   indexSalaries, resoudre, interventionsMaintenancier, sessionsConduite, anomaliesPointage, incidentsMaintenance, attribuerIncident, episodesAbsence,
-  compteursTrimestre, trimestreDe, trimestrePrecedent, cleSignal, INDICATEURS, jourDe, interventionsPneus,
+  compteursTrimestre, trimestreDe, trimestrePrecedent, cleSignal, INDICATEURS, jourDe, interventionsPneus, aRegulariser,
 } from "./shared/rh/tracabilite.js";
 import { lignesPointage, fusionnerConfigRH } from "./shared/rh/index.js";
 import { gereDossiers, CONDUCTEURS } from "./shared/rh/dossiers.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
+import { participantsDe } from "./shared/pointage/index.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
 
 const db = () => getFirestore();
@@ -64,7 +67,7 @@ const stable = (o) => JSON.stringify(o);
 export async function tournerTracabiliteRH(maintenant = Date.now()) {
   const depuis = jourDe(maintenant - FENETRE_JOURS * 86400000);
   const lire = async (q) => (await q.get()).docs.map((d) => ({ id: d.id, ...d.data() }));
-  const [salaries, convois, jours, entries, absences, conges, liensL, cfgRHs, cfgOpss, journalPneus] = await Promise.all([
+  const [salaries, convois, jours, entries, absences, conges, liensL, cfgRHs, cfgOpss, journalPneus, equipes, cfgPointage, regularisation] = await Promise.all([
     lire(db().collection("rh_salaries")),
     lire(db().collection("ops_convois").where("date", ">=", depuis)),
     lire(db().collection("pointage_jours").where("date", ">=", depuis)),
@@ -74,13 +77,21 @@ export async function tournerTracabiliteRH(maintenant = Date.now()) {
     lire(db().collection("rh_liens_incidents")),
     db().doc("rh_config/config").get(), db().doc("ops_config/config").get(),
     lire(db().collection("journal_pneus").where("date", ">=", depuis)),
+    lire(db().collection("pointage_equipes")), db().doc("pointage_config/config").get(), lire(db().collection("rh_regularisation")),
   ]);
   const cfgRH = fusionnerConfigRH(cfgRHs.data()); const cfgOps = fusionnerConfigOps(cfgOpss.data());
   const index = indexSalaries(salaries);
   const nomDe = new Map(salaries.map((s) => [s.matricule, s.nom]));
   const liens = Object.fromEntries(liensL.map((l) => [l.id, l]));
   const { sessions, ambigus } = sessionsConduite({ convois, jours, index });
-  const anomalies = anomaliesPointage(sessions, jours, index);
+  // Contrôles du Pointage : seulement depuis sa mise en service et pour les journées écoulées
+  const service = { du: cfgPointage.data()?.enServiceDepuis || null, au: cfgPointage.data()?.arreteLe || null, avant: jourDe(maintenant) };
+  const anomalies = anomaliesPointage(sessions, jours, index, { ...service, attendus: participantsDe(equipes) });
+  const conduiteSansPointage = new Set(anomalies.filter((a) => a.situation === "manquant").map((a) => `${a.matricule}|${a.date}`));
+  const lignesRH = lignesPointage(absences, conges);
+  const regulariser = aRegulariser({ ...service, jours, lignes: lignesRH, classes: regularisation.map((x) => x.id), index })
+    .map((l) => ({ ...l, conduite: conduiteSansPointage.has(`${l.matricule}|${l.date}`) }));
+  await db().doc("rh_regularisation/liste").set({ lignes: regulariser.slice(0, 300), total: regulariser.length, maj: maintenant });
   const matriculeDe = (nom) => (nom ? resoudre(index, { nom })?.matricule || null : null);
   const incidents = incidentsMaintenance(entries).filter((i) => jourDe(i.at) >= depuis)
     .map((i) => ({ ...i, chauffeurMatricule: matriculeDe(i.chauffeur) }))
@@ -88,7 +99,7 @@ export async function tournerTracabiliteRH(maintenant = Date.now()) {
   const pneumatiques = interventionsPneus(journalPneus, matriculeDe);
   // Avenant V94 (§2.2) : pannes prises en charge par chaque maintenancier affecté à l'OT (aucune présomption de responsabilité)
   const interventions = interventionsMaintenancier(entries, (nom) => resoudre(index, { nom })?.matricule || null);
-  const episodes = episodesAbsence(lignesPointage(absences, conges)).map((e) => ({ ...e, ref: resoudre(index, { nom: e.agent }) }));
+  const episodes = episodesAbsence(lignesRH).map((e) => ({ ...e, ref: resoudre(index, { nom: e.agent }) }));
   const tCourant = trimestreDe(jourDe(maintenant));
   const trimestres = [tCourant, trimestrePrecedent(tCourant), trimestrePrecedent(trimestrePrecedent(tCourant)), trimestrePrecedent(trimestrePrecedent(trimestrePrecedent(tCourant)))];
 
@@ -199,4 +210,24 @@ async function traiterSignalRH(request) {
   return { ok: true };
 }
 
-export const COMMANDES_RH_TRACABILITE = { confirmerConducteurIncident, recalculerTracabiliteRH, traiterSignalRH };
+/** Journée à régulariser classée par les RH (personne présente, oubli…) ; une absence se saisit dans l'onglet Absences */
+async function classerPointageRH(request) {
+  const u = utilisateur(request);
+  const cfgRH = fusionnerConfigRH((await db().doc("rh_config/config").get()).data());
+  if (!gereDossiers(u, cfgRH)) refus("Réservé aux gestionnaires RH.", "permission-denied");
+  await exigerDeverrouillage(u.uid, "rh", u.support || u.roleCaisse === "DG");
+  const id = texte(request.data?.id, 120);
+  const note = texte(request.data?.note, 500);
+  if (note.length < 4) refus("Indiquer ce qui a été constaté.");
+  const ref = db().doc("rh_regularisation/liste");
+  await db().runTransaction(async (tx) => {
+    const lignes = (await tx.get(ref)).data()?.lignes || [];
+    const ligne = lignes.find((l) => l.id === id);
+    if (!ligne) refus("Journée introuvable.", "not-found");
+    tx.set(db().doc(`rh_regularisation/${id}`), { date: ligne.date, nom: ligne.nom, note, par: signature(u), at: Date.now() });
+    tx.update(ref, { lignes: lignes.filter((l) => l.id !== id), total: FieldValue.increment(-1) });
+  });
+  return { ok: true };
+}
+
+export const COMMANDES_RH_TRACABILITE = { confirmerConducteurIncident, recalculerTracabiliteRH, traiterSignalRH, classerPointageRH };

@@ -18,7 +18,7 @@ const docRef = (chemin) => ({
 const collectionRef = (nom) => ({
   get: async () => ({ docs: [...base.keys()].filter((k) => k.startsWith(`${nom}/`)).map((k) => ({ id: k.slice(nom.length + 1), data: () => base.get(k), ref: docRef(k) })) }),
   where: (champ, op, valeurs) => ({
-    get: async () => ({ docs: [...base.keys()].filter((k) => k.startsWith(`${nom}/`) && valeurs.includes(base.get(k)[champ]))
+    get: async () => ({ docs: [...base.keys()].filter((k) => k.startsWith(`${nom}/`) && (op === "array-contains" ? (base.get(k)[champ] || []).includes(valeurs) : valeurs.includes(base.get(k)[champ])))
       .map((k) => ({ id: k, data: () => base.get(k), ref: docRef(k) })) }),
   }),
 });
@@ -62,6 +62,27 @@ describe("planificateur du pointage (matin 8 h, soir 21 h)", () => {
     expect(envoyes.map((e) => e.tokens)).toEqual([["jeton-ch1"], ["jeton-sup1", "jeton-sup2"]]);
     expect(envoyes[1].data.corps).toContain("YAO PAUL");
     expect(base.get("pointage_jours/2026-10-14_u:ch1").rappels).toHaveLength(1);
+  });
+  it("congé validé par les RH : ni rappel ni « non renseignée » ; un congé en attente ne dispense pas", async () => {
+    base.set("rh_conges/c1", { agent: "Kouassi  Jean", nature: "exceptionnel", statut: "accorde", motif: "Mariage", jours: ["2026-10-14"] });
+    base.set("rh_conges/c2", { agent: "YAO PAUL", nature: "exceptionnel", statut: "attente", jours: ["2026-10-14"] });
+    await tournerRappels(t(8, 0));
+    expect(envoyes.some((e) => e.tokens.includes("jeton-ch1"))).toBe(false);
+    expect(base.has("pointage_jours/2026-10-14_u:ch1")).toBe(false);
+    expect(base.get("pointage_jours/2026-10-14_n:yao-paul").rappels).toHaveLength(1);
+    await tournerRappels(t(20, 5));
+    expect(base.has("pointage_jours/2026-10-14_u:ch1")).toBe(false);
+    // Le responsable reçoit la clé, jamais la nature ni le motif
+    expect(await COMMANDES_POINTAGE.congesDuJourPointage(req("sup1", {}))).toEqual({ cles: ["u:ch1"] });
+    await expect(COMMANDES_POINTAGE.congesDuJourPointage(req("ch1", {}))).rejects.toThrow(/responsables/);
+  });
+  it("mise en service datée par le serveur : une valeur envoyée par l'écran est ignorée", async () => {
+    base.set("pointage_config/config", { actif: false });
+    base.set("deverrouillages/dg", { pointage: { toMillis: () => Date.now() + 3600000 } });
+    await COMMANDES_POINTAGE.enregistrerConfigPointage(req("dg", { actif: true, enServiceDepuis: "2020-01-01" }, "DG"));
+    expect(base.get("pointage_config/config")).toMatchObject({ enServiceDepuis: "2026-10-14", arreteLe: null });
+    await COMMANDES_POINTAGE.enregistrerConfigPointage(req("dg", { actif: false }, "DG"));
+    expect(base.get("pointage_config/config")).toMatchObject({ enServiceDepuis: "2026-10-14", arreteLe: "2026-10-14" });
   });
   it("un seul envoi par rang ; une réponse arrête les rappels", async () => {
     await tournerRappels(t(8, 0));

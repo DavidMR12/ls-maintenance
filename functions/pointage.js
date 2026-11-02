@@ -11,7 +11,9 @@
 // Deux pointages par jour (précision de David du 14/10/2026) : matin (8 h) et soir (21 h). Les responsables
 // (superviseurs) sont communs à tous les sites, car ils changent de site.
 // Commandes (branchées dans traiterCommande) : declarerSituation, declarerFinDeJournee, decisionPointage,
-// enregistrerEquipePointage, enregistrerConfigPointage. Planificateur : rappelsPointage (toutes les 15 min).
+// enregistrerEquipePointage, enregistrerConfigPointage, congesDuJourPointage. Planificateur : rappelsPointage (toutes
+// les 15 min). Lien RH (cahier RH V2, §09) : une personne en congé validé n'est plus attendue ni relancée ; l'écran du
+// responsable n'en reçoit que le nom, jamais la nature ni le motif.
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { journaliser } from "./journal-notifications.js";
@@ -21,8 +23,10 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
   situationDe, controlerDeclaration, fusionnerConfigPointage, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
-  rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme,
+  rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
+import { enCongeLe } from "./shared/rh/tracabilite.js";
+import { cleNom } from "./shared/rh/dossiers.js";
 import { tousLesSites } from "./shared/sites.js";
 import { clePersonneOps, rapprochementPointage } from "./shared/operations/index.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
@@ -69,6 +73,13 @@ const cleVehicule = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "
 async function lireParticipants() {
   const snap = await db().collection("pointage_equipes").get();
   return participantsDe(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+}
+
+/** Clés des personnes en congé validé par les RH ce jour-là */
+async function personnesEnConge(participants, date) {
+  const conges = (await db().collection("rh_conges").where("jours", "array-contains", date).get()).docs.map((d) => d.data());
+  const enConge = enCongeLe(conges, date);
+  return new Set(participants.filter((m) => enConge.has(cleNom(m.nom))).map((m) => m.cle));
 }
 
 /** Un responsable (superviseur, commun à tous les sites) ou la Direction */
@@ -243,13 +254,21 @@ async function enregistrerConfigPointage(request) {
   if (!u.admin) refus("Réservé à la Direction.", "permission-denied");
   await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
   const c = fusionnerConfigPointage(request.data || {});
-  await db().doc("pointage_config/config").set({ ...c, majLe: FieldValue.serverTimestamp(), majPar: { uid: u.uid, nom: u.nom } });
+  const service = periodeService(await lireConfig(), c.actif, horloge().date);
+  await db().doc("pointage_config/config").set({ ...c, ...service, majLe: FieldValue.serverTimestamp(), majPar: { uid: u.uid, nom: u.nom } });
   // Responsables (superviseurs) : mot de passe personnel obligatoire (décision de David du 14/10/2026)
   const comptes = await exigerMotDePasse("pointage", c.superviseurUids);
   return { ok: true, comptes };
 }
 
-export const COMMANDES_POINTAGE = { declarerSituation, declarerFinDeJournee, decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage };
+/** Équipe du jour : personnes en congé aujourd'hui (clés seulement) */
+async function congesDuJourPointage(request) {
+  const u = utilisateur(request);
+  if (!estResponsable(u, await lireConfig())) refus("Réservé aux responsables.", "permission-denied");
+  return { cles: [...await personnesEnConge(await lireParticipants(), horloge().date)] };
+}
+
+export const COMMANDES_POINTAGE = { declarerSituation, declarerFinDeJournee, decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage, congesDuJourPointage };
 
 // ---------------------------------------------------------------
 // Rappels (sections 21 à 23) : une sollicitation par personne attendue et par jour ; rappels selon la
@@ -290,6 +309,11 @@ export async function tournerRappels(maintenant = Date.now()) {
   const moments = ["matin", "soir"].filter(dans);
   if (!moments.length) return { personnes: 0 };
   const participants = await lireParticipants();
+  // Pas de rappel du matin aux personnes en congé, ni (blocage actif) à celles que l'Équipe du jour n'attend pas
+  const enConge = await personnesEnConge(participants, date);
+  const planning = await planningSiBlocage();
+  const cases = planning ? await casesDesMois([date.slice(0, 7)]) : null;
+  const dispense = (m) => enConge.has(m.cle) || (planning && !droitDuJour(planning.index, cases, m.nom, date, { situation: true }).ok);
   let envois = 0;
   for (const moment of moments) {
     const soirMoment = moment === "soir";
@@ -304,7 +328,7 @@ export async function tournerRappels(maintenant = Date.now()) {
         // ou de présence, tant que la fin de journée n'est pas pointée. Une réponse arrête tout (NTF-03).
         const enAttente = soirMoment ? soirAttendu(j) && j.soir?.etat !== "declaree" && j.soir?.etat !== "non_renseignee"
           : (j?.etat || "attendu") === "attendu";
-        if (!enAttente) continue;
+        if (!enAttente || (!soirMoment && dispense(m))) continue;
         const suivi = soirMoment ? j.soir || {} : j || {};
         if (close) {
           await ref.set(soirMoment
