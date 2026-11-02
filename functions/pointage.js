@@ -28,7 +28,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
   situationDe, controlerDeclaration, fusionnerConfigPointage, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
-  rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
+  attendusPilote, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
 import { compteurJours, palierDe, ecartPlanning, SEUIL_ALERTE } from "./shared/pointage/compteur.js";
@@ -44,7 +44,7 @@ import { inscrit, MESSAGE_NON_INSCRIT } from "./shared/planning/index.js";
 import { droitDuJour } from "./shared/planning/grille.js";
 
 const db = () => getFirestore();
-const SITUATIONS_AU_TRAVAIL = ["en_fonction_camion", "sans_camion", "mission"];
+const SITUATIONS_AU_TRAVAIL = ["en_fonction_camion", "sans_camion", "mission", "mixte", "demi_journee"];
 
 class ErreurPointage extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -80,7 +80,10 @@ const cleVehicule = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "
 /** Personnes attendues au pointage (liste unique, ou anciennes équipes par site) */
 async function lireParticipants() {
   const snap = await db().collection("pointage_equipes").get();
-  return participantsDe(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  const liste = participantsDe(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  const { sitesPilotes } = await lireConfig();
+  if (!sitesPilotes.length) return liste;
+  return attendusPilote(liste, (await db().collection("planning").get()).docs.map((d) => d.data()), sitesPilotes);
 }
 
 /** Clés des personnes en congé validé par les RH ce jour-là */

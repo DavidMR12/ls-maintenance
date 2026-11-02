@@ -7,9 +7,10 @@ import { droitDuJour } from "../../functions/shared/planning/grille.js";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList,
+  User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins,
 } from "lucide-react";
 import MesActivites from "./MesActivites";
+import Rations from "./Rations";
 import { metierDe, peutValiderActivites } from "../../functions/shared/activites/index.js";
 import { FenetrePanne } from "../maintenance/DeclarerPanne";
 import FicheActivite from "../FicheActivite";
@@ -21,7 +22,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   SITUATIONS, MOTIFS_SANS_CAMION, ETATS_JOUR, situationDe, controlerDeclaration, horloge, clePersonne,
   cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, controlerFinDeJournee, ecartCompteur,
-  participantsDe, dernierSite, estResponsableNomme,
+  participantsDe, attendusPilote, dernierSite, estResponsableNomme,
 } from "../../functions/shared/pointage/index.js";
 import { rapprochementPointage } from "../../functions/shared/operations/index.js";
 import { jourAvecAttente } from "../../functions/shared/pointage/attente.js";
@@ -48,11 +49,14 @@ function EtatJour({ etat }) {
   );
 }
 
+const ROLES_RATIONS = ["OPS", "N1", "RAF", "CAISSE"];
+
 /** Accès au module : Direction / support ; une fois en service, les responsables et les personnes attendues */
 export function accesPointage(session, config, docsEquipes) {
   if (!session) return false;
   if (session.roleCaisse === "DG" || session.support || estResponsableNomme(session.nom) || metierDe(session)) return true;
   if (!config?.actif) return false;
+  if (ROLES_RATIONS.includes(session.roleCaisse)) return true;
   return (config.superviseurUids || []).includes(session.uid) || participantsDe(docsEquipes).some((m) => m.uid === session.uid);
 }
 
@@ -66,19 +70,24 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const sites = tousLesSites(sitesAjoutes);
   const admin = session.roleCaisse === "DG" || !!session.support;
   // Liste unique des personnes attendues : les chauffeurs ne sont pas fixes sur un site
-  const participants = useMemo(() => participantsDe(equipes), [equipes]);
+  const planning = usePlanning();
+  const tousLesParticipants = useMemo(() => participantsDe(equipes), [equipes]);
+  // Site pilote : seuls ses inscrits au planning sont attendus ; les Réglages gardent la liste entière
+  const participants = useMemo(() => (config?.sitesPilotes?.length ? attendusPilote(tousLesParticipants, planning.docs, config.sitesPilotes) : tousLesParticipants),
+    [tousLesParticipants, planning.docs, config?.sitesPilotes]);
   const moi = config?.actif ? participants.find((m) => m.uid === session.uid) || null : null;
   // Responsables : tous les superviseurs, pour tous les sites (ils changent de site)
   const nommee = estResponsableNomme(session.nom);
   const responsable = admin || (config?.superviseurUids || []).includes(session.uid);
   // Équipe du jour : toujours visible pour la Direction / le support ; pour les superviseurs, une fois en service
   const activites = !!metierDe(session) || peutValiderActivites(session);
-  const vues = [moi && "jour", activites && "activites", (admin || nommee || (responsable && config?.actif)) && "equipe", admin && "reglages"].filter(Boolean);
+  const rations = admin || nommee || (!!config?.actif && (responsable || ROLES_RATIONS.includes(session.roleCaisse)));
+  const vues = [moi && "jour", activites && "activites", (admin || nommee || (responsable && config?.actif)) && "equipe", rations && "rations", admin && "reglages"].filter(Boolean);
   const [vue, setVue] = useState(null);
   const vueActive = vues.includes(vue) ? vue : vues[0] || null;
   // Équipe du jour et Réglages : code personnel à chaque ouverture du module (Direction et support dispensés)
   const [ouvert, setOuvert] = useState(!!session.support || session.roleCaisse === "DG");
-  const verrou = (vueActive === "equipe" || vueActive === "reglages") && !ouvert;
+  const verrou = (vueActive === "equipe" || vueActive === "reglages" || (vueActive === "rations" && (responsable || nommee))) && !ouvert;
   const [enLigne, setEnLigne] = useState(navigator.onLine);
   useEffect(() => {
     const maj = () => setEnLigne(navigator.onLine);
@@ -114,7 +123,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
         {vueActive === "jour" && <MaJournee session={session} config={config} sites={sites} onToast={onToast} />}
         {vueActive === "activites" && <MesActivites session={session} onToast={onToast} />}
         {verrou && !enLigne && vueActive === "equipe" && <AssisteHorsLigne session={session} participants={participants} sites={sites} onToast={onToast} />}
-        {verrou && (enLigne || vueActive !== "equipe") && <VerrouModule session={session} module="pointage" titre={vueActive === "equipe" ? "Équipe du jour" : "Réglages du pointage"} onOuvert={() => setOuvert(true)} onToast={onToast} />}
+        {verrou && (enLigne || vueActive !== "equipe") && <VerrouModule session={session} module="pointage" titre={vueActive === "equipe" ? "Équipe du jour" : vueActive === "rations" ? "Rations" : "Réglages du pointage"} onOuvert={() => setOuvert(true)} onToast={onToast} />}
         {!verrou && vueActive === "equipe" && (!config.actif || !participants.length) && (
           <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             {!participants.length ? <><b>Aucune personne attendue.</b> Ajoutez-les dans Réglages → « Personnes attendues », puis « Enregistrer la liste ».</> : null}
@@ -122,14 +131,15 @@ export default function PointageApp({ session, onMenu, onToast }) {
           </div>
         )}
         {!verrou && vueActive === "equipe" && <EquipeDuJour session={session} admin={admin || nommee} participants={participants} sites={sites} onToast={onToast} />}
-        {!verrou && vueActive === "reglages" && <Reglages config={config} participants={participants} onToast={onToast} />}
+        {!verrou && vueActive === "rations" && <Rations sites={sites} sitesPilotes={config.sitesPilotes} onToast={onToast} />}
+        {!verrou && vueActive === "reglages" && <Reglages config={config} participants={tousLesParticipants} attendus={participants.length} onToast={onToast} />}
       </main>
 
       {vues.length > 1 && (
         <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-          <div className={`max-w-3xl mx-auto grid ${["grid-cols-2", "grid-cols-3", "grid-cols-4"][vues.length - 2]}`}>
+          <div className={`max-w-3xl mx-auto grid ${["grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"][vues.length - 2]}`}>
             {vues.map((v) => {
-              const [I, l] = { jour: [CalendarCheck, "Ma journée"], activites: [ClipboardList, "Activités"], equipe: [Users, "Équipe du jour"], reglages: [Settings, "Réglages"] }[v];
+              const [I, l] = { jour: [CalendarCheck, "Ma journée"], activites: [ClipboardList, "Activités"], rations: [Coins, "Rations"], equipe: [Users, "Équipe du jour"], reglages: [Settings, "Réglages"] }[v];
               return (
                 <button key={v} onClick={() => setVue(v)} className={`flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] ${vueActive === v ? "text-ls-blue-700" : "text-slate-500"}`}>
                   <I className="w-5 h-5" /><span className="text-[11px] font-bold">{l}</span>
@@ -629,7 +639,7 @@ function FenetreRetour({ j, onClose, onRetourner }) {
 }
 
 // ---------------------------------------------------------------- Réglages (Direction)
-function Reglages({ config, participants, onToast }) {
+function Reglages({ config, participants, attendus, onToast }) {
   const [sitesAjoutes, setSitesAjoutes] = useState([]);
   const [utilisateurs, setUtilisateurs] = useState([]);
   const [personnel, setPersonnel] = useState(undefined);
@@ -650,7 +660,7 @@ function Reglages({ config, participants, onToast }) {
   return (
     <div className="space-y-4">
       <div className={`rounded-xl border-2 p-3 text-sm ${c.actif && participants.length ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
-        <b>État enregistré :</b> {config.actif ? `en service${config.enServiceDepuis ? ` depuis le ${config.enServiceDepuis.split("-").reverse().join("/")}` : ""}` : "arrêté"} · {participants.length} personne(s) attendue(s) · {config.superviseurs.length} responsable(s).
+        <b>État enregistré :</b> {config.actif ? `en service${config.enServiceDepuis ? ` depuis le ${config.enServiceDepuis.split("-").reverse().join("/")}` : ""}` : "arrêté"} · {attendus} personne(s) attendue(s){config.sitesPilotes.length ? ` à ${config.sitesPilotes.join(", ")}` : ""} · {config.superviseurs.length} responsable(s).
         {" "}La validation des pointages se fait dans l’onglet <b>Équipe du jour</b> (en bas de l’écran).
       </div>
       <Carte titre="Pointage : mise en service et horaires">
@@ -658,6 +668,12 @@ function Reglages({ config, participants, onToast }) {
           <input type="checkbox" checked={c.actif} onChange={(e) => setC({ ...c, actif: e.target.checked })} className="w-5 h-5" />
           {c.actif ? "Pointage en service : rappels envoyés aux personnes attendues" : "Pointage arrêté : aucun rappel, aucun accès pour le personnel"}
         </label>
+        <Champ label="Site en service">
+          <Select value={c.sitesPilotes[0] || ""} onChange={(e) => setC({ ...c, sitesPilotes: e.target.value ? [e.target.value] : [] })} className={classeChamp}>
+            <option value="">Toute l'entreprise</option>
+            {tousLesSites(sitesAjoutes).map((s) => <option key={s}>{s}</option>)}
+          </Select>
+        </Champ>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Pointage du matin"><input type="time" value={c.heure} onChange={(e) => setC({ ...c, heure: e.target.value })} className={classeChamp} /></Champ>
           <Champ label="Fin des rappels du matin"><input type="time" value={c.fin} onChange={(e) => setC({ ...c, fin: e.target.value })} className={classeChamp} /></Champ>

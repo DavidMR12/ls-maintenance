@@ -44,6 +44,7 @@ import comptesInitiaux from "./shared/comptes-initiaux.json" with { type: "json"
 import { COMMANDES_CAISSE } from "./caisse.js";
 import { COMMANDES_POINTAGE } from "./pointage.js";
 import { COMMANDES_ACTIVITES } from "./activites.js";
+import { COMMANDES_RATIONS } from "./rations.js";
 import { COMMANDES_RH } from "./rh.js";
 import { COMMANDES_OPERATIONS } from "./operations.js";
 import { COMMANDES_RH_DOSSIERS } from "./rh-dossiers.js";
@@ -361,6 +362,7 @@ const COMMANDES = {
   ...COMMANDES_CAISSE,
   ...COMMANDES_POINTAGE,
   ...COMMANDES_ACTIVITES,
+  ...COMMANDES_RATIONS,
   ...COMMANDES_RH,
   ...COMMANDES_OPERATIONS,
   ...COMMANDES_RH_DOSSIERS,

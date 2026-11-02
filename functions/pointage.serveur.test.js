@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(Date.UTC(2026, 9, 14, 12, 0)));
   base.clear(); envoyes.length = 0;
-  base.set("pointage_config/config", { actif: true, superviseurs: [{ uid: "sup1", nom: "ASSEKE" }, { uid: "sup2", nom: "SEKA" }] });
+  base.set("pointage_config/config", { actif: true, sitesPilotes: [], superviseurs: [{ uid: "sup1", nom: "ASSEKE" }, { uid: "sup2", nom: "SEKA" }] });
   base.set("pointage_equipes/tous", { membres: [{ cle: "u:ch1", nom: "KOUASSI JEAN", uid: "ch1" }, { cle: "n:yao-paul", nom: "YAO PAUL", uid: null }] });
   for (const uid of ["ch1", "sup1", "sup2"]) base.set(`push_tokens/${uid}`, { uid, token: `jeton-${uid}` });
   // Responsables : Équipe du jour ouverte avec leur code personnel (functions/code-personnel.js)
@@ -110,7 +110,7 @@ describe("hors connexion (TEC-03, TEC-04, REC34, REC46)", () => {
     expect(base.get("pointage_jours/2026-10-14_u:ch1").ecartPlanning).toMatch(/planning/);
   });
   it("alerte J20 puis J22 : une seule alerte, notifiée à chaque palier ; close au repos confirmé", async () => {
-    base.set("pointage_config/config", { actif: true, enServiceDepuis: "2026-09-01", superviseurs: [{ uid: "sup1", nom: "ASSEKE" }] });
+    base.set("pointage_config/config", { actif: true, sitesPilotes: [], enServiceDepuis: "2026-09-01", superviseurs: [{ uid: "sup1", nom: "ASSEKE" }] });
     const midi = (j) => Date.UTC(2026, 8, j, 23);
     for (let i = 1; i <= 20; i++) { const d = `2026-09-${String(i).padStart(2, "0")}`; base.set(`pointage_jours/${d}_u:ch1`, { date: d, cle: "u:ch1", etat: "declaree", situation: "mission" }); }
     await tournerAlertesJours(midi(20));

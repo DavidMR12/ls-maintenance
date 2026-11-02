@@ -1,0 +1,124 @@
+// =============================================================
+// Rations du Pointage (cahier V1.1, §15 à §17) : calcul d'un site sur une période, exceptions « sans camion », envoi du lot en Caisse.
+// Logique : functions/shared/rations/index.js ; commandes : functions/rations.js. L'argent reste à la Caisse.
+// =============================================================
+import Select from "../Select";
+import React, { useState } from "react";
+import { Calculator, Loader2, Send } from "lucide-react";
+import { messageErreur } from "../session";
+import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
+import { commandePointage } from "./pointage-service";
+import Tableau from "../Tableau";
+import { ETATS_EXCEPTION } from "../../functions/shared/rations/index.js";
+import { estMobileMoney } from "../../functions/shared/caisse/index.js";
+
+const jourFr = (d) => String(d || "").split("-").reverse().join("/");
+const f = (n) => `${Number(n || 0).toLocaleString("fr-FR")} F`;
+const LIBELLES = { justifier: "Justifier", transmettre: "Transmettre à la Direction", valider: "Valider (2 500 F)", refuser: "Refuser" };
+
+function Lignes({ titre, lignes, montant, onAction }) {
+  if (!lignes.length) return null;
+  const colonnes = [
+    { titre: "Date", rendu: (l) => jourFr(l.date) }, { titre: "Nom", rendu: (l) => l.nom }, { titre: "Camion", rendu: (l) => l.engin },
+    { titre: montant ? "Montant" : "Raison", rendu: (l) => (montant ? f(l.montant) : l.raison) },
+  ];
+  return (
+    <Carte titre={`${titre} (${lignes.length})`}>
+      <Tableau colonnes={colonnes} lignes={lignes} cle={(l) => l.id} />
+      {lignes.filter((l) => l.exception || l.actions?.length).map((l) => (
+        <div key={l.id} className="py-2 border-t border-slate-100">
+          <div className="text-sm font-bold">{l.nom} · {jourFr(l.date)}</div>
+          {l.exception && <div className="text-xs text-slate-600">{ETATS_EXCEPTION[l.exception.etat]} : {l.exception.motif}</div>}
+          <div className="flex flex-wrap gap-2 mt-1">
+            {(l.actions || []).map((a) => <button key={a} onClick={() => onAction(l, a)} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">{LIBELLES[a]}</button>)}
+          </div>
+        </div>
+      ))}
+    </Carte>
+  );
+}
+
+export default function Rations({ sites, sitesPilotes, onToast }) {
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const [site, setSite] = useState(sitesPilotes?.[0] || "");
+  const [du, setDu] = useState(aujourdhui);
+  const [au, setAu] = useState(aujourdhui);
+  const [r, setR] = useState(null);
+  const [enCours, setEnCours] = useState(false);
+  const [mode, setMode] = useState("");
+  const [wave, setWave] = useState("");
+  const [fenetre, setFenetre] = useState(null);
+  const [motif, setMotif] = useState("");
+
+  const calculer = async () => {
+    setEnCours(true);
+    try { setR(await commandePointage("apercuRations", { site, du, au })); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnCours(false); }
+  };
+  const agir = async (l, action, m = "") => {
+    try { await commandePointage("exceptionRation", { id: l.id, action, motif: m }); setFenetre(null); setMotif(""); onToast("Exception enregistrée"); await calculer(); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+  };
+  const envoyer = async () => {
+    setEnCours(true);
+    try {
+      const x = await commandePointage("soumettreLotRations", { site, du, au, mode, wave });
+      onToast(`✅ Lot envoyé en Caisse : ${x.num}, ${f(x.total)}`);
+      setR(await commandePointage("apercuRations", { site, du, au }));
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnCours(false); }
+  };
+  const avecMotif = (l, a) => (["justifier", "refuser"].includes(a) ? setFenetre({ l, a }) : agir(l, a));
+
+  return (
+    <div className="space-y-4">
+      <Carte titre="Calcul des rations">
+        <Champ label="Site" requis>
+          <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}>
+            <option value="">Choisir…</option>
+            {sites.map((s) => <option key={s}>{s}</option>)}
+          </Select>
+        </Champ>
+        <div className="grid grid-cols-2 gap-2">
+          <Champ label="Du"><input type="date" value={du} onChange={(e) => setDu(e.target.value)} className={classeChamp} /></Champ>
+          <Champ label="Au"><input type="date" value={au} onChange={(e) => setAu(e.target.value)} className={classeChamp} /></Champ>
+        </div>
+        <button onClick={calculer} disabled={!site || enCours} className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-blue-700 text-white font-black disabled:opacity-40">
+          {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Calculator className="w-5 h-5" />} Calculer
+        </button>
+      </Carte>
+      {r && (
+        <>
+          <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 px-3 py-2 flex items-center justify-between gap-2 text-ls-blue-900">
+            <span className="text-sm"><b>{r.droits.length}</b> journée{r.droits.length > 1 ? "s" : ""} avec droit</span>
+            <b className="text-lg">{f(r.total)}</b>
+          </div>
+          <Lignes titre="À payer" lignes={r.droits} montant onAction={avecMotif} />
+          <Lignes titre="À confirmer (non compté)" lignes={r.aConfirmer} onAction={avecMotif} />
+          <Lignes titre="Sans droit" lignes={r.sansDroit} onAction={avecMotif} />
+          <Lignes titre="Déjà dans un lot" lignes={r.dejaEngages} montant onAction={avecMotif} />
+          {r.peutEnvoyer && r.droits.length > 0 && (
+            <Carte titre="Envoyer en Caisse">
+              <Champ label="Mode de paiement" requis>
+                <Select value={mode} onChange={(e) => setMode(e.target.value)} className={classeChamp}>
+                  <option value="">Choisir…</option>
+                  {r.modes.map((m) => <option key={m}>{m}</option>)}
+                </Select>
+              </Champ>
+              {estMobileMoney(mode) && <Champ label="Numéro Wave du superviseur" requis><input value={wave} inputMode="numeric" onChange={(e) => setWave(e.target.value)} className={classeChamp} /></Champ>}
+              <p className="text-xs text-slate-600">La demande de ration part à votre nom : validation N1, RAF, puis Direction. Vous recevez les fonds et les remettez sur site.</p>
+              <button onClick={envoyer} disabled={!mode || enCours} className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
+                <Send className="w-5 h-5" /> Envoyer {f(r.total)}
+              </button>
+            </Carte>
+          )}
+        </>
+      )}
+      {fenetre && (
+        <Fenetre titre={`${LIBELLES[fenetre.a]} — ${fenetre.l.nom}`} onClose={() => setFenetre(null)}>
+          <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
+          <button disabled={motif.trim().length < 4} onClick={() => agir(fenetre.l, fenetre.a, motif)} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{LIBELLES[fenetre.a]}</button>
+        </Fenetre>
+      )}
+    </div>
+  );
+}

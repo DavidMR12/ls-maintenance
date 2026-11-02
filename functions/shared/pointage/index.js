@@ -22,6 +22,8 @@ export const estResponsableNomme = (nom) => RESPONSABLES_POINTAGE.some((n) => cl
 export const SITUATIONS = [
   { k: "en_fonction_camion", libelle: "En fonction avec camion / engin", court: "Avec camion", surSite: true, vehicule: true, photo: true, soir: true },
   { k: "sans_camion", libelle: "Sur site sans camion", court: "Sans camion", surSite: true, motif: true, photo: true, soir: true },
+  { k: "demi_journee", libelle: "Demi-journée", court: "Demi-journée", surSite: true, photo: true, soir: true },
+  { k: "mixte", libelle: "Journée mixte (siège puis site, montée, descente, deux sites)", court: "Mixte", surSite: true, lieu: true, photo: true, soir: true },
   { k: "repos", libelle: "Repos sur site", court: "Repos", surSite: true, photo: true, soir: true },
   { k: "malade", libelle: "Malade", court: "Malade", surSite: false, photo: false, soir: false },
   { k: "conge", libelle: "Congé / permission", court: "Congé", surSite: false, photo: false, soir: false },
@@ -56,6 +58,7 @@ export const CONFIG_POINTAGE_DEFAUT = {
   heureSoir: "21:00", // pointage du soir (fin de journée)
   finSoir: "23:30", // clôture des rappels du soir
   actif: false, // pointage en service (rappels, accès des personnes attendues)
+  sitesPilotes: ["Tongon"], // personnes attendues limitées aux inscrits du planning sur ces sites ; vide = toute la liste
   superviseurs: [], // responsables de TOUS les sites [{ uid, nom }] : les superviseurs changent de site
   rhUids: [], // destinataires RH du point de fin de journée
 };
@@ -82,6 +85,7 @@ export function fusionnerConfigPointage(c) {
     .map((s) => ({ uid: String(s.uid), nom: String(s.nom || "").trim().slice(0, 80) }));
   x.superviseurUids = x.superviseurs.map((s) => s.uid);
   x.rhUids = [...new Set((Array.isArray(x.rhUids) ? x.rhUids : []).map(String).filter(Boolean))];
+  x.sitesPilotes = Array.isArray(x.sitesPilotes) ? x.sitesPilotes.map(String).filter(Boolean) : CONFIG_POINTAGE_DEFAUT.sitesPilotes;
   return x;
 }
 
@@ -163,6 +167,13 @@ export function participantsDe(docs) {
   return (docs || []).flatMap((d) => d.membres || []).filter((m) => m?.cle && !vus.has(m.cle) && vus.add(m.cle));
 }
 
+/** Site pilote (Tongon, décision de David du 02/11/2026) : les inscrits au planning sur ces sites, même absents de la liste */
+export function attendusPilote(participants, planningDocs, sites) {
+  const parCle = new Map((participants || []).map((m) => [clePlanning(m.nom), m]));
+  return (planningDocs || []).filter((d) => d && !d.retire && sites.includes(d.site))
+    .map((d) => parCle.get(clePlanning(d.nom)) || { cle: clePersonne({ nom: d.nom }), nom: d.nom, uid: null, fonction: d.poste || "" });
+}
+
 /** Dernier site déclaré par la personne (pour proposer le même le lendemain) */
 export const dernierSite = (jours) => (jours || []).find((j) => j.site)?.site || "";
 
@@ -185,7 +196,7 @@ export function controlerDeclaration(v, { dernierCompteur = null, assiste = fals
     }
   }
   if (s.motif && !MOTIFS_SANS_CAMION.includes(v.motif)) e.push("Indiquer ce que vous faites sans camion (travail, attente, aide…).");
-  if (s.lieu && String(v.lieu || "").trim().length < 3) e.push("Indiquer le lieu de la mission.");
+  if (s.lieu && String(v.lieu || "").trim().length < 3) e.push("Indiquer le lieu ou le trajet.");
   if (s.commentaire && String(v.commentaire || "").trim().length < 4) e.push("Préciser la situation (commentaire obligatoire).");
   if (s.photo && !v.photo) e.push(s.vehicule ? "Photo du compteur obligatoire." : "Photo obligatoire.");
   if (assiste && String(v.motifAssistance || "").trim().length < 4) e.push("Indiquer pourquoi vous pointez à la place de la personne.");

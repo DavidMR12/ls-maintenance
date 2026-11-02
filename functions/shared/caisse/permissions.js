@@ -162,6 +162,8 @@ const avantPremiereValidation = (d) => (d.statut === "attente" && !d.etape) || d
 
 // Achat repris de la Maintenance : il se corrige ou se supprime dans le module Maintenance
 export function peutModifier(d, u) {
+  // Lot de rations : calculé par le Pointage, jamais retouché dans la Caisse ; rejeté, il repart du Pointage
+  if (d?.origine?.module === "pointage") return false;
   // Informations demandées par un valideur : le demandeur peut aussi corriger sa demande (réponse de David du 19/10/2026)
   if (infosEnAttente(d) && !estRepriseMaintenance(d)) return peutRepondreInfos(d, u);
   return avantPremiereValidation(d) && estDemandeur(d, u) && !estRepriseMaintenance(d);

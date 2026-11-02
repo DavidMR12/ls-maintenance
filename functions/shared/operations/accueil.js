@@ -111,7 +111,7 @@ export function synthesePointageJour(jours = []) {
     const site = j.site || j.affectationOps?.siteAffecte || "Non indiqué";
     const n = (parSite[site] ||= { declares: 0, travail: 0, repos: 0, malades: 0, conges: 0, autres: 0 });
     n.declares++;
-    if (["en_fonction_camion", "sans_camion", "mission"].includes(j.situation)) n.travail++;
+    if (["en_fonction_camion", "sans_camion", "mission", "mixte", "demi_journee"].includes(j.situation)) n.travail++;
     else if (j.situation === "repos") n.repos++;
     else if (j.situation === "malade") n.malades++;
     else if (j.situation === "conge") n.conges++;

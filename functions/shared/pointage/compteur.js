@@ -6,7 +6,7 @@ import { clePlanning } from "../planning/index.js";
 
 export const SEUIL_PREVENTIF = 20;
 export const SEUIL_ALERTE = 22;
-const AU_TRAVAIL = ["en_fonction_camion", "sans_camion", "mission"];
+const AU_TRAVAIL = ["en_fonction_camion", "sans_camion", "mission", "mixte", "demi_journee"];
 const veille = (d) => new Date(Date.parse(`${d}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
 
 /**
