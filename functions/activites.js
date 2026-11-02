@@ -265,7 +265,10 @@ async function listerTaches(request) {
   const [a, b] = await Promise.all([db().collection("activites_taches").where("uid", "==", u.uid).get(), db().collection("activites_taches").where("par.uid", "==", u.uid).get()]);
   const limite = Date.now() - 14 * 86400000;
   const lire = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((t) => tacheOuverte(t) || t.at >= limite).sort((x, y) => String(x.echeance).localeCompare(String(y.echeance)));
-  return { miennes: lire(a), affectees: lire(b), aujourdhui: horloge(Date.now()).date };
+  // Direction et support : toutes les tâches à faire, pour agir sur celles des autres responsables
+  const direction = u.roleCaisse === "DG" || u.support;
+  const toutes = direction ? lire(await db().collection("activites_taches").where("etat", "in", ETATS_RAPPEL).get()).filter((t) => t.par?.uid !== u.uid) : [];
+  return { miennes: lire(a), affectees: lire(b), toutes, aujourdhui: horloge(Date.now()).date };
 }
 
 /** Une personne déclarée à tort se retire : la ligne d'origine ne la porte plus, sa copie reste comme trace */

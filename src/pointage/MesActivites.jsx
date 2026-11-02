@@ -266,6 +266,12 @@ function AffecterTache({ session, taches, onChange, onRapport, onToast }) {
     catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(false); }
   };
   const affectees = taches?.affectees || [];
+  const boutons = (t) => tacheOuverte(t) && t.etat !== "realisee" && (
+    <div className="flex gap-3 mt-1">
+      <button onClick={() => setReport({ t, echeance: t.echeance, motif: "" })} className="text-xs font-bold text-ls-blue-700">Modifier l'échéance</button>
+      <button onClick={() => demander(t, "annuler")} className="text-xs font-bold text-slate-500">Annuler la tâche</button>
+    </div>
+  );
   return (
     <>
       <Carte titre="Affecter une tâche">
@@ -288,23 +294,23 @@ function AffecterTache({ session, taches, onChange, onRapport, onToast }) {
           {affectees.map((t) => (
             <LigneTache key={t.id} t={t} aujourdhui={taches.aujourdhui} personne={t.sansCompte ? `${t.nom} (sans téléphone)` : t.nom}>
               {t.sansCompte && tacheOuverte(t) && <ActionsTache t={t} onAgir={agir} onBloquer={(x) => demander(x, "bloquer")} onRapport={onRapport} />}
-              {tacheOuverte(t) && t.etat !== "realisee" && (
-                <div className="flex gap-3 mt-1">
-                  <button onClick={() => setReport({ t, echeance: t.echeance, motif: "" })} className="text-xs font-bold text-ls-blue-700">Modifier l'échéance</button>
-                  <button onClick={() => demander(t, "annuler")} className="text-xs font-bold text-slate-500">Annuler la tâche</button>
-                </div>
-              )}
+              {boutons(t)}
             </LigneTache>
           ))}
-          {dialogue}
-          {report && (
-            <Fenetre titre="Modifier l'échéance" onClose={() => setReport(null)}>
-              <Champ label="Nouvelle échéance" requis><input type="date" value={report.echeance} onChange={(e) => setReport({ ...report, echeance: e.target.value })} className={classeChamp} /></Champ>
-              <Champ label="Motif" requis><input value={report.motif} onChange={(e) => setReport({ ...report, motif: e.target.value })} className={classeChamp} /></Champ>
-              <button disabled={report.motif.trim().length < 4 || report.echeance === report.t.echeance} onClick={changerEcheance} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
-            </Fenetre>
-          )}
         </Carte>
+      )}
+      {taches?.toutes?.length > 0 && (
+        <Carte titre={`Tâches des autres responsables (${taches.toutes.length})`}>
+          {taches.toutes.map((t) => <LigneTache key={t.id} t={t} aujourdhui={taches.aujourdhui} personne={`${t.nom} · par ${t.par?.nom}`}>{boutons(t)}</LigneTache>)}
+        </Carte>
+      )}
+      {dialogue}
+      {report && (
+        <Fenetre titre="Modifier l'échéance" onClose={() => setReport(null)}>
+          <Champ label="Nouvelle échéance" requis><input type="date" value={report.echeance} onChange={(e) => setReport({ ...report, echeance: e.target.value })} className={classeChamp} /></Champ>
+          <Champ label="Motif" requis><input value={report.motif} onChange={(e) => setReport({ ...report, motif: e.target.value })} className={classeChamp} /></Champ>
+          <button disabled={report.motif.trim().length < 4 || report.echeance === report.t.echeance} onClick={changerEcheance} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
+        </Fenetre>
       )}
     </>
   );
