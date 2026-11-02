@@ -7,8 +7,10 @@ import { droitDuJour } from "../../functions/shared/planning/grille.js";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle,
+  User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList,
 } from "lucide-react";
+import MesActivites from "./MesActivites";
+import { metierDe, peutValiderActivites } from "../../functions/shared/activites/index.js";
 import { FenetrePanne } from "../maintenance/DeclarerPanne";
 import FicheActivite from "../FicheActivite";
 import { ficheJourPointage } from "../fiches";
@@ -49,7 +51,7 @@ function EtatJour({ etat }) {
 /** Accès au module : Direction / support ; une fois en service, les responsables et les personnes attendues */
 export function accesPointage(session, config, docsEquipes) {
   if (!session) return false;
-  if (session.roleCaisse === "DG" || session.support || estResponsableNomme(session.nom)) return true;
+  if (session.roleCaisse === "DG" || session.support || estResponsableNomme(session.nom) || metierDe(session)) return true;
   if (!config?.actif) return false;
   return (config.superviseurUids || []).includes(session.uid) || participantsDe(docsEquipes).some((m) => m.uid === session.uid);
 }
@@ -70,7 +72,8 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const nommee = estResponsableNomme(session.nom);
   const responsable = admin || (config?.superviseurUids || []).includes(session.uid);
   // Équipe du jour : toujours visible pour la Direction / le support ; pour les superviseurs, une fois en service
-  const vues = [moi && "jour", (admin || nommee || (responsable && config?.actif)) && "equipe", admin && "reglages"].filter(Boolean);
+  const activites = !!metierDe(session) || peutValiderActivites(session);
+  const vues = [moi && "jour", activites && "activites", (admin || nommee || (responsable && config?.actif)) && "equipe", admin && "reglages"].filter(Boolean);
   const [vue, setVue] = useState(null);
   const vueActive = vues.includes(vue) ? vue : vues[0] || null;
   // Équipe du jour et Réglages : code personnel à chaque ouverture du module (Direction et support dispensés)
@@ -109,6 +112,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
           <Carte><p className="text-sm text-slate-700">Le pointage n’est pas encore en service pour vous.</p></Carte>
         )}
         {vueActive === "jour" && <MaJournee session={session} config={config} sites={sites} onToast={onToast} />}
+        {vueActive === "activites" && <MesActivites session={session} onToast={onToast} />}
         {verrou && !enLigne && vueActive === "equipe" && <AssisteHorsLigne session={session} participants={participants} sites={sites} onToast={onToast} />}
         {verrou && (enLigne || vueActive !== "equipe") && <VerrouModule session={session} module="pointage" titre={vueActive === "equipe" ? "Équipe du jour" : "Réglages du pointage"} onOuvert={() => setOuvert(true)} onToast={onToast} />}
         {!verrou && vueActive === "equipe" && (!config.actif || !participants.length) && (
@@ -123,9 +127,9 @@ export default function PointageApp({ session, onMenu, onToast }) {
 
       {vues.length > 1 && (
         <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-          <div className={`max-w-3xl mx-auto grid ${vues.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+          <div className={`max-w-3xl mx-auto grid ${["grid-cols-2", "grid-cols-3", "grid-cols-4"][vues.length - 2]}`}>
             {vues.map((v) => {
-              const [I, l] = { jour: [CalendarCheck, "Ma journée"], equipe: [Users, "Équipe du jour"], reglages: [Settings, "Réglages"] }[v];
+              const [I, l] = { jour: [CalendarCheck, "Ma journée"], activites: [ClipboardList, "Activités"], equipe: [Users, "Équipe du jour"], reglages: [Settings, "Réglages"] }[v];
               return (
                 <button key={v} onClick={() => setVue(v)} className={`flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] ${vueActive === v ? "text-ls-blue-700" : "text-slate-500"}`}>
                   <I className="w-5 h-5" /><span className="text-[11px] font-bold">{l}</span>

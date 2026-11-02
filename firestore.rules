@@ -134,6 +134,12 @@ service cloud.firestore {
         && deverrouille('pointage');
       allow write: if false;
     }
+    // Rapports d'activité (functions/activites.js) : sa propre ligne ; la RAF, la Direction et le support voient tout
+    match /activites/{id} {
+      allow read: if compteActif() && (resource.data.uid == request.auth.uid
+        || request.auth.token.get('c', '') in ['DG', 'RAF'] || request.auth.token.get('t', false) == true);
+      allow write: if false;
+    }
     match /pointage_compteurs/{vehicule} {
       allow read: if compteActif();
       allow write: if false;
