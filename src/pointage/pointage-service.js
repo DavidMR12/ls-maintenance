@@ -10,6 +10,9 @@ import { appeler } from "../session";
 import { fusionnerConfigPointage } from "../../functions/shared/pointage/index.js";
 import { clePersonneOps } from "../../functions/shared/operations/index.js";
 
+/** Fiche du compte connecté : son poste donne son métier pour les rapports d'activité */
+export const suivreMonCompte = (uid, callback) => onSnapshot(doc(db, "utilisateurs", uid), (s) => callback(s.data() || null), () => callback(null));
+
 /** Affectation Opérations de la personne (site proposé au pointage du matin) ; null si aucune ou illisible */
 export async function lireAffectationOps(nom) {
   try {

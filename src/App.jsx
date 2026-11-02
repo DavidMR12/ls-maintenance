@@ -17,7 +17,7 @@ import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
 import PointageApp, { accesPointage } from "./pointage/PointageApp";
 import { synchroniserPointage } from "./pointage/attente-service";
-import { suivreConfigPointage, suivreEquipes } from "./pointage/pointage-service";
+import { suivreConfigPointage, suivreEquipes, suivreMonCompte } from "./pointage/pointage-service";
 import RhApp, { accesRH } from "./rh/RhApp";
 import { MonDossier } from "./rh/DossiersRH";
 import { TYPES_INCIDENT_PNEU } from "../functions/shared/rh/tracabilite.js";
@@ -607,6 +607,7 @@ export default function App() {
   // Pointage : accès selon les équipes des sites en service (lu après connexion)
   const [configPointage, setConfigPointage] = useState(null);
   const [equipesPointage, setEquipesPointage] = useState([]);
+  const [monCompte, setMonCompte] = useState(null);
   // RH : RAF, Direction, support et personnes habilitées (rh_config/config)
   const [configRH, setConfigRH] = useState(null);
   // Opérations : Direction, RAF, support et rôles Opérations (ops_config/config)
@@ -639,6 +640,7 @@ export default function App() {
 
   const uidSession = session?.uid;
   useEffect(() => (uidSession ? suivreConfigPointage(setConfigPointage) : undefined), [uidSession]);
+  useEffect(() => (uidSession ? suivreMonCompte(uidSession, setMonCompte) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreEquipes(setEquipesPointage) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreConfigRH(setConfigRH) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreConfigOps(setConfigOps) : undefined), [uidSession]);
@@ -1191,7 +1193,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 169 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 170 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1225,7 +1227,7 @@ export default function App() {
   // Portail : choix du module (Maintenance, Caisse, Pointage) selon les accès de la personne
   const modules = modeComptes
     ? [(session.roleMaintenance || ["CAISSE", "RAF"].includes(session.roleCaisse)) && "maintenance", session.roleCaisse && "caisse",
-      accesPointage(session, configPointage, equipesPointage) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations", accesFinancier(session) && "financier",
+      accesPointage({ ...session, poste: monCompte?.poste, categorie: monCompte?.categorie }, configPointage, equipesPointage) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations", accesFinancier(session) && "financier",
       // Planning du personnel (dossier RH du 31/10/2026) : les gestionnaires le tiennent, tout compte le consulte et voit « Mon planning »
       "planning",
       // Mon dossier RH : le salarié avec un mot de passe personnel (les gestionnaires RH passent par le module RH)
@@ -1266,7 +1268,7 @@ export default function App() {
           : moduleActif === "planning" ? <PlanningApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : moduleActif === "dossier" ? <MonDossier session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : moduleActif === "operations" ? <OperationsApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
-          : <PointageApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />}
+          : <PointageApp session={{ ...session, poste: monCompte?.poste, categorie: monCompte?.categorie }} onMenu={() => setMenuOuvert(true)} onToast={showToast} />}
         {menuOuvert && (
           <MenuUtilisateur session={session} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
             onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}

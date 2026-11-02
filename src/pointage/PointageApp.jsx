@@ -12,7 +12,7 @@ import {
 import MesActivites from "./MesActivites";
 import Rations from "./Rations";
 import RemiseRations from "./RemiseRations";
-import { metierDe, peutValiderActivites } from "../../functions/shared/activites/index.js";
+import { metierDe, peutValiderActivites, peutAssisterActivites } from "../../functions/shared/activites/index.js";
 import { FenetrePanne } from "../maintenance/DeclarerPanne";
 import FicheActivite from "../FicheActivite";
 import { ficheJourPointage } from "../fiches";
@@ -55,7 +55,7 @@ const ROLES_RATIONS = ["OPS", "N1", "RAF", "CAISSE"];
 /** Accès au module : Direction / support ; une fois en service, les responsables et les personnes attendues */
 export function accesPointage(session, config, docsEquipes) {
   if (!session) return false;
-  if (session.roleCaisse === "DG" || session.support || estResponsableNomme(session.nom) || metierDe(session)) return true;
+  if (session.roleCaisse === "DG" || session.support || estResponsableNomme(session.nom) || metierDe(session) || peutValiderActivites(session)) return true;
   if (!config?.actif) return false;
   if (ROLES_RATIONS.includes(session.roleCaisse)) return true;
   return (config.superviseurUids || []).includes(session.uid) || participantsDe(docsEquipes).some((m) => m.uid === session.uid);
@@ -81,7 +81,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const nommee = estResponsableNomme(session.nom);
   const responsable = admin || (config?.superviseurUids || []).includes(session.uid);
   // Équipe du jour : toujours visible pour la Direction / le support ; pour les superviseurs, une fois en service
-  const activites = !!metierDe(session) || peutValiderActivites(session);
+  const activites = !!metierDe(session) || peutValiderActivites(session) || peutAssisterActivites(session);
   const rations = admin || nommee || (!!config?.actif && (responsable || ROLES_RATIONS.includes(session.roleCaisse)));
   const vues = [moi && "jour", activites && "activites", (admin || nommee || (responsable && config?.actif)) && "equipe", rations && "rations", admin && "reglages"].filter(Boolean);
   const [vue, setVue] = useState(null);
