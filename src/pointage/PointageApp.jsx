@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import MesActivites from "./MesActivites";
 import Rations from "./Rations";
+import RemiseRations from "./RemiseRations";
 import { metierDe, peutValiderActivites } from "../../functions/shared/activites/index.js";
 import { FenetrePanne } from "../maintenance/DeclarerPanne";
 import FicheActivite from "../FicheActivite";
@@ -123,7 +124,8 @@ export default function PointageApp({ session, onMenu, onToast }) {
         {vueActive === "jour" && <MaJournee session={session} config={config} sites={sites} onToast={onToast} />}
         {vueActive === "activites" && <MesActivites session={session} onToast={onToast} />}
         {verrou && !enLigne && vueActive === "equipe" && <AssisteHorsLigne session={session} participants={participants} sites={sites} onToast={onToast} />}
-        {verrou && (enLigne || vueActive !== "equipe") && <VerrouModule session={session} module="pointage" titre={vueActive === "equipe" ? "Équipe du jour" : vueActive === "rations" ? "Rations" : "Réglages du pointage"} onOuvert={() => setOuvert(true)} onToast={onToast} />}
+        {!enLigne && vueActive === "rations" && <RemiseRations session={session} enLigne={false} sites={sites} sitesPilotes={config.sitesPilotes} onToast={onToast} />}
+        {verrou && (enLigne || (vueActive !== "equipe" && vueActive !== "rations")) && <VerrouModule session={session} module="pointage" titre={vueActive === "equipe" ? "Équipe du jour" : vueActive === "rations" ? "Rations" : "Réglages du pointage"} onOuvert={() => setOuvert(true)} onToast={onToast} />}
         {!verrou && vueActive === "equipe" && (!config.actif || !participants.length) && (
           <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             {!participants.length ? <><b>Aucune personne attendue.</b> Ajoutez-les dans Réglages → « Personnes attendues », puis « Enregistrer la liste ».</> : null}
@@ -131,7 +133,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
           </div>
         )}
         {!verrou && vueActive === "equipe" && <EquipeDuJour session={session} admin={admin || nommee} participants={participants} sites={sites} onToast={onToast} />}
-        {!verrou && vueActive === "rations" && <Rations sites={sites} sitesPilotes={config.sitesPilotes} auteur={session.nom} onToast={onToast} />}
+        {!verrou && enLigne && vueActive === "rations" && <Rations session={session} sites={sites} sitesPilotes={config.sitesPilotes} onToast={onToast} />}
         {!verrou && vueActive === "reglages" && <Reglages config={config} participants={tousLesParticipants} attendus={participants.length} onToast={onToast} />}
       </main>
 
@@ -490,7 +492,7 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
   useEffect(() => { commandePointage("congesDuJourPointage", {}).then((r) => setEnConge(r?.cles || [])).catch(() => {}); }, [date]);
   const [attente, setAttente] = useState([]);
   useEffect(() => suivreAttente(session.uid, setAttente), [session.uid]);
-  const assistes = attente.filter((e) => e.assiste);
+  const assistes = attente.filter((e) => e.assiste && !e.remise);
   const envoyerAssistes = async () => {
     const r = await synchroniserPointage(session.uid, { assistes: true });
     if (!r) onToast("❌ Pas de connexion Internet.", "err");

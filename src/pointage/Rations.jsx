@@ -3,13 +3,14 @@
 // Logique : functions/shared/rations/index.js ; commandes : functions/rations.js. L'argent reste à la Caisse.
 // =============================================================
 import Select from "../Select";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Calculator, Loader2, Send } from "lucide-react";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { commandePointage } from "./pointage-service";
 import Tableau from "../Tableau";
 import RemiseRations from "./RemiseRations";
+import { suivreAttente } from "./attente-service";
 import { ETATS_EXCEPTION } from "../../functions/shared/rations/index.js";
 import { estMobileMoney } from "../../functions/shared/caisse/index.js";
 
@@ -39,7 +40,7 @@ function Lignes({ titre, lignes, montant, onAction }) {
   );
 }
 
-export default function Rations({ sites, sitesPilotes, auteur, onToast }) {
+export default function Rations({ session, sites, sitesPilotes, onToast }) {
   const aujourdhui = new Date().toISOString().slice(0, 10);
   const [site, setSite] = useState(sitesPilotes?.[0] || "");
   const [du, setDu] = useState(aujourdhui);
@@ -51,6 +52,9 @@ export default function Rations({ sites, sitesPilotes, auteur, onToast }) {
   const [fenetre, setFenetre] = useState(null);
   const [motif, setMotif] = useState("");
   const [onglet, setOnglet] = useState("calcul");
+  const [attente, setAttente] = useState([]);
+  useEffect(() => suivreAttente(session.uid, setAttente), [session.uid]);
+  const enAttente = attente.filter((e) => e.remise).length;
 
   const calculer = async () => {
     setEnCours(true);
@@ -73,12 +77,12 @@ export default function Rations({ sites, sitesPilotes, auteur, onToast }) {
 
   const onglets = (
     <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
-      {[["calcul", "Calcul et envoi"], ["remise", "Remise sur site"]].map(([k, l]) => (
+      {[["calcul", "Calcul et envoi"], ["remise", `Remise sur site${enAttente ? ` (${enAttente} à envoyer)` : ""}`]].map(([k, l]) => (
         <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-lg text-sm font-bold ${onglet === k ? "bg-white text-ls-blue-800 shadow" : "text-slate-600"}`}>{l}</button>
       ))}
     </div>
   );
-  if (onglet === "remise") return <div className="space-y-4">{onglets}<RemiseRations sites={sites} sitesPilotes={sitesPilotes} auteur={auteur} onToast={onToast} /></div>;
+  if (onglet === "remise") return <div className="space-y-4">{onglets}<RemiseRations session={session} enLigne sites={sites} sitesPilotes={sitesPilotes} onToast={onToast} /></div>;
 
   return (
     <div className="space-y-4">

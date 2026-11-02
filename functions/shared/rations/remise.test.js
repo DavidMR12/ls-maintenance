@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { personnesDuLot, bilanRemise, etatRemise, ajouterReception, emarger, declarerRetour, confirmerRetour, cloturer, blocagesCloture, signatureValide } from "./remise.js";
+import { personnesDuLot, bilanRemise, etatRemise, ajouterReception, emarger, declarerRetour, confirmerRetour, cloturer, blocagesCloture, signatureValide, ficheAvecAttente } from "./remise.js";
 
 const par = { uid: "s", nom: "SUP" };
 const base = { id: "L", total: 57500, lignes: [
@@ -73,5 +73,28 @@ describe("reliquat et clôture", () => {
     expect(signatureValide(`data:image/png;base64,${"A".repeat(200)}`)).toBe(true);
     expect(signatureValide("data:image/png;base64,")).toBe(false);
     expect(signatureValide(`data:text/html;base64,${"A".repeat(200)}`)).toBe(false);
+  });
+});
+
+describe("sans réseau", () => {
+  const fiche = { id: "L", lignes: base.lignes, remise: {}, bilan: bilanRemise(base, 57500), personnes: personnesDuLot(base) };
+  const file = [
+    { id: "r", type: "recevoirFondsRations", at: 1, par, data: { id: "L", montant: 10000 } },
+    { id: "s", type: "emargerRation", at: 2, par, data: { id: "L", cle: "a", signature: "x" } },
+    { id: "t", type: "emargerRation", at: 3, par, data: { id: "L", cle: "b", signature: "y" } },
+    { id: "u", type: "emargerRation", at: 4, par, data: { id: "AUTRE", cle: "c", signature: "z" } },
+  ];
+  it("la fiche suit ce qui attend, selon les mêmes règles ; rien de plus que l'argent reçu", () => {
+    const f = ficheAvecAttente(fiche, file);
+    expect(f.bilan).toMatchObject({ recu: 10000, distribue: 10000, resteADistribuer: 0 });
+    expect(f.personnes.find((p) => p.cle === "a").emargement).toMatchObject({ enAttente: true, signature: "x" });
+    expect(f.personnes.find((p) => p.cle === "b").emargement).toBeUndefined();
+    expect(f.personnes.find((p) => p.cle === "c").emargement).toBeUndefined();
+  });
+  it("une opération non retenue bloque la clôture, sauf décision motivée de la Direction", () => {
+    let lot = signe(signe(signe(recu(), "a"), "b"), "c");
+    lot = { ...lot, remise: { ...lot.remise, tentatives: [{ id: "x", nom: "A", montant: 10000, raison: "déjà émargé" }] } };
+    expect(blocagesCloture(lot, { paye: 57500 })[0]).toMatch(/sans réseau/);
+    expect(blocagesCloture(lot, { paye: 57500, direction: true, motif: "Vérifié sur site" })).toEqual([]);
   });
 });

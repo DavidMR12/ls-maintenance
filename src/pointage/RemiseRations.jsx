@@ -1,6 +1,8 @@
 // =============================================================
 // Remise des rations sur site (cahier V1.1, CAI-04 et CAI-05) : argent reçu, émargement signé par personne, retour du reliquat, clôture.
-// Logique : functions/shared/rations/remise.js ; commandes : functions/rations.js. Réseau obligatoire.
+// Logique : functions/shared/rations/remise.js ; commandes : functions/rations.js.
+// Sans réseau : les lots préparés avec réseau restent sur le téléphone (noms et montants, sans les signatures) ; réception et
+// émargement attendent dans la file du Pointage et partent avec le code personnel. Retour, confirmation et clôture exigent le réseau.
 // =============================================================
 import Select from "../Select";
 import React, { useCallback, useEffect, useState } from "react";
@@ -11,11 +13,26 @@ import { commandePointage } from "./pointage-service";
 import Tableau from "../Tableau";
 import SignaturePad, { SignatureAffichee } from "../SignaturePad";
 import { exporterEmargement } from "../caisse/pdf";
-import { ETATS_REMISE } from "../../functions/shared/rations/remise.js";
+import { ETATS_REMISE, ficheAvecAttente } from "../../functions/shared/rations/remise.js";
+import { erreurReseau } from "../../functions/shared/pointage/attente.js";
+import { pointer, suivreAttente, synchroniserPointage } from "./attente-service";
 
 const jourFr = (d) => String(d || "").split("-").reverse().join("/");
 const f = (n) => `${Number(n || 0).toLocaleString("fr-FR")} F`;
 const quand = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+// Copie locale par compte. Le stockage peut être plein ou refusé : l'écran marche alors seulement avec le réseau.
+const cleLocale = (uid) => `ls-remises-${uid}`;
+function lireLocal(uid) {
+  try { return JSON.parse(localStorage.getItem(cleLocale(uid))) || { sites: {}, fiches: {} }; } catch { return { sites: {}, fiches: {} }; }
+}
+function modifierLocal(uid, faire) {
+  try { const l = lireLocal(uid); faire(l); localStorage.setItem(cleLocale(uid), JSON.stringify(l)); } catch { /* copie locale facultative */ }
+}
+const sansSignatures = (x) => ({ ...x, remise: { ...x.remise, tentatives: x.remise.tentatives.map(({ signature, ...t }) => t) },
+  personnes: x.personnes.map((p) => (p.emargement ? { ...p, emargement: { ...p.emargement, signature: null } } : p)) });
+
+const ecartOuReste = (b) => b.ecart > 0 || b.resteADistribuer > 0;
 
 function Chiffres({ b }) {
   const cases = [["Droit validé", b.droit], ["Décaissé", b.decaisse], ["Reçu sur site", b.recu], ["Distribué", b.distribue], ["Retourné", b.retourDeclare], ["Reste à distribuer", b.resteADistribuer]];
@@ -47,12 +64,16 @@ function FenetreSaisie({ titre, avecMontant = true, montant: depart = "", libell
   );
 }
 
-function Emargement({ lot, p, onFait, onClose, onToast }) {
+function Emargement({ lot, p, session, onFait, onClose, onToast }) {
   const [signature, setSignature] = useState("");
   const [enCours, setEnCours] = useState(false);
   const signer = async () => {
     setEnCours(true);
-    try { await commandePointage("emargerRation", { id: lot.id, cle: p.cle, signature }); onToast(`✅ ${p.nom} : ${f(p.montant)} remis`); await onFait(); }
+    try {
+      const { enAttente } = await pointer({ uid: session.uid, type: "emargerRation", data: { id: lot.id, cle: p.cle, signature }, assiste: true, remise: true, nomPersonne: p.nom, par: { uid: session.uid, nom: session.nom } });
+      onToast(enAttente ? `📴 ${p.nom} : signature gardée sur ce téléphone` : `✅ ${p.nom} : ${f(p.montant)} remis`);
+      await onFait();
+    }
     catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnCours(false); }
   };
   return (
@@ -64,25 +85,51 @@ function Emargement({ lot, p, onFait, onClose, onToast }) {
   );
 }
 
-function FicheLot({ id, auteur, onRetour, onToast }) {
-  const [lot, setLot] = useState(null);
+function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
+  const [fiche, setFiche] = useState(null);
+  const [introuvable, setIntrouvable] = useState(false);
   const [fenetre, setFenetre] = useState(null);
   const [compte, setCompte] = useState("especes");
   const [code, setCode] = useState("");
   const charger = useCallback(async () => {
-    try { setLot(await commandePointage("ficheRemise", { id })); setFenetre(null); }
-    catch (e) { onToast("❌ " + messageErreur(e), "err"); }
-  }, [id, onToast]);
-  useEffect(() => { charger(); }, [charger]);
+    const locale = () => lireLocal(session.uid).fiches[id] || null;
+    setFenetre(null);
+    if (!navigator.onLine) { setFiche(locale()); setIntrouvable(!locale()); return; }
+    try {
+      const x = await commandePointage("ficheRemise", { id });
+      modifierLocal(session.uid, (l) => { l.fiches[id] = sansSignatures(x); });
+      setFiche(x);
+    } catch (e) {
+      if (erreurReseau(e)) { setFiche(locale()); setIntrouvable(!locale()); } else onToast("❌ " + messageErreur(e), "err");
+    }
+  }, [id, onToast, session.uid]);
+  useEffect(() => { charger(); }, [charger, enLigne]);
   const agir = async (commande, donnees, message) => {
     try { await commandePointage(commande, { id, ...donnees }); onToast(message); await charger(); }
     catch (e) { onToast("❌ " + messageErreur(e), "err"); }
   };
-  if (!lot) return <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  const recevoir = async ({ montant, texte }) => {
+    try {
+      const { enAttente } = await pointer({ uid: session.uid, type: "recevoirFondsRations", data: { id, montant, note: texte }, assiste: true, remise: true, nomPersonne: "Réception sur site", par: { uid: session.uid, nom: session.nom } });
+      onToast(enAttente ? "📴 Réception gardée sur ce téléphone" : "✅ Réception enregistrée");
+      await charger();
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+  };
+  if (introuvable) {
+    return (
+      <div className="space-y-3">
+        <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Tous les lots</button>
+        <p className="text-sm text-slate-700">Ce lot n'est pas sur ce téléphone : ouvrez-le une fois avec du réseau avant de partir.</p>
+      </div>
+    );
+  }
+  if (!fiche) return <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  const lot = ficheAvecAttente(fiche, attentes);
   const { bilan: b, peut, remise } = lot;
   const servis = lot.personnes.filter((p) => p.emargement).length;
   const aRecevoir = Math.max(0, b.attendu - b.recu);
   const retoursAttente = remise.retours.filter((r) => !r.confirme);
+  const motifExige = ecartOuReste(b) || remise.tentatives.length > 0;
   const ecart = b.ecart > 0;
   const peutCloturer = peut.cloturer && lot.blocages.length === 0;
   return (
@@ -91,7 +138,7 @@ function FicheLot({ id, auteur, onRetour, onToast }) {
       <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 p-3 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div><div className="font-black text-ls-blue-900">{lot.num} · {lot.site}</div><div className="text-xs text-slate-600">Du {jourFr(lot.du)} au {jourFr(lot.au)} · {ETATS_REMISE[lot.etat]}</div></div>
-          <button onClick={() => exporterEmargement(lot, { auteur })} className="shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold"><FileDown className="w-4 h-4" /> PDF</button>
+          <button onClick={() => exporterEmargement(lot, { auteur: session.nom })} className="shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold"><FileDown className="w-4 h-4" /> PDF</button>
         </div>
         <Chiffres b={b} />
         {ecart && b.recu > 0 && <p className="text-xs font-bold text-red-700">Écart : {f(b.ecart)} décaissés mais pas reçus sur site.</p>}
@@ -100,7 +147,7 @@ function FicheLot({ id, auteur, onRetour, onToast }) {
       {peut.agir && (
         <div className="grid grid-cols-2 gap-2">
           <button disabled={aRecevoir <= 0} onClick={() => setFenetre({ k: "reception" })} className="py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Argent reçu sur site</button>
-          <button disabled={b.resteADistribuer <= 0} onClick={() => setFenetre({ k: "retour" })} className="py-3 rounded-lg bg-white border-2 border-ls-blue-700 disabled:border-slate-300 disabled:text-slate-400 text-ls-blue-700 font-bold text-sm">Retourner le reliquat</button>
+          <button disabled={b.resteADistribuer <= 0 || !enLigne} onClick={() => setFenetre({ k: "retour" })} className="py-3 rounded-lg bg-white border-2 border-ls-blue-700 disabled:border-slate-300 disabled:text-slate-400 text-ls-blue-700 font-bold text-sm">Retourner le reliquat</button>
         </div>
       )}
       <Carte titre={`Émargement (${servis} / ${lot.personnes.length})`}>
@@ -111,6 +158,7 @@ function FicheLot({ id, auteur, onRetour, onToast }) {
                 <div className="text-sm font-bold">{p.nom}</div>
                 <div className="text-xs text-slate-600">{p.jours} jour{p.jours > 1 ? "s" : ""} · {f(p.montant)}</div>
                 {p.emargement && <SignatureAffichee titre="Remis par" s={{ image: p.emargement.signature, nom: p.emargement.par?.nom, at: p.emargement.at }} />}
+                {p.emargement?.enAttente && <div className="text-xs font-bold text-amber-800">📴 Signée, à envoyer</div>}
               </div>
               {p.emargement ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                 : peut.agir && <button disabled={p.montant > b.resteADistribuer} onClick={() => setFenetre({ k: "emarger", p })} className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-orange-500 disabled:bg-slate-300 text-white text-xs font-bold"><PenLine className="w-4 h-4" /> Émarger</button>}
@@ -123,10 +171,22 @@ function FicheLot({ id, auteur, onRetour, onToast }) {
           <Tableau colonnes={[{ titre: "Date", rendu: (r) => quand(r.at) }, { titre: "Montant", rendu: (r) => f(r.montant) }, { titre: "Par", rendu: (r) => r.par?.nom }, { titre: "Note", rendu: (r) => r.note || "—" }]} lignes={remise.receptions} cle={(r) => r.id} />
         </Carte>
       )}
+      {remise.tentatives.length > 0 && (
+        <Carte titre={`Faites sans réseau, non retenues (${remise.tentatives.length})`}>
+          <p className="text-xs text-slate-600">Ces opérations ont eu lieu sur site mais n'entrent pas dans les chiffres. Décision de la Direction à la clôture.</p>
+          {remise.tentatives.map((x) => (
+            <div key={x.id} className="py-2 border-t border-slate-100">
+              <div className="text-sm font-bold">{x.nom} · {f(x.montant)} · {quand(x.at)}</div>
+              <div className="text-xs text-red-700">{x.raison}</div>
+              {x.signature && <SignatureAffichee titre="Par" s={{ image: x.signature, nom: x.par?.nom, at: x.at }} />}
+            </div>
+          ))}
+        </Carte>
+      )}
       {remise.retours.length > 0 && (
         <Carte titre="Retours de reliquat">
           <Tableau colonnes={[{ titre: "Date", rendu: (r) => quand(r.at) }, { titre: "Montant", rendu: (r) => f(r.montant) }, { titre: "Motif", rendu: (r) => r.motif }, { titre: "Caisse", rendu: (r) => (r.confirme ? `Reçu par ${r.confirme.par?.nom}` : "À confirmer") }]} lignes={remise.retours} cle={(r) => r.id} />
-          {peut.confirmer && retoursAttente.map((r) => (
+          {peut.confirmer && enLigne && retoursAttente.map((r) => (
             <button key={r.id} onClick={() => setFenetre({ k: "confirmer", r })} className="w-full mt-2 py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">Confirmer le retour de {f(r.montant)}</button>
           ))}
         </Carte>
@@ -136,15 +196,15 @@ function FicheLot({ id, auteur, onRetour, onToast }) {
           <p className="text-sm">Clôturé le {quand(remise.cloture.at)} par {remise.cloture.par?.nom}{remise.cloture.motif ? ` : ${remise.cloture.motif}` : ""}.</p>
           {remise.cloture.nonRemis.length > 0 && <p className="text-sm text-slate-700 mt-1">Non remis, journées à reprendre dans un nouveau lot : {remise.cloture.nonRemis.map((p) => `${p.nom} (${f(p.montant)})`).join(", ")}.</p>}
         </Carte>
-      ) : peut.cloturer && (
+      ) : peut.cloturer && enLigne && (
         <Carte titre="Clôturer le lot">
           {lot.blocages.map((x) => <p key={x} className="text-sm text-slate-700">• {x}</p>)}
           <button disabled={!peutCloturer} onClick={() => setFenetre({ k: "cloture" })} className="w-full mt-2 py-3 rounded-lg bg-ls-orange-500 disabled:bg-slate-300 text-white font-black text-sm">Clôturer</button>
         </Carte>
       )}
-      {fenetre?.k === "reception" && <FenetreSaisie titre="Argent reçu sur site" montant={aRecevoir} libelle="Note" onClose={() => setFenetre(null)} onValider={({ montant, texte }) => agir("recevoirFondsRations", { montant, note: texte }, "✅ Réception enregistrée")} />}
+      {fenetre?.k === "reception" && <FenetreSaisie titre="Argent reçu sur site" montant={aRecevoir} libelle="Note" onClose={() => setFenetre(null)} onValider={recevoir} />}
       {fenetre?.k === "retour" && <FenetreSaisie titre="Retourner le reliquat" montant={b.resteADistribuer} libelle="Motif" requis onClose={() => setFenetre(null)} onValider={({ montant, texte }) => agir("declarerRetourRations", { montant, motif: texte }, "✅ Retour déclaré, à confirmer par la caisse")} />}
-      {fenetre?.k === "emarger" && <Emargement lot={lot} p={fenetre.p} onFait={charger} onClose={() => setFenetre(null)} onToast={onToast} />}
+      {fenetre?.k === "emarger" && <Emargement lot={lot} p={fenetre.p} session={session} onFait={charger} onClose={() => setFenetre(null)} onToast={onToast} />}
       {fenetre?.k === "confirmer" && (
         <FenetreSaisie titre={`Confirmer le retour de ${f(fenetre.r.montant)}`} avecMontant={false} pret={!peut.codeRequis || code.length >= 4} onClose={() => setFenetre(null)}
           onValider={() => agir("confirmerRetourRations", { retour: fenetre.r.id, compte, code }, "✅ Retour confirmé et ajouté au solde")}>
@@ -158,7 +218,7 @@ function FicheLot({ id, auteur, onRetour, onToast }) {
         </FenetreSaisie>
       )}
       {fenetre?.k === "cloture" && (
-        <FenetreSaisie titre="Clôturer le lot" avecMontant={false} libelle={ecart ? "Motif de l'écart" : null} requis={ecart} onClose={() => setFenetre(null)} onValider={({ texte }) => agir("cloturerRemiseRations", { motif: texte }, "✅ Lot clôturé")}>
+        <FenetreSaisie titre="Clôturer le lot" avecMontant={false} libelle={motifExige ? "Motif de la décision" : null} requis={motifExige} onClose={() => setFenetre(null)} onValider={({ texte }) => agir("cloturerRemiseRations", { motif: texte }, "✅ Lot clôturé")}>
           <p className="text-sm text-slate-700">{lot.personnes.length - servis > 0 ? `${lot.personnes.length - servis} personne(s) non servie(s) : leurs journées reviendront dans le calcul, pour un nouveau lot.` : "Tout le monde a émargé."}</p>
         </FenetreSaisie>
       )}
@@ -166,23 +226,59 @@ function FicheLot({ id, auteur, onRetour, onToast }) {
   );
 }
 
-export default function RemiseRations({ sites, sitesPilotes, auteur, onToast }) {
+export default function RemiseRations({ session, enLigne, sites, sitesPilotes, onToast }) {
   const [site, setSite] = useState(sitesPilotes?.[0] || "");
   const [lots, setLots] = useState(null);
+  const [actualiser, setActualiser] = useState(0);
   const [ouvert, setOuvert] = useState(null);
+  const [file, setFile] = useState([]);
+  useEffect(() => suivreAttente(session.uid, setFile), [session.uid]);
+  const attentes = file.filter((e) => e.remise);
   useEffect(() => {
     if (!site || ouvert) return undefined;
     let actif = true;
+    const local = () => lireLocal(session.uid).sites[site] || [];
+    if (!enLigne) { setLots(local()); return undefined; }
     setLots(null);
-    commandePointage("listeRemises", { site }).then((r) => { if (actif) setLots(r.lots); }).catch((e) => { if (actif) { setLots([]); onToast("❌ " + messageErreur(e), "err"); } });
+    commandePointage("listeRemises", { site }).then(async (r) => {
+      if (!actif) return;
+      setLots(r.lots);
+      // Lots en cours gardés sur le téléphone, pour pouvoir émarger là où il n'y a pas de réseau
+      const enCours = r.lots.filter((l) => l.etat !== "cloture" && l.bilan.decaisse > 0);
+      const fiches = await Promise.all(enCours.map((l) => commandePointage("ficheRemise", { id: l.id }).catch(() => null)));
+      modifierLocal(session.uid, (m) => {
+        m.sites[site] = r.lots;
+        const ids = new Set(Object.values(m.sites).flat().map((l) => l.id));
+        Object.keys(m.fiches).forEach((id) => { if (!ids.has(id)) delete m.fiches[id]; });
+        fiches.filter(Boolean).forEach((x) => { m.fiches[x.id] = sansSignatures(x); });
+      });
+    }).catch((e) => { if (!actif) return; setLots(local()); if (!erreurReseau(e)) onToast("❌ " + messageErreur(e), "err"); });
     return () => { actif = false; };
-  }, [site, ouvert, onToast]);
-  if (ouvert) return <FicheLot id={ouvert} auteur={auteur} onRetour={() => setOuvert(null)} onToast={onToast} />;
+  }, [site, ouvert, enLigne, onToast, session.uid]);
+  const envoyer = async () => {
+    const r = await synchroniserPointage(session.uid, { assistes: true });
+    if (!r) onToast("❌ Pas de connexion Internet.", "err");
+    else if (r.erreur) onToast("❌ " + messageErreur(r.erreur), "err");
+    else onToast(r.nonRetenues.length ? `⚠ Non retenu : ${r.nonRetenues[0]}` : `✅ ${r.envoyes} opération(s) envoyée(s)`, r.nonRetenues.length ? "err" : "ok");
+    setActualiser((n) => n + 1);
+  };
+  const bandeau = (attentes.length > 0 || !enLigne) && (
+    <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex items-center gap-2">
+      <span className="flex-1 min-w-0">
+        {!enLigne && <b className="block">📴 Sans réseau : réception et émargement restent sur ce téléphone.</b>}
+        {attentes.length > 0 && <>{attentes.length} opération(s) à envoyer{enLigne ? "" : " dès le retour du réseau, avec votre code personnel"}.</>}
+      </span>
+      {enLigne && attentes.length > 0 && <button onClick={envoyer} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-sm font-bold">Envoyer</button>}
+    </div>
+  );
+  if (ouvert) return <div className="space-y-4">{bandeau}<FicheLot key={actualiser} id={ouvert} session={session} enLigne={enLigne} attentes={attentes} onRetour={() => setOuvert(null)} onToast={onToast} /></div>;
   const colonnes = [
     { titre: "Lot", rendu: (l) => l.num }, { titre: "Période", rendu: (l) => `${jourFr(l.du)} – ${jourFr(l.au)}` }, { titre: "Personnes", rendu: (l) => l.personnes },
     { titre: "Reçu", rendu: (l) => f(l.bilan.recu) }, { titre: "Distribué", rendu: (l) => f(l.bilan.distribue) }, { titre: "État", rendu: (l) => ETATS_REMISE[l.etat] },
   ];
   return (
+    <div className="space-y-4">
+    {bandeau}
     <Carte titre="Remise sur site">
       <Champ label="Site" requis>
         <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}>
@@ -191,8 +287,9 @@ export default function RemiseRations({ sites, sitesPilotes, auteur, onToast }) 
         </Select>
       </Champ>
       {site && lots === null && <div className="flex justify-center py-6"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>}
-      {lots?.length === 0 && <p className="text-sm text-slate-600 py-2">Aucun lot pour ce site.</p>}
+      {lots?.length === 0 && <p className="text-sm text-slate-600 py-2">{enLigne ? "Aucun lot pour ce site." : "Aucun lot gardé sur ce téléphone pour ce site."}</p>}
       {lots?.length > 0 && <Tableau colonnes={colonnes} lignes={lots} cle={(l) => l.id} onLigne={(l) => setOuvert(l.id)} />}
     </Carte>
+    </div>
   );
 }

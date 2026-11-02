@@ -5,6 +5,8 @@
 //   rations_droits/{date}_{cle}  { lot, demande, montant, libere } : un droit journalier engagé une seule fois (RAT-02, CAI-05)
 //   rations_lots/{id}.remise     réceptions sur site, émargements, retours, clôture (shared/rations/remise.js)
 //   rations_emargements/{lot}_{cle} { lot, cle, nom, montant, dates, signature, par, at } : preuve nominative (CAI-04)
+// Sans réseau, réception et émargement attendent sur le téléphone (src/pointage/attente-service.js) et partent avec le code personnel.
+// Ce que le serveur ne peut pas retenir à l'arrivée n'est jamais perdu : il reste dans remise.tentatives, signature comprise.
 // Une demande rejetée ou annulée libère ses journées pour un nouveau lot. L'argent reste à la Caisse : le lot crée une demande de
 // ration qui suit son circuit (N1, RAF, validation finale) ; rien n'est payé ici. Une journée non remise est libérée à la clôture du lot.
 // =============================================================
@@ -16,6 +18,7 @@ import { indexPlanning, clePlanning } from "./shared/planning/index.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
 import { exigerDeverrouillage, verifierCodePersonnel } from "./code-personnel.js";
 import { ajouterReception, emarger, declarerRetour, confirmerRetour, cloturer, bilanRemise, etatRemise, personnesDuLot, remiseDe, blocagesCloture, signatureValide } from "./shared/rations/remise.js";
+import { dateDeclaration } from "./shared/pointage/attente.js";
 import { COMPTES, montantPaye, resteAPayer } from "./shared/caisse/index.js";
 
 const db = () => getFirestore();
@@ -194,27 +197,57 @@ async function ficheRemise(request) {
   const lot = s.data();
   const dem = (await db().doc(`demandes/${lot.demande}`).get()).data() || {};
   const paye = montantPaye(dem);
-  const signatures = new Map((await db().collection("rations_emargements").where("lot", "==", lot.id).get()).docs.map((d) => [d.data().cle, d.data()]));
-  const r = remiseDe(lot);
+  const preuves = (await db().collection("rations_emargements").where("lot", "==", lot.id).get()).docs.map((d) => d.data());
+  const signatures = new Map(preuves.filter((x) => !x.tentative).map((x) => [x.cle, x]));
+  const brute = remiseDe(lot);
+  const r = { ...brute, tentatives: brute.tentatives.map((t) => ({ ...t, signature: preuves.find((x) => x.tentative === t.id)?.signature || null })) };
   const personnes = personnesDuLot(lot).map((p) => ({ ...p, emargement: signatures.get(p.cle) || null }));
   const reste = resteAPayer(dem);
   return {
-    id: lot.id, num: lot.num, site: lot.site, du: lot.du, au: lot.au, par: lot.par, remise: r, personnes,
+    id: lot.id, num: lot.num, site: lot.site, du: lot.du, au: lot.au, par: lot.par, remise: r, personnes, lignes: lot.lignes.map(({ date, cle, nom, poste, montant }) => ({ date, cle, nom, poste, montant })),
     etat: etatRemise(lot, paye), bilan: bilanRemise(lot, paye), statutDemande: dem.statut, numDemande: dem.num,
     blocages: blocagesCloture(lot, { paye, resteAPayer: reste, direction: droits.direction, motif: "motif" }),
     peut: { agir: droits.preparer && !r.cloture, confirmer: droits.confirmer && !r.cloture, cloturer: droits.finance && !r.cloture, direction: droits.direction, codeRequis: droits.codeRequis },
   };
 }
 
+/** Heure de l'opération : celle du téléphone si elle a été faite sans réseau et que l'horloge est crédible */
+function momentDe(v) {
+  const recuLe = Date.now();
+  const d = dateDeclaration(v, recuLe);
+  return v.horsLigneId && !d.horlogeSuspecte ? { now: Math.min(Number(v.heureAppareil) || recuLe, recuLe), recuLe, horlogeSuspecte: false } : { now: recuLe, recuLe, horlogeSuspecte: d.horlogeSuspecte };
+}
+/** Opération arrivée de la file que les règles refusent : elle a eu lieu sur site, on la garde pour décision */
+function garderTentative(tx, ref, lot, u, v, { sorte, nom, montant, raison, cle = "" }) {
+  const { now, recuLe } = momentDe(v);
+  const r = remiseDe(lot);
+  tx.update(ref, { remise: { ...r, tentatives: [...r.tentatives, { id: v.horsLigneId, sorte, cle, nom, montant, at: now, recuLe, par: nomPar(u), raison }] } });
+  if (v.signature) tx.set(db().doc(`rations_emargements/${lot.id}_t_${v.horsLigneId}`), { lot: lot.id, cle, nom, montant, signature: v.signature, par: nomPar(u), at: now, tentative: v.horsLigneId });
+  return { ok: true, nonRetenue: `${nom} : ${raison}` };
+}
+const dejaTraitee = (lot, id) => !!id && (remiseDe(lot).emarges.some((x) => x.horsLigneId === id) || remiseDe(lot).receptions.some((x) => x.id === id) || remiseDe(lot).tentatives.some((x) => x.id === id));
+/** Le lot lui-même n'est plus utilisable : une entrée de la file ne doit pas bloquer les suivantes */
+const depuisFileSansBlocage = async (v, travail) => {
+  try { return await travail(); }
+  catch (e) { if (v.depuisFile && e instanceof ErreurRation && e.code !== "permission-denied") return { ok: true, nonRetenue: e.message }; throw e; }
+};
+
 async function recevoirFondsRations(request) {
   const u = utilisateur(request);
   await exigerResponsable(u);
   const v = request.data || {};
-  return surLot(v.id, (tx, ref, lot, dem) => {
-    const remise = metier(() => ajouterReception(lot, v, { now: Date.now(), par: nomPar(u), paye: montantPaye(dem), id: db().collection("rations_lots").doc().id }));
+  return depuisFileSansBlocage(v, () => surLot(v.id, (tx, ref, lot, dem) => {
+    if (dejaTraitee(lot, v.horsLigneId)) return { ok: true };
+    const { now, recuLe } = momentDe(v);
+    let remise;
+    try { remise = ajouterReception(lot, v, { now, par: nomPar(u), paye: montantPaye(dem), id: v.horsLigneId || db().collection("rations_lots").doc().id, ...(v.horsLigneId ? { recuLe } : {}) }); }
+    catch (e) {
+      if (!v.depuisFile) refus(e.message);
+      return garderTentative(tx, ref, lot, u, v, { sorte: "reception", nom: "Réception sur site", montant: Number(v.montant) || 0, raison: e.message });
+    }
     tx.update(ref, { remise });
     return { ok: true };
-  });
+  }));
 }
 
 /** Émargement : la signature de la personne est gardée à part, l'argent disponible est contrôlé dans la transaction */
@@ -223,13 +256,22 @@ async function emargerRation(request) {
   await exigerResponsable(u);
   const v = request.data || {};
   if (!signatureValide(v.signature)) refus("La signature de la personne est obligatoire.", "invalid-argument");
-  return surLot(v.id, (tx, ref, lot, dem) => {
-    const now = Date.now();
-    const { remise, personne } = metier(() => emarger(lot, String(v.cle || ""), { now, par: nomPar(u), paye: montantPaye(dem) }));
-    tx.set(db().doc(`rations_emargements/${lot.id}_${personne.cle}`), { lot: lot.id, cle: personne.cle, nom: personne.nom, montant: personne.montant, dates: personne.dates, signature: v.signature, par: nomPar(u), at: now });
+  return depuisFileSansBlocage(v, () => surLot(v.id, (tx, ref, lot, dem) => {
+    if (dejaTraitee(lot, v.horsLigneId)) return { ok: true };
+    const { now, recuLe, horlogeSuspecte } = momentDe(v);
+    const cle = String(v.cle || "");
+    let resultat;
+    try { resultat = emarger(lot, cle, { now, par: nomPar(u), paye: montantPaye(dem), horsLigneId: v.horsLigneId || null, recuLe }); }
+    catch (e) {
+      if (!v.depuisFile) refus(e.message);
+      const p = personnesDuLot(lot).find((x) => x.cle === cle);
+      return garderTentative(tx, ref, lot, u, v, { sorte: "emargement", cle, nom: p?.nom || cle, montant: p?.montant || 0, raison: e.message });
+    }
+    const { remise, personne } = resultat;
+    tx.set(db().doc(`rations_emargements/${lot.id}_${personne.cle}`), { lot: lot.id, cle: personne.cle, nom: personne.nom, montant: personne.montant, dates: personne.dates, signature: v.signature, par: nomPar(u), at: now, ...(v.horsLigneId ? { horsLigneId: v.horsLigneId, recuLe, horlogeSuspecte } : {}) });
     tx.update(ref, { remise });
     return { ok: true };
-  });
+  }));
 }
 
 async function declarerRetourRations(request) {

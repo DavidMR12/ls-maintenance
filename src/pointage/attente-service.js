@@ -1,6 +1,7 @@
 // =============================================================
 // Pointage hors connexion : file des déclarations gardées sur le téléphone (IndexedDB), photo comprise.
 // Logique : functions/shared/pointage/attente.js. La file est propre à chaque compte (téléphone partagé).
+// Elle porte aussi la remise des rations (réception, émargement : `remise`), envoyée comme le pointage assisté, code personnel saisi.
 // =============================================================
 import { horloge } from "../../functions/shared/pointage/index.js";
 import { erreurReseau, viderFile } from "../../functions/shared/pointage/attente.js";
@@ -60,10 +61,10 @@ async function envoyerEntree(e, depuisFile) {
  * Pointage de la personne elle-même : envoyé tout de suite si le réseau répond, sinon gardé sur le téléphone.
  * Un refus du serveur remonte à l'écran. Renvoie { enAttente }.
  */
-export async function pointer({ uid, type, data, photo, assiste = false, nomPersonne = "" }) {
+export async function pointer({ uid, type, data, photo, assiste = false, nomPersonne = "", remise = false, par = null }) {
   const id = crypto.randomUUID();
   const at = Date.now();
-  const entree = { id, uid, type, at, date: horloge(at).date, photo: photo || null, assiste, nomPersonne, data: { ...data, horsLigneId: id, heureAppareil: at } };
+  const entree = { id, uid, type, at, date: horloge(at).date, photo: photo || null, assiste, nomPersonne, remise, par, data: { ...data, horsLigneId: id, heureAppareil: at } };
   if (navigator.onLine) {
     try { await avecDelai(envoyerEntree(entree, false), DELAI_DIRECT_MS); return { enAttente: false }; }
     catch (e) { if (!erreurReseau(e)) throw e; }
