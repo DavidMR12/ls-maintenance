@@ -441,6 +441,8 @@ Fichiers `Downloads/LS_RH_Planning_dossier.pdf` et `LS_RH_Planning_module` : mod
 
 **v174 (demande de David du 03/11/2026 : rappels des tâches en retard)** : planificateur `rappelsTachesActivite` (8 h, activites.js ; `tournerRappelsTaches`, `planRappels`, `rappelDu`, taches.js) : 1, 3 et 7 jours après l'échéance, puis tous les 7 jours, pour les tâches affectee, prise, bloquee ; un message regroupé à la personne et un au responsable qui a affecté ; tâche bloquée ou personne sans compte : responsable seul ; `relanceLe` évite un second envoi le même jour. Aussi les jours de repos et le week-end.
 
+**v175 (demande de David du 03/11/2026 : alerte à la Direction)** : même passage de 8 h : dès `JOURS_ALERTE_DIRECTION` (14) jours de retard, message regroupé aux comptes DG actifs (`alertesDirection`), une seule fois par tâche (`alerteDirection` = date) ; les rappels à la personne et au responsable continuent.
+
 ## Module Pointage (v62 — étape 1, sans argent)
 
 Cahier des charges « Pointage et rapport d'activité » V1.1 du 13/10/2026 (`Downloads/Cahier_des_charges_LS.pdf`, 34 pages) et schéma (`Schema_module_pointage_rations_LS.pdf`). Réponses de la Direction (14/10/2026) : rations pour tout le personnel sauf le siège (sur site et hors site) ; prise de service à 8 h ; photo obligatoire, GPS facultatif ; 22 jours = jours pointés sur site, au travail ou non. En attente : le cas à 10 000 F, l'attente sans camion, la remise à zéro du compteur, alerte ou blocage à J22, le site pilote, D06 (circuit) et D07 (versement).

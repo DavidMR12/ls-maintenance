@@ -183,11 +183,23 @@ describe("rapports d'activité : commandes", () => {
     base.set("activites_taches/t1", { ...t, etat: "prise" });
     base.set("activites_taches/t2", { ...t, etat: "realisee" });
     const now = Date.parse("2026-11-03T08:00:00Z");
-    expect(await tournerRappelsTaches(now)).toEqual({ taches: 1 });
+    expect(await tournerRappelsTaches(now)).toEqual({ taches: 1, direction: 0 });
     expect(envoyer.mock.calls.map((c) => c[0])).toEqual([["e"], ["r"]]);
     expect(envoyer.mock.calls[1][1].corps).toMatch(/KONE/);
     expect(base.get("activites_taches/t1").relanceLe).toBe("2026-11-03");
-    expect(await tournerRappelsTaches(now)).toEqual({ taches: 0 });
+    expect(await tournerRappelsTaches(now)).toEqual({ taches: 0, direction: 0 });
+  });
+  it("alerte à la Direction : comptes DG actifs, une seule fois par tâche", async () => {
+    envoyer.mockClear();
+    base.set("utilisateurs/dg1", { roleCaisse: "DG" });
+    base.set("utilisateurs/dg2", { roleCaisse: "DG", actif: false });
+    base.set("utilisateurs/raf", { roleCaisse: "RAF" });
+    base.set("activites_taches/t1", { titre: "Livrer le gravier", echeance: "2026-10-16", etat: "prise", uid: "e", nom: "KONE", par: { uid: "r", nom: "R" }, histo: [] });
+    const now = Date.parse("2026-11-03T08:00:00Z");
+    expect(await tournerRappelsTaches(now)).toEqual({ taches: 0, direction: 1 });
+    expect(envoyer.mock.calls.map((c) => c[0])).toEqual([["dg1"]]);
+    expect(envoyer.mock.calls[0][1].corps).toMatch(/KONE.*18 j/);
+    expect(await tournerRappelsTaches(Date.parse("2026-11-06T08:00:00Z"))).toMatchObject({ direction: 0 });
   });
   it("la RAF ne valide pas sa propre ligne ; la Direction le peut", async () => {
     const { id } = await C.enregistrerActivite(req("raf", "RAF", { code: "TRE01", statut: "en_cours", resultat: "Lot préparé, non payé" }));

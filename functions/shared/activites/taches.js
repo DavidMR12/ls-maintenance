@@ -26,6 +26,10 @@ export function planRappels(taches, aujourdhui) {
   return { dues, personnes: grouper(dues.filter((t) => !t.sansCompte && t.etat !== "bloquee"), (t) => t.uid), responsables: grouper(dues.filter((t) => t.par?.uid), (t) => t.par.uid) };
 }
 
+/** Deux semaines de retard : la Direction est alertée, une seule fois par tâche ; les rappels habituels continuent */
+export const JOURS_ALERTE_DIRECTION = 14;
+export const alertesDirection = (taches, aujourdhui) => taches.filter((t) => ETATS_RAPPEL.includes(t.etat) && !t.alerteDirection && joursDeRetard(t, aujourdhui) >= JOURS_ALERTE_DIRECTION);
+
 const texte = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const dateValide = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""));
 

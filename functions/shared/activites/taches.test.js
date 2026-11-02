@@ -1,6 +1,6 @@
 // Tâches affectées (ACT-03)
 import { describe, it, expect } from "vitest";
-import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheEnRetard, rappelDu, joursDeRetard, planRappels } from "./taches.js";
+import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheEnRetard, rappelDu, joursDeRetard, planRappels, alertesDirection } from "./taches.js";
 
 describe("tâches affectées", () => {
   it("une tâche a un intitulé et une échéance à venir", () => {
@@ -44,6 +44,11 @@ describe("tâches affectées", () => {
     expect(p.dues.map((t) => t.id)).toEqual(["1", "2", "3", "4"]);
     expect(p.personnes.map((x) => [x.uid, x.taches.length])).toEqual([["e", 2]]);
     expect(p.responsables.map((x) => [x.uid, x.taches.length])).toEqual([["r", 4]]);
+  });
+  it("alerte à la Direction dès 14 jours de retard, une seule fois, jamais pour une tâche réalisée", () => {
+    const t = { etat: "bloquee", echeance: "2026-10-20" };
+    const ids = (l) => alertesDirection(l, "2026-11-03").map((x) => x.id);
+    expect(ids([{ ...t, id: "14j" }, { ...t, id: "13j", echeance: "2026-10-21" }, { ...t, id: "deja", alerteDirection: "2026-11-02" }, { ...t, id: "faite", etat: "realisee" }])).toEqual(["14j"]);
   });
   it("droits et retard", () => {
     const t = { uid: "e", par: { uid: "r" } };
