@@ -19,10 +19,17 @@ export const joursDeRetard = (t, aujourdhui) => Math.round((Date.parse(`${aujour
 /** Rappel 1, 3 et 7 jours après l'échéance, puis chaque semaine : assez pour ne rien oublier, sans devenir un bruit quotidien */
 export const rappelDu = (jours) => jours === 1 || jours === 3 || (jours >= 7 && jours % 7 === 0);
 
+const grouper = (liste, cle) => Object.values(liste.reduce((g, t) => { (g[cle(t)] ||= { uid: cle(t), taches: [] }).taches.push(t); return g; }, {}));
+
+/** La veille de l'échéance : une fois, à qui doit agir ; une tâche bloquée attend le responsable, une tâche affectée le jour même vient d'être notifiée */
+export function planVeille(taches, aujourdhui) {
+  const dues = taches.filter((t) => ["affectee", "prise"].includes(t.etat) && !t.rappelVeille && joursDeRetard(t, aujourdhui) === -1 && new Date(t.at).toISOString().slice(0, 10) < aujourdhui);
+  return { dues, destinataires: grouper(dues, (t) => (t.sansCompte ? t.par.uid : t.uid)) };
+}
+
 /** Rappels du jour, regroupés par destinataire. Une tâche bloquée attend le responsable, pas la personne ; une personne sans compte passe par son responsable. */
 export function planRappels(taches, aujourdhui) {
   const dues = taches.filter((t) => ETATS_RAPPEL.includes(t.etat) && t.relanceLe !== aujourdhui && rappelDu(joursDeRetard(t, aujourdhui)));
-  const grouper = (liste, cle) => Object.values(liste.reduce((g, t) => { (g[cle(t)] ||= { uid: cle(t), taches: [] }).taches.push(t); return g; }, {}));
   return { dues, personnes: grouper(dues.filter((t) => !t.sansCompte && t.etat !== "bloquee"), (t) => t.uid), responsables: grouper(dues.filter((t) => t.par?.uid), (t) => t.par.uid) };
 }
 

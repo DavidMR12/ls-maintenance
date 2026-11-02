@@ -13,7 +13,7 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { metierDe, nettoyerActivite, controlerActivite, peutDeciderActivite, metiersValides, metiersAssistes, nettoyerParticipants, peutValiderActivites, peutAssisterActivites, SITUATIONS_SANS_ACTIVITE } from "./shared/activites/index.js";
-import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheOuverte, planRappels, alertesDirection, joursDeRetard, ETATS_RAPPEL } from "./shared/activites/taches.js";
+import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheOuverte, planRappels, planVeille, alertesDirection, joursDeRetard, ETATS_RAPPEL } from "./shared/activites/taches.js";
 import { favoriDepuis, ajouterFavori, brouillonsDeLaVeille, suggestionsCaisse, suggestionsMaintenance, suggestionsConvois } from "./shared/activites/prefill.js";
 import { envoyer } from "./pointage.js";
 import { horloge, idJour, ID_PARTICIPANTS } from "./shared/pointage/index.js";
@@ -213,13 +213,16 @@ export async function tournerRappelsTaches(maintenant = Date.now()) {
   await Promise.all(personnes.map((p) => prevenir([p.uid], { titre: "Tâche en retard", corps: p.taches.map(retard).join(" ; "), tag: `taches-retard-${date}` })));
   await Promise.all(responsables.map((p) => prevenir([p.uid], { titre: `${p.taches.length} tâche(s) affectée(s) en retard`, corps: p.taches.map((t) => `${t.nom} : ${retard(t)}${t.etat === "bloquee" ? ", bloquée" : ""}`).join(" ; "), tag: `taches-retard-resp-${date}` })));
   await Promise.all(dues.map((t) => db().doc(`activites_taches/${t.id}`).update({ relanceLe: date })));
+  const veille = planVeille(taches, date);
+  await Promise.all(veille.destinataires.map((p) => prevenir([p.uid], { titre: "Tâche à finir demain", corps: p.taches.map((t) => (t.sansCompte ? `${t.nom} : ${t.titre}` : t.titre)).join(" ; "), tag: `taches-veille-${date}` })));
+  await Promise.all(veille.dues.map((t) => db().doc(`activites_taches/${t.id}`).update({ rappelVeille: date })));
   const graves = alertesDirection(taches, date);
   if (graves.length) {
     const direction = (await db().collection("utilisateurs").where("roleCaisse", "==", "DG").get()).docs.filter((d) => d.data().actif !== false).map((d) => d.id);
     await prevenir(direction, { titre: `${graves.length} tâche(s) en retard de plus de deux semaines`, corps: graves.map((t) => `${t.nom} : ${retard(t)}, affectée par ${t.par?.nom}${t.etat === "bloquee" ? ", bloquée" : ""}`).join(" ; "), tag: `taches-direction-${date}` });
     await Promise.all(graves.map((t) => db().doc(`activites_taches/${t.id}`).update({ alerteDirection: date })));
   }
-  return { taches: dues.length, direction: graves.length };
+  return { taches: dues.length, veille: veille.dues.length, direction: graves.length };
 }
 export const rappelsTachesActivite = onSchedule({ schedule: "0 8 * * *", timeZone: "Africa/Abidjan", region: "europe-west1", timeoutSeconds: 300 }, () => tournerRappelsTaches());
 
