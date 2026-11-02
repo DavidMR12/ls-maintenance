@@ -103,6 +103,7 @@ export const ETATS_ACTIVITE = {
   soumise: { libelle: "À valider", classe: "bg-amber-100 text-amber-900" },
   validee: { libelle: "Validée", classe: "bg-emerald-100 text-emerald-800" },
   retournee: { libelle: "Retournée", classe: "bg-red-100 text-red-800" },
+  contestee: { libelle: "Participation contestée", classe: "bg-slate-200 text-slate-700" },
 };
 
 const sansAccent = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
@@ -138,8 +139,19 @@ export function metiersValides(p) {
     ...(metier === "hse" && /RHSE|RESPONSABLE/.test(sansAccent(p?.poste)) ? ["hse"] : [])])];
 }
 export const peutValiderActivites = (p) => metiersValides(p).length > 0;
-/** Jamais sa propre ligne, ni celle qu'on a saisie pour quelqu'un (ORG-08) */
-export const peutDeciderActivite = (p, l) => metiersValides(p).includes(l?.metier) && l?.uid !== p?.uid && l?.saisiePar?.uid !== p?.uid;
+/** Jamais sa propre ligne, ni celle qu'on a saisie pour quelqu'un, ni une activité à laquelle on a participé (ORG-08).
+ *  Activité commune (ACT-02) : seule la ligne d'origine se décide, la décision vaut pour les participants. */
+export const peutDeciderActivite = (p, l) => metiersValides(p).includes(l?.metier) && l?.uid !== p?.uid && l?.saisiePar?.uid !== p?.uid
+  && !l?.communeDe && !(l?.participants || []).some((x) => x.uid === p?.uid);
+
+export const MAX_PARTICIPANTS = 30;
+/** Autres participants d'une activité commune : noms sans doublon, sans l'auteur */
+export function nettoyerParticipants(liste, auteur) {
+  if (!Array.isArray(liste)) return [];
+  const noms = [...new Set(liste.map((n) => String(n ?? "").trim()).filter((n) => n && n !== auteur))];
+  if (noms.length > MAX_PARTICIPANTS) throw new Error(`${MAX_PARTICIPANTS} participants au plus.`);
+  return noms;
+}
 
 /** Saisie assistée : le responsable du terrain pour une personne sans téléphone (les 46 chauffeurs de Tongon n'ont pas de compte) */
 export const metiersAssistes = (p) => (["DG", "OPS", "N1"].includes(p?.roleCaisse) || p?.support || metierDe(p) === "superviseur" ? TERRAIN : metiersValides(p).filter((m) => TERRAIN.includes(m)));

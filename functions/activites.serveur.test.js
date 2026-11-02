@@ -144,6 +144,39 @@ describe("rapports d'activité : commandes", () => {
     base.set("activites/v1", { uid: "c1", date: "2020-01-01", metier: "coursier", code: "COU01", champs: { destination: "Banque" }, resultat: "Remis" });
     expect((await C.aidesActivites(req("c1", "COURSIER"))).veille).toMatchObject({ date: "2020-01-01", brouillons: [{ code: "COU01" }] });
   });
+  it("ACT-02 : activité commune : une ligne d'origine, une copie par participant, une seule décision, contestation possible", async () => {
+    envoyer.mockClear();
+    base.set("utilisateurs/c2", { nom: "KONE", poste: "COURSIER" });
+    base.set("utilisateurs/c3", { nom: "BA", poste: "COURSIER" });
+    base.set("caisse_config/personnel", { personnel: [{ nom: "KONE", poste: "COURSIER" }, { nom: "BA", poste: "COURSIER" }, { nom: "SANS TEL", poste: "CHAUFFEUR" }] });
+    const reunion = { code: "COU08", champs: { objet: "Réunion de site" }, statut: "terminee", resultat: "Compte rendu remis", participants: ["KONE", "BA", "SANS TEL"] };
+    const { id } = await C.enregistrerActivite(req("c1", "COURSIER", reunion));
+    const o = base.get(`activites/${id}`);
+    expect(o.participants.map((p) => p.nom)).toEqual(["KONE", "BA", "SANS TEL"]);
+    expect(o.liees).toHaveLength(3);
+    const [k, b] = o.liees;
+    expect(base.get(`activites/${k}`)).toMatchObject({ uid: "c2", communeDe: id, etat: "soumise", resultat: "Compte rendu remis" });
+    expect((await C.listerActivites(req("raf", "RAF"))).aValider.map((l) => l.id)).toEqual([id]);
+    await expect(C.decisionActivite(req("raf", "RAF", { id: k, decision: "valider" }))).rejects.toThrow(/responsable/);
+    await expect(C.enregistrerActivite(req("c2", "COURSIER", { ...reunion, id: k, resultat: "Je change le résultat" }))).rejects.toThrow(/commune/);
+    await C.contesterParticipation(req("c3", "COURSIER", { id: b, motif: "J'étais à la banque" }));
+    expect(base.get(`activites/${b}`).etat).toBe("contestee");
+    expect(base.get(`activites/${id}`).participants.map((p) => p.nom)).toEqual(["KONE", "SANS TEL"]);
+    await C.enregistrerActivite(req("c1", "COURSIER", { ...reunion, id, resultat: "Compte rendu corrigé" }));
+    expect(base.get(`activites/${k}`).resultat).toBe("Compte rendu corrigé");
+    await C.decisionActivite(req("raf", "RAF", { id, decision: "valider" }));
+    expect(base.get(`activites/${k}`).etat).toBe("validee");
+    expect(base.get(`activites/${b}`).etat).toBe("contestee");
+    await expect(C.contesterParticipation(req("c2", "COURSIER", { id: k, motif: "Trop tard pour moi" }))).rejects.toThrow(/décidée/);
+  });
+  it("ACT-02 : un participant en repos bloque l'envoi, rien n'est écrit", async () => {
+    const { horloge } = await import("./shared/pointage/index.js");
+    base.set("caisse_config/personnel", { personnel: [{ nom: "KONE", poste: "COURSIER" }] });
+    base.set("pointage_equipes/tous", { membres: [{ nom: "KONE", cle: "k" }] });
+    base.set(`pointage_jours/${horloge(Date.now()).date}_k`, { situation: "malade" });
+    await expect(C.enregistrerActivite(req("c1", "COURSIER", { ...ligne, participants: ["KONE"] }))).rejects.toThrow(/KONE/);
+    expect([...base.keys()].filter((k) => k.startsWith("activites/"))).toEqual([]);
+  });
   it("la RAF ne valide pas sa propre ligne ; la Direction le peut", async () => {
     const { id } = await C.enregistrerActivite(req("raf", "RAF", { code: "TRE01", statut: "en_cours", resultat: "Lot préparé, non payé" }));
     await expect(C.decisionActivite(req("raf", "RAF", { id, decision: "valider" }))).rejects.toThrow(/propre/);

@@ -5,11 +5,13 @@
 // Chacun saisit pour lui-même, à la date du jour ; un responsable du terrain peut saisir pour une personne sans téléphone (`saisiePar`).
 // Le responsable du métier valide ou retourne chaque ligne, jamais la sienne ni celle qu'il a saisie. Les responsables lisent par commande.
 //   activites/… aussi : source, application, verrou (ligne préremplie, ACT-07 : le fait d'origine est écrit ici et ne se modifie pas)
+//   activites/… aussi : activité commune (ACT-02) : une seule ligne d'origine (participants, liees) porte le livrable et se décide ;
+//   chaque participant a une copie (communeDe) dans son rapport, qui suit la décision et ne compte jamais comme un livrable de plus
 //   activites_favoris/{uid}  { liste } : favoris de la personne (ACT-02)
 //   activites_taches/{id}  { titre, consigne, echeance, uid, nom, metier, sansCompte, par, at, etat, blocage, ligne, histo } : tâches affectées (ACT-03), lues par commande
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { metierDe, nettoyerActivite, controlerActivite, peutDeciderActivite, metiersValides, metiersAssistes, peutValiderActivites, peutAssisterActivites, SITUATIONS_SANS_ACTIVITE } from "./shared/activites/index.js";
+import { metierDe, nettoyerActivite, controlerActivite, peutDeciderActivite, metiersValides, metiersAssistes, nettoyerParticipants, peutValiderActivites, peutAssisterActivites, SITUATIONS_SANS_ACTIVITE } from "./shared/activites/index.js";
 import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheOuverte } from "./shared/activites/taches.js";
 import { favoriDepuis, ajouterFavori, brouillonsDeLaVeille, suggestionsCaisse, suggestionsMaintenance, suggestionsConvois } from "./shared/activites/prefill.js";
 import { envoyer } from "./pointage.js";
@@ -54,7 +56,7 @@ async function controlerJour(date, nom, uid) {
   const m = membres.find((x) => x.uid === uid || x.nom === nom);
   if (!m) return;
   const j = (await db().doc(`pointage_jours/${idJour(date, m.cle)}`).get()).data();
-  if (SITUATIONS_SANS_ACTIVITE.includes(j?.situation)) refus("Cette personne est déclarée en repos, malade ou en congé aujourd'hui : pas d'activité à enregistrer.");
+  if (SITUATIONS_SANS_ACTIVITE.includes(j?.situation)) refus(`${nom} est déclaré(e) en repos, malade ou en congé aujourd'hui : pas d'activité à enregistrer.`);
 }
 
 /** Nouvelle ligne, ou reprise d'une ligne de la personne (ou saisie pour elle) qui n'est pas encore validée */
@@ -76,6 +78,7 @@ async function enregistrerActivite(request) {
   const now = Date.now();
   const auteur = { uid: u.uid, nom: u.nom };
   const preuve = preuvePropre(v.preuve);
+  if (existante?.exists && existante.data().communeDe) refus("Activité commune : seule la personne qui l'a saisie peut la corriger.");
   // ACT-03 : la ligne documente une tâche affectée ; sans tâche, c'est une activité imprévue
   const idTache = existante?.exists ? existante.data().tache : v.tache;
   const refTache = idTache ? db().doc(`activites_taches/${String(idTache).slice(0, 60)}`) : null;
@@ -95,13 +98,22 @@ async function enregistrerActivite(request) {
     if (s.data().etat === "validee") refus("Cette activité est déjà validée.");
     await suiteTache(ref.id);
     await ref.update({ ...l, ...(preuve ? { preuve } : {}), etat: "soumise", decision: null, histo: FieldValue.arrayUnion({ at: now, par: auteur, action: "Corrigée" }) });
+    await Promise.all((s.data().liees || []).map((id) => db().doc(`activites/${id}`).update({ ...l, etat: "soumise", decision: null })));
     return { ok: true, id: ref.id };
   }
   const date = horloge(now).date;
   await controlerJour(date, pour?.nom || u.nom, pour?.uid || u.uid);
+  let noms = [];
+  if (!pour) { try { noms = nettoyerParticipants(v.participants, u.nom); } catch (e) { refus(e.message, "invalid-argument"); } }
+  const participants = await Promise.all(noms.map(personneDe));
+  for (const p of participants) await controlerJour(date, p.nom, p.uid);
+  const liens = participants.map(() => db().collection("activites").doc());
   const ref = db().collection("activites").doc();
   await suiteTache(ref.id);
-  await ref.set({ ...l, date, uid: pour?.uid || u.uid, nom: pour?.nom || u.nom, metier, preuve, etat: "soumise", decision: null, saisiePar: pour ? auteur : null, tache: refTache?.id || null, tacheTitre: tache?.titre || null, source: origine?.source || null, application: origine?.application || null, verrou: origine?.verrou || null, at: now, histo: [{ at: now, par: auteur, action: pour ? "Saisie pour la personne" : "Soumise" }] });
+  await ref.set({ ...l, date, uid: pour?.uid || u.uid, nom: pour?.nom || u.nom, metier, preuve, etat: "soumise", decision: null, saisiePar: pour ? auteur : null, tache: refTache?.id || null, tacheTitre: tache?.titre || null, source: origine?.source || null, application: origine?.application || null, verrou: origine?.verrou || null,
+    participants: participants.map((p) => ({ uid: p.uid, nom: p.nom })), liees: liens.map((r) => r.id), at: now, histo: [{ at: now, par: auteur, action: pour ? "Saisie pour la personne" : "Soumise" }] });
+  await Promise.all(participants.map((p, i) => liens[i].set({ ...l, date, uid: p.uid, nom: p.nom, metier, preuve, etat: "soumise", decision: null, communeDe: ref.id, auteurCommune: auteur, at: now, histo: [{ at: now, par: auteur, action: "Participation déclarée" }] })));
+  if (participants.length) await prevenir(participants.map((p) => p.uid), { titre: "Activité commune", corps: `${u.nom} vous a indiqué(e) comme participant(e) : ${l.libelle}.`, tag: `commune-${ref.id}` });
   return { ok: true, id: ref.id };
 }
 
@@ -216,6 +228,23 @@ async function listerTaches(request) {
   return { miennes: lire(a), affectees: lire(b), aujourdhui: horloge(Date.now()).date };
 }
 
+/** Une personne déclarée à tort se retire : la ligne d'origine ne la porte plus, sa copie reste comme trace */
+async function contesterParticipation(request) {
+  const u = await utilisateur(request);
+  const motif = String(request.data?.motif ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (motif.length < 4) refus("Indiquer le motif.", "invalid-argument");
+  const ref = db().doc(`activites/${String(request.data?.id || "x").slice(0, 60)}`);
+  const s = await ref.get();
+  if (!s.exists || s.data().uid !== u.uid || !s.data().communeDe) refus("Participation introuvable.", "not-found");
+  if (s.data().etat !== "soumise") refus("Cette activité a déjà été décidée.");
+  const refOrigine = db().doc(`activites/${s.data().communeDe}`);
+  const o = (await refOrigine.get()).data();
+  await ref.update({ etat: "contestee", motif });
+  await refOrigine.update({ participants: (o.participants || []).filter((p) => p.uid !== u.uid), liees: (o.liees || []).filter((id) => id !== ref.id), contestations: [...(o.contestations || []), { nom: u.nom, motif, at: Date.now() }] });
+  await prevenir([o.uid], { titre: "Participation contestée", corps: `${u.nom} : ${o.libelle}. ${motif}`, tag: `commune-${refOrigine.id}` });
+  return { ok: true };
+}
+
 /** Lignes que la personne doit décider, et celles qu'elle a saisies pour d'autres */
 async function listerActivites(request) {
   const u = await utilisateur(request);
@@ -246,9 +275,10 @@ async function decisionActivite(request) {
     const tache = refTache ? await tx.get(refTache) : null;
     const suite = tache?.exists ? apresDecision(tache.data(), ref.id, valider) : null;
     if (suite) tx.update(refTache, suite);
+    for (const id of s.data().liees || []) tx.update(db().doc(`activites/${id}`), { etat: valider ? "validee" : "retournee", decision });
     tx.update(ref, { etat: valider ? "validee" : "retournee", decision, histo: FieldValue.arrayUnion({ at: decision.at, par: decision.par, action: valider ? "Validée" : "Retournée", motif }) });
   });
   return { ok: true };
 }
 
-export const COMMANDES_ACTIVITES = { enregistrerActivite, listerActivites, decisionActivite, affecterTache, agirTache, listerTaches, aidesActivites, enregistrerFavori, retirerFavori };
+export const COMMANDES_ACTIVITES = { enregistrerActivite, listerActivites, decisionActivite, affecterTache, agirTache, listerTaches, aidesActivites, enregistrerFavori, retirerFavori, contesterParticipation };

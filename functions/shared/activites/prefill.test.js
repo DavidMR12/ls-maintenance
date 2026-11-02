@@ -19,7 +19,7 @@ describe("favoris et préremplissage", () => {
   });
   it("reprise de la dernière journée : un brouillon par activité, sans ce qui vient de l'application ou d'une tâche", () => {
     const base = { metier: "chauffeur", code: "CHA01", champs: { camion: "AA-1" } };
-    const lignes = [{ ...base, date: "2026-11-01" }, { ...base, date: "2026-11-01", resultat: "autre" }, { ...base, date: "2026-11-01", code: "CHA06" }, { ...base, date: "2026-11-01", code: "CHA02", source: "convoi:1" }, { ...base, date: "2026-10-30", code: "CHA07" }, { ...base, date: "2026-11-02", code: "CHA05" }];
+    const lignes = [{ ...base, date: "2026-11-01" }, { ...base, date: "2026-11-01", resultat: "autre" }, { ...base, date: "2026-11-01", code: "CHA06" }, { ...base, date: "2026-11-01", code: "CHA02", source: "convoi:1" }, { ...base, date: "2026-11-01", code: "CHA08", communeDe: "o" }, { ...base, date: "2026-10-30", code: "CHA07" }, { ...base, date: "2026-11-02", code: "CHA05" }];
     const r = brouillonsDeLaVeille(lignes, "2026-11-02", "chauffeur");
     expect(r.date).toBe("2026-11-01");
     expect(r.brouillons.map((b) => b.code)).toEqual(["CHA01", "CHA06"]);

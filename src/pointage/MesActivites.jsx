@@ -3,6 +3,7 @@
 // saisie assistée pour le personnel sans téléphone. Logique : functions/shared/activites/index.js ; commandes : functions/activites.js. Réseau obligatoire.
 // =============================================================
 import Select from "../Select";
+import ListeCoches from "../ListeCoches";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Camera, Check, Loader2, Play, Star, X } from "lucide-react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
@@ -17,7 +18,7 @@ import { ETATS_TACHE, tacheEnRetard, tacheOuverte, nettoyerTache, controlerTache
 const JOURS_AFFICHES = 14;
 const depuis = () => new Date(Date.now() - JOURS_AFFICHES * 86400000).toISOString().slice(0, 10);
 const jourFr = (d) => String(d || "").split("-").reverse().join("/");
-const VIDE = { id: null, code: "", champs: {}, debut: "", fin: "", statut: "terminee", resultat: "", motif: "" };
+const VIDE = { id: null, code: "", champs: {}, debut: "", fin: "", statut: "terminee", resultat: "", motif: "", participants: [] };
 
 function suivre(contraintes, callback) {
   return onSnapshot(query(collection(db, "activites"), where("date", ">=", depuis()), ...contraintes),
@@ -30,6 +31,9 @@ const Details = ({ a }) => (
     <div className="text-sm">{STATUTS_ACTIVITE[a.statut]} : {a.resultat}</div>
     {a.motif && <div className="text-xs text-amber-800">Motif : {a.motif}</div>}
     {a.application && <div className="text-xs font-bold text-emerald-700">Issu de l'application : {a.application}</div>}
+    {a.communeDe && <div className="text-xs font-bold text-slate-600">Activité commune saisie par {a.auteurCommune?.nom}</div>}
+    {a.participants?.length > 0 && <div className="text-xs font-bold text-slate-600">Activité commune, avec : {a.participants.map((p) => p.nom).join(", ")}</div>}
+    {(a.contestations || []).map((c) => <div key={c.at} className="text-xs font-bold text-red-700">Contestée par {c.nom} : {c.motif}</div>)}
     {a.tacheTitre && <div className="text-xs font-bold text-ls-blue-700">Tâche affectée : {a.tacheTitre}</div>}
     {a.saisiePar && <div className="text-xs text-slate-500">Saisie par {a.saisiePar.nom}</div>}
     {a.preuve?.url && <a href={a.preuve.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-ls-blue-700">Voir la preuve</a>}
@@ -60,7 +64,9 @@ export default function MesActivites({ session, onToast }) {
   );
 }
 
-function ListeLignes({ titre, lignes, onCorriger }) {
+function ListeLignes({ titre, lignes, onCorriger, onContester }) {
+  const [contestee, setContestee] = useState(null);
+  const [motif, setMotif] = useState("");
   return (
     <Carte titre={titre}>
       {!lignes ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : !lignes.length ? <p className="text-xs text-slate-500">Aucune activité pour l'instant.</p> : lignes.map((x) => (
@@ -68,9 +74,16 @@ function ListeLignes({ titre, lignes, onCorriger }) {
           <div className="flex items-center justify-between gap-2"><b className="text-sm min-w-0 truncate">{jourFr(x.date)} · {x.saisiePar ? `${x.nom} · ` : ""}{x.libelle}</b><Etat etat={x.etat} /></div>
           <Details a={x} />
           {x.etat === "retournee" && <p className="text-xs font-bold text-red-700">Retournée par {x.decision?.par?.nom} : {x.decision?.motif}</p>}
-          {x.etat !== "validee" && <button onClick={() => onCorriger(x)} className="text-xs font-bold text-ls-blue-700">Corriger</button>}
+          {x.etat !== "validee" && x.etat !== "contestee" && !x.communeDe && <button onClick={() => onCorriger(x)} className="text-xs font-bold text-ls-blue-700">Corriger</button>}
+          {x.etat === "soumise" && x.communeDe && onContester && <button onClick={() => setContestee(x)} className="text-xs font-bold text-red-700">Je n'y ai pas participé</button>}
         </div>
       ))}
+      {contestee && (
+        <Fenetre titre="Je n'y ai pas participé" onClose={() => setContestee(null)}>
+          <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
+          <button disabled={motif.trim().length < 4} onClick={async () => { await onContester(contestee, motif); setContestee(null); setMotif(""); }} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Confirmer</button>
+        </Fenetre>
+      )}
     </Carte>
   );
 }
@@ -177,6 +190,10 @@ function MaSaisie({ session, metier, taches, onChange, onToast }) {
   useEffect(() => { rechargerAides(); }, [rechargerAides]);
   useEffect(() => suivre([where("uid", "==", session.uid)], setListe), [session.uid]);
   const ouvertes = (taches?.miennes || []).filter(tacheOuverte);
+  const contester = async (x, motif) => {
+    try { await commandePointage("contesterParticipation", { id: x.id, motif }); onToast("Participation retirée"); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+  };
   return (
     <>
       {ouvertes.length > 0 && (
@@ -191,7 +208,7 @@ function MaSaisie({ session, metier, taches, onChange, onToast }) {
       )}
       <AidesSaisie aides={aides} setV={setV} onChange={rechargerAides} onToast={onToast} />
       <Formulaire metier={metier} v={v} setV={setV} vehicule={aides?.vehicule} onFavori={rechargerAides} onToast={onToast} onEnregistre={() => { onChange(); rechargerAides(); }} />
-      <ListeLignes titre={`Mes activités (${JOURS_AFFICHES} derniers jours)`} lignes={liste} onCorriger={(x) => setV({ ...VIDE, ...x, motif: x.motif || "" })} />
+      <ListeLignes titre={`Mes activités (${JOURS_AFFICHES} derniers jours)`} lignes={liste} onContester={contester} onCorriger={(x) => setV({ ...VIDE, ...x, motif: x.motif || "" })} />
     </>
   );
 }
@@ -285,12 +302,15 @@ function Formulaire({ metier, pour, v, setV, vehicule, onFavori, onToast, onEnre
     setEnvoi(true);
     try {
       const preuve = photo ? await envoyerPhotoPointage(photo) : null;
-      await commandePointage("enregistrerActivite", { ...nettoyerActivite(v, metier), id: v.id, pour, preuve, tache: v.tache, source: v.source });
+      await commandePointage("enregistrerActivite", { ...nettoyerActivite(v, metier), id: v.id, pour, preuve, tache: v.tache, source: v.source, participants: v.id ? undefined : v.participants });
       onToast(v.id ? "✅ Activité corrigée" : "✅ Activité enregistrée");
       setV(VIDE); setPhoto(null); onEnregistre?.();
     } catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(false); }
   };
   const figee = !!v.source;
+  const [personnel, setPersonnel] = useState(undefined);
+  useEffect(() => suivrePersonnel(setPersonnel), []);
+  const autres = useMemo(() => (personnel?.personnel || []).map((p) => ({ valeur: p.nom, libelle: `${p.nom}${p.poste ? ` — ${p.poste}` : ""}` })).sort((x, y) => x.valeur.localeCompare(y.valeur)), [personnel]);
   const choisir = (code) => {
     const c = activiteDe(metier, code);
     const k = vehicule && !pour ? c?.champs.find((x) => ["camion", "engin"].includes(x.k))?.k : null;
@@ -334,6 +354,11 @@ function Formulaire({ metier, pour, v, setV, vehicule, onFavori, onToast, onEnre
           </Champ>
           {["bloquee", "annulee"].includes(v.statut) && <Champ label="Motif" requis><input value={v.motif} onChange={(e) => setV({ ...v, motif: e.target.value })} className={classeChamp} /></Champ>}
           <Champ label="Résultat obtenu" requis><input value={v.resultat} onChange={(e) => setV({ ...v, resultat: e.target.value })} className={classeChamp} /></Champ>
+          {!pour && !v.id && autres.length > 0 && (
+            <Champ label="Activité commune : autres participants">
+              <ListeCoches options={autres} valeurs={v.participants || []} onChange={(participants) => setV({ ...v, participants })} vide="Personne d'autre" className={classeChamp} />
+            </Champ>
+          )}
           {a.preuve && (
             <label className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-dashed text-sm font-bold cursor-pointer ${photo ? "border-emerald-400 text-emerald-700 bg-emerald-50" : "border-slate-300 text-slate-600"}`}>
               <Camera className="w-4 h-4" /> {photo ? "Preuve jointe" : `Preuve (facultative) : ${a.preuve}`}

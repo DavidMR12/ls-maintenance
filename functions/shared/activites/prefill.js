@@ -36,7 +36,7 @@ export function brouillonsDeLaVeille(lignes, aujourdhui, metier) {
   if (!date) return { date: null, brouillons: [] };
   const vus = new Set();
   const brouillons = [];
-  for (const l of lignes.filter((x) => x.date === date && x.metier === metier && !x.source && !x.tache)) {
+  for (const l of lignes.filter((x) => x.date === date && x.metier === metier && !x.source && !x.tache && !x.communeDe)) {
     const f = favoriDepuis(l, metier);
     if (f && !vus.has(signature(f))) { vus.add(signature(f)); brouillons.push(f); }
   }

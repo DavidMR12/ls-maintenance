@@ -1,6 +1,6 @@
 // Rapports d'activité : catalogue, métier, contrôles (ACT-01, ACT-05, ACT-06, REC10, REC11)
 import { describe, it, expect } from "vitest";
-import { CATALOGUE, METIERS, metierDe, metiersValides, peutValiderActivites, peutDeciderActivite, peutAssisterActivites, nettoyerActivite, controlerActivite } from "./index.js";
+import { CATALOGUE, METIERS, metierDe, metiersValides, peutValiderActivites, peutDeciderActivite, peutAssisterActivites, nettoyerActivite, controlerActivite, nettoyerParticipants, MAX_PARTICIPANTS } from "./index.js";
 
 describe("rapports d'activité", () => {
   it("catalogue du cahier : huit tâches coursier ; métier tiré du rôle ; aucun champ de montant", () => {
@@ -34,6 +34,15 @@ describe("rapports d'activité", () => {
     expect(metiersValides({ poste: "RESPONSABLE MAINTENANCE ET PARC", roleCaisse: "TECH", roleMaintenance: "responsable" })).toEqual(["maintenance"]);
     expect(metiersValides({ poste: "ASSISTANTE COMPTABLE", roleCaisse: "CAISSE", roleMaintenance: "responsable" })).toEqual([]);
     expect([peutAssisterActivites(sup), peutAssisterActivites({ roleCaisse: "RAF" }), peutAssisterActivites({ roleCaisse: "CAISSE" })]).toEqual([true, true, false]);
+  });
+  it("ACT-02 : participants sans doublon ni auteur ; seule la ligne d'origine se décide, pas par un participant", () => {
+    expect(nettoyerParticipants([" A ", "A", "MOI", "", "B"], "MOI")).toEqual(["A", "B"]);
+    expect(nettoyerParticipants(undefined, "MOI")).toEqual([]);
+    expect(() => nettoyerParticipants(Array.from({ length: MAX_PARTICIPANTS + 1 }, (_, i) => `P${i}`), "MOI")).toThrow(/au plus/);
+    const dg = { uid: "d", roleCaisse: "DG" };
+    expect(peutDeciderActivite(dg, { metier: "rh", uid: "x", communeDe: "o" })).toBe(false);
+    expect(peutDeciderActivite(dg, { metier: "rh", uid: "x", participants: [{ uid: "d" }] })).toBe(false);
+    expect(peutDeciderActivite(dg, { metier: "rh", uid: "x", participants: [{ uid: "e" }] })).toBe(true);
   });
   it("production avec son unité imposée ; heures dans l'ordre", () => {
     const ctl = (v, m = "chauffeur") => controlerActivite(nettoyerActivite({ statut: "terminee", resultat: "Livré à la mine", ...v }, m), m);
