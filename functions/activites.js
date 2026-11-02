@@ -13,7 +13,7 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { metierDe, nettoyerActivite, controlerActivite, peutDeciderActivite, metiersValides, metiersAssistes, nettoyerParticipants, peutValiderActivites, peutAssisterActivites, SITUATIONS_SANS_ACTIVITE } from "./shared/activites/index.js";
-import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheOuverte, planRappels, planVeille, alertesDirection, joursDeRetard, ETATS_RAPPEL } from "./shared/activites/taches.js";
+import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheOuverte, modifierEcheance, planRappels, planVeille, alertesDirection, joursDeRetard, ETATS_RAPPEL } from "./shared/activites/taches.js";
 import { favoriDepuis, ajouterFavori, brouillonsDeLaVeille, suggestionsCaisse, suggestionsMaintenance, suggestionsConvois } from "./shared/activites/prefill.js";
 import { envoyer } from "./pointage.js";
 import { horloge, idJour, ID_PARTICIPANTS } from "./shared/pointage/index.js";
@@ -243,6 +243,22 @@ async function agirTache(request) {
   return { ok: true };
 }
 
+/** Nouvelle échéance : par la personne qui a affecté la tâche, ou la Direction */
+async function modifierEcheanceTache(request) {
+  const u = await utilisateur(request);
+  const { id, echeance, motif } = request.data || {};
+  const ref = db().doc(`activites_taches/${String(id || "x").slice(0, 60)}`);
+  const t = (await ref.get()).data();
+  if (!t) refus("Tâche introuvable.", "not-found");
+  if (!peutAnnulerTache(u, t)) refus("Réservé à la personne qui a affecté la tâche et à la Direction.", "permission-denied");
+  let suite;
+  try { suite = modifierEcheance(t, echeance, motif, horloge(Date.now()).date); } catch (e) { refus(e.message); }
+  const note = String(motif).replace(/\s+/g, " ").trim().slice(0, 300);
+  await ref.update({ ...suite, histo: FieldValue.arrayUnion({ at: Date.now(), par: { uid: u.uid, nom: u.nom }, action: `Échéance : ${t.echeance} → ${suite.echeance}`, motif: note }) });
+  await prevenir([t.uid], { titre: "Échéance modifiée", corps: `${t.titre} : nouvelle échéance le ${suite.echeance.split("-").reverse().join("/")}. ${note}`, tag: `tache-${ref.id}` });
+  return { ok: true };
+}
+
 /** Mes tâches, et celles que j'ai affectées ; les tâches closes restent visibles 14 jours */
 async function listerTaches(request) {
   const u = await utilisateur(request);
@@ -305,4 +321,4 @@ async function decisionActivite(request) {
   return { ok: true };
 }
 
-export const COMMANDES_ACTIVITES = { enregistrerActivite, listerActivites, decisionActivite, affecterTache, agirTache, listerTaches, aidesActivites, enregistrerFavori, retirerFavori, contesterParticipation };
+export const COMMANDES_ACTIVITES = { enregistrerActivite, listerActivites, decisionActivite, affecterTache, agirTache, modifierEcheanceTache, listerTaches, aidesActivites, enregistrerFavori, retirerFavori, contesterParticipation };

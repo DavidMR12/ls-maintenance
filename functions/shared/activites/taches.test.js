@@ -1,6 +1,6 @@
 // Tâches affectées (ACT-03)
 import { describe, it, expect } from "vitest";
-import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheEnRetard, rappelDu, joursDeRetard, planRappels, planVeille, alertesDirection } from "./taches.js";
+import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheEnRetard, rappelDu, joursDeRetard, planRappels, planVeille, alertesDirection, modifierEcheance } from "./taches.js";
 
 describe("tâches affectées", () => {
   it("une tâche a un intitulé et une échéance à venir", () => {
@@ -56,6 +56,17 @@ describe("tâches affectées", () => {
       { ...t, id: "6", at: Date.parse("2026-11-03T07:00:00Z") }, { ...t, id: "7", uid: "s", sansCompte: true }], "2026-11-03");
     expect(p.dues.map((x) => x.id)).toEqual(["1", "2", "7"]);
     expect(p.destinataires.map((x) => [x.uid, x.taches.length])).toEqual([["e", 2], ["r", 1]]);
+  });
+  it("modifier l'échéance : motif et date à venir ; l'échéance d'origine reste ; les rappels repartent", () => {
+    const t = { etat: "bloquee", echeance: "2026-11-01", alerteDirection: "2026-11-02", relanceLe: "2026-11-02", rappelVeille: "2026-10-31" };
+    const m = (x, e = "2026-11-10", n = "Pièce attendue") => modifierEcheance({ ...t, ...x }, e, n, "2026-11-03");
+    expect(m()).toEqual({ echeance: "2026-11-10", echeanceInitiale: "2026-11-01", relanceLe: null, rappelVeille: null, alerteDirection: null });
+    expect(m({ echeance: "2026-11-10", echeanceInitiale: "2026-10-20" }, "2026-11-12").echeanceInitiale).toBe("2026-10-20");
+    expect(() => m({}, "2026-11-02")).toThrow(/passée/);
+    expect(() => m({}, "2026-11-10", "")).toThrow(/motif/);
+    expect(() => m({}, "")).toThrow(/nouvelle/);
+    expect(() => m({}, "2026-11-01")).toThrow(/déjà/);
+    expect(() => m({ etat: "realisee" })).toThrow(/plus/);
   });
   it("droits et retard", () => {
     const t = { uid: "e", par: { uid: "r" } };

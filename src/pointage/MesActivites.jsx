@@ -145,7 +145,7 @@ function LigneTache({ t, aujourdhui, personne, children }) {
         <b className="text-sm min-w-0 truncate">{t.titre}</b>
         <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${ETATS_TACHE[t.etat]?.classe || ""}`}>{ETATS_TACHE[t.etat]?.libelle || t.etat}</span>
       </div>
-      <div className={`text-xs ${retard ? "font-bold text-red-700" : "text-slate-600"}`}>{personne} · échéance {jourFr(t.echeance)}{retard ? " · en retard" : ""}</div>
+      <div className={`text-xs ${retard ? "font-bold text-red-700" : "text-slate-600"}`}>{personne} · échéance {jourFr(t.echeance)}{t.echeanceInitiale ? ` (au départ : ${jourFr(t.echeanceInitiale)})` : ""}{retard ? " · en retard" : ""}</div>
       {t.consigne && <div className="text-xs text-slate-600">{t.consigne}</div>}
       {t.blocage && <div className="text-xs font-bold text-red-700">Blocage : {t.blocage}</div>}
       {children}
@@ -249,6 +249,11 @@ function AffecterTache({ session, taches, onChange, onRapport, onToast }) {
   const [v, setV] = useState({ pour: "", titre: "", consigne: "", echeance: "" });
   const [envoi, setEnvoi] = useState(false);
   const { agir, demander, dialogue } = useActionsTache(onChange, onToast);
+  const [report, setReport] = useState(null);
+  const changerEcheance = async () => {
+    try { await commandePointage("modifierEcheanceTache", { id: report.t.id, echeance: report.echeance, motif: report.motif }); onToast("✅ Échéance modifiée"); setReport(null); onChange(); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+  };
   useEffect(() => suivrePersonnel(setPersonnel), []);
   const personnes = useMemo(() => {
     const metiers = metiersValides(session);
@@ -283,10 +288,22 @@ function AffecterTache({ session, taches, onChange, onRapport, onToast }) {
           {affectees.map((t) => (
             <LigneTache key={t.id} t={t} aujourdhui={taches.aujourdhui} personne={t.sansCompte ? `${t.nom} (sans téléphone)` : t.nom}>
               {t.sansCompte && tacheOuverte(t) && <ActionsTache t={t} onAgir={agir} onBloquer={(x) => demander(x, "bloquer")} onRapport={onRapport} />}
-              {tacheOuverte(t) && t.etat !== "realisee" && <button onClick={() => demander(t, "annuler")} className="text-xs font-bold text-slate-500 mt-1">Annuler la tâche</button>}
+              {tacheOuverte(t) && t.etat !== "realisee" && (
+                <div className="flex gap-3 mt-1">
+                  <button onClick={() => setReport({ t, echeance: t.echeance, motif: "" })} className="text-xs font-bold text-ls-blue-700">Modifier l'échéance</button>
+                  <button onClick={() => demander(t, "annuler")} className="text-xs font-bold text-slate-500">Annuler la tâche</button>
+                </div>
+              )}
             </LigneTache>
           ))}
           {dialogue}
+          {report && (
+            <Fenetre titre="Modifier l'échéance" onClose={() => setReport(null)}>
+              <Champ label="Nouvelle échéance" requis><input type="date" value={report.echeance} onChange={(e) => setReport({ ...report, echeance: e.target.value })} className={classeChamp} /></Champ>
+              <Champ label="Motif" requis><input value={report.motif} onChange={(e) => setReport({ ...report, motif: e.target.value })} className={classeChamp} /></Champ>
+              <button disabled={report.motif.trim().length < 4 || report.echeance === report.t.echeance} onClick={changerEcheance} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
+            </Fenetre>
+          )}
         </Carte>
       )}
     </>

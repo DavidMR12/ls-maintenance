@@ -197,6 +197,18 @@ describe("rapports d'activité : commandes", () => {
     expect(envoyer.mock.calls.map((c) => c[0])).toEqual([["e"]]);
     expect(await tournerRappelsTaches(now)).toEqual({ taches: 0, veille: 0, direction: 0 });
   });
+  it("modifier l'échéance : l'auteur ou la Direction, personne prévenue ; les rappels suivent la nouvelle date", async () => {
+    envoyer.mockClear();
+    base.set("activites_taches/t1", { titre: "Livrer le gravier", echeance: "2020-01-01", etat: "prise", uid: "e", nom: "KONE", par: { uid: "r", nom: "R" }, alerteDirection: "2020-02-01", histo: [] });
+    const v = { id: "t1", echeance: "2099-01-01", motif: "Pièce attendue" };
+    await expect(C.modifierEcheanceTache(req("e", "SUP", v))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.modifierEcheanceTache(req("r", "SUP", v));
+    expect(base.get("activites_taches/t1")).toMatchObject({ echeance: "2099-01-01", echeanceInitiale: "2020-01-01", alerteDirection: null });
+    expect(envoyer.mock.calls[0][0]).toEqual(["e"]);
+    expect(await tournerRappelsTaches()).toEqual({ taches: 0, veille: 0, direction: 0 });
+    await C.modifierEcheanceTache(req("dg", "DG", { ...v, echeance: "2099-02-01" }));
+    expect(base.get("activites_taches/t1")).toMatchObject({ echeance: "2099-02-01", echeanceInitiale: "2020-01-01" });
+  });
   it("alerte à la Direction : comptes DG actifs, une seule fois par tâche", async () => {
     envoyer.mockClear();
     base.set("utilisateurs/dg1", { roleCaisse: "DG" });

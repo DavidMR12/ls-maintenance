@@ -73,6 +73,17 @@ export function agirSurTache(t, action, motif = "") {
   throw new Error("Action inconnue.");
 }
 
+/** Nouvelle échéance, motivée : les rappels repartent de zéro, l'échéance d'origine reste visible pour ne pas masquer un retard */
+export function modifierEcheance(t, echeance, motif, aujourdhui) {
+  const note = texte(motif, 300);
+  if (!["affectee", "prise", "bloquee"].includes(t.etat)) throw new Error("L'échéance de cette tâche ne se modifie plus.");
+  if (!dateValide(echeance)) throw new Error("Indiquer la nouvelle échéance.");
+  if (echeance === t.echeance) throw new Error("C'est déjà l'échéance de cette tâche.");
+  if (echeance < aujourdhui) throw new Error("L'échéance est déjà passée.");
+  if (note.length < 4) throw new Error("Indiquer le motif du changement.");
+  return { echeance, echeanceInitiale: t.echeanceInitiale || t.echeance, relanceLe: null, rappelVeille: null, alerteDirection: null };
+}
+
 /** Ligne du rapport liée à la tâche : seule une ligne terminée la marque réalisée, en attente de validation */
 export function apresLigne(t, idLigne, ligne) {
   if (!tacheOuverte(t)) throw new Error("Cette tâche est close.");
