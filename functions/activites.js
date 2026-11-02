@@ -239,9 +239,12 @@ async function agirTache(request) {
   const now = Date.now();
   await ref.update({ ...suite, histo: FieldValue.arrayUnion({ at: now, par: { uid: u.uid, nom: u.nom }, action, motif: suite.blocage || suite.motifAnnulation || "" }) });
   if (action === "bloquer") await prevenir([t.par.uid], { titre: "Tâche bloquée", corps: `${t.nom} : ${t.titre}. ${suite.blocage}`, tag: `tache-${ref.id}` });
-  if (action === "annuler") await prevenir([t.uid], { titre: "Tâche annulée", corps: `${t.titre}. ${suite.motifAnnulation}`, tag: `tache-${ref.id}` });
+  if (action === "annuler") await prevenir(concernes(t, u), { titre: "Tâche annulée", corps: `${t.nom} : ${t.titre}, par ${u.nom}. ${suite.motifAnnulation}`, tag: `tache-${ref.id}` });
   return { ok: true };
 }
+
+/** La personne concernée et, si la Direction agit à sa place, le responsable qui a affecté la tâche */
+const concernes = (t, u) => [t.uid, ...(t.par?.uid && t.par.uid !== u.uid ? [t.par.uid] : [])];
 
 /** Nouvelle échéance : par la personne qui a affecté la tâche, ou la Direction */
 async function modifierEcheanceTache(request) {
@@ -255,7 +258,7 @@ async function modifierEcheanceTache(request) {
   try { suite = modifierEcheance(t, echeance, motif, horloge(Date.now()).date); } catch (e) { refus(e.message); }
   const note = String(motif).replace(/\s+/g, " ").trim().slice(0, 300);
   await ref.update({ ...suite, histo: FieldValue.arrayUnion({ at: Date.now(), par: { uid: u.uid, nom: u.nom }, action: `Échéance : ${t.echeance} → ${suite.echeance}`, motif: note }) });
-  await prevenir([t.uid], { titre: "Échéance modifiée", corps: `${t.titre} : nouvelle échéance le ${suite.echeance.split("-").reverse().join("/")}. ${note}`, tag: `tache-${ref.id}` });
+  await prevenir(concernes(t, u), { titre: "Échéance modifiée", corps: `${t.nom} : ${t.titre}. Nouvelle échéance le ${suite.echeance.split("-").reverse().join("/")}, par ${u.nom}. ${note}`, tag: `tache-${ref.id}` });
   return { ok: true };
 }
 

@@ -207,6 +207,13 @@ describe("rapports d'activité : commandes", () => {
     expect(envoyer.mock.calls[0][0]).toEqual(["e"]);
     expect(await tournerRappelsTaches()).toEqual({ taches: 0, veille: 0, direction: 0 });
     await C.modifierEcheanceTache(req("dg", "DG", { ...v, echeance: "2099-02-01" }));
+    expect(envoyer.mock.calls.at(-1)[0]).toEqual(["e", "r"]);
+    expect(envoyer.mock.calls.at(-1)[1].corps).toMatch(/par DG/);
+    await C.agirTache(req("dg", "DG", { id: "t1", action: "annuler", motif: "Plus utile" }));
+    expect(envoyer.mock.calls.at(-1)[0]).toEqual(["e", "r"]);
+    base.get("activites_taches/t1").etat = "prise";
+    await C.agirTache(req("r", "SUP", { id: "t1", action: "annuler", motif: "Plus utile" }));
+    expect(envoyer.mock.calls.at(-1)[0]).toEqual(["e"]);
     expect(base.get("activites_taches/t1")).toMatchObject({ echeance: "2099-02-01", echeanceInitiale: "2020-01-01" });
   });
   it("la Direction liste les tâches à faire des autres responsables ; les autres non", async () => {
