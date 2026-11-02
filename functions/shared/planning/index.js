@@ -27,10 +27,10 @@ const jourValide = (j) => /^\d{4}-\d{2}-\d{2}$/.test(String(j || ""));
 export function fusionnerConfigPlanning(c) {
   return { gestionnaires: Array.isArray(c?.gestionnaires) ? c.gestionnaires.filter((g) => g?.uid).map((g) => ({ uid: String(g.uid), nom: texte(g.nom) })) : [], blocage: c?.blocage === true };
 }
-/** Seules les gestionnaires renseignent le planning (les trois noms ci-dessus, plus celle désignée par la Direction) */
+/** Seules les gestionnaires renseignent le planning (les trois noms ci-dessus, celle désignée par la Direction, et le support pour les essais) */
 export function estGestionnairePlanning(u, cfg) {
   const c = fusionnerConfigPlanning(cfg);
-  return GESTIONNAIRES_PLANNING_DEFAUT.some((n) => clePlanning(n) === clePlanning(u?.nom)) || c.gestionnaires.some((g) => g.uid === u?.uid);
+  return u?.support === true || GESTIONNAIRES_PLANNING_DEFAUT.some((n) => clePlanning(n) === clePlanning(u?.nom)) || c.gestionnaires.some((g) => g.uid === u?.uid);
 }
 /** Réglages (désigner la gestionnaire, interrupteur du blocage) : Direction et support */
 export const peutReglerPlanning = (u) => !!(u?.support || u?.c === "DG" || u?.roleCaisse === "DG" || (Array.isArray(u?.roles) && u.roles.includes("DG")));
