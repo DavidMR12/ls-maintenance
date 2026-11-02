@@ -1,0 +1,77 @@
+import { describe, it, expect } from "vitest";
+import { personnesDuLot, bilanRemise, etatRemise, ajouterReception, emarger, declarerRetour, confirmerRetour, cloturer, blocagesCloture, signatureValide } from "./remise.js";
+
+const par = { uid: "s", nom: "SUP" };
+const base = { id: "L", total: 57500, lignes: [
+  { date: "2026-11-03", cle: "a", nom: "A", poste: "Chauffeur", montant: 5000 },
+  { date: "2026-11-04", cle: "a", nom: "A", poste: "Chauffeur", montant: 5000 },
+  { date: "2026-11-03", cle: "b", nom: "B", poste: "Chauffeur", montant: 40000 },
+  { date: "2026-11-03", cle: "c", nom: "C", poste: "Chauffeur", montant: 7500 },
+] };
+const opts = (now = 1) => ({ now, par, paye: 57500, id: `r${now}` });
+const recu = (montant = 57500) => ({ ...base, remise: ajouterReception(base, { montant }, opts()) });
+const signe = (lot, cle) => ({ ...lot, remise: emarger(lot, cle, opts(2)).remise });
+
+describe("remise sur site", () => {
+  it("réunit les journées d'une personne", () => { expect(personnesDuLot(base).map((p) => [p.nom, p.jours, p.montant])).toEqual([["A", 2, 10000], ["B", 1, 40000], ["C", 1, 7500]]); });
+  it("REC25 : 57 500 reçus, 50 000 distribués, 7 500 restent ; réception différente de distribution", () => {
+    const lot = signe(signe(recu(), "a"), "b");
+    expect(bilanRemise(lot, 57500)).toMatchObject({ recu: 57500, distribue: 50000, resteADistribuer: 7500 });
+    expect(etatRemise(lot, 57500)).toBe("distribution");
+    expect(etatRemise(recu(), 57500)).toBe("recu");
+  });
+  it("les états se suivent", () => {
+    expect(etatRemise(base, 0)).toBe("attente");
+    expect(etatRemise(base, 57500)).toBe("decaisse");
+    expect(etatRemise(signe(signe(signe(recu(), "a"), "b"), "c"), 57500)).toBe("a_cloturer");
+  });
+  it("jamais plus que le décaissé ; les frais de transfert ne comptent pas comme argent reçu", () => {
+    expect(() => ajouterReception(base, { montant: 60000 }, opts())).toThrow(/trop élevé/);
+    expect(() => ajouterReception(base, { montant: 58000 }, { ...opts(), paye: 58000 })).toThrow(/trop élevé/);
+    expect(() => ajouterReception(base, { montant: 20000 }, { ...opts(), paye: 10000 })).toThrow(/trop élevé/);
+  });
+  it("une seule signature par personne, et jamais sans l'argent sur site", () => {
+    const lot = signe(recu(), "a");
+    expect(() => emarger(lot, "a", opts())).toThrow(/déjà émargé/);
+    expect(() => emarger(recu(5000), "a", opts())).toThrow(/pas assez/);
+    expect(() => emarger(recu(), "z", opts())).toThrow(/pas dans le lot/);
+  });
+});
+
+describe("reliquat et clôture", () => {
+  const avecRetour = () => {
+    const lot = signe(signe(recu(), "a"), "b");
+    return { ...lot, remise: declarerRetour(lot, { montant: 7500, motif: "C absent" }, opts(3)) };
+  };
+  const conf = (lot) => ({ ...lot, remise: confirmerRetour(lot, "r3", { now: 4, par, compte: "especes" }).remise });
+  it("retour limité à ce qui reste, motif obligatoire, argent déclaré plus distribuable", () => {
+    expect(() => declarerRetour(recu(), { montant: 60000, motif: "trop" }, opts())).toThrow(/trop élevé/);
+    expect(() => declarerRetour(recu(), { montant: 100, motif: "" }, opts())).toThrow(/motif/);
+    expect(() => emarger(avecRetour(), "c", opts())).toThrow(/pas assez/);
+  });
+  it("CAI-05 : le reliquat confirmé clôture le lot et libère les seules journées non remises", () => {
+    const lot = avecRetour();
+    expect(blocagesCloture(lot, { paye: 57500 })[0]).toMatch(/confirmation/);
+    const fin = cloturer(conf(lot), { now: 5, par, paye: 57500 });
+    expect(fin.lignesLiberees).toEqual(["2026-11-03_c"]);
+    expect(fin.remise.cloture.nonRemis).toEqual([{ cle: "c", nom: "C", montant: 7500 }]);
+    expect(fin.remise.cloture.bilan).toMatchObject({ distribue: 50000, retourConfirme: 7500 });
+    expect(() => emarger({ ...base, remise: fin.remise }, "c", opts())).toThrow(/clôturé/);
+  });
+  it("argent resté sur site, demande pas soldée : pas de clôture", () => {
+    expect(() => cloturer(recu(), { now: 5, par, paye: 57500 })).toThrow(/restent sur site/);
+    expect(blocagesCloture(recu(), { paye: 57500, resteAPayer: 100 })[0]).toMatch(/à payer/);
+  });
+  it("écart entre décaissé et reçu : seule la Direction clôture, avec un motif", () => {
+    let lot = recu(50000);
+    lot = signe(signe(lot, "a"), "b");
+    expect(() => cloturer(lot, { now: 5, par, paye: 57500 })).toThrow(/Direction/);
+    expect(() => cloturer(lot, { now: 5, par, paye: 57500, direction: true })).toThrow(/Direction/);
+    expect(cloturer(lot, { now: 5, par, paye: 57500, direction: true, motif: "Perte constatée" }).remise.cloture.motif).toBe("Perte constatée");
+  });
+  it("signature : image PNG seulement", () => {
+    expect(signatureValide(`data:image/png;base64,${"A".repeat(200)}`)).toBe(true);
+    expect(signatureValide("data:image/png;base64,")).toBe(false);
+    expect(signatureValide(`data:text/html;base64,${"A".repeat(200)}`)).toBe(false);
+  });
+});

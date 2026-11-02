@@ -11,7 +11,7 @@ const docRef = (chemin) => ({
 });
 const docsDe = (nom, f = () => true) => [...base.keys()].filter((k) => k.startsWith(`${nom}/`) && f(base.get(k))).map((k) => ({ id: k.slice(nom.length + 1), data: () => base.get(k) }));
 const requete = (nom, filtres) => ({
-  where: (c, op, v) => requete(nom, [...filtres, (d) => (op === ">=" ? d[c] >= v : d[c] <= v)]),
+  where: (c, op, v) => requete(nom, [...filtres, (d) => (op === ">=" ? d[c] >= v : op === "==" ? d[c] === v : d[c] <= v)]),
   get: async () => ({ docs: docsDe(nom, (d) => filtres.every((x) => x(d))) }),
 });
 const db = {
@@ -19,8 +19,8 @@ const db = {
   collection: (nom) => ({ doc: () => docRef(`${nom}/L${++n}`), ...requete(nom, []) }),
   runTransaction: async (fn) => fn({ get: (r) => r.get(), set: (r, d) => r.set(d), update: (r, d) => r.update(d) }),
 };
-vi.mock("firebase-admin/firestore", () => ({ getFirestore: () => db, FieldValue: { arrayUnion: (...x) => ({ __union: x }), serverTimestamp: () => 1 } }));
-vi.mock("./code-personnel.js", () => ({ exigerDeverrouillage: async () => {} }));
+vi.mock("firebase-admin/firestore", () => ({ getFirestore: () => db, FieldValue: { arrayUnion: (...x) => ({ __union: x }), serverTimestamp: () => 1, increment: (n) => ({ __plus: n }) } }));
+vi.mock("./code-personnel.js", () => ({ exigerDeverrouillage: async () => {}, verifierCodePersonnel: async (_u, c) => { if (c !== "1234") throw new Error("Code incorrect"); } }));
 const { COMMANDES_RATIONS: C } = await import("./rations.js");
 
 const req = (uid, c, data, nom = uid.toUpperCase()) => ({ auth: { uid, nom, token: { actif: true, c } }, data });
@@ -68,5 +68,53 @@ describe("exception sans camion", () => {
     await expect(C.exceptionRation({ auth: { uid: "t", nom: "T", token: { actif: true, c: "DG", t: true } }, data: { id: "4", action: "valider" } })).rejects.toThrow();
     await C.exceptionRation(req("dg", "DG", { id: "4", action: "valider" }));
     expect((await C.apercuRations(req("sup", "SUP", periode))).total).toBe(10000);
+  });
+});
+
+describe("remise sur site", () => {
+  const SIG = `data:image/png;base64,${"A".repeat(200)}`;
+  const envoye = async () => {
+    const r = await C.soumettreLotRations(req("sup", "SUP", periode));
+    const demande = r.id;
+    base.set(`demandes/${demande}`, { ...base.get(`demandes/${demande}`), statut: "valide", paiement: { at: 1, mode: "Espèces" } });
+    return { lot: demande.replace("rat-", ""), demande };
+  };
+  it("réception, signature, retour confirmé par la caisse, clôture : la journée non remise revient au calcul", async () => {
+    const { lot } = await envoye();
+    await expect(C.emargerRation(req("sup", "SUP", { id: lot, cle: "a", signature: SIG }))).rejects.toThrow(/reste/);
+    await C.recevoirFondsRations(req("sup", "SUP", { id: lot, montant: 7500 }));
+    await expect(C.emargerRation(req("sup", "SUP", { id: lot, cle: "a", signature: "" }))).rejects.toThrow(/signature/);
+    await C.emargerRation(req("sup", "SUP", { id: lot, cle: "a", signature: SIG }));
+    expect(base.get(`rations_emargements/${lot}_a`)).toMatchObject({ nom: "A", montant: 5000, signature: SIG });
+    await C.declarerRetourRations(req("sup", "SUP", { id: lot, montant: 2500, motif: "B absent" }));
+    const f = await C.ficheRemise(req("raf", "RAF", { id: lot }));
+    expect(f.bilan).toMatchObject({ recu: 7500, distribue: 5000, resteADistribuer: 0 });
+    expect(f.personnes.find((p) => p.cle === "a").emargement.signature).toBe(SIG);
+    await expect(C.cloturerRemiseRations(req("raf", "RAF", { id: lot }))).rejects.toThrow(/caisse/);
+    await expect(C.confirmerRetourRations(req("sup", "SUP", { id: lot, retour: f.remise.retours[0].id, compte: "especes" }))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.confirmerRetourRations(req("raf", "RAF", { id: lot, retour: f.remise.retours[0].id, compte: "especes" }));
+    expect(docsDe("caisse_mouvements")[0].data()).toMatchObject({ type: "retour_ration", compte: "especes", montant: 2500 });
+    expect(base.get("caisse_solde/especes").montant).toEqual({ __plus: 2500 });
+    expect((await C.apercuRations(req("sup", "SUP", periode))).total).toBe(0);
+    await expect(C.cloturerRemiseRations(req("sup", "SUP", { id: lot }))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.cloturerRemiseRations(req("raf", "RAF", { id: lot }));
+    expect((await C.apercuRations(req("sup", "SUP", periode))).droits.map((l) => l.nom)).toEqual(["B"]);
+  });
+  it("caisse habilitée : code exigé ; compte Caisse non habilité : refusé", async () => {
+    const { lot } = await envoye();
+    await C.recevoirFondsRations(req("sup", "SUP", { id: lot, montant: 7500 }));
+    await C.declarerRetourRations(req("sup", "SUP", { id: lot, montant: 7500, motif: "Personne présente" }));
+    const retour = base.get(`rations_lots/${lot}`).remise.retours[0].id;
+    await expect(C.confirmerRetourRations(req("c", "CAISSE", { id: lot, retour, compte: "especes" }))).rejects.toMatchObject({ code: "permission-denied" });
+    base.set("utilisateurs/c", { payeur: true });
+    await expect(C.confirmerRetourRations(req("c", "CAISSE", { id: lot, retour, compte: "especes", code: "0000" }))).rejects.toThrow(/Code/);
+    await C.confirmerRetourRations(req("c", "CAISSE", { id: lot, retour, compte: "especes", code: "1234" }));
+    expect(base.get(`rations_lots/${lot}`).remise.retours[0].confirme.compte).toBe("especes");
+  });
+  it("liste du site : un lot rejeté n'y figure pas", async () => {
+    const { demande } = await envoye();
+    expect((await C.listeRemises(req("sup", "SUP", { site: "Tongon" }))).lots).toHaveLength(1);
+    base.set(`demandes/${demande}`, { ...base.get(`demandes/${demande}`), statut: "refuse" });
+    expect((await C.listeRemises(req("sup", "SUP", { site: "Tongon" }))).lots).toHaveLength(0);
   });
 });

@@ -254,7 +254,7 @@ export async function exporterOperations(ops, { periode, filtres, totaux, auteur
     body: ops.map((o) => [
       formatDateHeure(o.at), o.demande?.num || "", libelleMouvement(o), COMPTES[compteDe(o)].nom, o.par?.nom || "",
       o.d ? libelleEtat(o.d) : o.type === "appro" ? "Approvisionnement" : o.type === "solde" ? "Solde compté" : "",
-      o.type === "appro" ? formatF(o.montant) : "", o.type === "paiement" ? formatF(Math.abs(o.montant)) : "",
+      o.type === "appro" || o.type === "retour_ration" ? formatF(o.montant) : "", o.type === "paiement" ? formatF(Math.abs(o.montant)) : "",
     ]),
   });
   tableau({
@@ -262,6 +262,26 @@ export async function exporterOperations(ops, { periode, filtres, totaux, auteur
     body: [["Total des entrées", formatF(totaux.entrees)], ["Total des sorties", formatF(totaux.sorties)], ["Solde de la période", formatF(totaux.solde)]],
   });
   enregistrer(`Operations_${periode.debut}_${periode.fin}.pdf`);
+}
+
+/** Feuille d'émargement d'un lot de rations : rapprochement, personnes, signatures */
+export async function exporterEmargement(f, { auteur }) {
+  const b = f.bilan;
+  const { doc, tableau, enregistrer } = await nouveauDocument(`Émargement des rations ${f.num}`, `${f.site}, du ${formatDate(f.du)} au ${formatDate(f.au)}`, auteur, false, "POINTAGE · RATIONS");
+  tableau({
+    theme: "plain", tableWidth: 110, columnStyles: { 1: { halign: "right", fontStyle: "bold" } },
+    body: [["Droit validé", formatF(b.droit)], ["Décaissé par la caisse", formatF(b.decaisse)], ["Reçu sur site", formatF(b.recu)], ["Distribué et signé", formatF(b.distribue)], ["Retourné à la caisse", formatF(b.retourDeclare)], ["Reste à distribuer", formatF(b.resteADistribuer)]],
+  });
+  tableau({
+    head: [["Nom", "Jours", "Montant", "Remis le", "Par", "Signature"]],
+    columnStyles: { 2: { halign: "right" }, 5: { cellWidth: 42, minCellHeight: 13 } },
+    body: f.personnes.map((p) => [p.nom, String(p.jours), formatF(p.montant), p.emargement ? formatDateHeure(p.emargement.at) : "Non remis", p.emargement?.par?.nom || "", ""]),
+    didDrawCell: (c) => {
+      const image = c.section === "body" && c.column.index === 5 ? f.personnes[c.row.index]?.emargement?.signature : null;
+      if (image) doc.addImage(image, "PNG", c.cell.x + 1, c.cell.y + 1, 33, 11);
+    },
+  });
+  enregistrer(`Emargement_${f.num}.pdf`);
 }
 
 /** Récapitulatif d'un solde : montant actuel et mouvements du compte */

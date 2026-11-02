@@ -2,9 +2,11 @@
 // Rations (cahier V1.1, §15 à §17) : calcul depuis les journées confirmées du Pointage, exception « sans camion », lot envoyé en Caisse.
 // Logique pure : shared/rations/index.js. Collections écrites uniquement ici :
 //   rations_lots/{id}            { site, du, au, lignes, total, demande, num, par, at } : photographie du lot
-//   rations_droits/{date}_{cle}  { lot, demande, montant } : un droit journalier engagé une seule fois (RAT-02, CAI-05)
+//   rations_droits/{date}_{cle}  { lot, demande, montant, libere } : un droit journalier engagé une seule fois (RAT-02, CAI-05)
+//   rations_lots/{id}.remise     réceptions sur site, émargements, retours, clôture (shared/rations/remise.js)
+//   rations_emargements/{lot}_{cle} { lot, cle, nom, montant, dates, signature, par, at } : preuve nominative (CAI-04)
 // Une demande rejetée ou annulée libère ses journées pour un nouveau lot. L'argent reste à la Caisse : le lot crée une demande de
-// ration qui suit son circuit (N1, RAF, validation finale) ; rien n'est payé ici.
+// ration qui suit son circuit (N1, RAF, validation finale) ; rien n'est payé ici. Une journée non remise est libérée à la clôture du lot.
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { calculerRations, demandeDuLot, actionsException, avancerException, MAX_LIGNES_LOT } from "./shared/rations/index.js";
@@ -12,7 +14,9 @@ import { fusionnerConfig, avecEtat, estMobileMoney, cleCompteur, formaterNumero 
 import { fusionnerConfigPointage, estResponsableNomme } from "./shared/pointage/index.js";
 import { indexPlanning, clePlanning } from "./shared/planning/index.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
-import { exigerDeverrouillage } from "./code-personnel.js";
+import { exigerDeverrouillage, verifierCodePersonnel } from "./code-personnel.js";
+import { ajouterReception, emarger, declarerRetour, confirmerRetour, cloturer, bilanRemise, etatRemise, personnesDuLot, remiseDe, blocagesCloture, signatureValide } from "./shared/rations/remise.js";
+import { COMPTES, montantPaye, resteAPayer } from "./shared/caisse/index.js";
 
 const db = () => getFirestore();
 class ErreurRation extends Error {
@@ -47,7 +51,7 @@ async function clesEngagees(du, au) {
   const engages = new Set();
   for (const d of snap.docs) {
     const dem = (await db().doc(`demandes/${d.data().demande}`).get()).data();
-    if (dem && !["refuse", "annule"].includes(dem.statut)) engages.add(d.id);
+    if (dem && !d.data().libere && !["refuse", "annule"].includes(dem.statut)) engages.add(d.id);
   }
   return engages;
 }
@@ -117,7 +121,7 @@ async function soumettreLotRations(request) {
     const c = await tx.get(refCompteur);
     for (const ref of refsDroits) {
       const x = await tx.get(ref);
-      if (!x.exists) continue;
+      if (!x.exists || x.data().libere) continue;
       const dem = (await tx.get(db().doc(`demandes/${x.data().demande}`))).data();
       if (dem && !["refuse", "annule"].includes(dem.statut)) refus("Une journée vient d'être engagée dans un autre lot : relancez le calcul.");
     }
@@ -133,4 +137,145 @@ async function soumettreLotRations(request) {
   });
 }
 
-export const COMMANDES_RATIONS = { apercuRations, exceptionRation, soumettreLotRations };
+// ---------------------------------------------------------------- Remise sur site et émargement (CAI-04, CAI-05)
+const nomPar = (u) => ({ uid: u.uid, nom: u.nom });
+const metier = (fn) => { try { return fn(); } catch (e) { return refus(e.message); } };
+const finance = (u) => u.support || ["RAF", "DG"].includes(u.c);
+
+/** Droits sur la remise : le responsable agit sur site, la caisse et la Finance contrôlent */
+async function droitsRemise(u) {
+  const d = await droitsDe(u);
+  const profil = u.c === "CAISSE" || u.c === "RAF" ? await db().doc(`utilisateurs/${u.uid}`).get() : null;
+  const payeur = profil?.exists === true && profil.data().payeur === true;
+  return { ...d, finance: finance(u), confirmer: finance(u) || payeur, codeRequis: !finance(u), voir: d.preparer || d.ops || finance(u) || u.c === "CAISSE" };
+}
+const exigerResponsable = async (u) => {
+  if (!(await droitsDe(u)).preparer) refus("Réservé aux responsables du pointage.", "permission-denied");
+  await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
+};
+
+/** Modifie la remise d'un lot : lot et demande relus dans la transaction */
+async function surLot(id, fn) {
+  const refLot = db().doc(`rations_lots/${String(id || "x").slice(0, 120)}`);
+  return db().runTransaction(async (tx) => {
+    const s = await tx.get(refLot);
+    if (!s.exists) refus("Lot introuvable.", "not-found");
+    const lot = s.data();
+    const dem = (await tx.get(db().doc(`demandes/${lot.demande}`))).data();
+    if (!dem || ["refuse", "annule"].includes(dem.statut)) refus("La demande de ce lot est rejetée ou annulée.");
+    return fn(tx, refLot, lot, dem);
+  });
+}
+
+/** Lots d'un site, les plus récents d'abord, avec leur rapprochement */
+async function listeRemises(request) {
+  const u = utilisateur(request);
+  if (!(await droitsRemise(u)).voir) refus("Réservé aux responsables, aux Opérations et à la Finance.", "permission-denied");
+  const site = String(request.data?.site || "").slice(0, 80);
+  if (!site) refus("Choisissez un site.", "invalid-argument");
+  const lots = (await db().collection("rations_lots").where("site", "==", site).get()).docs.map((d) => d.data()).sort((a, b) => b.at - a.at).slice(0, 40);
+  const lignes = [];
+  for (const lot of lots) {
+    const dem = (await db().doc(`demandes/${lot.demande}`).get()).data();
+    if (!dem || ["refuse", "annule"].includes(dem.statut)) continue;
+    const paye = montantPaye(dem);
+    lignes.push({ id: lot.id, num: lot.num, site: lot.site, du: lot.du, au: lot.au, personnes: personnesDuLot(lot).length, etat: etatRemise(lot, paye), bilan: bilanRemise(lot, paye) });
+  }
+  return { lots: lignes };
+}
+
+/** Fiche d'un lot : rapprochement, personnes, signatures, et ce que la personne connectée peut faire */
+async function ficheRemise(request) {
+  const u = utilisateur(request);
+  const droits = await droitsRemise(u);
+  if (!droits.voir) refus("Réservé aux responsables, aux Opérations et à la Finance.", "permission-denied");
+  const s = await db().doc(`rations_lots/${String(request.data?.id || "x").slice(0, 120)}`).get();
+  if (!s.exists) refus("Lot introuvable.", "not-found");
+  const lot = s.data();
+  const dem = (await db().doc(`demandes/${lot.demande}`).get()).data() || {};
+  const paye = montantPaye(dem);
+  const signatures = new Map((await db().collection("rations_emargements").where("lot", "==", lot.id).get()).docs.map((d) => [d.data().cle, d.data()]));
+  const r = remiseDe(lot);
+  const personnes = personnesDuLot(lot).map((p) => ({ ...p, emargement: signatures.get(p.cle) || null }));
+  const reste = resteAPayer(dem);
+  return {
+    id: lot.id, num: lot.num, site: lot.site, du: lot.du, au: lot.au, par: lot.par, remise: r, personnes,
+    etat: etatRemise(lot, paye), bilan: bilanRemise(lot, paye), statutDemande: dem.statut, numDemande: dem.num,
+    blocages: blocagesCloture(lot, { paye, resteAPayer: reste, direction: droits.direction, motif: "motif" }),
+    peut: { agir: droits.preparer && !r.cloture, confirmer: droits.confirmer && !r.cloture, cloturer: droits.finance && !r.cloture, direction: droits.direction, codeRequis: droits.codeRequis },
+  };
+}
+
+async function recevoirFondsRations(request) {
+  const u = utilisateur(request);
+  await exigerResponsable(u);
+  const v = request.data || {};
+  return surLot(v.id, (tx, ref, lot, dem) => {
+    const remise = metier(() => ajouterReception(lot, v, { now: Date.now(), par: nomPar(u), paye: montantPaye(dem), id: db().collection("rations_lots").doc().id }));
+    tx.update(ref, { remise });
+    return { ok: true };
+  });
+}
+
+/** Émargement : la signature de la personne est gardée à part, l'argent disponible est contrôlé dans la transaction */
+async function emargerRation(request) {
+  const u = utilisateur(request);
+  await exigerResponsable(u);
+  const v = request.data || {};
+  if (!signatureValide(v.signature)) refus("La signature de la personne est obligatoire.", "invalid-argument");
+  return surLot(v.id, (tx, ref, lot, dem) => {
+    const now = Date.now();
+    const { remise, personne } = metier(() => emarger(lot, String(v.cle || ""), { now, par: nomPar(u), paye: montantPaye(dem) }));
+    tx.set(db().doc(`rations_emargements/${lot.id}_${personne.cle}`), { lot: lot.id, cle: personne.cle, nom: personne.nom, montant: personne.montant, dates: personne.dates, signature: v.signature, par: nomPar(u), at: now });
+    tx.update(ref, { remise });
+    return { ok: true };
+  });
+}
+
+async function declarerRetourRations(request) {
+  const u = utilisateur(request);
+  await exigerResponsable(u);
+  const v = request.data || {};
+  return surLot(v.id, (tx, ref, lot, dem) => {
+    const remise = metier(() => declarerRetour(lot, v, { now: Date.now(), par: nomPar(u), paye: montantPaye(dem), id: db().collection("rations_lots").doc().id }));
+    tx.update(ref, { remise });
+    return { ok: true };
+  });
+}
+
+/** La caisse confirme l'argent revenu : il entre sur le compte choisi, avec son mouvement, dans la même transaction */
+async function confirmerRetourRations(request) {
+  const u = utilisateur(request);
+  const droits = await droitsRemise(u);
+  if (!droits.confirmer) refus("Réservé à la RAF, à la Direction et à la caisse habilitée.", "permission-denied");
+  const v = request.data || {};
+  if (droits.codeRequis) await verifierCodePersonnel(u.uid, v.code);
+  const compte = COMPTES[v.compte] && v.compte !== "banque" ? v.compte : refus("Choisissez le compte qui reçoit l'argent.", "invalid-argument");
+  return surLot(v.id, (tx, ref, lot, dem) => {
+    const now = Date.now();
+    const { remise, montant } = metier(() => confirmerRetour(lot, String(v.retour || ""), { now, par: nomPar(u), compte }));
+    tx.update(ref, { remise });
+    tx.set(db().doc(`caisse_solde/${COMPTES[compte].doc}`), { montant: FieldValue.increment(montant), majLe: FieldValue.serverTimestamp() }, { merge: true });
+    tx.set(db().collection("caisse_mouvements").doc(), {
+      type: "retour_ration", compte, montant, at: now, par: nomPar(u), note: `Reliquat du lot ${lot.num}`, enregistreLe: FieldValue.serverTimestamp(),
+      demande: { id: lot.demande, num: dem.num, objet: dem.objet, benef: dem.benef, mode: dem.paiement?.mode || dem.mode, site: dem.site || "", service: dem.service || "", type: dem.type || "", typeNom: dem.typeNom || "", demandeur: dem.demandeur?.nom || "" },
+    });
+    return { ok: true };
+  });
+}
+
+/** Clôture par la Finance : rapprochement figé, journées non remises libérées pour un nouveau lot */
+async function cloturerRemiseRations(request) {
+  const u = utilisateur(request);
+  const droits = await droitsRemise(u);
+  if (!droits.finance) refus("Réservé à la RAF et à la Direction.", "permission-denied");
+  const v = request.data || {};
+  return surLot(v.id, (tx, ref, lot, dem) => {
+    const { remise, lignesLiberees } = metier(() => cloturer(lot, { now: Date.now(), par: nomPar(u), paye: montantPaye(dem), resteAPayer: resteAPayer(dem), direction: droits.direction, motif: v.motif }));
+    tx.update(ref, { remise });
+    lignesLiberees.forEach((cle) => tx.update(db().doc(`rations_droits/${cle}`), { libere: true }));
+    return { ok: true, liberees: lignesLiberees.length };
+  });
+}
+
+export const COMMANDES_RATIONS = { apercuRations, exceptionRation, soumettreLotRations, listeRemises, ficheRemise, recevoirFondsRations, emargerRation, declarerRetourRations, confirmerRetourRations, cloturerRemiseRations };

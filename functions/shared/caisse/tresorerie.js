@@ -35,6 +35,7 @@ export function libelleMouvement(m) {
   if (m.type === "appro") return `Siège – Approvisionnement ${COMPTES[compteDe(m)].nom} – ${montant}`;
   if (m.type === "solde") return `Siège – Solde compté ${COMPTES[compteDe(m)].nom} – ${montant}`;
   const d = m.demande || {};
+  if (m.type === "retour_ration") return `${d.site || "Site non précisé"} – Retour de reliquat des rations – ${montant}`;
   return `${d.site || "Site non précisé"} – ${d.typeNom || "Paiement"} – ${montant}`;
 }
 
@@ -90,7 +91,7 @@ export function totauxOperations(ops) {
   let entrees = 0;
   let sorties = 0;
   for (const o of ops) {
-    if (o.type === "appro") entrees += Number(o.montant) || 0;
+    if (o.type === "appro" || o.type === "retour_ration") entrees += Number(o.montant) || 0;
     if (o.type === "paiement") sorties += Math.abs(Number(o.montant) || 0);
   }
   return { entrees, sorties, solde: entrees - sorties };

@@ -1,0 +1,139 @@
+// Remise des rations sur site (cahier V1.1, CAI-04 et CAI-05) : logique pure, partagée entre l'application et les fonctions.
+// Trois états distincts : décaissé par la caisse, reçu sur site, distribué aux salariés. Recevoir l'argent ne prouve pas qu'il est
+// distribué : seule la signature de la personne compte. Chaque personne reçoit tout son dû du lot, en une fois ; une personne non
+// servie reste « non remise » et son argent revient à la caisse. Le reliquat ne passe jamais dans le lot suivant : à la clôture,
+// les journées non remises sont libérées et devront être reprises dans un nouveau lot, avec sa propre validation.
+const f = (n) => `${Number(n || 0).toLocaleString("fr-FR")} F`;
+const somme = (l, cle = "montant") => l.reduce((s, x) => s + (Number(x[cle]) || 0), 0);
+const entier = (m) => { const n = Math.round(Number(String(m ?? "").replace(/[\s  ]/g, ""))); return Number.isFinite(n) && n > 0 ? n : 0; };
+const nettoyer = (t, max = 300) => String(t || "").replace(/\s+/g, " ").trim().slice(0, max);
+
+export const remiseDe = (lot) => ({ receptions: [], emarges: [], retours: [], cloture: null, ...(lot?.remise || {}) });
+
+/** Personnes du lot : toutes leurs journées réunies, un seul montant à remettre */
+export function personnesDuLot(lot) {
+  const parCle = new Map();
+  for (const l of lot?.lignes || []) {
+    const p = parCle.get(l.cle) || { cle: l.cle, nom: l.nom, poste: l.poste, jours: 0, montant: 0, dates: [] };
+    p.jours += 1; p.montant += Number(l.montant) || 0; p.dates.push(l.date);
+    parCle.set(l.cle, p);
+  }
+  return [...parCle.values()].sort((a, b) => a.nom.localeCompare(b.nom));
+}
+
+/**
+ * Rapprochement du lot. `paye` = montant déjà sorti de la caisse pour la demande (frais de transfert compris) ;
+ * `attendu` = ce qui doit arriver sur site, jamais plus que le droit validé. Un retour compte dès sa déclaration
+ * pour ne pas redistribuer cet argent ; il n'est soldé qu'une fois confirmé par la caisse.
+ */
+export function bilanRemise(lot, paye = 0) {
+  const r = remiseDe(lot);
+  const droit = Number(lot?.total) || 0;
+  const attendu = Math.min(Number(paye) || 0, droit);
+  const recu = somme(r.receptions);
+  const distribue = somme(r.emarges);
+  const retourDeclare = somme(r.retours);
+  const retourConfirme = somme(r.retours.filter((x) => x.confirme));
+  return {
+    droit, decaisse: Number(paye) || 0, attendu, recu, distribue, retourDeclare, retourConfirme,
+    resteADistribuer: recu - distribue - retourDeclare,
+    ecart: attendu - recu,
+    nonRemis: droit - distribue,
+  };
+}
+
+export const ETATS_REMISE = {
+  attente: "Pas encore décaissé",
+  decaisse: "Décaissé, à recevoir sur site",
+  recu: "Reçu sur site, à distribuer",
+  distribution: "Distribution en cours",
+  a_cloturer: "À clôturer",
+  cloture: "Clôturé",
+};
+export function etatRemise(lot, paye = 0) {
+  const r = remiseDe(lot);
+  if (r.cloture) return "cloture";
+  const b = bilanRemise(lot, paye);
+  if (!b.recu) return b.decaisse > 0 ? "decaisse" : "attente";
+  if (b.resteADistribuer > 0 || b.ecart > 0) return r.emarges.length ? "distribution" : "recu";
+  return "a_cloturer";
+}
+
+const ouvert = (lot) => { if (remiseDe(lot).cloture) throw new Error("Ce lot est clôturé."); };
+
+/** Argent reçu sur site ; plusieurs réceptions possibles (paiement par acomptes), jamais plus que ce qui a été décaissé */
+export function ajouterReception(lot, { montant, note = "" }, { now, par, paye, id }) {
+  ouvert(lot);
+  const m = entier(montant);
+  if (!m) throw new Error("Indiquez le montant reçu.");
+  const b = bilanRemise(lot, paye);
+  if (b.recu + m > b.attendu) throw new Error(`Montant trop élevé : ${f(b.attendu - b.recu)} au plus restent à recevoir.`);
+  const r = remiseDe(lot);
+  return { ...r, receptions: [...r.receptions, { id, at: now, montant: m, note: nettoyer(note), par }] };
+}
+
+/** Émargement : tout le dû de la personne, une seule fois, et seulement avec de l'argent reçu et encore disponible */
+export function emarger(lot, cle, { now, par, paye }) {
+  ouvert(lot);
+  const p = personnesDuLot(lot).find((x) => x.cle === cle);
+  if (!p) throw new Error("Cette personne n'est pas dans le lot.");
+  const r = remiseDe(lot);
+  if (r.emarges.some((x) => x.cle === cle)) throw new Error(`${p.nom} a déjà émargé.`);
+  const b = bilanRemise(lot, paye);
+  if (p.montant > b.resteADistribuer) throw new Error(`Il reste ${f(b.resteADistribuer)} sur site : pas assez pour remettre ${f(p.montant)} à ${p.nom}.`);
+  return { remise: { ...r, emarges: [...r.emarges, { cle, nom: p.nom, montant: p.montant, at: now, par }] }, personne: p };
+}
+
+/** Reliquat : le responsable déclare ce qu'il rend, la caisse le confirme quand elle a l'argent */
+export function declarerRetour(lot, { montant, motif }, { now, par, paye, id }) {
+  ouvert(lot);
+  const m = entier(montant);
+  const mo = nettoyer(motif);
+  if (!m) throw new Error("Indiquez le montant retourné.");
+  if (mo.length < 4) throw new Error("Indiquez le motif du retour.");
+  const b = bilanRemise(lot, paye);
+  if (m > b.resteADistribuer) throw new Error(`Montant trop élevé : il reste ${f(b.resteADistribuer)} sur site.`);
+  const r = remiseDe(lot);
+  return { ...r, retours: [...r.retours, { id, at: now, montant: m, motif: mo, par, confirme: null }] };
+}
+
+export function confirmerRetour(lot, id, { now, par, compte }) {
+  ouvert(lot);
+  const r = remiseDe(lot);
+  const x = r.retours.find((y) => y.id === id);
+  if (!x) throw new Error("Retour introuvable.");
+  if (x.confirme) throw new Error("Ce retour est déjà confirmé.");
+  return { remise: { ...r, retours: r.retours.map((y) => (y.id === id ? { ...y, confirme: { at: now, par, compte } } : y)) }, montant: x.montant };
+}
+
+/** Ce qui empêche de clôturer ; `direction` : seule la Direction accepte, avec un motif, de l'argent reçu en moins sur site */
+export function blocagesCloture(lot, { paye, resteAPayer = 0, direction = false, motif = "" }) {
+  const r = remiseDe(lot);
+  const b = bilanRemise(lot, paye);
+  const manques = [];
+  if (r.cloture) manques.push("Ce lot est déjà clôturé.");
+  if (resteAPayer > 0) manques.push(`Il reste ${f(resteAPayer)} à payer sur la demande.`);
+  if (!b.recu) manques.push("Aucune réception sur site enregistrée.");
+  if (b.resteADistribuer > 0) manques.push(`${f(b.resteADistribuer)} restent sur site : à distribuer ou à retourner.`);
+  if (r.retours.some((x) => !x.confirme)) manques.push("Un retour de reliquat attend la confirmation de la caisse.");
+  if (b.ecart > 0 && !(direction && nettoyer(motif).length >= 4)) manques.push(`Écart de ${f(b.ecart)} entre le décaissé et le reçu : décision motivée de la Direction.`);
+  return manques;
+}
+
+/** Clôture : le rapprochement est figé ; les personnes non servies sont listées et leurs journées libérées */
+export function cloturer(lot, { now, par, paye, resteAPayer = 0, direction = false, motif = "" }) {
+  const manques = blocagesCloture(lot, { paye, resteAPayer, direction, motif });
+  if (manques.length) throw new Error(manques[0]);
+  const r = remiseDe(lot);
+  const servis = new Set(r.emarges.map((x) => x.cle));
+  const nonRemis = personnesDuLot(lot).filter((p) => !servis.has(p.cle));
+  const lignesLiberees = (lot.lignes || []).filter((l) => !servis.has(l.cle)).map((l) => `${l.date}_${l.cle}`);
+  return {
+    remise: { ...r, cloture: { at: now, par, motif: nettoyer(motif), bilan: bilanRemise(lot, paye), nonRemis: nonRemis.map(({ cle, nom, montant }) => ({ cle, nom, montant })) } },
+    lignesLiberees,
+  };
+}
+
+/** Signature tracée au doigt : image PNG légère, gardée avec l'émargement */
+export const TAILLE_MAX_SIGNATURE = 80000;
+export const signatureValide = (s) => typeof s === "string" && s.startsWith("data:image/png;base64,") && s.length > 100 && s.length <= TAILLE_MAX_SIGNATURE;

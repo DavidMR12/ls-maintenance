@@ -154,6 +154,11 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
 
       {d.infos?.echanges?.length > 0 && <EchangesInfos d={d} onZoom={setZoom} />}
       {estRepriseMaintenance(d) && <OrigineMaintenance o={d.origine} onZoom={setZoom} />}
+      {d.origine?.type === "lot_rations" && (
+        <a href="/?module=pointage" className="block rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 p-3 text-sm font-bold text-ls-blue-800">
+          🍽 Lot de rations : le reçu sur site, les émargements et le reliquat se suivent dans Pointage &gt; Rations &gt; Remise sur site.
+        </a>
+      )}
       {d.repetition?.achats?.length > 0 && (
         <div className="rounded-xl border-2 border-orange-300 bg-orange-50 p-3 text-sm text-orange-900 space-y-1">
           <b>Achat répété ({d.repetition.jours} jours)</b>

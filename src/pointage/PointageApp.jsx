@@ -131,7 +131,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
           </div>
         )}
         {!verrou && vueActive === "equipe" && <EquipeDuJour session={session} admin={admin || nommee} participants={participants} sites={sites} onToast={onToast} />}
-        {!verrou && vueActive === "rations" && <Rations sites={sites} sitesPilotes={config.sitesPilotes} onToast={onToast} />}
+        {!verrou && vueActive === "rations" && <Rations sites={sites} sitesPilotes={config.sitesPilotes} auteur={session.nom} onToast={onToast} />}
         {!verrou && vueActive === "reglages" && <Reglages config={config} participants={tousLesParticipants} attendus={participants.length} onToast={onToast} />}
       </main>
 

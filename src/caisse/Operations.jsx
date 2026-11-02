@@ -18,6 +18,7 @@ const ICONES = {
   appro: { icone: ArrowUpCircle, couleur: "text-emerald-700" },
   paiement: { icone: ArrowDownCircle, couleur: "text-red-700" },
   solde: { icone: Scale, couleur: "text-ls-blue-700" },
+  retour_ration: { icone: ArrowUpCircle, couleur: "text-emerald-700" },
 };
 
 /** Ligne d'un mouvement (à placer dans un <li>) : libellé « Site – Nature – Montant », date et n° de demande (point 14) */
@@ -42,7 +43,7 @@ export function LigneMouvement({ m, onOuvrir }) {
 /** Fiche d'un approvisionnement ou d'un recomptage (un paiement ouvre la fiche de sa demande) */
 export function FicheMouvement({ m, onClose }) {
   const lignes = [
-    ["Opération", m.type === "appro" ? "Approvisionnement" : "Solde compté"], ["Compte", COMPTES[compteDe(m)].nom],
+    ["Opération", { appro: "Approvisionnement", retour_ration: "Retour de reliquat des rations" }[m.type] || "Solde compté"], ["Compte", COMPTES[compteDe(m)].nom],
     ["Montant", formatF(m.montant)], ["Date", formatDateHeure(m.at)], ["Par", m.par?.nom || "—"],
     m.type === "solde" && m.ecart != null && ["Écart avec le solde précédent", `${m.ecart > 0 ? "+" : ""}${formatF(m.ecart)}`],
     m.note && ["Note", m.note],
