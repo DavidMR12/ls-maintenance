@@ -114,6 +114,36 @@ describe("rapports d'activité : commandes", () => {
     const { id: ligne } = await C.enregistrerActivite(req("sup", "SUP", { code: "CHA99", champs: { objet: "Lavage" }, statut: "terminee", resultat: "Camion lavé", pour: "SANS TEL", tache: id }));
     expect(base.get(`activites_taches/${id}`)).toMatchObject({ etat: "realisee", ligne });
   });
+  it("ACT-07 : la ligne reprise garde le fait d'origine, une seule fois, et reste à valider", async () => {
+    const now = Date.now();
+    base.set("demandes/d1", { num: "LS-9", type: "carburant", updatedAt: now, histo: [{ at: now, by: { uid: "c1" }, action: "Paiement effectué" }] });
+    base.set("demandes/d2", { num: "LS-8", type: "carburant", updatedAt: now, histo: [{ at: now, by: { uid: "c1" }, action: "Validé : RAF" }] });
+    const { suggestions } = await C.aidesActivites(req("c1", "CAISSE"));
+    expect(suggestions.map((s) => s.code).sort()).toEqual(["CAI03", "TRE01"]);
+    const paye = suggestions.find((s) => s.code === "CAI03");
+    const prepa = suggestions.find((s) => s.code === "TRE01");
+    const { id } = await C.enregistrerActivite(req("c1", "CAISSE", { code: "FIN01", champs: { reference: "FAUX" }, statut: "bloquee", motif: "Essai", resultat: "Paiement vérifié par moi", source: paye.source }));
+    expect(base.get(`activites/${id}`)).toMatchObject({ code: "CAI03", statut: "terminee", etat: "soumise", application: paye.application, champs: { reference: "LS-9" } });
+    await expect(C.enregistrerActivite(req("c1", "CAISSE", { code: "CAI03", statut: "terminee", resultat: "Encore une fois", source: paye.source }))).rejects.toThrow(/déjà/);
+    await expect(C.enregistrerActivite(req("c1", "CAISSE", { code: "CAI03", statut: "terminee", resultat: "Inventé de toutes pièces", source: "caisse:x:1" }))).rejects.toThrow(/déjà/);
+    const { id: b } = await C.enregistrerActivite(req("c1", "CAISSE", { code: "CAI03", statut: "terminee", resultat: "Préparation du dossier", source: prepa.source }));
+    expect(base.get(`activites/${b}`).code).toBe("TRE01");
+    await C.enregistrerActivite(req("c1", "CAISSE", { id: b, code: "CAI03", champs: { reference: "AUTRE" }, statut: "terminee", resultat: "Maintenant payé" }));
+    expect(base.get(`activites/${b}`)).toMatchObject({ code: "TRE01", champs: { reference: "LS-8" } });
+    expect((await C.aidesActivites(req("c1", "CAISSE"))).suggestions).toEqual([]);
+  });
+  it("ACT-02 : favoris par personne, sans résultat ; la journée précédente revient en brouillon", async () => {
+    await C.enregistrerFavori(req("c1", "COURSIER", { code: "COU01", champs: { destination: "Banque", reference: "P9" }, resultat: "Remis" }));
+    await expect(C.enregistrerFavori(req("c1", "COURSIER", { code: "COU01", champs: { destination: "Banque" } }))).rejects.toThrow(/existe/);
+    const { favoris } = await C.aidesActivites(req("c1", "COURSIER"));
+    expect(favoris).toHaveLength(1);
+    expect(favoris[0].champs).toEqual({ destination: "Banque" });
+    expect((await C.aidesActivites(req("c2", "COURSIER"))).favoris).toEqual([]);
+    await C.retirerFavori(req("c1", "COURSIER", { id: favoris[0].id }));
+    expect((await C.aidesActivites(req("c1", "COURSIER"))).favoris).toEqual([]);
+    base.set("activites/v1", { uid: "c1", date: "2020-01-01", metier: "coursier", code: "COU01", champs: { destination: "Banque" }, resultat: "Remis" });
+    expect((await C.aidesActivites(req("c1", "COURSIER"))).veille).toMatchObject({ date: "2020-01-01", brouillons: [{ code: "COU01" }] });
+  });
   it("la RAF ne valide pas sa propre ligne ; la Direction le peut", async () => {
     const { id } = await C.enregistrerActivite(req("raf", "RAF", { code: "TRE01", statut: "en_cours", resultat: "Lot préparé, non payé" }));
     await expect(C.decisionActivite(req("raf", "RAF", { id, decision: "valider" }))).rejects.toThrow(/propre/);

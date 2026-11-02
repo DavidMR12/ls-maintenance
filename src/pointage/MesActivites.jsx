@@ -4,7 +4,7 @@
 // =============================================================
 import Select from "../Select";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Camera, Check, Loader2, Play } from "lucide-react";
+import { AlertTriangle, Camera, Check, Loader2, Play, Star, X } from "lucide-react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
@@ -29,6 +29,7 @@ const Details = ({ a }) => (
     <div className="text-xs text-slate-600">{[a.debut && a.fin ? `${a.debut} – ${a.fin}` : a.debut, ...Object.values(a.champs || {})].filter(Boolean).join(" · ")}</div>
     <div className="text-sm">{STATUTS_ACTIVITE[a.statut]} : {a.resultat}</div>
     {a.motif && <div className="text-xs text-amber-800">Motif : {a.motif}</div>}
+    {a.application && <div className="text-xs font-bold text-emerald-700">Issu de l'application : {a.application}</div>}
     {a.tacheTitre && <div className="text-xs font-bold text-ls-blue-700">Tâche affectée : {a.tacheTitre}</div>}
     {a.saisiePar && <div className="text-xs text-slate-500">Saisie par {a.saisiePar.nom}</div>}
     {a.preuve?.url && <a href={a.preuve.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-ls-blue-700">Voir la preuve</a>}
@@ -80,6 +81,49 @@ const ligneDeTache = (metier, t) => {
   return { ...VIDE, tache: t.id, tacheTitre: t.titre, code: autre.code, champs: { objet: t.titre } };
 };
 
+/** ACT-02, ACT-07 : opérations du jour, favoris, dernière journée. Rien n'est enregistré sans l'envoi du formulaire. */
+function AidesSaisie({ aides, setV, onChange, onToast }) {
+  const [veille, setVeille] = useState(false);
+  if (!aides) return null;
+  const { suggestions, favoris, veille: jour } = aides;
+  if (!suggestions.length && !favoris.length && !jour.brouillons.length) return null;
+  const retirer = async (f) => {
+    try { await commandePointage("retirerFavori", { id: f.id }); onChange(); } catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+  };
+  const reprendre = (b) => setV({ ...VIDE, code: b.code, champs: b.champs || {} });
+  return (
+    <Carte titre="Préparer mon rapport">
+      {suggestions.length > 0 && (
+        <>
+          <p className="text-xs font-bold text-slate-600">Fait aujourd'hui dans l'application : à compléter</p>
+          {suggestions.map((s) => (
+            <button key={s.source} onClick={() => setV({ ...VIDE, code: s.code, source: s.source, application: s.application, debut: s.debut, champs: s.verrou, verrouCles: Object.keys(s.verrou), resultat: s.resultat })} className="block w-full text-left py-1.5 text-sm text-ls-blue-700 font-bold border-b border-slate-100 last:border-0">
+              {s.debut && `${s.debut} · `}{s.application}
+            </button>
+          ))}
+        </>
+      )}
+      {favoris.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {favoris.map((f) => (
+            <span key={f.id} className="inline-flex items-center gap-1 pl-2 pr-1 py-1 rounded-lg bg-amber-50 text-xs font-bold text-amber-900">
+              <button onClick={() => reprendre(f)} className="inline-flex items-center gap-1"><Star className="w-3 h-3" /> {f.nom}</button>
+              <button onClick={() => retirer(f)} aria-label="Retirer ce favori"><X className="w-3.5 h-3.5" /></button>
+            </span>
+          ))}
+        </div>
+      )}
+      {jour.brouillons.length > 0 && (
+        <>
+          <button onClick={() => setVeille(!veille)} className="text-xs font-bold text-ls-blue-700">Reprendre la journée du {jourFr(jour.date)} ({jour.brouillons.length})</button>
+          {veille && jour.brouillons.map((b) => <button key={b.nom} onClick={() => reprendre(b)} className="block w-full text-left py-1 text-sm text-slate-700">{b.nom}</button>)}
+          {veille && <p className="text-xs text-slate-500">Brouillons à confirmer un par un : heures, résultats et pièces ne sont pas repris.</p>}
+        </>
+      )}
+    </Carte>
+  );
+}
+
 function LigneTache({ t, aujourdhui, personne, children }) {
   const retard = tacheEnRetard(t, aujourdhui);
   return (
@@ -128,6 +172,9 @@ function MaSaisie({ session, metier, taches, onChange, onToast }) {
   const [liste, setListe] = useState(null);
   const [v, setV] = useState(VIDE);
   const { agir, demander, dialogue } = useActionsTache(onChange, onToast);
+  const [aides, setAides] = useState(null);
+  const rechargerAides = useCallback(() => commandePointage("aidesActivites", {}).then(setAides).catch(() => setAides(null)), []);
+  useEffect(() => { rechargerAides(); }, [rechargerAides]);
   useEffect(() => suivre([where("uid", "==", session.uid)], setListe), [session.uid]);
   const ouvertes = (taches?.miennes || []).filter(tacheOuverte);
   return (
@@ -142,7 +189,8 @@ function MaSaisie({ session, metier, taches, onChange, onToast }) {
           {dialogue}
         </Carte>
       )}
-      <Formulaire metier={metier} v={v} setV={setV} onToast={onToast} onEnregistre={onChange} />
+      <AidesSaisie aides={aides} setV={setV} onChange={rechargerAides} onToast={onToast} />
+      <Formulaire metier={metier} v={v} setV={setV} vehicule={aides?.vehicule} onFavori={rechargerAides} onToast={onToast} onEnregistre={() => { onChange(); rechargerAides(); }} />
       <ListeLignes titre={`Mes activités (${JOURS_AFFICHES} derniers jours)`} lignes={liste} onCorriger={(x) => setV({ ...VIDE, ...x, motif: x.motif || "" })} />
     </>
   );
@@ -228,7 +276,7 @@ function AffecterTache({ session, taches, onChange, onRapport, onToast }) {
   );
 }
 
-function Formulaire({ metier, pour, v, setV, onToast, onEnregistre }) {
+function Formulaire({ metier, pour, v, setV, vehicule, onFavori, onToast, onEnregistre }) {
   const [photo, setPhoto] = useState(null);
   const [envoi, setEnvoi] = useState(false);
   const a = activiteDe(metier, v.code);
@@ -237,20 +285,31 @@ function Formulaire({ metier, pour, v, setV, onToast, onEnregistre }) {
     setEnvoi(true);
     try {
       const preuve = photo ? await envoyerPhotoPointage(photo) : null;
-      await commandePointage("enregistrerActivite", { ...nettoyerActivite(v, metier), id: v.id, pour, preuve, tache: v.tache });
+      await commandePointage("enregistrerActivite", { ...nettoyerActivite(v, metier), id: v.id, pour, preuve, tache: v.tache, source: v.source });
       onToast(v.id ? "✅ Activité corrigée" : "✅ Activité enregistrée");
       setV(VIDE); setPhoto(null); onEnregistre?.();
     } catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(false); }
   };
+  const figee = !!v.source;
+  const choisir = (code) => {
+    const c = activiteDe(metier, code);
+    const k = vehicule && !pour ? c?.champs.find((x) => ["camion", "engin"].includes(x.k))?.k : null;
+    setV({ ...v, code, champs: k ? { [k]: vehicule } : {} });
+  };
+  const garderFavori = async () => {
+    try { await commandePointage("enregistrerFavori", { code: v.code, champs: nettoyerActivite(v, metier).champs }); onToast("⭐ Favori ajouté"); onFavori?.(); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+  };
   return (
     <Carte titre={v.id ? "Corriger l'activité" : pour ? `Activité de ${pour}` : `Ajouter une activité · ${METIERS[metier]}`}>
       <Champ label="Activité" requis>
-        <Select value={v.code} onChange={(e) => setV({ ...v, code: e.target.value, champs: {} })} className={classeChamp}>
+        <Select value={v.code} disabled={figee} onChange={(e) => choisir(e.target.value)} className={classeChamp}>
           <option value="">Choisir…</option>
           {CATALOGUE[metier].map((x) => <option key={x.code} value={x.code}>{x.libelle}</option>)}
         </Select>
       </Champ>
       {v.tacheTitre && <p className="text-xs font-bold text-ls-blue-700">Tâche affectée : {v.tacheTitre}</p>}
+      {v.application && <p className="text-xs font-bold text-emerald-700">Issu de l'application : {v.application}. Ce fait ne se modifie pas ; complétez le reste.</p>}
       {a?.note && <p className="text-xs font-bold text-amber-800">{a.note}</p>}
       {a?.champs.map((c) => (
         <Champ key={c.k} label={c.label} requis={!!c.requis}>
@@ -259,17 +318,17 @@ function Formulaire({ metier, pour, v, setV, onToast, onEnregistre }) {
               <option value="">Choisir…</option>
               {c.choix.map((x) => <option key={x} value={x}>{x}</option>)}
             </Select>
-          ) : <input type="text" inputMode={c.nombre ? "decimal" : undefined} value={v.champs[c.k] ?? ""} onChange={(e) => setV({ ...v, champs: { ...v.champs, [c.k]: e.target.value } })} className={classeChamp} />}
+          ) : <input type="text" inputMode={c.nombre ? "decimal" : undefined} value={v.champs[c.k] ?? ""} readOnly={figee && (v.verrouCles || Object.keys(v.verrou || {})).includes(c.k)} onChange={(e) => setV({ ...v, champs: { ...v.champs, [c.k]: e.target.value } })} className={classeChamp} />}
         </Champ>
       ))}
       {a && (
         <>
           <div className="grid grid-cols-2 gap-2">
-            <Champ label="Début"><input type="time" value={v.debut} onChange={(e) => setV({ ...v, debut: e.target.value })} className={classeChamp} /></Champ>
+            <Champ label="Début"><input type="time" readOnly={figee} value={v.debut} onChange={(e) => setV({ ...v, debut: e.target.value })} className={classeChamp} /></Champ>
             <Champ label="Fin"><input type="time" value={v.fin} onChange={(e) => setV({ ...v, fin: e.target.value })} className={classeChamp} /></Champ>
           </div>
           <Champ label="Statut" requis>
-            <Select value={v.statut} onChange={(e) => setV({ ...v, statut: e.target.value })} className={classeChamp}>
+            <Select value={v.statut} disabled={figee} onChange={(e) => setV({ ...v, statut: e.target.value })} className={classeChamp}>
               {Object.entries(STATUTS_ACTIVITE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </Select>
           </Champ>
@@ -285,6 +344,7 @@ function Formulaire({ metier, pour, v, setV, onToast, onEnregistre }) {
           <button onClick={envoyer} disabled={!!erreur || envoi} className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-blue-700 text-white font-black disabled:opacity-40">
             {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} Enregistrer
           </button>
+          {onFavori && !figee && !v.tache && <button onClick={garderFavori} className="w-full flex items-center justify-center gap-1 text-xs font-bold text-amber-800"><Star className="w-3.5 h-3.5" /> Garder cette activité en favori</button>}
         </>
       )}
     </Carte>

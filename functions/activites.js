@@ -4,11 +4,14 @@
 //   activites/{id}  { date, uid, nom, metier, code, libelle, champs, debut, fin, statut, resultat, motif, preuve, etat, decision, saisiePar, histo }
 // Chacun saisit pour lui-même, à la date du jour ; un responsable du terrain peut saisir pour une personne sans téléphone (`saisiePar`).
 // Le responsable du métier valide ou retourne chaque ligne, jamais la sienne ni celle qu'il a saisie. Les responsables lisent par commande.
+//   activites/… aussi : source, application, verrou (ligne préremplie, ACT-07 : le fait d'origine est écrit ici et ne se modifie pas)
+//   activites_favoris/{uid}  { liste } : favoris de la personne (ACT-02)
 //   activites_taches/{id}  { titre, consigne, echeance, uid, nom, metier, sansCompte, par, at, etat, blocage, ligne, histo } : tâches affectées (ACT-03), lues par commande
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { metierDe, nettoyerActivite, controlerActivite, peutDeciderActivite, metiersValides, metiersAssistes, peutValiderActivites, peutAssisterActivites, SITUATIONS_SANS_ACTIVITE } from "./shared/activites/index.js";
 import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheOuverte } from "./shared/activites/taches.js";
+import { favoriDepuis, ajouterFavori, brouillonsDeLaVeille, suggestionsCaisse, suggestionsMaintenance, suggestionsConvois } from "./shared/activites/prefill.js";
 import { envoyer } from "./pointage.js";
 import { horloge, idJour, ID_PARTICIPANTS } from "./shared/pointage/index.js";
 
@@ -64,6 +67,10 @@ async function enregistrerActivite(request) {
   const metier = existante?.exists ? existante.data().metier : pour?.metier || metierDe(u);
   if (!metier) refus("Votre poste n'est pas encore rattaché à un métier : demandez à la Direction de le renseigner sur votre compte.", "permission-denied");
   const l = nettoyerActivite(v, metier);
+  // ACT-07 : une ligne préremplie garde le fait d'origine, relu ici ; l'employé complète le reste
+  const dejaSource = existante?.exists && existante.data().source ? existante.data() : null;
+  const origine = dejaSource || (v.source && !v.id ? await suggestionServeur(u, metier, String(v.source)) : null);
+  if (origine) Object.assign(l, { code: origine.code, libelle: origine.libelle, debut: origine.debut, statut: "terminee", motif: "", champs: { ...l.champs, ...origine.verrou } });
   const erreur = controlerActivite(l, metier);
   if (erreur) refus(erreur, "invalid-argument");
   const now = Date.now();
@@ -94,8 +101,72 @@ async function enregistrerActivite(request) {
   await controlerJour(date, pour?.nom || u.nom, pour?.uid || u.uid);
   const ref = db().collection("activites").doc();
   await suiteTache(ref.id);
-  await ref.set({ ...l, date, uid: pour?.uid || u.uid, nom: pour?.nom || u.nom, metier, preuve, etat: "soumise", decision: null, saisiePar: pour ? auteur : null, tache: refTache?.id || null, tacheTitre: tache?.titre || null, at: now, histo: [{ at: now, par: auteur, action: pour ? "Saisie pour la personne" : "Soumise" }] });
+  await ref.set({ ...l, date, uid: pour?.uid || u.uid, nom: pour?.nom || u.nom, metier, preuve, etat: "soumise", decision: null, saisiePar: pour ? auteur : null, tache: refTache?.id || null, tacheTitre: tache?.titre || null, source: origine?.source || null, application: origine?.application || null, verrou: origine?.verrou || null, at: now, histo: [{ at: now, par: auteur, action: pour ? "Saisie pour la personne" : "Soumise" }] });
   return { ok: true, id: ref.id };
+}
+
+/** Opérations de la personne aujourd'hui, pas encore reprises dans une ligne de son rapport */
+async function suggestionsDuJour(u, metier, lignes) {
+  const now = Date.now();
+  const date = horloge(now).date;
+  const debut = Date.parse(`${date}T00:00:00Z`);
+  let liste = [];
+  if (["finance", "direction"].includes(metier)) {
+    const s = await db().collection("demandes").where("updatedAt", ">=", debut).get();
+    liste = suggestionsCaisse(s.docs.map((d) => ({ id: d.id, ...d.data() })), u.uid, debut, metier);
+  } else if (metier === "maintenance") {
+    const s = await db().collection("mnt_activite").where("at", ">=", debut).get();
+    const miennes = s.docs.map((d) => d.data()).filter((a) => a.nature === "creation" && a.par?.nom === u.nom && String(a.cle).startsWith("entree_"));
+    const entrees = await Promise.all(miennes.map(async (a) => { const id = String(a.cle).slice(7); return { id, at: a.at, ...(await db().doc(`entries/${id}`).get()).data() }; }));
+    liste = suggestionsMaintenance(entrees, debut);
+  } else if (metier === "chauffeur") {
+    const s = await db().collection("ops_convois").where("date", "==", date).get();
+    liste = suggestionsConvois(s.docs.map((d) => d.data()), u.nom);
+  }
+  const prises = new Set(lignes.map((l) => l.source).filter(Boolean));
+  return liste.filter((x) => !prises.has(x.source));
+}
+
+const mesLignes = async (uid) => (await db().collection("activites").where("uid", "==", uid).get()).docs.map((d) => d.data());
+
+async function suggestionServeur(u, metier, source) {
+  const trouvee = (await suggestionsDuJour(u, metier, await mesLignes(u.uid))).find((x) => x.source === source);
+  if (!trouvee) refus("Cette opération n'est plus à reprendre : elle est déjà dans votre rapport.");
+  return trouvee;
+}
+
+/** Aides à la saisie : favoris, opérations du jour, dernière journée, camion du Pointage */
+async function aidesActivites(request) {
+  const u = await utilisateur(request);
+  const metier = metierDe(u);
+  if (!metier) return { favoris: [], suggestions: [], veille: { date: null, brouillons: [] }, vehicule: "" };
+  const lignes = await mesLignes(u.uid);
+  const date = horloge(Date.now()).date;
+  const membres = (await db().doc(`pointage_equipes/${ID_PARTICIPANTS}`).get()).data()?.membres || [];
+  const m = membres.find((x) => x.uid === u.uid);
+  const jour = m ? (await db().doc(`pointage_jours/${idJour(date, m.cle)}`).get()).data() : null;
+  return {
+    favoris: (await db().doc(`activites_favoris/${u.uid}`).get()).data()?.liste || [],
+    suggestions: await suggestionsDuJour(u, metier, lignes), veille: brouillonsDeLaVeille(lignes, date, metier), vehicule: jour?.details?.vehicule || "",
+  };
+}
+
+async function enregistrerFavori(request) {
+  const u = await utilisateur(request);
+  const f = favoriDepuis(request.data, metierDe(u));
+  if (!f) refus("Choisir l'activité.", "invalid-argument");
+  const ref = db().doc(`activites_favoris/${u.uid}`);
+  let liste;
+  try { liste = ajouterFavori((await ref.get()).data()?.liste || [], f, `f${Date.now()}`); } catch (e) { refus(e.message); }
+  await ref.set({ liste });
+  return { ok: true };
+}
+
+async function retirerFavori(request) {
+  const u = await utilisateur(request);
+  const ref = db().doc(`activites_favoris/${u.uid}`);
+  await ref.set({ liste: ((await ref.get()).data()?.liste || []).filter((f) => f.id !== request.data?.id) });
+  return { ok: true };
 }
 
 const prevenir = (uids, message) => envoyer(uids.filter((x) => !String(x).startsWith("sans-compte:")), message).catch((e) => console.warn("Notification de tâche :", e.message));
@@ -180,4 +251,4 @@ async function decisionActivite(request) {
   return { ok: true };
 }
 
-export const COMMANDES_ACTIVITES = { enregistrerActivite, listerActivites, decisionActivite, affecterTache, agirTache, listerTaches };
+export const COMMANDES_ACTIVITES = { enregistrerActivite, listerActivites, decisionActivite, affecterTache, agirTache, listerTaches, aidesActivites, enregistrerFavori, retirerFavori };
