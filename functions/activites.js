@@ -11,8 +11,9 @@
 //   activites_taches/{id}  { titre, consigne, echeance, uid, nom, metier, sansCompte, par, at, etat, blocage, ligne, histo } : tâches affectées (ACT-03), lues par commande
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import { metierDe, nettoyerActivite, controlerActivite, peutDeciderActivite, metiersValides, metiersAssistes, nettoyerParticipants, peutValiderActivites, peutAssisterActivites, SITUATIONS_SANS_ACTIVITE } from "./shared/activites/index.js";
-import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheOuverte } from "./shared/activites/taches.js";
+import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheOuverte, planRappels, joursDeRetard, ETATS_RAPPEL } from "./shared/activites/taches.js";
 import { favoriDepuis, ajouterFavori, brouillonsDeLaVeille, suggestionsCaisse, suggestionsMaintenance, suggestionsConvois } from "./shared/activites/prefill.js";
 import { envoyer } from "./pointage.js";
 import { horloge, idJour, ID_PARTICIPANTS } from "./shared/pointage/index.js";
@@ -201,6 +202,19 @@ async function affecterTache(request) {
   await prevenir([p.uid], { titre: "Nouvelle tâche", corps: `${t.titre} (échéance ${t.echeance.split("-").reverse().join("/")}), par ${u.nom}`, tag: `tache-${ref.id}` });
   return { ok: true, id: ref.id };
 }
+
+/** Rappels des tâches en retard : un message par personne et par responsable, marqué pour ne pas partir deux fois dans la journée */
+export async function tournerRappelsTaches(maintenant = Date.now()) {
+  const date = horloge(maintenant).date;
+  const s = await db().collection("activites_taches").where("etat", "in", ETATS_RAPPEL).get();
+  const { dues, personnes, responsables } = planRappels(s.docs.map((d) => ({ id: d.id, ...d.data() })), date);
+  const retard = (t) => { const j = joursDeRetard(t, date); return `${t.titre} (${j} j de retard)`; };
+  await Promise.all(personnes.map((p) => prevenir([p.uid], { titre: "Tâche en retard", corps: p.taches.map(retard).join(" ; "), tag: `taches-retard-${date}` })));
+  await Promise.all(responsables.map((p) => prevenir([p.uid], { titre: `${p.taches.length} tâche(s) affectée(s) en retard`, corps: p.taches.map((t) => `${t.nom} : ${retard(t)}${t.etat === "bloquee" ? ", bloquée" : ""}`).join(" ; "), tag: `taches-retard-resp-${date}` })));
+  await Promise.all(dues.map((t) => db().doc(`activites_taches/${t.id}`).update({ relanceLe: date })));
+  return { taches: dues.length };
+}
+export const rappelsTachesActivite = onSchedule({ schedule: "0 8 * * *", timeZone: "Africa/Abidjan", region: "europe-west1", timeoutSeconds: 300 }, () => tournerRappelsTaches());
 
 /** Prendre en charge, signaler un blocage, annuler */
 async function agirTache(request) {

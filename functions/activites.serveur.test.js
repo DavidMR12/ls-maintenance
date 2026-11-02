@@ -14,7 +14,7 @@ const db = {
   collection: (nom) => ({
     doc: () => docRef(`${nom}/a${++n}`),
     where: (champ, op, val) => {
-      const trouve = () => [...base.entries()].filter(([k, d]) => k.startsWith(`${nom}/`) && ((x) => (op === "==" ? x === val : x >= val))(champ.split(".").reduce((o, c) => o?.[c], d))).map(([k, d]) => ({ id: k.split("/").pop(), data: () => d }));
+      const trouve = () => [...base.entries()].filter(([k, d]) => k.startsWith(`${nom}/`) && ((x) => (op === "==" ? x === val : op === "in" ? val.includes(x) : x >= val))(champ.split(".").reduce((o, c) => o?.[c], d))).map(([k, d]) => ({ id: k.split("/").pop(), data: () => d }));
       return { get: async () => ({ docs: trouve() }), limit: () => ({ get: async () => ({ docs: trouve() }) }) };
     },
   }),
@@ -23,7 +23,7 @@ const db = {
 vi.mock("firebase-admin/firestore", () => ({ getFirestore: () => db, FieldValue: { arrayUnion: (...x) => ({ __union: x }) } }));
 const envoyer = vi.fn(async () => 1);
 vi.mock("./pointage.js", () => ({ envoyer }));
-const { COMMANDES_ACTIVITES: C } = await import("./activites.js");
+const { COMMANDES_ACTIVITES: C, tournerRappelsTaches } = await import("./activites.js");
 
 const req = (uid, c, data) => ({ auth: { uid, nom: uid.toUpperCase(), token: { actif: true, c } }, data });
 const ligne = { code: "COU01", champs: { reference: "P1" }, statut: "terminee", resultat: "Remis à l'accueil" };
@@ -176,6 +176,18 @@ describe("rapports d'activité : commandes", () => {
     base.set(`pointage_jours/${horloge(Date.now()).date}_k`, { situation: "malade" });
     await expect(C.enregistrerActivite(req("c1", "COURSIER", { ...ligne, participants: ["KONE"] }))).rejects.toThrow(/KONE/);
     expect([...base.keys()].filter((k) => k.startsWith("activites/"))).toEqual([]);
+  });
+  it("rappels des tâches en retard : personne et responsable, une seule fois par jour ; une tâche réalisée se tait", async () => {
+    envoyer.mockClear();
+    const t = { titre: "Livrer le gravier", echeance: "2026-11-02", uid: "e", nom: "KONE", par: { uid: "r", nom: "R" }, histo: [] };
+    base.set("activites_taches/t1", { ...t, etat: "prise" });
+    base.set("activites_taches/t2", { ...t, etat: "realisee" });
+    const now = Date.parse("2026-11-03T08:00:00Z");
+    expect(await tournerRappelsTaches(now)).toEqual({ taches: 1 });
+    expect(envoyer.mock.calls.map((c) => c[0])).toEqual([["e"], ["r"]]);
+    expect(envoyer.mock.calls[1][1].corps).toMatch(/KONE/);
+    expect(base.get("activites_taches/t1").relanceLe).toBe("2026-11-03");
+    expect(await tournerRappelsTaches(now)).toEqual({ taches: 0 });
   });
   it("la RAF ne valide pas sa propre ligne ; la Direction le peut", async () => {
     const { id } = await C.enregistrerActivite(req("raf", "RAF", { code: "TRE01", statut: "en_cours", resultat: "Lot préparé, non payé" }));

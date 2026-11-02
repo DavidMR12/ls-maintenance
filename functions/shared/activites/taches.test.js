@@ -1,6 +1,6 @@
 // Tâches affectées (ACT-03)
 import { describe, it, expect } from "vitest";
-import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheEnRetard } from "./taches.js";
+import { nettoyerTache, controlerTache, agirSurTache, apresLigne, apresDecision, peutAgirSurTache, peutAnnulerTache, tacheEnRetard, rappelDu, joursDeRetard, planRappels } from "./taches.js";
 
 describe("tâches affectées", () => {
   it("une tâche a un intitulé et une échéance à venir", () => {
@@ -29,6 +29,21 @@ describe("tâches affectées", () => {
     expect(apresDecision({ ligne: "l1" }, "l1", true)).toEqual({ etat: "validee" });
     expect(apresDecision({ ligne: "l1" }, "l1", false)).toEqual({ etat: "prise", ligne: null });
     expect(apresDecision({ ligne: "l1" }, "l2", true)).toBeNull();
+  });
+  it("rappels à 1, 3 et 7 jours de retard, puis chaque semaine", () => {
+    expect([0, 1, 2, 3, 4, 7, 8, 14, 15, 21].filter(rappelDu)).toEqual([1, 3, 7, 14, 21]);
+    expect(joursDeRetard({ echeance: "2026-10-31" }, "2026-11-03")).toBe(3);
+  });
+  it("le plan regroupe par destinataire ; bloquée ou sans compte : le responsable seul ; pas deux fois le même jour", () => {
+    const b = { echeance: "2026-11-02", par: { uid: "r" } };
+    const p = planRappels([
+      { ...b, id: "1", etat: "prise", uid: "e" }, { ...b, id: "2", etat: "affectee", uid: "e" }, { ...b, id: "3", etat: "bloquee", uid: "e" },
+      { ...b, id: "4", etat: "prise", uid: "s", sansCompte: true }, { ...b, id: "5", etat: "realisee", uid: "e" }, { ...b, id: "6", etat: "prise", uid: "e", relanceLe: "2026-11-03" },
+      { ...b, id: "7", etat: "prise", uid: "e", echeance: "2026-11-01" },
+    ], "2026-11-03");
+    expect(p.dues.map((t) => t.id)).toEqual(["1", "2", "3", "4"]);
+    expect(p.personnes.map((x) => [x.uid, x.taches.length])).toEqual([["e", 2]]);
+    expect(p.responsables.map((x) => [x.uid, x.taches.length])).toEqual([["r", 4]]);
   });
   it("droits et retard", () => {
     const t = { uid: "e", par: { uid: "r" } };

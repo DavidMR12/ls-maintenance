@@ -14,6 +14,18 @@ const FINIS = ["validee", "annulee"];
 export const tacheOuverte = (t) => !FINIS.includes(t?.etat);
 export const tacheEnRetard = (t, aujourdhui) => ["affectee", "prise", "bloquee"].includes(t?.etat) && String(t?.echeance || "") < aujourdhui;
 
+export const ETATS_RAPPEL = ["affectee", "prise", "bloquee"];
+export const joursDeRetard = (t, aujourdhui) => Math.round((Date.parse(`${aujourdhui}T00:00:00Z`) - Date.parse(`${t.echeance}T00:00:00Z`)) / 86400000);
+/** Rappel 1, 3 et 7 jours après l'échéance, puis chaque semaine : assez pour ne rien oublier, sans devenir un bruit quotidien */
+export const rappelDu = (jours) => jours === 1 || jours === 3 || (jours >= 7 && jours % 7 === 0);
+
+/** Rappels du jour, regroupés par destinataire. Une tâche bloquée attend le responsable, pas la personne ; une personne sans compte passe par son responsable. */
+export function planRappels(taches, aujourdhui) {
+  const dues = taches.filter((t) => ETATS_RAPPEL.includes(t.etat) && t.relanceLe !== aujourdhui && rappelDu(joursDeRetard(t, aujourdhui)));
+  const grouper = (liste, cle) => Object.values(liste.reduce((g, t) => { (g[cle(t)] ||= { uid: cle(t), taches: [] }).taches.push(t); return g; }, {}));
+  return { dues, personnes: grouper(dues.filter((t) => !t.sansCompte && t.etat !== "bloquee"), (t) => t.uid), responsables: grouper(dues.filter((t) => t.par?.uid), (t) => t.par.uid) };
+}
+
 const texte = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const dateValide = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""));
 
