@@ -13,8 +13,8 @@
 
 import { clePlanning } from "../planning/index.js";
 
-/** Responsables du pointage par leur nom, pour tout le personnel (demande de David du 02/11/2026) ; réglages : Direction seule */
-export const RESPONSABLES_POINTAGE = ["KONE TILOKENI", "TANO AXELLE MARIE-ANDREE"];
+/** Responsables du pointage par leur nom, pour tout le personnel (demandes de David du 02/11/2026) ; réglages : Direction seule */
+export const RESPONSABLES_POINTAGE = ["KONE TILOKENI", "TANO AXELLE MARIE-ANDREE", "YTE FATIMAH KPILE"];
 export const estResponsableNomme = (nom) => RESPONSABLES_POINTAGE.some((n) => clePlanning(n) === clePlanning(nom));
 
 /** Situations du jour (PNT-09, NTF-02) */

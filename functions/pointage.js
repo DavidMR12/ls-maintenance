@@ -16,7 +16,9 @@
 // responsable n'en reçoit que le nom, jamais la nature ni le motif.
 // Hors connexion (TEC-03, TEC-04) : une déclaration porte `horsLigneId` (une seule prise en compte, `horsLigneIds`) et
 // `heureAppareil` ; reprise de la file (`depuisFile`), une déclaration qui ne peut pas être retenue n'est jamais perdue :
-// elle reste sur la journée (`tentatives`), visible du responsable.
+// elle reste sur la journée (`tentatives`), visible du responsable. Pointage assisté hors connexion : envoyé par le
+// responsable, code personnel saisi ; la date de saisie reste visible, jamais antidatée en silence (NTF-05).
+//   pointage_alertes/{clé}_{début}  alerte J20 / J22 d'une série de jours travaillés (une seule, mise à jour ; close au repos)
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { journaliser } from "./journal-notifications.js";
@@ -29,6 +31,8 @@ import {
   rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
+import { compteurJours, palierDe, ecartPlanning, SEUIL_ALERTE } from "./shared/pointage/compteur.js";
+import { fusionnerConfigOps } from "./shared/operations/index.js";
 import { enCongeLe } from "./shared/rh/tracabilite.js";
 import { cleNom } from "./shared/rh/dossiers.js";
 import { tousLesSites } from "./shared/sites.js";
@@ -100,9 +104,9 @@ async function declarerSituation(request) {
   const v = request.data || {};
   const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
   const assiste = cle !== `u:${u.uid}`;
-  // Pointage assisté : jamais antidaté (NTF-05)
-  const { date, horsLigne, horlogeSuspecte, tropAncienne } = dateDeclaration(assiste ? {} : v);
-  const idHorsLigne = assiste ? "" : texte(v.horsLigneId, 60);
+  // Pointage assisté : la date du téléphone seulement à la reprise de la file, signalée (NTF-05)
+  const { date, horsLigne, horlogeSuspecte, tropAncienne } = dateDeclaration(assiste && !v.depuisFile ? {} : v);
+  const idHorsLigne = texte(v.horsLigneId, 60);
   if (!config.actif) refus("Le pointage n'est pas encore en service.");
   if (tropAncienne) refus("Déclaration trop ancienne : à régulariser avec les RH.");
   const membre = (await lireParticipants()).find((m) => m.cle === cle);
@@ -133,6 +137,8 @@ async function declarerSituation(request) {
   // Lien avec les Opérations : site d'affectation et écart avec le site déclaré (cahier Opérations V5, §5.2 et §7.3)
   const affectation = (await db().doc(`ops_affectations/${clePersonneOps(membre.nom)}`).get()).data();
   const rappro = rapprochementPointage(affectation, site);
+  // Écart avec une case remplie du planning (NTF-08) : signalé au responsable, sans rien bloquer
+  const ecart = ecartPlanning(await casesDesMois([date.slice(0, 7)]), membre.nom, date, s?.k);
   const refJour = db().doc(`pointage_jours/${idJour(date, cle)}`);
   const refCompteur = s?.vehicule ? db().doc(`pointage_compteurs/${cleVehicule(details.vehicule)}`) : null;
   const now = Date.now();
@@ -163,7 +169,7 @@ async function declarerSituation(request) {
     tx.set(refJour, {
       date, cle, nom: membre.nom, uid: membre.uid || null, fonction: membre.fonction || "",
       site, siteKey: cleSite(site), superviseurUids: config.superviseurUids,
-      affectationOps: rappro ? { site: rappro.siteAffecte, transit: rappro.transit } : null, ecartSite: !!rappro?.ecart,
+      affectationOps: rappro ? { site: rappro.siteAffecte, transit: rappro.transit } : null, ecartSite: !!rappro?.ecart, ecartPlanning: ecart,
       etat: "declaree", situation: s.k, details, photo: photo || null, gps: gpsPropre(v.gps),
       declaration: {
         par: auteur, assiste, motifAssistance: assiste ? texte(v.motifAssistance, 200) : "",
@@ -191,8 +197,8 @@ async function declarerFinDeJournee(request) {
   const v = request.data || {};
   const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
   const assiste = cle !== `u:${u.uid}`;
-  const { date, horsLigne, horlogeSuspecte, tropAncienne } = dateDeclaration(assiste ? {} : v);
-  const idHorsLigne = assiste ? "" : texte(v.horsLigneId, 60);
+  const { date, horsLigne, horlogeSuspecte, tropAncienne } = dateDeclaration(assiste && !v.depuisFile ? {} : v);
+  const idHorsLigne = texte(v.horsLigneId, 60);
   if (tropAncienne) refus("Déclaration trop ancienne : à régulariser avec les RH.");
   if (assiste && !estResponsable(u, config)) refus("Seul un responsable peut pointer pour une autre personne.", "permission-denied");
   if (assiste) await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
@@ -296,16 +302,19 @@ const avecTentative = (commande) => async (request) => {
   try { return await commande(request); } catch (e) {
     if (!v.depuisFile || !v.horsLigneId || !(e instanceof ErreurPointage) || !["failed-precondition", "invalid-argument"].includes(e.code)) throw e;
     const u = utilisateur(request);
+    const config = await lireConfig();
+    const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
+    if (cle !== `u:${u.uid}` && !estResponsable(u, config)) throw e;
     const { date } = dateDeclaration(v);
-    const ref = db().doc(`pointage_jours/${idJour(date, `u:${u.uid}`)}`);
+    const ref = db().doc(`pointage_jours/${idJour(date, cle)}`);
     const jour = await ref.get();
     const id = texte(v.horsLigneId, 60);
     if ((jour.data()?.horsLigneIds || []).includes(id)) return { ok: true };
-    const config = await lireConfig();
+    const membre = (await lireParticipants()).find((m) => m.cle === cle) || { cle, nom: u.nom, uid: u.uid };
     await ref.set({
-      ...(jour.exists ? {} : { ...baseJour(date, { cle: `u:${u.uid}`, nom: u.nom, uid: u.uid }, config), etat: date < horloge().date ? "non_renseignee" : "attendu" }),
+      ...(jour.exists ? {} : { ...baseJour(date, membre, config), etat: date < horloge().date ? "non_renseignee" : "attendu" }),
       horsLigneIds: FieldValue.arrayUnion(id),
-      tentatives: FieldValue.arrayUnion({ id, at: Date.now(), heureAppareil: Number(v.heureAppareil) || null, motif: e.message, moment: request.data?.compteurFin !== undefined ? "soir" : "matin",
+      tentatives: FieldValue.arrayUnion({ id, at: Date.now(), par: { uid: u.uid, nom: u.nom }, heureAppareil: Number(v.heureAppareil) || null, motif: e.message, moment: request.data?.compteurFin !== undefined ? "soir" : "matin",
         situation: texte(v.situation, 40), site: texte(v.site, 80), vehicule: texte(v.vehicule, 40).toUpperCase(), compteur: texte(v.compteur ?? v.compteurFin, 20), photo: photoPropre(v.photo) }),
       majLe: FieldValue.serverTimestamp(),
     }, { merge: true });
@@ -410,6 +419,37 @@ export async function tournerRappels(maintenant = Date.now()) {
   }
   return { personnes: participants.length, moments, envois };
 }
+
+/** ALT05 : alerte aux responsables, aux RH et aux Opérations à J20 puis J22 ; mise à jour de la même alerte, close au repos */
+export async function tournerAlertesJours(maintenant = Date.now()) {
+  const config = await lireConfig();
+  if (!config.actif || !config.enServiceDepuis) return { alertes: 0 };
+  const { date } = horloge(maintenant);
+  const lignes = (await db().collection("pointage_jours").where("date", ">=", config.enServiceDepuis).get()).docs.map((d) => d.data());
+  const ouvertes = (await db().collection("pointage_alertes").where("statut", "==", "active").get()).docs;
+  const cfgOps = fusionnerConfigOps((await db().doc("ops_config/config").get()).data());
+  const destinataires = [...config.superviseurUids, ...config.rhUids, ...cfgOps.responsables.map((x) => x.uid)];
+  const vues = new Set();
+  let envois = 0;
+  for (const m of await lireParticipants()) {
+    const c = compteurJours(lignes.filter((j) => j.cle === m.cle), date, config.enServiceDepuis);
+    const palier = palierDe(c.n);
+    if (!palier) continue;
+    const id = `${m.cle}_${c.debut}`;
+    vues.add(id);
+    const ref = db().doc(`pointage_alertes/${id}`);
+    const avant = (await ref.get()).data();
+    await ref.set({ cle: m.cle, nom: m.nom, n: c.n, palier, debut: c.debut, incomplet: c.incomplet, statut: "active", superviseurUids: config.superviseurUids,
+      at: avant?.at || maintenant, maj: maintenant }, { merge: true });
+    if (palier > (avant?.palier || 0)) {
+      envois += await envoyer(destinataires, { titre: palier >= SEUIL_ALERTE ? `🔴 ${c.incomplet ? "Au moins " : ""}${c.n} jours travaillés : relève à organiser` : `⚠️ ${c.incomplet ? "Au moins " : ""}${c.n} jours travaillés : relève à préparer`,
+        corps: `${m.nom}, sans repos confirmé`, tag: `pointage-jours-${id}-${palier}` });
+    }
+  }
+  await Promise.all(ouvertes.filter((d) => !vues.has(d.id)).map((d) => d.ref.update({ statut: "close", closeLe: maintenant })));
+  return { alertes: vues.size, envois };
+}
+export const alertesJoursPointage = onSchedule({ schedule: "30 22 * * *", timeZone: "Africa/Abidjan", region: "europe-west1", timeoutSeconds: 300 }, () => tournerAlertesJours());
 
 export const rappelsPointage = onSchedule(
   { schedule: "every 15 minutes", timeZone: "Africa/Abidjan", region: "europe-west1", timeoutSeconds: 300 },

@@ -4,8 +4,14 @@
       "collectionGroup": "notifications",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "uids", "arrayConfig": "CONTAINS" },
-        { "fieldPath": "at", "order": "DESCENDING" }
+        {
+          "fieldPath": "uids",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "at",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
@@ -75,6 +81,20 @@
         {
           "fieldPath": "date",
           "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "pointage_alertes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "superviseurUids",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "statut",
+          "order": "ASCENDING"
         }
       ]
     }

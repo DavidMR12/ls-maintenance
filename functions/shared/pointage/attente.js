@@ -31,7 +31,7 @@ export const erreurReseau = (e) => /unavailable|deadline-exceeded|network|retry-
 /** Ma journée telle qu'elle sera une fois les déclarations en attente envoyées (affichage seulement) */
 export function jourAvecAttente(jour, attentes = [], date) {
   let j = jour;
-  for (const e of attentes.filter((x) => x.date === date)) {
+  for (const e of attentes.filter((x) => x.date === date && !x.assiste)) {
     const d = e.data || {};
     j = e.type === "declarerFinDeJournee"
       ? { ...j, soir: { ...j?.soir, etat: "declaree", compteurFin: d.compteurFin === "" ? undefined : Number(d.compteurFin), enAttente: true } }

@@ -18,8 +18,8 @@ const docRef = (chemin) => ({
 const collectionRef = (nom) => ({
   get: async () => ({ docs: [...base.keys()].filter((k) => k.startsWith(`${nom}/`)).map((k) => ({ id: k.slice(nom.length + 1), data: () => base.get(k), ref: docRef(k) })) }),
   where: (champ, op, valeurs) => ({
-    get: async () => ({ docs: [...base.keys()].filter((k) => k.startsWith(`${nom}/`) && (op === "array-contains" ? (base.get(k)[champ] || []).includes(valeurs) : valeurs.includes(base.get(k)[champ])))
-      .map((k) => ({ id: k, data: () => base.get(k), ref: docRef(k) })) }),
+    get: async () => ({ docs: [...base.keys()].filter((k) => k.startsWith(`${nom}/`) && (op === "array-contains" ? (base.get(k)[champ] || []).includes(valeurs) : op === ">=" ? base.get(k)[champ] >= valeurs : op === "==" ? base.get(k)[champ] === valeurs : valeurs.includes(base.get(k)[champ])))
+      .map((k) => ({ id: k.slice(nom.length + 1), data: () => base.get(k), ref: docRef(k) })) }),
   }),
 });
 const db = {
@@ -36,7 +36,7 @@ vi.mock("firebase-admin/messaging", () => ({
 }));
 vi.mock("firebase-functions/v2/scheduler", () => ({ onSchedule: (o, f) => f }));
 
-const { tournerRappels, COMMANDES_POINTAGE } = await import("./pointage.js");
+const { tournerRappels, tournerAlertesJours, COMMANDES_POINTAGE } = await import("./pointage.js");
 
 const t = (h, m = 0) => Date.UTC(2026, 9, 14, h, m);
 const PHOTO = { id: "p", path: "photos/pointage/p.jpg", url: "https://firebasestorage.googleapis.com/p" };
@@ -94,6 +94,39 @@ describe("hors connexion (TEC-03, TEC-04, REC34, REC46)", () => {
     await COMMANDES_POINTAGE.declarerSituation(req("ch1", decl({ heureAppareil: Date.UTC(2026, 9, 20, 8) })));
     expect(base.get("pointage_jours/2026-10-14_u:ch1").declaration).toMatchObject({ horlogeSuspecte: true });
     await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "repos" }))).rejects.toThrow(/Photo/);
+  });
+  it("pointage assisté repris de la file : date de saisie gardée, non retenu = sur la journée de la personne, jamais pour un non-responsable", async () => {
+    await COMMANDES_POINTAGE.declarerSituation(req("sup1", decl({ cle: "n:yao-paul", motifAssistance: "Sans téléphone" })));
+    expect(base.get("pointage_jours/2026-10-13_n:yao-paul").declaration).toMatchObject({ assiste: true, horsLigne: true, par: { uid: "sup1" } });
+    base.set("pointage_jours/2026-10-12_n:yao-paul", { date: "2026-10-12", etat: "validee" });
+    const r = await COMMANDES_POINTAGE.declarerSituation(req("sup1", decl({ cle: "n:yao-paul", motifAssistance: "Sans téléphone", horsLigneId: "h9", heureAppareil: Date.UTC(2026, 9, 12, 9) })));
+    expect(r.nonRetenue).toMatch(/confirmée/);
+    expect(base.get("pointage_jours/2026-10-12_n:yao-paul").tentatives[0]).toMatchObject({ id: "h9", par: { uid: "sup1" } });
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", decl({ cle: "n:yao-paul", motifAssistance: "x", horsLigneId: "h10" })))).rejects.toMatchObject({ code: "permission-denied" });
+  });
+  it("écart avec une case du planning : signalé sans bloquer", async () => {
+    base.set("planning_lignes/2026-10_KOUASSI JEAN", { cle: "KOUASSI JEAN", mois: "2026-10", j: { 14: { c: "R" } } });
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 10, photo: PHOTO }));
+    expect(base.get("pointage_jours/2026-10-14_u:ch1").ecartPlanning).toMatch(/planning/);
+  });
+  it("alerte J20 puis J22 : une seule alerte, notifiée à chaque palier ; close au repos confirmé", async () => {
+    base.set("pointage_config/config", { actif: true, enServiceDepuis: "2026-09-01", superviseurs: [{ uid: "sup1", nom: "ASSEKE" }] });
+    const midi = (j) => Date.UTC(2026, 8, j, 23);
+    for (let i = 1; i <= 20; i++) { const d = `2026-09-${String(i).padStart(2, "0")}`; base.set(`pointage_jours/${d}_u:ch1`, { date: d, cle: "u:ch1", etat: "declaree", situation: "mission" }); }
+    await tournerAlertesJours(midi(20));
+    await tournerAlertesJours(midi(20));
+    const id = "pointage_alertes/u:ch1_2026-09-01";
+    expect(base.get(id)).toMatchObject({ n: 20, palier: 20, statut: "active", incomplet: true });
+    expect(envoyes).toHaveLength(1);
+    for (const j of [21, 22]) base.set(`pointage_jours/2026-09-${j}_u:ch1`, { date: `2026-09-${j}`, cle: "u:ch1", etat: "validee", situation: "sans_camion" });
+    await tournerAlertesJours(midi(22));
+    expect(base.get(id)).toMatchObject({ n: 22, palier: 22 });
+    expect(envoyes).toHaveLength(2);
+    expect(envoyes[1].data.corps).not.toMatch(/malad|repos :/i);
+    base.set("pointage_jours/2026-09-23_u:ch1", { date: "2026-09-23", cle: "u:ch1", etat: "validee", situation: "repos" });
+    await tournerAlertesJours(midi(23));
+    expect(base.get(id).statut).toBe("close");
+    expect(envoyes).toHaveLength(2);
   });
   it("pointage assisté : jamais antidaté", async () => {
     await COMMANDES_POINTAGE.declarerSituation(req("sup1", decl({ cle: "n:yao-paul", depuisFile: false, motifAssistance: "Sans téléphone" })));

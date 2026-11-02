@@ -67,3 +67,10 @@ export function positionPonctuelle(delai = 10000) {
 }
 
 export const commandePointage = (type, data) => appeler(type, data);
+
+/** Alertes J20 / J22 ouvertes : toutes (Direction, responsables nommés), ou celles du responsable */
+export function suivreAlertesJours(uidResponsable, callback) {
+  const base = collection(db, "pointage_alertes");
+  const q = uidResponsable ? query(base, where("superviseurUids", "array-contains", uidResponsable), where("statut", "==", "active")) : query(base, where("statut", "==", "active"));
+  return onSnapshot(q, (snap) => callback(versListe(snap)), () => callback([]));
+}

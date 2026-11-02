@@ -23,13 +23,13 @@ import {
 } from "../../functions/shared/pointage/index.js";
 import { rapprochementPointage } from "../../functions/shared/operations/index.js";
 import { jourAvecAttente } from "../../functions/shared/pointage/attente.js";
-import { pointer, suivreAttente } from "./attente-service";
+import { pointer, suivreAttente, synchroniserPointage } from "./attente-service";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, suivrePersonnel } from "../caisse/caisse-service";
 import { Carte, Champ, Fenetre, Visionneuse, classeChamp, formatDateHeure } from "../caisse/ui";
 import { activerPushTelephone, pushActifPour } from "../push";
 import {
-  suivreConfigPointage, suivreEquipes, suivreMesJours, suivreJoursDuJour, envoyerPhotoPointage, positionPonctuelle, commandePointage,
+  suivreConfigPointage, suivreEquipes, suivreMesJours, suivreJoursDuJour, suivreAlertesJours, envoyerPhotoPointage, positionPonctuelle, commandePointage,
   lireAffectationOps,
 } from "./pointage-service";
 
@@ -76,6 +76,12 @@ export default function PointageApp({ session, onMenu, onToast }) {
   // Équipe du jour et Réglages : code personnel à chaque ouverture du module (Direction et support dispensés)
   const [ouvert, setOuvert] = useState(!!session.support || session.roleCaisse === "DG");
   const verrou = (vueActive === "equipe" || vueActive === "reglages") && !ouvert;
+  const [enLigne, setEnLigne] = useState(navigator.onLine);
+  useEffect(() => {
+    const maj = () => setEnLigne(navigator.onLine);
+    window.addEventListener("online", maj); window.addEventListener("offline", maj);
+    return () => { window.removeEventListener("online", maj); window.removeEventListener("offline", maj); };
+  }, []);
 
   if (!config) {
     return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
@@ -103,7 +109,8 @@ export default function PointageApp({ session, onMenu, onToast }) {
           <Carte><p className="text-sm text-slate-700">Le pointage n’est pas encore en service pour vous.</p></Carte>
         )}
         {vueActive === "jour" && <MaJournee session={session} config={config} sites={sites} onToast={onToast} />}
-        {verrou && <VerrouModule session={session} module="pointage" titre={vueActive === "equipe" ? "Équipe du jour" : "Réglages du pointage"} onOuvert={() => setOuvert(true)} onToast={onToast} />}
+        {verrou && !enLigne && vueActive === "equipe" && <AssisteHorsLigne session={session} participants={participants} sites={sites} onToast={onToast} />}
+        {verrou && (enLigne || vueActive !== "equipe") && <VerrouModule session={session} module="pointage" titre={vueActive === "equipe" ? "Équipe du jour" : "Réglages du pointage"} onOuvert={() => setOuvert(true)} onToast={onToast} />}
         {!verrou && vueActive === "equipe" && (!config.actif || !participants.length) && (
           <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             {!participants.length ? <><b>Aucune personne attendue.</b> Ajoutez-les dans Réglages → « Personnes attendues », puis « Enregistrer la liste ».</> : null}
@@ -132,6 +139,25 @@ export default function PointageApp({ session, onMenu, onToast }) {
   );
 }
 
+// ---------------------------------------------------------------- Pointage assisté sans réseau
+/** Sans réseau, le code personnel ne peut pas être vérifié : la liste du jour reste fermée, seule la saisie est possible */
+function AssisteHorsLigne({ session, participants, sites, onToast }) {
+  const [cle, setCle] = useState("");
+  const m = participants.find((x) => x.cle === cle);
+  return (
+    <div className="space-y-3">
+      <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <b>Pas de réseau.</b> Vous pouvez pointer pour une personne sans téléphone. Le pointage restera sur votre téléphone : au retour du réseau, ouvrez l'Équipe du jour et envoyez-le avec votre code personnel.
+      </div>
+      <Select value={cle} onChange={(e) => setCle(e.target.value)} className={classeChamp} aria-label="Personne">
+        <option value="">Choisir la personne…</option>
+        {participants.map((x) => <option key={x.cle} value={x.cle}>{x.nom}</option>)}
+      </Select>
+      {m && <FormSituation key={m.cle} uid={session.uid} donnees={{ cle: m.cle }} assiste nomPersonne={m.nom} sites={sites} onToast={onToast} onFini={() => setCle("")} />}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- Ma journée
 function MaJournee({ session, config, sites, onToast }) {
   const { date } = horloge();
@@ -141,7 +167,8 @@ function MaJournee({ session, config, sites, onToast }) {
   // Hors connexion : les déclarations gardées sur le téléphone s'affichent comme si elles étaient parties
   const [attente, setAttente] = useState([]);
   useEffect(() => suivreAttente(session.uid, setAttente), [session.uid]);
-  const jour = jourAvecAttente((jours || []).find((j) => j.date === date) || null, attente, date);
+  const miennes = attente.filter((e) => !e.assiste);
+  const jour = jourAvecAttente((jours || []).find((j) => j.date === date) || null, miennes, date);
   const etat = jour?.etat || "attendu";
   const [modifier, setModifier] = useState(false);
   const [notif, setNotif] = useState(() => pushActifPour(session.uid));
@@ -172,9 +199,9 @@ function MaJournee({ session, config, sites, onToast }) {
           </div>
         </div>
       )}
-      {attente.length > 0 && (
+      {miennes.length > 0 && (
         <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <b>{attente.length} pointage(s) gardé(s) sur ce téléphone.</b> Ils partiront seuls au retour du réseau. Gardez l'application installée et ne vous déconnectez pas avant l'envoi.
+          <b>{miennes.length} pointage(s) gardé(s) sur ce téléphone.</b> Ils partiront seuls au retour du réseau. Gardez l'application installée et ne vous déconnectez pas avant l'envoi.
         </div>
       )}
       <Carte titre={`Ma situation du ${dateFr(date)}`}>
@@ -262,6 +289,7 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
     try {
       const donneesSoir = { ...donnees, ...v, gps: gps || null };
       setEnvoi("Enregistrement…");
+      // Pointage du soir assisté : la journée du matin doit être connue du serveur, le réseau reste obligatoire
       if (assiste) {
         await commandePointage("declarerFinDeJournee", { ...donneesSoir, photo: await envoyerPhotoPointage(photo), heureAppareil: Date.now() });
         onToast(`Fin de journée de ${nomPersonne} enregistrée`);
@@ -343,13 +371,9 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
         commentaire: v.commentaire, motifAssistance: v.motifAssistance, gps: gps || null, site: v.site,
       };
       setEnvoi("Enregistrement…");
-      if (assiste) {
-        await commandePointage("declarerSituation", { ...declaration, photo: photo ? await envoyerPhotoPointage(photo) : null, heureAppareil: Date.now() });
-        onToast(`Situation de ${nomPersonne} enregistrée`);
-      } else {
-        const { enAttente } = await pointer({ uid, type: "declarerSituation", data: declaration, photo });
-        onToast(enAttente ? "📴 Situation gardée sur ce téléphone : envoi au retour du réseau" : "✅ Situation du jour enregistrée");
-      }
+      const { enAttente } = await pointer({ uid, type: "declarerSituation", data: declaration, photo, assiste, nomPersonne });
+      if (enAttente) onToast(assiste ? `📴 Situation de ${nomPersonne} gardée sur ce téléphone` : "📴 Situation gardée sur ce téléphone : envoi au retour du réseau");
+      else onToast(assiste ? `Situation de ${nomPersonne} enregistrée` : "✅ Situation du jour enregistrée");
       onFini?.();
     } catch (e) {
       onToast("❌ " + messageErreur(e), "err");
@@ -450,6 +474,17 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
   // Congés validés par les RH (cahier RH V2, §09) : le nom seulement, jamais la nature ni le motif
   const [enConge, setEnConge] = useState([]);
   useEffect(() => { commandePointage("congesDuJourPointage", {}).then((r) => setEnConge(r?.cles || [])).catch(() => {}); }, [date]);
+  const [attente, setAttente] = useState([]);
+  useEffect(() => suivreAttente(session.uid, setAttente), [session.uid]);
+  const assistes = attente.filter((e) => e.assiste);
+  const envoyerAssistes = async () => {
+    const r = await synchroniserPointage(session.uid, { assistes: true });
+    if (!r) onToast("❌ Pas de connexion Internet.", "err");
+    else if (r.erreur) onToast("❌ " + messageErreur(r.erreur), "err");
+    else onToast(r.nonRetenues.length ? `⚠ Non retenu : ${r.nonRetenues[0]}` : `✅ ${r.envoyes} pointage(s) envoyé(s)`, r.nonRetenues.length ? "err" : "ok");
+  };
+  const [alertes, setAlertes] = useState([]);
+  useEffect(() => suivreAlertesJours(admin ? null : session.uid, setAlertes), [admin, session.uid]);
   const [assisteSoir, setAssisteSoir] = useState(null);
   const parCle = new Map((jours || []).map((j) => [j.cle, j]));
   const conges = participants.filter((m) => enConge.includes(m.cle) && !parCle.get(m.cle)?.situation);
@@ -474,6 +509,20 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
   return (
     <div className="space-y-4">
       {horsPlanning > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2">{horsPlanning} personne(s) non inscrite(s) au planning ou en repos : masquée(s) (blocage du planning activé).</p>}
+      {assistes.length > 0 && (
+        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex items-center gap-2">
+          <span className="flex-1 min-w-0"><b>{assistes.length} pointage(s) assisté(s) à envoyer :</b> {assistes.map((e) => e.nomPersonne).join(", ")}</span>
+          <button onClick={envoyerAssistes} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-sm font-bold">Envoyer</button>
+        </div>
+      )}
+      {alertes.length > 0 && (
+        <Carte titre={`Jours travaillés sans repos (${alertes.length})`}>
+          {[...alertes].sort((a, b) => b.n - a.n).map((x) => (
+            <p key={x.id} className="text-sm"><b>{x.nom}</b> : <b className={x.palier >= 22 ? "text-red-700" : "text-amber-700"}>{x.incomplet ? "au moins " : ""}{x.n} jours</b> depuis le {dateFr(x.debut)}{x.palier >= 22 ? " · relève à organiser" : " · relève à préparer"}</p>
+          ))}
+          <p className="text-[11px] text-slate-500">Alerte seulement : aucune affectation n'est bloquée. Un repos confirmé remet le compteur à zéro. « Au moins » : historique incomplet.</p>
+        </Carte>
+      )}
       {conges.length > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2"><b>En congé ({conges.length}) :</b> {conges.map((m) => m.nom).join(", ")}</p>}
       <Select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} className={classeChamp} aria-label="Site">
         <option value="">Tous les sites ({participants.length - conges.length} personnes attendues)</option>
@@ -502,6 +551,7 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
                     {planning.pret && !droitPlanning(m.nom).ok && <div className="text-xs font-bold text-amber-800">⚠ {droitPlanning(m.nom).libelle}</div>}
                     <div className="text-xs text-slate-500">{m.fonction || ""}{!m.uid ? " · sans compte" : ""}{j?.site ? ` · ${j.site}` : ""}</div>
                     {j?.ecartSite && <div className="text-xs font-bold text-amber-800">⚠ Affecté(e) à {j.affectationOps?.site} dans les Opérations</div>}
+                    {j?.ecartPlanning && <div className="text-xs font-bold text-amber-800">⚠ Écart avec le planning : {j.ecartPlanning}</div>}
                   </div>
                   <EtatJour etat={etat} />
                 </div>
@@ -546,7 +596,7 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
       )}
       {assiste && (
         <Fenetre titre={`Pointage assisté — ${assiste.nom}`} onClose={() => setAssiste(null)}>
-          <FormSituation donnees={{ cle: assiste.cle }} assiste nomPersonne={assiste.nom} sites={sites} siteParDefaut={parCle.get(assiste.cle)?.site || ""}
+          <FormSituation uid={session.uid} donnees={{ cle: assiste.cle }} assiste nomPersonne={assiste.nom} sites={sites} siteParDefaut={parCle.get(assiste.cle)?.site || ""}
             onToast={onToast} onFini={() => setAssiste(null)} />
         </Fenetre>
       )}
