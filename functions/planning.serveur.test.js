@@ -91,6 +91,18 @@ describe("Grille du planning (serveur)", () => {
     expect(l.j["01"]).toMatchObject({ c: "J", s: "Tengréla", par: "YTE FATIMAH KPILE" });
     expect(dansCollection("planning_journal")).toHaveLength(1);
   });
+  it("le camion reste sur la case et la semaine précédente est reprise sans toucher aux jours saisis", async () => {
+    await saisir({ du: "2026-11-02", au: "2026-11-03", engin: "1793lr01" });
+    await saisir({ du: "2026-11-10", au: "2026-11-10", code: "R" });
+    expect(base.get("planning_lignes/2026-11_FOFANA HAROUNA").data.j["02"]).toMatchObject({ c: "J", e: "1793LR01" });
+    expect(await P.COMMANDES_PLANNING.reprendreSemainePlanning(req(YTE[0], { cles: ["FOFANA HAROUNA"], lundi: "2026-11-09" }, YTE[1]))).toEqual({ ok: true, poses: 0, reprises: 1 });
+    const j = base.get("planning_lignes/2026-11_FOFANA HAROUNA").data.j;
+    expect(j["09"]).toMatchObject({ c: "J", e: "1793LR01" });
+    expect(j["10"].c).toBe("R");
+    expect(j["11"]).toBeUndefined();
+    await expect(P.COMMANDES_PLANNING.reprendreSemainePlanning(req("dg", { cles: ["FOFANA HAROUNA"], lundi: "2026-11-09" }, dg))).rejects.toThrow(/gestionnaires du planning/);
+    await expect(P.COMMANDES_PLANNING.reprendreSemainePlanning(req(YTE[0], { cles: ["FOFANA HAROUNA"], lundi: "2026-11-10" }, YTE[1]))).rejects.toThrow(/semaine/);
+  });
   it("23e jour refusé sans rien écrire, puis repos obligatoire posé à la demande", async () => {
     expect(await saisir()).toEqual({ refus: [{ nom: "FOFANA HAROUNA", date: "2026-11-23" }] });
     expect(dansCollection("planning_lignes")).toHaveLength(0);

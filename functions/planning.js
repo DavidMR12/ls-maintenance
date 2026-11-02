@@ -10,8 +10,8 @@ import {
   POSTES_PLANNING, SITUATIONS_PLANNING, rubriqueDe, indexPlanning,
 } from "./shared/planning/index.js";
 import {
-  nettoyerSaisie, controlerSaisie, casesDeSaisie, appliquerCases, depassement, placerReposObligatoires, moisAutour, joursDesLignes, lignesParMois,
-  CODES_GRILLE, EFFACER, casesParPersonne,
+  nettoyerSaisie, controlerSaisie, casesDeSaisie, appliquerCases, depassement, placerReposObligatoires, moisAutour, joursDesLignes, lignesParMois, ajouterJours, MAX_PERSONNES_SAISIE,
+  CODES_GRILLE, EFFACER, casesParPersonne, casesReprise,
 } from "./shared/planning/grille.js";
 
 const db = () => getFirestore();
@@ -155,19 +155,38 @@ async function saisirPlanning(request) {
   const s = nettoyerSaisie(request.data);
   const err = controlerSaisie(s);
   if (err) refus(err, "invalid-argument");
+  const cases = casesDeSaisie(s);
+  return ecrireCases(u, s, () => cases, { du: s.du, au: s.au, code: s.code, site: s.site, rotation: s.rotation, action: s.code === EFFACER ? "Jours effacés" : CODES_GRILLE[s.code].libelle });
+}
+
+/** Reprise de la semaine précédente : les jours déjà saisis ne changent pas, la règle des 22 jours s'applique */
+async function reprendreSemainePlanning(request) {
+  const u = await gestionnaire(request);
+  const lundi = texte(request.data?.lundi, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(lundi) || new Date(`${lundi}T00:00:00Z`).getUTCDay() !== 1) refus("Choisir une semaine.", "invalid-argument");
+  const au = ajouterJours(lundi, 6);
+  const s = nettoyerSaisie({ ...request.data, du: lundi, au, code: "J", ecraser: false });
+  if (!s.cles.length) refus("Choisir au moins une personne.", "invalid-argument");
+  if (s.cles.length > MAX_PERSONNES_SAISIE) refus(`${MAX_PERSONNES_SAISIE} personnes au maximum par saisie.`, "invalid-argument");
+  return ecrireCases(u, s, (avant) => casesReprise(avant, lundi), { du: lundi, au, code: "REPRISE", site: "", rotation: null, action: "Semaine précédente reprise" });
+}
+
+/** Écriture commune : `casesDe(avant)` donne les cases de chaque personne d'après ce qu'elle a déjà */
+function ecrireCases(u, s, casesDe, journal) {
   const mois = moisAutour(s.du, s.au);
   const now = Date.now();
-  const cases = casesDeSaisie(s).map((x) => ({ date: x.date, case: x.case && { ...x.case, par: u.nom, at: now } }));
   return db().runTransaction(async (tx) => {
     const fiches = await Promise.all(s.cles.map((c) => tx.get(db().doc(`planning/${c}`))));
     const absent = fiches.find((f) => !f.exists || f.data().retire);
     if (absent) refus(`${absent.id} n'est pas inscrit(e) au planning.`, "not-found");
     const refs = s.cles.flatMap((c) => mois.map((m) => db().doc(`planning_lignes/${m}_${c}`)));
     const lus = await Promise.all(refs.map((r) => tx.get(r)));
-    const ecritures = []; const refuses = []; let poses = 0;
+    const ecritures = []; const refuses = []; let poses = 0; let reprises = 0;
     s.cles.forEach((cle, i) => {
       const lignes = mois.map((m, k) => lus[i * mois.length + k]).filter((x) => x.exists).map((x) => x.data());
       const avant = joursDesLignes(lignes);
+      const cases = casesDe(avant).map((x) => ({ date: x.date, case: x.case && { ...x.case, par: u.nom, at: now } }));
+      if (cases.length) reprises += cases.length;
       let { jours, ecrits } = appliquerCases(avant, cases, { ecraser: s.ecraser });
       const jourDeTrop = depassement(jours, ecrits);
       if (jourDeTrop) {
@@ -184,10 +203,10 @@ async function saisirPlanning(request) {
     });
     if (refuses.length) return { refus: refuses };
     ecritures.forEach(([ref, d]) => tx.set(ref, d));
-    tx.set(db().collection("planning_journal").doc(), { at: now, par: signature(u), du: s.du, au: s.au, code: s.code, site: s.site, personnes: s.cles.length, noms: s.cles.slice(0, 20), rotation: s.rotation, poses,
-      action: s.code === EFFACER ? "Jours effacés" : CODES_GRILLE[s.code].libelle });
-    return { ok: true, poses };
+    if (!ecritures.length && journal.code === "REPRISE") return { ok: true, poses, reprises: 0 };
+    tx.set(db().collection("planning_journal").doc(), { at: now, par: signature(u), personnes: s.cles.length, noms: s.cles.slice(0, 20), poses, ...journal });
+    return journal.code === "REPRISE" ? { ok: true, poses, reprises } : { ok: true, poses };
   });
 }
 
-export const COMMANDES_PLANNING = { inscrirePlanning, inscrirePlanningGroupe, modifierPlanning, retirerPlanning, enregistrerConfigPlanning, saisirPlanning };
+export const COMMANDES_PLANNING = { inscrirePlanning, inscrirePlanningGroupe, modifierPlanning, retirerPlanning, enregistrerConfigPlanning, saisirPlanning, reprendreSemainePlanning };

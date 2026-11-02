@@ -2,7 +2,7 @@
 // Grille du planning, jour par jour (dossier RH du 31/10/2026, repris dans le module Planning v147).
 // Décisions de David du 31/10/2026 : seule la RH saisit ; la paie se base sur le jour de présence, jamais sur les heures
 // (ni heures ni heures supplémentaires ici). Règle LS : jamais plus de 22 jours de travail d'affilée.
-// Une personne a un jeu de cases { "AAAA-MM-JJ": { c, s, n } } : code, site (vide = site d'affectation), note.
+// Une personne a un jeu de cases { "AAAA-MM-JJ": { c, s, n, e } } : code, site (vide = site d'affectation), note, camion ou engin.
 // Logique pure (aucune dépendance Firebase).
 // =============================================================
 import { clePlanning, MESSAGE_NON_INSCRIT, TYPES_NOURRITURE } from "./index.js";
@@ -11,17 +11,17 @@ export const MAX_JOURS_AFFILEE = 22;
 export const EFFACER = "EFFACER";
 /** groupe : travail (jour de présence), repos, conge, permission, maladie, absence */
 export const CODES_GRILLE = {
-  J: { libelle: "Poste de jour", groupe: "travail", classe: "bg-emerald-100 text-emerald-900" },
-  N: { libelle: "Poste de nuit", groupe: "travail", classe: "bg-indigo-100 text-indigo-900" },
-  V: { libelle: "En voyage / mission", groupe: "travail", classe: "bg-sky-100 text-sky-900" },
-  M: { libelle: "Maintenance / garage", groupe: "travail", classe: "bg-orange-100 text-orange-900" },
-  B: { libelle: "Base Abidjan / attente", groupe: "travail", classe: "bg-teal-100 text-teal-900" },
-  F: { libelle: "Formation", groupe: "travail", classe: "bg-violet-100 text-violet-900" },
-  R: { libelle: "Repos / récupération", groupe: "repos", classe: "bg-slate-200 text-slate-700" },
-  C: { libelle: "Congé", groupe: "conge", classe: "bg-yellow-100 text-yellow-900" },
-  P: { libelle: "Permission", groupe: "permission", classe: "bg-lime-100 text-lime-900" },
-  MA: { libelle: "Maladie", groupe: "maladie", classe: "bg-pink-100 text-pink-900" },
-  AB: { libelle: "Absent non justifié", groupe: "absence", classe: "bg-red-200 text-red-900" },
+  J: { libelle: "Poste de jour", groupe: "travail", fond: "#1E8E4E", encre: "#fff" },
+  N: { libelle: "Poste de nuit", groupe: "travail", fond: "#3B3F9E", encre: "#fff" },
+  V: { libelle: "En voyage / mission", groupe: "travail", fond: "#1F6FB2", encre: "#fff" },
+  M: { libelle: "Maintenance / garage", groupe: "travail", fond: "#C26A00", encre: "#fff" },
+  B: { libelle: "Base Abidjan / attente", groupe: "travail", fond: "#0F7C80", encre: "#fff" },
+  F: { libelle: "Formation", groupe: "travail", fond: "#7B3FA0", encre: "#fff" },
+  R: { libelle: "Repos / récupération", groupe: "repos", fond: "#C9D0DC", encre: "#26324A" },
+  C: { libelle: "Congé", groupe: "conge", fond: "#E8C34A", encre: "#3B2E00" },
+  P: { libelle: "Permission", groupe: "permission", fond: "#9AA6BC", encre: "#15213A" },
+  MA: { libelle: "Maladie", groupe: "maladie", fond: "#B0306A", encre: "#fff" },
+  AB: { libelle: "Absent non justifié", groupe: "absence", fond: "#C8322B", encre: "#fff" },
 };
 export const estTravail = (c) => CODES_GRILLE[c]?.groupe === "travail";
 
@@ -50,7 +50,7 @@ export function nettoyerSaisie(v = {}) {
   return {
     cles: [...new Set((Array.isArray(v.cles) ? v.cles : []).map(clePlanning).filter(Boolean))],
     du: jourValide(v.du) ? v.du : "", au: jourValide(v.au) ? v.au : "",
-    code: CODES_GRILLE[v.code] || v.code === EFFACER ? v.code : "", site: texte(v.site, 60), note: texte(v.note, 200),
+    code: CODES_GRILLE[v.code] || v.code === EFFACER ? v.code : "", site: texte(v.site, 60), note: texte(v.note, 200), engin: texte(v.engin, 30).toUpperCase(),
     rotation: r ? { travail: Math.floor(Number(r.travail)) || 0, repos: Math.floor(Number(r.repos)) || 0 } : null,
     ecraser: v.ecraser !== false, placerRepos: v.placerRepos === true,
   };
@@ -75,7 +75,8 @@ export function casesDeSaisie(s) {
   return joursEntre(s.du, s.au).map((date, i) => {
     if (s.code === EFFACER) return { date, case: null };
     const repos = s.rotation && i % (s.rotation.travail + s.rotation.repos) >= s.rotation.travail;
-    return { date, case: repos ? { c: "R", s: "", n: s.note } : { c: s.code, s: s.site, n: s.note } };
+    if (repos) return { date, case: { c: "R", s: "", n: s.note } };
+    return { date, case: { c: s.code, s: s.site, n: s.note, ...(s.engin && estTravail(s.code) ? { e: s.engin } : {}) } };
   });
 }
 /** Applique les cases ; sans `ecraser`, les jours déjà planifiés ne changent pas. Renvoie { jours, ecrits } */
@@ -87,6 +88,17 @@ export function appliquerCases(jours, cases, { ecraser = true } = {}) {
     ecrits.push(x.date);
   }
   return { jours: r, ecrits };
+}
+
+/** Reprise de la semaine précédente : remplit les jours vides de la semaine comme la semaine d'avant */
+export function casesReprise(jours, lundi) {
+  const r = [];
+  for (let i = 0; i < 7; i++) {
+    const date = ajouterJours(lundi, i); const avant = jours[ajouterJours(date, -7)];
+    if (jours[date] || !CODES_GRILLE[avant?.c]) continue;
+    r.push({ date, case: { c: avant.c, s: avant.s || "", n: avant.n || "", ...(avant.e ? { e: avant.e } : {}) } });
+  }
+  return r;
 }
 
 /** Séries de jours de travail d'affilée */

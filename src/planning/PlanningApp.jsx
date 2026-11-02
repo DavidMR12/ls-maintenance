@@ -1,12 +1,13 @@
 // =============================================================
 // Module Planning (demande du SAF du 29/10/2026, point 1) : rotation du personnel sur les sites.
+// Six onglets du dossier RH du 31/10/2026 : Tableau de bord, Général, Par site, Présence & repos, Mon planning, Personnel.
 // Rubrique a : chauffeurs, maintenanciers, superviseurs site (onglets « En activité » / « En repos ») ;
 // rubrique b : personnel administratif sur site. Seule la chargée RH (Mme YTE FATIMAH KPILE, dite Mme SORO) inscrit,
 // change le site ou la situation, retire ; les autres consultent. Réglages (Direction) : gestionnaire, interrupteur du
 // blocage (pointage et nourriture réservés aux personnes inscrites).
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
-import { User, Plus, Settings, Lock, Unlock } from "lucide-react";
+import { User, Plus, Settings, Lock, Unlock, ChevronLeft, ChevronRight } from "lucide-react";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import Tableau from "../Tableau";
@@ -20,8 +21,12 @@ import {
   POSTES_PLANNING, RUBRIQUES_PLANNING, SITUATIONS_PLANNING, estGestionnairePlanning, peutReglerPlanning, nettoyerInscription,
   controlerInscription, clePlanning, GESTIONNAIRES_PLANNING_DEFAUT,
 } from "../../functions/shared/planning/index.js";
-import { usePlanning, commandePlanning } from "./planning-service";
-import GrilleMois, { ChoixPersonne } from "./GrilleMois";
+import { ajouterJours, casesParPersonne, joursDuMois } from "../../functions/shared/planning/grille.js";
+import { SANS_SITE, abregeSite, dateCourte, dateLongue, lundiDe, personnesDuPlanning, semaine, textePlanningPersonne, textePlanningSite } from "../../functions/shared/planning/tableau.js";
+import { usePlanning, commandePlanning, suivreLignes, FLOTTE_PLANNING } from "./planning-service";
+import GrilleMois, { ChoixPersonne, FenetreCase, FenetreReprise, FenetreSaisie, Filtres } from "./GrilleMois";
+import TableauBordPlanning, { FicheCamion, FicheChauffeur, Tuile } from "./TableauBordPlanning";
+import { ChoixMonNom, EffectifSites, FenetrePartage, FichePersonne, PresenceRepos } from "./FichePersonne";
 
 const jour = (j) => (j ? j.split("-").reverse().join("/") : "—");
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
@@ -35,18 +40,171 @@ function posteDevine(p) {
   return "";
 }
 
+const ONGLETS = [["bord", "Tableau de bord"], ["general", "Général"], ["site", "Par site"], ["presence", "Présence & repos"], ["moi", "Mon planning"], ["personnel", "Personnel"]];
+const moisVoisin = (mois, n) => {
+  const [a, m] = mois.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
+};
+const libelleMois = (mois) => new Date(`${mois}-01T00:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
+const libelleJour = (j) => new Date(`${j}T00:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const CLE_MON_NOM = "planning-mon-nom";
+const lireMonNom = () => { try { return localStorage.getItem(CLE_MON_NOM) || ""; } catch { return ""; } };
+const garderMonNom = (v) => { try { if (v) localStorage.setItem(CLE_MON_NOM, v); else localStorage.removeItem(CLE_MON_NOM); } catch { /* stockage indisponible */ } };
+
 export default function PlanningApp({ session, onMenu, onToast }) {
   const { docs, cfg, pret } = usePlanning();
   const [personnel, setPersonnel] = useState(null);
   const [comptes, setComptes] = useState([]);
   useEffect(() => suivrePersonnel(setPersonnel), []);
   useEffect(() => suivreUtilisateurs(setComptes), []);
-  const personnes = useMemo(() => personnesOps(personnel?.personnel || [], comptes || []), [personnel, comptes]);
+  const listePersonnel = useMemo(() => personnesOps(personnel?.personnel || [], comptes || []), [personnel, comptes]);
   const u = { uid: session.uid, nom: session.nom, c: session.roleCaisse, support: session.support };
   const gere = estGestionnairePlanning(u, cfg);
   const regle = peutReglerPlanning(u);
   const sites = tousLesSites();
-  const [onglet, setOnglet] = useState("grille");
+  const auj = aujourdhui();
+  const [v, setV] = useState({ onglet: "bord", jour: auj, mode: "mois", lundi: lundiDe(auj), mois: auj.slice(0, 7), q: "", categorie: "", site: "", siteChoisi: "", retour: "bord" });
+  const maj = (p) => setV((o) => ({ ...o, ...p }));
+  const [cleFiche, setCleFiche] = useState("");
+  const [monNom, setMonNom] = useState(lireMonNom);
+  const [lignes, setLignes] = useState(null);
+  const [saisie, setSaisie] = useState(null);
+  const [reprise, setReprise] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [partage, setPartage] = useState(null);
+  const [chauffeur, setChauffeur] = useState("");
+  const [camion, setCamion] = useState("");
+  useEffect(() => { setLignes(null); return suivreLignes([moisVoisin(v.mois, -1), v.mois, moisVoisin(v.mois, 1)], setLignes); }, [v.mois]);
+  const plan = useMemo(() => casesParPersonne(lignes || []), [lignes]);
+  const actifs = useMemo(() => docs.filter((d) => !d.retire), [docs]);
+  const personnes = useMemo(() => personnesDuPlanning(actifs, listePersonnel), [actifs, listePersonnel]);
+  const parCle = useMemo(() => new Map(personnes.map((e) => [e.cle, e])), [personnes]);
+  const auMois = v.mode === "mois" || !["general", "site"].includes(v.onglet);
+  const jours = useMemo(() => (auMois ? joursDuMois(v.mois) : semaine(v.lundi)), [auMois, v.mois, v.lundi]);
+  const siteOuvert = v.onglet === "site" ? v.siteChoisi || [...personnes].sort((a, b) => personnes.filter((x) => x.site === b.site).length - personnes.filter((x) => x.site === a.site).length)[0]?.site || sites[0] : "";
+  const jourSite = jours.includes(auj) ? auj : jours[0];
+  const affichees = useMemo(() => personnes
+    .filter((e) => !v.q || e.nom === v.q)
+    .filter((e) => !v.categorie || e.categorie === v.categorie)
+    .filter((e) => {
+      if (v.onglet === "site") return siteOuvert === SANS_SITE ? !e.site : e.site === siteOuvert || jours.some((j) => plan.get(e.cle)?.[j]?.s === siteOuvert);
+      return !v.site || (v.site === SANS_SITE ? !e.site : e.site === v.site);
+    }), [personnes, v.q, v.categorie, v.site, v.onglet, siteOuvert, jours, plan]);
+  const moi = parCle.get(clePlanning(session.nom)) || parCle.get(monNom) || null;
+  const titreMois = libelleMois(v.mois);
+  const periode = v.mode === "mois" ? titreMois : `semaine du ${dateCourte(jours[0])} au ${dateLongue(jours[6])}`;
+
+  const ouvrirCase = (e, j) => {
+    const x = plan.get(e.cle)?.[j];
+    if (!gere) return setDetail({ e, jour: j, x });
+    setSaisie({ cles: [e.cle], du: j, au: j, code: x?.c || "J", site: x?.s || "", note: x?.n || "", engin: x?.e || "", nom: e.nom });
+  };
+  const ouvrirFiche = (cle) => { setCleFiche(cle); setChauffeur(""); setCamion(""); setV((o) => ({ ...o, retour: o.onglet, onglet: "fiche" })); };
+  const ouvrirSite = (site) => maj({ onglet: "site", siteChoisi: site, mode: "semaine", lundi: lundiDe(v.jour), mois: lundiDe(v.jour).slice(0, 7), categorie: "", q: "" });
+  const allerMois = (n) => { const m = moisVoisin(v.mois, n); maj({ mois: m, lundi: lundiDe(`${m}-01`) }); };
+  const allerSemaine = (n) => { const l = ajouterJours(v.lundi, 7 * n); maj({ lundi: l, mois: ajouterJours(l, 3).slice(0, 7) }); };
+  const allerJour = (j) => maj({ jour: j, mois: j.slice(0, 7) });
+  const partagerPersonne = (e) => setPartage({ texte: textePlanningPersonne(plan, e, v.mois, titreMois), tel: e.tel });
+  const fiche = v.onglet === "fiche" ? parCle.get(cleFiche) : null;
+  const bouton = "grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white";
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-24">
+      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={32} /></div>
+            <div className="min-w-0">
+              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
+              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">PLANNING DU PERSONNEL</div>
+            </div>
+          </div>
+          <button onClick={onMenu} title="Mon compte" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[55vw]">
+            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
+          </button>
+        </div>
+      </header>
+      <main className="max-w-6xl mx-auto px-4 py-4 space-y-3">
+        <div className="flex items-baseline gap-2"><span className="text-xs font-black uppercase tracking-wide text-slate-500">RH</span><h2 className="text-xl font-black text-ls-blue-800">Planning du personnel</h2></div>
+        {v.onglet !== "fiche" && (
+          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4">
+            {ONGLETS.map(([k, l]) => <button key={k} onClick={() => maj({ onglet: k })} className={`whitespace-nowrap rounded-full border-2 px-3 py-1.5 text-[13px] font-bold ${v.onglet === k ? "border-ls-blue-700 bg-ls-blue-700 text-white" : "border-slate-200 bg-white text-slate-600"}`}>{l}</button>)}
+          </div>
+        )}
+        {v.onglet === "bord" && (
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5">
+            <button aria-label="Jour précédent" onClick={() => allerJour(ajouterJours(v.jour, -1))} className={bouton}><ChevronLeft className="w-4 h-4" /></button>
+            <div className="flex flex-1 flex-col items-center text-center font-black">
+              <div className="first-letter:uppercase">{libelleJour(v.jour)}</div>
+              <div className="mt-1 flex items-center gap-1 text-xs">
+                <input type="date" aria-label="Jour" value={v.jour} onChange={(e) => e.target.value && allerJour(e.target.value)} className="rounded-md border border-slate-200 px-1.5 py-0.5" />
+                <button onClick={() => allerJour(auj)} className="rounded-md bg-slate-100 px-2.5 py-0.5 font-black text-slate-600">Aujourd'hui</button>
+              </div>
+            </div>
+            <button aria-label="Jour suivant" onClick={() => allerJour(ajouterJours(v.jour, 1))} className={bouton}><ChevronRight className="w-4 h-4" /></button>
+          </div>
+        )}
+        {["general", "site", "presence", "moi", "fiche"].includes(v.onglet) && (
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5">
+            <button aria-label="Précédent" onClick={() => (auMois ? allerMois(-1) : allerSemaine(-1))} className={bouton}><ChevronLeft className="w-4 h-4" /></button>
+            <div className="flex flex-1 flex-col items-center text-center font-black">
+              <div className="first-letter:uppercase">{auMois ? titreMois : `Du ${dateCourte(jours[0])} au ${dateLongue(jours[6])}`}</div>
+              {["general", "site"].includes(v.onglet) && (
+                <div className="mt-1 inline-flex gap-0.5 rounded-lg bg-slate-100 p-0.5 text-xs">
+                  <button onClick={() => { const l = lundiDe(v.mois === auj.slice(0, 7) ? auj : `${v.mois}-01`); maj({ mode: "semaine", lundi: l, mois: ajouterJours(l, 3).slice(0, 7) }); }} className={`rounded-md px-2.5 py-0.5 font-black ${v.mode === "semaine" ? "bg-white shadow" : "text-slate-500"}`}>Semaine</button>
+                  <button onClick={() => maj({ mode: "mois" })} className={`rounded-md px-2.5 py-0.5 font-black ${v.mode === "mois" ? "bg-white shadow" : "text-slate-500"}`}>Mois</button>
+                  <button onClick={() => maj({ lundi: lundiDe(auj), mois: auj.slice(0, 7), jour: auj })} className="rounded-md px-2.5 py-0.5 font-black text-slate-500">Aujourd'hui</button>
+                </div>
+              )}
+            </div>
+            <button aria-label="Suivant" onClick={() => (auMois ? allerMois(1) : allerSemaine(1))} className={bouton}><ChevronRight className="w-4 h-4" /></button>
+          </div>
+        )}
+
+        {(!pret || lignes === null) ? <p className="text-sm text-slate-500">Chargement…</p> : <>
+          {v.onglet === "bord" && <TableauBordPlanning plan={plan} personnes={personnes} jour={v.jour} sites={sites} flotte={FLOTTE_PLANNING} onChauffeur={setChauffeur} onCamion={setCamion} onPersonne={ouvrirFiche} onSite={ouvrirSite} />}
+          {v.onglet === "general" && <>
+            <Filtres v={v} maj={maj} personnes={personnes} personnel={listePersonnel} sites={sites} />
+            <GrilleMois affichees={affichees} toutes={personnes} plan={plan} jours={jours} semaineAffichee={!auMois} gere={gere} q={v.q} nomFichier={`planning_${auMois ? v.mois : jours[0]}.csv`}
+              onCase={ouvrirCase} onFiche={ouvrirFiche} onSaisie={() => setSaisie({ cles: affichees.map((e) => e.cle), du: jours[0], au: jours[jours.length - 1] })} onReprise={() => setReprise({ cles: affichees.map((e) => e.cle), lundi: jours[0] })} />
+          </>}
+          {v.onglet === "site" && <>
+            <EffectifSites plan={plan} personnes={personnes} jour={jourSite} sites={sites} site={siteOuvert} onSite={(s) => maj({ siteChoisi: s })} />
+            <Filtres v={v} maj={maj} personnes={personnes} personnel={listePersonnel} sites={sites} avecSite={false} />
+            <GrilleMois affichees={affichees} toutes={personnes} plan={plan} jours={jours} semaineAffichee={!auMois} site={siteOuvert} gere={gere} q={v.q} nomFichier={`planning_${abregeSite(siteOuvert)}_${auMois ? v.mois : jours[0]}.csv`}
+              onCase={ouvrirCase} onFiche={ouvrirFiche} onSaisie={() => setSaisie({ cles: affichees.map((e) => e.cle), du: jours[0], au: jours[jours.length - 1], site: siteOuvert === SANS_SITE ? "" : siteOuvert })} onReprise={() => setReprise({ cles: affichees.map((e) => e.cle), lundi: jours[0] })}
+              onPartage={() => setPartage({ texte: textePlanningSite(plan, affichees, siteOuvert, jours, periode), tel: "" })} />
+          </>}
+          {v.onglet === "presence" && <>
+            <Filtres v={v} maj={maj} personnes={personnes} personnel={listePersonnel} sites={sites} />
+            <PresenceRepos rangees={affichees} plan={plan} mois={v.mois} q={v.q} onFiche={ouvrirFiche} onExporter={(csv) => {
+              const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
+              const a = document.createElement("a");
+              a.href = url; a.download = `presence-${v.mois}.csv`; a.click();
+              URL.revokeObjectURL(url);
+            }} />
+          </>}
+          {v.onglet === "moi" && (moi
+            ? <FichePersonne e={moi} plan={plan} mois={v.mois} gere={gere} onCase={ouvrirCase} onPartage={partagerPersonne} onPasMoi={moi.cle === clePlanning(session.nom) ? null : () => { garderMonNom(""); setMonNom(""); }} />
+            : <ChoixMonNom personnes={personnes} onChoix={(c) => { garderMonNom(c); setMonNom(c); }} />)}
+          {v.onglet === "fiche" && (fiche
+            ? <FichePersonne e={fiche} plan={plan} mois={v.mois} gere={gere} onRetour={() => maj({ onglet: v.retour })} onCase={ouvrirCase} onPartage={partagerPersonne} />
+            : <button onClick={() => maj({ onglet: v.retour })} className="font-black text-ls-blue-800">‹ Retour</button>)}
+          {v.onglet === "personnel" && <OngletPersonnel docs={docs} cfg={cfg} personnes={personnes} listePersonnel={listePersonnel} comptes={comptes} sites={sites} gere={gere} regle={regle} onToast={onToast} />}
+        </>}
+      </main>
+      {saisie && <FenetreSaisie depart={saisie} rangees={affichees} sites={sites} flotte={FLOTTE_PLANNING} onToast={onToast} onClose={() => setSaisie(null)} />}
+      {reprise && <FenetreReprise cles={reprise.cles} lundi={reprise.lundi} onToast={onToast} onClose={() => setReprise(null)} />}
+      {detail && <FenetreCase e={detail.e} jour={detail.jour} x={detail.x} onClose={() => setDetail(null)} />}
+      {partage && <FenetrePartage texte={partage.texte} tel={partage.tel} onToast={onToast} onClose={() => setPartage(null)} />}
+      {parCle.get(chauffeur) && <FicheChauffeur e={parCle.get(chauffeur)} plan={plan} personnes={personnes} jour={v.jour} flotte={FLOTTE_PLANNING} libelleMois={titreMois} onCamion={(c) => { setChauffeur(""); setCamion(c); }} onPlanning={() => ouvrirFiche(chauffeur)} onClose={() => setChauffeur("")} />}
+      {camion && <FicheCamion immat={camion} plan={plan} personnes={personnes} jour={v.jour} flotte={FLOTTE_PLANNING} libelleMois={titreMois} onChauffeur={(c) => { setCamion(""); setChauffeur(c); }} onClose={() => setCamion("")} />}
+    </div>
+  );
+}
+
+/** Onglet Personnel : blocage, personnes inscrites, inscription et réglages */
+function OngletPersonnel({ docs, cfg, personnes, listePersonnel, comptes, sites, gere, regle, onToast }) {
   const [rubrique, setRubrique] = useState("terrain");
   const [situation, setSituation] = useState("activite");
   const [site, setSite] = useState("");
@@ -64,77 +222,54 @@ export default function PlanningApp({ session, onMenu, onToast }) {
   const compte = (r, s) => actifs.filter((d) => (d.rubrique || "terrain") === r && (!s || d.situation === s)).length;
   const gestionnaire = [...GESTIONNAIRES_PLANNING_DEFAUT, ...cfg.gestionnaires.map((g) => g.nom)].join(", ");
   const ouverte = fiche ? docs.find((d) => d.id === fiche) : null;
-
   return (
-    <div className="min-h-screen bg-slate-50 pb-24">
-      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={32} /></div>
-            <div className="min-w-0">
-              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
-              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">PLANNING DES SITES</div>
-            </div>
-          </div>
-          <button onClick={onMenu} title="Mon compte" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[55vw]">
-            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
+    <div className="max-w-3xl mx-auto space-y-3">
+      <div className="grid grid-cols-3 gap-2">
+        <Tuile libelle="Effectif actif" valeur={personnes.length} />
+        <Tuile libelle="Avec site" valeur={personnes.filter((e) => e.site).length} />
+        <Tuile libelle="Sans site fixe" valeur={personnes.filter((e) => !e.site).length} />
+      </div>
+      <div className={`rounded-xl border-2 p-3 text-sm flex items-start gap-2 ${cfg.blocage ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+        {cfg.blocage ? <Lock className="w-5 h-5 shrink-0" /> : <Unlock className="w-5 h-5 shrink-0" />}
+        <div className="flex-1">
+          {cfg.blocage
+            ? <><b>Blocage actif</b> : le calendrier commande. Un jour de repos, de congé ou d'absence, la personne n'est pas pointée au travail et n'a pas droit aux rations ni aux plats. Un jour vide, c'est la fiche qui compte.</>
+            : <><b>Blocage pas encore activé</b> : les listes de pointage et de rations montrent encore tout le monde. La Direction l'activera quand le planning sera rempli.</>}
+          <div className="text-xs mt-1">Planning tenu par <b>{gestionnaire}</b>{gere ? "" : " ; consultation seulement"}.</div>
+        </div>
+        {regle && <button onClick={() => setReglages(true)} className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-3.5 h-3.5" /> Réglages</button>}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {Object.entries(RUBRIQUES_PLANNING).map(([k, r]) => (
+          <button key={k} onClick={() => setRubrique(k)} className={`rounded-xl border-2 p-2.5 text-left ${rubrique === k ? "border-ls-blue-700 bg-ls-blue-50" : "border-slate-200 bg-white"}`}>
+            <div className="text-xs font-bold text-slate-600">{r.libelle}</div>
+            <div className="text-2xl font-black text-ls-blue-800">{compte(k)}</div>
           </button>
-        </div>
-      </header>
-      <main className={`${onglet === "grille" ? "max-w-6xl" : "max-w-3xl"} mx-auto px-4 py-4 space-y-3`}>
-        <div className={`rounded-xl border-2 p-3 text-sm flex items-start gap-2 ${cfg.blocage ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
-          {cfg.blocage ? <Lock className="w-5 h-5 shrink-0" /> : <Unlock className="w-5 h-5 shrink-0" />}
-          <div className="flex-1">
-            {cfg.blocage
-              ? <><b>Blocage actif</b> : le calendrier commande. Un jour de repos, de congé ou d'absence, la personne n'est pas pointée au travail et n'a pas droit aux rations ni aux plats. Un jour vide, c'est la fiche qui compte.</>
-              : <><b>Blocage pas encore activé</b> : les listes de pointage et de rations montrent encore tout le monde. La Direction l'activera quand le planning sera rempli.</>}
-            <div className="text-xs mt-1">Planning tenu par <b>{gestionnaire}</b>{gere ? "" : " ; consultation seulement"}.</div>
-          </div>
-          {regle && <button onClick={() => setReglages(true)} className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-3.5 h-3.5" /> Réglages</button>}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          {[["grille", "Planning du mois"], ["inscriptions", "Personnes inscrites"]].map(([k, l]) => (
-            <button key={k} onClick={() => setOnglet(k)} className={`py-2.5 rounded-xl text-sm font-bold border-2 ${onglet === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
+        ))}
+      </div>
+      {rubrique === "terrain" && (
+        <div className="flex gap-1.5">
+          {Object.entries(SITUATIONS_PLANNING).map(([k, l]) => (
+            <button key={k} onClick={() => setSituation(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${situation === k ? (k === "activite" ? "bg-emerald-700 border-emerald-700 text-white" : "bg-slate-600 border-slate-600 text-white") : "bg-white border-slate-200 text-slate-700"}`}>{l} ({compte("terrain", k)})</button>
           ))}
         </div>
-        {onglet === "grille" && <GrilleMois personnes={actifs} personnel={personnes} sites={sites} gere={gere} onToast={onToast} />}
-        {onglet === "inscriptions" && <>
-        <div className="grid grid-cols-2 gap-2">
-          {Object.entries(RUBRIQUES_PLANNING).map(([k, r]) => (
-            <button key={k} onClick={() => setRubrique(k)} className={`rounded-xl border-2 p-2.5 text-left ${rubrique === k ? "border-ls-blue-700 bg-ls-blue-50" : "border-slate-200 bg-white"}`}>
-              <div className="text-xs font-bold text-slate-600">{r.libelle}</div>
-              <div className="text-2xl font-black text-ls-blue-800">{compte(k)}</div>
-            </button>
-          ))}
-        </div>
-        {rubrique === "terrain" && (
-          <div className="flex gap-1.5">
-            {Object.entries(SITUATIONS_PLANNING).map(([k, l]) => (
-              <button key={k} onClick={() => setSituation(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${situation === k ? (k === "activite" ? "bg-emerald-700 border-emerald-700 text-white" : "bg-slate-600 border-slate-600 text-white") : "bg-white border-slate-200 text-slate-700"}`}>{l} ({compte("terrain", k)})</button>
-            ))}
-          </div>
-        )}
-        <div className="grid grid-cols-2 gap-2">
-          <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{sites.map((s) => <option key={s}>{s}</option>)}</Select>
-          <ChoixPersonne value={q} onChange={setQ} personnel={personnes} />
-        </div>
-        {gere && <button onClick={() => setInscrire(true)} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Inscrire au planning (une, plusieurs ou toutes)</button>}
-        <Carte titre={`${lignes.length} personne(s)`}>
-          {!pret ? <p className="text-sm text-slate-500">Chargement…</p> : (
-            <Tableau lignes={lignes} cle={(d) => d.id} onLigne={(d) => setFiche(d.id)} vide={q ? `${q} n'est pas encore inscrit(e) au planning, ou pas dans cette liste.` : "Personne dans cette liste."} largeurMin={560}
-              colonnes={[
-                { titre: "Nom", rendu: (d) => <b>{d.nom}</b> },
-                { titre: "Poste", rendu: (d) => POSTES_PLANNING[d.poste] },
-                { titre: "Site", rendu: (d) => d.site || "—" },
-                { titre: "Période", rendu: (d) => `${jour(d.debut)} → ${jour(d.finPrevue)}` },
-                { titre: "Situation", rendu: (d) => <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${d.situation === "repos" ? "bg-slate-200 text-slate-700" : "bg-emerald-100 text-emerald-800"}`}>{SITUATIONS_PLANNING[d.situation]}</span> },
-              ]} />
-          )}
-        </Carte>
-        </>}
-      </main>
-      {inscrire && <FenetreInscription personnes={personnes} docs={docs} sites={sites} onToast={onToast} onClose={() => setInscrire(false)} />}
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{sites.map((s) => <option key={s}>{s}</option>)}</Select>
+        <ChoixPersonne value={q} onChange={setQ} personnel={listePersonnel} />
+      </div>
+      {gere && <button onClick={() => setInscrire(true)} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Inscrire au planning (une, plusieurs ou toutes)</button>}
+      <Carte titre={`${lignes.length} personne(s)`}>
+        <Tableau lignes={lignes} cle={(d) => d.id} onLigne={(d) => setFiche(d.id)} vide={q ? `${q} n'est pas encore inscrit(e) au planning, ou pas dans cette liste.` : "Personne dans cette liste."} largeurMin={560}
+          colonnes={[
+            { titre: "Nom", rendu: (d) => <b>{d.nom}</b> },
+            { titre: "Poste", rendu: (d) => POSTES_PLANNING[d.poste] },
+            { titre: "Site", rendu: (d) => d.site || "—" },
+            { titre: "Période", rendu: (d) => `${jour(d.debut)} → ${jour(d.finPrevue)}` },
+            { titre: "Situation", rendu: (d) => <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${d.situation === "repos" ? "bg-slate-200 text-slate-700" : "bg-emerald-100 text-emerald-800"}`}>{SITUATIONS_PLANNING[d.situation]}</span> },
+          ]} />
+      </Carte>
+      {inscrire && <FenetreInscription personnes={listePersonnel} docs={docs} sites={sites} onToast={onToast} onClose={() => setInscrire(false)} />}
       {ouverte && <FichePlanning d={ouverte} gere={gere} sites={sites} onToast={onToast} onClose={() => setFiche(null)} />}
       {reglages && <FenetreReglages cfg={cfg} comptes={comptes} onToast={onToast} onClose={() => setReglages(false)} />}
     </div>

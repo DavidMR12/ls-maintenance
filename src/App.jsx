@@ -32,8 +32,6 @@ import { ListeTickets } from "./maintenance/Tickets";
 import { PiecesDirection } from "./maintenance/PiecesDirection";
 import { PannesChauffeurs } from "./maintenance/PannesChauffeurs";
 import PlanningApp from "./planning/PlanningApp";
-import { suivreConfigPlanning } from "./planning/planning-service";
-import { estGestionnairePlanning } from "../functions/shared/planning/index.js";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
 import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe, peutAgirSurTache } from "../functions/shared/maintenance/cycle.js";
 import { OngletPneumatiques, ReprisePneus, BoutonReceptionLot, SeparerFiche } from "./maintenance/PneusStock";
@@ -610,7 +608,6 @@ export default function App() {
   const [equipesPointage, setEquipesPointage] = useState([]);
   // RH : RAF, Direction, support et personnes habilitées (rh_config/config)
   const [configRH, setConfigRH] = useState(null);
-  const [configPlanning, setConfigPlanning] = useState(null);
   // Opérations : Direction, RAF, support et rôles Opérations (ops_config/config)
   const [configOps, setConfigOps] = useState(null);
   const [menuOuvert, setMenuOuvert] = useState(false);
@@ -643,7 +640,6 @@ export default function App() {
   useEffect(() => (uidSession ? suivreConfigPointage(setConfigPointage) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreEquipes(setEquipesPointage) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreConfigRH(setConfigRH) : undefined), [uidSession]);
-  useEffect(() => (uidSession ? suivreConfigPlanning(setConfigPlanning) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreConfigOps(setConfigOps) : undefined), [uidSession]);
   useEffect(() => {
     const onMaj = () => setMajDisponible(true);
@@ -1182,7 +1178,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 156 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 157 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1217,9 +1213,8 @@ export default function App() {
   const modules = modeComptes
     ? [(session.roleMaintenance || ["CAISSE", "RAF"].includes(session.roleCaisse)) && "maintenance", session.roleCaisse && "caisse",
       accesPointage(session, configPointage, equipesPointage) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations", accesFinancier(session) && "financier",
-      // Planning des sites (SAF, 29/10/2026) : la chargée RH le tient ; Direction, comptabilité, Opérations, Maintenance, RH consultent
-      (estGestionnairePlanning({ uid: session.uid, nom: session.nom }, configPlanning) || session.support || ["DG", "RAF", "CAISSE", "N1", "OPS", "TECH"].includes(session.roleCaisse)
-        || session.roleMaintenance === "responsable" || (configRH && accesRH(session, configRH))) && "planning",
+      // Planning du personnel (dossier RH du 31/10/2026) : les gestionnaires le tiennent, tout compte le consulte et voit « Mon planning »
+      "planning",
       // Mon dossier RH : le salarié avec un mot de passe personnel (les gestionnaires RH passent par le module RH)
       configRH && !accesRH(session, configRH) && annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel" && "dossier"].filter(Boolean)
     : ["maintenance"];
@@ -1572,7 +1567,7 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version, onNotifi
     operations: { titre: "Opérations", sous: "Départs, arrivées, affectations par site et Hors site", icon: TruckIcon, couleur: "from-slate-700 to-slate-800" },
     rh: { titre: "RH", sous: "Dossiers du personnel, absences, congés et alertes", icon: Users, couleur: "from-indigo-600 to-indigo-700" },
     financier: { titre: "Financier", sous: "Chèques clients et fournisseurs, CNPS, impôts, solde bancaire", icon: Wallet, couleur: "from-emerald-600 to-emerald-700" },
-    planning: { titre: "Planning", sous: "Rotation du personnel sur les sites : en activité, en repos", icon: CalendarCheck, couleur: "from-teal-600 to-teal-700" },
+    planning: { titre: "Planning", sous: "Tableau de bord, planning par site, Mon planning", icon: CalendarCheck, couleur: "from-teal-600 to-teal-700" },
     dossier: { titre: "Mon dossier RH", sous: "Mes pièces (identité, permis, diplômes…) et leurs échéances", icon: Users, couleur: "from-indigo-500 to-indigo-600" },
   };
   return (

@@ -5,6 +5,7 @@ import { db } from "../firebase";
 import { appeler } from "../session";
 import { fusionnerConfigPlanning, indexPlanning } from "../../functions/shared/planning/index.js";
 import { casesParPersonne } from "../../functions/shared/planning/grille.js";
+import { ENGINS } from "../data/parc";
 
 export function suivrePlanning(callback) {
   return onSnapshot(collection(db, "planning"), (s) => callback(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
@@ -20,6 +21,9 @@ export function suivreLignes(mois, callback) {
     (err) => { console.error("Planning (grille) :", err); callback([]); });
 }
 export const commandePlanning = (type, data) => appeler(type, data);
+/** Camions et engins proposés sur une case du planning : le registre du parc, sans les motos ni les attelages */
+export const FLOTTE_PLANNING = ENGINS.filter((e) => !["MOTOS", "ATTELAGES"].includes(e.famille))
+  .map((e) => ({ immat: e.id, type: e.famille === "CHANTIER" ? "engin" : e.famille === "VL" ? "" : "camion" }));
 
 const decalerMois = (mois, n) => { const [a, m] = mois.split("-").map(Number); return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7); };
 /** Cases du calendrier autour du mois en cours, pour les autres modules : Map clé → cases */
