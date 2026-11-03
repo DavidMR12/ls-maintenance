@@ -1,6 +1,17 @@
 // Lignes de demande : chauffeur des lignes de carburant
 import { describe, it, expect } from "vitest";
-import { nettoyerLigne, chauffeursCarburant } from "./lignes.js";
+import { nettoyerLigne, chauffeursCarburant, controlerLignes } from "./lignes.js";
+import { SANS_IMMAT } from "./controles.js";
+
+it("service Maintenance : un équipement sans immatriculation est accepté, une ligne vide non", () => {
+  const ko = [];
+  const v = { type: "prestation", service: "Maintenance", lignes: [nettoyerLigne({ lib: "Dépannage Karcher", mt: 4040, engin: SANS_IMMAT }, "maintenance")] };
+  controlerLignes(v, [], { ok: () => {}, ko: (m) => ko.push(m), warn: () => {} });
+  expect(v.lignes[0].engin).toBe("SANS IMMATRICULATION");
+  expect(ko).toEqual([]);
+  controlerLignes({ ...v, lignes: [{ lib: "Dépannage", mt: 1 }] }, [], { ok: () => {}, ko: (m) => ko.push(m), warn: () => {} });
+  expect(ko[0]).toMatch(/Immatriculation obligatoire/);
+});
 
 describe("chauffeur sur une ligne de carburant", () => {
   it("gardé s'il est indiqué, absent sinon", () => {

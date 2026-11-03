@@ -22,6 +22,9 @@ export const CAS_SANS_CAMION = ["PAS DE CAMION", "MALADE"];
 export const POUR_STOCK = "STOCK DU SITE";
 export const estPourStock = (camion) => String(camion || "").toUpperCase() === POUR_STOCK;
 
+/** Équipement sans immatriculation (Karcher, groupe électrogène, outillage…) sur une ligne du service Maintenance ; le libellé le nomme */
+export const SANS_IMMAT = "SANS IMMATRICULATION";
+
 /** Cas particuliers (pas un engin) : exclusifs, jamais combinés avec des engins */
 const CAS_PARTICULIERS = [...CAS_SANS_CAMION, POUR_STOCK];
 

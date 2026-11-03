@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Chec
 import {
   CONSTANTES, ROLE_COURT, executantsPossibles, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
-  controlerDemande, achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock,
+  controlerDemande, achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock, SANS_IMMAT,
   peutEtreGroupe, groupeParTrajet, waveValide, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
   listeCamions, nettoyerCamions, listeSites, nettoyerSites,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
@@ -339,7 +339,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         <div className="space-y-2">
           {sorte === "ration" && <p className="text-xs text-slate-500">Une ligne par chauffeur. <b className="text-red-700">Date, chauffeur, immatriculation et montant sont obligatoires</b> : la demande ne part pas tant qu’un champ en rouge est vide.</p>}
           {sorte === "admin" && <p className="text-xs text-slate-500">Une ligne par personne : date, bénéficiaire, transport ou ration, montant.</p>}
-          {sorte === "maintenance" && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le camion ou l’engin concerné, puis le montant.</p>}
+          {sorte === "maintenance" && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le camion ou l’engin concerné (ou « Équipement sans immatriculation » : Karcher, groupe électrogène…), puis le montant.</p>}
           {carburant && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le chauffeur qui reçoit le carburant (s’il s’agit d’un chauffeur), puis le montant.</p>}
           {f.lignes.map((l, i) => (pieces
             ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />
@@ -349,7 +349,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_12rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Vidange moteur)" className={`${classeSaisie} min-w-0`} />
                 <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 sm:order-last"><X className="w-4 h-4" /></button>
-                <SelectEngin valeur={l.engin} onChange={(engin) => majLigne(i, { ...l, engin })} className="col-span-1" />
+                <SelectEngin valeur={l.engin} cas={OPTIONS_MAINTENANCE} onChange={(engin) => majLigne(i, { ...l, engin })} className="col-span-1" />
                 <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
                   placeholder="Montant" className={`${classeSaisie} min-w-0`} />
               </div>
@@ -800,6 +800,11 @@ const OPTIONS_RATION = [
 // Pièces : achat pour le magasin d'un site, sans camion
 const OPTIONS_PIECES = [
   { valeur: POUR_STOCK, libelle: "Pour le stock du site", detail: "achat pour le magasin, sans camion", groupe: "Autres cas" },
+];
+
+// Service Maintenance : équipement sans plaque (Karcher, groupe électrogène…), nommé dans le libellé
+const OPTIONS_MAINTENANCE = [
+  { valeur: SANS_IMMAT, libelle: "Équipement sans immatriculation", detail: "Karcher, groupe électrogène, outillage… (le nommer dans le libellé)", groupe: "Autres cas" },
 ];
 
 // Engins du registre du parc, rangés par famille
