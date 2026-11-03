@@ -753,6 +753,8 @@ function EditeurEquipe({ participants, utilisateurs, personnel, onToast }) {
   const [membres, setMembres] = useState(participants || []);
   useEffect(() => setMembres(participants || []), [participants]);
   const [enCours, setEnCours] = useState(false);
+  const [recherche, setRecherche] = useState("");
+  const trouves = recherche.trim() ? membres.filter((m) => nomCorrespond(m.nom, recherche)) : membres;
   const compteDe = (nom) => utilisateurs.find((u) => u.actif !== false && u.nom === nom)?.uid || null;
   const candidats = useMemo(() => {
     const vus = new Set(membres.map((m) => m.nom));
@@ -777,8 +779,17 @@ function EditeurEquipe({ participants, utilisateurs, personnel, onToast }) {
     <div className="space-y-3">
       <div>
         <div className="text-xs font-bold text-slate-600 mb-1">Personnes attendues au pointage ({membres.length})</div>
+        {membres.length > 0 && (
+          <div className="relative mb-1">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher dans la liste par nom"
+              aria-label="Rechercher une personne attendue" className={`${classeChamp} pl-9 pr-9`} />
+            {recherche && <button onClick={() => setRecherche("")} aria-label="Effacer la recherche" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><X className="w-4 h-4" /></button>}
+          </div>
+        )}
+        {recherche.trim() && <p className="text-xs text-slate-600 mb-1">{trouves.length ? `${trouves.length} personne(s) trouvée(s) sur ${membres.length}` : `Personne de la liste ne correspond à « ${recherche.trim()} ».`}</p>}
         <ul className="divide-y divide-slate-100 max-h-64 overflow-y-auto border-2 border-slate-100 rounded-lg">
-          {membres.map((m) => (
+          {trouves.map((m) => (
             <li key={m.nom} className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm">
               <span className="min-w-0 truncate">{m.nom} <span className="text-xs text-slate-500">{m.fonction}{m.uid ? " · compte" : " · sans compte"}</span></span>
               <button onClick={() => setMembres((l) => l.filter((x) => x.nom !== m.nom))} className="p-1 text-slate-500"><X className="w-4 h-4" /></button>
