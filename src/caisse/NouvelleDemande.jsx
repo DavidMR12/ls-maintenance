@@ -54,7 +54,7 @@ function formulaireDe(d, config, executants) {
   return {
     type: d.type, service: d.service, sites: listeSites(d), date: d.date, objet: d.objet, camions: listeCamions(d),
     lignes: (d.lignes || []).map((l) => {
-      if (!pieces) return { lib: l.lib, mt: String(l.mt), date: l.date || "", benef: l.benef || "", engin: l.engin || "", nature: l.nature || "" };
+      if (!pieces) return { lib: l.lib, mt: String(l.mt), date: l.date || "", benef: l.benef || "", engin: l.engin || "", nature: l.nature || "", chauffeur: l.chauffeur || "" };
       const p = l.piece || {};
       const fam = config.catalogue.find((c) => c.fam === p.fam);
       const dansListe = fam && fam.pieces.includes(p.nom);
@@ -135,6 +135,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const nourriture = TYPES_NOURRITURE.includes(f.type);
+  // Carburant (comptabilité, 03/11/2026) : le chauffeur qui reçoit le montant n'est pas toujours celui du véhicule
+  const carburant = f.type === "carburant" && sorteLignes({ type: f.type, service: f.service }) === "simple";
+  const chauffeurs = useMemo(() => personnesTransport(tousLesNoms), [tousLesNoms]);
   const personnes = useMemo(() => (nourriture ? filtrerPersonnesPlanning(tousLesNoms, planning.index, planning.cfg) : tousLesNoms),
     [nourriture, tousLesNoms, planning.index, planning.cfg]);
   // Transport du personnel : toujours une ligne par trajet (libellé, chauffeur, numéro Wave, montant)
@@ -337,6 +340,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           {sorte === "ration" && <p className="text-xs text-slate-500">Une ligne par chauffeur. <b className="text-red-700">Date, chauffeur, immatriculation et montant sont obligatoires</b> : la demande ne part pas tant qu’un champ en rouge est vide.</p>}
           {sorte === "admin" && <p className="text-xs text-slate-500">Une ligne par personne : date, bénéficiaire, transport ou ration, montant.</p>}
           {sorte === "maintenance" && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le camion ou l’engin concerné, puis le montant.</p>}
+          {carburant && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le chauffeur qui reçoit le carburant (s’il s’agit d’un chauffeur), puis le montant.</p>}
           {f.lignes.map((l, i) => (pieces
             ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />
             : sorte === "ration" || sorte === "admin" ? (
@@ -346,6 +350,14 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Vidange moteur)" className={`${classeSaisie} min-w-0`} />
                 <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 sm:order-last"><X className="w-4 h-4" /></button>
                 <SelectEngin valeur={l.engin} onChange={(engin) => majLigne(i, { ...l, engin })} className="col-span-1" />
+                <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
+                  placeholder="Montant" className={`${classeSaisie} min-w-0`} />
+              </div>
+            ) : carburant ? (
+              <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_14rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
+                <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Gasoil convoi Tongon)" className={`${classeSaisie} min-w-0`} />
+                <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 sm:order-last"><X className="w-4 h-4" /></button>
+                <SelectPersonne valeur={l.chauffeur || ""} personnes={chauffeurs} vide="Chauffeur bénéficiaire" onChange={(chauffeur) => majLigne(i, { ...l, chauffeur })} />
                 <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
                   placeholder="Montant" className={`${classeSaisie} min-w-0`} />
               </div>

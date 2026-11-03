@@ -455,6 +455,8 @@ Fichiers `Downloads/LS_RH_Planning_dossier.pdf` et `LS_RH_Planning_module` : mod
 
 **v181 (demande de David du 03/11/2026)** : même recherche par nom (`nomCorrespond`) dans la liste des personnes attendues au pointage (Réglages, `EditeurEquipe`) ; elle filtre seulement l'affichage, l'enregistrement garde toute la liste.
 
+**v182 (demande de Zigre, comptabilité, transmise par David le 03/11/2026)** : demande de carburant : liste « Chauffeur bénéficiaire » à côté du libellé de chaque ligne (tout le personnel, chauffeurs d'abord, `personnesTransport`), facultative ; champ `chauffeur` gardé par `nettoyerLigne` (lignes.js), affiché dans le détail, colonne « Chauffeurs (carburant) » de l'export (`chauffeursCarburant`).
+
 ## Module Pointage (v62 — étape 1, sans argent)
 
 Cahier des charges « Pointage et rapport d'activité » V1.1 du 13/10/2026 (`Downloads/Cahier_des_charges_LS.pdf`, 34 pages) et schéma (`Schema_module_pointage_rations_LS.pdf`). Réponses de la Direction (14/10/2026) : rations pour tout le personnel sauf le siège (sur site et hors site) ; prise de service à 8 h ; photo obligatoire, GPS facultatif ; 22 jours = jours pointés sur site, au travail ou non. En attente : le cas à 10 000 F, l'attente sans camion, la remise à zéro du compteur, alerte ou blocage à J22, le site pilote, D06 (circuit) et D07 (versement).

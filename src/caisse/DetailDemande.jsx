@@ -268,6 +268,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
               <tr key={i} className="border-b border-slate-100">
                 <td className="py-1.5 pr-2">
                   {l.piece ? <LibellePiece l={l} /> : l.lib}{l.nature && !l.lib.includes(l.nature) ? ` · ${l.nature}` : ""}
+                  {l.chauffeur && <span className="block text-xs text-slate-500">Chauffeur : <b className="text-slate-700">{l.chauffeur}</b></span>}
                 </td>
                 {avecEngins && <td className="py-1.5 pr-2 font-mono text-xs whitespace-nowrap align-top">{enginDeLigne(l) || "—"}</td>}
                 <td className="py-1.5 text-right whitespace-nowrap align-top">{formatF(l.mt)}</td>

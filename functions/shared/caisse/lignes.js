@@ -53,7 +53,9 @@ export function nettoyerLigne(l, sorte) {
     const nature = NATURES_ADMIN.includes(l.nature) ? l.nature : "";
     return { lib: [date && formatDate(date), nature, benef].filter(Boolean).join(" · ") || "Transport / ration", mt, date, benef, nature };
   }
-  const base = { lib: texte(l?.lib, 200), mt, ...(l?.piece ? { piece: l.piece } : {}) };
+  // Carburant (demande de la comptabilité, 03/11/2026) : chauffeur qui reçoit le carburant, s'il est indiqué
+  const chauffeur = texte(l?.chauffeur, 80);
+  const base = { lib: texte(l?.lib, 200), mt, ...(l?.piece ? { piece: l.piece } : {}), ...(chauffeur ? { chauffeur } : {}) };
   return sorte === "maintenance" ? { ...base, engin: texte(l.engin, 40).toUpperCase() } : base;
 }
 
@@ -61,6 +63,12 @@ export function nettoyerLigne(l, sorte) {
 export function camionsDesLignes(lignes) {
   const vus = new Set();
   return (lignes || []).map(enginDeLigne).filter((e) => e && !vus.has(e.toUpperCase()) && vus.add(e.toUpperCase()));
+}
+
+/** Chauffeurs indiqués sur les lignes de carburant, sans doublon */
+export function chauffeursCarburant(lignes) {
+  const vus = new Set();
+  return (lignes || []).map((l) => texte(l.chauffeur, 80)).filter((n) => n && !vus.has(n.toUpperCase()) && vus.add(n.toUpperCase()));
 }
 
 /** Chauffeurs des lignes de ration, sans doublon */

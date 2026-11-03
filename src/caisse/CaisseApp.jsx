@@ -17,7 +17,7 @@ import {
   groupeAffichage, actionAttendue, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, montantPaye, resteAPayer, acomptesDe,
-  peutAjouterPersonne,
+  peutAjouterPersonne, chauffeursCarburant,
 } from "../../functions/shared/caisse/index.js";
 import MonCodeCaisse from "./CodeCaisse";
 import {
@@ -521,7 +521,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
     const signataire = (x) => x?.by?.nom || "";
     const lignes = [["N°", "Date", "Statut", "Nature", "Service", "Site", "Poste (tableau de bord)", "Libellé / Motif", "Camion",
       "Bénéficiaire", "N° Wave", "Montant (FCFA)", "Frais transfert (FCFA)", "Total (FCFA)", "Mode paiement", "Référence paiement",
-      "Justificatif (photo)", "Payeur", "Validé par", "Palier", "Demandeur", "Date paiement", "Fournisseur", "Modèle véhicule", "Cause", "Observations", "Bénéficiaires rations"]];
+      "Justificatif (photo)", "Payeur", "Validé par", "Palier", "Demandeur", "Date paiement", "Fournisseur", "Modèle véhicule", "Cause", "Observations", "Bénéficiaires rations", "Chauffeurs (carburant)"]];
     [...liste].sort((a, b) => (a.num || "").localeCompare(b.num || "")).forEach((d) => lignes.push([
       d.num, formatDate(d.date), libelleEtat(d), d.typeNom, d.service, d.site, d.poste || "", d.objet, d.camion || "",
       d.benef, d.wave || (d.groupe || []).map((p) => `${p.nom} : ${p.wave || "—"} (${p.montant})`).join(" | "), d.montant, d.frais, d.total, d.paiement ? d.paiement.mode : d.mode, d.paiement ? d.paiement.ref : "",
@@ -530,6 +530,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
       d.paiement ? formatDateHeure(d.paiement.at) : "", d.fournisseur || "", d.modele || "", d.cause || "",
       (d.obs || "") + (d.refus ? ` | Refus : ${d.refus.motif}` : ""),
       (d.beneficiaires || []).join(" + "),
+      chauffeursCarburant(d.lignes).join(" + "),
     ]));
     telechargerCsv(`caisse_LS_${mois}.csv`, lignes);
   };
