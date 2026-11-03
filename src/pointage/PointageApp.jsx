@@ -7,7 +7,7 @@ import { droitDuJour } from "../../functions/shared/planning/grille.js";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins,
+  User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search,
 } from "lucide-react";
 import MesActivites from "./MesActivites";
 import Rations from "./Rations";
@@ -475,6 +475,10 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
 }
 
 // ---------------------------------------------------------------- Équipe du jour
+// Recherche d'un nom : sans accents ni majuscules, chaque mot tapé doit figurer dans le nom, dans n'importe quel ordre
+const motsDe = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
+export const nomCorrespond = (nom, texte) => { const n = motsDe(nom).join(""); return motsDe(texte).every((m) => n.includes(m)); };
+
 function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites, onToast }) {
   const { date } = horloge();
   // Planning (SAF, 29/10/2026) : blocage activé → seules les personnes au travail ce jour-là au calendrier sont attendues sur site
@@ -485,6 +489,7 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
     [tousLesParticipants, planning.index, planning.cfg, casesPlanning, date]);
   const horsPlanning = tousLesParticipants.length - participants.length;
   const [filtreSite, setFiltreSite] = useState("");
+  const [recherche, setRecherche] = useState("");
   const [jours, setJours] = useState(null);
   useEffect(() => suivreJoursDuJour(date, admin ? null : session.uid, setJours), [date, admin, session.uid]);
   // Congés validés par les RH (cahier RH V2, §09) : le nom seulement, jamais la nature ni le motif
@@ -513,6 +518,7 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
     return j?.site === filtreSite;
   });
   const b = bilanEquipe(visibles, (jours || []).filter((j) => visibles.some((m) => m.cle === j.cle)));
+  const trouves = recherche.trim() ? visibles.filter((m) => nomCorrespond(m.nom, recherche)) : visibles;
   const sitesDuJour = [...new Set((jours || []).map((j) => j.site).filter(Boolean))].sort();
   const [assiste, setAssiste] = useState(null);
   const [retour, setRetour] = useState(null);
@@ -553,9 +559,16 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
         </div>
         {b.soirAttendus > 0 && <p className="text-xs text-slate-600">Fin de journée : <b>{b.soirPointes}</b> pointée(s) sur {b.soirAttendus}.</p>}
       </Carte>
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un chauffeur par son nom"
+          aria-label="Rechercher un chauffeur" className={`${classeChamp} pl-9 pr-9`} />
+        {recherche && <button onClick={() => setRecherche("")} aria-label="Effacer la recherche" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><X className="w-4 h-4" /></button>}
+      </div>
+      {recherche.trim() && <p className="text-xs text-slate-600">{trouves.length ? `${trouves.length} personne(s) trouvée(s)` : `Aucun nom ne correspond à « ${recherche.trim()} »${filtreSite ? " pour ce filtre de site" : ""}.`}</p>}
       {jours === null ? <Loader2 className="w-6 h-6 animate-spin text-slate-400 mx-auto" /> : (
         <ul className="space-y-2">
-          {visibles.map((m) => {
+          {trouves.map((m) => {
             const j = parCle.get(m.cle);
             const etat = j?.etat || "attendu";
             const peutDecider = j && ["declaree", "retournee"].includes(etat) && !(j.uid && j.uid === session.uid);
