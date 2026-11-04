@@ -28,11 +28,22 @@ export function validerPersonnel(liste) {
 /** Ajout d'une personne (chauffeur, nouvel employé) : accessible à la RAF, qui ne modifie pas le reste de la liste */
 export const peutAjouterPersonne = (u) => u.roles.includes("DG") || u.roles.includes("RAF") || !!u.support;
 
+/**
+ * Superviseurs (demande de David du 04/11/2026) : ajoutent des chauffeurs et conducteurs d'engins, rien d'autre.
+ * Superviseur = rôle Caisse SUP, ou superviseur de site désigné dans Opérations > Paramètres.
+ */
+export const CATEGORIES_CHAUFFEURS = ["CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"];
+export const MESSAGE_CHAUFFEURS_SEULEMENT = "Les superviseurs ajoutent seulement des chauffeurs ou conducteurs d'engins (catégorie Conduite poids lourds ou Conduite d'engins).";
+export const estSuperviseurCaisse = (u, cfgOps) => (u?.roles || []).includes("SUP") || (cfgOps?.superviseurs || []).some((x) => x.uid && x.uid === u?.uid);
+/** "tout" (RAF, Direction, support), "chauffeurs" (superviseurs) ou null */
+export const droitAjoutPersonne = (u, cfgOps) => (peutAjouterPersonne(u) ? "tout" : estSuperviseurCaisse(u, cfgOps) ? "chauffeurs" : null);
+
 /** Ajoute une personne à la liste : personne d'autre n'est modifié, un nom déjà présent est refusé */
-export function ajouterPersonne(liste, p) {
+export function ajouterPersonne(liste, p, { chauffeursSeulement = false } = {}) {
   const { personnel, erreurs } = validerPersonnel([p]);
   if (erreurs.length) return { personnel: liste, erreurs: [net(p?.nom) ? erreurs[0] : "Nom obligatoire."] };
   const nouveau = personnel[0];
+  if (chauffeursSeulement && !CATEGORIES_CHAUFFEURS.includes(nouveau.categorie)) return { personnel: liste, erreurs: [MESSAGE_CHAUFFEURS_SEULEMENT] };
   if (liste.some((x) => x.nom === nouveau.nom)) {
     return { personnel: liste, erreurs: [`${nouveau.nom} est déjà dans la liste. Pour un homonyme, ajoutez un chiffre (ex. ${nouveau.nom} 2).`] };
   }

@@ -43,7 +43,9 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
       <h2 className="text-xl font-black text-ls-blue-700">Paramètres de la caisse</h2>
       {ro && (
         <div className="flex items-start gap-2 rounded-xl bg-slate-100 border-2 border-slate-200 p-3 text-sm text-slate-700">
-          <Lock className="w-4 h-4 mt-0.5 shrink-0" /> {ajoutPersonne
+          <Lock className="w-4 h-4 mt-0.5 shrink-0" /> {ajoutPersonne === "chauffeurs"
+            ? "Consultation seulement, sauf l’ajout d’un chauffeur ou conducteur d’engins : les autres paramètres sont modifiés par la Direction générale."
+            : ajoutPersonne
             ? "Consultation seulement, sauf l’ajout d’une personne au personnel : les autres paramètres sont modifiés par la Direction générale."
             : "Consultation seulement : les paramètres sont modifiés par la Direction générale."}
         </div>
@@ -247,7 +249,9 @@ const depuisTexte = (t) => String(t || "").split("\n").map((l) => {
 function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne }) {
   const [texte, setTexte] = useState(null);
   const [nouveau, setNouveau] = useState({ nom: "", poste: "CHAUFFEUR POIDS LOURD", categorie: "CONDUITE POIDS LOURDS", site: "" });
-  const categories = [...new Set([...(personnel?.personnel || []).map((p) => p.categorie), "CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"])].filter(Boolean).sort();
+  const chauffeursSeulement = lectureSeule && ajoutPersonne === "chauffeurs";
+  const categories = chauffeursSeulement ? ["CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"]
+    : [...new Set([...(personnel?.personnel || []).map((p) => p.categorie), "CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"])].filter(Boolean).sort();
   const [enCours, setEnCours] = useState(false);
   const liste = personnel?.personnel || [];
   const date = personnel?.modifieLe?.toDate?.();
@@ -310,7 +314,7 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
           </div>}
           {liste.length > 0 && texte === null && (
             <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
-              <div className="text-xs font-black uppercase text-slate-500">Ajouter une personne (chauffeur, nouvel employé…)</div>
+              <div className="text-xs font-black uppercase text-slate-500">{chauffeursSeulement ? "Ajouter un chauffeur ou conducteur d'engins" : "Ajouter une personne (chauffeur, nouvel employé…)"}</div>
               <input value={nouveau.nom} onChange={(e) => setNouveau((x) => ({ ...x, nom: e.target.value }))} placeholder="NOM ET PRÉNOMS" className={classeChamp} />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input value={nouveau.poste} onChange={(e) => setNouveau((x) => ({ ...x, poste: e.target.value }))} placeholder="Poste" className={classeChamp} />

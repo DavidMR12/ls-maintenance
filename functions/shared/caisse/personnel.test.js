@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ajouterPersonne, peutAjouterPersonne } from "./personnel.js";
+import { ajouterPersonne, peutAjouterPersonne, droitAjoutPersonne } from "./personnel.js";
 
 const liste = [{ nom: "KONE ALI", poste: "CHAUFFEUR", categorie: "CONDUITE POIDS LOURDS", site: "" }];
 
@@ -22,5 +22,14 @@ describe("Ajout d'une personne au personnel", () => {
     expect(ajouterPersonne(liste, { nom: "kone ali 2" }).erreurs).toEqual([]);
     expect(ajouterPersonne(liste, { nom: "" }).erreurs[0]).toMatch(/obligatoire/);
     expect(ajouterPersonne(liste, { nom: "AB" }).erreurs[0]).toMatch(/trop court/);
+  });
+  it("les superviseurs (rôle SUP ou désignés dans les Opérations) ajoutent seulement des chauffeurs", () => {
+    const cfgOps = { superviseurs: [{ uid: "s1", nom: "SUP UN" }] };
+    expect(droitAjoutPersonne({ uid: "r", roles: ["RAF"] }, cfgOps)).toBe("tout");
+    expect(droitAjoutPersonne({ uid: "x", roles: ["SUP"] }, null)).toBe("chauffeurs");
+    expect(droitAjoutPersonne({ uid: "s1", roles: ["OPS"] }, cfgOps)).toBe("chauffeurs");
+    expect(droitAjoutPersonne({ uid: "c", roles: ["CAISSE"] }, cfgOps)).toBe(null);
+    expect(ajouterPersonne(liste, { nom: "TOURE ISSA", categorie: "CONDUITE D'ENGINS" }, { chauffeursSeulement: true }).erreurs).toEqual([]);
+    expect(ajouterPersonne(liste, { nom: "TOURE ISSA", categorie: "ADMINISTRATION" }, { chauffeursSeulement: true }).erreurs[0]).toMatch(/seulement des chauffeurs/);
   });
 });

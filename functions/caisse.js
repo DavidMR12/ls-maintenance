@@ -20,7 +20,7 @@ import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, refuserPaiement, payerAcompte, resteAPayer, acomptesDe, montantSaisi, demanderInfos, repondreInfos, deciderSansRecu, justificatifsEnRetard, texteRetardJustificatif, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
-  validerPersonnel, ajouterPersonne, peutAjouterPersonne, avecEtat, etatDe, ajouterValidationFinale, decalerJours, JOURS_REPETITION,
+  validerPersonnel, ajouterPersonne, droitAjoutPersonne, avecEtat, etatDe, ajouterValidationFinale, decalerJours, JOURS_REPETITION,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   COMPTES, compteDuMode, soldeWaveInsuffisant,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
@@ -516,16 +516,17 @@ async function enregistrerPersonnel(request) {
   return { nombre: personnel.length };
 }
 
-/** Ajout d'une personne à la liste : Direction, RAF, support ; le reste de la liste n'est pas touché */
+/** Ajout d'une personne à la liste : Direction, RAF, support ; superviseurs : chauffeurs seulement ; le reste de la liste n'est pas touché */
 async function ajouterPersonneCaisse(request) {
   const u = { ...utilisateurCaisse(request), support: request.auth.token.t === true };
-  if (!peutAjouterPersonne(u)) throw new ErreurCaisse("permission-denied", "Réservé à la RAF et à la Direction générale.");
+  const droit = droitAjoutPersonne(u, (await db().doc("ops_config/config").get()).data());
+  if (!droit) throw new ErreurCaisse("permission-denied", "Réservé à la RAF, à la Direction générale et aux superviseurs (chauffeurs).");
   const ref = db().doc("caisse_config/personnel");
   return db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
     const liste = s.exists && Array.isArray(s.data().personnel) ? s.data().personnel : [];
     if (!liste.length) throw new ErreurCaisse("failed-precondition", "La liste du personnel n'est pas encore chargée.");
-    const { personnel, nom, erreurs } = ajouterPersonne(liste, request.data?.personne);
+    const { personnel, nom, erreurs } = ajouterPersonne(liste, request.data?.personne, { chauffeursSeulement: droit === "chauffeurs" });
     if (erreurs.length) throw new ErreurCaisse("invalid-argument", erreurs[0]);
     tx.set(ref, { personnel, modifieLe: FieldValue.serverTimestamp(), modifiePar: { uid: u.uid, nom: u.nom } }, { merge: true });
     return { nom, nombre: personnel.length };

@@ -17,7 +17,7 @@ import {
   groupeAffichage, actionAttendue, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, montantPaye, resteAPayer, acomptesDe,
-  peutAjouterPersonne, chauffeursCarburant,
+  droitAjoutPersonne, chauffeursCarburant,
 } from "../../functions/shared/caisse/index.js";
 import MonCodeCaisse from "./CodeCaisse";
 import {
@@ -34,6 +34,7 @@ import Pneus from "./Pneus";
 import Solde, { AlerteSolde } from "./Solde";
 import Operations from "./Operations";
 import Historique from "./Historique";
+import { suivreConfigOps } from "../operations/operations-service";
 import { activerPushTelephone, pushActifPour } from "../push";
 
 export default function CaisseApp({ session, onMenu, onToast }) {
@@ -47,6 +48,9 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const [erreurLecture, setErreurLecture] = useState(null);
   const [utilisateurs, setUtilisateurs] = useState([]);
   const [personnel, setPersonnel] = useState(undefined);
+  // Superviseurs désignés dans les Opérations : ajout de chauffeurs (04/11/2026) ; illisible → rôle SUP seulement
+  const [cfgOps, setCfgOps] = useState(null);
+  useEffect(() => suivreConfigOps(setCfgOps), []);
   const [vue, setVue] = useState("liste");
   const [detailId, setDetailId] = useState(null);
   const [modif, setModif] = useState(null);
@@ -259,7 +263,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
         )}
         {vue === "pneus" && <Pneus {...contexte} />}
         {vue === "param" && utilisateur.payeur && <MonCodeCaisse utilisateur={utilisateur} onToast={onToast} />}
-        {vue === "param" && <Parametres {...contexte} personnel={personnel} sitesAjoutes={sitesAjoutes} lectureSeule={!estDG && !session.support} ajoutPersonne={peutAjouterPersonne({ ...utilisateur, support: session.support })} />}
+        {vue === "param" && <Parametres {...contexte} personnel={personnel} sitesAjoutes={sitesAjoutes} lectureSeule={!estDG && !session.support} ajoutPersonne={droitAjoutPersonne({ ...utilisateur, support: session.support }, cfgOps)} />}
       </main>
 
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
