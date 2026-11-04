@@ -4,8 +4,9 @@
 // serveur refuse au profil HSE toute demande hors service HSE). Chaque demande est directement une demande de la Caisse,
 // service « HSE », avec un poste de dépense HSE (liste complétable dans Caisse > Paramètres > Listes) : même circuit,
 // même numéro, pièce justificative (facture, reçu d'achat, reçu de prestation) après le paiement.
-// Droits : chaque HSE voit ses demandes ; la comptabilité (RAF, CAISSE), la Direction et le support voient tout le module
-// (consultation, synthèse par poste et seuil du tableau de bord des dépenses).
+// Droits : chaque HSE voit ses demandes ; la comptabilité (RAF, CAISSE : Mme TANO, Mme KONE…), la Direction et le support
+// voient tout le module (synthèse par poste, seuil du tableau des dépenses) et y créent aussi des demandes (décision de David
+// du 04/11/2026). Chauffeur concerné exigé sur toute demande HSE.
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
 import { User, ShieldCheck } from "lucide-react";
@@ -87,7 +88,7 @@ export default function HseApp({ session, onMenu, onToast }) {
         {!accesHse(session) ? (
           <Carte titre="Accès"><p className="text-sm text-slate-700">Module réservé au profil HSE, à la comptabilité et à la Direction.</p></Carte>
         ) : (
-          <PaiementsRH session={session} onToast={onToast} serviceImpose="HSE" libelleService="HSE" tout={tout} peutCreer={session.roleCaisse === "HSE"}
+          <PaiementsRH session={session} onToast={onToast} serviceImpose="HSE" libelleService="HSE" tout={tout} peutCreer
             avant={tout ? (mes) => <SyntheseMois demandes={mes} /> : null} />
         )}
       </main>

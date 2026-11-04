@@ -114,7 +114,7 @@ export async function exporterFicheDemande(d, { config, auteur, autres = [] }) {
       ["Nature", `${d.typeNom || ty.nom} · ${d.service} · poste : ${d.poste || ty.poste || ""}`],
       ["Site(s)", d.site], ["Date", formatDate(d.date)], ["Demande formulée par", d.demandeur?.nom || ""],
       ["Bénéficiaire des fonds", d.benef], ["Mode de paiement", d.mode || ""], ["Numéro Wave", d.wave || ""],
-      ["Exécutant du paiement", d.executantNom || ""], ["Fournisseur / prestataire", d.fournisseur || ""], d.chauffeur && ["Chauffeur présent sur le camion", d.chauffeur], d.posteHse && ["Poste de dépense HSE", d.posteHse],
+      ["Exécutant du paiement", d.executantNom || ""], ["Fournisseur / prestataire", d.fournisseur || ""], d.chauffeur && [/^hse/i.test(d.service || "") ? "Chauffeur concerné" : "Chauffeur présent sur le camion", d.chauffeur], d.posteHse && ["Poste de dépense HSE", d.posteHse],
       camions.length && ["Camion(s) / engin(s)", camions.join(", ")], d.modele && ["Véhicule", d.modele], d.cause && ["Cause", d.cause],
       d.beneficiaires?.length && ["Bénéficiaires des rations", d.beneficiaires.join(", ")],
       d.sansProforma && ["Sans proforma", d.motifSansProforma || "motif non précisé"],

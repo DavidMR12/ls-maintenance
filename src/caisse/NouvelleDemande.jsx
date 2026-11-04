@@ -305,7 +305,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               })} />
           </Champ>}
           {chauffeurExige(f) && (
-            <Champ label="Chauffeur présent sur le camion" requis className="sm:col-span-2">
+            <Champ label={estServiceHse(f) ? "Chauffeur concerné" : "Chauffeur présent sur le camion"} requis className="sm:col-span-2">
               <Select value={f.chauffeur || ""} onChange={(e) => set("chauffeur", e.target.value)} className={`${classeChamp} ${!f.chauffeur ? "!border-red-300" : ""}`} recherche>
                 <option value="">— Choisir le chauffeur —</option>
                 {[...new Set([f.chauffeur, ...chauffeurs.map((p) => p.nom)].filter(Boolean))].map((n) => <option key={n} value={n}>{n}</option>)}

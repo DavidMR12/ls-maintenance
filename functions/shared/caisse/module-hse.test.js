@@ -1,7 +1,7 @@
 import { vi, describe, it, expect } from "vitest";
 import {
   CONFIG_DEFAUT, creerDemande, modifier, fusionnerConfig, validerConfig, controlerDemande, calculerTotaux,
-  POSTES_HSE_DEFAUT, postesHse, estServiceHse, demandeHorsModuleHse, MESSAGE_POSTE_HSE,
+  POSTES_HSE_DEFAUT, postesHse, estServiceHse, demandeHorsModuleHse, MESSAGE_POSTE_HSE, MESSAGE_CHAUFFEUR_HSE, chauffeurExige,
 } from "./index.js";
 import { classementTdb } from "./export-saisie.js";
 import REF from "./listes-tableau-de-bord.json";
@@ -18,7 +18,7 @@ const PHOTO = { id: "p0", label: "Justificatif", at: 1 };
 const form = (o = {}) => ({
   type: "autre", service: "HSE", posteHse: "EPI / équipements de protection", sites: ["Tongon"], date: "2026-11-04",
   objet: "Achat de casques et gilets", lignes: [{ lib: "Casques de chantier", mt: 60000 }], mode: "Espèces",
-  benef: "QUINCAILLERIE DU NORD", fournisseur: "QUINCAILLERIE DU NORD", executant: "m1", executantNom: "Caissier", demandeurNom: "ASSERO MARTIN", ...o,
+  benef: "QUINCAILLERIE DU NORD", fournisseur: "QUINCAILLERIE DU NORD", executant: "m1", executantNom: "Caissier", demandeurNom: "ASSERO MARTIN", chauffeur: "KONE ALI", ...o,
 });
 
 describe("Module HSE", () => {
@@ -39,6 +39,11 @@ describe("Module HSE", () => {
     expect(creerDemande(v, { uid: "x", nom: "X", roles: ["SUP"] }, config, { now: NOW, num: "n", photos: [PHOTO] }).posteHse).toBe("");
     const ctl = controlerDemande({ ...form({ posteHse: "" }), ...calculerTotaux(form().lignes, "Espèces", config.fraisPct) }, { config, photos: [PHOTO] });
     expect(ctl.checks.some((c) => c.s === "ko" && c.m === MESSAGE_POSTE_HSE)).toBe(true);
+  });
+  it("chauffeur exigé sur toute demande HSE (décision de David du 04/11/2026)", () => {
+    expect(() => creerDemande(form({ chauffeur: "" }), HSE, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow(MESSAGE_CHAUFFEUR_HSE);
+    expect(creerDemande(form(), HSE, config, { now: NOW, num: "n", photos: [PHOTO] }).chauffeur).toBe("KONE ALI");
+    expect(chauffeurExige({ service: "HSE", type: "ration" })).toBe(true);
   });
   it("le profil HSE ne fait que des demandes du service HSE", () => {
     expect(estServiceHse({ service: "HSE" })).toBe(true);
