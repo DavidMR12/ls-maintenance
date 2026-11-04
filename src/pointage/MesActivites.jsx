@@ -172,12 +172,19 @@ function useActionsTache(onChange, onToast) {
     try { await commandePointage("agirTache", { id: t.id, action, motif: m }); setFenetre(null); setMotif(""); onChange(); }
     catch (e) { onToast("❌ " + messageErreur(e), "err"); }
   };
-  const dialogue = fenetre && (
+  const dialogue = fenetre && (fenetre.action === "valider" ? (
+    <Fenetre titre="Valider la tâche" onClose={() => setFenetre(null)}>
+      <p className="text-sm"><b>{fenetre.t.titre}</b> · {fenetre.t.nom}</p>
+      <p className="text-xs text-slate-600">La tâche sera close comme validée ({ETATS_TACHE[fenetre.t.etat]?.libelle?.toLowerCase()} jusqu'ici). La personne et le responsable sont prévenus.</p>
+      <Champ label="Commentaire (facultatif)"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
+      <button onClick={() => agir(fenetre.t, "valider", motif)} className="w-full py-3 rounded-lg bg-emerald-600 text-white font-bold text-sm">Valider</button>
+    </Fenetre>
+  ) : (
     <Fenetre titre={fenetre.action === "annuler" ? "Annuler la tâche" : "Signaler un blocage"} onClose={() => setFenetre(null)}>
       <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={motif.trim().length < 4} onClick={() => agir(fenetre.t, fenetre.action, motif)} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Confirmer</button>
     </Fenetre>
-  );
+  ));
   return { agir, demander: (t, action) => setFenetre({ t, action }), dialogue };
 }
 
@@ -266,10 +273,14 @@ function AffecterTache({ session, taches, onChange, onRapport, onToast }) {
     catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(false); }
   };
   const affectees = taches?.affectees || [];
-  const boutons = (t) => tacheOuverte(t) && t.etat !== "realisee" && (
-    <div className="flex gap-3 mt-1">
+  // Valider (Direction, 04/11/2026) : avant, pendant et après l'échéance, tant que la tâche est ouverte
+  const boutons = (t) => tacheOuverte(t) && (
+    <div className="flex flex-wrap items-center gap-3 mt-1">
+      <button onClick={() => demander(t, "valider")} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><Check className="w-3.5 h-3.5" /> Valider</button>
+      {t.etat !== "realisee" && <>
       <button onClick={() => setReport({ t, echeance: t.echeance, motif: "" })} className="text-xs font-bold text-ls-blue-700">Modifier l'échéance</button>
       <button onClick={() => demander(t, "annuler")} className="text-xs font-bold text-slate-500">Annuler la tâche</button>
+      </>}
     </div>
   );
   return (

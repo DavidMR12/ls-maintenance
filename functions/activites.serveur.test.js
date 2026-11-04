@@ -222,9 +222,18 @@ describe("rapports d'activité : commandes", () => {
     base.set("activites_taches/t2", { ...t, etat: "realisee" });
     base.set("activites_taches/t3", { ...t, etat: "bloquee", par: { uid: "dg", nom: "DG" } });
     const l = await C.listerTaches(req("dg", "DG"));
-    expect(l.toutes.map((x) => x.id)).toEqual(["t1"]);
+    expect(l.toutes.map((x) => x.id)).toEqual(["t1", "t2"]); // les réalisées aussi, pour les valider (04/11/2026)
     expect(l.affectees.map((x) => x.id)).toEqual(["t3"]);
     expect((await C.listerTaches(req("r", "SUP"))).toutes).toEqual([]);
+  });
+  it("Valider : le responsable qui a affecté la tâche ou la Direction, même après l'échéance ; pas la personne", async () => {
+    const t = { titre: "Livrer le gravier", echeance: "2020-01-01", uid: "e", nom: "KONE", par: { uid: "r", nom: "R" }, at: Date.now(), histo: [], etat: "affectee" };
+    base.set("activites_taches/v1", t);
+    await expect(C.agirTache(req("e", "SUP", { id: "v1", action: "valider" }))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.agirTache(req("r", "SUP", { id: "v1", action: "valider", motif: "Fait sur place" }));
+    expect(base.get("activites_taches/v1")).toMatchObject({ etat: "validee", validationDirecte: { avant: "affectee", note: "Fait sur place", par: { uid: "r" } } });
+    expect(base.get("activites_taches/v1").validationDirecte.enRetardDe).toBeGreaterThan(0);
+    await expect(C.agirTache(req("dg", "DG", { id: "v1", action: "valider" }))).rejects.toThrow(/close/);
   });
   it("alerte à la Direction : comptes DG actifs, une seule fois par tâche", async () => {
     envoyer.mockClear();

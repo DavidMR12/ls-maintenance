@@ -65,6 +65,12 @@ export function agirSurTache(t, action, motif = "") {
     if (note.length < 4) throw new Error("Indiquer le motif du blocage.");
     return { etat: "bloquee", blocage: note };
   }
+  // Validation directe (Direction, 04/11/2026) : par le responsable qui a affecté la tâche ou la Direction, avant, pendant
+  // ou après l'échéance, quel que soit l'avancement ; la note est facultative
+  if (action === "valider") {
+    if (!tacheOuverte(t)) throw new Error("Cette tâche est déjà close.");
+    return { etat: "validee", validationDirecte: { avant: t.etat, note, enRetardDe: null } };
+  }
   if (action === "annuler") {
     if (!tacheOuverte(t) || t.etat === "realisee") throw new Error("Cette tâche ne peut plus être annulée.");
     if (note.length < 4) throw new Error("Indiquer le motif de l'annulation.");
@@ -95,6 +101,6 @@ export function apresLigne(t, idLigne, ligne) {
 
 /** Décision sur la ligne qui a réalisé la tâche : validée, elle clôt la tâche ; retournée, la tâche reste à faire */
 export function apresDecision(t, idLigne, valide) {
-  if (t.ligne !== idLigne) return null;
+  if (t.ligne !== idLigne || t.etat === "validee") return null;
   return valide ? { etat: "validee" } : { etat: "prise", ligne: null };
 }

@@ -233,11 +233,17 @@ async function agirTache(request) {
   const ref = db().doc(`activites_taches/${String(id || "x").slice(0, 60)}`);
   const t = (await ref.get()).data();
   if (!t) refus("Tâche introuvable.", "not-found");
-  if (!(action === "annuler" ? peutAnnulerTache(u, t) : peutAgirSurTache(u, t))) refus("Cette tâche ne vous est pas affectée.", "permission-denied");
+  if (!(["annuler", "valider"].includes(action) ? peutAnnulerTache(u, t) : peutAgirSurTache(u, t)))
+    refus(action === "valider" ? "Seuls le responsable qui a affecté la tâche et la Direction la valident." : "Cette tâche ne vous est pas affectée.", "permission-denied");
   let suite;
   try { suite = agirSurTache(t, action, motif); } catch (e) { refus(e.message); }
   const now = Date.now();
-  await ref.update({ ...suite, histo: FieldValue.arrayUnion({ at: now, par: { uid: u.uid, nom: u.nom }, action, motif: suite.blocage || suite.motifAnnulation || "" }) });
+  if (action === "valider") {
+    const jours = joursDeRetard(t, horloge(now).date);
+    suite.validationDirecte = { ...suite.validationDirecte, at: now, par: { uid: u.uid, nom: u.nom }, enRetardDe: jours > 0 ? jours : 0 };
+  }
+  await ref.update({ ...suite, histo: FieldValue.arrayUnion({ at: now, par: { uid: u.uid, nom: u.nom }, action, motif: suite.blocage || suite.motifAnnulation || suite.validationDirecte?.note || "" }) });
+  if (action === "valider") await prevenir(concernes(t, u), { titre: "Tâche validée", corps: `${t.nom} : ${t.titre}, validée par ${u.nom}.`, tag: `tache-${ref.id}` });
   if (action === "bloquer") await prevenir([t.par.uid], { titre: "Tâche bloquée", corps: `${t.nom} : ${t.titre}. ${suite.blocage}`, tag: `tache-${ref.id}` });
   if (action === "annuler") await prevenir(concernes(t, u), { titre: "Tâche annulée", corps: `${t.nom} : ${t.titre}, par ${u.nom}. ${suite.motifAnnulation}`, tag: `tache-${ref.id}` });
   return { ok: true };
@@ -270,7 +276,7 @@ async function listerTaches(request) {
   const lire = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((t) => tacheOuverte(t) || t.at >= limite).sort((x, y) => String(x.echeance).localeCompare(String(y.echeance)));
   // Direction et support : toutes les tâches à faire, pour agir sur celles des autres responsables
   const direction = u.roleCaisse === "DG" || u.support;
-  const toutes = direction ? lire(await db().collection("activites_taches").where("etat", "in", ETATS_RAPPEL).get()).filter((t) => t.par?.uid !== u.uid) : [];
+  const toutes = direction ? lire(await db().collection("activites_taches").where("etat", "in", [...ETATS_RAPPEL, "realisee"]).get()).filter((t) => t.par?.uid !== u.uid) : [];
   return { miennes: lire(a), affectees: lire(b), toutes, aujourdhui: horloge(Date.now()).date };
 }
 

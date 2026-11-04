@@ -75,3 +75,15 @@ describe("tâches affectées", () => {
     expect([tacheEnRetard({ etat: "prise", echeance: "2026-11-01" }, "2026-11-02"), tacheEnRetard({ etat: "realisee", echeance: "2026-11-01" }, "2026-11-02"), tacheEnRetard({ etat: "prise", echeance: "2026-11-02" }, "2026-11-02")]).toEqual([true, false, false]);
   });
 });
+
+describe("validation directe d'une tâche (Direction, 04/11/2026)", () => {
+  it("avant, pendant ou après l'échéance, quel que soit l'avancement ; jamais une tâche close", () => {
+    for (const etat of ["affectee", "prise", "bloquee", "realisee"]) expect(agirSurTache({ etat }, "valider", " ok ")).toEqual({ etat: "validee", validationDirecte: { avant: etat, note: "ok", enRetardDe: null } });
+    expect(() => agirSurTache({ etat: "validee" }, "valider")).toThrow(/close/);
+    expect(() => agirSurTache({ etat: "annulee" }, "valider")).toThrow(/close/);
+  });
+  it("une ligne de rapport décidée après coup ne rouvre pas une tâche validée", () => {
+    expect(apresDecision({ etat: "validee", ligne: "l1" }, "l1", false)).toBeNull();
+    expect(apresDecision({ etat: "realisee", ligne: "l1" }, "l1", false)).toEqual({ etat: "prise", ligne: null });
+  });
+});
