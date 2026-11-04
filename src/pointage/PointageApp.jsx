@@ -25,7 +25,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   SITUATIONS, MOTIFS_SANS_CAMION, ETATS_JOUR, situationDe, controlerDeclaration, horloge, clePersonne,
   cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, controlerFinDeJournee, ecartCompteur,
-  participantsDe, attendusPilote, avecComptes, membreConnecte, lecteurPointage, dernierSite, estResponsableNomme,
+  participantsDe, attendusPilote, avecComptes, avecChauffeursDuPersonnel, membreConnecte, lecteurPointage, dernierSite, estResponsableNomme,
 } from "../../functions/shared/pointage/index.js";
 import { rapprochementPointage } from "../../functions/shared/operations/index.js";
 import { jourAvecAttente } from "../../functions/shared/pointage/attente.js";
@@ -77,7 +77,10 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const admin = session.roleCaisse === "DG" || !!session.support;
   // Liste unique des personnes attendues : les chauffeurs ne sont pas fixes sur un site
   const planning = usePlanning();
-  const tousLesParticipants = useMemo(() => participantsDe(equipes), [equipes]);
+  // Chauffeurs ajoutés au personnel (Caisse > Paramètres) : attendus tout de suite (même calcul que le serveur)
+  const [personnelCaisse, setPersonnelCaisse] = useState(null);
+  useEffect(() => suivrePersonnel(setPersonnelCaisse), []);
+  const tousLesParticipants = useMemo(() => avecChauffeursDuPersonnel(participantsDe(equipes), personnelCaisse?.personnel || []), [equipes, personnelCaisse]);
   // Comptes reliés par le nom (Planning → Pointage, 04/11/2026) : même calcul que le serveur
   const [comptes, setComptes] = useState([]);
   useEffect(() => suivreUtilisateurs(setComptes), []);

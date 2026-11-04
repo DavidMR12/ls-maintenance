@@ -25,7 +25,7 @@ import {
 import { lignesPointage, fusionnerConfigRH } from "./shared/rh/index.js";
 import { gereDossiers, CONDUCTEURS } from "./shared/rh/dossiers.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
-import { participantsDe } from "./shared/pointage/index.js";
+import { participantsDe, avecChauffeursDuPersonnel } from "./shared/pointage/index.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
 
 const db = () => getFirestore();
@@ -86,7 +86,7 @@ export async function tournerTracabiliteRH(maintenant = Date.now()) {
   const { sessions, ambigus } = sessionsConduite({ convois, jours, index });
   // Contrôles du Pointage : seulement depuis sa mise en service et pour les journées écoulées
   const service = { du: cfgPointage.data()?.enServiceDepuis || null, au: cfgPointage.data()?.arreteLe || null, avant: jourDe(maintenant) };
-  const anomalies = anomaliesPointage(sessions, jours, index, { ...service, attendus: participantsDe(equipes) });
+  const anomalies = anomaliesPointage(sessions, jours, index, { ...service, attendus: avecChauffeursDuPersonnel(participantsDe(equipes), (await db().doc("caisse_config/personnel").get()).data()?.personnel || []) });
   const conduiteSansPointage = new Set(anomalies.filter((a) => a.situation === "manquant").map((a) => `${a.matricule}|${a.date}`));
   const lignesRH = lignesPointage(absences, conges);
   const regulariser = aRegulariser({ ...service, jours, lignes: lignesRH, classes: regularisation.map((x) => x.id), index })

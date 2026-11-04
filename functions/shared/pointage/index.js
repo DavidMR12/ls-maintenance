@@ -168,6 +168,20 @@ export function participantsDe(docs) {
 }
 
 /**
+ * Chauffeurs ajoutés au personnel → Pointage (demande de David du 04/11/2026, cas de KONATE OUMAR) : la liste du pointage
+ * est celle des chauffeurs et conducteurs d'engins du personnel ; tout chauffeur ajouté ensuite dans Caisse > Paramètres >
+ * Personnel est attendu tout de suite, sans retoucher les Réglages (même clé que s'il y avait été ajouté à la main).
+ */
+export const CATEGORIES_POINTAGE = ["CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"];
+export function avecChauffeursDuPersonnel(participants = [], personnel = []) {
+  const vus = new Set(participants.map((m) => clePlanning(m.nom)));
+  const ajouts = (Array.isArray(personnel) ? personnel : [])
+    .filter((p) => p?.nom && CATEGORIES_POINTAGE.includes(String(p.categorie || "").toUpperCase()) && !vus.has(clePlanning(p.nom)) && vus.add(clePlanning(p.nom)))
+    .map((p) => ({ nom: String(p.nom).replace(/\s+/g, " ").trim().toUpperCase(), uid: null, fonction: String(p.poste || "").slice(0, 60), cle: clePersonne({ nom: p.nom }) }));
+  return [...participants, ...ajouts];
+}
+
+/**
  * Planning → Pointage (demande du 04/11/2026) : une personne attendue sans compte relié reçoit le compte actif portant
  * exactement son nom (un seul), sans changer sa clé : elle se pointe elle-même, voit sa journée et reçoit les rappels.
  */

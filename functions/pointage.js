@@ -28,7 +28,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
   situationDe, controlerDeclaration, fusionnerConfigPointage, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
-  attendusPilote, avecComptes, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
+  attendusPilote, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
 import { compteurJours, palierDe, ecartPlanning, SEUIL_ALERTE } from "./shared/pointage/compteur.js";
@@ -81,7 +81,8 @@ const cleVehicule = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "
 /** Personnes attendues au pointage (liste unique, ou anciennes équipes par site) */
 async function lireParticipants() {
   const snap = await db().collection("pointage_equipes").get();
-  const liste = participantsDe(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  const personnel = (await db().doc("caisse_config/personnel").get()).data()?.personnel || [];
+  const liste = avecChauffeursDuPersonnel(participantsDe(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), personnel);
   const { sitesPilotes } = await lireConfig();
   const comptes = (await db().collection("utilisateurs").get()).docs.map((d) => ({ uid: d.id, nom: d.data().nom, actif: d.data().actif }));
   if (!sitesPilotes.length) return avecComptes(liste, comptes);
