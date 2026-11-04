@@ -22,7 +22,7 @@ import { EncadreAValider, BoutonDecision } from "../EncadreValidation";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 import { NATURES_JUSTIFICATIF, MESSAGE_NATURE_JUSTIFICATIF, libelleNatureJustificatif } from "../../functions/shared/caisse/transitions.js";
 
-export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier, soldeWave }) {
+export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier, soldeWave, libelleRetour = "Demandes" }) {
   const chargee = toutes.find((d) => d.id === id);
   const [seule, setSeule] = useState(undefined);
   const [action, setAction] = useState(null);
@@ -31,7 +31,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   useEffect(() => (chargee ? undefined : suivreDemande(id, setSeule)), [id, !!chargee]);
   const d = chargee || seule;
 
-  const retour = <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>;
+  const retour = <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> {libelleRetour}</button>;
   if (d === undefined) return <div className="space-y-4">{retour}<div className="text-center py-10"><Loader2 className="w-6 h-6 animate-spin mx-auto text-slate-400" /></div></div>;
   if (!d) return <div className="space-y-4">{retour}<p className="text-center text-slate-500 py-10">Demande introuvable.</p></div>;
 

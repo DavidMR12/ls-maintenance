@@ -78,8 +78,9 @@ export default function PaiementsRH({ session, onToast, serviceImpose = "Adminis
     </div>);
   }
   if (vue === "detail" && detailId) {
-    return (<div className="space-y-3">{retour}
-      <DetailDemande {...contexte} id={detailId} online={online} onRetour={() => setVue("liste")}
+    // La fiche a son propre bouton de retour (un seul bouton, au libellé de la liste)
+    return (<div className="space-y-3">
+      <DetailDemande {...contexte} id={detailId} online={online} onRetour={() => setVue("liste")} libelleRetour={titreListe}
         onModifier={(d) => { setModif(d); setVue("nouvelle"); window.scrollTo(0, 0); }} />
     </div>);
   }
