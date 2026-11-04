@@ -167,6 +167,34 @@ export function participantsDe(docs) {
   return (docs || []).flatMap((d) => d.membres || []).filter((m) => m?.cle && !vus.has(m.cle) && vus.add(m.cle));
 }
 
+/**
+ * Planning → Pointage (demande du 04/11/2026) : une personne attendue sans compte relié reçoit le compte actif portant
+ * exactement son nom (un seul), sans changer sa clé : elle se pointe elle-même, voit sa journée et reçoit les rappels.
+ */
+export function avecComptes(participants, comptes = []) {
+  const parNom = new Map();
+  comptes.filter((c) => c?.uid && c.actif !== false).forEach((c) => { const k = clePlanning(c.nom); parNom.set(k, parNom.has(k) ? null : c.uid); });
+  const pris = new Set(participants.map((m) => m.uid).filter(Boolean));
+  return participants.map((m) => {
+    if (m.uid) return m;
+    const uid = parNom.get(clePlanning(m.nom));
+    if (!uid || pris.has(uid)) return m;
+    pris.add(uid);
+    return { ...m, uid };
+  });
+}
+
+/** La personne connectée dans la liste : par son compte ; un superviseur du Pointage peut toujours se pointer lui-même */
+export function membreConnecte(participants, u, config) {
+  const m = participants.find((x) => x.uid && x.uid === u.uid);
+  if (m) return m;
+  return (config?.superviseurUids || []).includes(u.uid) ? { cle: clePersonne({ uid: u.uid }), nom: u.nom, uid: u.uid, fonction: "Superviseur" } : null;
+}
+
+/** Lecture de tous les pointages (demande du 04/11/2026) : RH habilités et service financier, sans pointer pour autrui */
+export const ROLES_LECTURE_POINTAGE = ["RAF", "CAISSE"];
+export const lecteurPointage = (u, habiliteUids = []) => !!u && (ROLES_LECTURE_POINTAGE.includes(u.roleCaisse) || habiliteUids.includes(u.uid));
+
 /** Site pilote (Tongon, décision de David du 02/11/2026) : les inscrits au planning sur ces sites, même absents de la liste */
 export function attendusPilote(participants, planningDocs, sites) {
   const parCle = new Map((participants || []).map((m) => [clePlanning(m.nom), m]));

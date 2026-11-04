@@ -3,13 +3,18 @@ import { useEffect, useMemo, useState } from "react";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { appeler } from "../session";
-import { fusionnerConfigPlanning, indexPlanning } from "../../functions/shared/planning/index.js";
+import { fusionnerConfigPlanning, indexPlanning, clePlanning } from "../../functions/shared/planning/index.js";
 import { casesParPersonne } from "../../functions/shared/planning/grille.js";
 import { ENGINS } from "../data/parc";
 
 export function suivrePlanning(callback) {
   return onSnapshot(collection(db, "planning"), (s) => callback(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
     (err) => { console.error("Planning :", err); callback([]); });
+}
+/** Mon inscription au planning (document au nom du compte) : Planning → Pointage, 04/11/2026 */
+export function suivreMonPlanning(nom, callback) {
+  if (!nom) { callback(null); return () => {}; }
+  return onSnapshot(doc(db, "planning", clePlanning(nom)), (s) => callback(s.exists() ? s.data() : null), () => callback(null));
 }
 export function suivreConfigPlanning(callback) {
   return onSnapshot(doc(db, "planning_config", "config"), (s) => callback(fusionnerConfigPlanning(s.exists() ? s.data() : null)),

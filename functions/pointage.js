@@ -28,7 +28,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
   situationDe, controlerDeclaration, fusionnerConfigPointage, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
-  attendusPilote, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
+  attendusPilote, avecComptes, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
 import { compteurJours, palierDe, ecartPlanning, SEUIL_ALERTE } from "./shared/pointage/compteur.js";
@@ -82,8 +82,9 @@ async function lireParticipants() {
   const snap = await db().collection("pointage_equipes").get();
   const liste = participantsDe(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
   const { sitesPilotes } = await lireConfig();
-  if (!sitesPilotes.length) return liste;
-  return attendusPilote(liste, (await db().collection("planning").get()).docs.map((d) => d.data()), sitesPilotes);
+  const comptes = (await db().collection("utilisateurs").get()).docs.map((d) => ({ uid: d.id, nom: d.data().nom, actif: d.data().actif }));
+  if (!sitesPilotes.length) return avecComptes(liste, comptes);
+  return avecComptes(attendusPilote(liste, (await db().collection("planning").get()).docs.map((d) => d.data()), sitesPilotes), comptes);
 }
 
 /** Clés des personnes en congé validé par les RH ce jour-là */
@@ -105,14 +106,18 @@ async function declarerSituation(request) {
   const u = utilisateur(request);
   const config = await lireConfig();
   const v = request.data || {};
-  const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
-  const assiste = cle !== `u:${u.uid}`;
+  const participants = await lireParticipants();
+  // Pour soi : la personne retrouvée par son compte (clé de la liste gardée), ou le superviseur lui-même
+  const soi = !v.cle || v.cle === `u:${u.uid}` || participants.some((m) => m.cle === v.cle && m.uid === u.uid);
+  const moi = soi ? membreConnecte(participants, u, config) : null;
+  const cle = soi ? moi?.cle || `u:${u.uid}` : String(v.cle);
+  const assiste = !soi;
   // Pointage assisté : la date du téléphone seulement à la reprise de la file, signalée (NTF-05)
   const { date, horsLigne, horlogeSuspecte, tropAncienne } = dateDeclaration(assiste && !v.depuisFile ? {} : v);
   const idHorsLigne = texte(v.horsLigneId, 60);
   if (!config.actif) refus("Le pointage n'est pas encore en service.");
   if (tropAncienne) refus("Déclaration trop ancienne : à régulariser avec les RH.");
-  const membre = (await lireParticipants()).find((m) => m.cle === cle);
+  const membre = moi || participants.find((m) => m.cle === cle);
   if (!membre) refus("Cette personne n'est pas dans la liste des personnes attendues au pointage.");
   // Planning (SAF, 29/10/2026) : pointage sur site réservé aux personnes inscrites au planning (blocage actif)
   const planning = await planningSiBlocage();
@@ -198,8 +203,10 @@ async function declarerFinDeJournee(request) {
   const u = utilisateur(request);
   const config = await lireConfig();
   const v = request.data || {};
-  const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
-  const assiste = cle !== `u:${u.uid}`;
+  const participants = await lireParticipants();
+  const soi = !v.cle || v.cle === `u:${u.uid}` || participants.some((m) => m.cle === v.cle && m.uid === u.uid);
+  const cle = soi ? membreConnecte(participants, u, config)?.cle || `u:${u.uid}` : String(v.cle);
+  const assiste = !soi;
   const { date, horsLigne, horlogeSuspecte, tropAncienne } = dateDeclaration(assiste && !v.depuisFile ? {} : v);
   const idHorsLigne = texte(v.horsLigneId, 60);
   if (tropAncienne) refus("Déclaration trop ancienne : à régulariser avec les RH.");

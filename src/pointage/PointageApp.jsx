@@ -5,6 +5,7 @@
 import { usePlanning, useCasesPlanning } from "../planning/planning-service";
 import { droitDuJour } from "../../functions/shared/planning/grille.js";
 import Select from "../Select";
+import { suivreConfigRH } from "../rh/rh-service";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search,
@@ -23,7 +24,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   SITUATIONS, MOTIFS_SANS_CAMION, ETATS_JOUR, situationDe, controlerDeclaration, horloge, clePersonne,
   cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, controlerFinDeJournee, ecartCompteur,
-  participantsDe, attendusPilote, dernierSite, estResponsableNomme,
+  participantsDe, attendusPilote, avecComptes, membreConnecte, lecteurPointage, dernierSite, estResponsableNomme,
 } from "../../functions/shared/pointage/index.js";
 import { rapprochementPointage } from "../../functions/shared/operations/index.js";
 import { jourAvecAttente } from "../../functions/shared/pointage/attente.js";
@@ -52,13 +53,16 @@ function EtatJour({ etat }) {
 
 const ROLES_RATIONS = ["OPS", "N1", "RAF", "CAISSE"];
 
-/** Accès au module : Direction / support ; une fois en service, les responsables et les personnes attendues */
-export function accesPointage(session, config, docsEquipes) {
+/**
+ * Accès au module : Direction / support ; une fois en service, les responsables, les personnes attendues (par leur compte
+ * ou inscrites au planning sous le nom de leur compte), la RH habilitée et le service financier (lecture, 04/11/2026)
+ */
+export function accesPointage(session, config, docsEquipes, { inscrit = false, habiliteUids = [] } = {}) {
   if (!session) return false;
   if (session.roleCaisse === "DG" || session.support || estResponsableNomme(session.nom) || metierDe(session) || peutValiderActivites(session)) return true;
   if (!config?.actif) return false;
-  if (ROLES_RATIONS.includes(session.roleCaisse)) return true;
-  return (config.superviseurUids || []).includes(session.uid) || participantsDe(docsEquipes).some((m) => m.uid === session.uid);
+  if (ROLES_RATIONS.includes(session.roleCaisse) || lecteurPointage(session, habiliteUids) || inscrit) return true;
+  return (config.superviseurUids || []).includes(session.uid) || participantsDe(docsEquipes).some((m) => m.uid === session.uid || (!m.uid && m.nom === session.nom));
 }
 
 export default function PointageApp({ session, onMenu, onToast }) {
@@ -73,17 +77,25 @@ export default function PointageApp({ session, onMenu, onToast }) {
   // Liste unique des personnes attendues : les chauffeurs ne sont pas fixes sur un site
   const planning = usePlanning();
   const tousLesParticipants = useMemo(() => participantsDe(equipes), [equipes]);
+  // Comptes reliés par le nom (Planning → Pointage, 04/11/2026) : même calcul que le serveur
+  const [comptes, setComptes] = useState([]);
+  useEffect(() => suivreUtilisateurs(setComptes), []);
+  const [configRH, setConfigRH] = useState(null);
+  useEffect(() => suivreConfigRH(setConfigRH), []);
   // Site pilote : seuls ses inscrits au planning sont attendus ; les Réglages gardent la liste entière
-  const participants = useMemo(() => (config?.sitesPilotes?.length ? attendusPilote(tousLesParticipants, planning.docs, config.sitesPilotes) : tousLesParticipants),
-    [tousLesParticipants, planning.docs, config?.sitesPilotes]);
-  const moi = config?.actif ? participants.find((m) => m.uid === session.uid) || null : null;
+  const participants = useMemo(() => avecComptes(config?.sitesPilotes?.length ? attendusPilote(tousLesParticipants, planning.docs, config.sitesPilotes) : tousLesParticipants,
+    comptes.map((c) => ({ uid: c.uid || c.id, nom: c.nom, actif: c.actif }))), [tousLesParticipants, planning.docs, config?.sitesPilotes, comptes]);
+  // Ma journée : la personne attendue (par son compte), ou le superviseur qui se pointe lui-même
+  const moi = config?.actif ? membreConnecte(participants, session, config) : null;
   // Responsables : tous les superviseurs, pour tous les sites (ils changent de site)
   const nommee = estResponsableNomme(session.nom);
   const responsable = admin || (config?.superviseurUids || []).includes(session.uid);
+  // RH habilitée et service financier : tous les pointages, tous les sites, en lecture (04/11/2026)
+  const lecteur = !admin && !nommee && !responsable && lecteurPointage(session, configRH?.habiliteUids || []);
   // Équipe du jour : toujours visible pour la Direction / le support ; pour les superviseurs, une fois en service
   const activites = !!metierDe(session) || peutValiderActivites(session) || peutAssisterActivites(session);
   const rations = admin || nommee || (!!config?.actif && (responsable || ROLES_RATIONS.includes(session.roleCaisse)));
-  const vues = [moi && "jour", activites && "activites", (admin || nommee || (responsable && config?.actif)) && "equipe", rations && "rations", admin && "reglages"].filter(Boolean);
+  const vues = [moi && "jour", activites && "activites", (admin || nommee || lecteur || (responsable && config?.actif)) && "equipe", rations && "rations", admin && "reglages"].filter(Boolean);
   const [vue, setVue] = useState(null);
   const vueActive = vues.includes(vue) ? vue : vues[0] || null;
   // Équipe du jour et Réglages : code personnel à chaque ouverture du module (Direction et support dispensés)
@@ -132,7 +144,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
             {participants.length > 0 && !config.actif ? <><b>Pointage arrêté.</b> Cochez « Pointage en service » dans Réglages, puis « Enregistrer les réglages ».</> : null}
           </div>
         )}
-        {!verrou && vueActive === "equipe" && <EquipeDuJour session={session} admin={admin || nommee} participants={participants} sites={sites} onToast={onToast} />}
+        {!verrou && vueActive === "equipe" && <EquipeDuJour session={session} admin={admin || nommee || lecteur} lecture={lecteur} participants={participants} sites={sites} onToast={onToast} />}
         {!verrou && enLigne && vueActive === "rations" && <Rations session={session} sites={sites} sitesPilotes={config.sitesPilotes} onToast={onToast} />}
         {!verrou && vueActive === "reglages" && <Reglages config={config} participants={tousLesParticipants} attendus={participants.length} onToast={onToast} />}
       </main>
@@ -479,7 +491,7 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
 const motsDe = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
 export const nomCorrespond = (nom, texte) => { const n = motsDe(nom).join(""); return motsDe(texte).every((m) => n.includes(m)); };
 
-function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites, onToast }) {
+function EquipeDuJour({ session, admin, lecture = false, participants: tousLesParticipants, sites, onToast }) {
   const { date } = horloge();
   // Planning (SAF, 29/10/2026) : blocage activé → seules les personnes au travail ce jour-là au calendrier sont attendues sur site
   const planning = usePlanning();
@@ -531,6 +543,7 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
   return (
     <div className="space-y-4">
       {horsPlanning > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2">{horsPlanning} personne(s) non inscrite(s) au planning ou en repos : masquée(s) (blocage du planning activé).</p>}
+      {lecture && <p className="text-xs rounded-lg bg-ls-blue-50 text-ls-blue-800 p-2">Consultation de tous les pointages (RH, service financier) : les pointages se font par les superviseurs et les personnes elles-mêmes.</p>}
       {assistes.length > 0 && (
         <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex items-center gap-2">
           <span className="flex-1 min-w-0"><b>{assistes.length} pointage(s) assisté(s) à envoyer :</b> {assistes.map((e) => e.nomPersonne).join(", ")}</span>
@@ -608,7 +621,7 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
                     {ecartCompteur(j) !== null && <span className="text-slate-600">{ecartCompteur(j)} {j.details?.unite === "h" ? "h" : "km"}</span>}
                   </div>
                 )}
-                <div className="flex gap-2 flex-wrap">
+                {lecture ? null : <div className="flex gap-2 flex-wrap">
                   {etat !== "validee" && (
                     <button onClick={() => setAssiste(m)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Pointer pour lui / elle</button>
                   )}
@@ -617,7 +630,7 @@ function EquipeDuJour({ session, admin, participants: tousLesParticipants, sites
                   )}
                   {peutDecider && <button onClick={() => decider(j, "valider")} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><Check className="w-4 h-4" /> Confirmer</button>}
                   {peutDecider && <button onClick={() => setRetour(j)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border-2 border-red-300 text-red-700 text-xs font-bold"><Undo2 className="w-4 h-4" /> Retourner</button>}
-                </div>
+                </div>}
               </li>
             );
           })}

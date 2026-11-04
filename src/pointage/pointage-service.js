@@ -50,6 +50,18 @@ export function suivreJoursDuJour(date, uidResponsable, callback) {
   return onSnapshot(q, (snap) => callback(versListe(snap)), (err) => { console.error("Journées du jour :", err); callback([]); });
 }
 
+/**
+ * Pointage → Opérations (04/11/2026) : journées nominatives du jour, toutes si le compte les lit toutes,
+ * sinon celles de ses équipes ; `null` si le compte n'y a pas accès (les chiffres restent dans pointage_synthese)
+ */
+export function suivrePresentsDuJour(date, uid, callback) {
+  let arret = () => {};
+  const repli = () => { arret = onSnapshot(query(collection(db, "pointage_jours"), where("superviseurUids", "array-contains", uid), where("date", "==", date)),
+    (snap) => callback(versListe(snap)), () => callback(null)); };
+  arret = onSnapshot(query(collection(db, "pointage_jours"), where("date", "==", date)), (snap) => callback(versListe(snap)), () => repli());
+  return () => arret();
+}
+
 /** Envoie la photo de pointage (déjà réduite) ; renvoie la référence à joindre */
 export async function envoyerPhotoPointage(blob) {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

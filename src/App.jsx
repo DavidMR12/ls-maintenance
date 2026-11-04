@@ -34,6 +34,7 @@ import { ListeTickets } from "./maintenance/Tickets";
 import { PiecesDirection } from "./maintenance/PiecesDirection";
 import { PannesChauffeurs } from "./maintenance/PannesChauffeurs";
 import PlanningApp from "./planning/PlanningApp";
+import { suivreMonPlanning } from "./planning/planning-service";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
 import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe, peutAgirSurTache } from "../functions/shared/maintenance/cycle.js";
 import { OngletPneumatiques, ReprisePneus, BoutonReceptionLot, SeparerFiche } from "./maintenance/PneusStock";
@@ -643,6 +644,10 @@ export default function App() {
   useEffect(() => (uidSession ? suivreConfigPointage(setConfigPointage) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreMonCompte(uidSession, setMonCompte) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreEquipes(setEquipesPointage) : undefined), [uidSession]);
+  // Planning → Pointage (04/11/2026) : une personne planifiée sous le nom de son compte ouvre le Pointage
+  const [monPlanning, setMonPlanning] = useState(null);
+  const nomSession = session?.nom || "";
+  useEffect(() => (uidSession && nomSession ? suivreMonPlanning(nomSession, setMonPlanning) : undefined), [uidSession, nomSession]);
   useEffect(() => (uidSession ? suivreConfigRH(setConfigRH) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreConfigOps(setConfigOps) : undefined), [uidSession]);
   // Registre modifiable du parc (v184) : appliqué partout dès qu'il change
@@ -1196,7 +1201,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 186 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 187 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1230,7 +1235,8 @@ export default function App() {
   // Portail : choix du module (Maintenance, Caisse, Pointage) selon les accès de la personne
   const modules = modeComptes
     ? [(session.roleMaintenance || ["CAISSE", "RAF"].includes(session.roleCaisse)) && "maintenance", session.roleCaisse && "caisse",
-      accesPointage({ ...session, poste: monCompte?.poste, categorie: monCompte?.categorie }, configPointage, equipesPointage) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations", accesFinancier(session) && "financier",
+      accesPointage({ ...session, poste: monCompte?.poste, categorie: monCompte?.categorie }, configPointage, equipesPointage,
+        { inscrit: !!monPlanning && !monPlanning.retire && (!configPointage?.sitesPilotes?.length || configPointage.sitesPilotes.includes(monPlanning.site)), habiliteUids: configRH?.habiliteUids || [] }) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations", accesFinancier(session) && "financier",
       // Planning du personnel (dossier RH du 31/10/2026) : les gestionnaires le tiennent, tout compte le consulte et voit « Mon planning »
       "planning",
       // Mon dossier RH : le salarié avec un mot de passe personnel (les gestionnaires RH passent par le module RH)

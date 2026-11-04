@@ -16,6 +16,8 @@ import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { suivrePersonnel } from "../caisse/caisse-service";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
+import { suivrePresentsDuJour } from "../pointage/pointage-service";
+import { SITUATIONS } from "../../functions/shared/pointage/index.js";
 import { ENGINS } from "../data/parc";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
@@ -74,6 +76,7 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const [anomalies, setAnomalies] = useState([]);
   const [demandesAchat, setDemandesAchat] = useState([]);
   const [pointage, setPointage] = useState(null);
+  const [sitePresents, setSitePresents] = useState(null);
   useEffect(() => suivreParcMaintenance(setParc), []);
   useEffect(() => suivreEvenementsMaintenance(setPannes), []);
   useEffect(() => suivreAnomaliesMateriel(setAnomalies), []);
@@ -152,12 +155,13 @@ export default function OperationsApp({ session, onMenu, onToast }) {
           <div className="-mx-4"><TableauDispo session={u} cfgOps={cfg} sites={contextes.filter((c) => c !== HORS_SITE)} entries={pannes} onBack={retour} onToast={onToast} /></div>
           <Carte titre="Personnel du jour par site (Pointage)">
             {Object.entries(pointage?.parSite || {}).filter(([s]) => !filtre.site || s === filtre.site).sort().map(([s, n]) => (
-              <div key={s} className="flex justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm"><b>{s}</b>
-                <span className="text-xs text-slate-600">{n.declares} déclaré(s) · {n.travail} au travail · {n.repos} repos · <b className={n.malades ? "text-red-600" : ""}>{n.malades} malade(s)</b> · {n.conges} congé(s)</span></div>
+              <button key={s} onClick={() => setSitePresents(s)} className="flex w-full justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm text-left"><b>{s} <span className="text-[10.5px] font-bold text-slate-500">· voir les noms ›</span></b>
+                <span className="text-xs text-slate-600">{n.declares} déclaré(s) · {n.travail} au travail · {n.repos} repos · <b className={n.malades ? "text-red-600" : ""}>{n.malades} malade(s)</b> · {n.conges} congé(s)</span></button>
             ))}
             {!Object.keys(pointage?.parSite || {}).length && <p className="text-sm text-slate-500">Aucune journée pointée aujourd'hui.</p>}
           </Carte>
           <TableauBord {...ctx} />
+          {sitePresents && <PresentsDuSite site={sitePresents} uid={u.uid} onClose={() => setSitePresents(null)} />}
         </>)}
         {vue === "suivi" && <SuiviCamions ctx={ctx} filtre={filtre} donnees={donnees} onRetour={retour} />}
         {vue === "bl" && <BLDocuments ctx={ctx} filtre={filtre} onRetour={retour} />}
@@ -744,5 +748,29 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
       </Carte>
       <button disabled={envoi} onClick={enregistrer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Enregistrement…" : "Enregistrer les paramètres"}</button>
     </div>
+  );
+}
+
+/** Pointage → Opérations (04/11/2026) : qui est présent sur le site aujourd'hui, d'après les journées pointées */
+const AU_TRAVAIL = ["en_fonction_camion", "sans_camion", "mission", "mixte", "demi_journee"];
+function PresentsDuSite({ site, uid, onClose }) {
+  const [jours, setJours] = useState(undefined);
+  useEffect(() => suivrePresentsDuJour(bornesAccueil("jour").au, uid, setJours), [uid]);
+  const ici = (jours || []).filter((j) => j.situation && (j.site || j.affectationOps?.siteAffecte || "Non indiqué") === site)
+    .sort((a, b) => (AU_TRAVAIL.includes(b.situation) - AU_TRAVAIL.includes(a.situation)) || String(a.nom).localeCompare(String(b.nom), "fr"));
+  const libelle = (k) => SITUATIONS.find((x) => x.k === k)?.court || k;
+  return (
+    <Fenetre titre={`${site} — pointés aujourd'hui${jours ? ` (${ici.length})` : ""}`} onClose={onClose}>
+      {jours === undefined && <p className="text-sm text-slate-500">Chargement…</p>}
+      {jours === null && <p className="text-sm text-slate-500">Les noms ne sont visibles que pour les comptes qui lisent les pointages (Direction, Opérations, RH, service financier, superviseurs de l'équipe).</p>}
+      {jours && !ici.length && <p className="text-sm text-slate-500">Aucune journée visible pour ce site.</p>}
+      {ici.map((j) => (
+        <div key={j.id} className="flex items-center gap-2 rounded-lg border border-slate-200 px-2 py-1.5 text-[13px]">
+          <span className={`rounded-md px-1.5 py-0.5 text-[10.5px] font-black ${AU_TRAVAIL.includes(j.situation) ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{libelle(j.situation)}</span>
+          <span className="min-w-0 flex-1 truncate"><b>{j.nom}</b>{j.fonction ? <span className="text-slate-500"> · {j.fonction}</span> : null}</span>
+          {j.vehicule && <span className="whitespace-nowrap font-mono text-[11px] text-slate-600">{j.vehicule}</span>}
+        </div>
+      ))}
+    </Fenetre>
   );
 }
