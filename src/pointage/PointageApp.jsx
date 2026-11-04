@@ -8,7 +8,7 @@ import Select from "../Select";
 import { suivreConfigRH } from "../rh/rh-service";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search,
+  User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search, Image as ImageIcon,
 } from "lucide-react";
 import MesActivites from "./MesActivites";
 import Rations from "./Rations";
@@ -299,6 +299,7 @@ function EtatSoir({ etat }) {
 function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "", onToast, onFini }) {
   const [v, setV] = useState({ compteurFin: "", motifEcart: "", commentaire: "", motifAssistance: "" });
   const [photo, setPhoto] = useState(null);
+  const [galerie, setGalerie] = useState(false);
   const [apercu, setApercu] = useState(null);
   const [gps, setGps] = useState(undefined);
   const [envoi, setEnvoi] = useState("");
@@ -306,16 +307,16 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
   const s = situationDe(jour?.situation);
   const h = jour?.details?.unite === "h";
   useEffect(() => { positionPonctuelle().then(setGps); }, []);
-  const choisirPhoto = async (file) => {
+  const choisirPhoto = async (file, depuisGalerie = false) => {
     if (!file) return;
-    try { const b = await compresserImage(file); setPhoto(b); setApercu(URL.createObjectURL(b)); } catch { onToast("Photo illisible", "err"); }
+    try { const b = await compresserImage(file); setPhoto(b); setGalerie(depuisGalerie); setApercu(URL.createObjectURL(b)); } catch { onToast("Photo illisible", "err"); }
   };
   const erreurs = controlerFinDeJournee({ ...v, photo: photo ? { url: "x" } : null }, jour, { assiste });
   const egal = s?.vehicule && v.compteurFin !== "" && Number(v.compteurFin) === Number(jour.details?.compteur);
   const envoyer = async () => {
     if (erreurs.length) { onToast(erreurs[0], "err"); return; }
     try {
-      const donneesSoir = { ...donnees, ...v, gps: gps || null };
+      const donneesSoir = { ...donnees, ...v, gps: gps || null, photoGalerie: galerie };
       setEnvoi("Enregistrement…");
       // Pointage du soir assisté : la journée du matin doit être connue du serveur, le réseau reste obligatoire
       if (assiste) {
@@ -347,10 +348,8 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
         </>
       )}
       <Champ label="Commentaire (facultatif)"><input value={v.commentaire} onChange={(e) => set("commentaire", e.target.value)} className={classeChamp} /></Champ>
-      <label className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed font-bold text-sm cursor-pointer ${photo ? "border-emerald-400 text-emerald-700 bg-emerald-50" : "border-red-300 text-red-700 bg-red-50"}`}>
-        <Camera className="w-5 h-5" /> {photo ? "Reprendre la photo" : s?.vehicule ? "Photo du compteur *" : "Photo sur place *"}
-        <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { choisirPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-      </label>
+      <span className="block text-xs font-bold text-slate-600">{s?.vehicule ? "Photo du compteur" : "Photo sur place"}<span className="text-red-600"> *</span></span>
+      <BoutonsPhoto photo={photo} galerie={galerie} onChoix={choisirPhoto} />
       {apercu && <img src={apercu} alt="" className="w-full max-h-48 object-contain rounded-lg bg-slate-100" />}
       {assiste && (
         <Champ label="Pourquoi pointez-vous pour cette personne ?" requis>
@@ -376,6 +375,7 @@ const OPTIONS_ENGINS = FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.f
 export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "", sites = [], siteParDefaut = "", siteAffecte = "", onToast, onFini }) {
   const [v, setV] = useState({ site: siteParDefaut, situation: "", vehicule: "", compteur: "", motif: "", lieu: "", commentaire: "", motifAssistance: "" });
   const [photo, setPhoto] = useState(null);
+  const [galerie, setGalerie] = useState(false);
   const [apercu, setApercu] = useState(null);
   const [gps, setGps] = useState(undefined);
   const [envoi, setEnvoi] = useState("");
@@ -385,9 +385,9 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
   useEffect(() => { positionPonctuelle().then(setGps); }, []);
   useEffect(() => () => apercu && URL.revokeObjectURL(apercu), [apercu]);
 
-  const choisirPhoto = async (file) => {
+  const choisirPhoto = async (file, depuisGalerie = false) => {
     if (!file) return;
-    try { const b = await compresserImage(file); setPhoto(b); setApercu(URL.createObjectURL(b)); } catch { onToast("Photo illisible", "err"); }
+    try { const b = await compresserImage(file); setPhoto(b); setGalerie(depuisGalerie); setApercu(URL.createObjectURL(b)); } catch { onToast("Photo illisible", "err"); }
   };
   const erreurs = controlerDeclaration({ ...v, unite, photo: photo ? { url: "x" } : null }, { assiste });
 
@@ -396,7 +396,7 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
     try {
       const declaration = {
         ...donnees, situation: v.situation, vehicule: v.vehicule, compteur: v.compteur, unite, motif: v.motif, lieu: v.lieu,
-        commentaire: v.commentaire, motifAssistance: v.motifAssistance, gps: gps || null, site: v.site,
+        commentaire: v.commentaire, motifAssistance: v.motifAssistance, gps: gps || null, site: v.site, photoGalerie: galerie,
       };
       setEnvoi("Enregistrement…");
       const { enAttente } = await pointer({ uid, type: "declarerSituation", data: declaration, photo, assiste, nomPersonne });
@@ -462,10 +462,7 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
       {s?.photo && (
         <div className="space-y-2">
           <span className="block text-xs font-bold text-slate-600">{s.vehicule ? "Photo du compteur" : "Photo sur place"}<span className="text-red-600"> *</span></span>
-          <label className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed font-bold text-sm cursor-pointer ${photo ? "border-emerald-400 text-emerald-700 bg-emerald-50" : "border-red-300 text-red-700 bg-red-50"}`}>
-            <Camera className="w-5 h-5" /> {photo ? "Reprendre la photo" : "Prendre la photo"}
-            <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { choisirPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
+          <BoutonsPhoto photo={photo} galerie={galerie} onChoix={choisirPhoto} />
           {apercu && <img src={apercu} alt="" className="w-full max-h-56 object-contain rounded-lg bg-slate-100" />}
         </div>
       )}
@@ -606,6 +603,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
                         {formatDateHeure(j.declaration?.recuLe)}{j.declaration?.assiste ? ` · pointé par ${j.declaration.par?.nom}` : ""}{j.gps ? " · GPS" : ""}
                         {j.declaration?.horsLigne ? ` · saisi hors connexion le ${formatDateHeure(j.declaration.heureAppareil)}` : ""}
                       </span>
+                      {j.photo?.galerie && <span className="block text-[11px] font-bold text-amber-800">🖼 Photo importée de la galerie</span>}
                       {j.declaration?.horlogeSuspecte && <span className="block text-[11px] font-bold text-amber-800">⚠ Heure du téléphone incohérente : à vérifier</span>}
                     </span>
                   </div>
@@ -617,7 +615,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
                 {soirAttendu(j) && (
                   <div className="flex items-center gap-2 text-xs">
                     <EtatSoir etat={j.soir?.etat || "attendu"} />
-                    {j.soir?.photo?.url && <button onClick={() => setZoom(j.soir.photo.url)} className="underline text-ls-blue-700">photo</button>}
+                    {j.soir?.photo?.url && <button onClick={() => setZoom(j.soir.photo.url)} className="underline text-ls-blue-700">photo{j.soir.photo.galerie ? " (galerie)" : ""}</button>}
                     {ecartCompteur(j) !== null && <span className="text-slate-600">{ecartCompteur(j)} {j.details?.unite === "h" ? "h" : "km"}</span>}
                   </div>
                 )}
@@ -827,6 +825,26 @@ function EditeurEquipe({ participants, utilisateurs, personnel, onToast }) {
       <button onClick={enregistrer} disabled={enCours} className="w-full py-2.5 rounded-lg bg-emerald-600 text-white font-bold text-sm disabled:opacity-50">
         {enCours ? "Enregistrement…" : "Enregistrer la liste"}
       </button>
+    </div>
+  );
+}
+
+/** Photo du pointage : appareil photo ou galerie (demande de David du 04/11/2026) ; l'origine est gardée et signalée au responsable */
+function BoutonsPhoto({ photo, galerie, onChoix }) {
+  const cls = `flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed font-bold text-sm cursor-pointer ${photo ? "border-emerald-400 text-emerald-700 bg-emerald-50" : "border-red-300 text-red-700 bg-red-50"}`;
+  return (
+    <div className="space-y-1">
+      <div className="grid grid-cols-2 gap-2">
+        <label className={cls}>
+          <Camera className="w-5 h-5" /> {photo && !galerie ? "Reprendre" : "Prendre une photo"}
+          <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onChoix(e.target.files?.[0], false); e.target.value = ""; }} />
+        </label>
+        <label className={cls}>
+          <ImageIcon className="w-5 h-5" /> {photo && galerie ? "Changer" : "Galerie"}
+          <input type="file" accept="image/*" hidden onChange={(e) => { onChoix(e.target.files?.[0], true); e.target.value = ""; }} />
+        </label>
+      </div>
+      {photo && galerie && <p className="text-[11px] text-amber-800">Photo de la galerie : votre responsable verra qu'elle a été importée.</p>}
     </div>
   );
 }

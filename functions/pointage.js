@@ -64,9 +64,10 @@ const lireConfig = async () => fusionnerConfigPointage((await db().doc("pointage
 const PREFIXE_PHOTO = "photos/pointage/";
 const PREFIXE_URL = "https://firebasestorage.googleapis.com/";
 /** Photo envoyée par l'application : seuls les fichiers du pointage sont acceptés */
-function photoPropre(p) {
+function photoPropre(p, galerie = false) {
   if (!p || typeof p.path !== "string" || !p.path.startsWith(PREFIXE_PHOTO) || !String(p.url || "").startsWith(PREFIXE_URL)) return null;
-  return { id: String(p.id || "").slice(0, 80), path: p.path, url: String(p.url), at: Number(p.at) || Date.now() };
+  // Photo importée de la galerie (04/11/2026) : acceptée, mais signalée au responsable (elle peut être ancienne)
+  return { id: String(p.id || "").slice(0, 80), path: p.path, url: String(p.url), at: Number(p.at) || Date.now(), ...(galerie ? { galerie: true } : {}) };
 }
 /** Position ponctuelle (facultative) */
 function gpsPropre(g) {
@@ -141,7 +142,7 @@ async function declarerSituation(request) {
     ...(s?.lieu ? { lieu: texte(v.lieu, 120) } : {}),
     ...(s?.commentaire || v.commentaire ? { commentaire: texte(v.commentaire, 300) } : {}),
   };
-  const photo = photoPropre(v.photo);
+  const photo = photoPropre(v.photo, v.photoGalerie === true);
   // Lien avec les Opérations : site d'affectation et écart avec le site déclaré (cahier Opérations V5, §5.2 et §7.3)
   const affectation = (await db().doc(`ops_affectations/${clePersonneOps(membre.nom)}`).get()).data();
   const rappro = rapprochementPointage(affectation, site);
@@ -212,7 +213,7 @@ async function declarerFinDeJournee(request) {
   if (tropAncienne) refus("Déclaration trop ancienne : à régulariser avec les RH.");
   if (assiste && !estResponsable(u, config)) refus("Seul un responsable peut pointer pour une autre personne.", "permission-denied");
   if (assiste) await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
-  const photo = photoPropre(v.photo);
+  const photo = photoPropre(v.photo, v.photoGalerie === true);
   const ref = db().doc(`pointage_jours/${idJour(date, cle)}`);
   const now = Date.now();
   await db().runTransaction(async (tx) => {
