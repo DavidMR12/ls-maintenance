@@ -84,3 +84,15 @@ export function ajouterPersonne(liste, p, { chauffeursSeulement = false, confirm
   }
   return { personnel: trierPersonnel([...liste, nouveau]), nom: nouveau.nom, erreurs: [] };
 }
+
+/**
+ * Modification ou retrait d'une seule personne (tableau du personnel, 04/11/2026) : la liste entière est revérifiée
+ * (doublons, noms inversés) et rangée. `p` = null : retrait.
+ */
+export function modifierPersonneListe(liste, nomAvant, p) {
+  const i = liste.findIndex((x) => x.nom === net(nomAvant).toUpperCase());
+  if (i < 0) return { personnel: liste, erreurs: [`${net(nomAvant)} n'est plus dans la liste.`] };
+  const suite = p ? liste.map((x, k) => (k === i ? p : x)) : liste.filter((_, k) => k !== i);
+  if (p && !net(p.nom)) return { personnel: liste, erreurs: ["Nom obligatoire."] };
+  return validerPersonnel(suite);
+}

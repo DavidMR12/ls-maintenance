@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ajouterPersonne, peutAjouterPersonne, droitAjoutPersonne, validerPersonnel, nomsProches, siteDuPersonnel } from "./personnel.js";
+import { ajouterPersonne, peutAjouterPersonne, droitAjoutPersonne, validerPersonnel, nomsProches, siteDuPersonnel, modifierPersonneListe } from "./personnel.js";
 
 const liste = [{ nom: "KONE ALI", poste: "CHAUFFEUR", categorie: "CONDUITE POIDS LOURDS", site: "" }];
 
@@ -50,5 +50,15 @@ describe("Ajout d'une personne au personnel", () => {
     expect(droitAjoutPersonne({ uid: "c", roles: ["CAISSE"] }, cfgOps)).toBe(null);
     expect(ajouterPersonne(liste, { nom: "TOURE ISSA", categorie: "CONDUITE D'ENGINS" }, { chauffeursSeulement: true }).erreurs).toEqual([]);
     expect(ajouterPersonne(liste, { nom: "TOURE ISSA", categorie: "ADMINISTRATION" }, { chauffeursSeulement: true }).erreurs[0]).toMatch(/seulement des chauffeurs/);
+  });
+});
+
+describe("Modification d'une personne (tableau du personnel)", () => {
+  const l = [{ nom: "A NOM", poste: "", categorie: "Z", site: "" }, { nom: "B NOM", poste: "", categorie: "Z", site: "" }];
+  it("modifie, retire, refuse un doublon ou une personne disparue", () => {
+    expect(modifierPersonneListe(l, "A NOM", { nom: "a nom", poste: "Chauffeur", categorie: "Z", site: "TONGON" }).personnel[0]).toEqual({ nom: "A NOM", poste: "Chauffeur", categorie: "Z", site: "Tongon" });
+    expect(modifierPersonneListe(l, "B NOM", null).personnel.map((p) => p.nom)).toEqual(["A NOM"]);
+    expect(modifierPersonneListe(l, "A NOM", { nom: "NOM B", categorie: "Z" }).erreurs[0]).toMatch(/autre ordre/);
+    expect(modifierPersonneListe(l, "C NOM", null).erreurs[0]).toMatch(/plus dans la liste/);
   });
 });

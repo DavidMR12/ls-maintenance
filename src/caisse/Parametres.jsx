@@ -1,11 +1,12 @@
 // Paramètres de la caisse : modifiables par la DG, consultables par les autres (la RAF ajoute une personne au personnel).
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
-import { Plus, Trash2, Save, Loader2, Lock, Users, Download } from "lucide-react";
-import { ROLES, ROLE_COURT, validerConfig, norm, trierPersonnel, nomsProches, cleMotsTries, siteDuPersonnel } from "../../functions/shared/caisse/index.js";
+import { Plus, Trash2, Save, Loader2, Lock, Users, Download, Pencil } from "lucide-react";
+import { ROLES, ROLE_COURT, validerConfig, norm, trierPersonnel, nomsProches, cleMotsTries, siteDuPersonnel, correspondRecherche } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { commandeCaisse } from "./caisse-service";
-import { Carte, Champ, classeChamp } from "./ui";
+import { Carte, Champ, Fenetre, classeChamp } from "./ui";
+import Tableau, { Pastille } from "../Tableau";
 
 const ROLES_VALIDATEURS = Object.keys(ROLES).filter((r) => !["SUP", "CAISSE", "COURSIER", "N1", "HSE"].includes(r));
 const copie = (c) => JSON.parse(JSON.stringify(c));
@@ -238,21 +239,16 @@ function codeType(nom, types) {
   return k;
 }
 
-/** Une personne par ligne : NOM ; POSTE ; CATÉGORIE ; SITE */
-// Affichée rangée (catégorie, puis nom) avec les sites aux noms de l'application ; enregistrée de même par le serveur
-const versTexte = (liste) => trierPersonnel(liste || []).map((p) => [p.nom, p.poste, p.categorie, siteDuPersonnel(p.site)].join(" ; ")).join("\n");
-const depuisTexte = (t) => String(t || "").split("\n").map((l) => {
-  const [nom, poste, categorie, site] = l.split(";").map((x) => (x || "").trim());
-  return { nom, poste, categorie, site };
-}).filter((p) => p.nom);
-
-/** Liste du personnel proposée dans les demandes (bénéficiaire, rations) */
+/** Liste du personnel proposée dans les demandes (bénéficiaire, rations) : tableau rangé, recherche, modification ligne par ligne */
 function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne }) {
-  const [texte, setTexte] = useState(null);
   const [nouveau, setNouveau] = useState({ nom: "", poste: "CHAUFFEUR POIDS LOURD", categorie: "CONDUITE POIDS LOURDS", site: "" });
+  const [ajout, setAjout] = useState(false);
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("");
+  const [edition, setEdition] = useState(null);
   const chauffeursSeulement = lectureSeule && ajoutPersonne === "chauffeurs";
-  const categories = chauffeursSeulement ? ["CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"]
-    : [...new Set([...(personnel?.personnel || []).map((p) => p.categorie), "CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"])].filter(Boolean).sort();
+  const toutesCategories = [...new Set([...(personnel?.personnel || []).map((p) => p.categorie), "CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"])].filter(Boolean).sort();
+  const categories = chauffeursSeulement ? ["CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"] : toutesCategories;
   const [enCours, setEnCours] = useState(false);
   const liste = personnel?.personnel || [];
   const date = personnel?.modifieLe?.toDate?.();
@@ -262,107 +258,160 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
   const inverse = nomSaisi.length >= 3 ? liste.find((x) => x.nom !== nomSaisi && cleMotsTries(x.nom) === cleMotsTries(nomSaisi)) : null;
   const proches = nomSaisi.length >= 3 && !inverse ? nomsProches(nomSaisi, liste) : [];
   useEffect(() => setConfirme(false), [nomSaisi]);
+  // Lignes en double (mêmes noms dans un autre ordre) signalées dans le tableau
+  const doublons = new Set();
+  const vus = new Map();
+  liste.forEach((p) => { const k = cleMotsTries(p.nom); if (vus.has(k)) { doublons.add(p.nom); doublons.add(vus.get(k)); } else vus.set(k, p.nom); });
+  const lignesVues = trierPersonnel(liste)
+    .filter((p) => (!cat || p.categorie === cat) && (!q.trim() || correspondRecherche({ libelle: p.nom, detail: [p.poste, p.categorie, siteDuPersonnel(p.site)].join(" ") }, q)));
 
-  const envoyer = async (donnees, message) => {
+  const charger = async () => {
     setEnCours(true);
-    try {
-      const r = await commandeCaisse("enregistrerPersonnel", donnees);
-      onToast(`${message} : ${r.nombre} personne(s)`);
-      setTexte(null);
-      return true;
-    } catch (e) {
-      onToast("❌ " + messageErreur(e), "err");
-      return false;
-    } finally {
-      setEnCours(false);
-    }
+    try { const r = await commandeCaisse("enregistrerPersonnel", {}); onToast(`Liste chargée : ${r.nombre} personne(s)`); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+    setEnCours(false);
   };
-
   const ajouter = async () => {
     setEnCours(true);
     try {
       const r = await commandeCaisse("ajouterPersonne", { personne: nouveau, confirmeProche: confirme });
       onToast(`${r.nom} ajouté(e) : ${r.nombre} personne(s)`);
       setNouveau((x) => ({ ...x, nom: "" }));
+      setAjout(false);
     } catch (e) {
       onToast("❌ " + messageErreur(e), "err");
     } finally {
       setEnCours(false);
     }
   };
+  const retirer = async (p) => {
+    if (!confirm(`Retirer ${p.nom} de la liste du personnel ? Il ne sera plus proposé dans les demandes ni attendu au pointage.`)) return;
+    try { const r = await commandeCaisse("modifierPersonne", { nomAvant: p.nom, personne: null }); onToast(`${p.nom} retiré(e) : ${r.nombre} personne(s)`); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+  };
 
   return (
     <Carte titre="Personnel (bénéficiaires)">
       <p className="text-xs text-slate-500">
         Personnes proposées dans les demandes : bénéficiaire des fonds et bénéficiaires des rations. Les titulaires d’un compte
-        sont ajoutés automatiquement.
+        sont ajoutés automatiquement. Les chauffeurs et conducteurs d’engins sont aussi attendus au pointage.
       </p>
       {personnel === undefined ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : (
         <div className="flex items-center gap-2 text-sm">
           <Users className="w-4 h-4 text-ls-blue-600" />
           {liste.length
-            ? <span><b>{liste.length}</b> personne(s){date ? ` · mise à jour le ${date.toLocaleDateString("fr-FR")}` : ""}{personnel?.source ? ` · ${personnel.source}` : ""}</span>
+            ? <span><b>{liste.length}</b> personne(s){date ? ` · mise à jour le ${date.toLocaleDateString("fr-FR")}` : ""}</span>
             : <span className="text-orange-700 font-bold">Liste pas encore chargée.</span>}
         </div>
       )}
-      {(!lectureSeule || ajoutPersonne) && (
+      {!lectureSeule && !liste.length && personnel !== undefined && (
+        <button type="button" disabled={enCours} onClick={charger}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">
+          {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Charger la liste de la paie de septembre 2026
+        </button>
+      )}
+      {doublons.size > 0 && (
+        <p className="rounded-lg bg-red-50 border border-red-300 p-2 text-xs text-red-800">
+          <b>Doublon :</b> {[...doublons].join(" / ")} (mêmes noms dans un autre ordre). {lectureSeule ? "La Direction doit retirer une des lignes." : "Retirez une des lignes (corbeille)."}
+        </p>
+      )}
+      {liste.length > 0 && (
         <div className="space-y-2">
-          {!lectureSeule && <div className="flex flex-wrap gap-2">
-            {!liste.length && (
-              <button type="button" disabled={enCours} onClick={() => envoyer({}, "Liste chargée")}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">
-                {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Charger la liste de la paie de septembre 2026
-              </button>
-            )}
-            {liste.length > 0 && texte === null && (
-              <button type="button" onClick={() => setTexte(versTexte(liste))}
-                className="px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm">Modifier la liste</button>
-            )}
-          </div>}
-          {liste.length > 0 && texte === null && (
-            <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
-              <div className="text-xs font-black uppercase text-slate-500">{chauffeursSeulement ? "Ajouter un chauffeur ou conducteur d'engins" : "Ajouter une personne (chauffeur, nouvel employé…)"}</div>
-              <input value={nouveau.nom} onChange={(e) => setNouveau((x) => ({ ...x, nom: e.target.value }))} placeholder="NOM ET PRÉNOMS" className={classeChamp} />
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input value={nouveau.poste} onChange={(e) => setNouveau((x) => ({ ...x, poste: e.target.value }))} placeholder="Poste" className={classeChamp} />
-                <Select value={nouveau.categorie} onChange={(e) => setNouveau((x) => ({ ...x, categorie: e.target.value }))} className={classeChamp}>
-                  {categories.map((c) => <option key={c}>{c}</option>)}
-                </Select>
-                <Select value={nouveau.site} onChange={(e) => setNouveau((x) => ({ ...x, site: e.target.value }))} className={classeChamp}>
-                  <option value="">Site : —</option>
-                  {(sites || []).map((s) => <option key={s}>{s}</option>)}
-                </Select>
-              </div>
-              {inverse && <p className="text-xs font-bold text-red-700">{inverse.nom} est déjà dans la liste (mêmes noms dans un autre ordre) : c'est la même personne.</p>}
-              {proches.length > 0 && (
-                <label className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-300 p-2 text-xs text-amber-900">
-                  <input type="checkbox" checked={confirme} onChange={(e) => setConfirme(e.target.checked)} className="mt-0.5" />
-                  <span>Nom proche de <b>{proches.map((x) => x.nom).join(", ")}</b>. Je confirme que c'est une autre personne.</span>
-                </label>
-              )}
-              <button type="button" disabled={enCours || nouveau.nom.trim().length < 3 || !!inverse || (proches.length > 0 && !confirme)}
-                onClick={ajouter}
-                className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
-                {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Ajouter à la liste
-              </button>
-            </div>
-          )}
-          {texte !== null && (
-            <>
-              <p className="text-xs text-slate-500">Une personne par ligne : <b>NOM ; POSTE ; CATÉGORIE ; SITE</b>. Ajoutez une ligne pour un nouvel employé, supprimez celle d’un départ.</p>
-              <textarea rows={12} value={texte} onChange={(e) => setTexte(e.target.value)} className={`${classeChamp} font-mono text-xs`} />
-              <div className="flex gap-2">
-                <button type="button" disabled={enCours} onClick={() => envoyer({ personnel: depuisTexte(texte) }, "Liste enregistrée")}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-600 text-white font-bold text-sm">
-                  {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Enregistrer la liste
-                </button>
-                <button type="button" onClick={() => setTexte(null)} className="px-4 py-2 rounded-lg border-2 border-slate-300 font-bold text-sm">Annuler</button>
-              </div>
-            </>
-          )}
+          <div className="flex gap-2">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un nom, un poste, un site…" className={`${classeChamp} flex-1`} />
+            <Select value={cat} onChange={(e) => setCat(e.target.value)} className={`${classeChamp} max-w-[45%]`} aria-label="Catégorie">
+              <option value="">Toutes les catégories</option>
+              {toutesCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </Select>
+          </div>
+          <Tableau lignes={lignesVues} cle={(p) => p.nom} vide="Aucune personne trouvée." largeurMin={560} hauteurMax={420}
+            classeLigne={(p) => (doublons.has(p.nom) ? "!bg-red-50" : "")}
+            colonnes={[
+              { titre: `Nom (${lignesVues.length})`, rendu: (p) => <><b className="text-[13px]">{p.nom}</b>{doublons.has(p.nom) && <> <Pastille classe="bg-red-100 text-red-800">doublon</Pastille></>}</> },
+              { titre: "Poste", rendu: (p) => <span className="text-xs">{p.poste || "—"}</span> },
+              { titre: "Catégorie", rendu: (p) => <Pastille>{p.categorie}</Pastille> },
+              { titre: "Site", rendu: (p) => <span className="text-xs">{siteDuPersonnel(p.site) || "—"}</span> },
+              ...(!lectureSeule ? [{ titre: "", rendu: (p) => (
+                <span className="flex gap-1 justify-end">
+                  <button type="button" onClick={() => setEdition(p)} title="Modifier" className="p-1.5 rounded bg-ls-blue-50 text-ls-blue-700"><Pencil className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => retirer(p)} title="Retirer" className="p-1.5 rounded bg-red-50 text-red-700"><Trash2 className="w-4 h-4" /></button>
+                </span>
+              ) }] : []),
+            ]} />
         </div>
       )}
+      {liste.length > 0 && (!lectureSeule || ajoutPersonne) && !ajout && (
+        <button type="button" onClick={() => setAjout(true)} className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">
+          <Plus className="w-4 h-4" /> {chauffeursSeulement ? "Ajouter un chauffeur ou conducteur d'engins" : "Ajouter une personne"}
+        </button>
+      )}
+      {ajout && (
+        <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
+          <div className="text-xs font-black uppercase text-slate-500">{chauffeursSeulement ? "Ajouter un chauffeur ou conducteur d'engins" : "Ajouter une personne (chauffeur, nouvel employé…)"}</div>
+          <input value={nouveau.nom} onChange={(e) => setNouveau((x) => ({ ...x, nom: e.target.value }))} placeholder="NOM ET PRÉNOMS" className={classeChamp} />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input value={nouveau.poste} onChange={(e) => setNouveau((x) => ({ ...x, poste: e.target.value }))} placeholder="Poste" className={classeChamp} />
+            <Select value={nouveau.categorie} onChange={(e) => setNouveau((x) => ({ ...x, categorie: e.target.value }))} className={classeChamp}>
+              {categories.map((c) => <option key={c}>{c}</option>)}
+            </Select>
+            <Select value={nouveau.site} onChange={(e) => setNouveau((x) => ({ ...x, site: e.target.value }))} className={classeChamp}>
+              <option value="">Site : —</option>
+              {(sites || []).map((s) => <option key={s}>{s}</option>)}
+            </Select>
+          </div>
+          {inverse && <p className="text-xs font-bold text-red-700">{inverse.nom} est déjà dans la liste (mêmes noms dans un autre ordre) : c'est la même personne.</p>}
+          {proches.length > 0 && (
+            <label className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-300 p-2 text-xs text-amber-900">
+              <input type="checkbox" checked={confirme} onChange={(e) => setConfirme(e.target.checked)} className="mt-0.5" />
+              <span>Nom proche de <b>{proches.map((x) => x.nom).join(", ")}</b>. Je confirme que c'est une autre personne.</span>
+            </label>
+          )}
+          <div className="flex gap-2">
+            <button type="button" disabled={enCours || nouveau.nom.trim().length < 3 || !!inverse || (proches.length > 0 && !confirme)}
+              onClick={ajouter}
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
+              {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Ajouter à la liste
+            </button>
+            <button type="button" onClick={() => setAjout(false)} className="px-4 py-2 rounded-lg border-2 border-slate-300 font-bold text-sm">Annuler</button>
+          </div>
+        </div>
+      )}
+      {edition && <FenetrePersonne p={edition} categories={toutesCategories} sites={sites} onToast={onToast} onClose={() => setEdition(null)} />}
     </Carte>
+  );
+}
+
+/** Modification d'une personne (Direction) : nom, poste, catégorie, site */
+function FenetrePersonne({ p, categories, sites, onToast, onClose }) {
+  const [v, setV] = useState({ nom: p.nom, poste: p.poste || "", categorie: p.categorie || "", site: siteDuPersonnel(p.site) });
+  const [envoi, setEnvoi] = useState(false);
+  const set = (k, x) => setV((y) => ({ ...y, [k]: x }));
+  const listeSites = [...new Set([v.site, ...(sites || [])].filter(Boolean))];
+  const enregistrer = async () => {
+    setEnvoi(true);
+    try { await commandeCaisse("modifierPersonne", { nomAvant: p.nom, personne: v }); onToast(`✅ ${v.nom.trim().toUpperCase()} modifié(e)`); onClose(); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
+  };
+  return (
+    <Fenetre titre={`Modifier ${p.nom}`} onClose={onClose}>
+      <Champ label="Nom et prénoms" requis><input value={v.nom} onChange={(e) => set("nom", e.target.value)} className={classeChamp} /></Champ>
+      <Champ label="Poste"><input value={v.poste} onChange={(e) => set("poste", e.target.value)} className={classeChamp} /></Champ>
+      <Champ label="Catégorie" requis>
+        <Select value={v.categorie} onChange={(e) => set("categorie", e.target.value)} className={classeChamp}>
+          {[...new Set([v.categorie, ...categories].filter(Boolean))].map((c) => <option key={c} value={c}>{c}</option>)}
+        </Select>
+      </Champ>
+      <Champ label="Site">
+        <Select value={v.site} onChange={(e) => set("site", e.target.value)} className={classeChamp}>
+          <option value="">—</option>
+          {listeSites.map((s) => <option key={s} value={s}>{s}</option>)}
+        </Select>
+      </Champ>
+      <button type="button" disabled={envoi || v.nom.trim().length < 3} onClick={enregistrer}
+        className="w-full flex items-center justify-center gap-1.5 py-3 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm">
+        {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Enregistrer
+      </button>
+    </Fenetre>
   );
 }
 

@@ -20,7 +20,7 @@ import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, refuserPaiement, payerAcompte, resteAPayer, acomptesDe, montantSaisi, demanderInfos, repondreInfos, deciderSansRecu, justificatifsEnRetard, texteRetardJustificatif, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
-  validerPersonnel, ajouterPersonne, droitAjoutPersonne, avecEtat, etatDe, ajouterValidationFinale, decalerJours, JOURS_REPETITION,
+  validerPersonnel, ajouterPersonne, droitAjoutPersonne, modifierPersonneListe, avecEtat, etatDe, ajouterValidationFinale, decalerJours, JOURS_REPETITION,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   COMPTES, compteDuMode, soldeWaveInsuffisant,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
@@ -516,6 +516,22 @@ async function enregistrerPersonnel(request) {
   return { nombre: personnel.length };
 }
 
+/** Modification ou retrait d'une personne (tableau du personnel) : Direction et support ; transaction sur la liste */
+async function modifierPersonneCaisse(request) {
+  const u = { ...utilisateurCaisse(request), support: request.auth.token.t === true };
+  if (!u.roles.includes("DG") && !u.support) throw new ErreurCaisse("permission-denied", "Réservé à la Direction générale.");
+  const ref = db().doc("caisse_config/personnel");
+  return db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const liste = s.exists && Array.isArray(s.data().personnel) ? s.data().personnel : [];
+    const p = request.data?.personne || null;
+    const { personnel, erreurs } = modifierPersonneListe(liste, request.data?.nomAvant, p);
+    if (erreurs.length) throw new ErreurCaisse("invalid-argument", erreurs.slice(0, 3).join(" "));
+    tx.set(ref, { personnel, source: "Modifiée dans les Paramètres", modifieLe: FieldValue.serverTimestamp(), modifiePar: { uid: u.uid, nom: u.nom } }, { merge: true });
+    return { nombre: personnel.length };
+  });
+}
+
 /** Ajout d'une personne à la liste : Direction, RAF, support ; superviseurs : chauffeurs seulement ; le reste de la liste n'est pas touché */
 async function ajouterPersonneCaisse(request) {
   const u = { ...utilisateurCaisse(request), support: request.auth.token.t === true };
@@ -662,7 +678,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, refuserPaiementDemande, payerAcompteDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande, joindreJustificatifPdr,
   recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
-  modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel, ajouterPersonne: ajouterPersonneCaisse,
+  modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel, ajouterPersonne: ajouterPersonneCaisse, modifierPersonne: modifierPersonneCaisse,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites,
   receptionnerLotPneus, transfererPneus, retournerPneusAuDepot,
 };
