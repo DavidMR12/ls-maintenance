@@ -47,6 +47,13 @@ describe("Tableau de bord du jour", () => {
     expect(d.kpi).toEqual({ travail: 2, repos: 1, absents: 1, nonPlanifies: 3, camionsSurSite: 1, camionsHorsSite: 1 });
     expect(d.horsSite[0]).toMatchObject({ immat: "AA635JV01", habituel: "Tongon", site: "Abidjan" });
   });
+  it("chaque chiffre a sa liste (tuiles cliquables)", () => {
+    for (const k of Object.keys(d.kpi)) expect(d.detail[k]).toHaveLength(d.kpi[k]);
+    expect(d.detail.absents.map((x) => x.e.nom)).toEqual(["MEC SEKOU"]);
+    expect(d.detail.repos[0]).toMatchObject({ e: { nom: "OPE ZAN" }, c: { c: "R" } });
+    expect(d.detail.nonPlanifies.every((x) => x.c === null)).toBe(true);
+    expect(d.detail.camionsHorsSite[0]).toMatchObject({ immat: "AA635JV01", e: { nom: "KONE ALI" } });
+  });
   it("range les chauffeurs à part ; un jour vide reste sur le site d'affectation", () => {
     const t = d.sites.find((s) => s.site === "Tongon");
     expect(t.chauffeurs.map((x) => x.e.nom)).toEqual(["YAO PAUL"]);

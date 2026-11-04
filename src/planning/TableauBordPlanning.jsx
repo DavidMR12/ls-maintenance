@@ -2,23 +2,64 @@
 // Tableau de bord du planning (dossier RH du 31/10/2026) : le jour site par site, effectif minimum par site et de toute la
 // flotte, chauffeurs et camions sur site / hors site, profil d'un chauffeur et fiche d'un camion.
 // =============================================================
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { ChevronRight, Truck } from "lucide-react";
 import { Fenetre } from "../caisse/ui";
 import { CODES_GRILLE, MAX_JOURS_AFFILEE, ajouterJours, estTravail, joursDuMois, serieA } from "../../functions/shared/planning/grille.js";
 import {
-  SEUIL_HSE, besoinsSites, bilanPersonne, camionsDuChauffeur, dateCourte, dateLongue, historiqueCamion, plusLongueSerie, siteDeCase, tableauDuJour, totalFlotte,
+  SEUIL_HSE, besoinsSites, bilanPersonne, estChauffeurPlanning, camionsDuChauffeur, dateCourte, dateLongue, historiqueCamion, plusLongueSerie, siteDeCase, tableauDuJour, totalFlotte,
 } from "../../functions/shared/planning/tableau.js";
 import { BadgeCode, couleurCode } from "./GrilleMois";
 
 const VERT = "#1E8E4E"; const ORANGE = "#C26A00"; const ROUGE = "#C8322B"; const MARINE = "#1F3864";
 const COLONNES = [["chauffeurs", "Chauffeurs"], ["operateurs", "Opérateurs"], ["mecaniciens", "Mécanicien"], ["superviseurs", "Superviseur"], ["hse", "HSE"]];
-export const Tuile = ({ libelle, valeur, couleur = MARINE, rouge }) => (
-  <div className="flex flex-col rounded-xl border-l-4 bg-white p-2.5 shadow-sm" style={{ borderColor: couleur }}>
+export const Tuile = ({ libelle, valeur, couleur = MARINE, rouge, onClick }) => {
+  const contenu = (<>
     <span className="text-[11px] font-black uppercase">{libelle}</span>
     <span className={`text-2xl font-black tabular-nums ${rouge ? "text-red-700" : ""}`}>{valeur}</span>
-  </div>
-);
+    {onClick && <span className="text-[10.5px] font-bold text-slate-500">Voir la liste ›</span>}
+  </>);
+  const classe = "flex flex-col rounded-xl border-l-4 bg-white p-2.5 shadow-sm text-left";
+  return onClick
+    ? <button onClick={onClick} className={`${classe} hover:bg-slate-50 active:bg-slate-100`} style={{ borderColor: couleur }}>{contenu}</button>
+    : <div className={classe} style={{ borderColor: couleur }}>{contenu}</div>;
+};
+
+const TITRES_DETAIL = {
+  travail: "Au travail", repos: "Repos / congés", absents: "Absents", nonPlanifies: "Non planifiés", camionsSurSite: "Camions sur site", camionsHorsSite: "Camions hors site",
+};
+/** Liste derrière une tuile : personnes (nom, fonction, site, code du jour) ou camions (immatriculation, chauffeur, site) */
+function DetailTuile({ cle, lignes, jour, onClose, onPersonne, onChauffeur, onCamion }) {
+  const camions = cle.startsWith("camions");
+  const parSite = new Map();
+  lignes.forEach((l) => { const s = l.site || SANS_SITE_AFFICHE; if (!parSite.has(s)) parSite.set(s, []); parSite.get(s).push(l); });
+  return (
+    <Fenetre titre={`${TITRES_DETAIL[cle]} — ${dateLongue(jour)} (${lignes.length})`} onClose={onClose}>
+      {!lignes.length && <p className="text-sm text-slate-500">Personne ce jour.</p>}
+      {cle === "nonPlanifies" && lignes.length > 0 && <p className="text-xs text-slate-500">Personnes inscrites au planning sans case remplie ce jour (onglet « Planning du mois »).</p>}
+      {[...parSite.entries()].map(([s, l]) => (
+        <div key={s} className="space-y-1">
+          <div className="text-[11px] font-black uppercase text-slate-500">{s} ({l.length})</div>
+          {l.sort((a, b) => a.e.nom.localeCompare(b.e.nom, "fr")).map((x) => camions ? (
+            <button key={x.immat} onClick={() => onCamion(x.immat)} className="flex w-full items-center gap-2 rounded-lg border border-slate-200 px-2 py-1.5 text-left text-[13px]">
+              <b className="whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] text-white" style={{ background: x.horsSite ? ORANGE : VERT }}>{x.immat}</b>
+              <span className="min-w-0 flex-1 truncate"><b>{x.e.nom}</b>{x.horsSite ? ` · ${x.code === "V" ? "en voyage" : x.code === "M" ? "maintenance / garage" : "hors de son site"}` : ""}</span>
+              {x.habituel && <span className="text-[11px] text-slate-500">habituel : {x.habituel}</span>}
+            </button>
+          ) : (
+            <button key={x.e.cle} onClick={() => (estChauffeurPlanning(x.e) ? onChauffeur(x.e.cle) : onPersonne(x.e.cle))}
+              className="flex w-full items-center gap-2 rounded-lg border border-slate-200 px-2 py-1.5 text-left text-[13px]">
+              {x.c ? <BadgeCode c={x.c.c} petit /> : <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-black text-amber-900">?</span>}
+              <span className="min-w-0 flex-1 truncate"><b>{x.e.nom}</b>{x.e.fonction ? <span className="text-slate-500"> · {x.e.fonction}</span> : null}</span>
+              {x.c?.e && <span className="whitespace-nowrap font-mono text-[11px] text-slate-600">{x.c.e}</span>}
+            </button>
+          ))}
+        </div>
+      ))}
+    </Fenetre>
+  );
+}
+const SANS_SITE_AFFICHE = "Sans site fixe";
 
 function EffectifMinimum({ lignes, jour, onSite }) {
   const t = totalFlotte(lignes);
@@ -73,6 +114,8 @@ export default function TableauBordPlanning({ plan, personnes, jour, sites, flot
   const d = useMemo(() => tableauDuJour(plan, personnes, jour, sites, flotte), [plan, personnes, jour, sites, flotte]);
   const besoins = useMemo(() => besoinsSites(plan, personnes, jour, sites, flotte), [plan, personnes, jour, sites, flotte]);
   const k = d.kpi;
+  const [ouvert, setOuvert] = useState(null);
+  const tuile = (cle, couleur) => <Tuile libelle={TITRES_DETAIL[cle]} valeur={k[cle]} couleur={couleur} onClick={() => setOuvert(cle)} />;
   const reposDus = personnes.filter((e) => serieA(plan.get(e.cle) || {}, jour) >= MAX_JOURS_AFFILEE);
   const lignesChauffeurs = ({ e, c, camion }) => (
     <div key={e.cle} className="flex items-center gap-2 text-[13px]">
@@ -85,13 +128,15 @@ export default function TableauBordPlanning({ plan, personnes, jour, sites, flot
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <Tuile libelle="Au travail" valeur={k.travail} couleur={VERT} />
-        <Tuile libelle="Repos / congés" valeur={k.repos} couleur="#9AA6BC" />
-        <Tuile libelle="Absents" valeur={k.absents} couleur={ROUGE} />
-        <Tuile libelle="Non planifiés" valeur={k.nonPlanifies} couleur={ORANGE} />
-        <Tuile libelle="Camions sur site" valeur={k.camionsSurSite} couleur={VERT} />
-        <Tuile libelle="Camions hors site" valeur={k.camionsHorsSite} couleur={ORANGE} />
+        {tuile("travail", VERT)}
+        {tuile("repos", "#9AA6BC")}
+        {tuile("absents", ROUGE)}
+        {tuile("nonPlanifies", ORANGE)}
+        {tuile("camionsSurSite", VERT)}
+        {tuile("camionsHorsSite", ORANGE)}
       </div>
+      {ouvert && <DetailTuile cle={ouvert} lignes={d.detail[ouvert]} jour={jour} onClose={() => setOuvert(null)}
+        onPersonne={(c) => { setOuvert(null); onPersonne(c); }} onChauffeur={(c) => { setOuvert(null); onChauffeur(c); }} onCamion={(i) => { setOuvert(null); onCamion(i); }} />}
       <EffectifMinimum lignes={besoins} jour={jour} onSite={onSite} />
       {reposDus.length > 0 && <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><b>{reposDus.length} personne(s) à {MAX_JOURS_AFFILEE} jours d'affilée</b> : repos obligatoire le lendemain — {reposDus.slice(0, 8).map((e) => e.nom).join(", ")}{reposDus.length > 8 ? "…" : ""}</div>}
       <p className="text-sm text-slate-500">Touchez un chauffeur pour voir son camion, ou un camion pour voir qui le conduit et où il se trouve. La partie camions ne concerne que les chauffeurs.</p>

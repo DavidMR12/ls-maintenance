@@ -86,6 +86,8 @@ export function tableauDuJour(plan, personnes, jour, sites, flotte) {
   const habituels = sitesHabituels(plan, personnes, jour.slice(0, 7), flotte);
   const parSite = new Map();
   const kpi = { travail: 0, repos: 0, absents: 0, nonPlanifies: 0, camionsSurSite: 0, camionsHorsSite: 0 };
+  // Détail de chaque chiffre (tuiles cliquables, demande de la Direction du 04/11/2026)
+  const detail = { travail: [], repos: [], absents: [], nonPlanifies: [], camionsSurSite: [], camionsHorsSite: [] };
   const site = (s) => {
     if (!parSite.has(s)) parSite.set(s, { site: s, J: 0, N: 0, A: 0, R: 0, AB: 0, np: 0, agents: [], chauffeurs: [], affectes: 0 });
     return parSite.get(s);
@@ -94,10 +96,11 @@ export function tableauDuJour(plan, personnes, jour, sites, flotte) {
   for (const e of personnes) {
     site(e.site || SANS_SITE).affectes++;
     const c = celluleDe(plan, e, jour);
-    if (!c) { kpi.nonPlanifies++; site(e.site || SANS_SITE).np++; continue; }
+    if (!c) { kpi.nonPlanifies++; site(e.site || SANS_SITE).np++; detail.nonPlanifies.push({ e, c: null, site: e.site || SANS_SITE }); continue; }
     const s = siteDeCase(e, c) || SANS_SITE; const r = site(s);
     if (c.c === "J") r.J++; else if (c.c === "N") r.N++; else if (estTravail(c.c)) r.A++; else if (c.c === "AB") r.AB++; else r.R++;
-    if (estTravail(c.c)) kpi.travail++; else if (c.c === "AB") kpi.absents++; else kpi.repos++;
+    const groupe = estTravail(c.c) ? "travail" : c.c === "AB" ? "absents" : "repos";
+    kpi[groupe]++; detail[groupe].push({ e, c, site: s });
     let camion = null;
     if (estChauffeurPlanning(e) && estTravail(c.c) && c.e) {
       const k = cleImmat(c.e); const h = habituels.get(k) || { immat: c.e, site: "" };
@@ -105,14 +108,14 @@ export function tableauDuJour(plan, personnes, jour, sites, flotte) {
       camion = { immat: h.immat, habituel: h.site, site: s, code: c.c, horsSite: hors };
       if (!vus.has(k)) {
         vus.add(k);
-        if (hors) { kpi.camionsHorsSite++; horsSite.push({ ...camion, e }); } else kpi.camionsSurSite++;
+        if (hors) { kpi.camionsHorsSite++; horsSite.push({ ...camion, e }); detail.camionsHorsSite.push({ ...camion, e }); } else { kpi.camionsSurSite++; detail.camionsSurSite.push({ ...camion, e }); }
       }
     }
     if (estChauffeurPlanning(e)) r.chauffeurs.push({ e, c, camion }); else r.agents.push({ e, c });
   }
   const ordre = [...sites, SANS_SITE];
   const liste = [...parSite.values()].sort((a, b) => (ordre.indexOf(a.site) + 1 || 99) - (ordre.indexOf(b.site) + 1 || 99));
-  return { kpi, sites: liste, horsSite };
+  return { kpi, detail, sites: liste, horsSite };
 }
 
 /** Effectif minimum de chaque site : camions et engins de la veille (hors garage), comparés au personnel planifié ce jour */
