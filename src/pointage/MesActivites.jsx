@@ -137,13 +137,13 @@ function AidesSaisie({ aides, setV, onChange, onToast }) {
   );
 }
 
-function LigneTache({ t, aujourdhui, personne, children }) {
+function LigneTache({ t, aujourdhui, personne, action, children }) {
   const retard = tacheEnRetard(t, aujourdhui);
   return (
     <div className="py-2 border-b border-slate-100 last:border-0">
       <div className="flex items-center justify-between gap-2">
         <b className="text-sm min-w-0 truncate">{t.titre}</b>
-        <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${ETATS_TACHE[t.etat]?.classe || ""}`}>{ETATS_TACHE[t.etat]?.libelle || t.etat}</span>
+        {action || <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${ETATS_TACHE[t.etat]?.classe || ""}`}>{ETATS_TACHE[t.etat]?.libelle || t.etat}</span>}
       </div>
       <div className={`text-xs ${retard ? "font-bold text-red-700" : "text-slate-600"}`}>{personne} · échéance {jourFr(t.echeance)}{t.echeanceInitiale ? ` (au départ : ${jourFr(t.echeanceInitiale)})` : ""}{retard ? " · en retard" : ""}</div>
       {t.consigne && <div className="text-xs text-slate-600">{t.consigne}</div>}
@@ -274,10 +274,11 @@ function AffecterTache({ session, taches, onChange, onRapport, onToast }) {
   };
   const affectees = taches?.affectees || [];
   // Valider (Direction, 04/11/2026) : avant, pendant et après l'échéance, tant que la tâche est ouverte
-  const boutons = (t) => tacheOuverte(t) && (
+  // Le bouton Valider prend la place de l'état (« À confirmer »…) en haut à droite de la tâche (Direction, 04/11/2026)
+  const valider = (t) => tacheOuverte(t) ? <button onClick={() => demander(t, "valider")} className="inline-flex shrink-0 items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><Check className="w-3.5 h-3.5" /> Valider</button> : null;
+  const boutons = (t) => tacheOuverte(t) && t.etat !== "realisee" && (
     <div className="flex flex-wrap items-center gap-3 mt-1">
-      <button onClick={() => demander(t, "valider")} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><Check className="w-3.5 h-3.5" /> Valider</button>
-      {t.etat !== "realisee" && <>
+      {<>
       <button onClick={() => setReport({ t, echeance: t.echeance, motif: "" })} className="text-xs font-bold text-ls-blue-700">Modifier l'échéance</button>
       <button onClick={() => demander(t, "annuler")} className="text-xs font-bold text-slate-500">Annuler la tâche</button>
       </>}
@@ -303,7 +304,7 @@ function AffecterTache({ session, taches, onChange, onRapport, onToast }) {
       {affectees.length > 0 && (
         <Carte titre={`Tâches que j'ai affectées (${affectees.length})`}>
           {affectees.map((t) => (
-            <LigneTache key={t.id} t={t} aujourdhui={taches.aujourdhui} personne={t.sansCompte ? `${t.nom} (sans téléphone)` : t.nom}>
+            <LigneTache key={t.id} t={t} aujourdhui={taches.aujourdhui} action={valider(t)} personne={t.sansCompte ? `${t.nom} (sans téléphone)` : t.nom}>
               {t.sansCompte && tacheOuverte(t) && <ActionsTache t={t} onAgir={agir} onBloquer={(x) => demander(x, "bloquer")} onRapport={onRapport} />}
               {boutons(t)}
             </LigneTache>
@@ -312,7 +313,7 @@ function AffecterTache({ session, taches, onChange, onRapport, onToast }) {
       )}
       {taches?.toutes?.length > 0 && (
         <Carte titre={`Tâches des autres responsables (${taches.toutes.length})`}>
-          {taches.toutes.map((t) => <LigneTache key={t.id} t={t} aujourdhui={taches.aujourdhui} personne={`${t.nom} · par ${t.par?.nom}`}>{boutons(t)}</LigneTache>)}
+          {taches.toutes.map((t) => <LigneTache key={t.id} t={t} aujourdhui={taches.aujourdhui} action={valider(t)} personne={`${t.nom} · par ${t.par?.nom}`}>{boutons(t)}</LigneTache>)}
         </Carte>
       )}
       {dialogue}
