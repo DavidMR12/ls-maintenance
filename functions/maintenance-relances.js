@@ -121,7 +121,7 @@ export async function tournerRelancesMaintenance(maintenant = Date.now()) {
     db().collection("utilisateurs").get().then((s) => s.docs.map((d) => ({ uid: d.id, ...d.data() })).filter(estServiceMaintenance)),
     db().collection("ops_affectations").where("statut", "==", "actif").get().then((s) => s.docs.map((d) => d.data())),
     db().collection("pointage_jours").where("date", "==", date).get().then((s) => s.docs.map((d) => d.data())),
-    db().collection("mnt_parc").get().then((s) => s.docs.map((d) => d.data())),
+    db().collection("mnt_parc").get().then((s) => s.docs.map((d) => d.data()).filter((m) => !m.retire)),
     db().collection("mnt_activite").where("at", ">", maintenant - 45 * 86400000).get().then((s) => s.docs.map((d) => d.data())),
   ]);
   const attendus = personnelAttendu({ comptes, affectations, pointage });

@@ -95,7 +95,7 @@ export function ControleSites({ session, sites, entries, onBack, onToast }) {
   useEffect(() => onSnapshot(query(collection(db, "mnt_sites_jour"), where("date", "==", date)), (s) => setFiges(s.docs.map((d) => d.data())), () => setFiges([])), [date]);
   useEffect(() => onSnapshot(collection(db, "mnt_demandes"), (s) => setDemandes(s.docs.map((d) => d.data())), () => setDemandes([])), []);
   useEffect(() => onSnapshot(collection(db, "lots_pneus"), (s) => setLots(s.docs.map((d) => d.data())), () => setLots([])), []);
-  useEffect(() => onSnapshot(collection(db, "mnt_parc"), (s) => setParc(s.docs.map((d) => d.data())), () => setParc([])), []);
+  useEffect(() => onSnapshot(collection(db, "mnt_parc"), (s) => setParc(s.docs.map((d) => d.data()).filter((m) => !m.retire)), () => setParc([])), []);
   if (activite === null) return <p className="p-6 text-sm text-slate-500">Chargement…</p>;
   const tousSites = [...new Set([...figes.map((f) => f.site), ...parc.map((m) => m.site), ...activite.filter((a) => jourDe(a.at) === date).map((a) => a.site)].filter((s) => s && s !== "Non affecté"))].sort();
   const lignes = tableauSites({ date, sites: tousSites.filter((s) => !filtre.site || s === filtre.site), activites: activite, entries, demandes, lots })

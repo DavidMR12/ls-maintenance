@@ -4,7 +4,8 @@ import { justificatifsExiges } from "../functions/shared/justificatifs.js";
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
-import { FAMILLES, ENGINS, getEngin, enginId } from "./data/parc";
+import { FAMILLES, ENGINS, getEngin, enginId, suivreRegistreParc } from "./data/parc";
+import { FlotteParc } from "./maintenance/FlotteParc";
 import { normaliserSerie } from "../functions/shared/caisse/pneus.js";
 import { ETATS as ETATS_CAISSE } from "../functions/shared/caisse/etat.js";
 import SignaturePad, { SignatureAffichee } from "./SignaturePad";
@@ -568,7 +569,7 @@ export default function App() {
   const [view, setView] = useState(() => {
     // Lien d'une notification Maintenance (ex. « /?vue=dispo ») : ouvre directement la vue
     const v = new URLSearchParams(window.location.search).get("vue");
-    return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif", "sites", "tickets", "direction_pieces", "chauffeurs_pannes"].includes(v) ? v : "home";
+    return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif", "sites", "tickets", "direction_pieces", "chauffeurs_pannes", "flotte"].includes(v) ? v : "home";
   });
   // Maintenance V5 : fiche de diagnostic ouverte (panne)
   const [ficheDiagId, setFicheDiagId] = useState(null);
@@ -644,6 +645,8 @@ export default function App() {
   useEffect(() => (uidSession ? suivreEquipes(setEquipesPointage) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreConfigRH(setConfigRH) : undefined), [uidSession]);
   useEffect(() => (uidSession ? suivreConfigOps(setConfigOps) : undefined), [uidSession]);
+  // Registre modifiable du parc (v184) : appliqué partout dès qu'il change
+  useEffect(() => (uidSession ? suivreRegistreParc() : undefined), [uidSession]);
   useEffect(() => {
     const onMaj = () => setMajDisponible(true);
     window.addEventListener("ls-maj-disponible", onMaj);
@@ -1193,7 +1196,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 183 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 184 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1417,6 +1420,7 @@ export default function App() {
         {view === "rapports" && <RapportsMaintenance session={session} sites={SITES} entries={entries} journalPneus={journalPneus} onBack={() => setView("home")} onToast={showToast} />}
         {view === "chauffeurs_pannes" && <PannesChauffeurs entries={entries} sites={SITES} onBack={() => setView("home")} onDetail={(e) => setFicheId(e.id)} />}
         {view === "direction_pieces" && <PiecesDirection session={session || {}} entries={entries} stock={stock} sites={SITES} onBack={() => setView("home")} onToast={showToast} />}
+        {view === "flotte" && <FlotteParc session={session || {}} cfgOps={configOps} onBack={() => setView("home")} onToast={showToast} />}
         {view === "tickets" && <ListeTickets session={session || {}} entries={entries} sites={SITES} onBack={() => setView("home")} />}
         {view === "sites" && <ControleSites session={session || {}} sites={SITES} entries={entries} onBack={() => setView("home")} onToast={showToast} />}
         {view === "pieces" && <DemandesPieces key={piecesPreset ? JSON.stringify(piecesPreset) : "liste"} session={session} cfgOps={configOps} sites={SITES} entries={entries} stock={stock} preset={piecesPreset}

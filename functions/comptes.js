@@ -56,6 +56,7 @@ import { COMMANDES_PILOTAGE } from "./maintenance-pilotage.js";
 import { COMMANDES_LOTS } from "./maintenance-lots.js";
 import { COMMANDES_ARTICLES } from "./maintenance-articles.js";
 import { COMMANDES_SUPPRESSION } from "./suppressions.js";
+import { COMMANDES_PARC } from "./parc-registre.js";
 import { COMMANDES_PLANNING } from "./planning.js";
 import { COMMANDES_RELANCES } from "./maintenance-relances.js";
 import { COMMANDES_CODE } from "./code-personnel.js";
@@ -374,6 +375,7 @@ const COMMANDES = {
   ...COMMANDES_LOTS,
   ...COMMANDES_ARTICLES,
   ...COMMANDES_SUPPRESSION,
+  ...COMMANDES_PARC,
   ...COMMANDES_PLANNING,
   ...COMMANDES_RELANCES,
   ...COMMANDES_CODE,

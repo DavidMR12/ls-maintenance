@@ -7,7 +7,7 @@ import { db } from "../firebase";
 import { appeler } from "../session";
 
 const liste = (q, nom, callback) => onSnapshot(q, (s) => callback(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => { console.error(`${nom} :`, e); callback([]); });
-export const suivreParc = (callback) => liste(collection(db, "mnt_parc"), "Parc", callback);
+export const suivreParc = (callback) => liste(collection(db, "mnt_parc"), "Parc", (l) => callback(l.filter((m) => !m.retire)));
 /** Activité des dernières 24 h (borne fixée à l'abonnement ; le calcul filtre ensuite à l'instant) */
 export const suivreActivite = (callback) => liste(query(collection(db, "mnt_activite"), where("at", ">", Date.now() - 48 * 3600000)), "Activité", callback);
 export const suivreJournauxSite = (site, callback) => liste(query(collection(db, "mnt_journaux"), where("site", "==", site)), "Journaux", (l) => callback(l.sort((a, b) => b.date.localeCompare(a.date))));

@@ -1,0 +1,204 @@
+// =============================================================
+// Flotte : camions et engins (v184, demande du 04/11/2026) — registre du parc consultable par tous, géré par les
+// superviseurs, responsables et coordinateurs des Opérations, le responsable Maintenance, la Direction et le support :
+// ajouter, modifier (dont nouvelle immatriculation), retirer avec motif, restaurer. Écritures : functions/parc-registre.js.
+// =============================================================
+import React, { useEffect, useMemo, useState } from "react";
+import { doc, onSnapshot } from "firebase/firestore";
+import { ChevronLeft, Plus, Search, X, Truck } from "lucide-react";
+import { db } from "../firebase";
+import Select from "../Select";
+import Tableau, { Pastille } from "../Tableau";
+import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
+import { messageErreur } from "../session";
+import { REGISTRE, FAMILLES, surChangementParc } from "../data/parc";
+import { peutGererParc, COMPTEURS } from "../../functions/shared/maintenance/registre.js";
+import { correspondRecherche } from "../../functions/shared/caisse/index.js";
+import { cleMateriel, ETATS } from "../../functions/shared/maintenance/etats.js";
+import { suivreParc, commandeMnt } from "./maintenance-service";
+
+const familleDe = (id) => FAMILLES.find((f) => f.id === id)?.label || id || "—";
+const VIDE = { id: "", famille: "", marque: "", compteur: "km", alias: "", attelage: "" };
+
+export function FlotteParc({ session, cfgOps, onBack, onToast }) {
+  const [, setVersion] = useState(0);
+  useEffect(() => surChangementParc(() => setVersion((v) => v + 1)), []);
+  const [journal, setJournal] = useState([]);
+  useEffect(() => onSnapshot(doc(db, "mnt_config", "parc"), (s) => setJournal(s.data()?.journal || []), () => setJournal([])), []);
+  const [etats, setEtats] = useState([]);
+  useEffect(() => suivreParc(setEtats), []);
+  const etatDe = useMemo(() => new Map(etats.map((m) => [m.cle, m])), [etats]);
+  const gere = peutGererParc(session, cfgOps);
+
+  const [recherche, setRecherche] = useState("");
+  const [famille, setFamille] = useState("");
+  const [voir, setVoir] = useState("service");
+  const [fiche, setFiche] = useState(null);
+  const [edition, setEdition] = useState(null);
+  const [action, setAction] = useState(null);
+  const [enCours, setEnCours] = useState(false);
+
+  const lignes = REGISTRE.filter((e) => (voir === "retires" ? e.retire : !e.retire) && (!famille || e.famille === famille)
+    && (!recherche.trim() || correspondRecherche([e.id, e.marque, ...(e.alias || []), familleDe(e.famille)].join(" "), recherche)));
+  const enService = REGISTRE.filter((e) => !e.retire).length;
+  const retires = REGISTRE.length - enService;
+  const ouverte = fiche ? REGISTRE.find((e) => e.cle === fiche) : null;
+
+  const lancer = async (type, data, message) => {
+    setEnCours(true);
+    try { await commandeMnt(type, data); onToast("✅ " + message); return true; }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
+    finally { setEnCours(false); }
+  };
+  const enregistrer = async () => {
+    const { cle, motif, ...f } = edition;
+    if (await lancer("enregistrerEnginParc", { cle, motif, fiche: f }, cle ? `${f.id} modifié` : `${f.id.toUpperCase()} ajouté à la flotte`)) setEdition(null);
+  };
+  const agir = async () => {
+    const ok = await lancer(action.type === "retirer" ? "retirerEnginParc" : "restaurerEnginParc", { cle: action.e.cle, motif: action.motif },
+      action.type === "retirer" ? `${action.e.id} retiré de la flotte` : `${action.e.id} remis dans la flotte`);
+    if (ok) { setAction(null); setFiche(null); }
+  };
+
+  return (
+    <div className="space-y-3">
+      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <Carte titre={`Flotte : camions et engins (${enService} en service)`}>
+        <p className="text-xs text-slate-600">
+          {gere ? "Ajoutez, modifiez ou retirez un camion ou un engin. Un matériel retiré garde ses saisies et son historique ; il peut être remis dans la flotte."
+            : "Consultation. L'ajout, la modification et le retrait sont réservés aux superviseurs, aux responsables des opérations, au responsable Maintenance et à la Direction."}
+        </p>
+        {gere && (
+          <button onClick={() => setEdition({ ...VIDE })} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">
+            <Plus className="w-4 h-4" /> Ajouter un camion ou un engin
+          </button>
+        )}
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher une immatriculation, une marque…"
+            aria-label="Rechercher un matériel" className={`${classeChamp} pl-9 pr-9`} />
+          {recherche && <button onClick={() => setRecherche("")} aria-label="Effacer la recherche" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><X className="w-4 h-4" /></button>}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Select value={famille} onChange={(e) => setFamille(e.target.value)} className={classeChamp} aria-label="Famille">
+            <option value="">Toutes les familles</option>
+            {FAMILLES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </Select>
+          <Select value={voir} onChange={(e) => setVoir(e.target.value)} className={classeChamp} aria-label="Matériels affichés">
+            <option value="service">En service ({enService})</option>
+            <option value="retires">Retirés ({retires})</option>
+          </Select>
+        </div>
+        <Tableau lignes={lignes} cle={(e) => e.cle} onLigne={(e) => setFiche(e.cle)} largeurMin={560} vide="Aucun matériel ne correspond."
+          colonnes={[
+            { titre: "Immatriculation", rendu: (e) => <span className="font-mono text-xs font-bold">{e.id}</span> },
+            { titre: "Famille", rendu: (e) => familleDe(e.famille) },
+            { titre: "Marque et modèle", rendu: (e) => e.marque || "—" },
+            { titre: "Compteur", rendu: (e) => (e.compteur ? COMPTEURS[e.compteur] : "—") },
+            { titre: "Site", rendu: (e) => etatDe.get(cleMateriel(e.id))?.site || "—" },
+            { titre: "", rendu: (e) => (e.retire ? <Pastille classe="bg-slate-200 text-slate-700">Retiré</Pastille>
+              : e.origine === "ajout" ? <Pastille classe="bg-emerald-100 text-emerald-800">Ajouté</Pastille> : e.modifie ? <Pastille classe="bg-amber-100 text-amber-800">Modifié</Pastille> : null) },
+          ]} />
+      </Carte>
+
+      {journal.length > 0 && (
+        <Carte titre="Derniers changements de la flotte">
+          <ul className="space-y-1.5 text-xs">
+            {journal.slice(0, 15).map((j, i) => (
+              <li key={i} className="border-b border-slate-100 pb-1">
+                <b>{formatDateHeure(j.at)}</b> · {j.par?.nom} · {({ ajout: "ajout", modification: "modification", retrait: "retrait", restauration: "remise dans la flotte" })[j.action] || j.action} de <b className="font-mono">{j.materiel}</b>
+                {j.details?.length > 0 && <span className="block text-slate-600">{j.details.join(" · ")}</span>}
+                {j.motif && <span className="block text-slate-600">Motif : {j.motif}</span>}
+              </li>
+            ))}
+          </ul>
+        </Carte>
+      )}
+
+      {ouverte && !edition && !action && (
+        <Fenetre titre={ouverte.id} onClose={() => setFiche(null)}>
+          <div className="space-y-1 text-sm">
+            <p className="flex items-center gap-2"><Truck className="w-4 h-4 text-ls-blue-700" /> {familleDe(ouverte.famille)}</p>
+            <p><b>Marque et modèle :</b> {ouverte.marque || "—"}</p>
+            <p><b>Compteur :</b> {ouverte.compteur ? COMPTEURS[ouverte.compteur] : "sans compteur"}</p>
+            {ouverte.attelage && <p><b>Attelage :</b> {ouverte.attelage}</p>}
+            {(ouverte.alias || []).length > 0 && <p><b>Autres écritures :</b> {ouverte.alias.join(", ")}</p>}
+            <p><b>Site (affectation des Opérations) :</b> {etatDe.get(cleMateriel(ouverte.id))?.site || "—"}</p>
+            {etatDe.get(cleMateriel(ouverte.id))?.etat && <p><b>État Maintenance :</b> {ETATS[etatDe.get(cleMateriel(ouverte.id)).etat]?.nom}</p>}
+            <p className="text-xs text-slate-500">{ouverte.origine === "ajout" ? `Ajouté par ${ouverte.ajoutePar?.nom || "—"}` : "Registre du parc d'origine"}</p>
+            {ouverte.retire && <p className="rounded-lg bg-slate-100 p-2 text-xs">Retiré le {formatDateHeure(ouverte.retire.at)} par {ouverte.retire.par?.nom} : {ouverte.retire.motif}</p>}
+          </div>
+          {gere && (
+            <div className="flex gap-2 flex-wrap pt-2">
+              {!ouverte.retire && <button onClick={() => setEdition({ cle: ouverte.cle, id: ouverte.id, famille: ouverte.famille, marque: ouverte.marque || "", compteur: ouverte.compteur || "", alias: (ouverte.alias || []).join(", "), attelage: ouverte.attelage || "", motif: "" })}
+                className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold">Modifier</button>}
+              {!ouverte.retire && <button onClick={() => setAction({ type: "retirer", e: ouverte, motif: "" })} className="px-3 py-2 rounded-lg border-2 border-red-300 text-red-700 text-sm font-bold">Retirer de la flotte</button>}
+              {ouverte.retire && <button onClick={() => setAction({ type: "restaurer", e: ouverte, motif: "" })} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-bold">Remettre dans la flotte</button>}
+            </div>
+          )}
+        </Fenetre>
+      )}
+
+      {edition && (
+        <Fenetre titre={edition.cle ? `Modifier ${REGISTRE.find((e) => e.cle === edition.cle)?.id || ""}` : "Ajouter un camion ou un engin"} onClose={() => setEdition(null)}>
+          <Champ label="Immatriculation (ou code provisoire, ex. LS-080)" requis>
+            <input value={edition.id} onChange={(e) => setEdition({ ...edition, id: e.target.value.toUpperCase() })} className={classeChamp} />
+          </Champ>
+          {edition.cle && <p className="text-[11px] text-slate-500 -mt-1">Changer l'immatriculation garde l'ancienne comme autre écriture : les saisies passées restent rattachées.</p>}
+          <Champ label="Famille" requis>
+            <Select value={edition.famille} onChange={(e) => setEdition({ ...edition, famille: e.target.value })} className={classeChamp}>
+              <option value="">Choisir…</option>
+              {FAMILLES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+            </Select>
+          </Champ>
+          <Champ label="Marque et modèle" requis>
+            <input value={edition.marque} onChange={(e) => setEdition({ ...edition, marque: e.target.value })} placeholder="ex. SINOTRUCK HOWO 8X4" className={classeChamp} />
+          </Champ>
+          {edition.famille !== "ATTELAGES" && (
+            <Champ label="Compteur" requis>
+              <Select value={edition.compteur} onChange={(e) => setEdition({ ...edition, compteur: e.target.value })} className={classeChamp}>
+                <option value="">Choisir…</option>
+                {Object.entries(COMPTEURS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              </Select>
+            </Champ>
+          )}
+          {edition.famille === "SEMI-REMORQUES" && (
+            <Champ label="Attelage (immatriculation de la remorque)">
+              <input value={edition.attelage} onChange={(e) => setEdition({ ...edition, attelage: e.target.value.toUpperCase() })} className={classeChamp} />
+            </Champ>
+          )}
+          <Champ label="Autres écritures (plaque provisoire WW-CI…), séparées par des virgules">
+            <input value={edition.alias} onChange={(e) => setEdition({ ...edition, alias: e.target.value.toUpperCase() })} className={classeChamp} />
+          </Champ>
+          {edition.cle && (
+            <Champ label="Motif de la modification" requis>
+              <input value={edition.motif} onChange={(e) => setEdition({ ...edition, motif: e.target.value })} placeholder="ex. immatriculation définitive reçue" className={classeChamp} />
+            </Champ>
+          )}
+          <button disabled={enCours || !edition.id.trim() || !edition.famille || !edition.marque.trim() || (edition.famille !== "ATTELAGES" && !edition.compteur) || (edition.cle && edition.motif.trim().length < 4)}
+            onClick={enregistrer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
+            {enCours ? "Enregistrement…" : edition.cle ? "Enregistrer la modification" : "Ajouter à la flotte"}
+          </button>
+        </Fenetre>
+      )}
+
+      {action && (
+        <Fenetre titre={action.type === "retirer" ? `Retirer ${action.e.id} de la flotte` : `Remettre ${action.e.id} dans la flotte`} onClose={() => setAction(null)}>
+          <p className="text-sm text-slate-700">
+            {action.type === "retirer"
+              ? "Le matériel disparaît des listes de choix (saisies, demandes, convois). Ses saisies, tickets et son historique restent consultables. Un matériel encore affecté à un site dans les Opérations ne peut pas être retiré."
+              : "Le matériel revient dans les listes de choix, avec l'état « à confirmer »."}
+          </p>
+          <Champ label="Motif" requis>
+            <input value={action.motif} onChange={(e) => setAction({ ...action, motif: e.target.value })}
+              placeholder={action.type === "retirer" ? "ex. vendu, réformé, fin de sous-traitance, saisi par erreur" : "ex. retour sur le parc"} className={classeChamp} />
+          </Champ>
+          <button disabled={enCours || action.motif.trim().length < 4} onClick={agir}
+            className={`w-full py-3 rounded-lg text-white font-bold text-sm disabled:bg-slate-300 ${action.type === "retirer" ? "bg-red-600" : "bg-emerald-600"}`}>
+            {enCours ? "Enregistrement…" : action.type === "retirer" ? "Retirer de la flotte" : "Remettre dans la flotte"}
+          </button>
+        </Fenetre>
+      )}
+    </div>
+  );
+}

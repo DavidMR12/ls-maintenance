@@ -81,7 +81,7 @@ export async function envoyerPhotoBL(fichier) {
 
 // ---------------------------------------------------------------- Accueil « tableau de bord » (sources des autres modules)
 /** État technique de la Maintenance (source unique de la disponibilité) */
-export const suivreParcMaintenance = (callback) => suivre(collection(db, "mnt_parc"), "Parc Maintenance", callback);
+export const suivreParcMaintenance = (callback) => suivre(collection(db, "mnt_parc"), "Parc Maintenance", (l) => callback(l.filter((m) => !m.retire)));
 /** Pannes, accidents et incidents de pneus de la Maintenance (ticket unique, OT) */
 export const suivreEvenementsMaintenance = (callback) =>
   suivre(query(collection(db, "entries"), where("type", "in", ["panne", "accident", "incident_pneu"])), "Pannes", callback);
