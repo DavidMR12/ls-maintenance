@@ -6,6 +6,7 @@
 // =============================================================
 import { ETATS, estIndisponible, etatAffiche, DELAI_CONFIRMATION_H, jourDe, cleMateriel, statutPhotos, SEUIL_PHOTO_H } from "./etats.js";
 import { totalDemande, totalLigne } from "./pieces.js";
+import { categorieAchat } from "./tickets.js";
 
 const HEURE = 3600000; const JOUR = 24 * HEURE;
 const ms = (t) => (typeof t === "number" ? t : t?.toMillis ? t.toMillis() : t?.seconds ? t.seconds * 1000 : Date.parse(t) || null);
@@ -124,6 +125,10 @@ export function indicateursSite({ parc = [], episodes = [], entries = [], demand
     systemes: Object.entries(systemes).sort((a, b) => b[1] - a[1]),
     coutsMateriel: Object.entries(coutsMateriel).sort((a, b) => b[1] - a[1]), coutsFamille: Object.entries(coutsFamille).sort((a, b) => b[1] - a[1]),
     coutTotal: dem.reduce((s, x) => s + totalDemande(x), 0),
+    // Entretien ≠ panne (04/11/2026)
+    coutPannes: dem.filter((x) => categorieAchat(x) === "panne").reduce((s, x) => s + totalDemande(x), 0),
+    coutEntretiens: dem.filter((x) => categorieAchat(x) === "entretien").reduce((s, x) => s + totalDemande(x), 0),
+    coutAutres: dem.filter((x) => categorieAchat(x) === "autre").reduce((s, x) => s + totalDemande(x), 0),
   };
 }
 

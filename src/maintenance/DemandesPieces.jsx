@@ -34,7 +34,7 @@ import { useConfigAchats } from "./PiecesDirection";
 import {
   disponibilites, transfertsPossibles, posesRapprochees, textePoseRapprochee, quantitesLigne, finGarantie, ETATS_DEPOSEE, RESULTATS_TEST, DECISIONS_ECART,
 } from "../../functions/shared/maintenance/stock-pose.js";
-import { MOTIFS_SANS_TICKET, instantaneTicket, divergencesTicket, ticketExige, origineDuTicket, resumeTicket, nettoyerMotifSansTicket } from "../../functions/shared/maintenance/tickets.js";
+import { MOTIFS_SANS_TICKET, instantaneTicket, divergencesTicket, ticketExige, origineDuTicket, resumeTicket, nettoyerMotifSansTicket, ORIGINES_ENTRETIEN } from "../../functions/shared/maintenance/tickets.js";
 import { ficheDemandeAchat } from "../fiches";
 import EncadreRefus from "../EncadreRefus";
 import { immatSousTraitant } from "../../functions/shared/operations/index.js";
@@ -340,7 +340,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           <p className="text-xs text-slate-600 mb-2 rounded-lg bg-slate-50 border border-slate-200 p-2">Circuit de votre demande : {ETAPES.filter((e) => etapes.includes(e.niveau)).map((e) => e.label).join(" → ")}.</p>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <Champ label="Origine" requis><Select value={d.origine} onChange={(e) => maj({ origine: e.target.value })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(ORIGINES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
+          <Champ label="Origine" requis><Select value={d.origine} onChange={(e) => maj({ origine: e.target.value, ...(ORIGINES_ENTRETIEN.includes(e.target.value) && !d.motifSansTicket ? { motifSansTicket: { code: "preventif", precision: "" } } : {}) })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(ORIGINES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
           {!presta && <Champ label="Nature" requis><Select value={d.nature} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>{Object.entries(NATURES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>}
           <Champ label="Urgence"><Select value={d.urgence} onChange={(e) => maj({ urgence: e.target.value })} className={classeChamp}>{Object.entries(URGENCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
         </div>
@@ -369,6 +369,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           )}
           <button type="button" onClick={() => setChoixTicket(true)} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">{ticketVu ? "Changer de ticket" : "Choisir le ticket"}</button>
           {!ticketVu && ticketExige(d) && <p className="text-[11px] text-amber-800">Panne ou accident : le ticket est exigé avant la validation finale de la Direction.</p>}
+          {ORIGINES_ENTRETIEN.includes(d.origine) && <p className={`text-[11px] ${ticketVu ? "text-red-700 font-bold" : "text-slate-600"}`}>Entretien : ne pas rattacher à un ticket de panne (sinon l'achat serait compté comme une panne dans les bilans) ; choisir « Sans ticket : entretien préventif ».</p>}
           {divergences.length > 0 && <>
             <p className="text-xs font-bold text-red-800">⚠ {divergences.join(" ; ")}</p>
             <input value={d.justificationDivergence || ""} onChange={(e) => maj({ justificationDivergence: e.target.value })} className={classeChamp} placeholder="Justifier l'écart *" />
@@ -830,7 +831,7 @@ function FenetreLien({ d, entries, sites, onToast, onClose }) {
   const ok = (t || (sans?.code && (sans.code !== "autre" || (sans.precision || "").trim().length >= 4))) && (!div.length || just.trim().length >= 4) && (d.statut === "brouillon" || motif.trim().length >= 4);
   return (
     <Fenetre titre="Corriger le ticket lié" onClose={onClose}>
-      <p className="text-xs text-slate-600">L'ancien lien reste dans l'historique (ancienne et nouvelle valeur, auteur, motif).</p>
+      <p className="text-xs text-slate-600">L'ancien lien reste dans l'historique (ancienne et nouvelle valeur, auteur, motif). Un achat d'entretien se reclasse en « Sans ticket : entretien préventif » : il sort alors des coûts de panne.</p>
       <button onClick={() => setChoix(true)} className="w-full text-left rounded-lg border-2 border-slate-200 p-2 text-sm">{t ? `🎫 ${resumeTicket(t).texte}` : "Choisir le ticket…"}</button>
       {t && <button onClick={() => setT(null)} className="text-xs text-slate-500 underline">Pas de ticket</button>}
       {!t && <Select value={sans?.code || ""} onChange={(e) => setSans(e.target.value ? { code: e.target.value, precision: sans?.precision || "" } : null)} className={classeChamp} recherche={false}>

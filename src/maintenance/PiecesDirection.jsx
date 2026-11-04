@@ -13,9 +13,9 @@ import Tableau from "../Tableau";
 import { messageErreur } from "../session";
 import { Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { formatF } from "../../functions/shared/caisse/outils.js";
-import { PERIMETRES_ACHAT, fusionnerConfigAchats, ecartsOuverts, lignesARegulariser } from "../../functions/shared/maintenance/pieces.js";
+import { PERIMETRES_ACHAT, fusionnerConfigAchats, ecartsOuverts, lignesARegulariser, ORIGINES, totalDemande } from "../../functions/shared/maintenance/pieces.js";
 import { coutsPieces, changementsPrecoces } from "../../functions/shared/maintenance/stock-pose.js";
-import { estTicket, numeroTicket, resumeTicket, dureeTicketHeures, piecesEtCoutsTicket } from "../../functions/shared/maintenance/tickets.js";
+import { estTicket, numeroTicket, resumeTicket, dureeTicketHeures, piecesEtCoutsTicket, categorieAchat, ressembleEntretien, ORIGINES_ENTRETIEN } from "../../functions/shared/maintenance/tickets.js";
 import { useDemandesPieces } from "./DemandesPieces";
 import { commandeMnt } from "./maintenance-service";
 
@@ -42,6 +42,7 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
   const [site, setSite] = useState("");
   const [traiter, setTraiter] = useState(null);
   const [reglages, setReglages] = useState(false);
+  const [reclasser, setReclasser] = useState(null);
   const direction = session?.support || session?.roleCaisse === "DG";
   if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const now = Date.now();
@@ -55,6 +56,10 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
   const ecarts = ds.flatMap((d) => ecartsOuverts(d).map((x) => ({ d, x })));
   const incompletes = ds.filter((d) => d.incomplet && lignesARegulariser(d).length && !["annulee", "refusee", "cloturee"].includes(d.statut));
   const parTicket = new Map(entries.map((e) => [e.id, e]));
+  // Entretien ≠ panne (04/11/2026) : achats encore rattachés à un ticket de panne qui semblent être de l'entretien
+  const aReclasser = ds.filter((d) => (d.ticket?.id || d.lien) && !String(d.id).startsWith("pdr-") && !["annulee", "refusee"].includes(d.statut)
+    && (ORIGINES_ENTRETIEN.includes(d.origine) || ressembleEntretien(d)) && (d.paiement?.at || d.soumiseLe || d.creeLe || 0) >= now - 365 * J)
+    .sort((a, b) => (b.soumiseLe || b.creeLe || 0) - (a.soumiseLe || a.creeLe || 0));
   return (
     <div className="p-4 space-y-4 max-w-4xl mx-auto">
       <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
@@ -68,10 +73,24 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
         <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}><option value="">Tous les sites</option>{sites.map((s) => <option key={s} value={s}>{s}</option>)}</Select>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {[["Coût des pièces", formatF(couts.total)], ["3e achats à traiter", aTraiter.length], ["Changements précoces", precoces.length], ["Alertes non traitées", aTraiter.length + ecarts.length + incompletes.length]].map(([l, v]) => (
+        {[["Coût des pièces", formatF(couts.total)], ["dont pannes / réparations", formatF(couts.parCategorie.panne)], ["dont entretien préventif", formatF(couts.parCategorie.entretien)],
+          ["dont stock, consommables, autres", formatF(couts.parCategorie.autre)], ["3e achats à traiter", aTraiter.length], ["Changements précoces", precoces.length], ["Alertes non traitées", aTraiter.length + ecarts.length + incompletes.length]].map(([l, v]) => (
           <div key={l} className="rounded-xl bg-white border-2 border-slate-200 p-3"><div className="text-[11px] text-slate-500">{l}</div><div className="text-lg font-black text-slate-900">{v}</div></div>
         ))}
       </div>
+
+      <Bloc titre={`Achats d'entretien rattachés à un ticket de panne — à vérifier (${aReclasser.length})`}>
+        <p className="text-[11px] text-slate-500">Origine « Entretien / Préventif », ou pièces d'entretien (vidange, filtres, huile, graissage…) sur un ticket de panne. Un achat reclassé en entretien sort du coût des pannes ; rien n'est reclassé automatiquement.</p>
+        <Tableau lignes={aReclasser.slice(0, 100)} cle={(d) => d.id} vide="Aucun achat d'entretien rattaché à une panne." largeurMin={680}
+          colonnes={[
+            { titre: "Demande", rendu: (d) => <><b className="font-mono text-xs">{d.num || d.id}</b><div className="text-[11px] text-slate-500">{jour(d.soumiseLe || d.creeLe)}</div></> },
+            { titre: "Matériel / site", rendu: (d) => [d.immat, d.site].filter(Boolean).join(" · ") },
+            { titre: "Pièces", rendu: (d) => <span className="text-xs">{(d.lignes || []).map((l) => l.designation).filter(Boolean).slice(0, 3).join(", ")}{d.motif ? ` — ${d.motif}` : ""}</span> },
+            { titre: "Lien actuel", rendu: (d) => <span className="text-xs">{d.ticket?.numero ? `Ticket ${d.ticket.numero}` : "Ticket"} · {ORIGINES[d.origine] || "origine ?"}{categorieAchat(d) === "entretien" ? " (déjà compté en entretien)" : ""}</span> },
+            { titre: "Montant", classe: "text-right", rendu: (d) => formatF(totalDemande(d)) },
+            { titre: "", rendu: (d) => <button onClick={() => setReclasser(d)} className="px-2 py-1 rounded bg-ls-blue-700 text-white text-xs font-bold whitespace-nowrap">Reclasser en entretien</button> },
+          ]} />
+      </Bloc>
 
       <Bloc titre={`Achats répétés — alertes du 3e achat (${aTraiter.length} à traiter)`}>
         <Tableau lignes={alertes.filter((a) => !site || a.site === site).sort((a, b) => (a.traitee ? 1 : 0) - (b.traitee ? 1 : 0) || b.at - a.at).slice(0, 100)} cle={(a) => a.id} vide="Aucune alerte de 3e achat." largeurMin={680}
@@ -128,8 +147,26 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
       </Bloc>
 
       {traiter && <FenetreDecision alerte={traiter} onToast={onToast} onClose={() => setTraiter(null)} />}
+      {reclasser && <FenetreReclasser d={reclasser} onToast={onToast} onClose={() => setReclasser(null)} />}
       {reglages && <FenetreReglages cfg={cfg} onToast={onToast} onClose={() => setReglages(false)} />}
     </div>
+  );
+}
+
+/** Reclassement d'un achat en entretien préventif : le ticket de panne est retiré (tracé dans l'historique de la demande) */
+function FenetreReclasser({ d, onToast, onClose }) {
+  const [motif, setMotif] = useState("Entretien préventif, pas une panne");
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Fenetre titre={`Reclasser ${d.num || d.id} en entretien`} onClose={onClose}>
+      <p className="text-xs text-slate-600">Le lien au ticket {d.ticket?.numero || ""} est retiré ; la demande devient « Sans ticket : entretien préventif » (origine Entretien). Son coût sort des pannes et passe dans l'entretien. L'ancien lien reste dans l'historique.</p>
+      <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
+      <button disabled={envoi || motif.trim().length < 4} onClick={async () => {
+        setEnvoi(true);
+        try { await commandeMnt("lierTicketDemande", { id: d.id, ticketId: null, motifSansTicket: { code: "preventif", precision: "" }, motif }); onToast("✅ Achat reclassé en entretien"); onClose(); }
+        catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
+      }} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Reclasser"}</button>
+    </Fenetre>
   );
 }
 

@@ -21,7 +21,7 @@ import {
 import {
   posesRapprochees, alertesTracees, textePoseRapprochee, nettoyerPose, controlerPose, traiterEcart, nettoyerDefaillance, disponibilites, controlerTransfert,
 } from "./shared/maintenance/stock-pose.js";
-import { instantaneTicket, origineDuTicket, estTicket, nettoyerMotifSansTicket, divergencesTicket, MOTIFS_SANS_TICKET } from "./shared/maintenance/tickets.js";
+import { instantaneTicket, origineDuTicket, estTicket, nettoyerMotifSansTicket, divergencesTicket, MOTIFS_SANS_TICKET, origineApresLien } from "./shared/maintenance/tickets.js";
 import { preparerLot } from "./maintenance-lots.js";
 import { rattacherLignes, compatibilitesAConfirmer, validerPourVisa, FICHES_BLOQUANTES } from "./maintenance-articles.js";
 import { peutDecider } from "./shared/maintenance/pieces.js";
@@ -449,8 +449,9 @@ async function lierTicketDemande(request) {
     if (!s.exists) refus("Demande introuvable.", "not-found");
     const d = s.data();
     const m = await tx.get(refMiroir);
-    if (["cloturee", "annulee", "refusee"].includes(d.statut)) refus("Demande close : le lien ne se modifie plus.");
     const valideur = u.support || ["TECH", "DG"].includes(u.roleCaisse) || u.roleMaintenance === "responsable" || cfg.maintenance.some((x) => x.uid === u.uid);
+    // Demande clôturée : seul un valideur corrige encore le lien (reclassement entretien / panne des bilans, 04/11/2026)
+    if (["annulee", "refusee"].includes(d.statut) || (d.statut === "cloturee" && !valideur)) refus("Demande close : le lien ne se modifie plus.");
     const demandeur = d.demandeur?.uid === u.uid && ["brouillon", "renvoyee", "a_valider"].includes(d.statut);
     if (!valideur && !demandeur) refus("Le lien se corrige par le demandeur (avant l'accord), M. Boris Anoma, le responsable Maintenance ou la Direction.", "permission-denied");
     if (d.statut !== "brouillon" && motif.length < 4) refus("Indiquer le motif de la correction du lien.");
@@ -458,10 +459,12 @@ async function lierTicketDemande(request) {
     if (motifSansTicket?.code === "autre" && motifSansTicket.precision.length < 4) refus("Préciser le motif sans ticket.");
     if (ticket && divergencesTicket(ticket, d).length && justificationDivergence.length < 4) refus(`${divergencesTicket(ticket, d)[0]} : justifier l'écart.`);
     const apres = { ticket, motifSansTicket };
+    // Entretien ≠ panne (04/11/2026) : l'origine suit le nouveau lien (reclassement en entretien, ou en panne)
+    const origine = origineApresLien(d.origine, ticket, motifSansTicket);
     tx.update(ref, { ticket, lien: ticket?.id || null, motifSansTicket, justificationDivergence: ticket ? justificationDivergence : "", majLe: Date.now(),
-      ...(ticket && !d.origine ? { origine: origineDuTicket(ticket) } : {}),
+      ...(origine !== (d.origine || "") ? { origine } : {}),
       liaisons: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), avant: libelleLien(d), apres: libelleLien(apres), motif }),
-      histo: FieldValue.arrayUnion(histo(u, `Lien corrigé : ${libelleLien(apres)}`, motif)) });
+      histo: FieldValue.arrayUnion(histo(u, `Lien corrigé : ${libelleLien(apres)}${origine !== (d.origine || "") ? ` · origine : ${origine}` : ""}`, motif)) });
     if (m.exists) tx.update(refMiroir, { "origine.ot": ticket?.numero || "", "origine.ticket": ticket?.numero || null, updatedAt: Date.now() });
   });
   return { ok: true };

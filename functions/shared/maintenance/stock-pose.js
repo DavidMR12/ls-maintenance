@@ -5,7 +5,7 @@
 // Aucune dépendance Firebase.
 // =============================================================
 import { norm, clePiece, refExigee } from "./pieces.js";
-import { msDe } from "./tickets.js";
+import { msDe, categorieAchat } from "./tickets.js";
 
 const texte = (s, max = 200) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const nombre = (v) => { const x = Number(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(x) ? x : NaN; };
@@ -180,6 +180,8 @@ export function alertesTracees(d, { poses = [] } = {}) {
  */
 export function coutsPieces(demandes = [], entries = [], { du = 0, au = Infinity } = {}) {
   const parMateriel = new Map(); const parSite = new Map(); const parTicket = new Map();
+  // Entretien ≠ panne (04/11/2026) : pannes / réparations, entretien préventif, autres achats
+  const parCategorie = { panne: 0, entretien: 0, autre: 0 };
   const ajouter = (m, k, v) => { if (!k || !v) return; m.set(k, (m.get(k) || 0) + v); };
   for (const d of demandes) {
     const at = d.paiement?.at;
@@ -190,7 +192,9 @@ export function coutsPieces(demandes = [], entries = [], { du = 0, au = Infinity
       for (const m of l.montages || []) { const q = Math.min(reste, Number(m.qte) || 0); reste -= q; ajouter(parMateriel, m.immat || d.immat, q * pu); }
       ajouter(parMateriel, d.immat, reste * pu);
       ajouter(parSite, d.site, (Number(l.qte) || 0) * pu);
-      ajouter(parTicket, d.ticket?.id || d.lien, (Number(l.qte) || 0) * pu);
+      const cat = categorieAchat(d);
+      parCategorie[cat] += (Number(l.qte) || 0) * pu;
+      if (cat !== "entretien") ajouter(parTicket, d.ticket?.id || d.lien, (Number(l.qte) || 0) * pu);
     }
   }
   for (const e of entries) {
@@ -199,9 +203,11 @@ export function coutsPieces(demandes = [], entries = [], { du = 0, au = Infinity
     if (at < du || at > au) continue;
     const v = (Number(e.quantite) || 1) * (Number(e.prix_unitaire) || 0);
     ajouter(parMateriel, e.camion, v); ajouter(parSite, e.site, v); ajouter(parTicket, e.ticket_lie, v);
+    parCategorie[e.ticket_lie ? "panne" : "autre"] += v;
   }
   const liste = (m) => [...m.entries()].map(([cle, montant]) => ({ cle, montant: Math.round(montant) })).sort((a, b) => b.montant - a.montant);
-  return { parMateriel: liste(parMateriel), parSite: liste(parSite), parTicket: liste(parTicket), total: Math.round([...parSite.values()].reduce((s, v) => s + v, 0)) };
+  return { parMateriel: liste(parMateriel), parSite: liste(parSite), parTicket: liste(parTicket),
+    parCategorie: Object.fromEntries(Object.entries(parCategorie).map(([k, v]) => [k, Math.round(v)])), total: Math.round([...parSite.values()].reduce((s, v) => s + v, 0)) };
 }
 /** Changements précoces : poses rapprochées sur le même matériel et défaillances (sous garantie ou non) */
 export function changementsPrecoces(demandes = [], { jours = 180 } = {}) {

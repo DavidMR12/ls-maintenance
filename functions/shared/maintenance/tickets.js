@@ -86,6 +86,28 @@ export const MOTIFS_SANS_TICKET = {
   consommable: "Consommables, outillage, EPI",
   autre: "Autre (à préciser)",
 };
+/**
+ * Entretien ≠ panne (demande du service Maintenance du 04/11/2026) : un achat d'entretien (origine Entretien /
+ * Préventif, ou « sans ticket : entretien préventif ») n'est jamais compté dans les pannes, même s'il garde un ancien
+ * lien vers un ticket de panne ; les bilans séparent pannes, entretiens et autres achats.
+ */
+export const ORIGINES_ENTRETIEN = ["entretien", "preventif"];
+export const CATEGORIES_ACHAT = { panne: "Pannes / réparations", entretien: "Entretien préventif", autre: "Stock, consommables, autres" };
+export function categorieAchat(d) {
+  if (ORIGINES_ENTRETIEN.includes(d?.origine) || d?.motifSansTicket?.code === "preventif") return "entretien";
+  if (d?.ticket?.id || d?.lien || ["panne", "accident", "pneus"].includes(d?.origine)) return "panne";
+  return "autre";
+}
+/** Mots qui signalent un achat d'entretien (aide au reclassement, jamais automatique) */
+const MOTS_ENTRETIEN = /vidange|filtre|huile|graiss|lubrif|entretien|revision|preventi|liquide de refroidissement|bougie|courroie de distribution/;
+export const ressembleEntretien = (d) => MOTS_ENTRETIEN.test(String([d?.motif, ...(d?.lignes || []).map((l) => l.designation)].join(" ")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""));
+/** Origine après un changement de lien : ticket → origine du ticket ; « entretien préventif » → Entretien */
+export function origineApresLien(origine, ticket, motifSansTicket) {
+  if (ticket) return !origine || ORIGINES_ENTRETIEN.includes(origine) ? origineDuTicket(ticket) || origine || "" : origine;
+  if (motifSansTicket?.code === "preventif" && !ORIGINES_ENTRETIEN.includes(origine)) return "entretien";
+  return origine || "";
+}
+
 /** Origine de la demande qui exige un ticket avant la validation finale (panne, accident) */
 export const ticketExige = (d) => ["panne", "accident"].includes(d?.origine);
 /** Origine déduite du type de ticket choisi */
@@ -105,7 +127,11 @@ export function divergencesTicket(t, d) {
 /** Contrôles du lien à la soumission (ticket ou motif structuré ; divergence justifiée) */
 export function controlerTicketSoumission(d) {
   const pb = [];
-  if (!d?.ticket?.id) {
+  if (ORIGINES_ENTRETIEN.includes(d?.origine) && d?.ticket?.id) {
+    pb.push("Achat d'entretien : ne pas le rattacher à un ticket de panne ; retirer le ticket et choisir « Sans ticket : entretien préventif ».");
+  } else if (d?.motifSansTicket?.code === "preventif" && ["panne", "accident"].includes(d?.origine)) {
+    pb.push("Motif « entretien préventif » : choisir l'origine Entretien ou Préventif (pas Panne ni Accident).");
+  } else if (!d?.ticket?.id) {
     const m = d?.motifSansTicket;
     if (!ticketExige(d)) {
       if (!m) pb.push("Choisir le ticket lié, ou le motif sans ticket (entretien préventif, stock stratégique…).");
@@ -121,7 +147,7 @@ export const controlerTicketFinal = (d) => (ticketExige(d) && !d?.ticket?.id ? [
 
 // ---------------------------------------------------------------- Fiche ticket : pièces et coûts (§9, §12)
 /** Demandes d'achat rattachées au ticket (lien explicite, ou ancien champ `lien`) */
-export const demandesDuTicket = (t, demandes = []) => demandes.filter((d) => (d.ticket?.id || d.lien) === t.id && !["annulee"].includes(d.statut));
+export const demandesDuTicket = (t, demandes = []) => demandes.filter((d) => (d.ticket?.id || d.lien) === t.id && !["annulee"].includes(d.statut) && categorieAchat(d) !== "entretien");
 const COMMANDEES = ["commandee", "en_livraison", "recue_partielle", "recue", "montee", "cloturee"];
 /**
  * Pièces et coûts d'un ticket, sans double comptage (§9) : le coût d'une pièce achetée est celui de la demande payée

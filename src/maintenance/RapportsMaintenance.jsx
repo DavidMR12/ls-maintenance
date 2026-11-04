@@ -57,7 +57,8 @@ export function RapportsMaintenance({ session, sites, entries, journalPneus = []
     indicateurs: () => ({ titre: "Indicateurs de maintenance", entete: ["Indicateur", "Valeur"], lignes: [
       ["Matériels", ind.materiels], ["Disponibilité moyenne", ind.disponibilite == null ? "—" : `${ind.disponibilite} %`], ["Immobilisations", ind.immobilisations], ["Durée moyenne d'arrêt", h(ind.dureeMoyenneH)],
       ["Immobilisations > 48 h", ind.plus48], ["Pannes", ind.pannes], ["Entretiens / vidanges", ind.entretiens], ["Lavages", ind.lavages], ["Accidents / incidents", ind.accidents], ["Incidents de pneus", ind.incidentsPneus],
-      ["Coût des pièces demandées", formatF(ind.coutTotal)], ...ind.systemes.map(([k, n]) => [`Pannes : ${NOMS_SYSTEMES[k] || "non diagnostiquées"}`, n]), ...ind.coutsMateriel.slice(0, 15).map(([k, v]) => [`Coût ${k}`, formatF(v)])] }),
+      ["Coût des pièces demandées", formatF(ind.coutTotal)], ["dont pannes / réparations", formatF(ind.coutPannes)], ["dont entretien préventif", formatF(ind.coutEntretiens)],
+      ["dont stock, consommables, autres", formatF(ind.coutAutres)], ...ind.systemes.map(([k, n]) => [`Pannes : ${NOMS_SYSTEMES[k] || "non diagnostiquées"}`, n]), ...ind.coutsMateriel.slice(0, 15).map(([k, v]) => [`Coût ${k}`, formatF(v)])] }),
     delais: () => ({ titre: `Délais des pièces par ${critere}`, entete: ["Critère", "Demandes", "Approbation (h)", "Total jusqu'au montage (h)", ...ETAPES_DELAI.slice(1).map((e) => `${e[1]} (h)`)],
       lignes: delais.map((g) => [g.cle, g.n, g.approbationH ?? "", g.totalH ?? "", ...ETAPES_DELAI.slice(1).map((e) => g.etapesH[e[0]] ?? "")]) }),
     qualite: () => ({ titre: "Qualité des saisies", entete: ["Site", "Jours", "Journaux signés", "Jours sans saisie", "Confirmations RAS", "Corrections après signature", "Dernier journal"],
@@ -98,7 +99,7 @@ export function RapportsMaintenance({ session, sites, entries, journalPneus = []
       {onglet === "indicateurs" && (<>
         <div className="grid grid-cols-3 gap-2">
           {[["Disponibilité moyenne", ind.disponibilite == null ? "—" : `${String(ind.disponibilite).replace(".", ",")} %`], ["Immobilisations", ind.immobilisations], ["Durée moyenne d'arrêt", h(ind.dureeMoyenneH)],
-            ["Pannes", ind.pannes], ["Immobilisés > 48 h", ind.plus48], ["Coût des pièces", formatF(ind.coutTotal)], ["Entretiens", ind.entretiens], ["Lavages", ind.lavages], ["Accidents / pneus", `${ind.accidents} / ${ind.incidentsPneus}`]].map(([l, v]) => (
+            ["Pannes", ind.pannes], ["Immobilisés > 48 h", ind.plus48], ["Coût des pièces", formatF(ind.coutTotal)], ["Coût pannes / réparations", formatF(ind.coutPannes)], ["Coût entretien préventif", formatF(ind.coutEntretiens)], ["Entretiens", ind.entretiens], ["Lavages", ind.lavages], ["Accidents / pneus", `${ind.accidents} / ${ind.incidentsPneus}`]].map(([l, v]) => (
             <div key={l} className="rounded-xl bg-white border-2 border-slate-200 p-2.5"><div className="text-lg font-black">{v}</div><div className="text-[11px] font-bold text-slate-500 leading-tight">{l}</div></div>
           ))}
         </div>
