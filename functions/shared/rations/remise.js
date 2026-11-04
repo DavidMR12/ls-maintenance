@@ -8,7 +8,9 @@ const somme = (l, cle = "montant") => l.reduce((s, x) => s + (Number(x[cle]) || 
 const entier = (m) => { const n = Math.round(Number(String(m ?? "").replace(/[\s  ]/g, ""))); return Number.isFinite(n) && n > 0 ? n : 0; };
 const nettoyer = (t, max = 300) => String(t || "").replace(/\s+/g, " ").trim().slice(0, max);
 
-export const remiseDe = (lot) => ({ receptions: [], emarges: [], retours: [], tentatives: [], cloture: null, ...(lot?.remise || {}) });
+export const remiseDe = (lot) => ({ receptions: [], emarges: [], retours: [], tentatives: [], feuilles: [], cloture: null, ...(lot?.remise || {}) });
+/** Photos de la feuille d'émargement papier signée (04/11/2026) : en plus des signatures, jamais à leur place */
+export const MAX_FEUILLES = 20;
 
 /** Personnes du lot : toutes leurs journées réunies, un seul montant à remettre */
 export function personnesDuLot(lot) {

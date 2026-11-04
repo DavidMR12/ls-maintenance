@@ -9,7 +9,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ChevronLeft, FileDown, Loader2, PenLine } from "lucide-react";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
-import { commandePointage } from "./pointage-service";
+import { commandePointage, envoyerPhotoPointage } from "./pointage-service";
+import { compresserImage } from "../caisse/caisse-service";
+import BoutonsPhoto from "./BoutonsPhoto";
 import Tableau from "../Tableau";
 import SignaturePad, { SignatureAffichee } from "../SignaturePad";
 import { exporterEmargement } from "../caisse/pdf";
@@ -168,6 +170,7 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
           ))}
         </ul>
       </Carte>
+      <FeuillesEmargement id={id} feuilles={remise.feuilles || []} peut={!!peut.feuille} enLigne={enLigne} onFait={charger} onToast={onToast} />
       {remise.receptions.length > 0 && (
         <Carte titre="Réceptions sur site">
           <Tableau colonnes={[{ titre: "Date", rendu: (r) => quand(r.at) }, { titre: "Montant", rendu: (r) => f(r.montant) }, { titre: "Par", rendu: (r) => r.par?.nom }, { titre: "Note", rendu: (r) => r.note || "—" }]} lignes={remise.receptions} cle={(r) => r.id} />
@@ -294,5 +297,52 @@ export default function RemiseRations({ session, enLigne, sites, sitesPilotes, o
       {lots?.length > 0 && <Tableau colonnes={colonnes} lignes={lots} cle={(l) => l.id} onLigne={(l) => setOuvert(l.id)} />}
     </Carte>
     </div>
+  );
+}
+
+/** Photo de la feuille d'émargement papier signée (demande de David du 04/11/2026) : en plus des signatures au doigt ; réseau obligatoire */
+function FeuillesEmargement({ id, feuilles, peut, enLigne, onFait, onToast }) {
+  const [photo, setPhoto] = useState(null);
+  const [galerie, setGalerie] = useState(false);
+  const [apercu, setApercu] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => () => apercu && URL.revokeObjectURL(apercu), [apercu]);
+  if (!peut && !feuilles.length) return null;
+  const choisir = async (file, depuisGalerie) => {
+    if (!file) return;
+    try { const b = await compresserImage(file); setPhoto(b); setGalerie(depuisGalerie); setApercu(URL.createObjectURL(b)); } catch { onToast("Photo illisible", "err"); }
+  };
+  const envoyer = async () => {
+    setEnvoi(true);
+    try {
+      await commandePointage("joindreFeuilleEmargement", { id, photo: await envoyerPhotoPointage(photo), galerie });
+      onToast("✅ Photo de la feuille enregistrée");
+      setPhoto(null); setApercu(null); setGalerie(false);
+      await onFait();
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); }
+    setEnvoi(false);
+  };
+  return (
+    <Carte titre={`Feuille d'émargement signée (${feuilles.length})`}>
+      <p className="text-xs text-slate-600">Photo de la feuille papier signée par les personnes : elle complète les signatures au doigt, elle ne les remplace pas.</p>
+      {feuilles.length > 0 && (
+        <div className="flex flex-wrap gap-2 my-2">
+          {feuilles.map((x) => (
+            <a key={x.id} href={x.url} target="_blank" rel="noreferrer" className="block w-24">
+              <img src={x.url} alt="" className="w-24 h-24 object-cover rounded-lg bg-slate-100" />
+              <span className="block text-[10px] text-slate-500 leading-tight">{quand(x.at)} · {x.par?.nom}</span>
+              {x.galerie && <span className="block text-[10px] font-bold text-amber-800">🖼 galerie</span>}
+            </a>
+          ))}
+        </div>
+      )}
+      {peut && (enLigne ? (
+        <div className="space-y-2">
+          <BoutonsPhoto photo={photo} galerie={galerie} onChoix={choisir} avis="Photo de la galerie : elle sera signalée comme importée." />
+          {apercu && <img src={apercu} alt="" className="w-full max-h-56 object-contain rounded-lg bg-slate-100" />}
+          {photo && <button disabled={envoi} onClick={envoyer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer la photo de la feuille"}</button>}
+        </div>
+      ) : <p className="text-xs text-slate-500">Sans réseau : la photo de la feuille s'ajoute au retour du réseau.</p>)}
+    </Carte>
   );
 }

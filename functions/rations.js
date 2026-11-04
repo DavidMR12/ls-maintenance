@@ -20,7 +20,7 @@ import { fusionnerConfigPointage, estResponsableNomme, horloge } from "./shared/
 import { indexPlanning, clePlanning } from "./shared/planning/index.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
 import { exigerDeverrouillage, verifierCodePersonnel } from "./code-personnel.js";
-import { ajouterReception, emarger, declarerRetour, confirmerRetour, cloturer, bilanRemise, etatRemise, personnesDuLot, remiseDe, blocagesCloture, signatureValide } from "./shared/rations/remise.js";
+import { ajouterReception, emarger, declarerRetour, confirmerRetour, cloturer, bilanRemise, etatRemise, personnesDuLot, remiseDe, blocagesCloture, signatureValide, MAX_FEUILLES } from "./shared/rations/remise.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
 import { proposerAjustement, deciderAjustement, lotDuComplement, reglerRemboursement, abandonnerRemboursement } from "./shared/rations/ajustements.js";
 import { journaliser } from "./journal-notifications.js";
@@ -255,7 +255,7 @@ async function ficheRemise(request) {
     etat: etatRemise(lot, paye), bilan: bilanRemise(lot, paye), statutDemande: dem.statut, numDemande: dem.num,
     blocages: blocagesCloture(lot, { paye, resteAPayer: reste, direction: droits.direction, motif: "motif", ajustements }),
     peut: { uid: u.uid, agir: droits.preparer && !r.cloture, confirmer: droits.confirmer, cloturer: droits.finance && !r.cloture, direction: droits.direction, codeRequis: droits.codeRequis,
-      corriger: droits.preparer && paye > 0 && !lot.complementDe, decider: decideCorrection(u) },
+      corriger: droits.preparer && paye > 0 && !lot.complementDe, decider: decideCorrection(u), feuille: droits.preparer || droits.finance },
   };
 }
 
@@ -321,6 +321,23 @@ async function emargerRation(request) {
     tx.update(ref, { remise });
     return { ok: true };
   }));
+}
+
+/** Photo de la feuille d'émargement papier signée : responsables du pointage et Finance, même après la clôture ; réseau obligatoire */
+async function joindreFeuilleEmargement(request) {
+  const u = utilisateur(request);
+  const droits = await droitsRemise(u);
+  if (!droits.preparer && !droits.finance) refus("Réservé aux responsables du pointage et à la Finance.", "permission-denied");
+  const v = request.data || {};
+  const photo = preuvePropre(v.photo);
+  if (!photo) refus("La photo de la feuille est obligatoire.", "invalid-argument");
+  return surLot(v.id, (tx, ref, lot) => {
+    const remise = remiseDe(lot);
+    if (remise.feuilles.length >= MAX_FEUILLES) refus(`${MAX_FEUILLES} photos de feuille au plus par lot.`);
+    const feuille = { id: db().collection("rations_lots").doc().id, ...photo, ...(v.galerie === true ? { galerie: true } : {}), par: nomPar(u), at: Date.now() };
+    tx.update(ref, { remise: { ...remise, feuilles: [...remise.feuilles, feuille] } });
+    return { ok: true };
+  });
 }
 
 async function declarerRetourRations(request) {
@@ -477,4 +494,4 @@ async function traiterCorrectionRation(request) {
   return refus("Action inconnue.", "invalid-argument");
 }
 
-export const COMMANDES_RATIONS = { proposerCorrectionRation, traiterCorrectionRation, apercuRations, exceptionRation, soumettreLotRations, lireBaremesRations, modifierBaremeRations, listeRemises, ficheRemise, recevoirFondsRations, emargerRation, declarerRetourRations, confirmerRetourRations, cloturerRemiseRations };
+export const COMMANDES_RATIONS = { proposerCorrectionRation, traiterCorrectionRation, apercuRations, exceptionRation, soumettreLotRations, lireBaremesRations, modifierBaremeRations, listeRemises, ficheRemise, recevoirFondsRations, emargerRation, joindreFeuilleEmargement, declarerRetourRations, confirmerRetourRations, cloturerRemiseRations };

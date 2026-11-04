@@ -156,6 +156,17 @@ describe("remise sans réseau", () => {
     const lot = await lotPaye();
     await expect(C.emargerRation(req("x", "SUP", file({ id: lot, cle: "a", signature: SIG, horsLigneId: "h" })))).rejects.toMatchObject({ code: "permission-denied" });
   });
+  it("photo de la feuille signée : responsable, photo du pointage exigée, origine galerie gardée ; pas sans droit", async () => {
+    const lot = await lotPaye();
+    const photo = { path: "photos/pointage/f1.jpg", url: "https://firebasestorage.googleapis.com/f1" };
+    await expect(C.joindreFeuilleEmargement(req("sup", "SUP", { id: lot, photo: { path: "ailleurs/x.jpg", url: photo.url } }))).rejects.toThrow(/obligatoire/);
+    await expect(C.joindreFeuilleEmargement(req("x", "SUP", { id: lot, photo }))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.joindreFeuilleEmargement(req("sup", "SUP", { id: lot, photo, galerie: true }));
+    const f = await C.ficheRemise(req("sup", "SUP", { id: lot }));
+    expect(f.remise.feuilles).toHaveLength(1);
+    expect(f.remise.feuilles[0]).toMatchObject({ path: photo.path, galerie: true, par: { uid: "sup" } });
+    expect(f.peut.feuille).toBe(true);
+  });
 });
 
 describe("barème à l'écran", () => {
