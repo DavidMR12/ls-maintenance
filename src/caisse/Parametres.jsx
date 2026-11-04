@@ -2,7 +2,7 @@
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
 import { Plus, Trash2, Save, Loader2, Lock, Users, Download } from "lucide-react";
-import { ROLES, ROLE_COURT, validerConfig, norm } from "../../functions/shared/caisse/index.js";
+import { ROLES, ROLE_COURT, validerConfig, norm, trierPersonnel, nomsProches, cleMotsTries, siteDuPersonnel } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { commandeCaisse } from "./caisse-service";
 import { Carte, Champ, classeChamp } from "./ui";
@@ -239,7 +239,8 @@ function codeType(nom, types) {
 }
 
 /** Une personne par ligne : NOM ; POSTE ; CATÉGORIE ; SITE */
-const versTexte = (liste) => (liste || []).map((p) => [p.nom, p.poste, p.categorie, p.site].join(" ; ")).join("\n");
+// Affichée rangée (catégorie, puis nom) avec les sites aux noms de l'application ; enregistrée de même par le serveur
+const versTexte = (liste) => trierPersonnel(liste || []).map((p) => [p.nom, p.poste, p.categorie, siteDuPersonnel(p.site)].join(" ; ")).join("\n");
 const depuisTexte = (t) => String(t || "").split("\n").map((l) => {
   const [nom, poste, categorie, site] = l.split(";").map((x) => (x || "").trim());
   return { nom, poste, categorie, site };
@@ -255,6 +256,12 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
   const [enCours, setEnCours] = useState(false);
   const liste = personnel?.personnel || [];
   const date = personnel?.modifieLe?.toDate?.();
+  // Doublons à l'ajout (04/11/2026) : mêmes noms dans un autre ordre = refusé ; nom très proche = à confirmer
+  const [confirme, setConfirme] = useState(false);
+  const nomSaisi = nouveau.nom.trim().toUpperCase();
+  const inverse = nomSaisi.length >= 3 ? liste.find((x) => x.nom !== nomSaisi && cleMotsTries(x.nom) === cleMotsTries(nomSaisi)) : null;
+  const proches = nomSaisi.length >= 3 && !inverse ? nomsProches(nomSaisi, liste) : [];
+  useEffect(() => setConfirme(false), [nomSaisi]);
 
   const envoyer = async (donnees, message) => {
     setEnCours(true);
@@ -274,7 +281,7 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
   const ajouter = async () => {
     setEnCours(true);
     try {
-      const r = await commandeCaisse("ajouterPersonne", { personne: nouveau });
+      const r = await commandeCaisse("ajouterPersonne", { personne: nouveau, confirmeProche: confirme });
       onToast(`${r.nom} ajouté(e) : ${r.nombre} personne(s)`);
       setNouveau((x) => ({ ...x, nom: "" }));
     } catch (e) {
@@ -326,7 +333,14 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
                   {(sites || []).map((s) => <option key={s}>{s}</option>)}
                 </Select>
               </div>
-              <button type="button" disabled={enCours || nouveau.nom.trim().length < 3}
+              {inverse && <p className="text-xs font-bold text-red-700">{inverse.nom} est déjà dans la liste (mêmes noms dans un autre ordre) : c'est la même personne.</p>}
+              {proches.length > 0 && (
+                <label className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-300 p-2 text-xs text-amber-900">
+                  <input type="checkbox" checked={confirme} onChange={(e) => setConfirme(e.target.checked)} className="mt-0.5" />
+                  <span>Nom proche de <b>{proches.map((x) => x.nom).join(", ")}</b>. Je confirme que c'est une autre personne.</span>
+                </label>
+              )}
+              <button type="button" disabled={enCours || nouveau.nom.trim().length < 3 || !!inverse || (proches.length > 0 && !confirme)}
                 onClick={ajouter}
                 className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
                 {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Ajouter à la liste

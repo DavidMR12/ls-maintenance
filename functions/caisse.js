@@ -526,7 +526,7 @@ async function ajouterPersonneCaisse(request) {
     const s = await tx.get(ref);
     const liste = s.exists && Array.isArray(s.data().personnel) ? s.data().personnel : [];
     if (!liste.length) throw new ErreurCaisse("failed-precondition", "La liste du personnel n'est pas encore chargée.");
-    const { personnel, nom, erreurs } = ajouterPersonne(liste, request.data?.personne, { chauffeursSeulement: droit === "chauffeurs" });
+    const { personnel, nom, erreurs } = ajouterPersonne(liste, request.data?.personne, { chauffeursSeulement: droit === "chauffeurs", confirmeProche: request.data?.confirmeProche === true });
     if (erreurs.length) throw new ErreurCaisse("invalid-argument", erreurs[0]);
     tx.set(ref, { personnel, modifieLe: FieldValue.serverTimestamp(), modifiePar: { uid: u.uid, nom: u.nom } }, { merge: true });
     return { nom, nombre: personnel.length };

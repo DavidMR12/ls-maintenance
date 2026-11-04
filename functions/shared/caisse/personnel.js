@@ -1,7 +1,34 @@
 // Liste du personnel (choix des bénéficiaires dans la Caisse) : nettoyage et vérification.
 // Stockée dans caisse_config/personnel (lisible par les membres de la caisse uniquement).
 
+import { SITES } from "../sites.js";
+import { similariteNoms } from "../rh/contrats.js";
+
 const net = (s, max = 80) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const sansAccents = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+/**
+ * Rangement de la liste (demande de David du 04/11/2026) : sites ramenés aux noms de l'application quand il n'y a aucun doute
+ * (« TONGON » → Tongon, « SIEGE » → Siège LS, « — » → vide) ; les autres (KASSERE, CML, MOJ, COMMUNAUTE …) restent tels quels.
+ */
+const SITES_PAIE = { SIEGE: "Siège LS", "SIEGE LS": "Siège LS", BOUNDIALI: "Fonondara/Boundiali", SOUBRE: "PFO Soubré" };
+export function siteDuPersonnel(site) {
+  const t = net(site, 40);
+  if (!t || /^[-—–.\s]+$/.test(t)) return "";
+  const k = sansAccents(t).toUpperCase().replace(/\s*\/\s*/g, "/");
+  if (SITES_PAIE[k]) return SITES_PAIE[k];
+  return SITES.find((x) => sansAccents(x).toUpperCase().replace(/\s*\/\s*/g, "/") === k) || t;
+}
+/** Même nom, mots dans un autre ordre (« OUMAR KONATE » / « KONATE OUMAR ») */
+export const cleMotsTries = (nom) => sansAccents(nom).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
+/** Classement : catégorie, puis nom */
+export const trierPersonnel = (liste) => [...liste].sort((a, b) => String(a.categorie).localeCompare(String(b.categorie), "fr") || String(a.nom).localeCompare(String(b.nom), "fr"));
+/** Noms très proches déjà dans la liste (orthographe voisine, homonyme numéroté) : à confirmer, jamais bloquant seul */
+export const SEUIL_NOM_PROCHE = 0.9;
+export function nomsProches(nom, liste = []) {
+  return liste.map((p) => ({ nom: p.nom, score: similariteNoms(nom, p.nom) }))
+    .filter((x) => x.score >= SEUIL_NOM_PROCHE && x.nom !== net(nom).toUpperCase()).sort((a, b) => b.score - a.score).slice(0, 3);
+}
 
 /**
  * Nettoie une liste saisie : noms en majuscules, sans doublon, vides retirés.
@@ -10,17 +37,19 @@ const net = (s, max = 80) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0
 export function validerPersonnel(liste) {
   const erreurs = [];
   if (!Array.isArray(liste)) return { personnel: [], erreurs: ["Liste du personnel invalide."] };
-  const vus = new Set();
+  const vus = new Map();
   const personnel = [];
   for (const p of liste) {
     const nom = net(p?.nom).toUpperCase();
     if (!nom) continue;
     if (nom.length < 3) { erreurs.push(`Nom trop court : « ${nom} ».`); continue; }
-    if (vus.has(nom)) { erreurs.push(`Nom en double : ${nom}.`); continue; }
-    vus.add(nom);
-    personnel.push({ nom, poste: net(p.poste), categorie: net(p.categorie, 40).toUpperCase() || "AUTRES", site: net(p.site, 40) });
+    const k = cleMotsTries(nom);
+    if (vus.has(k)) { erreurs.push(vus.get(k) === nom ? `Nom en double : ${nom}.` : `${nom} et ${vus.get(k)} : même nom dans un autre ordre, gardez une seule ligne.`); continue; }
+    vus.set(k, nom);
+    personnel.push({ nom, poste: net(p.poste), categorie: net(p.categorie, 40).toUpperCase() || "AUTRES", site: siteDuPersonnel(p.site) });
   }
   if (!personnel.length) erreurs.push("La liste du personnel est vide.");
+  personnel.splice(0, personnel.length, ...trierPersonnel(personnel));
   if (personnel.length > 2000) erreurs.push("Liste trop longue (2 000 personnes au maximum).");
   return { personnel, erreurs };
 }
@@ -39,7 +68,7 @@ export const estSuperviseurCaisse = (u, cfgOps) => (u?.roles || []).includes("SU
 export const droitAjoutPersonne = (u, cfgOps) => (peutAjouterPersonne(u) ? "tout" : estSuperviseurCaisse(u, cfgOps) ? "chauffeurs" : null);
 
 /** Ajoute une personne à la liste : personne d'autre n'est modifié, un nom déjà présent est refusé */
-export function ajouterPersonne(liste, p, { chauffeursSeulement = false } = {}) {
+export function ajouterPersonne(liste, p, { chauffeursSeulement = false, confirmeProche = false } = {}) {
   const { personnel, erreurs } = validerPersonnel([p]);
   if (erreurs.length) return { personnel: liste, erreurs: [net(p?.nom) ? erreurs[0] : "Nom obligatoire."] };
   const nouveau = personnel[0];
@@ -47,5 +76,11 @@ export function ajouterPersonne(liste, p, { chauffeursSeulement = false } = {}) 
   if (liste.some((x) => x.nom === nouveau.nom)) {
     return { personnel: liste, erreurs: [`${nouveau.nom} est déjà dans la liste. Pour un homonyme, ajoutez un chiffre (ex. ${nouveau.nom} 2).`] };
   }
-  return { personnel: [...liste, nouveau], nom: nouveau.nom, erreurs: [] };
+  const inverse = liste.find((x) => cleMotsTries(x.nom) === cleMotsTries(nouveau.nom));
+  if (inverse) return { personnel: liste, erreurs: [`${inverse.nom} est déjà dans la liste (mêmes noms dans un autre ordre) : c'est la même personne.`] };
+  const proches = nomsProches(nouveau.nom, liste);
+  if (proches.length && !confirmeProche) {
+    return { personnel: liste, proches, erreurs: [`Nom proche de ${proches.map((x) => x.nom).join(", ")} : vérifiez que ce n'est pas la même personne, puis confirmez.`] };
+  }
+  return { personnel: trierPersonnel([...liste, nouveau]), nom: nouveau.nom, erreurs: [] };
 }
