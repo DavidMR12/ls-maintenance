@@ -25,7 +25,7 @@ import { ajouterJours, casesParPersonne, joursDuMois } from "../../functions/sha
 import { SANS_SITE, abregeSite, dateCourte, dateLongue, lundiDe, personnesDuPlanning, semaine, textePlanningPersonne, textePlanningSite } from "../../functions/shared/planning/tableau.js";
 import { usePlanning, commandePlanning, suivreLignes, FLOTTE_PLANNING } from "./planning-service";
 import GrilleMois, { ChoixPersonne, FenetreCase, FenetreReprise, FenetreSaisie, Filtres } from "./GrilleMois";
-import TableauBordPlanning, { FicheCamion, FicheChauffeur, Tuile } from "./TableauBordPlanning";
+import TableauBordPlanning, { FicheCamion, FicheChauffeur, Tuile, FenetreListeTuile } from "./TableauBordPlanning";
 import { ChoixMonNom, EffectifSites, FenetrePartage, FichePersonne, PresenceRepos } from "./FichePersonne";
 
 const jour = (j) => (j ? j.split("-").reverse().join("/") : "—");
@@ -222,13 +222,18 @@ function OngletPersonnel({ docs, cfg, personnes, listePersonnel, comptes, sites,
   const compte = (r, s) => actifs.filter((d) => (d.rubrique || "terrain") === r && (!s || d.situation === s)).length;
   const gestionnaire = [...GESTIONNAIRES_PLANNING_DEFAUT, ...cfg.gestionnaires.map((g) => g.nom)].join(", ");
   const ouverte = fiche ? docs.find((d) => d.id === fiche) : null;
+  const [listeTuile, setListeTuile] = useState(null);
   return (
     <div className="max-w-3xl mx-auto space-y-3">
       <div className="grid grid-cols-3 gap-2">
-        <Tuile libelle="Effectif actif" valeur={personnes.length} />
-        <Tuile libelle="Avec site" valeur={personnes.filter((e) => e.site).length} />
-        <Tuile libelle="Sans site fixe" valeur={personnes.filter((e) => !e.site).length} />
+        <Tuile libelle="Effectif actif" valeur={personnes.length} onClick={() => setListeTuile("tous")} />
+        <Tuile libelle="Avec site" valeur={personnes.filter((e) => e.site).length} onClick={() => setListeTuile("site")} />
+        <Tuile libelle="Sans site fixe" valeur={personnes.filter((e) => !e.site).length} onClick={() => setListeTuile("sans")} />
       </div>
+      {listeTuile && <FenetreListeTuile titre={{ tous: "Effectif actif", site: "Avec site", sans: "Sans site fixe" }[listeTuile]}
+        lignes={personnes.filter((e) => (listeTuile === "tous" ? true : listeTuile === "site" ? !!e.site : !e.site))
+          .map((e) => ({ cle: e.id || e.cle, nom: e.nom, site: e.site, sous: [e.fonction, SITUATIONS_PLANNING[e.situation]].filter(Boolean).join(" · ") }))}
+        onClose={() => setListeTuile(null)} onLigne={(id) => { setListeTuile(null); setFiche(id); }} />}
       <div className={`rounded-xl border-2 p-3 text-sm flex items-start gap-2 ${cfg.blocage ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
         {cfg.blocage ? <Lock className="w-5 h-5 shrink-0" /> : <Unlock className="w-5 h-5 shrink-0" />}
         <div className="flex-1">

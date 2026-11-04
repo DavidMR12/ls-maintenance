@@ -61,6 +61,28 @@ function DetailTuile({ cle, lignes, jour, onClose, onPersonne, onChauffeur, onCa
 }
 const SANS_SITE_AFFICHE = "Sans site fixe";
 
+/** Liste simple derrière une tuile (onglets Personnel et Présence & repos) : `lignes` = [{ cle, nom, sous, valeur }], rangées par site */
+export function FenetreListeTuile({ titre, lignes, unite = "", onLigne, onClose }) {
+  const parSite = new Map();
+  lignes.forEach((l) => { const s = l.site || SANS_SITE_AFFICHE; if (!parSite.has(s)) parSite.set(s, []); parSite.get(s).push(l); });
+  return (
+    <Fenetre titre={`${titre} (${lignes.length})`} onClose={onClose}>
+      {!lignes.length && <p className="text-sm text-slate-500">Personne.</p>}
+      {[...parSite.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([s, l]) => (
+        <div key={s} className="space-y-1">
+          <div className="text-[11px] font-black uppercase text-slate-500">{s} ({l.length})</div>
+          {l.map((x) => (
+            <button key={x.cle} onClick={() => onLigne?.(x.cle)} className="flex w-full items-center gap-2 rounded-lg border border-slate-200 px-2 py-1.5 text-left text-[13px]">
+              <span className="min-w-0 flex-1 truncate"><b>{x.nom}</b>{x.sous ? <span className="text-slate-500"> · {x.sous}</span> : null}</span>
+              {x.valeur !== undefined && <b className="whitespace-nowrap tabular-nums">{x.valeur}{unite}</b>}
+            </button>
+          ))}
+        </div>
+      ))}
+    </Fenetre>
+  );
+}
+
 function EffectifMinimum({ lignes, jour, onSite }) {
   const t = totalFlotte(lignes);
   const cellule = (r, k, total) => {

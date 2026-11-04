@@ -10,7 +10,7 @@ import { Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { CODES_GRILLE, MAX_JOURS_AFFILEE, csvPresence, estTravail, syntheseMois, joursDuMois } from "../../functions/shared/planning/grille.js";
 import { abregeSite, bilanPersonne, dateCourte, dateLongue, effectifsParSite, jourSemaine, lienWhatsApp, periodes, plusLongueSerie, siteDeCase } from "../../functions/shared/planning/tableau.js";
 import { BadgeCode, couleurCode } from "./GrilleMois";
-import { Tuile } from "./TableauBordPlanning";
+import { Tuile, FenetreListeTuile } from "./TableauBordPlanning";
 
 const OR = "#C99A1A"; const ROUGE = "#C8322B";
 
@@ -125,14 +125,28 @@ export function PresenceRepos({ rangees, plan, mois, onFiche, onExporter, q }) {
   });
   const somme = (k) => lignes.reduce((t, l) => t + l.s[k], 0);
   const tropLongues = lignes.filter((l) => l.serie > MAX_JOURS_AFFILEE).length;
+  // Tuiles cliquables (Direction, 04/11/2026) : personnes concernées avec leur nombre de jours du mois
+  const [ouvert, setOuvert] = useState(null);
+  const absences = (s) => s.conge + s.permission + s.maladie + s.absence;
+  const TUILES = {
+    presence: { titre: "Jours de présence", valeur: (l) => l.s.presence },
+    repos: { titre: "Jours de repos", valeur: (l) => l.s.repos },
+    absences: { titre: "Congés, maladie, absences", valeur: (l) => absences(l.s),
+      sous: (l) => [["conge", "congé"], ["permission", "permission"], ["maladie", "maladie"], ["absence", "absence"]].filter(([k]) => l.s[k]).map(([k, n]) => `${l.s[k]} ${n}`).join(", ") },
+    serie: { titre: `Plus de ${MAX_JOURS_AFFILEE} j d'affilée`, valeur: (l) => (l.serie > MAX_JOURS_AFFILEE ? l.serie : 0) },
+  };
+  const detail = ouvert ? lignes.filter((l) => TUILES[ouvert].valeur(l) > 0).sort((a, b) => TUILES[ouvert].valeur(b) - TUILES[ouvert].valeur(a) || a.nom.localeCompare(b.nom, "fr"))
+    .map((l) => ({ cle: l.cle, nom: l.nom, site: l.site, sous: TUILES[ouvert].sous?.(l) || l.fonction, valeur: TUILES[ouvert].valeur(l) })) : [];
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Tuile libelle="Jours de présence" valeur={somme("presence")} />
-        <Tuile libelle="Jours de repos" valeur={somme("repos")} />
-        <Tuile libelle="Congés, maladie, absences" valeur={somme("conge") + somme("permission") + somme("maladie") + somme("absence")} />
-        <Tuile libelle={`Plus de ${MAX_JOURS_AFFILEE} j d'affilée`} valeur={tropLongues} couleur={tropLongues ? ROUGE : undefined} rouge={tropLongues > 0} />
+        <Tuile libelle="Jours de présence" valeur={somme("presence")} onClick={() => setOuvert("presence")} />
+        <Tuile libelle="Jours de repos" valeur={somme("repos")} onClick={() => setOuvert("repos")} />
+        <Tuile libelle="Congés, maladie, absences" valeur={somme("conge") + somme("permission") + somme("maladie") + somme("absence")} onClick={() => setOuvert("absences")} />
+        <Tuile libelle={`Plus de ${MAX_JOURS_AFFILEE} j d'affilée`} valeur={tropLongues} couleur={tropLongues ? ROUGE : undefined} rouge={tropLongues > 0} onClick={() => setOuvert("serie")} />
       </div>
+      {ouvert && <FenetreListeTuile titre={`${TUILES[ouvert].titre} — ${mois.split("-").reverse().join("/")}`} lignes={detail} unite=" j"
+        onClose={() => setOuvert(null)} onLigne={(c) => { setOuvert(null); onFiche(c); }} />}
       <Tableau lignes={lignes} cle={(r) => r.cle} onLigne={(r) => onFiche(r.cle)} vide={q ? `${q} n'est pas encore inscrit(e) au planning.` : "Personne dans cette liste."} largeurMin={760}
         colonnes={[
           { titre: "Personne", rendu: (r) => <div><b className="block">{r.nom}</b><span className="text-[11px] text-slate-500">{r.fonction}{r.site ? ` · ${r.site}` : ""}</span></div> },
