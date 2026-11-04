@@ -240,8 +240,8 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   const [personnel, setPersonnel] = useState(null);
   useEffect(() => suivrePersonnel(setPersonnel), []);
   const chauffeurs = useMemo(() => personnesOps(personnel?.personnel || [], []).filter(estChauffeur).map((p) => p.nom).sort(), [personnel]);
-  const lieePanne = d.origine === "panne" || ticketVu?.type === "panne";
-  useEffect(() => { if (lieePanne && !d.chauffeur && ticketVu?.chauffeur) setD((x) => ({ ...x, chauffeur: ticketVu.chauffeur })); }, [lieePanne, ticketVu?.chauffeur]);
+  // 04/11/2026 : chauffeur exigé pour toute demande (repris du ticket quand il y en a un)
+  useEffect(() => { if (!d.chauffeur && ticketVu?.chauffeur) setD((x) => ({ ...x, chauffeur: ticketVu.chauffeur })); }, [ticketVu?.chauffeur]);
   const divergences = divergencesTicket(ticketVu, d);
   // Circuit selon le demandeur : superviseurs, M. Boris, M. Bouandzi n'ont pas de superviseur valideur
   const etapes = etapesPour(session, cfgOps);
@@ -344,7 +344,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           {!presta && <Champ label="Nature" requis><Select value={d.nature} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>{Object.entries(NATURES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>}
           <Champ label="Urgence"><Select value={d.urgence} onChange={(e) => maj({ urgence: e.target.value })} className={classeChamp}>{Object.entries(URGENCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
         </div>
-        {lieePanne && (
+        {(
           <Champ label="Chauffeur présent sur le camion" requis>
             {chauffeurs.length ? (
               <Select value={d.chauffeur || ""} onChange={(e) => maj({ chauffeur: e.target.value })} className={`${classeChamp} ${!d.chauffeur ? "!border-red-300" : ""}`} recherche>

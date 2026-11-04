@@ -1201,7 +1201,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 194 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 195 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">

@@ -7,7 +7,7 @@
 import Select from "../Select";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText, FolderOpen, Flag,
+  User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText, FolderOpen, Flag, Wallet,
 } from "lucide-react";
 import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
@@ -23,6 +23,7 @@ import { suivreConfigRH, suivreAbsences, suivreConges, envoyerPieceRH, envoyerCe
 import { exporterAbsences, exporterFicheAgent, libelleMoisRH } from "./pdf-rh";
 import { useDossiers, Dossiers, AlertesEcheances, ReferentielPieces } from "./DossiersRH";
 import { SignalementsRH } from "./SignalementsRH";
+import PaiementsRH from "./PaiementsRH";
 import { personnesOps } from "../../functions/shared/operations/index.js";
 
 export { accesRH };
@@ -60,7 +61,8 @@ export default function RhApp({ session, onMenu, onToast }) {
   const personnesSignalement = useMemo(() => personnesOps(personnel?.personnel || [], utilisateurs), [personnel, utilisateurs]);
   // Navigation : Tableau, Absences, Congés, Agents (administratifs), Dossiers (tout le personnel, RH V2) ;
   // Paramètres depuis le Tableau
-  const vues = ["tableau", "pointage", "conges", "agents", "dossiers", "signalements"];
+  // Demandes de paiement de la RH (04/11/2026) : directement dans la Caisse, pour un compte qui y a un rôle
+  const vues = ["tableau", "pointage", "conges", "agents", "dossiers", "signalements", ...(session.roleCaisse ? ["paiements"] : [])];
   const [vue, setVue] = useState("tableau");
   const [dossierOuvert, setDossierOuvert] = useState(null);
   const [ficheAgent, setFicheAgent] = useState(null);
@@ -106,13 +108,14 @@ export default function RhApp({ session, onMenu, onToast }) {
           : <ListeAgents {...ctx} />)}
         {vue === "param" && <Parametres {...ctx} />}
         {vue === "signalements" && <SignalementsRH personnes={personnesSignalement} onToast={onToast} />}
+        {vue === "paiements" && <PaiementsRH session={session} onToast={onToast} />}
         </>)}
       </main>
 
       {ouvert && <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-        <div className="max-w-3xl mx-auto grid grid-cols-6">
+        <div className={`max-w-3xl mx-auto grid ${vues.length > 6 ? "grid-cols-7" : "grid-cols-6"}`}>
           {vues.map((v) => {
-            const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], dossiers: [FolderOpen, "Dossiers"], signalements: [Flag, "Signalés"] }[v];
+            const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], dossiers: [FolderOpen, "Dossiers"], signalements: [Flag, "Signalés"], paiements: [Wallet, "Paiements"] }[v];
             return (
               <button key={v} onClick={() => { setVue(v); if (v === "agents") setFicheAgent(null); if (v === "dossiers") setDossierOuvert(null); }}
                 className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>

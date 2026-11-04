@@ -15,7 +15,7 @@ import {
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
   achatsRepetes, texteRepetition,
-  personnesTransport,
+  personnesTransport, chauffeurExige,
   justificatifsEnRetard, texteRetardJustificatif,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
@@ -43,7 +43,7 @@ function formulaireVide(config, nom) {
   return {
     type: t.k, service: t.service, sites: [], date: aujourdhui(), objet: "", camions: [], lignes: [ligneVide(t.k, config)],
     benef: "", beneficiaires: [], groupeActif: false, groupe: [], wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
-    modele: "", fournisseur: "", cause: "", devis: "1", proformas: [], sansProforma: false, motifSansProforma: "", motifRepetition: "",
+    modele: "", fournisseur: "", cause: "", devis: "1", proformas: [], sansProforma: false, motifSansProforma: "", motifRepetition: "", chauffeur: "",
   };
 }
 
@@ -65,7 +65,7 @@ function formulaireDe(d, config, executants) {
     executantAutre: connu ? "" : d.executantNom || "", mode: d.mode, demandeurNom: d.demandeur?.nom || "",
     obs: d.obs || "", modele: d.modele || "", fournisseur: d.fournisseur || "", cause: d.cause || "", devis: d.devis || "1",
     proformas: (d.proformas || []).map((p) => ({ ...p, montant: String(p.montant || "") })),
-    sansProforma: !!d.sansProforma, motifSansProforma: d.motifSansProforma || "",
+    sansProforma: !!d.sansProforma, motifSansProforma: d.motifSansProforma || "", chauffeur: d.chauffeur || "",
     motifRepetition: d.repetition?.motif || "",
   };
 }
@@ -102,6 +102,7 @@ function valeurs(f, config, executants) {
     sansProforma: f.service === "Maintenance" && !(f.proformas || []).length,
     motifSansProforma: (f.motifSansProforma || "").trim(),
     motifRepetition: (f.motifRepetition || "").trim(),
+    chauffeur: chauffeurExige(f) ? (f.chauffeur || "").trim() : "",
   };
 }
 
@@ -288,6 +289,14 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
                 return { ...x, camions: liste, modele: estTypePieces(x.type) && !x.modele && e ? e.marque : x.modele };
               })} />
           </Champ>}
+          {chauffeurExige(f) && (
+            <Champ label="Chauffeur présent sur le camion" requis className="sm:col-span-2">
+              <Select value={f.chauffeur || ""} onChange={(e) => set("chauffeur", e.target.value)} className={`${classeChamp} ${!f.chauffeur ? "!border-red-300" : ""}`} recherche>
+                <option value="">— Choisir le chauffeur —</option>
+                {[...new Set([f.chauffeur, ...chauffeurs.map((p) => p.nom)].filter(Boolean))].map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+            </Champ>
+          )}
           <Champ label="Fournisseur / prestataire" requis className="sm:col-span-2">
             <input value={f.fournisseur} onChange={(e) => set("fournisseur", e.target.value)} list="caisse-fournisseurs"
               placeholder="ex. RIMCO-SETACI, station Total Korhogo, maquis du site…" className={classeChamp} />

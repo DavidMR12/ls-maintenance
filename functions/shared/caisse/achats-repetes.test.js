@@ -34,7 +34,7 @@ describe("achats répétés (90 jours)", () => {
       const lignes = [ligne("Plaquette de frein", "1791LR01")];
       return { type: "pieces", service: "Maintenance", sites: ["Tongon"], site: "Tongon", date: "2026-10-16", objet: "Plaquettes 1791LR01",
         lignes, ...calculerTotaux(lignes, "Espèces", 1), mode: "Espèces", benef: "Garage", fournisseur: "CFAO", executant: "c", executantNom: "C",
-        demandeurNom: "Nom sup", modele: "HOWO", cause: "Usure", sansProforma: true, motifSansProforma: "Urgence", ...o };
+        demandeurNom: "Nom sup", chauffeur: "KONE ALI", modele: "HOWO", cause: "Usure", sansProforma: true, motifSansProforma: "Urgence", ...o };
     };
     const ctl = (o) => controlerDemande(form(o), { config, photos: [{ label: "Photo de l’ancienne pièce" }], autres });
     expect(ctl().checks.some((c) => c.s === "ko" && /indiquer le motif/.test(c.m))).toBe(true);

@@ -82,6 +82,7 @@ export const STATUTS = {
  *  - un maintenancier (saisie) : superviseur désigné → M. Boris → RAF → Direction (inchangé).
  * `d.etapes` garde les niveaux de la demande ; une ancienne demande sans `etapes` suit les quatre.
  */
+export const MESSAGE_CHAUFFEUR_MAINTENANCE = "Indiquer le chauffeur présent sur le camion (obligatoire pour toute demande de la Maintenance).";
 export const etapesDe = (d) => (Array.isArray(d?.etapes) && d.etapes.length ? d.etapes : [1, 2, 3, 4]);
 export function etapesPour(u, cfgOps = {}) {
   const sansSuperviseur = u?.roleCaisse === "TECH" || u?.roleCaisse === "SUP" || u?.roleMaintenance === "responsable" || ["DG", "RAF"].includes(u?.roleCaisse)
@@ -176,7 +177,8 @@ export function controlerSoumission(d, maintenant = Date.now()) {
   if (estModeWave(d.modePaiement) && !d.wave) pb.push("Règlement par Wave : indiquer le numéro Wave du bénéficiaire.");
   const presta = estPrestation(d);
   if (!d.origine) pb.push("Indiquer l'origine (panne, entretien…).");
-  if ((d.origine === "panne" || d.ticket?.type === "panne") && !String(d.chauffeur || "").trim()) pb.push("Indiquer le chauffeur présent sur le camion (demande liée à une panne).");
+  // Demande de David du 04/11/2026 : chauffeur exigé pour toute demande de la Maintenance, sans exception (avant : panne seulement)
+  if (!String(d.chauffeur || "").trim()) pb.push(MESSAGE_CHAUFFEUR_MAINTENANCE);
   if (!d.nature) pb.push("Indiquer la nature de la demande.");
   if (String(d.motif || "").length < 4) pb.push("Décrire le besoin et l'urgence.");
   if (!(d.lignes || []).length) pb.push("Ajouter au moins une pièce.");
@@ -306,7 +308,7 @@ export function demandeMiroir(d, { config, now, demandeur }) {
     type: presta ? "prestation" : "pieces", typeNom: presta ? "Prestation de service" : "Pièces détachées", poste: "", service: "Maintenance", sites: [d.site], site: d.site, date, mois: moisDe(date),
     objet: `${presta ? "Prestation / main-d'œuvre" : "Demande de pièces"} ${d.id} : ${d.lignes.length} ligne(s) pour ${d.immat}`, camions: [d.immat], camion: d.immat, lignes, montant: totalDemande(d), frais, total, mode,
     benef: d.beneficiaire || fournisseurs.join(", "), groupe: [], beneficiaires: [], wave: d.wave || "", executant: "", executantNom: "", obs: d.motif, modele: d.marque || "",
-    fournisseur: fournisseurs.join(", "), cause: ORIGINES[d.origine] || "", devis: "", palier: "Demande de pièces (4 visas)",
+    fournisseur: fournisseurs.join(", "), chauffeur: d.chauffeur || "", cause: ORIGINES[d.origine] || "", devis: "", palier: "Demande de pièces (4 visas)",
     proformas: (d.devis || []).map((p, i) => ({ ...p, retenue: i === 0 })), sansProforma: !(d.devis || []).length,
     motifSansProforma: (d.devis || []).length ? "" : "Devis à joindre avant la validation de Mme Tano (module Maintenance)",
     origine: { module: "maintenance", id: d.id, pdr: d.id, type: "demande_pieces", typeNom: "Demande de pièces (Maintenance)", maintenancier: d.demandeur?.nom || "", saisieLe: d.soumiseLe || now, photo: d.lignes[0]?.photos?.[0]?.url || "", ot: d.ticket?.numero || d.lien || "", ticket: d.ticket?.numero || null, description: d.motif },

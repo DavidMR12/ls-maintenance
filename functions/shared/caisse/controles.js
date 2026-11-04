@@ -6,7 +6,16 @@ import { estMobileMoney } from "./montants.js";
 import { waveValide, groupeParTrajet } from "./groupe.js";
 import { achatsDePieces } from "./historique.js";
 import { norm, formatF, formatDate, aujourdhui, decalerJours } from "./outils.js";
-import { controlerProformas } from "./proformas.js";
+import { controlerProformas, estDemandeMaintenance } from "./proformas.js";
+import { peutEtreGroupe } from "./groupe.js";
+
+/**
+ * Chauffeur présent sur le camion (demande de David du 04/11/2026) : exigé pour toute demande de paiement du service
+ * Maintenance faite dans la Caisse (pièces de la Maintenance : demandes d'achat). Pas pour les rations ni les paiements
+ * du personnel (salaires, transport…), qui nomment déjà chaque bénéficiaire.
+ */
+export const chauffeurExige = (v) => estDemandeMaintenance(v) && !["ration", "transport_admin"].includes(v?.type) && !peutEtreGroupe(v?.type);
+export const MESSAGE_CHAUFFEUR_CAISSE = "Indiquer le chauffeur présent sur le camion (obligatoire pour les demandes de la Maintenance)";
 import { controlerLignes, enginsParLigne, camionsDesLignes, sorteLignes } from "./lignes.js";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../justificatifs.js";
 
@@ -147,6 +156,7 @@ export function controlerDemande(v, ctx) {
 
   const sites = nettoyerSites(listeSites(v));
   sites.length ? ok(`Site(s) : ${sites.join(", ")}`) : ko("Choisir le site concerné");
+  if (chauffeurExige(v)) String(v.chauffeur || "").trim() ? ok(`Chauffeur : ${v.chauffeur}`) : ko(MESSAGE_CHAUFFEUR_CAISSE);
   (v.objet || "").length >= 8 ? ok("Objet clair") : ko("Décrire l’objet / le motif (8 caractères minimum)");
   lignes.length && v.montant > 0 ? ok(`${lignes.length} ligne(s) · total ${formatF(v.total)}`) : ko("Saisir au moins une ligne avec un montant");
   // Rations et transport administratif : libellé fabriqué à partir de la date, du nom et de la nature

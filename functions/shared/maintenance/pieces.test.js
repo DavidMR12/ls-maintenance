@@ -1,3 +1,4 @@
+import { chauffeurExige } from "../caisse/controles.js";
 // Maintenance V5, lot M2 — recette ACH / REC (logique pure)
 import { vi, describe, it, expect } from "vitest";
 import {
@@ -148,10 +149,16 @@ describe("Suppléants de M. Boris Anoma au visa technique (décision du 19/10/20
 });
 
 describe("Chauffeur présent sur le camion (SAF, 29/10/2026)", () => {
-  it("obligatoire pour une demande liée à une panne, pas pour un entretien", () => {
+  it("obligatoire pour toute demande, panne ou non (04/11/2026)", () => {
     const msg = /chauffeur présent sur le camion/;
     expect(controlerSoumission({ ...base(), chauffeur: "" }).some((p) => msg.test(p))).toBe(true);
     expect(controlerSoumission(base()).some((p) => msg.test(p))).toBe(false);
-    expect(controlerSoumission({ ...base(), origine: "entretien", chauffeur: "" }).some((p) => msg.test(p))).toBe(false);
+    expect(controlerSoumission({ ...base(), origine: "entretien", chauffeur: "" }).some((p) => msg.test(p))).toBe(true);
+  });
+  it("Caisse : exigé pour une demande du service Maintenance, pas pour ses rations ni les autres services", () => {
+    expect(chauffeurExige({ service: "Maintenance", type: "mo" })).toBe(true);
+    expect(chauffeurExige({ service: "Maintenance", type: "ration" })).toBe(false);
+    expect(chauffeurExige({ service: "Maintenance", type: "salaire" })).toBe(false);
+    expect(chauffeurExige({ service: "Administration", type: "mo" })).toBe(false);
   });
 });

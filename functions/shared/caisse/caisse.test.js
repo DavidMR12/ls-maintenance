@@ -33,7 +33,7 @@ const form = (o = {}) => ({
   type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05",
   objet: "Ration chauffeurs convoi Tongon", camion: "", lignes: [{ date: "2026-10-05", benef: "Koné Ali", poste: "Chauffeur", engin: "1791LR01", mt: 5000 }],
   mode: "Espèces", benef: "Koné Ali", wave: "", executant: "m1", executantNom: "Caissier",
-  demandeurNom: "Nom sup", obs: "", fournisseur: "Maquis du site",
+  demandeurNom: "Nom sup", obs: "", fournisseur: "Maquis du site", chauffeur: "KONE ALI",
   // Proforma (prise en compte seulement pour le service Maintenance)
   proformas: [{ url: "https://firebasestorage.googleapis.com/pf", fournisseur: "RIMCO", montant: 100000, retenue: true }], ...o,
 });
