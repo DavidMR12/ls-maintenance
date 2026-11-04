@@ -18,4 +18,31 @@ describe("Chauffeurs ajoutés au personnel → liste du pointage (04/11/2026)", 
     expect(avecChauffeursDuPersonnel(liste, [{ nom: " konate  kassoum ", categorie: "CONDUITE POIDS LOURDS" }])).toHaveLength(1);
     expect(avecChauffeursDuPersonnel(liste, null)).toEqual(liste);
   });
+  it("synchro : un seul KONATE OUMAR quel que soit l'ordre des mots, celui du personnel est gardé", () => {
+    const enregistree = [
+      { nom: "KONATE OUMAR", uid: null, fonction: "CHAUFFEUR POIDS LOURD", cle: "n:konate-oumar" },
+      { nom: "OUMAR KONATE", uid: null, fonction: "CHAUFFEUR POIDS LOURD", cle: "n:oumar-konate" },
+    ];
+    const r = avecChauffeursDuPersonnel(enregistree, [{ nom: "OUMAR KONATE", poste: "CHAUFFEUR POIDS LOURD", categorie: "CONDUITE POIDS LOURDS" }]);
+    expect(r.map((m) => m.cle)).toEqual(["n:oumar-konate"]);
+  });
+  it("synchro : un chauffeur retiré du personnel n'est plus attendu ; un compte ou un autre métier reste", () => {
+    const enregistree = [
+      { nom: "ANCIEN CHAUFFEUR", uid: null, fonction: "CHAUFFEUR POIDS LOURD", cle: "n:ancien-chauffeur" },
+      { nom: "ANCIEN OPERATEUR", uid: null, fonction: "OPERATEUR DE PELLE", cle: "n:ancien-operateur" },
+      { nom: "SUPERVISEUR X", uid: null, fonction: "SUPERVISEUR", cle: "n:superviseur-x" },
+      { nom: "COMPTE Y", uid: "u1", fonction: "CHAUFFEUR POIDS LOURD", cle: "u:u1" },
+    ];
+    const r = avecChauffeursDuPersonnel(enregistree, [{ nom: "AUTRE PERSONNE", categorie: "SERVICES GENERAUX" }]);
+    expect(r.map((m) => m.nom)).toEqual(["SUPERVISEUR X", "COMPTE Y"]);
+    // Liste du personnel illisible : rien n'est retiré
+    expect(avecChauffeursDuPersonnel(enregistree, [])).toHaveLength(4);
+  });
+  it("le compte l'emporte sur la ligne sans compte du même nom inversé", () => {
+    const r = avecChauffeursDuPersonnel([
+      { nom: "OUMAR KONATE", uid: null, fonction: "CHAUFFEUR POIDS LOURD", cle: "n:oumar-konate" },
+      { nom: "KONATE OUMAR", uid: "u9", fonction: "CHAUFFEUR POIDS LOURD", cle: "u:u9" },
+    ], [{ nom: "OUMAR KONATE", categorie: "CONDUITE POIDS LOURDS" }]);
+    expect(r.map((m) => m.cle)).toEqual(["u:u9"]);
+  });
 });

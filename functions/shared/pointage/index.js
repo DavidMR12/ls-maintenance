@@ -173,12 +173,37 @@ export function participantsDe(docs) {
  * Personnel est attendu tout de suite, sans retoucher les Réglages (même clé que s'il y avait été ajouté à la main).
  */
 export const CATEGORIES_POINTAGE = ["CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"];
+/** Mêmes mots dans n'importe quel ordre (« KONATE OUMAR » = « OUMAR KONATE ») */
+export const cleMotsPointage = (nom) => String(nom || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
+  .replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
+const FONCTION_CONDUITE = /CHAUFF|CONDUC|OP[EÉ]RAT/i;
+/**
+ * Synchro complète (demande de David du 04/11/2026, deux KONATE OUMAR) : la liste du pointage suit la liste du personnel.
+ * 1. Un nom n'apparaît qu'une fois, quel que soit l'ordre des mots : on garde la ligne reliée à un compte, sinon celle qui
+ *    porte le nom exact du personnel, sinon la première.
+ * 2. Un chauffeur / conducteur sans compte retiré du personnel n'est plus attendu (seulement si la liste du personnel est lue).
+ * 3. Les chauffeurs et conducteurs d'engins du personnel absents de la liste sont ajoutés.
+ * Les journées déjà enregistrées ne sont jamais touchées.
+ */
 export function avecChauffeursDuPersonnel(participants = [], personnel = []) {
-  const vus = new Set(participants.map((m) => clePlanning(m.nom)));
-  const ajouts = (Array.isArray(personnel) ? personnel : [])
-    .filter((p) => p?.nom && CATEGORIES_POINTAGE.includes(String(p.categorie || "").toUpperCase()) && !vus.has(clePlanning(p.nom)) && vus.add(clePlanning(p.nom)))
+  const pers = (Array.isArray(personnel) ? personnel : []).filter((p) => p?.nom);
+  const exacts = new Set(pers.map((p) => clePlanning(p.nom)));
+  const mots = new Set(pers.map((p) => cleMotsPointage(p.nom)));
+  const rang = (m) => (m.uid ? 0 : exacts.has(clePlanning(m.nom)) ? 1 : 2);
+  const garde = new Map();
+  for (const m of participants) {
+    if (!m?.nom) continue;
+    if (pers.length && !m.uid && FONCTION_CONDUITE.test(String(m.fonction || "")) && !mots.has(cleMotsPointage(m.nom))) continue;
+    const k = cleMotsPointage(m.nom);
+    const avant = garde.get(k);
+    if (!avant || rang(m) < rang(avant)) garde.set(k, m);
+  }
+  const retenus = participants.filter((m) => m?.nom && garde.get(cleMotsPointage(m.nom)) === m);
+  const vus = new Set(retenus.map((m) => cleMotsPointage(m.nom)));
+  const ajouts = pers
+    .filter((p) => CATEGORIES_POINTAGE.includes(String(p.categorie || "").toUpperCase()) && !vus.has(cleMotsPointage(p.nom)) && vus.add(cleMotsPointage(p.nom)))
     .map((p) => ({ nom: String(p.nom).replace(/\s+/g, " ").trim().toUpperCase(), uid: null, fonction: String(p.poste || "").slice(0, 60), cle: clePersonne({ nom: p.nom }) }));
-  return [...participants, ...ajouts];
+  return [...retenus, ...ajouts];
 }
 
 /**
