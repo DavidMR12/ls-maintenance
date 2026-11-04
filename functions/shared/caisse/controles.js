@@ -16,6 +16,19 @@ import { peutEtreGroupe } from "./groupe.js";
  */
 export const chauffeurExige = (v) => estDemandeMaintenance(v) && !["ration", "transport_admin"].includes(v?.type) && !peutEtreGroupe(v?.type);
 export const MESSAGE_CHAUFFEUR_CAISSE = "Indiquer le chauffeur présent sur le camion (obligatoire pour les demandes de la Maintenance)";
+
+/**
+ * Module HSE (demande du SAF du 04/11/2026) : toute demande du service HSE porte un poste de dépense HSE, choisi dans
+ * `config.postesHse` (liste complétée par l'administrateur dans Caisse > Paramètres > Listes). Les postes de départ
+ * sont ceux de l'onglet HSE du tableau de bord (même orthographe : export SAISIE CAISSE).
+ */
+export const POSTES_HSE_DEFAUT = ["EPI / équipements de protection", "Visites médicales / aptitude", "Formation & sensibilisation sécurité", "Matériel sécurité (extincteurs, trousses, signalisation)", "Audits & certifications HSE", "Divers HSE", "Logement / hébergement", "Heures supplémentaires / primes", "Per diem / déplacement", "Frais de mission"];
+export const estServiceHse = (v) => /^hse\b/i.test(String(v?.service || "").trim());
+export const postesHse = (config) => (Array.isArray(config?.postesHse) && config.postesHse.filter(Boolean).length ? config.postesHse.filter(Boolean) : POSTES_HSE_DEFAUT);
+export const MESSAGE_POSTE_HSE = "Choisir le poste de dépense HSE (EPI, visites médicales, formation…)";
+/** Les comptes HSE font leurs demandes dans le module HSE et nulle part ailleurs (service HSE imposé) */
+export const MESSAGE_HSE_PAR_LE_MODULE = "Les demandes du profil HSE se font dans le module HSE (service HSE).";
+export const demandeHorsModuleHse = (roles = [], v) => (roles || []).includes("HSE") && !estServiceHse(v);
 import { controlerLignes, enginsParLigne, camionsDesLignes, sorteLignes } from "./lignes.js";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../justificatifs.js";
 
@@ -157,6 +170,7 @@ export function controlerDemande(v, ctx) {
   const sites = nettoyerSites(listeSites(v));
   sites.length ? ok(`Site(s) : ${sites.join(", ")}`) : ko("Choisir le site concerné");
   if (chauffeurExige(v)) String(v.chauffeur || "").trim() ? ok(`Chauffeur : ${v.chauffeur}`) : ko(MESSAGE_CHAUFFEUR_CAISSE);
+  if (estServiceHse(v)) String(v.posteHse || "").trim() ? ok(`Poste HSE : ${v.posteHse}`) : ko(MESSAGE_POSTE_HSE);
   (v.objet || "").length >= 8 ? ok("Objet clair") : ko("Décrire l’objet / le motif (8 caractères minimum)");
   lignes.length && v.montant > 0 ? ok(`${lignes.length} ligne(s) · total ${formatF(v.total)}`) : ko("Saisir au moins une ligne avec un montant");
   // Rations et transport administratif : libellé fabriqué à partir de la date, du nom et de la nature

@@ -15,7 +15,7 @@ import {
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
   achatsRepetes, texteRepetition,
-  personnesTransport, chauffeurExige,
+  personnesTransport, chauffeurExige, estServiceHse, postesHse, demandeHorsModuleHse, MESSAGE_HSE_PAR_LE_MODULE,
   justificatifsEnRetard, texteRetardJustificatif,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
@@ -26,8 +26,8 @@ import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/jus
 import { corrigerChamps } from "../correction.js";
 
 const CLE_BROUILLON = "caisse-draft";
-const lireBrouillon = () => { try { return JSON.parse(localStorage.getItem(CLE_BROUILLON) || "null"); } catch { return null; } };
-const ecrireBrouillon = (f) => { try { if (f) localStorage.setItem(CLE_BROUILLON, JSON.stringify(f)); else localStorage.removeItem(CLE_BROUILLON); } catch { /* stockage indisponible */ } };
+const lireBrouillon = (cle = CLE_BROUILLON) => { try { return JSON.parse(localStorage.getItem(cle) || "null"); } catch { return null; } };
+const ecrireBrouillon = (f, cle = CLE_BROUILLON) => { try { if (f) localStorage.setItem(cle, JSON.stringify(f)); else localStorage.removeItem(cle); } catch { /* stockage indisponible */ } };
 
 function ligneVide(k, config, date = aujourdhui()) {
   if (!estTypePieces(k)) return { lib: "", mt: "", date, benef: "", poste: "", engin: "", nature: "" };
@@ -43,7 +43,7 @@ function formulaireVide(config, nom) {
   return {
     type: t.k, service: t.service, sites: [], date: aujourdhui(), objet: "", camions: [], lignes: [ligneVide(t.k, config)],
     benef: "", beneficiaires: [], groupeActif: false, groupe: [], wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
-    modele: "", fournisseur: "", cause: "", devis: "1", proformas: [], sansProforma: false, motifSansProforma: "", motifRepetition: "", chauffeur: "",
+    modele: "", fournisseur: "", cause: "", devis: "1", proformas: [], sansProforma: false, motifSansProforma: "", motifRepetition: "", chauffeur: "", posteHse: "",
   };
 }
 
@@ -65,7 +65,7 @@ function formulaireDe(d, config, executants) {
     executantAutre: connu ? "" : d.executantNom || "", mode: d.mode, demandeurNom: d.demandeur?.nom || "",
     obs: d.obs || "", modele: d.modele || "", fournisseur: d.fournisseur || "", cause: d.cause || "", devis: d.devis || "1",
     proformas: (d.proformas || []).map((p) => ({ ...p, montant: String(p.montant || "") })),
-    sansProforma: !!d.sansProforma, motifSansProforma: d.motifSansProforma || "", chauffeur: d.chauffeur || "",
+    sansProforma: !!d.sansProforma, motifSansProforma: d.motifSansProforma || "", chauffeur: d.chauffeur || "", posteHse: d.posteHse || "",
     motifRepetition: d.repetition?.motif || "",
   };
 }
@@ -103,10 +103,15 @@ function valeurs(f, config, executants) {
     motifSansProforma: (f.motifSansProforma || "").trim(),
     motifRepetition: (f.motifRepetition || "").trim(),
     chauffeur: chauffeurExige(f) ? (f.chauffeur || "").trim() : "",
+    posteHse: estServiceHse(f) ? (f.posteHse || "").trim() : "",
   };
 }
 
-export default function NouvelleDemande({ config, utilisateur, utilisateurs, personnes: tousLesNoms = [], toutes, onToast, modif, online, onAnnuler, onEnvoyee }) {
+export default function NouvelleDemande({ config, utilisateur, utilisateurs, personnes: tousLesNoms = [], toutes, onToast, modif, online, onAnnuler, onEnvoyee, serviceImpose, libelleService, typesPermis }) {
+  // Service imposé (04/11/2026) : demandes faites depuis le module RH (Administration, « RH / Administration ») ou HSE ;
+  // brouillon séparé de celui de la Caisse. typesPermis : natures proposées (module HSE).
+  const cleBrouillon = serviceImpose ? `${CLE_BROUILLON}-${serviceImpose}` : CLE_BROUILLON;
+  if (typesPermis) config = { ...config, types: config.types.filter((t) => typesPermis.includes(t.k)) };
   // Planning (SAF, 29/10/2026) : pas de droit à la nourriture sans inscription au planning (blocage activé par la Direction)
   const planning = usePlanning();
   const casesPlanning = useCasesPlanning();
@@ -116,7 +121,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   );
   const [f, setF] = useState(() => {
     if (modif) return formulaireDe(modif, config, executants);
-    const x = { ...formulaireVide(config, utilisateur.nom), ...(lireBrouillon() || {}) };
+    const b = lireBrouillon(cleBrouillon) || {};
+    const x = { ...formulaireVide(config, utilisateur.nom), ...(typesPermis && !typesPermis.includes(b.type) ? {} : b), ...(serviceImpose ? { service: serviceImpose } : {}) };
     // Brouillons d'avant la v47-v48 : camion et site en texte
     const y = Array.isArray(x.camions) && x.camions.length ? x : { ...x, camions: listeCamions({ camion: x.camion }) };
     return Array.isArray(y.sites) && y.sites.length ? y : { ...y, sites: listeSites({ site: y.site }) };
@@ -132,7 +138,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   useEffect(() => {
     if (modif && executants.length) setF((x) => (x.executant === "__autre" && executants.some((u) => u.uid === modif.executant) ? { ...x, executant: modif.executant, executantAutre: "" } : x));
   }, [executants, modif]);
-  useEffect(() => { if (!modif) ecrireBrouillon(f); }, [f, modif]);
+  useEffect(() => { if (!modif) ecrireBrouillon(f, cleBrouillon); }, [f, modif, cleBrouillon]);
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const nourriture = TYPES_NOURRITURE.includes(f.type);
@@ -177,7 +183,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     const fournisseur = !x.fournisseur && ["salaire", "heures_sup", "avance"].includes(k) ? "LS Logistic & Transport (personnel)" : x.fournisseur;
     return {
       ...x, type: k, camions, fournisseur, groupeActif: peutEtreGroupe(k) && x.groupeActif,
-      service: nt.service || x.service, lignes: memeForme ? x.lignes : [ligneVide(k, config)],
+      service: serviceImpose || nt.service || x.service, lignes: memeForme ? x.lignes : [ligneVide(k, config)],
     };
   });
   const majLigne = (i, l) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? l : y)) }));
@@ -205,10 +211,10 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     if (!window.confirm("Effacer le formulaire ?")) return;
     setF(formulaireVide(config, utilisateur.nom));
     setPhotos([]);
-    ecrireBrouillon(null);
+    ecrireBrouillon(null, cleBrouillon);
   };
 
-  const horsCouloir = !modif && achatMaintenanceHorsCouloir(v);
+  const horsCouloir = (!modif && achatMaintenanceHorsCouloir(v)) || demandeHorsModuleHse(utilisateur.roles, v);
   // Point 15 : justificatif en retard de plus de 48 h → plus de nouvelle demande (le serveur le vérifie aussi)
   const retard = modif ? [] : justificatifsEnRetard(toutes, utilisateur?.uid);
   const envoyer = async () => {
@@ -230,7 +236,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         onEnvoyee(modif.id);
       } else {
         const r = await commandeCaisse("creerDemande", { v: vc, photos: refs });
-        ecrireBrouillon(null);
+        ecrireBrouillon(null, cleBrouillon);
         onToast(`Demande ${r.num} envoyée — ${r.etape}`);
         onEnvoyee(r.id);
       }
@@ -272,10 +278,19 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Champ label="Service" requis>
+            {serviceImpose ? <div className={`${classeChamp} bg-slate-50 font-bold text-slate-700`}>{libelleService || serviceImpose}</div> : (
             <Select value={f.service} onChange={(e) => set("service", e.target.value)} className={classeChamp}>
               {config.services.map((s) => <option key={s.nom}>{s.nom}</option>)}
-            </Select>
+            </Select>)}
           </Champ>
+          {estServiceHse(f) && (
+            <Champ label="Poste de dépense HSE" requis>
+              <Select value={f.posteHse || ""} onChange={(e) => set("posteHse", e.target.value)} className={`${classeChamp} ${!f.posteHse ? "!border-red-300" : ""}`} recherche>
+                <option value="">— Choisir le poste —</option>
+                {[...new Set([...postesHse(config), ...(f.posteHse ? [f.posteHse] : [])])].map((p) => <option key={p} value={p}>{p}</option>)}
+              </Select>
+            </Champ>
+          )}
           <Champ label="Site(s)" requis>
             <ChoixSites valeurs={f.sites || []} sites={config.sites} onChange={(l) => set("sites", l)} />
           </Champ>
@@ -438,7 +453,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
       </Carte>
 
       {horsCouloir && (
-        <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-900 font-bold">⛔ {MESSAGE_ACHAT_PAR_LA_MAINTENANCE}</div>
+        <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-900 font-bold">⛔ {demandeHorsModuleHse(utilisateur.roles, v) ? MESSAGE_HSE_PAR_LE_MODULE : MESSAGE_ACHAT_PAR_LA_MAINTENANCE}</div>
       )}
       {estDemandeMaintenance(v) && !horsCouloir && (
         <div className="rounded-xl border-2 border-purple-200 bg-purple-50 p-3 text-sm text-purple-950">

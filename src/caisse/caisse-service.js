@@ -202,3 +202,9 @@ export async function envoyerProforma(file) {
 
 /** Action serveur sur la caisse (voir COMMANDES_CAISSE dans functions/caisse.js) */
 export const commandeCaisse = (type, data) => appeler(type, data);
+
+/** Module HSE (04/11/2026) : toutes les demandes du service HSE (comptabilité, Direction, support : ils voient toutes les demandes) */
+export function suivreDemandesService(service, callback, onErreur) {
+  return onSnapshot(query(collection(db, "demandes"), where("service", "==", service)),
+    (snap) => callback(versListe(snap)), (err) => { console.error(`Demandes ${service} :`, err); onErreur?.(err); });
+}

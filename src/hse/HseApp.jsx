@@ -1,0 +1,96 @@
+// =============================================================
+// Module HSE (demande du SAF du 04/11/2026, « Demande_David_Chauffeur_RH_Module_HSE ») — sur le modèle de la
+// Maintenance : les comptes HSE (ASSERO MARTIN…) créent ici leurs demandes de paiement, et nulle part ailleurs (le
+// serveur refuse au profil HSE toute demande hors service HSE). Chaque demande est directement une demande de la Caisse,
+// service « HSE », avec un poste de dépense HSE (liste complétable dans Caisse > Paramètres > Listes) : même circuit,
+// même numéro, pièce justificative (facture, reçu d'achat, reçu de prestation) après le paiement.
+// Droits : chaque HSE voit ses demandes ; la comptabilité (RAF, CAISSE), la Direction et le support voient tout le module
+// (consultation, synthèse par poste et seuil du tableau de bord des dépenses).
+// =============================================================
+import React, { useEffect, useMemo, useState } from "react";
+import { User, ShieldCheck } from "lucide-react";
+import { doc, onSnapshot } from "firebase/firestore";
+import { db } from "../firebase";
+import Logo from "../Logo";
+import { Carte } from "../caisse/ui";
+import PaiementsRH from "../rh/PaiementsRH";
+import { bornesDepenses, depensesHseParPoste, fusionnerSeuils } from "../../functions/shared/financier/depenses.js";
+
+/** Qui ouvre le module : profil HSE (demandeur), comptabilité, Direction, support */
+export const accesHse = (s) => !!(s?.support || ["HSE", "RAF", "CAISSE", "DG"].includes(s?.roleCaisse));
+const voitTout = (s) => !!(s?.support || ["RAF", "CAISSE", "DG"].includes(s?.roleCaisse));
+
+const pad = (n) => String(n).padStart(2, "0");
+const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fcfa = (n) => `${Math.round(Number(n) || 0).toLocaleString("fr-FR")} F`;
+
+function useSeuils() {
+  const [s, setS] = useState(fusionnerSeuils(null));
+  useEffect(() => onSnapshot(doc(db, "fin_config", "seuils"), (x) => setS(fusionnerSeuils(x.exists() ? x.data() : null)), () => {}), []);
+  return s;
+}
+
+/** Synthèse du mois par poste HSE, avec le seuil mensuel du tableau de bord des dépenses */
+function SyntheseMois({ demandes }) {
+  const seuils = useSeuils();
+  const [mois, setMois] = useState(aujourdhui().slice(0, 7));
+  const bornes = bornesDepenses("mois", `${mois}-01`);
+  const s = useMemo(() => depensesHseParPoste(demandes, bornes), [demandes, bornes.du, bornes.au]);
+  const atteint = s.total >= seuils.mois;
+  return (
+    <Carte titre="Dépenses HSE du mois par poste">
+      <div className="flex items-center gap-2">
+        <input type="month" value={mois} onChange={(e) => e.target.value && setMois(e.target.value)} className="px-2 py-1.5 rounded-lg border-2 border-slate-200 text-sm" />
+        <span className="text-xs text-slate-500">{s.nombre} demande(s) en attente, validées ou payées</span>
+      </div>
+      <div className={`rounded-xl p-3 border-2 ${atteint ? "bg-red-50 border-red-300" : "bg-slate-50 border-slate-200"}`}>
+        <div className="text-xs font-bold text-slate-500 uppercase">Total HSE</div>
+        <div className={`text-2xl font-black ${atteint ? "text-red-700" : "text-slate-900"}`}>{fcfa(s.total)}</div>
+        <div className={`text-xs font-bold ${atteint ? "text-red-700" : "text-slate-500"}`}>{atteint ? "⚠ Seuil mensuel atteint" : "Seuil mensuel"} : {fcfa(seuils.mois)}</div>
+      </div>
+      {s.postes.length > 0 && (
+        <ul className="divide-y divide-slate-100">
+          {s.postes.map((p) => (
+            <li key={p.poste} className="py-1.5 flex items-center gap-2 text-sm">
+              <span className="flex-1 min-w-0 truncate">{p.poste}</span>
+              <span className="text-xs text-slate-500">{p.nombre}</span>
+              <b className="w-28 text-right">{fcfa(p.total)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-[11px] text-slate-500">Mêmes chiffres que le service HSE du tableau de bord des dépenses (Financier &gt; Dépenses), à la date de création des demandes.</p>
+    </Carte>
+  );
+}
+
+export default function HseApp({ session, onMenu, onToast }) {
+  const tout = voitTout(session);
+  return (
+    <div className="min-h-screen bg-slate-50 pb-24">
+      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={32} /></div>
+            <div className="min-w-0">
+              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
+              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">HSE</div>
+            </div>
+          </div>
+          <button onClick={onMenu} title="Mon compte" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[55vw]">
+            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
+          </button>
+        </div>
+      </header>
+      <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+        <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><ShieldCheck className="w-6 h-6" /> Dépenses HSE</h2>
+        {!accesHse(session) ? (
+          <Carte titre="Accès"><p className="text-sm text-slate-700">Module réservé au profil HSE, à la comptabilité et à la Direction.</p></Carte>
+        ) : (
+          <PaiementsRH session={session} onToast={onToast} serviceImpose="HSE" libelleService="HSE" tout={tout} peutCreer={session.roleCaisse === "HSE"}
+            avant={tout ? (mes) => <SyntheseMois demandes={mes} /> : null} />
+        )}
+      </main>
+    </div>
+  );
+}

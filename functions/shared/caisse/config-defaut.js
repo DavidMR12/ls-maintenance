@@ -298,6 +298,18 @@ export const CONFIG_DEFAUT = {
     "Maintenancier",
     "Chauffeur"
   ],
+  "postesHse": [
+    "EPI / équipements de protection",
+    "Visites médicales / aptitude",
+    "Formation & sensibilisation sécurité",
+    "Matériel sécurité (extincteurs, trousses, signalisation)",
+    "Audits & certifications HSE",
+    "Divers HSE",
+    "Logement / hébergement",
+    "Heures supplémentaires / primes",
+    "Per diem / déplacement",
+    "Frais de mission"
+  ],
   "modes": [
     "Mobile money (Wave)",
     "Espèces",

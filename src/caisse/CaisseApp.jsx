@@ -244,8 +244,15 @@ export default function CaisseApp({ session, onMenu, onToast }) {
           <ListeDemandes {...contexte} mois={mois} setMois={setMois} duMois={duMoisVu} filtre={filtre} setFiltre={setFiltre}
             onOuvrir={ouvrir} onNouvelle={() => aller("nouvelle")} />
         )}
-        {vue === "nouvelle" && (
-          <NouvelleDemande {...contexte} key={modif?.id || "nouvelle"} modif={modif} online={online}
+        {/* Module HSE (SAF, 04/11/2026) : le profil HSE crée ses demandes dans le module HSE, nulle part ailleurs */}
+        {vue === "nouvelle" && session.roleCaisse === "HSE" && !modif && (
+          <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 space-y-1">
+            <b className="block text-base">Vos demandes se font dans le module HSE</b>
+            <p>Revenez au portail (menu de votre compte) et ouvrez la tuile « HSE » : la demande arrivera ici, dans la Caisse, au service HSE.</p>
+          </div>
+        )}
+        {vue === "nouvelle" && !(session.roleCaisse === "HSE" && !modif) && (
+          <NouvelleDemande {...contexte} key={modif?.id || "nouvelle"} modif={modif} online={online} serviceImpose={session.roleCaisse === "HSE" ? "HSE" : undefined}
             onAnnuler={() => (modif ? ouvrir(modif.id) : aller("liste"))}
             onEnvoyee={(id) => { setModif(null); ouvrir(id); }} />
         )}

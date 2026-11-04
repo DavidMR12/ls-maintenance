@@ -66,6 +66,7 @@ function CarteAchat({ d, session, onOuvrir }) {
           <div className="min-w-0">
             <div className="font-black text-base text-slate-900 truncate">{estPrestation(d) ? "🛠 " : "🚚 "}{d.immat}{d.urgence !== "normale" ? <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] align-middle">{URGENCES[d.urgence]}</span> : null}</div>
             <div className="text-xs text-slate-600 truncate">{d.id} · {d.site} · {d.lignes?.length || 0} ligne(s) · {d.demandeur?.nom}</div>
+            <div className="text-xs truncate">Chauffeur : {d.chauffeur ? <b>{d.chauffeur}</b> : <span className="text-slate-400 italic">non renseigné</span>}</div>
           </div>
           <div className="text-right shrink-0"><div className="text-lg font-black text-slate-900">{formatF(totalDemande(d))}</div><Pastille d={d} /></div>
         </div>
@@ -98,7 +99,7 @@ function useReferentiel(nom, champ) {
 }
 
 // ---------------------------------------------------------------- Liste
-export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], preset, onBack, onToast }) {
+export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], preset, ouvrir, onBack, onToast }) {
   const demandes = useDemandesPieces();
   const articles = useArticles();
   const { gabarits } = useGabarits();
@@ -108,7 +109,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   const [type, setType] = useState(preset?.typeDemande === "prestation" ? "prestation" : "pieces");
   const [form, setForm] = useState(preset ? { ...preset } : null);
   // Lien direct vers une demande (« /?module=maintenance&vue=pieces&pdr=PDR-… », depuis la fiche Caisse)
-  const [ouverte, setOuverte] = useState(() => new URLSearchParams(window.location.search).get("pdr"));
+  const [ouverte, setOuverte] = useState(() => ouvrir || new URLSearchParams(window.location.search).get("pdr"));
   const [referentiel, setReferentiel] = useState(false);
   if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const tous = demandes;

@@ -25,7 +25,7 @@ import {
   COMPTES, compteDuMode, soldeWaveInsuffisant,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
   ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui, MAX_PROFORMAS,
-  achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE,
+  achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE, demandeHorsModuleHse, MESSAGE_HSE_PAR_LE_MODULE,
 } from "./shared/caisse/index.js";
 import { justificatifsExiges } from "./shared/justificatifs.js";
 import { planningSiBlocage, casesDesMois } from "./planning.js";
@@ -98,6 +98,8 @@ async function creerDemande(request) {
   const config = await lireConfig();
   const photos = photosPropres(request.data?.photos, now);
   if (achatMaintenanceHorsCouloir(v)) throw new ErreurCaisse("failed-precondition", MESSAGE_ACHAT_PAR_LA_MAINTENANCE);
+  // Module HSE (SAF, 04/11/2026) : le profil HSE ne crée que des demandes du service HSE
+  if (demandeHorsModuleHse(u.roles, v)) throw new ErreurCaisse("failed-precondition", MESSAGE_HSE_PAR_LE_MODULE);
   await controlerPlanningNourriture(v);
   // Point 15 : justificatif en retard de plus de 48 h → nouvelles demandes bloquées
   if (u.uid) {
@@ -482,8 +484,10 @@ async function controlerPlanningNourriture(v) {
 const modifierDemande = async (request) => {
   await controlerPlanningNourriture(valeursPropres(request.data?.v, Date.now()));
   const autres = await demandesRecentes(request.data?.v?.date);
-  return agir(request, (d, u, config, now) =>
-    modifier(d, valeursPropres(request.data?.v, now), u, config, { now, nouvellesPhotos: photosPropres(request.data?.photos, now), autres }));
+  return agir(request, (d, u, config, now) => {
+    if (demandeHorsModuleHse(u.roles, request.data?.v)) throw new ErreurCaisse("failed-precondition", MESSAGE_HSE_PAR_LE_MODULE);
+    return modifier(d, valeursPropres(request.data?.v, now), u, config, { now, nouvellesPhotos: photosPropres(request.data?.photos, now), autres });
+  });
 };
 
 const annulerDemande = (request) => agir(request, (d, u, config, now) =>

@@ -17,7 +17,7 @@ const TYPES_CIRCUIT_N1 = ["ration", "transport", "route"];
 const circuitImpose = (k) => (k === "salaire" || k === "transport_admin" ? CIRCUIT_SALAIRE
   : TYPES_CIRCUIT_N1.includes(k) ? CIRCUIT_TRANSPORT_RATION : null);
 
-const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques", "postesRation", "destinatairesRepetition"];
+const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques", "postesRation", "postesHse", "destinatairesRepetition"];
 
 /** Configuration complète : valeurs enregistrées, complétées par les valeurs par défaut */
 export function fusionnerConfig(enregistree) {
@@ -102,6 +102,7 @@ export function validerConfig(saisie) {
     destinatairesRepetition: listeTextes(c.destinatairesRepetition).map((x) => x.toUpperCase()),
     postesRation: listeTextes(c.postesRation).filter((x) => !/^autre/i.test(x)).length
       ? listeTextes(c.postesRation).filter((x) => !/^autre/i.test(x)) : [...CONFIG_DEFAUT.postesRation],
+    postesHse: listeTextes(c.postesHse).length ? listeTextes(c.postesHse) : [...CONFIG_DEFAUT.postesHse],
     equipe: [],
   };
   if (!config.modes.length) erreurs.push("Au moins un mode de paiement.");

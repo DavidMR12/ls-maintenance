@@ -67,6 +67,19 @@ const TABLE = {
   avance: ["Avance sur salaire", "Avance sur salaire", "AVANCE SUR SALAIRE"],
   sante: { HSE: ["Frais médicaux", "Soins médicaux", "soins médicaux"], "*": null },
 };
+/** Poste de dépense HSE (module HSE, 04/11/2026) → [poste, catégorie, type] des listes du tableau de bord */
+const POSTES_HSE_TDB = {
+  "EPI / équipements de protection": ["EPI / équipements de protection", "EPI / équipements de protection", "EPI"],
+  "Visites médicales / aptitude": ["Visites médicales / aptitude", "Visites médicales / aptitude", "visite médicale"],
+  "Formation & sensibilisation sécurité": ["Formation & sensibilisation sécurité", "Formation & sensibilisation sécurité", "formation"],
+  "Matériel sécurité (extincteurs, trousses, signalisation)": ["Matériel sécurité (extincteurs, trousses, signalisation)", "Matériel sécurité (extincteurs, trousses, signalisation)", "équipement"],
+  "Audits & certifications HSE": ["Audits & certifications HSE", "Divers HSE", "autre"],
+  "Divers HSE": ["Divers HSE", "Divers HSE", "autre"],
+  "Logement / hébergement": ["Logement / hébergement", "Hébergement / hôtel", "hôtel"],
+  "Heures supplémentaires / primes": ["Heures supplémentaires / primes", "Heures supplémentaires / primes", "HEURE SUPPLEMENTAIRE"],
+  "Per diem / déplacement": ["Per diem / déplacement", "Per diem mission", "per diem"],
+  "Frais de mission": ["Frais de mission", "Frais de mission", "Frais de mission"],
+};
 /** Repli par service (nature inconnue, ou poste absent de l'onglet du service) */
 const DIVERS = {
   Opération: ["Per diem / déplacement", "divers opération", "autre"], HSE: ["Divers HSE", "Divers HSE", "autre"],
@@ -89,6 +102,11 @@ export function classementTdb(d) {
     return { nature: "Ration", poste: "Ration personnel administratif", categorie: "Ration / restauration", type: "Personnel", verifier: false };
   }
   if (k === "transport_admin") return { nature: "Dépense", ...trio(["transport ", "transport", "transport"], service, postesService) };
+  // Module HSE : le poste de dépense choisi l'emporte (poste ajouté par l'administrateur : « Divers HSE », à vérifier)
+  if (service === "HSE" && d.posteHse) {
+    const p = POSTES_HSE_TDB[d.posteHse] || (postesService.includes(d.posteHse) ? [d.posteHse, "Divers HSE", "autre"] : null);
+    return { nature: "Dépense", ...trio(p, service, postesService) };
+  }
   const t = TABLE[k];
   const choix = t && !Array.isArray(t) ? (t[service] !== undefined ? t[service] : t["*"]) : t;
   return { nature: "Dépense", ...trio(choix, service, postesService) };

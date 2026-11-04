@@ -77,6 +77,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     ["Camion(s) / engin(s)", listeCamions(d).length ? listeCamions(d).map((c) => (getEngin(c) ? `${c} (${getEngin(c).marque})` : c)).join(", ") : "—"], ["Palier", d.palier || ""],
     ["Fournisseur / prestataire", d.fournisseur || "— manquant"],
     d.chauffeur && ["Chauffeur présent sur le camion", d.chauffeur],
+    d.posteHse && ["Poste de dépense HSE", d.posteHse],
     d.modele && ["Véhicule", d.modele], d.cause && ["Cause", d.cause], d.devis && ["Devis comparés", d.devis],
   ].filter(Boolean);
 

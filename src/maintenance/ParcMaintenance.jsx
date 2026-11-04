@@ -81,7 +81,7 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
     ...(session?.support || ["DG", "RAF", "TECH"].includes(session?.roleCaisse) || session?.roleMaintenance === "responsable"
       ? [["direction_pieces", "Pièces : vue Direction", LayoutDashboard, "from-slate-800 to-slate-900", () => onVue("direction_pieces")]] : []),
     // SAF, 29/10/2026 : chauffeurs les plus concernés par des pannes (responsable Maintenance, comptabilité, Direction)
-    ...(voitPannesChauffeurs(session) ? [["chauffeurs_pannes", "Pannes par chauffeur", UserX, "from-red-700 to-red-800", () => onVue("chauffeurs_pannes")]] : []),
+    ...(voitPannesChauffeurs(session) ? [["chauffeurs_pannes", "Pannes et achats par chauffeur", UserX, "from-red-700 to-red-800", () => onVue("chauffeurs_pannes")]] : []),
     // 04/11/2026 : registre de la flotte, géré par les superviseurs (consultation pour les autres)
     ["flotte", "Flotte : camions et engins", Truck, "from-ls-blue-600 to-ls-blue-800", () => onVue("flotte")],
     ["bt", "Bons de travail", ClipboardList, "from-ls-blue-600 to-ls-blue-700", () => onVue("open")],

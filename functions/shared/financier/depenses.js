@@ -108,3 +108,20 @@ export function seuilsFranchis(avant, apres, autres, seuils) {
   return res;
 }
 export const cleAlerteDepense = (a) => `${a.type}_${a.du}_${a.service.normalize("NFD").replace(/[^A-Za-z0-9]/g, "")}`;
+
+/**
+ * Module HSE (demande du SAF du 04/11/2026) : dépenses du service HSE de la période par poste de dépense HSE
+ * (poste absent des anciennes demandes : « Poste non précisé ») ; [{ poste, nombre, total }] du plus gros au plus petit.
+ */
+export function depensesHseParPoste(demandes, { du, au }) {
+  const l = (demandes || []).filter((d) => estDepense(d) && groupeService(d.service) === "HSE" && dateDepense(d) >= du && dateDepense(d) <= au);
+  const m = new Map();
+  for (const d of l) {
+    const p = String(d.posteHse || "").trim() || "Poste non précisé";
+    const g = m.get(p) || { poste: p, nombre: 0, total: 0 };
+    g.nombre++; g.total += Number(d.total) || 0;
+    m.set(p, g);
+  }
+  const postes = [...m.values()].sort((a, b) => b.total - a.total || a.poste.localeCompare(b.poste, "fr"));
+  return { postes, total: postes.reduce((s, g) => s + g.total, 0), nombre: l.length };
+}

@@ -174,7 +174,7 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
 
       <Carte titre="Listes (une valeur par ligne)">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {[["modes", "Modes de paiement"], ["postesRation", "Postes des rations (« Autre » est toujours proposé)"], ["destinatairesRepetition", "Alertes « achat répété » : noms des comptes prévenus (Direction technique, HSE)"], ["modeles", "Modèles de véhicules"], ["pneuMarques", "Marques de pneus"], ["pneuDims", "Dimensions de pneus"]].map(([k, l]) => (
+          {[["modes", "Modes de paiement"], ["postesRation", "Postes des rations (« Autre » est toujours proposé)"], ["postesHse", "Postes de dépense HSE (module HSE)"], ["destinatairesRepetition", "Alertes « achat répété » : noms des comptes prévenus (Direction technique, HSE)"], ["modeles", "Modèles de véhicules"], ["pneuMarques", "Marques de pneus"], ["pneuDims", "Dimensions de pneus"]].map(([k, l]) => (
             <Champ key={k} label={l}>
               <textarea rows={6} value={lignes(c[k])} onChange={(e) => maj((y) => { y[k] = e.target.value.split("\n"); })}
                 onBlur={() => maj((y) => { y[k] = versListe(lignes(y[k])); })} className={`${classeChamp} font-mono text-xs`} />
@@ -245,6 +245,7 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
   const [ajout, setAjout] = useState(false);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
+  const [siteF, setSiteF] = useState("");
   const [edition, setEdition] = useState(null);
   const chauffeursSeulement = lectureSeule && ajoutPersonne === "chauffeurs";
   const toutesCategories = [...new Set([...(personnel?.personnel || []).map((p) => p.categorie), "CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"])].filter(Boolean).sort();
@@ -262,8 +263,9 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
   const doublons = new Set();
   const vus = new Map();
   liste.forEach((p) => { const k = cleMotsTries(p.nom); if (vus.has(k)) { doublons.add(p.nom); doublons.add(vus.get(k)); } else vus.set(k, p.nom); });
+  const sitesListe = [...new Set(liste.map((p) => siteDuPersonnel(p.site) || "—"))].sort((a, b) => (a === "—") - (b === "—") || a.localeCompare(b, "fr"));
   const lignesVues = trierPersonnel(liste)
-    .filter((p) => (!cat || p.categorie === cat) && (!q.trim() || correspondRecherche({ libelle: p.nom, detail: [p.poste, p.categorie, siteDuPersonnel(p.site)].join(" ") }, q)));
+    .filter((p) => (!cat || p.categorie === cat) && (!siteF || (siteDuPersonnel(p.site) || "—") === siteF) && (!q.trim() || correspondRecherche({ libelle: p.nom, detail: [p.poste, p.categorie, siteDuPersonnel(p.site)].join(" ") }, q)));
 
   const charger = async () => {
     setEnCours(true);
@@ -317,11 +319,15 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
       )}
       {liste.length > 0 && (
         <div className="space-y-2">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un nom, un poste, un site…" className={`${classeChamp} w-full`} />
           <div className="flex gap-2">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un nom, un poste, un site…" className={`${classeChamp} flex-1`} />
-            <Select value={cat} onChange={(e) => setCat(e.target.value)} className={`${classeChamp} max-w-[45%]`} aria-label="Catégorie">
+            <Select value={cat} onChange={(e) => setCat(e.target.value)} className={`${classeChamp} flex-1 min-w-0`} aria-label="Catégorie" recherche>
               <option value="">Toutes les catégories</option>
               {toutesCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </Select>
+            <Select value={siteF} onChange={(e) => setSiteF(e.target.value)} className={`${classeChamp} flex-1 min-w-0`} aria-label="Site" recherche>
+              <option value="">Tous les sites</option>
+              {sitesListe.map((x) => <option key={x} value={x}>{x === "—" ? "Sans site" : x}</option>)}
             </Select>
           </div>
           <Tableau lignes={lignesVues} cle={(p) => p.nom} vide="Aucune personne trouvée." largeurMin={560} hauteurMax={420}
