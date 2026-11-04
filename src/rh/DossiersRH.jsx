@@ -20,6 +20,7 @@ import {
   envoyerFichierDossier, ouvrirPieceDossier, commandeRH,
 } from "./rh-service";
 import { TracabiliteSalarie, SignauxRouges, PointagesARegulariser } from "./TracabiliteRH";
+import { HistoriqueSalarie } from "./HistoriqueRH";
 import { nettoyerLigneContrat, controlerContrat, etatContrat, joursAvantFin, ETATS_CONTRAT, TYPES_CONTRAT, fichesProches } from "../../functions/shared/rh/contrats.js";
 import { lireXlsx, lireCsv } from "./lireXlsx";
 
@@ -531,6 +532,7 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
         <button onClick={() => setDepot({})} className="mt-2 w-full py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Ajouter une pièce</button>
       </Carte>
       <PiecesParRubrique siennes={siennes} referentiel={referentiel} gestion onToast={onToast} onNouvelleVersion={(p) => setDepot(p)} />
+      <HistoriqueSalarie key={s.matricule} matricule={s.matricule} nom={s.nom} onToast={onToast} />
       <TracabiliteSalarie matricule={s.matricule} onToast={onToast} />
       <Carte titre="Historique de la fiche">
         {(s.histo || []).slice().reverse().map((h, i) => (

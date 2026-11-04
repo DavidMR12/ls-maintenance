@@ -149,3 +149,21 @@ describe("RH1 — pièces", () => {
     expect(envoyes.at(-1).data.corps).not.toMatch(/KOUASSI|permis/i); // pas de donnée sensible sur l'écran verrouillé
   });
 });
+
+describe("Historique complet du salarié (04/11/2026)", () => {
+  it("pointages, rations nominatives, dépenses ; réservé aux gestionnaires RH ; consultation tracée", async () => {
+    await C.initialiserSalariesRH(req("oumou", {}));
+    const jour = new Date().toISOString().slice(0, 10);
+    ecrire("pointage_jours/j1", { nom: "KOUASSI JEAN", uid: "jean", date: jour, site: "Tongon", situation: "en_fonction_camion" });
+    ecrire("demandes/d1", { num: "LS-1", type: "ration", typeNom: "Ration", benef: "YAO PAUL", demandeur: { uid: "paul" }, date: jour, total: 6000, statut: "valide",
+      paiement: { at: Date.now(), mode: "Wave" }, lignes: [{ benef: "KOUASSI JEAN", mt: 3000 }, { benef: "AUTRE", mt: 3000 }] });
+    ecrire("entries/e1", { type: "panne", chauffeur_nom: "KOUASSI JEAN", camion: "443WWCI01", ts: Date.now(), description: "Fuite" });
+    await expect(C.historiqueSalarieRH(req("paul", { matricule: "LS-0001" }))).rejects.toMatchObject({ code: "permission-denied" });
+    const r = await C.historiqueSalarieRH(req("oumou", { matricule: "LS-0001" }));
+    expect(r.totaux).toMatchObject({ journees: 1, travail: 1, verse: 3000 });
+    expect(r.depenses.map((d) => d.nature)).toEqual(["Panne"]);
+    const p = await C.historiqueSalarieRH(req("oumou", { matricule: "LS-0003" })); // YAO PAUL, superviseur du lot
+    expect([p.versements.length, p.depenses.map((d) => d.montant)]).toEqual([0, [6000]]);
+    expect(docs("rh_audit").filter((a) => a.action === "historique").length).toBe(2);
+  });
+});

@@ -201,4 +201,5 @@ export const ACTIONS_AUDIT = {
   creation_salarie: "Création de la fiche", modification_salarie: "Modification de la fiche", depot: "Dépôt d'une pièce",
   nouvelle_version: "Nouvelle version", verification: "Pièce validée", rejet: "Pièce rejetée", archivage: "Pièce archivée",
   ouverture: "Ouverture d'un fichier", numero: "Consultation du numéro complet", referentiel: "Référentiel des pièces modifié", export: "Export",
+  historique: "Consultation de l'historique (pointages, sommes, dépenses)",
 };

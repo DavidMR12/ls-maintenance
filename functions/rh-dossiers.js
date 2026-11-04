@@ -27,6 +27,7 @@ import {
 import { fusionnerConfigRH, peutParametrerRH } from "./shared/rh/index.js";
 import { nettoyerLigneContrat, controlerContrat, groupeContrat, alerteContratDue, cleAlerteContrat, joursAvantFin, TYPES_CONTRAT } from "./shared/rh/contrats.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
+import { historiqueSalarie } from "./shared/rh/historique.js";
 
 const db = () => getFirestore();
 class ErreurRH extends Error {
@@ -489,7 +490,39 @@ async function acquitterAlerteRH(request) {
   return { ok: true };
 }
 
+// ---------------------------------------------------------------- Historique complet (04/11/2026)
+/**
+ * Pointages, sommes reçues et dépenses créées ou rattachées d'un salarié, sur les 12 derniers mois, lus dans le
+ * Pointage, la Caisse et la Maintenance (aucune copie) ; consultation tracée dans le journal d'audit.
+ */
+export const MOIS_HISTORIQUE = 12;
+async function historiqueSalarieRH(request) {
+  const { u } = await gestionnaire(request);
+  const matricule = texte(request.data?.matricule, 20);
+  const fiche = await db().doc(`rh_salaries/${matricule}`).get();
+  if (!matricule || !fiche.exists) refus("Salarié introuvable.", "not-found");
+  const s = fiche.data();
+  const compte = s.uid ? (await db().doc(`utilisateurs/${s.uid}`).get()).data() : null;
+  const depuis = new Date(Date.now() - MOIS_HISTORIQUE * 31 * 86400000).toISOString().slice(0, 10);
+  const lire = async (q) => (await q.get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const [jours, demandes, entries, mntDemandes] = await Promise.all([
+    lire(db().collection("pointage_jours").where("date", ">=", depuis)),
+    lire(db().collection("demandes").where("date", ">=", depuis)),
+    lire(db().collection("entries").where("type", "in", ["panne", "incident_pneu", "reparation"])),
+    lire(db().collection("mnt_demandes")),
+  ]);
+  const h = historiqueSalarie({ nom: s.nom, uid: s.uid || null, autresNoms: compte?.nom ? [compte.nom] : [] },
+    { jours, demandes, entries, mntDemandes: mntDemandes.filter((m) => !m.creeLe || m.creeLe >= Date.parse(depuis)) });
+  const recent = (l) => l.filter((x) => !x.date || x.date >= depuis).slice(0, 500);
+  const [pointages, versements, depenses] = [recent(h.pointages), recent(h.versements), recent(h.depenses)];
+  await auditer(u, "historique", `rh_salaries/${matricule}`, { matricule });
+  return { ok: true, depuis, matricule, nom: s.nom, pointages, versements, depenses,
+    totaux: { journees: pointages.length, travail: pointages.filter((p) => p.travail).length, sites: [...new Set(pointages.map((p) => p.site).filter(Boolean))],
+      verse: versements.reduce((t, v) => t + v.montant, 0), depenses: depenses.reduce((t, x) => t + (x.montant || 0), 0) } };
+}
+
 export const COMMANDES_RH_DOSSIERS = {
+  historiqueSalarieRH,
   initialiserSalariesRH, creerSalarieRH, modifierSalarieRH, deposerPieceRH, verifierPieceRH, archiverPieceRH, ouvrirPieceRH, voirNumeroRH,
   enregistrerReferentielRH, tracerExportRH, acquitterAlerteRH, importerContratsRH, enregistrerContratRH, marquerCommunautairesRH,
 };
