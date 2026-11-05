@@ -17,9 +17,13 @@ import { Carte } from "../caisse/ui";
 import PaiementsRH from "../rh/PaiementsRH";
 import { bornesDepenses, depensesHseParPoste, fusionnerSeuils } from "../../functions/shared/financier/depenses.js";
 
-/** Qui ouvre le module : profil HSE (demandeur), comptabilité, Direction, support */
-export const accesHse = (s) => !!(s?.support || ["HSE", "RAF", "CAISSE", "DG"].includes(s?.roleCaisse));
-const voitTout = (s) => !!(s?.support || ["RAF", "CAISSE", "DG"].includes(s?.roleCaisse));
+/**
+ * Qui ouvre le module : profil HSE (demandeur), comptabilité, Direction, support, et le service RH (habilitées RH du
+ * module RH, demande de David du 05/11/2026) qui crée des demandes HSE et voit toutes celles du service.
+ */
+const estRhHabilite = (s, configRH) => !!s?.uid && !!s?.roleCaisse && (configRH?.habiliteUids || []).includes(s.uid);
+export const accesHse = (s, configRH) => !!(s?.support || ["HSE", "RAF", "CAISSE", "DG"].includes(s?.roleCaisse) || estRhHabilite(s, configRH));
+const voitTout = (s, configRH) => !!(s?.support || ["RAF", "CAISSE", "DG"].includes(s?.roleCaisse) || estRhHabilite(s, configRH));
 
 const pad = (n) => String(n).padStart(2, "0");
 const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -65,8 +69,8 @@ function SyntheseMois({ demandes }) {
   );
 }
 
-export default function HseApp({ session, onMenu, onToast }) {
-  const tout = voitTout(session);
+export default function HseApp({ session, configRH, onMenu, onToast }) {
+  const tout = voitTout(session, configRH);
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
       <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
@@ -85,8 +89,8 @@ export default function HseApp({ session, onMenu, onToast }) {
       </header>
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><ShieldCheck className="w-6 h-6" /> Dépenses HSE</h2>
-        {!accesHse(session) ? (
-          <Carte titre="Accès"><p className="text-sm text-slate-700">Module réservé au profil HSE, à la comptabilité et à la Direction.</p></Carte>
+        {!accesHse(session, configRH) ? (
+          <Carte titre="Accès"><p className="text-sm text-slate-700">Module réservé au profil HSE, au service RH, à la comptabilité et à la Direction.</p></Carte>
         ) : (
           <PaiementsRH session={session} onToast={onToast} serviceImpose="HSE" libelleService="HSE" tout={tout} peutCreer
             avant={tout ? (mes) => <SyntheseMois demandes={mes} /> : null} />
