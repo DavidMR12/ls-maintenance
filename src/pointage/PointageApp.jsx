@@ -25,8 +25,9 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   SITUATIONS, MOTIFS_SANS_CAMION, ETATS_JOUR, situationDe, controlerDeclaration, horloge, clePersonne,
   cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, controlerFinDeJournee, ecartCompteur,
-  participantsDe, attendusPilote, avecComptes, avecChauffeursDuPersonnel, membreConnecte, lecteurPointage, dernierSite, estResponsableNomme,
+  participantsDe, attendusPilote, avecComptes, avecChauffeursDuPersonnel, membreConnecte, lecteurPointage, dernierSite, estResponsableNomme, avecCoordinateurs,
 } from "../../functions/shared/pointage/index.js";
+import { suivreConfigOps } from "../operations/operations-service";
 import { rapprochementPointage } from "../../functions/shared/operations/index.js";
 import { jourAvecAttente } from "../../functions/shared/pointage/attente.js";
 import { pointer, suivreAttente, synchroniserPointage } from "./attente-service";
@@ -67,7 +68,11 @@ export function accesPointage(session, config, docsEquipes, { inscrit = false, h
 }
 
 export default function PointageApp({ session, onMenu, onToast }) {
-  const [config, setConfig] = useState(null);
+  const [configBrute, setConfig] = useState(null);
+  // Coordinateurs des Opérations = responsables du Pointage (05/11/2026) ; les Réglages gardent la liste enregistrée
+  const [cfgOps, setCfgOps] = useState(null);
+  useEffect(() => suivreConfigOps(setCfgOps), []);
+  const config = useMemo(() => configBrute && avecCoordinateurs(configBrute, cfgOps), [configBrute, cfgOps]);
   const [equipes, setEquipes] = useState([]);
   useEffect(() => suivreConfigPointage(setConfig), []);
   useEffect(() => suivreEquipes(setEquipes), []);
@@ -150,7 +155,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
         )}
         {!verrou && vueActive === "equipe" && <EquipeDuJour session={session} admin={admin || nommee || lecteur} lecture={lecteur} participants={participants} sites={sites} onToast={onToast} />}
         {!verrou && enLigne && vueActive === "rations" && <Rations session={session} sites={sites} sitesPilotes={config.sitesPilotes} onToast={onToast} />}
-        {!verrou && vueActive === "reglages" && <Reglages config={config} participants={tousLesParticipants} attendus={participants.length} onToast={onToast} />}
+        {!verrou && vueActive === "reglages" && <Reglages config={configBrute} participants={tousLesParticipants} attendus={participants.length} onToast={onToast} />}
       </main>
 
       {vues.length > 1 && (

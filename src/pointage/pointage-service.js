@@ -44,10 +44,15 @@ export function suivreMesJours(uid, callback) {
 
 /** Journées d'une date : celles de mes équipes (responsable), ou toutes (Direction) */
 export function suivreJoursDuJour(date, uidResponsable, callback) {
-  const q = uidResponsable
-    ? query(collection(db, "pointage_jours"), where("superviseurUids", "array-contains", uidResponsable), where("date", "==", date))
-    : query(collection(db, "pointage_jours"), where("date", "==", date));
-  return onSnapshot(q, (snap) => callback(versListe(snap)), (err) => { console.error("Journées du jour :", err); callback([]); });
+  const tout = query(collection(db, "pointage_jours"), where("date", "==", date));
+  if (!uidResponsable) return onSnapshot(tout, (snap) => callback(versListe(snap)), (err) => { console.error("Journées du jour :", err); callback([]); });
+  // Responsable : toutes les journées si les règles le permettent (coordinateur des Opérations, 05/11/2026 : y compris
+  // les journées créées avant sa désignation), sinon celles qui le nomment parmi les responsables
+  let arret = () => {};
+  const repli = () => { arret = onSnapshot(query(collection(db, "pointage_jours"), where("superviseurUids", "array-contains", uidResponsable), where("date", "==", date)),
+    (snap) => callback(versListe(snap)), (err) => { console.error("Journées du jour :", err); callback([]); }); };
+  arret = onSnapshot(tout, (snap) => callback(versListe(snap)), () => repli());
+  return () => arret();
 }
 
 /**

@@ -89,6 +89,19 @@ export function fusionnerConfigPointage(c) {
   return x;
 }
 
+/**
+ * Coordinateurs des Opérations = responsables du Pointage (demande de David du 05/11/2026, TRAORE IBRAHIMA) : ajoutés
+ * aux responsables (Équipe du jour, pointage assisté, confirmation, rappels, alertes) sans être enregistrés dans les
+ * Réglages du Pointage ; retirés d'office s'ils ne sont plus coordinateurs.
+ */
+export function avecCoordinateurs(config, cfgOps) {
+  const coord = (Array.isArray(cfgOps?.coordinateurs) ? cfgOps.coordinateurs : []).filter((x) => x?.uid);
+  const deja = new Set(config.superviseurUids || []);
+  const ajouts = coord.filter((x) => !deja.has(x.uid)).map((x) => ({ uid: String(x.uid), nom: String(x.nom || "").trim().slice(0, 80), coordinateur: true }));
+  if (!ajouts.length) return config;
+  return { ...config, superviseurs: [...(config.superviseurs || []), ...ajouts], superviseurUids: [...(config.superviseurUids || []), ...ajouts.map((x) => x.uid)] };
+}
+
 /** Fenêtre d'un pointage (matin ou soir) en minutes depuis minuit */
 export function fenetre(config, moment = "matin") {
   const c = fusionnerConfigPointage(config);

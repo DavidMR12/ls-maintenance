@@ -75,6 +75,8 @@ export function fusionnerConfigOps(c) {
     destinatairesProduction: personnes(c?.destinatairesProduction),
   };
   // Comptes qui ont accès au module (règles Firestore)
+  // Coordinateurs : responsables du Pointage d'office (demande de David du 05/11/2026), lus par les règles
+  cfg.coordinateurUids = cfg.coordinateurs.map((x) => x.uid);
   cfg.acteurUids = [...new Set([...cfg.responsables, ...cfg.coordinateurs, ...cfg.preenregistreurs, ...cfg.superviseurs, ...cfg.maintenance, ...cfg.hse, ...cfg.dispatcheurs, ...cfg.destinatairesProduction].map((x) => x.uid))];
   return cfg;
 }

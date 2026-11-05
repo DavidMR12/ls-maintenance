@@ -27,7 +27,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
-  situationDe, controlerDeclaration, fusionnerConfigPointage, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
+  situationDe, controlerDeclaration, fusionnerConfigPointage, avecCoordinateurs, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
   attendusPilote, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
@@ -59,7 +59,11 @@ function utilisateur(request) {
   return { uid: request.auth.uid, nom: request.auth.nom || "", admin: t.c === "DG" || t.t === true, c: t.c || null, support: t.t === true };
 }
 
-const lireConfig = async () => fusionnerConfigPointage((await db().doc("pointage_config/config").get()).data());
+// Coordinateurs des Opérations ajoutés aux responsables (05/11/2026)
+const lireConfig = async () => {
+  const [p, o] = await Promise.all([db().doc("pointage_config/config").get(), db().doc("ops_config/config").get()]);
+  return avecCoordinateurs(fusionnerConfigPointage(p.data()), o.data());
+};
 
 const PREFIXE_PHOTO = "photos/pointage/";
 const PREFIXE_URL = "https://firebasestorage.googleapis.com/";

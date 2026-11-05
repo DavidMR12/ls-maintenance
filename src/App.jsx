@@ -17,6 +17,7 @@ import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
 import PointageApp, { accesPointage } from "./pointage/PointageApp";
+import { avecCoordinateurs } from "../functions/shared/pointage/index.js";
 import { synchroniserPointage } from "./pointage/attente-service";
 import { suivreConfigPointage, suivreEquipes, suivreMonCompte } from "./pointage/pointage-service";
 import RhApp, { accesRH } from "./rh/RhApp";
@@ -1203,7 +1204,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 203 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 204 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1237,7 +1238,7 @@ export default function App() {
   // Portail : choix du module (Maintenance, Caisse, Pointage) selon les accès de la personne
   const modules = modeComptes
     ? [(session.roleMaintenance || ["CAISSE", "RAF"].includes(session.roleCaisse)) && "maintenance", session.roleCaisse && "caisse",
-      accesPointage({ ...session, poste: monCompte?.poste, categorie: monCompte?.categorie }, configPointage, equipesPointage,
+      accesPointage({ ...session, poste: monCompte?.poste, categorie: monCompte?.categorie }, configPointage && avecCoordinateurs(configPointage, configOps), equipesPointage,
         { inscrit: !!monPlanning && !monPlanning.retire && (!configPointage?.sitesPilotes?.length || configPointage.sitesPilotes.includes(monPlanning.site)), habiliteUids: configRH?.habiliteUids || [] }) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations", accesFinancier(session) && "financier",
       // Module HSE (SAF, 04/11/2026) : profil HSE, comptabilité, Direction, support
       accesHse(session) && "hse",

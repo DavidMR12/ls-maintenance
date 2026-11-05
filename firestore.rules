@@ -123,7 +123,8 @@ service cloud.firestore {
         || ((request.auth.uid in resource.data.superviseurUids
           || request.auth.token.get('c', '') in ['DG', 'RAF', 'OPS', 'CAISSE'] || request.auth.token.get('t', false) == true
           || request.auth.token.get('name', '') in ['KONE TILOKENI', 'TANO AXELLE MARIE-ANDREE', 'YTE FATIMAH KPILE']
-          || request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []))
+          || request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', [])
+          || request.auth.uid in get(/databases/$(database)/documents/ops_config/config).data.get('coordinateurUids', []))
           && deverrouille('pointage')));
       allow write: if false;
     }
@@ -132,7 +133,8 @@ service cloud.firestore {
       allow read: if compteActif() && (request.auth.uid in resource.data.superviseurUids
         || request.auth.token.get('c', '') in ['DG', 'RAF', 'OPS', 'CAISSE'] || request.auth.token.get('t', false) == true
         || request.auth.token.get('name', '') in ['KONE TILOKENI', 'TANO AXELLE MARIE-ANDREE', 'YTE FATIMAH KPILE']
-        || request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []))
+        || request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', [])
+        || request.auth.uid in get(/databases/$(database)/documents/ops_config/config).data.get('coordinateurUids', []))
         && deverrouille('pointage');
       allow write: if false;
     }
