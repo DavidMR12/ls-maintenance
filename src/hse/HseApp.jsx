@@ -15,6 +15,8 @@ import { db } from "../firebase";
 import Logo from "../Logo";
 import { Carte } from "../caisse/ui";
 import PaiementsRH from "../rh/PaiementsRH";
+import StocksHse from "./StocksHse";
+import { gereStocksHse, voitStocksHse } from "../../functions/shared/hse/stocks.js";
 import { bornesDepenses, depensesHseParPoste, fusionnerSeuils } from "../../functions/shared/financier/depenses.js";
 
 /**
@@ -71,6 +73,9 @@ function SyntheseMois({ demandes }) {
 
 export default function HseApp({ session, configRH, onMenu, onToast }) {
   const tout = voitTout(session, configRH);
+  // Stocks et dotations du personnel (SAF, 05/11/2026) : HSE et RH gèrent, finances et Direction consultent
+  const [vue, setVue] = useState("demandes");
+  const stocks = voitStocksHse(session, configRH);
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
       <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
@@ -88,8 +93,17 @@ export default function HseApp({ session, configRH, onMenu, onToast }) {
         </div>
       </header>
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
-        <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><ShieldCheck className="w-6 h-6" /> Dépenses HSE</h2>
-        {!accesHse(session, configRH) ? (
+        <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><ShieldCheck className="w-6 h-6" /> {vue === "stocks" ? "Stocks et dotations HSE" : "Dépenses HSE"}</h2>
+        {accesHse(session, configRH) && stocks && (
+          <div className="grid grid-cols-2 gap-2">
+            {[["demandes", "Demandes de paiement"], ["stocks", "Stocks et dotations"]].map(([k, l]) => (
+              <button key={k} onClick={() => setVue(k)} className={`py-2.5 rounded-xl text-sm font-black border-2 ${vue === k ? "bg-ls-orange-500 text-white border-ls-orange-500" : "bg-white text-slate-700 border-slate-200"}`}>{l}</button>
+            ))}
+          </div>
+        )}
+        {accesHse(session, configRH) && stocks && vue === "stocks" ? (
+          <StocksHse session={session} gere={gereStocksHse(session, configRH)} onToast={onToast} />
+        ) : !accesHse(session, configRH) ? (
           <Carte titre="Accès"><p className="text-sm text-slate-700">Module réservé au profil HSE, au service RH, à la comptabilité et à la Direction.</p></Carte>
         ) : (
           <PaiementsRH session={session} onToast={onToast} serviceImpose="HSE" libelleService="HSE" tout={tout} peutCreer

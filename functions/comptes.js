@@ -62,6 +62,7 @@ import { COMMANDES_RELANCES } from "./maintenance-relances.js";
 import { COMMANDES_CODE } from "./code-personnel.js";
 import { COMMANDES_RH_SIGNALEMENTS } from "./rh-signalements.js";
 import { COMMANDES_NOTIFICATIONS } from "./journal-notifications.js";
+import { COMMANDES_HSE_STOCKS } from "./hse-stocks.js";
 import { motDePasseAleatoire, sorteMotDePasse, appliquerMotDePasse } from "./mot-de-passe.js";
 
 const REGION = "europe-west1";
@@ -404,6 +405,7 @@ const COMMANDES = {
   ...COMMANDES_CODE,
   ...COMMANDES_RH_SIGNALEMENTS,
   ...COMMANDES_NOTIFICATIONS,
+  ...COMMANDES_HSE_STOCKS,
 };
 /** Commandes possibles sans connexion (les règles Firestore appliquent la même liste) */
 const SANS_CONNEXION = ["initialiserComptes", "connexionSansMotDePasse", "definirPremierMotDePasse"];
