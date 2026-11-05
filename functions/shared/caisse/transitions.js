@@ -5,7 +5,7 @@
 // utilisateur = { uid, nom, roles: [...] } ; horodatage `now` en millisecondes.
 import { circuitPour } from "./circuit.js";
 import { calculerTotaux } from "./montants.js";
-import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, nettoyerSites, achatsRepetes, JOURS_REPETITION, chauffeurExige, estServiceHse } from "./controles.js";
+import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, nettoyerSites, achatsRepetes, JOURS_REPETITION, chauffeurPropose, estServiceHse } from "./controles.js";
 import { moisDe } from "./outils.js";
 import { peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe } from "./groupe.js";
 import {
@@ -56,7 +56,7 @@ function champsSaisis(v, config) {
   const proformas = estDemandeMaintenance(v) ? nettoyerProformas(v.proformas) : [];
   const sansProforma = estDemandeMaintenance(v) && !proformas.length;
   const motifSansProforma = sansProforma ? String(v.motifSansProforma || "").trim().slice(0, 300) : "";
-  const chauffeur = chauffeurExige(v) ? String(v.chauffeur || "").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 100) : "";
+  const chauffeur = chauffeurPropose(v) ? String(v.chauffeur || "").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 100) : "";
   const posteHse = estServiceHse(v) ? String(v.posteHse || "").replace(/\s+/g, " ").trim().slice(0, 100) : "";
   return {
     champs: {

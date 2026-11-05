@@ -15,7 +15,7 @@ import {
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
   achatsRepetes, texteRepetition,
-  personnesTransport, chauffeurExige, estServiceHse, postesHse, demandeHorsModuleHse, MESSAGE_HSE_PAR_LE_MODULE,
+  personnesTransport, chauffeurExige, chauffeurPropose, estServiceHse, postesHse, demandeHorsModuleHse, MESSAGE_HSE_PAR_LE_MODULE,
   justificatifsEnRetard, texteRetardJustificatif,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
@@ -102,7 +102,7 @@ function valeurs(f, config, executants) {
     sansProforma: f.service === "Maintenance" && !(f.proformas || []).length,
     motifSansProforma: (f.motifSansProforma || "").trim(),
     motifRepetition: (f.motifRepetition || "").trim(),
-    chauffeur: chauffeurExige(f) ? (f.chauffeur || "").trim() : "",
+    chauffeur: chauffeurPropose(f) ? (f.chauffeur || "").trim() : "",
     posteHse: estServiceHse(f) ? (f.posteHse || "").trim() : "",
   };
 }
@@ -304,10 +304,10 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
                 return { ...x, camions: liste, modele: estTypePieces(x.type) && !x.modele && e ? e.marque : x.modele };
               })} />
           </Champ>}
-          {chauffeurExige(f) && (
-            <Champ label={estServiceHse(f) ? "Chauffeur concerné" : "Chauffeur présent sur le camion"} requis className="sm:col-span-2">
-              <Select value={f.chauffeur || ""} onChange={(e) => set("chauffeur", e.target.value)} className={`${classeChamp} ${!f.chauffeur ? "!border-red-300" : ""}`} recherche>
-                <option value="">— Choisir le chauffeur —</option>
+          {chauffeurPropose(f) && (
+            <Champ label={`${estServiceHse(f) ? "Chauffeur concerné" : "Chauffeur présent sur le camion"}${chauffeurExige(f) ? "" : " (facultatif)"}`} requis={chauffeurExige(f)} className="sm:col-span-2">
+              <Select value={f.chauffeur || ""} onChange={(e) => set("chauffeur", e.target.value)} className={`${classeChamp} ${chauffeurExige(f) && !f.chauffeur ? "!border-red-300" : ""}`} recherche>
+                <option value="">{chauffeurExige(f) ? "— Choisir le chauffeur —" : "— Aucun chauffeur —"}</option>
                 {[...new Set([f.chauffeur, ...chauffeurs.map((p) => p.nom)].filter(Boolean))].map((n) => <option key={n} value={n}>{n}</option>)}
               </Select>
             </Champ>

@@ -45,6 +45,10 @@ describe("Module HSE", () => {
     expect(creerDemande(form(), HSE, config, { now: NOW, num: "n", photos: [PHOTO] }).chauffeur).toBe("KONE ALI");
     expect(chauffeurExige({ service: "HSE", type: "ration" })).toBe(true);
   });
+  it("prestation de service : chauffeur facultatif, gardé s'il est choisi (05/11/2026)", () => {
+    expect(creerDemande(form({ type: "prestation", chauffeur: "" }), HSE, config, { now: NOW, num: "n", photos: [PHOTO] }).chauffeur).toBe("");
+    expect(creerDemande(form({ type: "prestation" }), HSE, config, { now: NOW, num: "n", photos: [PHOTO] }).chauffeur).toBe("KONE ALI");
+  });
   it("le profil HSE ne fait que des demandes du service HSE", () => {
     expect(estServiceHse({ service: "HSE" })).toBe(true);
     expect(demandeHorsModuleHse(["HSE"], { service: "HSE" })).toBe(false);

@@ -15,7 +15,10 @@ import { peutEtreGroupe } from "./groupe.js";
  * du personnel (salaires, transport…), qui nomment déjà chaque bénéficiaire.
  */
 // Service HSE (décision de David du 04/11/2026) : chauffeur exigé sur toute demande HSE, quelle que soit la nature
-export const chauffeurExige = (v) => estServiceHse(v) || (estDemandeMaintenance(v) && !["ration", "transport_admin"].includes(v?.type) && !peutEtreGroupe(v?.type));
+// Chauffeur proposé (Maintenance hors rations et paiements du personnel, HSE) ; exigé sauf pour une prestation de
+// service, où il devient facultatif (demande de David du 05/11/2026)
+export const chauffeurPropose = (v) => estServiceHse(v) || (estDemandeMaintenance(v) && !["ration", "transport_admin"].includes(v?.type) && !peutEtreGroupe(v?.type));
+export const chauffeurExige = (v) => chauffeurPropose(v) && v?.type !== "prestation";
 export const MESSAGE_CHAUFFEUR_CAISSE = "Indiquer le chauffeur présent sur le camion (obligatoire pour les demandes de la Maintenance)";
 export const MESSAGE_CHAUFFEUR_HSE = "Indiquer le chauffeur concerné (obligatoire pour les demandes HSE)";
 
@@ -171,6 +174,7 @@ export function controlerDemande(v, ctx) {
 
   const sites = nettoyerSites(listeSites(v));
   sites.length ? ok(`Site(s) : ${sites.join(", ")}`) : ko("Choisir le site concerné");
+  if (chauffeurPropose(v) && !chauffeurExige(v) && String(v.chauffeur || "").trim()) ok(`Chauffeur : ${v.chauffeur}`);
   if (chauffeurExige(v)) String(v.chauffeur || "").trim() ? ok(`Chauffeur : ${v.chauffeur}`) : ko(estServiceHse(v) ? MESSAGE_CHAUFFEUR_HSE : MESSAGE_CHAUFFEUR_CAISSE);
   if (estServiceHse(v)) String(v.posteHse || "").trim() ? ok(`Poste HSE : ${v.posteHse}`) : ko(MESSAGE_POSTE_HSE);
   (v.objet || "").length >= 8 ? ok("Objet clair") : ko("Décrire l’objet / le motif (8 caractères minimum)");

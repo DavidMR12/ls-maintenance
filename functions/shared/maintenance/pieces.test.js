@@ -160,5 +160,8 @@ describe("Chauffeur présent sur le camion (SAF, 29/10/2026)", () => {
     expect(chauffeurExige({ service: "Maintenance", type: "ration" })).toBe(false);
     expect(chauffeurExige({ service: "Maintenance", type: "salaire" })).toBe(false);
     expect(chauffeurExige({ service: "Administration", type: "mo" })).toBe(false);
+    // Prestation de service : chauffeur facultatif (05/11/2026)
+    expect(chauffeurExige({ service: "Maintenance", type: "prestation" })).toBe(false);
+    expect(chauffeurExige({ service: "HSE", type: "prestation" })).toBe(false);
   });
 });
