@@ -17,7 +17,7 @@ import {
   groupeAffichage, actionAttendue, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, montantPaye, resteAPayer, acomptesDe,
-  droitAjoutPersonne, chauffeursCarburant,
+  droitAjoutPersonne, chauffeursDemande,
 } from "../../functions/shared/caisse/index.js";
 import MonCodeCaisse from "./CodeCaisse";
 import {
@@ -404,6 +404,7 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
         <div className="text-[11px] font-mono text-slate-500 truncate">{d.num} · {formatDate(d.date)} · {d.typeNom || t.nom}</div>
         <div className="font-bold text-slate-900 text-sm leading-snug">{d.objet}</div>
         <div className="text-xs text-slate-600 truncate">{d.site} · {d.benef}{d.camion ? ` · ${d.camion}` : ""}</div>
+        {chauffeursDemande(d).length > 0 && <div className="text-xs text-slate-700 truncate">🚚 {chauffeursDemande(d).length > 1 ? "Chauffeurs" : "Chauffeur"} : <b>{chauffeursDemande(d).join(", ")}</b></div>}
         <EtiquetteEtat d={d} />
         {e && (
           <div className="text-xs text-slate-600 flex items-start gap-1">
@@ -507,7 +508,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   if (filtre.service) items = items.filter((d) => d.service === filtre.service);
   if (filtre.q) {
     const q = norm(filtre.q);
-    items = items.filter((d) => norm([d.num, d.objet, d.benef, d.site, d.camion, d.typeNom, d.service, d.demandeur?.nom, d.fournisseur, d.executantNom, ...(d.beneficiaires || [])].join(" ")).includes(q));
+    items = items.filter((d) => norm([d.num, d.objet, d.benef, d.site, d.camion, d.typeNom, d.service, d.demandeur?.nom, d.fournisseur, d.executantNom, ...(d.beneficiaires || []), ...chauffeursDemande(d)].join(" ")).includes(q));
   }
   // Classement selon la personne connectée : à faire par moi, mes demandes en cours, à venir, autres en attente, le reste
   const classees = classerParPriorite(items, utilisateur);
@@ -532,7 +533,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
     const signataire = (x) => x?.by?.nom || "";
     const lignes = [["N°", "Date", "Statut", "Nature", "Service", "Site", "Poste (tableau de bord)", "Libellé / Motif", "Camion",
       "Bénéficiaire", "N° Wave", "Montant (FCFA)", "Frais transfert (FCFA)", "Total (FCFA)", "Mode paiement", "Référence paiement",
-      "Justificatif (photo)", "Payeur", "Validé par", "Palier", "Demandeur", "Date paiement", "Fournisseur", "Modèle véhicule", "Cause", "Observations", "Bénéficiaires rations", "Chauffeurs (carburant)"]];
+      "Justificatif (photo)", "Payeur", "Validé par", "Palier", "Demandeur", "Date paiement", "Fournisseur", "Modèle véhicule", "Cause", "Observations", "Bénéficiaires rations", "Chauffeurs"]];
     [...liste].sort((a, b) => (a.num || "").localeCompare(b.num || "")).forEach((d) => lignes.push([
       d.num, formatDate(d.date), libelleEtat(d), d.typeNom, d.service, d.site, d.poste || "", d.objet, d.camion || "",
       d.benef, d.wave || (d.groupe || []).map((p) => `${p.nom} : ${p.wave || "—"} (${p.montant})`).join(" | "), d.montant, d.frais, d.total, d.paiement ? d.paiement.mode : d.mode, d.paiement ? d.paiement.ref : "",
@@ -541,7 +542,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
       d.paiement ? formatDateHeure(d.paiement.at) : "", d.fournisseur || "", d.modele || "", d.cause || "",
       (d.obs || "") + (d.refus ? ` | Refus : ${d.refus.motif}` : ""),
       (d.beneficiaires || []).join(" + "),
-      chauffeursCarburant(d.lignes).join(" + "),
+      chauffeursDemande(d).join(" + "),
     ]));
     telechargerCsv(`caisse_LS_${mois}.csv`, lignes);
   };

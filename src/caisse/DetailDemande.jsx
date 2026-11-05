@@ -8,7 +8,7 @@ import {
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   annulationParDemandeur, codeCaisseValide, texteRepetition, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
-  acomptesDe, montantPaye, resteAPayer, recusDe, montantSaisi, controlerAcompte,
+  acomptesDe, montantPaye, resteAPayer, recusDe, montantSaisi, controlerAcompte, chauffeursDemande,
 } from "../../functions/shared/caisse/index.js";
 import { ChampCode } from "./CodeCaisse";
 import { messageErreur } from "../session";
@@ -71,12 +71,13 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     ...(d.recu?.photo ? [{ ...d.recu.photo, label: "Reçu" }] : []),
     ...(d.recu?.photoArticles ? [{ ...d.recu.photoArticles, label: "Articles achetés" }] : []),
   ];
+  const chauffeurs = chauffeursDemande(d);
   const info = [
     ["Bénéficiaire", d.benef], ["Numéro Wave", d.wave || "—"], ["Exécutant du paiement", d.executantNom || "—"], ["Mode", d.mode || "—"],
     ["Demande formulée par", d.demandeur?.nom || "—"], ["Service · poste", `${d.service} · ${d.poste || t.poste}`],
     ["Camion(s) / engin(s)", listeCamions(d).length ? listeCamions(d).map((c) => (getEngin(c) ? `${c} (${getEngin(c).marque})` : c)).join(", ") : "—"], ["Palier", d.palier || ""],
     ["Fournisseur / prestataire", d.fournisseur || "— manquant"],
-    d.chauffeur && [/^hse/i.test(d.service || "") ? "Chauffeur concerné" : "Chauffeur présent sur le camion", d.chauffeur],
+    chauffeurs.length > 0 && [chauffeurs.length > 1 ? "Chauffeurs concernés" : (d.chauffeur ? (/^hse/i.test(d.service || "") ? "Chauffeur concerné" : "Chauffeur présent sur le camion") : "Chauffeur concerné"), chauffeurs.join(", ")],
     d.posteHse && ["Poste de dépense HSE", d.posteHse],
     d.modele && ["Véhicule", d.modele], d.cause && ["Cause", d.cause], d.devis && ["Devis comparés", d.devis],
   ].filter(Boolean);
@@ -96,6 +97,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           <div className="min-w-0">
             <div className="font-black text-slate-900">{d.objet}</div>
             <div className="text-xs opacity-80">{d.typeNom || t.nom} · {d.site} · {formatDate(d.date)}</div>
+            {chauffeurs.length > 0 && <div className="text-sm mt-0.5">🚚 {chauffeurs.length > 1 ? "Chauffeurs" : "Chauffeur"} : <b>{chauffeurs.join(", ")}</b></div>}
           </div>
           <div className="text-xl font-black whitespace-nowrap">{formatF(d.total)}</div>
         </div>

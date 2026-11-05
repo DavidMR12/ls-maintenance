@@ -138,3 +138,24 @@ export function doublonsRations(v, autres = []) {
   });
   return [...alertes];
 }
+
+/**
+ * Tous les chauffeurs concernés par une demande, sans doublon (demande de la Caisse du 05/11/2026) :
+ * chauffeur de la demande (Maintenance, HSE, demande d'achat), chauffeurs des lignes de carburant,
+ * chauffeurs des rations (poste chauffeur / conducteur, ou poste non précisé), chauffeurs des trajets du transport.
+ */
+export function chauffeursDemande(d) {
+  const vus = new Set();
+  const noms = [];
+  const ajouter = (n) => {
+    const t = texte(n, 100);
+    if (t && !vus.has(t.toUpperCase())) { vus.add(t.toUpperCase()); noms.push(t); }
+  };
+  ajouter(d?.chauffeur);
+  (d?.lignes || []).forEach((l) => ajouter(l?.chauffeur));
+  if (d?.type === "ration") {
+    (d?.lignes || []).filter((l) => !texte(l?.poste) || /CHAUFF|CONDUC/i.test(l.poste)).forEach((l) => ajouter(l?.benef));
+  }
+  if ((d?.groupe || []).some((p) => p?.lib)) (d.groupe || []).forEach((p) => ajouter(p?.nom));
+  return noms;
+}
