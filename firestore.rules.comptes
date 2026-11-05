@@ -90,7 +90,7 @@ service cloud.firestore {
       allow read: if (membreCaisse() && roleC() in ['DG', 'RAF', 'CAISSE', 'TECH', 'OPS'])
         || (membreCaisse() && resource.data.demandeur.uid == request.auth.uid)
         || (membreCaisse() && roleC() == 'N1' && resource.data.type in ['ration', 'transport', 'route'])
-        || (membreCaisse() && resource.data.service == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []));
+        || (membreCaisse() && resource.data.get('service', '') == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []));
       allow write: if false;
     }
     match /lots_pneus/{id} {
