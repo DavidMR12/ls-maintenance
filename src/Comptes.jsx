@@ -1,5 +1,5 @@
 // =====================================================================
-// COMPTES — réservé à la Direction générale (rôle Caisse « DG ») et au support.
+// COMPTES — Direction générale (rôle Caisse « DG »), support, et RAF (05/11/2026) hors comptes de Direction.
 // Création des comptes (liste validée ou individuellement), rôles, activation /
 // désactivation, mots de passe personnels. Tout passe par les Cloud Functions.
 // Maintenanciers (sans rôle Caisse) : pas de mot de passe ; rôle Caisse ou administratif : mot de passe
@@ -63,6 +63,9 @@ function FinMotDePasseCommun({ restants, onInfo, onErreur }) {
   );
 }
 
+/** Rôles Caisse proposables : la RAF ne donne pas le rôle de Direction */
+const rolesCaisseDe = (direction) => (direction ? LIBELLES_ROLE_CAISSE : Object.fromEntries(Object.entries(LIBELLES_ROLE_CAISSE).filter(([k]) => k !== "DG")));
+
 function SelectRole({ value, onChange, libelles, vide }) {
   return (
     <Select value={value || ""} onChange={(e) => onChange(e.target.value || null)} className={champ}>
@@ -72,7 +75,22 @@ function SelectRole({ value, onChange, libelles, vide }) {
   );
 }
 
-function LigneCompte({ u, moi, onErreur, onInfo }) {
+function LigneCompte(props) {
+  const { u, moi, direction = true } = props;
+  // RAF : lecture seule sur les comptes de Direction et sur son propre compte
+  if (!direction && (u.roleCaisse === "DG" || u.uid === moi)) {
+    return (
+      <div className="bg-white rounded-xl p-3 border-2 border-slate-200">
+        <div className="font-bold text-slate-900">{u.nom}{u.uid === moi ? <span className="text-xs text-emerald-700"> (vous)</span> : null}</div>
+        <div className="text-xs text-slate-500">{[LIBELLES_ROLE_MAINTENANCE[u.roleMaintenance], LIBELLES_ROLE_CAISSE[u.roleCaisse], u.actif === false ? "désactivé" : ""].filter(Boolean).join(" · ")}</div>
+        <p className="text-[11px] text-slate-400 mt-1">Géré par la Direction générale.</p>
+      </div>
+    );
+  }
+  return <LigneCompteEdition {...props} />;
+}
+
+function LigneCompteEdition({ u, moi, onErreur, onInfo, direction = true }) {
   const [m, setM] = useState(u.roleMaintenance);
   const [c, setC] = useState(u.roleCaisse);
   const [actif, setActif] = useState(u.actif !== false);
@@ -135,9 +153,9 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
       </div>
       <div className="grid grid-cols-2 gap-2 mt-2">
         <SelectRole value={m} onChange={setM} libelles={LIBELLES_ROLE_MAINTENANCE} vide="Maintenance : aucun" />
-        <SelectRole value={c} onChange={setC} libelles={LIBELLES_ROLE_CAISSE} vide="Caisse : aucun" />
+        <SelectRole value={c} onChange={setC} libelles={rolesCaisseDe(direction)} vide="Caisse : aucun" />
       </div>
-      {(u.roleCaisse === "CAISSE" || u.roleCaisse === "RAF") && (
+      {direction && (u.roleCaisse === "CAISSE" || u.roleCaisse === "RAF") && (
         <div className="mt-2 rounded-lg bg-slate-50 p-2 space-y-1.5">
           <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
             <input type="checkbox" checked={u.payeur === true} disabled={enCours} onChange={(e) => habiliter(e.target.checked)} className="w-4 h-4" />
@@ -157,7 +175,7 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
           )}
         </div>
       )}
-      {!(u.roleCaisse === "CAISSE" || u.roleCaisse === "RAF") && (u.codeCaisse || modulesSensibles(u).length > 0) && (
+      {direction && !(u.roleCaisse === "CAISSE" || u.roleCaisse === "RAF") && (u.codeCaisse || modulesSensibles(u).length > 0) && (
         <div className="mt-2 rounded-lg bg-slate-50 p-2 flex items-center justify-between gap-2 text-xs">
           <span className="text-slate-700">
             {modulesSensibles(u).length > 0 && <b>Accès {modulesSensibles(u).map((x) => (x === "rh" ? "RH" : "Pointage (responsable)")).join(" et ")} · </b>}
@@ -212,7 +230,7 @@ function LigneCompte({ u, moi, onErreur, onInfo }) {
   );
 }
 
-function NouveauCompte({ onInfo, onErreur, onClose }) {
+function NouveauCompte({ onInfo, onErreur, onClose, direction = true }) {
   const [f, setF] = useState({ nom: "", poste: "", categorie: "", roleMaintenance: "saisie", roleCaisse: null });
   const [enCours, setEnCours] = useState(false);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -233,7 +251,7 @@ function NouveauCompte({ onInfo, onErreur, onClose }) {
         <input value={f.poste} onChange={(e) => set("poste", e.target.value)} placeholder="Poste" className={champ} />
         <input value={f.categorie} onChange={(e) => set("categorie", e.target.value.toUpperCase())} placeholder="Catégorie (ex. MAINTENANCE)" className={champ} />
         <SelectRole value={f.roleMaintenance} onChange={(v) => set("roleMaintenance", v)} libelles={LIBELLES_ROLE_MAINTENANCE} vide="Maintenance : aucun" />
-        <SelectRole value={f.roleCaisse} onChange={(v) => set("roleCaisse", v)} libelles={LIBELLES_ROLE_CAISSE} vide="Caisse : aucun" />
+        <SelectRole value={f.roleCaisse} onChange={(v) => set("roleCaisse", v)} libelles={rolesCaisseDe(direction)} vide="Caisse : aucun" />
       </div>
       <div className="flex gap-2">
         <button onClick={onClose} className="flex-1 py-2 rounded-lg bg-white border-2 border-slate-200 font-bold text-sm">Annuler</button>
@@ -256,8 +274,9 @@ export default function Comptes({ session }) {
 
   useEffect(() => suivreUtilisateurs(setUtilisateurs), []);
 
-  if (session?.roleCaisse !== "DG" && !session?.support) {
-    return <div className="p-4 text-slate-600">La gestion des comptes est réservée à la Direction générale.</div>;
+  const direction = session?.roleCaisse === "DG" || !!session?.support;
+  if (!direction && session?.roleCaisse !== "RAF") {
+    return <div className="p-4 text-slate-600">La gestion des comptes est réservée à la Direction générale et à la RAF.</div>;
   }
 
   const existants = new Set((utilisateurs || []).map((u) => u.nom));
@@ -283,7 +302,8 @@ export default function Comptes({ session }) {
       {erreur && <p className="text-sm font-bold text-red-700 bg-red-50 rounded-lg p-3">{erreur}</p>}
       {info && <p className="text-sm font-bold text-emerald-800 bg-emerald-50 rounded-lg p-3">{info}</p>}
 
-      <FinMotDePasseCommun restants={sansMdp.length} onInfo={setInfo} onErreur={setErreur} />
+      {direction && <FinMotDePasseCommun restants={sansMdp.length} onInfo={setInfo} onErreur={setErreur} />}
+      {!direction && <p className="text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-600 p-3">Vous créez et modifiez les comptes du personnel. Les comptes de la Direction, l’habilitation à payer et les codes personnels restent gérés par la Direction générale.</p>}
 
       {sansMdp.length > 0 && (
         <p className="text-sm rounded-xl bg-orange-50 border-2 border-orange-200 text-orange-900 p-3">
@@ -293,7 +313,7 @@ export default function Comptes({ session }) {
         </p>
       )}
 
-      {restants.length > 0 && (
+      {direction && restants.length > 0 && (
         <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 p-3 space-y-2">
           <p className="text-sm text-ls-blue-900">
             <b>{restants.length}</b> compte(s) de la liste validée (personnel de septembre 2026) ne sont pas encore créés.
@@ -306,7 +326,7 @@ export default function Comptes({ session }) {
       )}
 
       {ajout ? (
-        <NouveauCompte onInfo={setInfo} onErreur={setErreur} onClose={() => setAjout(false)} />
+        <NouveauCompte onInfo={setInfo} onErreur={setErreur} onClose={() => setAjout(false)} direction={direction} />
       ) : (
         <button onClick={() => setAjout(true)}
           className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white font-bold flex items-center justify-center gap-2">
@@ -326,7 +346,7 @@ export default function Comptes({ session }) {
         <div className="space-y-2">
           <div className="text-xs text-slate-500 font-mono uppercase">{utilisateurs.length} compte(s)</div>
           {visibles.map((u) => (
-            <LigneCompte key={u.uid} u={u} moi={session.uid} onErreur={setErreur} onInfo={setInfo} />
+            <LigneCompte key={u.uid} u={u} moi={session.uid} onErreur={setErreur} onInfo={setInfo} direction={direction} />
           ))}
         </div>
       )}

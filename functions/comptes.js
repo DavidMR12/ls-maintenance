@@ -96,6 +96,22 @@ function exigerDG(request) {
   }
 }
 
+/**
+ * Création et modification des comptes (demande de David du 05/11/2026) : aussi la RAF (Mme TANO AXELLE), mais jamais
+ * sur un compte de Direction : elle ne crée pas de compte DG, ne donne pas le rôle DG, ne modifie ni le rôle ni le mot
+ * de passe d'un compte DG, ni son propre compte. La liste validée, le mot de passe commun, l'habilitation à payer et
+ * les codes personnels restent à la Direction.
+ * @returns {{ direction: boolean }}
+ */
+function exigerGestionComptes(request) {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Connexion requise.");
+  const t = request.auth.token;
+  if (t.actif === true && t.c === "RAF") return { direction: false };
+  exigerDG(request);
+  return { direction: true };
+}
+const MESSAGE_COMPTE_DIRECTION = "Les comptes de la Direction se gèrent par la Direction générale.";
+
 function rolesValides(roleMaintenance, roleCaisse) {
   if (roleMaintenance && !ROLES_M.includes(roleMaintenance)) throw new HttpsError("invalid-argument", "Rôle Maintenance inconnu.");
   if (roleCaisse && !ROLES_C.includes(roleCaisse)) throw new HttpsError("invalid-argument", "Rôle Caisse inconnu.");
@@ -200,7 +216,8 @@ async function creerComptesInitiaux(request) {
 
 /** Crée un compte individuel (nouvel arrivant) */
 async function creerCompte(request) {
-  exigerDG(request);
+  const { direction } = exigerGestionComptes(request);
+  if (!direction && request.data?.roleCaisse === "DG") throw new HttpsError("permission-denied", MESSAGE_COMPTE_DIRECTION);
   const existe = await db().collection("annuaire").where("nom", "==", String(request.data?.nom || "").trim().toUpperCase()).limit(1).get();
   if (!existe.empty) throw new HttpsError("already-exists", "Un compte existe déjà à ce nom.");
   return creer(request.data || {}, request.auth.uid);
@@ -208,10 +225,15 @@ async function creerCompte(request) {
 
 /** Modifie les rôles, ou active / désactive un compte */
 async function modifierCompte(request) {
-  exigerDG(request);
+  const { direction } = exigerGestionComptes(request);
   const { uid, roleMaintenance = null, roleCaisse = null, actif = true } = request.data || {};
   if (!uid) throw new HttpsError("invalid-argument", "Compte manquant.");
   if (estSupport(uid)) throw new HttpsError("permission-denied", "Compte non modifiable.");
+  if (!direction) {
+    if (uid === request.auth.uid) throw new HttpsError("permission-denied", "Votre propre compte se modifie par la Direction générale.");
+    const cible = await db().doc(`utilisateurs/${uid}`).get();
+    if (roleCaisse === "DG" || cible.data()?.roleCaisse === "DG") throw new HttpsError("permission-denied", MESSAGE_COMPTE_DIRECTION);
+  }
   if (uid === request.auth.uid && (roleCaisse !== "DG" || actif === false)) {
     throw new HttpsError("failed-precondition", "Vous ne pouvez pas retirer vos propres droits de Direction.");
   }
@@ -262,13 +284,14 @@ async function changerRoleTest(request) {
  * la personne peut ensuite le changer depuis son menu. Le compte ne suit plus le mot de passe commun.
  */
 async function definirMotDePasseCompte(request) {
-  exigerDG(request);
+  const { direction } = exigerGestionComptes(request);
   const { uid, motDePasse } = request.data || {};
   if (!uid || typeof uid !== "string") throw new HttpsError("invalid-argument", "Compte manquant.");
   if (estSupport(uid) || uid === request.auth.uid) throw new HttpsError("failed-precondition", "Changez votre propre mot de passe depuis votre menu.");
   if (!motDePasseFortValide(motDePasse)) throw new HttpsError("invalid-argument", "8 caractères minimum, avec au moins une lettre et un chiffre.");
   const u = await db().doc(`utilisateurs/${uid}`).get();
   if (!u.exists) throw new HttpsError("not-found", "Compte introuvable.");
+  if (!direction && u.data().roleCaisse === "DG") throw new HttpsError("permission-denied", MESSAGE_COMPTE_DIRECTION);
   await getAuth().updateUser(uid, { password: motDePasse });
   await getAuth().revokeRefreshTokens(uid); // les sessions ouvertes avec l'ancien mot de passe se ferment
   const batch = db().batch();
@@ -313,7 +336,7 @@ async function definirPremierMotDePasse(request) {
 
 /** Mot de passe oublié, ou compte pris par quelqu'un d'autre : la personne en choisira un nouveau */
 async function reinitialiserMotDePasse(request) {
-  exigerDG(request);
+  exigerGestionComptes(request); // compte DG refusé plus bas pour tous
   const uid = request.data?.uid;
   if (!uid || typeof uid !== "string") throw new HttpsError("invalid-argument", "Compte manquant.");
   if (estSupport(uid) || uid === request.auth.uid) throw new HttpsError("failed-precondition", "Changez votre propre mot de passe depuis votre menu.");

@@ -1203,7 +1203,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 202 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 203 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1286,7 +1286,7 @@ export default function App() {
         {menuOuvert && (
           <MenuUtilisateur session={session} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
             onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
-            onComptes={(session?.roleCaisse === "DG" || session?.support) && session?.roleMaintenance
+            onComptes={(session?.roleCaisse === "DG" || session?.roleCaisse === "RAF" || session?.support) && modules.includes("maintenance")
               ? () => { setMenuOuvert(false); choisirModule("maintenance"); setView("comptes"); } : null}
             onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
             onToast={showToast}
@@ -1336,7 +1336,7 @@ export default function App() {
       {menuOuvert && (
         <MenuUtilisateur session={session} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
           onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
-          onComptes={session?.roleCaisse === "DG" || session?.support ? () => { setMenuOuvert(false); setView("comptes"); } : null}
+          onComptes={session?.roleCaisse === "DG" || session?.roleCaisse === "RAF" || session?.support ? () => { setMenuOuvert(false); setView("comptes"); } : null}
           onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
           onToast={showToast}
           onSession={setSession}
