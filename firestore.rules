@@ -54,11 +54,11 @@ service cloud.firestore {
     function voitToutesDemandes() {
       return membreCaisse() && request.auth.token.get('c', '') in ['DG', 'RAF', 'CAISSE', 'TECH', 'OPS'];
     }
+    // Module HSE ouvert au service RH (05/11/2026) : les habilitées RH lisent les demandes du service HSE
     match /demandes/{id} {
       allow read: if voitToutesDemandes()
         || (membreCaisse() && resource.data.demandeur.uid == request.auth.uid)
         || (membreCaisse() && request.auth.token.get('c', '') == 'N1' && resource.data.type in ['ration', 'transport', 'route'])
-        // Module HSE ouvert au service RH (demande de David du 05/11/2026) : les habilitées RH voient les demandes HSE
         || (membreCaisse() && resource.data.service == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []));
       allow write: if false;
     }

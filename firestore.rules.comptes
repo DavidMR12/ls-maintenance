@@ -85,11 +85,11 @@ service cloud.firestore {
 
     // ---------- Caisse : lecture par ses membres, écriture par les Cloud Functions ----------
     // Demandes (cahier SAF, point 9) : voir firestore.rules
+    // Module HSE ouvert au service RH (05/11/2026) : les habilitées RH lisent les demandes du service HSE
     match /demandes/{id} {
       allow read: if (membreCaisse() && roleC() in ['DG', 'RAF', 'CAISSE', 'TECH', 'OPS'])
         || (membreCaisse() && resource.data.demandeur.uid == request.auth.uid)
         || (membreCaisse() && roleC() == 'N1' && resource.data.type in ['ration', 'transport', 'route'])
-        // Module HSE ouvert au service RH (demande de David du 05/11/2026) : les habilitées RH voient les demandes HSE
         || (membreCaisse() && resource.data.service == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []));
       allow write: if false;
     }
