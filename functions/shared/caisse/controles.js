@@ -19,6 +19,15 @@ import { peutEtreGroupe } from "./groupe.js";
 // service, où il devient facultatif (demande de David du 05/11/2026)
 export const chauffeurPropose = (v) => estServiceHse(v) || (estDemandeMaintenance(v) && !["ration", "transport_admin"].includes(v?.type) && !peutEtreGroupe(v?.type));
 export const chauffeurExige = (v) => chauffeurPropose(v) && v?.type !== "prestation";
+// Plusieurs chauffeurs possibles (demande de David du 05/11/2026, plusieurs camions) : `chauffeurs` (liste)
+// + `chauffeur` = « A, B » gardé pour l'affichage, les contrôles et les anciennes demandes (un seul nom)
+export const MAX_CHAUFFEURS = 20;
+export function nettoyerChauffeurs(v) {
+  const brut = Array.isArray(v?.chauffeurs) ? v.chauffeurs : String(v?.chauffeur || "").split(",");
+  const vus = new Set();
+  return brut.map((n) => String(n || "").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 100))
+    .filter((n) => n && !vus.has(n) && vus.add(n)).slice(0, MAX_CHAUFFEURS);
+}
 export const MESSAGE_CHAUFFEUR_CAISSE = "Indiquer le chauffeur présent sur le camion (obligatoire pour les demandes de la Maintenance)";
 export const MESSAGE_CHAUFFEUR_HSE = "Indiquer le chauffeur concerné (obligatoire pour les demandes HSE)";
 

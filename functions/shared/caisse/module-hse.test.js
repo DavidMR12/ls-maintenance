@@ -43,6 +43,10 @@ describe("Module HSE", () => {
   it("chauffeur exigé sur toute demande HSE (décision de David du 04/11/2026)", () => {
     expect(() => creerDemande(form({ chauffeur: "" }), HSE, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow(MESSAGE_CHAUFFEUR_HSE);
     expect(creerDemande(form(), HSE, config, { now: NOW, num: "n", photos: [PHOTO] }).chauffeur).toBe("KONE ALI");
+    // Plusieurs chauffeurs (05/11/2026)
+    const d2 = creerDemande(form({ chauffeur: "", chauffeurs: ["kone ali", "TRAORE SEYDOU"] }), HSE, config, { now: NOW, num: "n", photos: [PHOTO] });
+    expect(d2.chauffeurs).toEqual(["KONE ALI", "TRAORE SEYDOU"]);
+    expect(d2.chauffeur).toBe("KONE ALI, TRAORE SEYDOU");
     expect(chauffeurExige({ service: "HSE", type: "ration" })).toBe(true);
   });
   it("prestation de service : chauffeur facultatif, gardé s'il est choisi (05/11/2026)", () => {

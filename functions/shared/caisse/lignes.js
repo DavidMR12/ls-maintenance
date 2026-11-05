@@ -151,7 +151,7 @@ export function chauffeursDemande(d) {
     const t = texte(n, 100);
     if (t && !vus.has(t.toUpperCase())) { vus.add(t.toUpperCase()); noms.push(t); }
   };
-  ajouter(d?.chauffeur);
+  if (Array.isArray(d?.chauffeurs) && d.chauffeurs.length) d.chauffeurs.forEach(ajouter); else ajouter(d?.chauffeur);
   (d?.lignes || []).forEach((l) => ajouter(l?.chauffeur));
   if (d?.type === "ration") {
     (d?.lignes || []).filter((l) => !texte(l?.poste) || /CHAUFF|CONDUC/i.test(l.poste)).forEach((l) => ajouter(l?.benef));

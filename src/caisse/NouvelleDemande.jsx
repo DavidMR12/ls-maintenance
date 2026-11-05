@@ -4,6 +4,7 @@ import { usePlanning, useCasesPlanning } from "../planning/planning-service";
 import { TYPES_NOURRITURE, filtrerPersonnesPlanning } from "../../functions/shared/planning/index.js";
 import { refusNourriture, listeRefusNourriture } from "../../functions/shared/planning/grille.js";
 import Select from "../Select";
+import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText } from "lucide-react";
 import {
@@ -43,7 +44,7 @@ function formulaireVide(config, nom) {
   return {
     type: t.k, service: t.service, sites: [], date: aujourdhui(), objet: "", camions: [], lignes: [ligneVide(t.k, config)],
     benef: "", beneficiaires: [], groupeActif: false, groupe: [], wave: "", executant: "", executantAutre: "", mode: config.modes[0], demandeurNom: nom, obs: "",
-    modele: "", fournisseur: "", cause: "", devis: "1", proformas: [], sansProforma: false, motifSansProforma: "", motifRepetition: "", chauffeur: "", posteHse: "",
+    modele: "", fournisseur: "", cause: "", devis: "1", proformas: [], sansProforma: false, motifSansProforma: "", motifRepetition: "", chauffeur: "", chauffeurs: [], posteHse: "",
   };
 }
 
@@ -65,7 +66,7 @@ function formulaireDe(d, config, executants) {
     executantAutre: connu ? "" : d.executantNom || "", mode: d.mode, demandeurNom: d.demandeur?.nom || "",
     obs: d.obs || "", modele: d.modele || "", fournisseur: d.fournisseur || "", cause: d.cause || "", devis: d.devis || "1",
     proformas: (d.proformas || []).map((p) => ({ ...p, montant: String(p.montant || "") })),
-    sansProforma: !!d.sansProforma, motifSansProforma: d.motifSansProforma || "", chauffeur: d.chauffeur || "", posteHse: d.posteHse || "",
+    sansProforma: !!d.sansProforma, motifSansProforma: d.motifSansProforma || "", chauffeur: d.chauffeur || "", chauffeurs: Array.isArray(d.chauffeurs) ? d.chauffeurs : (d.chauffeur ? [d.chauffeur] : []), posteHse: d.posteHse || "",
     motifRepetition: d.repetition?.motif || "",
   };
 }
@@ -102,7 +103,8 @@ function valeurs(f, config, executants) {
     sansProforma: f.service === "Maintenance" && !(f.proformas || []).length,
     motifSansProforma: (f.motifSansProforma || "").trim(),
     motifRepetition: (f.motifRepetition || "").trim(),
-    chauffeur: chauffeurPropose(f) ? (f.chauffeur || "").trim() : "",
+    chauffeurs: chauffeurPropose(f) ? (f.chauffeurs || []) : [],
+    chauffeur: chauffeurPropose(f) ? (f.chauffeurs || []).join(", ") : "",
     posteHse: estServiceHse(f) ? (f.posteHse || "").trim() : "",
   };
 }
@@ -305,11 +307,21 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               })} />
           </Champ>}
           {chauffeurPropose(f) && (
-            <Champ label={`${estServiceHse(f) ? "Chauffeur concerné" : "Chauffeur présent sur le camion"}${chauffeurExige(f) ? "" : " (facultatif)"}`} requis={chauffeurExige(f)} className="sm:col-span-2">
-              <Select value={f.chauffeur || ""} onChange={(e) => set("chauffeur", e.target.value)} className={`${classeChamp} ${chauffeurExige(f) && !f.chauffeur ? "!border-red-300" : ""}`} recherche>
-                <option value="">{chauffeurExige(f) ? "— Choisir le chauffeur —" : "— Aucun chauffeur —"}</option>
-                {[...new Set([f.chauffeur, ...chauffeurs.map((p) => p.nom)].filter(Boolean))].map((n) => <option key={n} value={n}>{n}</option>)}
-              </Select>
+            <Champ label={`${estServiceHse(f) ? "Chauffeur(s) concerné(s)" : "Chauffeur(s) présent(s) sur le(s) camion(s)"}${chauffeurExige(f) ? "" : " (facultatif)"} — un ou plusieurs`} requis={chauffeurExige(f)} className="sm:col-span-2">
+              <ListeCoches options={[...new Set([...(f.chauffeurs || []), ...chauffeurs.map((p) => p.nom)].filter(Boolean))].map((n) => ({ valeur: n, libelle: n }))}
+                valeurs={f.chauffeurs || []} onChange={(noms) => setF((x) => ({ ...x, chauffeurs: noms, chauffeur: noms.join(", ") }))}
+                vide={chauffeurExige(f) ? "Rechercher et cocher le(s) chauffeur(s)…" : "Aucun chauffeur (rechercher et cocher…)"}
+                className={`${classeChamp} ${chauffeurExige(f) && !(f.chauffeurs || []).length ? "!border-red-300" : ""}`} />
+              {(f.chauffeurs || []).length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {f.chauffeurs.map((n) => (
+                    <span key={n} className="inline-flex items-center gap-1 rounded-full bg-ls-blue-50 text-ls-blue-800 px-2 py-0.5 text-xs font-bold">
+                      🚚 {n}
+                      <button type="button" aria-label={`Retirer ${n}`} onClick={() => setF((x) => { const noms = (x.chauffeurs || []).filter((y) => y !== n); return { ...x, chauffeurs: noms, chauffeur: noms.join(", ") }; })}><X className="w-3 h-3" /></button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </Champ>
           )}
           <Champ label="Fournisseur / prestataire" requis className="sm:col-span-2">

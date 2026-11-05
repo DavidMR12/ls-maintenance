@@ -16,3 +16,16 @@ describe("chauffeursDemande", () => {
   });
   it("aucune information", () => expect(chauffeursDemande({})).toEqual([]));
 });
+
+import { nettoyerChauffeurs } from "./controles.js";
+describe("plusieurs chauffeurs (05/11/2026)", () => {
+  it("liste nettoyée : majuscules, sans doublon, sans vide", () => {
+    expect(nettoyerChauffeurs({ chauffeurs: ["kone  ali", "KONE ALI", "", "traore seydou"] })).toEqual(["KONE ALI", "TRAORE SEYDOU"]);
+  });
+  it("ancienne demande : un seul nom dans `chauffeur`", () => {
+    expect(nettoyerChauffeurs({ chauffeur: "Kone Ali" })).toEqual(["KONE ALI"]);
+  });
+  it("chauffeursDemande lit la liste quand elle existe", () => {
+    expect(chauffeursDemande({ chauffeurs: ["A", "B"], chauffeur: "A, B" })).toEqual(["A", "B"]);
+  });
+});

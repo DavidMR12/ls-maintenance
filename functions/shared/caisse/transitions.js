@@ -5,7 +5,7 @@
 // utilisateur = { uid, nom, roles: [...] } ; horodatage `now` en millisecondes.
 import { circuitPour } from "./circuit.js";
 import { calculerTotaux } from "./montants.js";
-import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, nettoyerSites, achatsRepetes, JOURS_REPETITION, chauffeurPropose, estServiceHse } from "./controles.js";
+import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, nettoyerSites, achatsRepetes, JOURS_REPETITION, chauffeurPropose, estServiceHse, nettoyerChauffeurs } from "./controles.js";
 import { moisDe } from "./outils.js";
 import { peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe } from "./groupe.js";
 import {
@@ -56,7 +56,8 @@ function champsSaisis(v, config) {
   const proformas = estDemandeMaintenance(v) ? nettoyerProformas(v.proformas) : [];
   const sansProforma = estDemandeMaintenance(v) && !proformas.length;
   const motifSansProforma = sansProforma ? String(v.motifSansProforma || "").trim().slice(0, 300) : "";
-  const chauffeur = chauffeurPropose(v) ? String(v.chauffeur || "").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 100) : "";
+  const chauffeurs = chauffeurPropose(v) ? nettoyerChauffeurs(v) : [];
+  const chauffeur = chauffeurs.join(", ");
   const posteHse = estServiceHse(v) ? String(v.posteHse || "").replace(/\s+/g, " ").trim().slice(0, 100) : "";
   return {
     champs: {
@@ -68,9 +69,9 @@ function champsSaisis(v, config) {
       executantNom: v.executantNom || "", obs: v.obs || "", modele: v.modele || "",
       fournisseur: String(v.fournisseur || "").trim(), cause: v.cause || "", devis: v.devis || "",
       palier: circ.palier.nom, circuit: circ.etapes, etape: 0, statut: "attente", refus: null,
-      proformas, sansProforma, motifSansProforma, chauffeur, posteHse,
+      proformas, sansProforma, motifSansProforma, chauffeur, chauffeurs, posteHse,
     },
-    valeurs: { ...v, chauffeur, posteHse, beneficiaires, proformas, sansProforma, motifSansProforma, lignes, montant, frais, total, benef, groupe: groupe.length ? groupe : null, camions, camion: camions.join(", "), sites, site: sites.join(", ") },
+    valeurs: { ...v, chauffeur, chauffeurs, posteHse, beneficiaires, proformas, sansProforma, motifSansProforma, lignes, montant, frais, total, benef, groupe: groupe.length ? groupe : null, camions, camion: camions.join(", "), sites, site: sites.join(", ") },
   };
 }
 
