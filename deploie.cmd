@@ -38,7 +38,8 @@ call firebase deploy --only functions,firestore:rules,storage --project producti
 if errorlevel 1 (
   echo.
   echo [!] Echec du deploiement Firebase : nouvel essai dans 20 secondes ^(souvent un delai depasse^)...
-  timeout /t 20 /nobreak >nul
+  rem Pause de 20 s : timeout echoue quand l'entree est redirigee, lancement automatique ; ping marche partout
+  ping -n 21 127.0.0.1 >nul
   call firebase deploy --only functions,firestore:rules,storage --project production
   if errorlevel 1 (
     echo [ARRET] Firebase a echoue deux fois. Si l'erreur parle d'authentification : firebase login --reauth
@@ -53,7 +54,8 @@ call vercel --prod --yes
 if errorlevel 1 (
   echo.
   echo [!] Echec du deploiement Vercel : nouvel essai dans 20 secondes ^(refus « Not authorized » passager^)...
-  timeout /t 20 /nobreak >nul
+  rem Pause de 20 s : timeout echoue quand l'entree est redirigee, lancement automatique ; ping marche partout
+  ping -n 21 127.0.0.1 >nul
   call vercel --prod --yes
   if errorlevel 1 (
     echo [ARRET] Vercel a echoue deux fois ^(si l'auteur du commit n'est pas reconnu : git config user.email doit etre leonie.makosso@yahoo.fr^).
