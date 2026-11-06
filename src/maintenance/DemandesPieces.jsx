@@ -5,6 +5,7 @@
 // Logique : functions/shared/maintenance/pieces.js ; écritures : functions/maintenance-pieces.js.
 // =============================================================
 import Select from "../Select";
+import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2, ScanLine } from "lucide-react";
 import { collection, doc, onSnapshot } from "firebase/firestore";
@@ -21,7 +22,7 @@ import {
   lignesARegulariser, ecartsOuverts, etapesPour, etapesDe, TYPES_DEMANDE, MODES_REGLEMENT, estModeWave, estPrestation,
   ORIGINES, NATURES, URGENCES, UNITES, FAMILLES_PIECES, ETAPES, STATUTS, libelleStatut, peutDecider, controlerSoumission, doublonsPieces,
   totalLigne, totalDemande, estOuverte, visasValables, devisFourni, nettoyerLigne,
-  stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, refExigee,
+  stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, refExigee, libelleMateriel, materielsDe,
 } from "../../functions/shared/maintenance/pieces.js";
 import { HORS_SITE, superviseursPour } from "../../functions/shared/operations/index.js";
 import { commandeMnt } from "./maintenance-service";
@@ -64,7 +65,7 @@ function CarteAchat({ d, session, onOuvrir }) {
         {aMoi && <div className="inline-block px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-black">✅ À VOUS DE VALIDER</div>}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="font-black text-base text-slate-900 truncate">{estPrestation(d) ? "🛠 " : "🚚 "}{d.immat}{d.urgence !== "normale" ? <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] align-middle">{URGENCES[d.urgence]}</span> : null}</div>
+            <div className="font-black text-base text-slate-900 truncate">{estPrestation(d) ? "🛠 " : "🚚 "}{libelleMateriel(d)}{d.urgence !== "normale" ? <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] align-middle">{URGENCES[d.urgence]}</span> : null}</div>
             <div className="text-xs text-slate-600 truncate">{d.id} · {d.site} · {d.lignes?.length || 0} ligne(s) · {d.demandeur?.nom}</div>
             <div className="text-xs truncate">Chauffeur : {d.chauffeur ? <b>{d.chauffeur}</b> : <span className="text-slate-400 italic">non renseigné</span>}</div>
           </div>
@@ -225,7 +226,12 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   const majLigne = (i, c) => setD((x) => ({ ...x, lignes: x.lignes.map((l, j) => (j === i ? { ...l, ...c } : l)) }));
   const engin = getEngin(d.immat);
   // Autre matériel (hors registre : engin, sous-traitant « ST », autre immatriculation) — demande du 23/10/2026
-  const [autreMat, setAutreMat] = useState(() => !!initial.immat && !getEngin(initial.immat));
+  const [autreMat, setAutreMat] = useState(() => !!initial.immat && !getEngin(initial.immat) && !(initial.immats?.length > 1));
+  // Consommables pour plusieurs matériels (demande de David du 06/11/2026) : un, plusieurs ou tous les camions du type choisi
+  const [multiMat, setMultiMat] = useState(() => initial.immats?.length > 1);
+  const immats = d.immats || [];
+  const optionsMulti = [...materiels, ...immats.filter((x) => !materiels.some((e) => e.id === x)).map((x) => getEngin(x) || { id: x, marque: "" })]
+    .map((e) => ({ valeur: e.id, libelle: `${e.id}${e.marque ? ` — ${e.marque}` : ""}` }));
   // Superviseurs du site d'abord, puis tous les autres (tout superviseur peut valider : décision du 18/10/2026)
   // Niveau 1 : superviseurs, puis responsables Maintenance des Opérations > Paramètres (M. Boris, décision du 20/10/2026)
   const superviseurs = [...superviseursPour(cfgOps, d.site), ...(cfgOps?.maintenance || []).map((x) => ({ ...x, nom: `${x.nom} (responsable Maintenance)` }))]
@@ -312,12 +318,28 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Site" requis><Select value={d.site} onChange={(e) => maj({ site: e.target.value, superviseur: null })} className={classeChamp}><option value="">Choisir…</option>{[...sites, HORS_SITE].map((s) => <option key={s} value={s}>{s}</option>)}</Select></Champ>
-          <Champ label={`Matériel (${materiels.length})`} requis><Select value={autreMat ? "__autre" : d.immat} onChange={(e) => { if (e.target.value === "__autre") { setAutreMat(true); maj({ immat: "", marque: "", lien: null }); } else { setAutreMat(false); maj({ immat: e.target.value, lien: null }); } }} className={classeChamp} recherche>
+          {multiMat ? (
+            <Champ label={`Matériels (${immats.length} sur ${materiels.length})`} requis>
+              <ListeCoches options={optionsMulti} valeurs={immats} onChange={(v) => maj({ immats: v, immat: v[0] || "", lien: null })} vide="Cocher les matériels…" unite="matériel(s) coché(s)" rechercheTexte="Rechercher (immatriculation, marque…)" className={classeChamp} />
+            </Champ>
+          ) : <Champ label={`Matériel (${materiels.length})`} requis><Select value={autreMat ? "__autre" : d.immat} onChange={(e) => { if (e.target.value === "__plusieurs") { setMultiMat(true); setAutreMat(false); maj({ immats: d.immat && !autreMat ? [d.immat] : [], lien: null }); } else if (e.target.value === "__autre") { setAutreMat(true); maj({ immat: "", immats: [], marque: "", lien: null }); } else { setAutreMat(false); maj({ immat: e.target.value, immats: [], lien: null }); } }} className={classeChamp} recherche>
             <option value="">Choisir…</option>
+            <option value="__plusieurs">☑ Plusieurs matériels (consommables)…</option>
             <option value="__autre">➕ Autre matériel / autre immatriculation…</option>
             {(materiels.some((e) => e.id === d.immat) || !d.immat || autreMat ? materiels : [getEngin(d.immat) || { id: d.immat, marque: "" }, ...materiels]).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}
-          </Select></Champ>
+          </Select></Champ>}
         </div>
+        {multiMat && (
+          <div className="rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-2.5 mb-2 space-y-1.5 text-xs">
+            <div className="font-bold text-ls-blue-900">Achat commun à plusieurs matériels (consommables)</div>
+            <p className="text-slate-700">Le « Type d'engin » choisi plus haut limite la liste : « Tout cocher » prend alors tous les camions (ou engins) de ce type.</p>
+            {immats.length > 0 && <div className="flex flex-wrap gap-1">{immats.map((x) => (
+              <span key={x} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-ls-blue-200 font-bold text-ls-blue-900">{x}
+                <button type="button" onClick={() => { const v = immats.filter((y) => y !== x); maj({ immats: v, immat: v[0] || "", lien: null }); }} aria-label={`Retirer ${x}`}><X className="w-3 h-3" /></button></span>
+            ))}</div>}
+            <button type="button" onClick={() => { setMultiMat(false); maj({ immat: immats[0] || "", immats: [], lien: null }); }} className="font-bold text-ls-blue-700 underline">Revenir à un seul matériel</button>
+          </div>
+        )}
         {autreMat && (
           <div className="rounded-xl border-2 border-ls-orange-300 bg-ls-orange-50 p-2.5 mb-2 space-y-2">
             <div className="text-xs font-bold text-ls-orange-900">Matériel hors registre (engin, camion d'un sous-traitant, autre immatriculation)</div>
@@ -329,7 +351,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
               onChange={(e) => maj({ immat: e.target.checked ? immatSousTraitant(d.immat) : String(d.immat || "").replace(/^ST /, "") })} className="w-4 h-4" /> Camion d'un sous-traitant (préfixe « ST »)</label>
           </div>
         )}
-        {engin && <p className="text-[11px] text-slate-500 -mt-1 mb-2">{engin.marque} · {engin.famille}{engin.compteur ? ` · compteur ${engin.compteur}` : ""}</p>}
+        {engin && !multiMat && <p className="text-[11px] text-slate-500 -mt-1 mb-2">{engin.marque} · {engin.famille}{engin.compteur ? ` · compteur ${engin.compteur}` : ""}</p>}
         {avecSuperviseur ? (
           <Champ label="Superviseur valideur (niveau 1)" requis>
             <Select value={d.superviseur?.uid || ""} onChange={(e) => { const s = superviseurs.find((x) => x.uid === e.target.value); maj({ superviseur: s ? { uid: s.uid, nom: s.nom } : null }); }} className={classeChamp} disabled={!d.site}>
@@ -549,7 +571,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
     || (cfgOps?.superviseurs || []).some((s) => s.uid === moi);
   const valables = visasValables(d);
   return (
-    <Fenetre titre={`${d.id} — ${d.immat}`} onClose={onClose}>
+    <Fenetre titre={`${d.id} — ${libelleMateriel(d)}`} onClose={onClose}>
       <button onClick={() => exporterFiche({ ...ficheDemandeAchat(d), auteur: session.nom })} className="mb-2 px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">📄 Rapport PDF</button>
       <div className="flex flex-wrap items-center gap-2 mb-2"><Pastille d={d} />{d.caisseNum && d.caisseNum !== d.id && <span className="text-xs text-slate-600">Caisse {d.caisseNum}</span>}{d.urgence !== "normale" && <span className="text-xs font-bold text-red-700">{URGENCES[d.urgence]}</span>}</div>
       {/* Validation bien visible (demande du 22/10/2026) */}

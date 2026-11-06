@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search, X } from "lucide-react";
 import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 
-export default function ListeCoches({ options, valeurs, onChange, vide = "Choisir…", className = "" }) {
+export default function ListeCoches({ options, valeurs, onChange, vide = "Choisir…", className = "", unite = "personne(s) cochée(s)", rechercheTexte = "Rechercher (nom, poste…)" }) {
   const [ouvert, setOuvert] = useState(false);
   const [q, setQ] = useState("");
   const boite = useRef(null);
@@ -25,14 +25,14 @@ export default function ListeCoches({ options, valeurs, onChange, vide = "Choisi
   return (
     <div ref={boite} className="relative min-w-0">
       <button type="button" onClick={() => setOuvert((o) => !o)} aria-haspopup="listbox" aria-expanded={ouvert} className={`${className} w-full flex items-center justify-between gap-1 text-left`}>
-        <span className={`truncate ${valeurs.length ? "font-bold" : "opacity-60"}`}>{valeurs.length ? `${valeurs.length} personne(s) cochée(s)` : vide}</span>
+        <span className={`truncate ${valeurs.length ? "font-bold" : "opacity-60"}`}>{valeurs.length ? `${valeurs.length} ${unite}` : vide}</span>
         <ChevronDown className="w-4 h-4 shrink-0 opacity-70" />
       </button>
       {ouvert && (
         <div className="absolute left-0 right-0 z-50 mt-1 rounded-xl border border-slate-200 bg-white text-slate-900 shadow-xl">
           <div className="p-2 border-b border-slate-100 relative">
             <Search className="w-4 h-4 absolute left-4 top-[1.4rem] text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher (nom, poste…)" aria-label="Rechercher dans la liste"
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={rechercheTexte} aria-label="Rechercher dans la liste"
               className="w-full pl-8 pr-8 py-2 rounded-lg border border-slate-200 text-sm font-normal" />
             {q && <button type="button" onClick={() => setQ("")} className="absolute right-4 top-[1.4rem] text-slate-400" aria-label="Effacer"><X className="w-4 h-4" /></button>}
             <div className="flex justify-between gap-2 mt-2 text-xs font-bold text-ls-blue-700">

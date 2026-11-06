@@ -5,7 +5,7 @@
 // =============================================================
 import { chronologie, ETAPES_CYCLE, etatTicket, intervenantsDe } from "../functions/shared/maintenance/cycle.js";
 import { TYPES_ACCIDENT, GRAVITES, SYSTEMES } from "../functions/shared/maintenance/etats.js";
-import { STATUTS as STATUTS_PDR, ORIGINES, NATURES, URGENCES, ETAPES, visasValables, totalLigne, totalDemande, FAMILLES_PIECES } from "../functions/shared/maintenance/pieces.js";
+import { STATUTS as STATUTS_PDR, ORIGINES, NATURES, URGENCES, ETAPES, visasValables, totalLigne, totalDemande, FAMILLES_PIECES, libelleMateriel, materielsDe } from "../functions/shared/maintenance/pieces.js";
 import { STATUTS_CONVOI, conducteurDe, libelleFacturation, formatDuree } from "../functions/shared/operations/index.js";
 import { situationDe } from "../functions/shared/pointage/index.js";
 
@@ -130,9 +130,9 @@ export function ficheConvoi(c) {
 export function ficheDemandeAchat(d) {
   const valables = visasValables(d);
   return {
-    titre: `Demande d'achat ${d.id}`, sousTitre: [d.immat, d.site, STATUTS_PDR[d.statut]?.nom].filter(Boolean).join(" · "), rubrique: "MAINTENANCE · DEMANDE D'ACHAT",
+    titre: `Demande d'achat ${d.id}`, sousTitre: [libelleMateriel(d), d.site, STATUTS_PDR[d.statut]?.nom].filter(Boolean).join(" · "), rubrique: "MAINTENANCE · DEMANDE D'ACHAT",
     sections: [
-      { titre: "Demande", lignes: [["Statut", STATUTS_PDR[d.statut]?.nom || d.statut], ["Matériel", d.immat], ["Site", d.site], ["Origine", ORIGINES[d.origine]], ["Nature", NATURES[d.nature]], ["Urgence", URGENCES[d.urgence]],
+      { titre: "Demande", lignes: [["Statut", STATUTS_PDR[d.statut]?.nom || d.statut], [materielsDe(d).length > 1 ? `Matériels (${materielsDe(d).length})` : "Matériel", materielsDe(d).join(", ") || d.immat], ["Site", d.site], ["Origine", ORIGINES[d.origine]], ["Nature", NATURES[d.nature]], ["Urgence", URGENCES[d.urgence]],
         ["Ticket lié", d.lien], ["Besoin", d.motif], ["Demandeur", d.demandeur?.nom], ["Soumise le", d.soumiseLe ? dateLisible(d.soumiseLe) : ""], ["Superviseur valideur", d.superviseur?.nom],
         ["N° Caisse", d.caisseNum], ["Total estimé", F(totalDemande(d))], ["Motif du réachat", d.motifReachat], ["Justification du doublon", d.justificationDoublon]] },
       { titre: "Lignes", tableau: { head: ["Famille", "Désignation", "Réf.", "Qté", "PU", "Total", "Fournisseur", "Reçu", "Monté"],

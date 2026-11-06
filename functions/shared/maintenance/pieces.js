@@ -137,11 +137,27 @@ export function nettoyerLigne(l) {
       equivalence: texte(l.compat.equivalence, 60) || null, version: Number(l.compat.version) || 0 } : null,
   };
 }
+// Achat pour plusieurs matériels (consommables, demande de David du 06/11/2026) : `immats` (liste) ; `immat` garde le
+// premier matériel (historiques, doublons, réception). Un seul matériel : `immats` reste vide.
+export const MAX_MATERIELS = 300;
+export function nettoyerImmats(v) {
+  const vus = new Set();
+  return (Array.isArray(v) ? v : []).map((x) => texte(x, 30).toUpperCase()).filter((x) => x && !vus.has(x) && vus.add(x)).slice(0, MAX_MATERIELS);
+}
+/** Matériels concernés par la demande (un ou plusieurs) */
+export const materielsDe = (d) => (Array.isArray(d?.immats) && d.immats.length > 1 ? d.immats : d?.immat ? [d.immat] : []);
+export const plusieursMateriels = (d) => materielsDe(d).length > 1;
+/** Libellé court : « LS 101 » ou « 12 matériels (LS 101, LS 102, LS 103, …) » */
+export function libelleMateriel(d, max = 3) {
+  const m = materielsDe(d);
+  return m.length > 1 ? `${m.length} matériels (${m.slice(0, max).join(", ")}${m.length > max ? ", …" : ""})` : d?.immat || "";
+}
 export const totalLigne = (l) => Math.round((Number(l.qte) || 0) * (Number(l.pu) || 0));
 export const totalDemande = (d) => (d?.lignes || []).reduce((s, l) => s + totalLigne(l), 0);
 export function nettoyerEntete(v) {
+  const immats = nettoyerImmats(v?.immats);
   return {
-    site: texte(v?.site, 60), immat: texte(v?.immat, 30).toUpperCase(), marque: texte(v?.marque, 60), compteur: texte(v?.compteur, 20),
+    site: texte(v?.site, 60), immat: immats.length > 1 ? immats[0] : texte(v?.immat, 30).toUpperCase(), immats: immats.length > 1 ? immats : [], marque: texte(v?.marque, 60), compteur: texte(v?.compteur, 20),
     origine: ORIGINES[v?.origine] ? v.origine : "", lien: texte(v?.lien, 60) || null, motif: texte(v?.motif, 500), nature: NATURES[v?.nature] ? v.nature : "",
     urgence: URGENCES[v?.urgence] ? v.urgence : "normale", dateSouhaitee: texte(v?.dateSouhaitee, 10), lieuLivraison: texte(v?.lieuLivraison, 120),
     acheminement: texte(v?.acheminement, 120), receptionnaire: texte(v?.receptionnaire, 80), immobilise: v?.immobilise === true,
@@ -293,9 +309,11 @@ export const idMiroir = (id) => `pdr-${id}`;
  */
 export function demandeMiroir(d, { config, now, demandeur }) {
   const presta = estPrestation(d);
+  // Plusieurs matériels : pas d'engin par ligne (pas d'« achat répété » faussement attribué au premier camion)
+  const multi = plusieursMateriels(d);
   const lignes = d.lignes.map((l) => ({
-    lib: `${l.qte} ${l.unite} × ${l.designation}${l.ref ? ` (${l.ref})` : ""} — ${l.fournisseur}`, mt: totalLigne(l), engin: d.immat,
-    ...(presta ? {} : { piece: { fam: l.famille, nom: l.designation, pos: "", spec: l.composant, ref: l.ref, qual: "", qte: l.qte, pu: l.pu, engin: d.immat } }),
+    lib: `${l.qte} ${l.unite} × ${l.designation}${l.ref ? ` (${l.ref})` : ""} — ${l.fournisseur}`, mt: totalLigne(l), engin: multi ? "" : d.immat,
+    ...(presta ? {} : { piece: { fam: l.famille, nom: l.designation, pos: "", spec: l.composant, ref: l.ref, qual: "", qte: l.qte, pu: l.pu, engin: multi ? "" : d.immat } }),
   }));
   const modeWave = (config.modes || []).find((x) => estModeWave(x));
   const mode = (d.modePaiement && (config.modes || []).includes(d.modePaiement) ? d.modePaiement : null) || (d.wave && modeWave) || (config.modes || [])[0] || "";
@@ -306,7 +324,7 @@ export function demandeMiroir(d, { config, now, demandeur }) {
     niveauPdr: e.niveau, maintenance: true, ...(e.niveau === ETAPES.length ? { finale: true, strict: true } : {}), fait: null }));
   return {
     type: presta ? "prestation" : "pieces", typeNom: presta ? "Prestation de service" : "Pièces détachées", poste: "", service: "Maintenance", sites: [d.site], site: d.site, date, mois: moisDe(date),
-    objet: `${presta ? "Prestation / main-d'œuvre" : "Demande de pièces"} ${d.id} : ${d.lignes.length} ligne(s) pour ${d.immat}`, camions: [d.immat], camion: d.immat, lignes, montant: totalDemande(d), frais, total, mode,
+    objet: `${presta ? "Prestation / main-d'œuvre" : "Demande de pièces"} ${d.id} : ${d.lignes.length} ligne(s) pour ${libelleMateriel(d)}`, camions: materielsDe(d), camion: materielsDe(d).join(", "), lignes, montant: totalDemande(d), frais, total, mode,
     benef: d.beneficiaire || fournisseurs.join(", "), groupe: [], beneficiaires: [], wave: d.wave || "", executant: "", executantNom: "", obs: d.motif, modele: d.marque || "",
     fournisseur: fournisseurs.join(", "), chauffeur: d.chauffeur || "", cause: ORIGINES[d.origine] || "", devis: "", palier: "Demande de pièces (4 visas)",
     proformas: (d.devis || []).map((p, i) => ({ ...p, retenue: i === 0 })), sansProforma: !(d.devis || []).length,

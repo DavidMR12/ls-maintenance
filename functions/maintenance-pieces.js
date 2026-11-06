@@ -24,7 +24,7 @@ import {
 import { instantaneTicket, origineDuTicket, estTicket, nettoyerMotifSansTicket, divergencesTicket, MOTIFS_SANS_TICKET, origineApresLien } from "./shared/maintenance/tickets.js";
 import { preparerLot } from "./maintenance-lots.js";
 import { rattacherLignes, compatibilitesAConfirmer, validerPourVisa, FICHES_BLOQUANTES } from "./maintenance-articles.js";
-import { peutDecider } from "./shared/maintenance/pieces.js";
+import { peutDecider, libelleMateriel, materielsDe } from "./shared/maintenance/pieces.js";
 import { peutValiderArticle } from "./shared/maintenance/articles.js";
 import { fusionnerConfig, avecEtat } from "./shared/caisse/index.js";
 import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
@@ -225,7 +225,7 @@ async function soumettreDemandePieces(request) {
   // Catalogue et fournisseurs alimentés au fil de l'eau (réponse de David du 17/10/2026)
   await db().doc("mnt_referentiels/catalogue").set({ items: FieldValue.arrayUnion(...d0.lignes.map((l) => ({ marque: d0.marque || "", famille: l.famille, sousSysteme: l.sousSysteme, designation: l.designation, ref: l.ref, unite: l.unite }))) }, { merge: true }).catch(() => {});
   await db().doc("mnt_referentiels/fournisseurs").set({ noms: FieldValue.arrayUnion(...new Set(d0.lignes.map((l) => l.fournisseur))) }, { merge: true }).catch(() => {});
-  await prevenir(await valideurs({ ...d0, statut: "a_valider", etape: d0.etapes[0] }), { titre: `${prefixe(d0)}🧾 Demande d'achat à valider : ${d0.immat}`, corps: `${id} · ${d0.lignes.length} ligne(s) · ${d0.demandeur.nom}`, tag: `pdr-${id}` }).catch(() => {});
+  await prevenir(await valideurs({ ...d0, statut: "a_valider", etape: d0.etapes[0] }), { titre: `${prefixe(d0)}🧾 Demande d'achat à valider : ${libelleMateriel(d0)}`, corps: `${id} · ${d0.lignes.length} ligne(s) · ${d0.demandeur.nom}`, tag: `pdr-${id}` }).catch(() => {});
   return { ok: true };
 }
 
@@ -270,12 +270,12 @@ async function deciderDemandePieces(request) {
         ...(fichesIncompletes.length ? [histo(u, "Fiche(s) de pièce à compléter dans le référentiel (visa non bloqué)", fichesIncompletes.join(" ; "))] : [])) });
     return n;
   });
-  if (apres.statut === "a_valider") await prevenir(await valideurs(apres), { titre: `${prefixe(apres)}🧾 Demande d'achat à valider : ${apres.immat}`,
+  if (apres.statut === "a_valider") await prevenir(await valideurs(apres), { titre: `${prefixe(apres)}🧾 Demande d'achat à valider : ${libelleMateriel(apres)}`,
     corps: `${id} · ${ETAPES[apres.etape - 1].label}${apres.troisiemeAchat && apres.etape === 4 ? " · ⚠ ce dossier constituerait un 3e achat de la même pièce" : ""}`, tag: `pdr-${id}` }).catch(() => {});
   else {
     const msg = { approuvee: "✅ Achat autorisé par la Direction", refusee: "⛔ Demande refusée", renvoyee: "↩️ Demande renvoyée pour correction" }[apres.statut];
-    await prevenir([apres.demandeur.uid], { titre: `${msg} : ${apres.immat}`, corps: `${id} · ${apres.visas.at(-1).note || ""}`, tag: `pdr-${id}` }).catch(() => {});
-    if (apres.statut === "approuvee") await prevenir(await uidsRole(["CAISSE", "RAF"]), { titre: `💳 Achat de pièces autorisé : ${apres.immat}`, corps: `${id} · demande Caisse ${apres.caisseNum || ""}`, tag: `pdr-${id}-caisse` }).catch(() => {});
+    await prevenir([apres.demandeur.uid], { titre: `${msg} : ${libelleMateriel(apres)}`, corps: `${id} · ${apres.visas.at(-1).note || ""}`, tag: `pdr-${id}` }).catch(() => {});
+    if (apres.statut === "approuvee") await prevenir(await uidsRole(["CAISSE", "RAF"]), { titre: `💳 Achat de pièces autorisé : ${libelleMateriel(apres)}`, corps: `${id} · demande Caisse ${apres.caisseNum || ""}`, tag: `pdr-${id}-caisse` }).catch(() => {});
   }
   return { ok: true, statut: apres.statut };
 }
@@ -385,13 +385,13 @@ async function receptionnerPieces(request) {
       if (a) tx.update(a.ref, { quantity: FieldValue.increment(x.conforme), updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp() });
       else tx.set(db().collection("stock").doc(), { part: l.designation, site: d.site, quantity: x.conforme, prix_unitaire: l.pu || null, emplacement: "", ref: l.ref, updatedBy: u.nom, updatedAt: FieldValue.serverTimestamp(), origine: "demande_pieces" });
       tx.set(db().collection("entries").doc(), { ts: Timestamp.fromMillis(now), type: "piece_recue", maintenancier: u.nom, statut: "termine", site: d.site, piece: l.designation, quantite: x.conforme,
-        camion: d.immat, montant: null, prix_unitaire: l.pu || null, fournisseur: l.fournisseur, origine: "demande_pieces", pdr: id, description: `Réception ${id} · BL ${texte(request.data?.bl, 60)}` });
+        camion: materielsDe(d).join(", "), montant: null, prix_unitaire: l.pu || null, fournisseur: l.fournisseur, origine: "demande_pieces", pdr: id, description: `Réception ${id} · BL ${texte(request.data?.bl, 60)}` });
     }
     if (pneus.length) n.receptions.at(-1).pneusAEnregistrer = pneus.map((x, k) => ({ ligne: x.index, quantite: x.conforme, lot: lots[k].lot.num }));
     tx.update(ref, { lignes: n.lignes, receptions: n.receptions, statut: n.statut, ...(n.recueLe ? { recueLe: n.recueLe } : {}), majLe: now, ...(pneus.length ? { pneusAEnregistrer: true } : {}),
       histo: FieldValue.arrayUnion(histo(u, n.statut === "recue" ? "Réception complète" : "Réception partielle", `BL ${texte(request.data?.bl, 60)}${n.receptions.at(-1).anomalies.length ? " · anomalie(s)" : ""}`)) });
   });
-  await prevenir([d0.demandeur.uid], { titre: `📦 Pièces reçues : ${d0.immat}`, corps: `${id} · BL ${texte(request.data?.bl, 60)}`, tag: `pdr-${id}-rec` }).catch(() => {});
+  await prevenir([d0.demandeur.uid], { titre: `📦 Pièces reçues : ${libelleMateriel(d0)}`, corps: `${id} · BL ${texte(request.data?.bl, 60)}`, tag: `pdr-${id}-rec` }).catch(() => {});
   return { ok: true };
 }
 
