@@ -109,7 +109,7 @@ function valeurs(f, config, executants) {
   };
 }
 
-export default function NouvelleDemande({ config, utilisateur, utilisateurs, personnes: tousLesNoms = [], toutes, onToast, modif, online, onAnnuler, onEnvoyee, serviceImpose, libelleService, typesPermis }) {
+export default function NouvelleDemande({ config, utilisateur, utilisateurs, personnes: tousLesNoms = [], toutes, onToast, modif, online, onAnnuler, onEnvoyee, serviceImpose, libelleService, typesPermis, libelleRetour = "Demandes" }) {
   // Service imposé (04/11/2026) : demandes faites depuis le module RH (Administration, « RH / Administration ») ou HSE ;
   // brouillon séparé de celui de la Caisse. typesPermis : natures proposées (module HSE).
   const cleBrouillon = serviceImpose ? `${CLE_BROUILLON}-${serviceImpose}` : CLE_BROUILLON;
@@ -252,7 +252,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
 
   return (
     <div className="space-y-4">
-      <button onClick={onAnnuler} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> {modif ? "Retour à la demande" : "Demandes"}</button>
+      <button onClick={onAnnuler} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> {modif ? "Retour à la demande" : libelleRetour}</button>
       <h2 className="text-xl font-black text-ls-blue-700">{modif ? `Modifier la demande ${modif.num}` : "Nouvelle demande de paiement"}</h2>
       {modif?.infos?.attente && (
         <div className="rounded-xl border-2 border-purple-300 bg-purple-50 p-3 text-sm text-purple-900 space-y-2">

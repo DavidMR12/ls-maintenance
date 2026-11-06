@@ -7,7 +7,7 @@
 // Direction voient toutes les demandes du service, sans en créer.
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, ChevronLeft } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import { norm, correspondRecherche } from "../../functions/shared/caisse/outils.js";
@@ -68,11 +68,11 @@ export default function PaiementsRH({ session, onToast, serviceImpose = "Adminis
   const contexte = { config, utilisateur, utilisateurs, personnes, toutes: mes, onToast };
   const ouvrir = (id) => { setDetailId(id); setVue("detail"); window.scrollTo(0, 0); };
   const titreListe = tout ? `Demandes ${libelleService}` : "Mes demandes de paiement";
-  const retour = <button onClick={() => { setModif(null); setVue("liste"); }} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> {titreListe}</button>;
 
   if (vue === "nouvelle") {
-    return (<div className="space-y-3">{retour}
-      <NouvelleDemande {...contexte} key={modif?.id || "nouvelle"} modif={modif} online={online} serviceImpose={serviceImpose} libelleService={libelleService}
+    // Le formulaire a son propre bouton de retour (un seul bouton, au libellé de la liste)
+    return (<div className="space-y-3">
+      <NouvelleDemande {...contexte} key={modif?.id || "nouvelle"} modif={modif} online={online} serviceImpose={serviceImpose} libelleService={libelleService} libelleRetour={titreListe}
         onAnnuler={() => (modif ? ouvrir(modif.id) : setVue("liste"))}
         onEnvoyee={(id) => { setModif(null); ouvrir(id); }} />
     </div>);
