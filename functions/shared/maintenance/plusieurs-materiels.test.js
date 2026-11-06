@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import { nettoyerEntete, nettoyerLigne, demandeMiroir, materielsDe, libelleMateriel, plusieursMateriels, controlerSoumission } from "./pieces.js";
 import { fusionnerConfig } from "../caisse/config.js";
 import { achatsRepetes } from "../caisse/controles.js";
+import { chauffeursDemande } from "../caisse/lignes.js";
 
 const ligne = nettoyerLigne({ famille: "autre", designation: "Graisse", qte: 10, pu: 5000, fournisseur: "CFAO", photos: [{ path: "photos/caisse/a.jpg", url: "https://x/a.jpg" }] });
 const demande = (immats) => ({ id: "PDR-2026-000009", ...nettoyerEntete({ site: "Tongon", immat: "LS 1", immats, origine: "entretien", chauffeur: "KONE ALI", nature: "remplacement", motif: "Graisse pour la flotte" }),
@@ -29,5 +30,17 @@ describe("plusieurs matériels", () => {
   });
   it("la soumission accepte une demande à plusieurs matériels", () => {
     expect(controlerSoumission(demande(["LS 1", "LS 2"])).filter((p) => /immatriculation/i.test(p))).toEqual([]);
+  });
+});
+
+describe("plusieurs chauffeurs", () => {
+  it("liste nettoyée, texte « A, B » gardé, repris dans la Caisse", () => {
+    const e = nettoyerEntete({ chauffeurs: [" kone ali ", "TRAORE SEYDOU", "KONE ALI", ""] });
+    expect([e.chauffeurs, e.chauffeur]).toEqual([["KONE ALI", "TRAORE SEYDOU"], "KONE ALI, TRAORE SEYDOU"]);
+    expect(nettoyerEntete({ chauffeur: "fofana harouna" })).toMatchObject({ chauffeurs: ["FOFANA HAROUNA"], chauffeur: "FOFANA HAROUNA" });
+    const d = { ...demande(["LS 1", "LS 2"]), ...nettoyerEntete({ site: "Tongon", immat: "LS 1", immats: ["LS 1", "LS 2"], chauffeurs: ["KONE ALI", "TRAORE SEYDOU"], origine: "entretien", motif: "x" }) };
+    const m = demandeMiroir(d, { config: fusionnerConfig(null), now: 1000, demandeur: { uid: "d", nom: "MECANICIEN" } });
+    expect([m.chauffeurs, m.chauffeur]).toEqual([["KONE ALI", "TRAORE SEYDOU"], "KONE ALI, TRAORE SEYDOU"]);
+    expect(chauffeursDemande(m)).toEqual(["KONE ALI", "TRAORE SEYDOU"]);
   });
 });

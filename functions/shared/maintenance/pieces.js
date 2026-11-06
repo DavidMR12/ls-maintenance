@@ -152,10 +152,20 @@ export function libelleMateriel(d, max = 3) {
   const m = materielsDe(d);
   return m.length > 1 ? `${m.length} matériels (${m.slice(0, max).join(", ")}${m.length > max ? ", …" : ""})` : d?.immat || "";
 }
+// Plusieurs chauffeurs, comme dans la Caisse (demande de David du 06/11/2026) : `chauffeurs` (liste) ; `chauffeur`
+// garde le texte « A, B » (affichage, recherche, anciens écrans)
+export const MAX_CHAUFFEURS_PDR = 20;
+export function nettoyerChauffeursPdr(v) {
+  const brut = Array.isArray(v?.chauffeurs) && v.chauffeurs.length ? v.chauffeurs : String(v?.chauffeur || "").split(",");
+  const vus = new Set();
+  return brut.map((n) => texte(n, 100).toUpperCase()).filter((n) => n && !vus.has(n) && vus.add(n)).slice(0, MAX_CHAUFFEURS_PDR);
+}
+export const chauffeursDe = (d) => nettoyerChauffeursPdr(d);
 export const totalLigne = (l) => Math.round((Number(l.qte) || 0) * (Number(l.pu) || 0));
 export const totalDemande = (d) => (d?.lignes || []).reduce((s, l) => s + totalLigne(l), 0);
 export function nettoyerEntete(v) {
   const immats = nettoyerImmats(v?.immats);
+  const chauffeurs = nettoyerChauffeursPdr(v);
   return {
     site: texte(v?.site, 60), immat: immats.length > 1 ? immats[0] : texte(v?.immat, 30).toUpperCase(), immats: immats.length > 1 ? immats : [], marque: texte(v?.marque, 60), compteur: texte(v?.compteur, 20),
     origine: ORIGINES[v?.origine] ? v.origine : "", lien: texte(v?.lien, 60) || null, motif: texte(v?.motif, 500), nature: NATURES[v?.nature] ? v.nature : "",
@@ -173,7 +183,7 @@ export function nettoyerEntete(v) {
     beneficiaire: texte(v?.beneficiaire, 120), wave: String(v?.wave || "").replace(/\D/g, "").slice(0, 10),
     typeDemande: TYPES_DEMANDE[v?.typeDemande] ? v.typeDemande : "pieces", modePaiement: MODES_REGLEMENT.includes(v?.modePaiement) ? v.modePaiement : "",
     // SAF, 29/10/2026 : chauffeur présent sur le camion (demande liée à une panne), repris de la déclaration, modifiable
-    chauffeur: texte(v?.chauffeur, 100).toUpperCase(),
+    chauffeurs, chauffeur: chauffeurs.join(", "),
   };
 }
 /** Lignes encore à régulariser (urgence incomplète) : photo manquante, ou référence exigée manquante */
@@ -326,7 +336,7 @@ export function demandeMiroir(d, { config, now, demandeur }) {
     type: presta ? "prestation" : "pieces", typeNom: presta ? "Prestation de service" : "Pièces détachées", poste: "", service: "Maintenance", sites: [d.site], site: d.site, date, mois: moisDe(date),
     objet: `${presta ? "Prestation / main-d'œuvre" : "Demande de pièces"} ${d.id} : ${d.lignes.length} ligne(s) pour ${libelleMateriel(d)}`, camions: materielsDe(d), camion: materielsDe(d).join(", "), lignes, montant: totalDemande(d), frais, total, mode,
     benef: d.beneficiaire || fournisseurs.join(", "), groupe: [], beneficiaires: [], wave: d.wave || "", executant: "", executantNom: "", obs: d.motif, modele: d.marque || "",
-    fournisseur: fournisseurs.join(", "), chauffeur: d.chauffeur || "", cause: ORIGINES[d.origine] || "", devis: "", palier: "Demande de pièces (4 visas)",
+    fournisseur: fournisseurs.join(", "), chauffeurs: chauffeursDe(d), chauffeur: chauffeursDe(d).join(", "), cause: ORIGINES[d.origine] || "", devis: "", palier: "Demande de pièces (4 visas)",
     proformas: (d.devis || []).map((p, i) => ({ ...p, retenue: i === 0 })), sansProforma: !(d.devis || []).length,
     motifSansProforma: (d.devis || []).length ? "" : "Devis à joindre avant la validation de Mme Tano (module Maintenance)",
     origine: { module: "maintenance", id: d.id, pdr: d.id, type: "demande_pieces", typeNom: "Demande de pièces (Maintenance)", maintenancier: d.demandeur?.nom || "", saisieLe: d.soumiseLe || now, photo: d.lignes[0]?.photos?.[0]?.url || "", ot: d.ticket?.numero || d.lien || "", ticket: d.ticket?.numero || null, description: d.motif },
