@@ -55,7 +55,7 @@ export function notificationValidation(avant, apres, id = "") {
   if (avant && avant.statut === "attente" && avant.etape === apres.etape) return null;
   const e = (apres.circuit || [])[apres.etape];
   // Validation finale SOULAMA : M. et Mme SOULAMA sont prévenus pour toutes les demandes
-  if (!e || (!TYPES_NOTIFIES.includes(apres.type) && !e.finale)) return null;
+  if (!e || (!TYPES_NOTIFIES.includes(apres.type) && !e.finale && !e.hse)) return null;
   // Étape décidée dans le module Maintenance (demande de pièces) : la Maintenance prévient elle-même le valideur
   if (e.maintenance) return null;
   return {
@@ -63,5 +63,7 @@ export function notificationValidation(avant, apres, id = "") {
     titre: `🧾 À valider (${niveauAttendu(apres)}) : ${apres.typeNom || apres.type} ${formatF(apres.total)}`,
     corps: [apres.num, apres.site, apres.demandeur?.nom && `Demandée par ${apres.demandeur.nom}`].filter(Boolean).join(" · "),
     tag: `caisse-${id || apres.num}`,
+    // Responsable HSE : il voit les demandes du service dans le module HSE (06/11/2026)
+    ...(e.hse ? { url: "/?module=hse" } : {}),
   };
 }

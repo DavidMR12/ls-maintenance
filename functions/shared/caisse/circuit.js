@@ -33,6 +33,20 @@ export const ETAPE_FINALE = {
 };
 export const estEtapeFinale = (e) => !!e?.finale;
 
+// Premier valideur des demandes du service HSE (demande de David du 06/11/2026) : M. ANKRA KOMET YVES EMMANUEL,
+// responsable HSE, nommément (son nom suffit : tous les rôles Caisse sauf DG et CAISSE, quel que soit son profil).
+// S'il est lui-même le demandeur, l'étape est retirée (`sansAutoValidationHse`).
+export const VALIDEUR_HSE = "ANKRA KOMET YVES EMMANUEL";
+export const ROLES_VALIDEUR_HSE = ["HSE", "SUP", "TECH", "OPS", "RAF", "N1", "COURSIER"];
+export const etapeHse = () => ({
+  label: `Validation Resp. HSE (${VALIDEUR_HSE})`, roles: [...ROLES_VALIDEUR_HSE], nom: VALIDEUR_HSE, niveau: "Resp. HSE", strict: true, hse: true, fait: null,
+});
+const estHse = (service) => /^hse\b/i.test(String(service || "").trim());
+const cleNomHse = (s) => String(s || "").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+/** Retire l'étape du responsable HSE quand c'est lui qui fait la demande (on ne valide pas sa propre demande) */
+export const sansAutoValidationHse = (etapes, nomDemandeur) =>
+  (cleNomHse(nomDemandeur) === cleNomHse(VALIDEUR_HSE) ? (etapes || []).filter((e) => !e.hse) : etapes);
+
 /**
  * Étapes terminées par la validation finale : la Direction est retirée des étapes précédentes (elle valide
  * en dernier), une étape qui ne contenait que la Direction disparaît, puis l'étape finale est ajoutée.
@@ -75,6 +89,11 @@ export function ajouterValidationFinale(d, now) {
  * @returns {{ palier: object, etapes: Array<{label, roles, fait: null}> }}
  */
 export function circuitPour(service, total, config, typeK = null) {
+  const c = circuitDeBase(service, total, config, typeK);
+  return estHse(service) ? { ...c, etapes: [etapeHse(), ...c.etapes] } : c;
+}
+
+function circuitDeBase(service, total, config, typeK) {
   const palier = palierPour(total, config.seuils);
   // Type à circuit imposé (salaire) : étapes dans cet ordre, sans accord de service ni palier,
   // et sans validation « partout » de la DG (ordre hiérarchique strict)

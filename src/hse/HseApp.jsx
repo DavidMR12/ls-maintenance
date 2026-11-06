@@ -18,14 +18,17 @@ import PaiementsRH from "../rh/PaiementsRH";
 import StocksHse from "./StocksHse";
 import { gereStocksHse, voitStocksHse } from "../../functions/shared/hse/stocks.js";
 import { bornesDepenses, depensesHseParPoste, fusionnerSeuils } from "../../functions/shared/financier/depenses.js";
+import { VALIDEUR_HSE } from "../../functions/shared/caisse/circuit.js";
 
 /**
  * Qui ouvre le module : profil HSE (demandeur), comptabilité, Direction, support, et le service RH (habilitées RH du
  * module RH, demande de David du 05/11/2026) qui crée des demandes HSE et voit toutes celles du service.
  */
 const estRhHabilite = (s, configRH) => !!s?.uid && !!s?.roleCaisse && (configRH?.habiliteUids || []).includes(s.uid);
-export const accesHse = (s, configRH) => !!(s?.support || ["HSE", "RAF", "CAISSE", "DG"].includes(s?.roleCaisse) || estRhHabilite(s, configRH));
-const voitTout = (s, configRH) => !!(s?.support || ["RAF", "CAISSE", "DG"].includes(s?.roleCaisse) || estRhHabilite(s, configRH));
+// Premier valideur des demandes HSE (06/11/2026) : ouvre le module et voit toutes les demandes du service
+const estValideurHse = (s) => !!s?.roleCaisse && s.roleCaisse !== "DG" && String(s?.nom || "").trim().toUpperCase() === VALIDEUR_HSE;
+export const accesHse = (s, configRH) => !!(s?.support || ["HSE", "RAF", "CAISSE", "DG"].includes(s?.roleCaisse) || estRhHabilite(s, configRH) || estValideurHse(s));
+const voitTout = (s, configRH) => !!(s?.support || ["RAF", "CAISSE", "DG"].includes(s?.roleCaisse) || estRhHabilite(s, configRH) || estValideurHse(s));
 
 const pad = (n) => String(n).padStart(2, "0");
 const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };

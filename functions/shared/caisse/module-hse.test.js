@@ -85,3 +85,26 @@ describe("Module HSE", () => {
     expect(s.postes.map((p) => [p.poste, p.nombre])).toEqual([["Frais de mission", 1], ["EPI / équipements de protection", 2], ["Poste non précisé", 1]]);
   });
 });
+
+import { circuitPour, VALIDEUR_HSE, peutValider, notificationValidation } from "./index.js";
+describe("premier valideur des demandes HSE (06/11/2026)", () => {
+  const ANKRA = { uid: "ank", nom: VALIDEUR_HSE, roles: ["SUP"] };
+  it("étape nominative en tête du circuit HSE, absente ailleurs", () => {
+    const c = circuitPour("HSE", 20000, config, "fourn").etapes;
+    expect(c[0]).toMatchObject({ nom: VALIDEUR_HSE, hse: true });
+    expect(c[c.length - 1].finale).toBe(true);
+    expect(circuitPour("Maintenance", 20000, config, "fourn").etapes.some((e) => e.hse)).toBe(false);
+  });
+  it("seul M. Ankra valide cette étape ; notification vers le module HSE", () => {
+    const d = creerDemande(form(), HSE, config, { now: NOW, num: "n", photos: [PHOTO] });
+    expect(d.circuit[0].hse).toBe(true);
+    expect(peutValider(d, ANKRA, config)).toBe(true);
+    expect(peutValider(d, { uid: "x", nom: "AUTRE", roles: ["SUP"] }, config)).toBe(false);
+    expect(peutValider(d, { uid: "r", nom: "TANO", roles: ["RAF"] }, config)).toBe(false);
+    expect(notificationValidation(null, d, "id1")).toMatchObject({ nom: VALIDEUR_HSE, url: "/?module=hse" });
+  });
+  it("pas d'étape quand M. Ankra est lui-même le demandeur", () => {
+    const d = creerDemande(form({ demandeurNom: VALIDEUR_HSE }), ANKRA, config, { now: NOW, num: "n", photos: [PHOTO] });
+    expect(d.circuit.some((e) => e.hse)).toBe(false);
+  });
+});

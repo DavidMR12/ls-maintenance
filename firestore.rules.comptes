@@ -86,11 +86,13 @@ service cloud.firestore {
     // ---------- Caisse : lecture par ses membres, écriture par les Cloud Functions ----------
     // Demandes (cahier SAF, point 9) : voir firestore.rules
     // Module HSE ouvert au service RH (05/11/2026) : les habilitées RH lisent les demandes du service HSE
+    // Premier valideur des demandes HSE (06/11/2026) : M. ANKRA KOMET YVES EMMANUEL lit toutes les demandes du service HSE
     match /demandes/{id} {
       allow read: if (membreCaisse() && roleC() in ['DG', 'RAF', 'CAISSE', 'TECH', 'OPS'])
         || (membreCaisse() && resource.data.demandeur.uid == request.auth.uid)
         || (membreCaisse() && roleC() == 'N1' && resource.data.type in ['ration', 'transport', 'route'])
-        || (membreCaisse() && resource.data.get('service', '') == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []));
+        || (membreCaisse() && resource.data.get('service', '') == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []))
+        || (membreCaisse() && resource.data.get('service', '') == 'HSE' && get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data.get('nom', '') == 'ANKRA KOMET YVES EMMANUEL');
       allow write: if false;
     }
     match /lots_pneus/{id} {

@@ -23,7 +23,7 @@ const JETON_INVALIDE = new Set([
 /** Envoie la notification aux téléphones des comptes `uids` */
 async function envoyer(db, uids, n) {
   if (!uids.length) return;
-  await journaliser(uids, { ...n, url: "/?module=caisse" }, "caisse");
+  await journaliser(uids, { ...n, url: n.url || "/?module=caisse" }, "caisse");
   const jetons = (await Promise.all(
     Array.from({ length: Math.ceil(uids.length / 30) }, (_, i) =>
       db.collection("push_tokens").where("uid", "in", uids.slice(i * 30, i * 30 + 30)).get())
@@ -31,7 +31,7 @@ async function envoyer(db, uids, n) {
   if (!jetons.length) { console.log(`${n.tag} : aucun téléphone abonné pour ${uids.length} compte(s)`); return; }
   const res = await getMessaging().sendEachForMulticast({
     tokens: jetons.map((d) => d.data().token),
-    data: { titre: n.titre, corps: n.corps, url: "/", tag: n.tag },
+    data: { titre: n.titre, corps: n.corps, url: n.url || "/", tag: n.tag },
     webpush: { headers: { Urgency: "high", TTL: "86400" } },
   });
   const echecs = res.responses.map((r, i) => (r.success ? null : `${r.error?.code || "?"} : ${r.error?.message || ""}`)).filter(Boolean);

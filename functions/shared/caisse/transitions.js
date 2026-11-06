@@ -3,7 +3,7 @@
 // si l'action n'est pas permise. Les Cloud Functions les appliquent côté serveur.
 //
 // utilisateur = { uid, nom, roles: [...] } ; horodatage `now` en millisecondes.
-import { circuitPour } from "./circuit.js";
+import { circuitPour, sansAutoValidationHse } from "./circuit.js";
 import { calculerTotaux } from "./montants.js";
 import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, nettoyerSites, achatsRepetes, JOURS_REPETITION, chauffeurPropose, estServiceHse, nettoyerChauffeurs } from "./controles.js";
 import { moisDe } from "./outils.js";
@@ -90,6 +90,7 @@ export function creerDemande(v, u, config, { now, num, photos = [], autres = [] 
   const { champs, valeurs } = champsSaisis(v, config);
   const ctl = controlerDemande(valeurs, { config, photos, autres });
   if (ctl.bloquant) refus(ctl.checks.find((c) => c.s === "ko").m);
+  champs.circuit = sansAutoValidationHse(champs.circuit, u.nom);
   return {
     ...champs, num, photos, repetition: repetitionDe(valeurs, autres),
     demandeur: { uid: u.uid || null, nom: String(v.demandeurNom || u.nom || "").trim() },
@@ -279,6 +280,7 @@ export function modifier(d, v, u, config, { now, nouvellesPhotos = [], autres = 
   const ctl = controlerDemande({ ...valeurs, id: d.id, num: d.num }, { config, photos, autres });
   if (ctl.bloquant) refus(ctl.checks.find((c) => c.s === "ko").m);
   const nomDemandeur = String(v.demandeurNom || "").trim();
+  champs.circuit = sansAutoValidationHse(champs.circuit, d.demandeur?.nom || u.nom);
   // Modification en réponse à une demande d'informations (v109) : les validations déjà données sont gardées et la
   // demande revient directement à l'étape qui a posé la question (même circuit, même étape)
   const enReponse = infosEnAttente(d);

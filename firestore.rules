@@ -55,11 +55,13 @@ service cloud.firestore {
       return membreCaisse() && request.auth.token.get('c', '') in ['DG', 'RAF', 'CAISSE', 'TECH', 'OPS'];
     }
     // Module HSE ouvert au service RH (05/11/2026) : les habilitées RH lisent les demandes du service HSE
+    // Premier valideur des demandes HSE (06/11/2026) : M. ANKRA KOMET YVES EMMANUEL lit toutes les demandes du service HSE
     match /demandes/{id} {
       allow read: if voitToutesDemandes()
         || (membreCaisse() && resource.data.demandeur.uid == request.auth.uid)
         || (membreCaisse() && request.auth.token.get('c', '') == 'N1' && resource.data.type in ['ration', 'transport', 'route'])
-        || (membreCaisse() && resource.data.get('service', '') == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []));
+        || (membreCaisse() && resource.data.get('service', '') == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []))
+        || (membreCaisse() && resource.data.get('service', '') == 'HSE' && get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data.get('nom', '') == 'ANKRA KOMET YVES EMMANUEL');
       allow write: if false;
     }
     match /lots_pneus/{id} {
