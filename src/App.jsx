@@ -45,6 +45,7 @@ import { plusieursSeries, extraireSeries, MESSAGE_UNE_SERIE } from "../functions
 import { CarteJournee, ControleSites } from "./maintenance/JourneeSites";
 import FicheActivite from "./FicheActivite";
 import SyntheseNotifications, { estDirectionNotif } from "./SyntheseNotifications";
+import AlerteChargement from "./AlerteChargement";
 import { ficheEntree } from "./fiches";
 import { commandeMnt } from "./maintenance/maintenance-service";
 import { PNEU_CONFIGS, pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../functions/shared/maintenance/schema-pneus.js";
@@ -1204,7 +1205,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 215 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 216 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1269,12 +1270,14 @@ export default function App() {
   if (modeComptes && !moduleActif) {
     return (<>
       <Portail session={session} modules={modules} onChoisir={choisirModule} onDeconnexion={seDeconnecter} version={VERSION} onNotifications={() => setNotifsOuvert(true)} />
+      <AlerteChargement actif={!!uidSession} />
       {notifsOuvert && <SyntheseNotifications session={session} onToast={showToast} onClose={() => setNotifsOuvert(false)} />}
     </>);
   }
   if (moduleActif === "caisse" || moduleActif === "pointage" || moduleActif === "rh" || moduleActif === "operations" || moduleActif === "dossier" || moduleActif === "financier" || moduleActif === "planning" || moduleActif === "hse") {
     return (
       <>
+        <AlerteChargement actif={!!uidSession} />
         {moduleActif === "caisse"
           ? <CaisseApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : moduleActif === "rh" ? <RhApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
@@ -1322,6 +1325,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50">
+      <AlerteChargement actif={!!uidSession} />
       <Header me={me} online={online} isAdmin={isAdmin} pendingPhotos={pendingPhotos}
         pendingWrites={entries.filter((e) => e._enAttente).length}
         alertesRouges={alertes.filter((x) => x.niveau === "rouge").length}
