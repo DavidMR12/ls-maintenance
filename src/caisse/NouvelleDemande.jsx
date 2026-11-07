@@ -753,7 +753,9 @@ function LigneRation({ l, personnes, config, onChange, onRetirer, manque }) {
   const postes = postesRation(config);
   // « Autre » : le poste exact est saisi ; `poste` garde le texte final
   const [autre, setAutre] = useState(() => !!l.poste && !postes.includes(l.poste));
-  const optionsNoms = useMemo(() => personnes.map((p) => ({ valeur: p.nom, libelle: p.nom, detail: [p.poste, p.site].filter(Boolean).join(" · ") })), [personnes]);
+  // Personnel du site de la demande proposé dès l'ouverture, en tête (07/11/2026, Fonondara) ; les autres en tapant le nom
+  const optionsNoms = useMemo(() => personnes.map((p) => ({ valeur: p.nom, libelle: `${String(p.groupe || "").startsWith("📍") ? "📍 " : ""}${p.nom}`,
+    detail: [p.poste, p.site].filter(Boolean).join(" · "), ici: String(p.groupe || "").startsWith("📍") })), [personnes]);
   const optionsPostes = [...postes, AUTRE_POSTE].map((x) => ({ valeur: x, libelle: x }));
   const optionsEngins = useMemo(() => [...OPTIONS_RATION, ...OPTIONS_ENGINS], []);
   const choisirNom = (benef) => {
@@ -773,7 +775,7 @@ function LigneRation({ l, personnes, config, onChange, onRetirer, manque }) {
           <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
         </Champ>
         <Champ label="1. Nom" requis>
-          <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder="Tapez le nom…" className={manque(l.benef)} />
+          <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder="Tapez le nom ou le site…" toutSiVide={optionsNoms.some((o) => o.ici)} className={manque(l.benef)} />
         </Champ>
         <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white self-end"><X className="w-4 h-4" /></button>
       </div>
@@ -806,7 +808,7 @@ function ListeRecherche({ valeur, options, onChange, placeholder, className = ""
   const [texte, setTexte] = useState(null); // null : affiche la valeur choisie
   const [ouvert, setOuvert] = useState(false);
   const recherche = texte ?? "";
-  const resultats = recherche.trim() ? options.filter((o) => correspondRecherche(o, recherche)) : toutSiVide ? options : [];
+  const resultats = recherche.trim() ? options.filter((o) => correspondRecherche(o, recherche)) : toutSiVide ? (options.some((o) => o.ici) ? options.filter((o) => o.ici) : options) : [];
   const choisir = (o) => { onChange(o.valeur); setTexte(null); setOuvert(false); };
   return (
     <div className="relative">
