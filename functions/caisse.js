@@ -30,6 +30,7 @@ import {
 import { justificatifsExiges } from "./shared/justificatifs.js";
 import { planningSiBlocage, casesDesMois } from "./planning.js";
 import { refusNourriture, moisDesNourritures, texteRefusNourriture } from "./shared/planning/grille.js";
+import { datesAPointer, indexPresences, refusPresence, texteRefusPresence, clePresence } from "./shared/rations/presence.js";
 
 const db = () => getFirestore();
 
@@ -479,6 +480,43 @@ async function controlerPlanningNourriture(v) {
   const p = await planningSiBlocage();
   const refus = p ? refusNourriture(v, p.index, await casesDesMois(moisDesNourritures(v))) : [];
   if (refus.length) throw new ErreurCaisse("failed-precondition", texteRefusNourriture(refus));
+  // Processus de Mme SOULAMA (08/11/2026) : ration ou plat seulement pour une personne pointée et confirmée ce jour-là
+  const dates = datesAPointer(v);
+  if (!dates.length && !refusPresence(v).length) return;
+  const { jours, engages } = await presencesDuPointage(dates);
+  const absents = refusPresence(v, indexPresences(jours), new Set(engages));
+  if (absents.length) throw new ErreurCaisse("failed-precondition", texteRefusPresence(absents));
+}
+
+/**
+ * Journées du pointage de ces dates (nom, date, site, situation, état seulement) et journées déjà engagées dans un lot de
+ * rations du Pointage dont la demande n'est ni rejetée ni annulée (clés nom + date)
+ */
+async function presencesDuPointage(dates) {
+  const ds = [...new Set(dates)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 30);
+  if (!ds.length) return { jours: [], engages: [] };
+  const brut = (await db().collection("pointage_jours").where("date", "in", ds).get()).docs.map((x) => x.data());
+  const jours = brut.map((j) => ({ nom: j.nom, date: j.date, cle: j.cle, site: j.site || "", situation: j.situation || "", etat: j.etat || "attendu" }));
+  const confirmes = jours.filter((j) => j.etat === "validee" && j.cle);
+  const droits = await Promise.all(confirmes.map((j) => db().doc(`rations_droits/${j.date}_${j.cle}`).get()));
+  const demandesLues = new Map();
+  const engages = [];
+  for (let i = 0; i < confirmes.length; i++) {
+    const x = droits[i];
+    if (!x.exists || x.data().libere) continue;
+    const id = x.data().demande;
+    if (!demandesLues.has(id)) demandesLues.set(id, id ? (await db().doc(`demandes/${id}`).get()).data() : null);
+    const dem = demandesLues.get(id);
+    if (dem && !["refuse", "annule"].includes(dem.statut)) engages.push(clePresence(confirmes[i].nom, confirmes[i].date));
+  }
+  return { jours: jours.map(({ cle, ...j }) => j), engages };
+}
+
+/** Pointages confirmés pour le formulaire de ration ou de plat (tout membre de la Caisse) */
+async function presencesNourriture(request) {
+  utilisateurCaisse(request);
+  const dates = Array.isArray(request.data?.dates) ? request.data.dates.map(String) : [];
+  return presencesDuPointage(dates);
 }
 
 const modifierDemande = async (request) => {
@@ -683,6 +721,6 @@ export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, refuserPaiementDemande, payerAcompteDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande, joindreJustificatifPdr,
   recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel, ajouterPersonne: ajouterPersonneCaisse, modifierPersonne: modifierPersonneCaisse,
-  approvisionnerCaisse, definirSoldeCaisse, modifierSites,
+  approvisionnerCaisse, definirSoldeCaisse, modifierSites, presencesNourriture,
   receptionnerLotPneus, transfererPneus, retournerPneusAuDepot,
 };

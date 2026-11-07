@@ -3,6 +3,7 @@
 import { usePlanning, useCasesPlanning } from "../planning/planning-service";
 import { TYPES_NOURRITURE, filtrerPersonnesPlanning, avecSitesPlanning } from "../../functions/shared/planning/index.js";
 import { refusNourriture, listeRefusNourriture } from "../../functions/shared/planning/grille.js";
+import { exigePresence, indexPresences, refusPresence, presentsLe, listeRefusPresence } from "../../functions/shared/rations/presence.js";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -167,6 +168,24 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const [reponseInfos, setReponseInfos] = useState("");
   // Personnes nourries sans droit selon le planning : non inscrites, ou jour non travaillé (avertissement, ou blocage si activé)
   const nonInscrits = planning.pret ? refusNourriture(v, planning.index, casesPlanning) : [];
+  // Ration et plat (processus de Mme SOULAMA, 08/11/2026) : seulement les personnes pointées et confirmées par le superviseur ce jour-là
+  const pointage = exigePresence(f.type);
+  const datesVoulues = pointage ? [...new Set([v.date, ...(Array.isArray(v.lignes) ? v.lignes : []).map((l) => l?.date)])]
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""))).sort().slice(0, 30).join(",") : "";
+  const [presences, setPresences] = useState({ pret: false, jours: [], engages: [], erreur: "" });
+  useEffect(() => {
+    if (!datesVoulues) { setPresences({ pret: true, jours: [], engages: [], erreur: "" }); return undefined; }
+    let fini = false;
+    setPresences((x) => ({ ...x, pret: false, erreur: "" }));
+    commandeCaisse("presencesNourriture", { dates: datesVoulues.split(",") })
+      .then((r) => { if (!fini) setPresences({ pret: true, jours: r?.jours || [], engages: r?.engages || [], erreur: "" }); })
+      .catch((e) => { if (!fini) setPresences({ pret: false, jours: [], engages: [], erreur: messageErreur(e) }); });
+    return () => { fini = true; };
+  }, [datesVoulues]);
+  const indexPres = useMemo(() => indexPresences(presences.jours), [presences.jours]);
+  const engagesPres = useMemo(() => new Set(presences.engages), [presences.engages]);
+  const presents = (date) => presentsLe(personnes, indexPres, date, f.sites || [], engagesPres);
+  const absents = pointage && presences.pret ? refusPresence(v, indexPres, engagesPres) : [];
   const ctl = controlerDemande(v, {
     config, photos: [...photos, ...anciennesPhotos], autres: toutes.filter((d) => d.id !== modif?.id),
   });
@@ -373,17 +392,18 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         {groupeActif ? (
           parTrajet
             ? <EditeurTrajets groupe={f.groupe || []} personnes={personnes} onChange={(g) => set("groupe", g)} />
-            : <EditeurGroupe groupe={f.groupe || []} personnes={personnes} mobile={estMobileMoney(f.mode)} onChange={(g) => set("groupe", g)} />
+            : <EditeurGroupe groupe={f.groupe || []} personnes={pointage ? presents(f.date) : personnes} mobile={estMobileMoney(f.mode)} onChange={(g) => set("groupe", g)} />
         ) : (<>
         <div className="space-y-2">
           {sorte === "ration" && <p className="text-xs text-slate-500">Une ligne par chauffeur. <b className="text-red-700">Date, chauffeur, immatriculation et montant sont obligatoires</b> : la demande ne part pas tant qu’un champ en rouge est vide.</p>}
+          {pointage && <p className="text-xs font-bold text-ls-blue-700">Choisissez d’abord la date : seules les personnes pointées et confirmées par leur superviseur ce jour-là{(f.sites || []).length ? `, sur ${f.sites.join(", ")}` : ""}, sont proposées.{!presences.pret && !presences.erreur ? " Vérification du pointage…" : ""}</p>}
           {sorte === "admin" && <p className="text-xs text-slate-500">Une ligne par personne : date, bénéficiaire, transport ou ration, montant.</p>}
           {sorte === "maintenance" && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le camion ou l’engin concerné (ou « Équipement sans immatriculation » : Karcher, groupe électrogène…), puis le montant.</p>}
           {carburant && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le chauffeur qui reçoit le carburant (s’il s’agit d’un chauffeur), puis le montant.</p>}
           {f.lignes.map((l, i) => (pieces
             ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />
             : sorte === "ration" || sorte === "admin" ? (
-              <LignePersonne key={i} l={l} sorte={sorte} personnes={personnes} config={config} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
+              <LignePersonne key={i} l={l} sorte={sorte} personnes={pointage ? presents(l.date) : personnes} config={config} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
             ) : sorte === "maintenance" ? (
               <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_12rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Vidange moteur)" className={`${classeSaisie} min-w-0`} />
@@ -429,7 +449,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {f.type === "ration" && !enginsParLigne({ type: f.type, service: f.service }) && (
             <Champ label="Bénéficiaires des rations" className="sm:col-span-2">
-              <ChoixBeneficiaires choisis={f.beneficiaires || []} personnes={personnes} onChange={(l) => set("beneficiaires", l)} />
+              <ChoixBeneficiaires choisis={f.beneficiaires || []} personnes={pointage ? presents(f.date) : personnes} onChange={(l) => set("beneficiaires", l)} />
             </Champ>
           )}
           {groupeActif ? (
@@ -564,11 +584,18 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           : <p className="text-sm font-bold text-amber-900 rounded-lg bg-amber-50 border-2 border-amber-300 p-2">⚠️ Pièce justificative en retard : {retard.map((d) => d.num).join(", ")}. Pensez à la joindre. {TEXTE_TOLERANCE}</p>)}
         <div className="flex gap-2 pt-1">
           {nonInscrits.length > 0 && (
-            <div className={`rounded-xl border-2 p-3 text-sm mb-2 ${planning.cfg.blocage ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
-              <b>Pas de droit à la nourriture selon le planning</b> : {listeRefusNourriture(nonInscrits)}.{planning.cfg.blocage ? " Voir la chargée RH." : " Le blocage n'est pas encore activé : la demande passe, mais pensez à faire corriger le planning."}
+            <div className="rounded-xl border-2 p-3 text-sm mb-2 border-red-300 bg-red-50 text-red-900">
+              <b>Pas de droit à la nourriture selon le planning</b> : {listeRefusNourriture(nonInscrits)}. Voir la chargée RH.
             </div>
           )}
-          <button onClick={envoyer} disabled={(planning.cfg.blocage && nonInscrits.length > 0) || ctl.bloquant || horsCouloir || (retard.length > 0 && justificatifsExiges()) || !!envoi || !online}
+          {pointage && (presences.erreur
+            ? <div className="rounded-xl border-2 p-3 text-sm mb-2 border-amber-300 bg-amber-50 text-amber-900">Vérification du pointage impossible ({presences.erreur}). Réessayez avec du réseau.</div>
+            : absents.length > 0 && (
+              <div className="rounded-xl border-2 p-3 text-sm mb-2 border-red-300 bg-red-50 text-red-900">
+                <b>Pas de pointage confirmé</b> : {listeRefusPresence(absents)}. Une ration ou un plat n'est possible que pour une personne planifiée par la RH, pointée et confirmée par son superviseur ce jour-là.
+              </div>
+            ))}
+          <button onClick={envoyer} disabled={nonInscrits.length > 0 || (pointage && (!presences.pret || absents.length > 0)) || ctl.bloquant || horsCouloir || (retard.length > 0 && justificatifsExiges()) || !!envoi || !online}
             className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
             {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
             {modif ? "Renvoyer la demande" : "Envoyer la demande"}

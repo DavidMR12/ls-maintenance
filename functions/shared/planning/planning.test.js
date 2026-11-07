@@ -36,18 +36,18 @@ describe("Planning du personnel", () => {
     expect([enActivite(idx, "FOFANA HAROUNA"), enActivite(idx, "KONE MOUSSA")]).toEqual([true, false]);
     expect(etatPlanning(idx, "INCONNU").libelle).toBe(MESSAGE_NON_INSCRIT);
   });
-  it("nourriture : rations, plats, rations du personnel administratif ; refus seulement quand le blocage est actif", () => {
+  it("nourriture : rations, plats, rations du personnel administratif ; refus toujours (le planning commande depuis le 08/11/2026)", () => {
     const d = { type: "ration", lignes: [{ benef: "FOFANA HAROUNA" }, { benef: "SEA JORES" }], beneficiaires: ["KONE MOUSSA"] };
     expect(personnesNourries(d)).toEqual(["FOFANA HAROUNA", "SEA JORES", "KONE MOUSSA"]);
-    expect(nonInscritsNourriture(d, idx, { blocage: false })).toEqual([]);
+    expect(nonInscritsNourriture(d, idx, { blocage: false })).toEqual(["SEA JORES"]);
     expect(nonInscritsNourriture(d, idx, { blocage: true })).toEqual(["SEA JORES"]);
     expect(personnesNourries({ type: "transport_admin", lignes: [{ benef: "A", nature: "Transport" }, { benef: "B", nature: "Ration" }] })).toEqual(["B"]);
     expect(personnesNourries({ type: "repas", groupe: [{ nom: "C" }] })).toEqual(["C"]);
     expect(personnesNourries({ type: "carburant", lignes: [{ benef: "D" }] })).toEqual([]);
   });
-  it("listes : tout le monde sans blocage ; inscrits (pointage : en activité) avec blocage", () => {
+  it("listes : inscrits seulement (pointage : en activité), même avec un ancien réglage « sans blocage »", () => {
     const p = [{ nom: "FOFANA HAROUNA" }, { nom: "KONE MOUSSA" }, { nom: "INCONNU" }];
-    expect(filtrerPersonnesPlanning(p, idx, { blocage: false })).toHaveLength(3);
+    expect(filtrerPersonnesPlanning(p, idx, { blocage: false })).toHaveLength(2);
     expect(filtrerPersonnesPlanning(p, idx, { blocage: true }).map((x) => x.nom)).toEqual(["FOFANA HAROUNA", "KONE MOUSSA"]);
     expect(filtrerPersonnesPlanning(p, idx, { blocage: true }, { activiteSeulement: true }).map((x) => x.nom)).toEqual(["FOFANA HAROUNA"]);
   });

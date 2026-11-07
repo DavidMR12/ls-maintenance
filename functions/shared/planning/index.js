@@ -23,9 +23,13 @@ export const clePlanning = (nom) => String(nom || "").split(" (")[0].toUpperCase
 const texte = (s, max = 120) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const jourValide = (j) => /^\d{4}-\d{2}-\d{2}$/.test(String(j || ""));
 
-/** Réglages : { gestionnaires: [{ uid, nom }], blocage } */
+/**
+ * Réglages : { gestionnaires: [{ uid, nom }], blocage }. Le blocage est toujours actif (processus de Mme SOULAMA, décision de
+ * David du 08/11/2026) : la RH planifie, le superviseur pointe et confirme, puis seulement la ration ou le plat. L'interrupteur
+ * de la Direction n'existe plus ; une ancienne valeur `false` enregistrée est ignorée.
+ */
 export function fusionnerConfigPlanning(c) {
-  return { gestionnaires: Array.isArray(c?.gestionnaires) ? c.gestionnaires.filter((g) => g?.uid).map((g) => ({ uid: String(g.uid), nom: texte(g.nom) })) : [], blocage: c?.blocage === true };
+  return { gestionnaires: Array.isArray(c?.gestionnaires) ? c.gestionnaires.filter((g) => g?.uid).map((g) => ({ uid: String(g.uid), nom: texte(g.nom) })) : [], blocage: true };
 }
 /** Seules les gestionnaires renseignent le planning (les trois noms ci-dessus, celle désignée par la Direction, et le support pour les essais) */
 export function estGestionnairePlanning(u, cfg) {

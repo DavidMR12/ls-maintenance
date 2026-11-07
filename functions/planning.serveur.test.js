@@ -151,11 +151,11 @@ describe("Planning (serveur)", () => {
     await P.COMMANDES_PLANNING.inscrirePlanning(req(YTE[0], ins({ site: "Tengréla" }), YTE[1]));
     expect(base.get("planning/FOFANA HAROUNA").data).toMatchObject({ retire: false, site: "Tengréla" });
   });
-  it("interrupteur du blocage : Direction seulement ; blocage lu par la Caisse et le Pointage", async () => {
+  it("le planning commande toujours (08/11/2026) : réglages réservés à la Direction ; lu par la Caisse et le Pointage", async () => {
     await expect(P.COMMANDES_PLANNING.enregistrerConfigPlanning(req(YTE[0], { blocage: true }, YTE[1]))).rejects.toThrow(/Direction/);
-    expect(await P.planningSiBlocage()).toBe(null);
+    expect([...(await P.planningSiBlocage()).index.keys()]).toEqual([]);
     await P.COMMANDES_PLANNING.inscrirePlanning(req(YTE[0], ins(), YTE[1]));
-    await P.COMMANDES_PLANNING.enregistrerConfigPlanning(req("dg", { blocage: true }, { nom: "SOULAMA LEONIE", c: "DG" }));
+    await P.COMMANDES_PLANNING.enregistrerConfigPlanning(req("dg", { blocage: false }, { nom: "SOULAMA LEONIE", c: "DG" }));
     const p = await P.planningSiBlocage();
     expect(p.cfg.blocage).toBe(true);
     expect([...p.index.keys()]).toEqual(["FOFANA HAROUNA"]);

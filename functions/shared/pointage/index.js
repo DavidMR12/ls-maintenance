@@ -58,7 +58,7 @@ export const CONFIG_POINTAGE_DEFAUT = {
   heureSoir: "21:00", // pointage du soir (fin de journée)
   finSoir: "23:30", // clôture des rappels du soir
   actif: false, // pointage en service (rappels, accès des personnes attendues)
-  sitesPilotes: ["Tongon"], // personnes attendues limitées aux inscrits du planning sur ces sites ; vide = toute la liste
+  sitesPilotes: [], // pilote sur tous les sites à la fois (décision de David du 08/11/2026) : attendus = inscrits du planning
   superviseurs: [], // responsables de TOUS les sites [{ uid, nom }] : les superviseurs changent de site
   rhUids: [], // destinataires RH du point de fin de journée
 };
@@ -85,7 +85,8 @@ export function fusionnerConfigPointage(c) {
     .map((s) => ({ uid: String(s.uid), nom: String(s.nom || "").trim().slice(0, 80) }));
   x.superviseurUids = x.superviseurs.map((s) => s.uid);
   x.rhUids = [...new Set((Array.isArray(x.rhUids) ? x.rhUids : []).map(String).filter(Boolean))];
-  x.sitesPilotes = Array.isArray(x.sitesPilotes) ? x.sitesPilotes.map(String).filter(Boolean) : CONFIG_POINTAGE_DEFAUT.sitesPilotes;
+  // Tous les sites en service (08/11/2026) : un ancien choix d'un seul site enregistré est ignoré
+  x.sitesPilotes = [];
   return x;
 }
 
@@ -247,10 +248,13 @@ export function membreConnecte(participants, u, config) {
 export const ROLES_LECTURE_POINTAGE = ["RAF", "CAISSE"];
 export const lecteurPointage = (u, habiliteUids = []) => !!u && (ROLES_LECTURE_POINTAGE.includes(u.roleCaisse) || habiliteUids.includes(u.uid));
 
-/** Site pilote (Tongon, décision de David du 02/11/2026) : les inscrits au planning sur ces sites, même absents de la liste */
-export function attendusPilote(participants, planningDocs, sites) {
+/**
+ * Personnes attendues au pointage = inscrits du planning (processus de Mme SOULAMA, 08/11/2026 : la RH planifie, le superviseur
+ * pointe), même absents de la liste ; `sites` vide = tous les sites (pilote sur tous les sites à la fois)
+ */
+export function attendusPilote(participants, planningDocs, sites = []) {
   const parCle = new Map((participants || []).map((m) => [clePlanning(m.nom), m]));
-  return (planningDocs || []).filter((d) => d && !d.retire && sites.includes(d.site))
+  return (planningDocs || []).filter((d) => d && !d.retire && (!sites?.length || sites.includes(d.site)))
     .map((d) => parCle.get(clePlanning(d.nom)) || { cle: clePersonne({ nom: d.nom }), nom: d.nom, uid: null, fonction: d.poste || "" });
 }
 

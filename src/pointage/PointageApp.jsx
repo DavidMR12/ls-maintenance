@@ -92,7 +92,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const [configRH, setConfigRH] = useState(null);
   useEffect(() => suivreConfigRH(setConfigRH), []);
   // Site pilote : seuls ses inscrits au planning sont attendus ; les Réglages gardent la liste entière
-  const participants = useMemo(() => avecComptes(config?.sitesPilotes?.length ? attendusPilote(tousLesParticipants, planning.docs, config.sitesPilotes) : tousLesParticipants,
+  const participants = useMemo(() => avecComptes(attendusPilote(tousLesParticipants, planning.docs, config?.sitesPilotes || []),
     comptes.map((c) => ({ uid: c.uid || c.id, nom: c.nom, actif: c.actif }))), [tousLesParticipants, planning.docs, config?.sitesPilotes, comptes]);
   // Ma journée : la personne attendue (par son compte), ou le superviseur qui se pointe lui-même
   const moi = config?.actif ? membreConnecte(participants, session, config) : null;
@@ -703,12 +703,9 @@ function Reglages({ config, participants, attendus, onToast }) {
           <input type="checkbox" checked={c.actif} onChange={(e) => setC({ ...c, actif: e.target.checked })} className="w-5 h-5" />
           {c.actif ? "Pointage en service : rappels envoyés aux personnes attendues" : "Pointage arrêté : aucun rappel, aucun accès pour le personnel"}
         </label>
-        <Champ label="Site en service">
-          <Select value={c.sitesPilotes[0] || ""} onChange={(e) => setC({ ...c, sitesPilotes: e.target.value ? [e.target.value] : [] })} className={classeChamp}>
-            <option value="">Toute l'entreprise</option>
-            {tousLesSites(sitesAjoutes).map((s) => <option key={s}>{s}</option>)}
-          </Select>
-        </Champ>
+        <p className="text-sm rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-700">
+          <b>Sites en service : tous.</b> Sont attendues les personnes inscrites au planning par la RH, quel que soit leur site.
+        </p>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Pointage du matin"><input type="time" value={c.heure} onChange={(e) => setC({ ...c, heure: e.target.value })} className={classeChamp} /></Champ>
           <Champ label="Fin des rappels du matin"><input type="time" value={c.fin} onChange={(e) => setC({ ...c, fin: e.target.value })} className={classeChamp} /></Champ>

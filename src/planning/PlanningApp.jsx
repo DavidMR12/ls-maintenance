@@ -7,7 +7,7 @@
 // blocage (pointage et nourriture réservés aux personnes inscrites).
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
-import { User, Plus, Settings, Lock, Unlock, ChevronLeft, ChevronRight } from "lucide-react";
+import { User, Plus, Settings, Lock, ChevronLeft, ChevronRight } from "lucide-react";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import Tableau from "../Tableau";
@@ -234,12 +234,11 @@ function OngletPersonnel({ docs, cfg, personnes, listePersonnel, comptes, sites,
         lignes={personnes.filter((e) => (listeTuile === "tous" ? true : listeTuile === "site" ? !!e.site : !e.site))
           .map((e) => ({ cle: e.id || e.cle, nom: e.nom, site: e.site, sous: [e.fonction, SITUATIONS_PLANNING[e.situation]].filter(Boolean).join(" · ") }))}
         onClose={() => setListeTuile(null)} onLigne={(id) => { setListeTuile(null); setFiche(id); }} />}
-      <div className={`rounded-xl border-2 p-3 text-sm flex items-start gap-2 ${cfg.blocage ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
-        {cfg.blocage ? <Lock className="w-5 h-5 shrink-0" /> : <Unlock className="w-5 h-5 shrink-0" />}
+      <div className="rounded-xl border-2 p-3 text-sm flex items-start gap-2 border-red-300 bg-red-50 text-red-900">
+        <Lock className="w-5 h-5 shrink-0" />
         <div className="flex-1">
-          {cfg.blocage
-            ? <><b>Blocage actif</b> : le calendrier commande. Un jour de repos, de congé ou d'absence, la personne n'est pas pointée au travail et n'a pas droit aux rations ni aux plats. Un jour vide, c'est la fiche qui compte.</>
-            : <><b>Blocage pas encore activé</b> : les listes de pointage et de rations montrent encore tout le monde. La Direction l'activera quand le planning sera rempli.</>}
+          <b>Le planning commande</b> : seule une personne planifiée ici est attendue au pointage ; seule une personne pointée et confirmée par
+          son superviseur peut recevoir une ration ou un plat. Un jour de repos, de congé ou d'absence au calendrier, elle n'est pas pointée au travail.
           <div className="text-xs mt-1">Planning tenu par <b>{gestionnaire}</b>{gere ? "" : " ; consultation seulement"}.</div>
         </div>
         {regle && <button onClick={() => setReglages(true)} className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-3.5 h-3.5" /> Réglages</button>}
@@ -376,21 +375,16 @@ function FichePlanning({ d, gere, sites, onToast, onClose }) {
 }
 
 function FenetreReglages({ cfg, comptes, onToast, onClose }) {
-  const [blocage, setBlocage] = useState(cfg.blocage);
   const [g, setG] = useState(cfg.gestionnaires[0]?.uid || "");
   const [envoi, setEnvoi] = useState(false);
   const go = async () => {
     setEnvoi(true);
     const c = comptes.find((x) => x.uid === g);
-    try { await commandePlanning("enregistrerConfigPlanning", { blocage, gestionnaire: g ? { uid: g, nom: c?.nom || "" } : null }); onToast("✅ Réglages du planning enregistrés"); onClose(); }
+    try { await commandePlanning("enregistrerConfigPlanning", { gestionnaire: g ? { uid: g, nom: c?.nom || "" } : null }); onToast("✅ Réglages du planning enregistrés"); onClose(); }
     catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
   };
   return (
     <Fenetre titre="Réglages du planning (Direction)" onClose={onClose}>
-      <label className={`flex items-start gap-2 text-sm rounded-xl border-2 p-3 mb-3 ${blocage ? "border-red-300 bg-red-50" : "border-slate-200"}`}>
-        <input type="checkbox" checked={blocage} onChange={(e) => setBlocage(e.target.checked)} className="mt-1 w-5 h-5" />
-        <span><b>Activer le blocage</b> : une personne non inscrite n'est plus proposée au pointage ni dans les rations et les plats. Un jour marqué repos, congé, permission, maladie ou absent au calendrier, elle n'est pas pointée au travail et n'a pas droit à la nourriture. Un jour vide, c'est la fiche qui compte.</span>
-      </label>
       <Champ label="Gestionnaire supplémentaire (en plus des trois habituelles)">
         <Select value={g} onChange={(e) => setG(e.target.value)} className={classeChamp} recherche>
           <option value="">Aucune</option>

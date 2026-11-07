@@ -1205,7 +1205,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 216 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 217 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1240,7 +1240,7 @@ export default function App() {
   const modules = modeComptes
     ? [(session.roleMaintenance || ["CAISSE", "RAF"].includes(session.roleCaisse)) && "maintenance", session.roleCaisse && "caisse",
       accesPointage({ ...session, poste: monCompte?.poste, categorie: monCompte?.categorie }, configPointage && avecCoordinateurs(configPointage, configOps), equipesPointage,
-        { inscrit: !!monPlanning && !monPlanning.retire && (!configPointage?.sitesPilotes?.length || configPointage.sitesPilotes.includes(monPlanning.site)), habiliteUids: configRH?.habiliteUids || [] }) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations", accesFinancier(session) && "financier",
+        { inscrit: !!monPlanning && !monPlanning.retire, habiliteUids: configRH?.habiliteUids || [] }) && "pointage", configRH && accesRH(session, configRH) && "rh", configOps && accesOps(session, configOps) && "operations", accesFinancier(session) && "financier",
       // Module HSE (SAF, 04/11/2026) : profil HSE, comptabilité, Direction, support ; service RH (05/11/2026)
       accesHse(session, configRH) && "hse",
       // Planning du personnel (dossier RH du 31/10/2026) : les gestionnaires le tiennent, tout compte le consulte et voit « Mon planning »

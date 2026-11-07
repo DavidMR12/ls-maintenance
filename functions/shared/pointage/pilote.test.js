@@ -10,8 +10,9 @@ describe("site pilote", () => {
     expect(r[0].cle).toBe("n:a");
     expect(r[1]).toMatchObject({ uid: null, fonction: "chauffeur" });
   });
-  it("Tongon par défaut, vide possible", () => {
-    expect(fusionnerConfigPointage(null).sitesPilotes).toEqual(["Tongon"]);
+  it("tous les sites en service (08/11/2026)", () => {
+    expect(fusionnerConfigPointage(null).sitesPilotes).toEqual([]);
+    expect(fusionnerConfigPointage({ sitesPilotes: ["Tongon"] }).sitesPilotes).toEqual([]);
     expect(fusionnerConfigPointage({ sitesPilotes: [] }).sitesPilotes).toEqual([]);
   });
   it("journée mixte : lieu demandé", () => { expect(situationDe("mixte").lieu).toBe(true); });

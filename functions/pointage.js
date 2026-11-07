@@ -89,7 +89,7 @@ async function lireParticipants() {
   const liste = avecChauffeursDuPersonnel(participantsDe(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), personnel);
   const { sitesPilotes } = await lireConfig();
   const comptes = (await db().collection("utilisateurs").get()).docs.map((d) => ({ uid: d.id, nom: d.data().nom, actif: d.data().actif }));
-  if (!sitesPilotes.length) return avecComptes(liste, comptes);
+  // Processus de Mme SOULAMA (08/11/2026) : seules les personnes planifiées par la RH sont attendues, sur tous les sites
   return avecComptes(attendusPilote(liste, (await db().collection("planning").get()).docs.map((d) => d.data()), sitesPilotes), comptes);
 }
 
