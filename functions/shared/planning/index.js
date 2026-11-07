@@ -59,6 +59,18 @@ export function indexPlanning(docs = []) {
   for (const d of docs) if (d && !d.retire && d.nom) m.set(clePlanning(d.nom), d);
   return m;
 }
+/**
+ * Site de chaque personne d'après le planning (inscription en cours), sinon celui de la liste du personnel ; `groupe` :
+ * « 📍 Personnel de <site> » pour les sites de la demande (en tête de liste), sinon la catégorie
+ */
+export function avecSitesPlanning(personnes = [], index = new Map(), sitesDemande = []) {
+  const ici = new Set(sitesDemande);
+  const l = personnes.map((p) => {
+    const site = index.get(clePlanning(p.nom))?.site || p.site || "";
+    return { ...p, site, groupe: site && ici.has(site) ? `📍 Personnel de ${site}` : p.categorie || "AUTRES" };
+  });
+  return [...l.filter((p) => p.groupe.startsWith("📍")), ...l.filter((p) => !p.groupe.startsWith("📍"))];
+}
 export const inscrit = (index, nom) => index.has(clePlanning(nom));
 export const enActivite = (index, nom) => index.get(clePlanning(nom))?.situation === "activite";
 

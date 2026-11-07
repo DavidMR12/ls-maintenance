@@ -1,7 +1,7 @@
 // Formulaire de demande (création ou modification). Contrôles en direct avec les
 // mêmes règles que le serveur ; brouillon gardé sur le téléphone (caisse-draft).
 import { usePlanning, useCasesPlanning } from "../planning/planning-service";
-import { TYPES_NOURRITURE, filtrerPersonnesPlanning } from "../../functions/shared/planning/index.js";
+import { TYPES_NOURRITURE, filtrerPersonnesPlanning, avecSitesPlanning } from "../../functions/shared/planning/index.js";
 import { refusNourriture, listeRefusNourriture } from "../../functions/shared/planning/grille.js";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
@@ -146,16 +146,19 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const nourriture = TYPES_NOURRITURE.includes(f.type);
   // Carburant (comptabilité, 03/11/2026) : le chauffeur qui reçoit le montant n'est pas toujours celui du véhicule
   const carburant = f.type === "carburant" && sorteLignes({ type: f.type, service: f.service }) === "simple";
-  const chauffeurs = useMemo(() => personnesTransport(tousLesNoms), [tousLesNoms]);
-  const personnes = useMemo(() => (nourriture ? filtrerPersonnesPlanning(tousLesNoms, planning.index, planning.cfg) : tousLesNoms),
-    [nourriture, tousLesNoms, planning.index, planning.cfg]);
+  // Site de chaque personne d'après le planning (07/11/2026 : personnel de Fonondara introuvable, site vide dans la liste) ;
+  // le personnel des sites de la demande vient en tête (« 📍 Personnel de … »)
+  const avecSites = useMemo(() => avecSitesPlanning(tousLesNoms, planning.index, f.sites || []), [tousLesNoms, planning.index, f.sites]);
+  const chauffeurs = useMemo(() => personnesTransport(avecSites), [avecSites]);
+  const personnes = useMemo(() => (nourriture ? filtrerPersonnesPlanning(avecSites, planning.index, planning.cfg) : avecSites),
+    [nourriture, avecSites, planning.index, planning.cfg]);
   // Transport du personnel : toujours une ligne par trajet (libellé, chauffeur, numéro Wave, montant)
   const parTrajet = groupeParTrajet(f.type);
   const groupeActif = peutEtreGroupe(f.type) && (!!f.groupeActif || parTrajet);
   // Fournisseurs déjà utilisés (suggestions pendant la saisie)
   const fournisseursConnus = useMemo(() => [...new Set(toutes.map((d) => String(d.fournisseur || "").trim()).filter(Boolean))].sort(), [toutes]);
   const optionsPersonnes = useMemo(() => personnes.map((p) => ({
-    valeur: p.nom, libelle: p.nom, detail: [p.poste, p.site].filter(Boolean).join(" · "), groupe: p.categorie,
+    valeur: p.nom, libelle: p.nom, detail: [p.poste, p.site].filter(Boolean).join(" · "), groupe: p.groupe || p.categorie,
   })), [personnes]);
   const pieces = estTypePieces(f.type);
   const v = valeurs(f, config, executants);
@@ -682,7 +685,8 @@ function SelectEngin({ valeur, onChange, cas = [], className = "" }) {
 
 /** Personne choisie dans la liste du personnel (liste déroulante, pas de saisie libre) */
 function SelectPersonne({ valeur, personnes, onChange, vide, className = "" }) {
-  const categories = [...new Set(personnes.map((p) => p.categorie || "AUTRES"))];
+  const groupeDe = (p) => p.groupe || p.categorie || "AUTRES";
+  const categories = [...new Set(personnes.map(groupeDe))].sort((a, b) => Number(b.startsWith("📍")) - Number(a.startsWith("📍")));
   const connu = !valeur || personnes.some((p) => p.nom === valeur);
   return (
     <Select value={valeur} onChange={(e) => onChange(e.target.value)} className={`${classeSaisie} w-full ${valeur ? "" : "text-slate-400"} ${className}`} aria-label={vide}>
@@ -690,7 +694,7 @@ function SelectPersonne({ valeur, personnes, onChange, vide, className = "" }) {
       {!connu && <option value={valeur}>{valeur}</option>}
       {categories.map((c) => (
         <optgroup key={c} label={c}>
-          {personnes.filter((p) => (p.categorie || "AUTRES") === c).map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
+          {personnes.filter((p) => groupeDe(p) === c).map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}{p.site ? ` · ${p.site}` : ""}</option>)}
         </optgroup>
       ))}
     </Select>
@@ -1073,7 +1077,7 @@ function ChoixBeneficiaires({ choisis, personnes, onChange }) {
   const [ouvert, setOuvert] = useState(false);
   const [recherche, setRecherche] = useState("");
   const [autre, setAutre] = useState("");
-  const personnel = useMemo(() => personnes.map((p) => ({ nom: p.nom, cat: p.categorie || "AUTRES", cherche: norm(`${p.nom} ${p.poste} ${p.site}`) })), [personnes]);
+  const personnel = useMemo(() => personnes.map((p) => ({ nom: p.nom, cat: p.groupe || p.categorie || "AUTRES", cherche: norm(`${p.nom} ${p.poste} ${p.site}`) })), [personnes]);
   const cle = (n) => norm(n).toUpperCase();
   const pris = new Set(choisis.map(cle));
   const q = norm(recherche);
