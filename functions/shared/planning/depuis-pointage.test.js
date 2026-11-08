@@ -10,23 +10,31 @@ const j = (date, x = {}) => ({ nom: "OUMAR KONATE", date, site: "PFO Soubré", s
 
 describe("planning rempli par le pointage", () => {
   it("situation → code de la grille, site, camion, état", () => {
-    expect(caseDepuisPointage(j("2026-11-07"))).toMatchObject({ c: "J", s: "PFO Soubré", e: "1791LR01", src: "pointage", etat: "validee" });
+    expect(caseDepuisPointage(j("2026-11-07"))).toMatchObject({ c: "J", s: "PFO Soubré", e: "1791LR01", src: "pointage", etat: "validee", n: "Pointage confirmé : avec camion" });
     expect(caseDepuisPointage(j("2026-11-07", { situation: "repos" }))).not.toHaveProperty("e");
     expect(caseDepuisPointage(j("2026-11-07", { situation: "malade" })).c).toBe("MA");
     expect(caseDepuisPointage(j("2026-11-07", { situation: "conge" })).c).toBe("C");
     expect(caseDepuisPointage(j("2026-11-07", { situation: "mission" })).c).toBe("V");
   });
-  it("seules les journées déclarées ou confirmées sont reprises", () => {
+  it("seules les journées confirmées par le superviseur sont reprises", () => {
     expect(journeeReprise(j("2026-11-07", { etat: "non_renseignee" }))).toBe(false);
-    expect(journeeReprise(j("2026-11-07", { etat: "declaree" }))).toBe(true);
+    expect(journeeReprise(j("2026-11-07", { etat: "declaree" }))).toBe(false);
+    expect(journeeReprise(j("2026-11-07"))).toBe(true);
   });
-  it("une case de la RH n'est jamais remplacée ; une case du pointage suit le pointage", () => {
-    const avant = { "2026-11-06": { c: "R", s: "" }, "2026-11-07": { c: "J", src: "pointage", etat: "declaree", s: "PFO Soubré" } };
-    const { jours, ecrits } = appliquerPointage(avant, [j("2026-11-06"), j("2026-11-07"), j("2026-11-08", { situation: "repos" })]);
-    expect(ecrits).toEqual(["2026-11-07", "2026-11-08"]);
-    expect(jours["2026-11-06"]).toEqual({ c: "R", s: "" });
-    expect(jours["2026-11-07"].etat).toBe("validee");
-    expect(appliquerPointage(jours, [j("2026-11-07"), j("2026-11-08", { situation: "repos" })]).ecrits).toEqual([]);
+  it("jours passés : le pointage confirmé remplace le prévu de la RH, gardé pour l'écart ; jours à venir : la RH", () => {
+    const avant = { "2026-11-06": { c: "R", s: "", n: "", par: "YTE" }, "2026-11-20": { c: "J", s: "Tongon", n: "" } };
+    const { jours, ecrits } = appliquerPointage(avant, [j("2026-11-06"), j("2026-11-07", { situation: "repos" }), j("2026-11-08", { etat: "declaree" })]);
+    expect(ecrits).toEqual(["2026-11-06", "2026-11-07"]);
+    expect(jours["2026-11-06"]).toMatchObject({ c: "J", src: "pointage", prevu: { c: "R", s: "", n: "", par: "YTE" } });
+    expect(jours["2026-11-07"]).toMatchObject({ c: "R", src: "pointage" });
+    expect(jours["2026-11-07"]).not.toHaveProperty("prevu");
+    expect(jours["2026-11-08"]).toBeUndefined();
+    expect(jours["2026-11-20"]).toEqual({ c: "J", s: "Tongon", n: "" });
+    expect(appliquerPointage(jours, [j("2026-11-06"), j("2026-11-07", { situation: "repos" })]).ecrits).toEqual([]);
+    // Journée retournée par le superviseur : le prévu de la RH revient (ou rien)
+    const r = appliquerPointage(jours, [j("2026-11-06", { etat: "retournee" }), j("2026-11-07", { etat: "retournee" })]);
+    expect(r.jours["2026-11-06"]).toEqual({ c: "R", s: "", n: "", par: "YTE" });
+    expect(r.jours["2026-11-07"]).toBeUndefined();
   });
   it("inscription d'office : dernier site, poste d'après la fonction, début = première journée", () => {
     expect(inscriptionDepuisPointage([j("2026-11-07", { site: "Tongon" }), j("2026-11-03")])).toMatchObject({ nom: "OUMAR KONATE", poste: "chauffeur", site: "Tongon", debut: "2026-11-03", situation: "activite", origine: "pointage" });

@@ -29,14 +29,16 @@ beforeEach(() => {
 });
 
 describe("planning rempli par le pointage", () => {
-  it("remplit les jours vides, garde la RH, inscrit d'office les pointés, ignore les retirés et les non renseignés", async () => {
-    expect(await reprendrePointageDansPlanning(NOW)).toEqual({ inscrits: 1, cases: 2 });
+  it("pointage confirmé à la place du prévu (gardé), inscrit d'office les pointés, ignore les retirés et les non confirmés", async () => {
+    jour("n:d", "DECLARE SEUL", "2026-11-07", { etat: "declaree" });
+    expect(await reprendrePointageDansPlanning(NOW)).toEqual({ inscrits: 1, cases: 3 });
     const k = base.get("planning_lignes/2026-11_KONATE OUMAR").j;
-    expect(k["06"]).toMatchObject({ c: "R", par: "RH" });
+    expect(k["06"]).toMatchObject({ c: "J", src: "pointage", prevu: { c: "R", par: "RH" } });
     expect(k["07"]).toMatchObject({ c: "R", src: "pointage", etat: "validee", s: "PFO Soubré" });
     expect(base.get("planning/N GUESSAN N DA GUILLAUME")).toMatchObject({ site: "Gabiadji", poste: "chauffeur", situation: "activite", debut: "2026-11-07", origine: "pointage" });
     expect(base.get("planning_lignes/2026-11_N GUESSAN N DA GUILLAUME").j["07"]).toMatchObject({ c: "J", e: "AA1", src: "pointage" });
     expect(base.has("planning/PAS POINTE")).toBe(false);
+    expect(base.has("planning/DECLARE SEUL")).toBe(false);
     expect(base.has("planning_lignes/2026-11_RETIRE X")).toBe(false);
     expect(await reprendrePointageDansPlanning(NOW)).toEqual({ inscrits: 0, cases: 0 });
   });

@@ -46,7 +46,7 @@ function Legende() {
     <details className="rounded-xl border border-slate-200 bg-white p-3">
       <summary className="cursor-pointer text-xs font-black uppercase tracking-wide text-slate-500">Légende des codes</summary>
       <div className="mt-2 flex flex-wrap gap-1.5">{Object.entries(CODES_GRILLE).map(([k, c]) => <span key={k} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 py-0.5 pl-0.5 pr-2 text-xs font-bold"><BadgeCode c={k} />{c.libelle}</span>)}</div>
-      <p className="mt-2 text-xs text-slate-600"><b>J✓</b> : rempli par le pointage, journée confirmée par le superviseur ; <b>J?</b> : pointée, pas encore confirmée. Une case saisie par la RH n'est jamais remplacée par le pointage.</p>
+      <p className="mt-2 text-xs text-slate-600"><b>Jours passés</b> : ce que le superviseur a pointé et confirmé (<b>J✓</b> ; <b>J≠</b> = différent de ce que la RH avait prévu). <b>Jours à venir</b> : ce que la RH a planifié.</p>
       <p className="mt-2 text-xs text-slate-500">Sous le code : le site quand la personne n'est pas sur son site d'affectation. Case cerclée de rouge : même engin attribué deux fois le même jour. ⛔ : plus de {MAX_JOURS_AFFILEE} jours de travail d'affilée.</p>
     </details>
   );
@@ -84,12 +84,12 @@ export default function GrilleMois({ affichees, plan, jours, semaineAffichee, si
           if (!code) pied.vides[i]++;
           else if (!ailleurs) { if (estTravail(x.c)) pied.travail[i]++; else if (x.c === "AB") pied.absents[i]++; else pied.conges[i]++; }
           const contour = doubles.has(`${e.cle}|${j}`) ? "inset 0 0 0 3px #C8322B" : j === aujourdhui ? `inset 0 0 0 2px ${OR}` : undefined;
-          const titre = code ? `${dateLongue(j)} — ${code.libelle}${s ? ` · ${s}` : ""}${x.e ? ` · ${x.e}` : ""}${x.n ? ` · ${x.n}` : ""}` : `${dateLongue(j)} — non planifié`;
+          const titre = code ? `${dateLongue(j)} — ${code.libelle}${s ? ` · ${s}` : ""}${x.e ? ` · ${x.e}` : ""}${x.n ? ` · ${x.n}` : ""}${x.src === "pointage" ? ` · prévu par la RH : ${x.prevu ? CODES_GRILLE[x.prevu.c]?.libelle || x.prevu.c : "rien"}` : ""}` : `${dateLongue(j)} — non planifié`;
           return (
             <td key={j} className="border-b border-slate-200 p-0">
               <button title={titre} onClick={() => onCase(e, j)} style={{ ...(code ? couleurCode(x.c) : {}), opacity: ailleurs ? 0.38 : 1, boxShadow: contour }}
                 className={`flex h-[34px] w-full flex-col items-center justify-center border-l border-slate-200 text-xs font-black leading-none ${jours.length > 7 ? "min-w-[30px]" : "min-w-[36px]"} ${code ? "" : "text-slate-300"}`}>
-                <span>{x?.c || "·"}{x?.src === "pointage" && <sup className="ml-px text-[8px]">{x.etat === "validee" ? "✓" : "?"}</sup>}</span>{code && s && (s !== e.site || ailleurs) && <small className="text-[8.5px] font-bold">{abregeSite(s)}</small>}
+                <span>{x?.c || "·"}{x?.src === "pointage" && <sup className="ml-px text-[8px]">{x.prevu && x.prevu.c !== x.c ? "≠" : "✓"}</sup>}</span>{code && s && (s !== e.site || ailleurs) && <small className="text-[8.5px] font-bold">{abregeSite(s)}</small>}
               </button>
             </td>
           );
@@ -274,7 +274,8 @@ export function FenetreCase({ e, jour, x, onClose }) {
           <div>Site : <b>{siteDeCase(e, x) || "—"}</b></div>
           <div>Camion / engin : <b>{x.e || "—"}</b></div>
           <div>Note : {x.n || "—"}</div>
-          {x.src === "pointage" && <div className="text-xs font-bold text-ls-blue-700">Rempli automatiquement par le pointage{x.etat === "validee" ? " (journée confirmée)" : " (à confirmer par le superviseur)"}.</div>}
+          {x.src === "pointage" && <div className="text-xs font-bold text-ls-blue-700">Pointage confirmé par le superviseur.</div>}
+          {x.src === "pointage" && <div className="text-xs text-slate-600">Prévu par la RH : {x.prevu ? `${CODES_GRILLE[x.prevu.c]?.libelle || x.prevu.c}${x.prevu.s ? ` · ${x.prevu.s}` : ""}` : "rien"}</div>}
         </div>
       ) : <p className="text-sm text-slate-500">Rien de planifié ce jour.</p>}
     </Fenetre>

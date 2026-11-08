@@ -1,8 +1,9 @@
 // =============================================================
-// Le planning se remplit avec le pointage (décision de David du 08/11/2026) : chaque journée pointée (déclarée ou confirmée)
-// remplit la case du jour dans la grille (présent, repos, malade, congé…) avec le site et le camion, et une personne pointée
-// qui n'est pas encore au planning y est inscrite d'office avec son site. Une case saisie par la RH n'est jamais remplacée ;
-// une case venue du pointage (`src: "pointage"`) suit le pointage. Logique pure (aucune dépendance Firebase).
+// Le planning se remplit avec le pointage (décisions de David du 08/11/2026) : jours passés = pointage confirmé par les
+// superviseurs ; jours à venir = ce que la RH a planifié. Une journée confirmée remplit la case du jour (présent, repos,
+// malade, congé…) avec le site et le camion, À LA PLACE de ce que la RH avait prévu, gardé dans `prevu` pour voir l'écart.
+// Si la journée n'est plus confirmée (retournée), le prévu de la RH revient. Une personne pointée qui n'est pas au planning
+// y est inscrite d'office avec son site. Logique pure (aucune dépendance Firebase).
 // =============================================================
 import { clePlanning, cleSansOrdre, POSTES_PLANNING } from "./index.js";
 import { estTravail } from "./grille.js";
@@ -16,7 +17,7 @@ const LIBELLE_SITUATION = {
   en_fonction_camion: "avec camion", sans_camion: "sans camion", demi_journee: "demi-journée", mixte: "journée mixte", autre: "autre",
   mission: "mission", repos: "repos sur site", malade: "malade", conge: "congé / permission",
 };
-export const ETATS_REPRIS = ["declaree", "validee"];
+export const ETATS_REPRIS = ["validee"];
 export const JOURS_REPRISE = 40;
 
 /** Journée reprise dans le planning ? */
@@ -27,7 +28,7 @@ export function caseDepuisPointage(j) {
   const c = CODE_DE_SITUATION[j.situation];
   const vehicule = String(j.details?.vehicule || "").toUpperCase().trim();
   return {
-    c, s: j.site || "", n: `Pointage : ${LIBELLE_SITUATION[j.situation]}${j.etat === "validee" ? " (confirmé)" : " (à confirmer)"}`,
+    c, s: j.site || "", n: `Pointage confirmé : ${LIBELLE_SITUATION[j.situation]}`,
     ...(vehicule && estTravail(c) ? { e: vehicule } : {}), src: "pointage", etat: j.etat,
   };
 }
@@ -62,19 +63,33 @@ export function inscriptionDepuisPointage(journees) {
   return { nom: String(derniere.nom).toUpperCase().trim(), poste: POSTES_PLANNING[poste] ? poste : "chauffeur", site: derniere.site, debut: l[0].date, finPrevue: "", situation: "activite", note: "Inscrit(e) d'office : déjà pointé(e)", origine: "pointage" };
 }
 
+const sansTrace = (x) => JSON.stringify({ ...x, par: undefined, at: undefined });
+/** Ce que la RH avait prévu ce jour-là (sans trace d'auteur) */
+const prevuDe = (avant) => {
+  if (!avant) return null;
+  if (caseDuPointage(avant)) return avant.prevu || null;
+  const { c, s = "", n = "", e } = avant;
+  return { c, s, n, ...(e ? { e } : {}), ...(avant.par ? { par: avant.par } : {}) };
+};
+
 /**
- * Cases d'une personne après reprise de ses journées : { jours, ecrits }. Un jour saisi par la RH reste tel quel ;
- * un jour vide ou déjà venu du pointage prend la case du pointage.
+ * Cases d'une personne après reprise de ses journées : { jours, ecrits }. Journée confirmée → case du pointage (le prévu de
+ * la RH gardé dans `prevu`) ; case du pointage dont la journée n'est plus confirmée → le prévu de la RH revient (ou rien).
  */
 export function appliquerPointage(jours, journees) {
   const r = { ...jours }; const ecrits = [];
   for (const j of journees) {
-    if (!journeeReprise(j)) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(j?.date || ""))) continue;
     const avant = r[j.date];
-    if (avant && !caseDuPointage(avant)) continue;
-    const x = caseDepuisPointage(j);
-    if (avant && JSON.stringify({ ...avant, par: undefined, at: undefined }) === JSON.stringify({ ...x, par: undefined, at: undefined })) continue;
-    r[j.date] = x; ecrits.push(j.date);
+    if (journeeReprise(j)) {
+      const prevu = prevuDe(avant);
+      const x = { ...caseDepuisPointage(j), ...(prevu ? { prevu } : {}) };
+      if (avant && sansTrace(avant) === sansTrace(x)) continue;
+      r[j.date] = x; ecrits.push(j.date);
+    } else if (caseDuPointage(avant)) {
+      if (avant.prevu) r[j.date] = avant.prevu; else delete r[j.date];
+      ecrits.push(j.date);
+    }
   }
   return { jours: r, ecrits };
 }

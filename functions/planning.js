@@ -212,14 +212,15 @@ function ecrireCases(u, s, casesDe, journal) {
 }
 
 /**
- * Le planning se remplit avec le pointage (décision de David du 08/11/2026) : journées déclarées ou confirmées des
- * `JOURS_REPRISE` derniers jours → case du jour (si la RH ne l'a pas saisie) ; personne pointée absente du planning →
+ * Le planning se remplit avec le pointage (décisions de David du 08/11/2026) : journées confirmées par les superviseurs des
+ * `JOURS_REPRISE` derniers jours → case du jour, à la place du prévu de la RH (gardé) ; personne pointée absente du planning →
  * inscrite d'office avec son site. Une fiche retirée par la RH n'est pas réinscrite. Toutes les 30 minutes.
  */
 const POINTAGE = { uid: "pointage", nom: "Pointage (reprise automatique)" };
 export async function reprendrePointageDansPlanning(maintenant = Date.now()) {
   const debut = ajouterJours(new Date(maintenant).toISOString().slice(0, 10), -JOURS_REPRISE);
-  const jours = (await db().collection("pointage_jours").where("date", ">=", debut).get()).docs.map((d) => d.data()).filter(journeeReprise);
+  const jours = (await db().collection("pointage_jours").where("date", ">=", debut).get()).docs.map((d) => d.data())
+    .filter((j) => j.nom && /^\d{4}-\d{2}-\d{2}$/.test(String(j.date || "")));
   if (!jours.length) return { inscrits: 0, cases: 0 };
   const fiches = (await db().collection("planning").get()).docs.map((d) => ({ id: d.id, ...d.data() }));
   const parPersonne = new Map();
@@ -235,7 +236,9 @@ export async function reprendrePointageDansPlanning(maintenant = Date.now()) {
     let fiche = ficheDe(fiches, journees[0].nom);
     if (fiche?.retire) continue;
     if (!fiche) {
-      const p = inscriptionDepuisPointage(journees);
+      const confirmees = journees.filter(journeeReprise);
+      if (!confirmees.length) continue;
+      const p = inscriptionDepuisPointage(confirmees);
       if (!p) continue;
       fiche = { id: clePlanning(p.nom), ...p, rubrique: rubriqueDe(p.poste), retire: false, inscritLe: now, inscritPar: POINTAGE, majLe: now, majPar: POINTAGE,
         histo: [{ at: now, par: POINTAGE, action: `Inscription d'office depuis le pointage : ${resume(p)}`, note: p.note }] };
