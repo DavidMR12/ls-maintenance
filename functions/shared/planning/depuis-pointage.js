@@ -67,7 +67,8 @@ const sansTrace = (x) => JSON.stringify({ ...x, par: undefined, at: undefined })
 /** Ce que la RH avait prévu ce jour-là (sans trace d'auteur) */
 const prevuDe = (avant) => {
   if (!avant) return null;
-  if (caseDuPointage(avant)) return avant.prevu || null;
+  if (caseDuPointage(avant)) return avant.prevu?.c ? avant.prevu : null;
+  if (!avant.c) return null; // reste vide (trace seule) : rien de prévu
   const { c, s = "", n = "", e } = avant;
   return { c, s, n, ...(e ? { e } : {}), ...(avant.par ? { par: avant.par } : {}) };
 };
@@ -78,8 +79,13 @@ const prevuDe = (avant) => {
  */
 export function appliquerPointage(jours, journees) {
   const r = { ...jours }; const ecrits = [];
+  // Une personne peut avoir deux journées le même jour (deux entrées au pointage) : la confirmée l'emporte
+  const parDate = new Map();
   for (const j of journees) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(j?.date || ""))) continue;
+    if (!parDate.has(j.date) || (journeeReprise(j) && !journeeReprise(parDate.get(j.date)))) parDate.set(j.date, j);
+  }
+  for (const j of parDate.values()) {
     const avant = r[j.date];
     if (journeeReprise(j)) {
       const prevu = prevuDe(avant);
@@ -87,8 +93,10 @@ export function appliquerPointage(jours, journees) {
       if (avant && sansTrace(avant) === sansTrace(x)) continue;
       r[j.date] = x; ecrits.push(j.date);
     } else if (caseDuPointage(avant)) {
-      if (avant.prevu) r[j.date] = avant.prevu; else delete r[j.date];
+      if (avant.prevu?.c) r[j.date] = avant.prevu; else delete r[j.date];
       ecrits.push(j.date);
+    } else if (avant && !avant.c) {
+      delete r[j.date]; ecrits.push(j.date); // reste vide d'une ancienne reprise
     }
   }
   return { jours: r, ecrits };

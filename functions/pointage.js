@@ -332,7 +332,70 @@ const avecTentative = (commande) => async (request) => {
   }
 };
 
-export const COMMANDES_POINTAGE = { declarerSituation: avecTentative(declarerSituation), declarerFinDeJournee: avecTentative(declarerFinDeJournee), decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage, congesDuJourPointage };
+/** Dernier relevé connu d'un véhicule (affiché au pointage, pour le corriger s'il est faux) */
+async function dernierCompteurPointage(request) {
+  utilisateur(request);
+  const vehicule = texte(request.data?.vehicule, 40).toUpperCase();
+  if (!vehicule) return { releve: null };
+  const x = (await db().doc(`pointage_compteurs/${cleVehicule(vehicule)}`).get()).data();
+  if (!x || x.valeur === "" || x.valeur == null) return { releve: null };
+  const jour = x.cle && x.date ? (await db().doc(`pointage_jours/${idJour(x.date, x.cle)}`).get()).data() : null;
+  return { releve: { valeur: Number(x.valeur), unite: x.unite || "km", date: x.date || "", fin: !!x.fin, nom: jour?.nom || "", corrige: x.corrige || null } };
+}
+
+/**
+ * Correction d'un relevé de compteur mal saisi (demande d'un superviseur du 08/11/2026) : un responsable, avec son code
+ * personnel, remplace la dernière valeur connue du véhicule par la bonne, avec un motif. La journée du relevé est corrigée
+ * aussi (compteur du matin ou du soir), l'ancienne valeur et l'auteur restent dans l'historique.
+ */
+async function corrigerDernierCompteur(request) {
+  const u = utilisateur(request);
+  const config = await lireConfig();
+  const v = request.data || {};
+  if (!estResponsable(u, config)) refus("Seul un responsable peut corriger un relevé de compteur.", "permission-denied");
+  await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
+  const vehicule = texte(v.vehicule, 40).toUpperCase();
+  const valeur = Number(v.valeur);
+  const motif = texte(v.motif, 200);
+  if (!vehicule) refus("Indiquez le véhicule.", "invalid-argument");
+  if (v.valeur === "" || v.valeur == null || !Number.isFinite(valeur) || valeur < 0) refus("Indiquez la bonne valeur du compteur.", "invalid-argument");
+  if (motif.length < 4) refus("Indiquez le motif de la correction.", "invalid-argument");
+  const refCompteur = db().doc(`pointage_compteurs/${cleVehicule(vehicule)}`);
+  const now = Date.now();
+  const auteur = { uid: u.uid, nom: u.nom };
+  let resultat = null;
+  await db().runTransaction(async (tx) => {
+    const c = await tx.get(refCompteur);
+    if (!c.exists) refus("Aucun relevé connu pour ce véhicule.", "not-found");
+    const x = c.data();
+    const ancienne = Number(x.valeur);
+    if (ancienne === valeur) refus("C'est déjà la valeur enregistrée.", "invalid-argument");
+    const refJour = x.cle && x.date ? db().doc(`pointage_jours/${idJour(x.date, x.cle)}`) : null;
+    const jour = refJour ? await tx.get(refJour) : null;
+    const correction = { at: now, par: auteur, ancienne, nouvelle: valeur, motif, moment: x.fin ? "soir" : "matin" };
+    if (jour?.exists) {
+      const j = jour.data();
+      if (x.fin) {
+        const depart = Number(j.details?.compteur);
+        if (j.details?.compteur !== "" && Number.isFinite(depart) && valeur < depart) {
+          refus(`Le compteur du soir ne peut pas être inférieur à celui du matin (${depart}) : corrigez d'abord le relevé du matin avec le responsable.`, "invalid-argument");
+        }
+      }
+      const unite = x.unite === "h" ? "h" : "km";
+      tx.update(refJour, {
+        ...(x.fin ? { "soir.compteurFin": valeur } : { "details.compteur": valeur }),
+        correctionsCompteur: FieldValue.arrayUnion(correction),
+        histo: FieldValue.arrayUnion({ at: now, par: auteur, action: `Compteur ${x.fin ? "du soir" : "du matin"} corrigé : ${ancienne} → ${valeur} ${unite}`, motif }),
+        majLe: FieldValue.serverTimestamp(),
+      });
+    }
+    tx.update(refCompteur, { valeur, corrige: correction, majLe: FieldValue.serverTimestamp() });
+    resultat = { ancienne, valeur, date: x.date || "" };
+  });
+  return { ok: true, ...resultat };
+}
+
+export const COMMANDES_POINTAGE = { declarerSituation: avecTentative(declarerSituation), declarerFinDeJournee: avecTentative(declarerFinDeJournee), decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage, congesDuJourPointage, dernierCompteurPointage, corrigerDernierCompteur };
 
 // ---------------------------------------------------------------
 // Rappels (sections 21 à 23) : une sollicitation par personne attendue et par jour ; rappels selon la

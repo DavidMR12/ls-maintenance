@@ -378,6 +378,60 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
 const OPTIONS_ENGINS = FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.filter((e) => e.famille === f.id && e.compteur) })).filter((g) => g.engins.length);
 
 /**
+ * Dernier relevé connu du véhicule choisi (demande d'un superviseur du 08/11/2026) : s'il a été mal saisi, le compteur du
+ * jour est refusé ; un responsable (pointage assisté) peut alors le corriger ici, avec la bonne valeur et un motif.
+ */
+function DernierReleve({ vehicule, saisie, peutCorriger, onToast }) {
+  const [releve, setReleve] = useState(undefined);
+  const [corriger, setCorriger] = useState(false);
+  const [valeur, setValeur] = useState("");
+  const [motif, setMotif] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const lire = () => commandePointage("dernierCompteurPointage", { vehicule }).then((r) => setReleve(r?.releve || null)).catch(() => setReleve(null));
+  useEffect(() => { setReleve(undefined); setCorriger(false); lire(); }, [vehicule]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!releve) return null;
+  const u = releve.unite === "h" ? "h" : "km";
+  const plusPetit = saisie !== "" && Number(saisie) < releve.valeur && releve.date < horloge().date;
+  const valider = async () => {
+    if (valeur === "" || motif.trim().length < 4) { onToast("Indiquez la bonne valeur et le motif", "err"); return; }
+    setEnvoi(true);
+    try {
+      const r = await commandePointage("corrigerDernierCompteur", { vehicule, valeur: Number(valeur), motif });
+      onToast(`Relevé corrigé : ${r.ancienne} → ${r.valeur} ${u}`);
+      setCorriger(false); setValeur(""); setMotif(""); await lire();
+    } catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(false); }
+  };
+  return (
+    <div className={`rounded-lg border p-2 space-y-2 text-xs ${plusPetit ? "border-red-300 bg-red-50" : "border-slate-200 bg-slate-50"}`}>
+      <p className="text-slate-700">
+        Dernier relevé de ce véhicule : <b>{releve.valeur} {u}</b>{releve.date ? ` le ${releve.date.split("-").reverse().join("/")}` : ""}
+        {releve.fin ? " (fin de journée)" : ""}{releve.nom ? `, ${releve.nom}` : ""}
+        {releve.corrige ? <span className="block text-[11px] text-slate-500">Corrigé par {releve.corrige.par?.nom} ({releve.corrige.ancienne} → {releve.corrige.nouvelle})</span> : null}
+      </p>
+      {plusPetit && <p className="font-bold text-red-700">Votre saisie est inférieure à ce relevé. S'il a été mal saisi, {peutCorriger ? "corrigez-le ci-dessous." : "demandez à votre superviseur de le corriger."}</p>}
+      {peutCorriger && !corriger && (
+        <button type="button" onClick={() => setCorriger(true)} className="font-bold text-ls-orange-700 underline">Ce relevé est faux : le corriger</button>
+      )}
+      {peutCorriger && corriger && (
+        <div className="space-y-2">
+          <Champ label={`Bonne valeur du relevé du ${releve.date.split("-").reverse().join("/")} (${u})`} requis>
+            <input type="number" inputMode="numeric" min="0" value={valeur} onChange={(e) => setValeur(e.target.value)} className={classeChamp} />
+          </Champ>
+          <Champ label="Motif de la correction" requis>
+            <input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. Compteur mal lu sur la photo" className={classeChamp} />
+          </Champ>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setCorriger(false)} className="flex-1 py-2 rounded-lg border border-slate-300 font-bold text-slate-700">Annuler</button>
+            <button type="button" onClick={valider} disabled={envoi} className="flex-1 py-2 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">{envoi ? "…" : "Corriger le relevé"}</button>
+          </div>
+          <p className="text-[11px] text-slate-500">La journée du relevé est corrigée aussi ; l'ancienne valeur, votre nom et le motif restent dans l'historique.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * Déclaration de la situation du jour. `donnees.cle` = personne pointée ; `assiste` = le responsable
  * pointe pour elle (motif obligatoire). Photo obligatoire (décision du 14/10/2026), GPS facultatif.
  */
@@ -452,6 +506,9 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
             <input type="number" inputMode="numeric" min="0" value={v.compteur} onChange={(e) => set("compteur", e.target.value)} className={classeChamp} />
           </Champ>
         </div>
+      )}
+      {s?.vehicule && v.vehicule && (
+        <DernierReleve vehicule={v.vehicule} saisie={v.compteur} peutCorriger={assiste} onToast={onToast} />
       )}
       {s?.motif && (
         <Champ label="Ce que vous faites sans camion" requis>

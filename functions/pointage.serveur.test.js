@@ -5,7 +5,11 @@ const base = new Map(); // chemin → données
 const envoyes = [];
 const fusion = (a, b) => {
   const r = { ...(a || {}) };
-  for (const [k, v] of Object.entries(b || {})) r[k] = v && typeof v === "object" && v.__union ? [...(r[k] || []), ...v.__union] : v;
+  for (const [k, v] of Object.entries(b || {})) {
+    // Chemin pointé (« soir.compteurFin ») : comme Firestore, met à jour le champ imbriqué
+    if (k.includes(".")) { const [a, c] = k.split("."); r[a] = { ...(r[a] || {}), [c]: v }; continue; }
+    r[k] = v && typeof v === "object" && v.__union ? [...(r[k] || []), ...v.__union] : v;
+  }
   return r;
 };
 const docRef = (chemin) => ({
@@ -255,5 +259,44 @@ describe("site déclaré chaque matin", () => {
     await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Mars", situation: "repos", photo: PHOTO }))).rejects.toThrow(/Site inconnu/);
     base.set("pointage_config/config", { actif: false });
     await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Nassian", situation: "repos", photo: PHOTO }))).rejects.toThrow(/pas encore en service/);
+  });
+});
+describe("correction d'un relevé de compteur mal saisi (08/11/2026)", () => {
+  const releve = () => {
+    base.set("pointage_jours/2026-10-12_u:ch1", { date: "2026-10-12", cle: "u:ch1", nom: "KOUASSI JEAN", etat: "validee", situation: "en_fonction_camion", details: { vehicule: "1791LR01", compteur: 912000, unite: "km" }, histo: [] });
+    base.set("pointage_compteurs/1791LR01", { vehicule: "1791LR01", valeur: 912000, unite: "km", date: "2026-10-12", cle: "u:ch1", avant: 120000 });
+  };
+  const decl = { cle: "u:ch1", site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120300, photo: PHOTO, motifAssistance: "Téléphone en panne" };
+  it("le relevé faux bloque ; un responsable le corrige (journée + compteur, historique) ; le pointage passe ensuite", async () => {
+    releve();
+    expect((await COMMANDES_POINTAGE.dernierCompteurPointage(req("sup1", { vehicule: "1791lr01" }))).releve).toMatchObject({ valeur: 912000, date: "2026-10-12", nom: "KOUASSI JEAN", fin: false });
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("sup1", decl))).rejects.toThrow();
+    const r = await COMMANDES_POINTAGE.corrigerDernierCompteur(req("sup1", { vehicule: "1791LR01", valeur: 120200, motif: "Compteur mal lu" }));
+    expect(r).toMatchObject({ ok: true, ancienne: 912000, valeur: 120200 });
+    expect(base.get("pointage_compteurs/1791LR01")).toMatchObject({ valeur: 120200, date: "2026-10-12", corrige: { ancienne: 912000, nouvelle: 120200, motif: "Compteur mal lu", par: { uid: "sup1" } } });
+    const j = base.get("pointage_jours/2026-10-12_u:ch1");
+    expect(j.details.compteur).toBe(120200);
+    expect(j.etat).toBe("validee");
+    expect(j.histo.at(-1).action).toBe("Compteur du matin corrigé : 912000 → 120200 km");
+    expect(j.correctionsCompteur).toHaveLength(1);
+    await COMMANDES_POINTAGE.declarerSituation(req("sup1", decl));
+    expect(base.get("pointage_jours/2026-10-14_u:ch1")).toMatchObject({ etat: "declaree", details: { compteur: 120300 } });
+  });
+  it("réservé aux responsables avec leur code ; motif et valeur exigés", async () => {
+    releve();
+    await expect(COMMANDES_POINTAGE.corrigerDernierCompteur(req("ch1", { vehicule: "1791LR01", valeur: 120200, motif: "Compteur mal lu" }, "CHAUF"))).rejects.toThrow(/responsable/);
+    base.delete("deverrouillages/sup2");
+    await expect(COMMANDES_POINTAGE.corrigerDernierCompteur(req("sup2", { vehicule: "1791LR01", valeur: 120200, motif: "Compteur mal lu" }))).rejects.toThrow(/Code personnel/);
+    await expect(COMMANDES_POINTAGE.corrigerDernierCompteur(req("sup1", { vehicule: "1791LR01", valeur: 120200, motif: "" }))).rejects.toThrow(/motif/);
+    await expect(COMMANDES_POINTAGE.corrigerDernierCompteur(req("sup1", { vehicule: "1791LR01", valeur: "", motif: "Compteur mal lu" }))).rejects.toThrow(/valeur/);
+    expect(base.get("pointage_compteurs/1791LR01").valeur).toBe(912000);
+  });
+  it("relevé du soir : corrigé dans la fin de journée, jamais sous le départ du même jour", async () => {
+    releve();
+    base.set("pointage_jours/2026-10-12_u:ch1", { ...base.get("pointage_jours/2026-10-12_u:ch1"), details: { vehicule: "1791LR01", compteur: 120000, unite: "km" }, soir: { etat: "declaree", compteurFin: 912000 } });
+    base.set("pointage_compteurs/1791LR01", { ...base.get("pointage_compteurs/1791LR01"), fin: true });
+    await expect(COMMANDES_POINTAGE.corrigerDernierCompteur(req("sup1", { vehicule: "1791LR01", valeur: 119000, motif: "Compteur mal lu" }))).rejects.toThrow(/inférieur/);
+    await COMMANDES_POINTAGE.corrigerDernierCompteur(req("sup1", { vehicule: "1791LR01", valeur: 120180, motif: "Compteur mal lu" }));
+    expect(base.get("pointage_jours/2026-10-12_u:ch1").soir).toMatchObject({ etat: "declaree", compteurFin: 120180 });
   });
 });

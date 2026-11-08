@@ -42,4 +42,18 @@ describe("planning rempli par le pointage", () => {
     expect(base.has("planning_lignes/2026-11_RETIRE X")).toBe(false);
     expect(await reprendrePointageDansPlanning(NOW)).toEqual({ inscrits: 0, cases: 0 });
   });
+  it("reste vide d'une ancienne reprise et deux entrées au pointage pour la même personne : plus de blocage (08/11/2026)", async () => {
+    base.set("planning_lignes/2026-11_KONATE OUMAR", { cle: "KONATE OUMAR", nom: "KONATE OUMAR", mois: "2026-11", j: { "04": { par: "Pointage (reprise automatique)", at: 1 }, "05": { par: "Pointage (reprise automatique)", at: 1 } } });
+    jour("n:konate-oumar", "KONATE OUMAR", "2026-11-04");
+    jour("u:1", "OUMAR KONATE", "2026-11-04", { etat: "declaree" });
+    jour("u:1", "OUMAR KONATE", "2026-11-05", { etat: "non_renseignee" });
+    await reprendrePointageDansPlanning(NOW);
+    const k = base.get("planning_lignes/2026-11_KONATE OUMAR").j;
+    expect(k["04"]).toMatchObject({ c: "J", src: "pointage" });
+    expect(k["04"].prevu).toBeUndefined();
+    expect(k["05"]).toBeUndefined();
+    expect(k["06"]).toMatchObject({ c: "J", src: "pointage" });
+    expect(k["07"]).toMatchObject({ c: "R", src: "pointage" });
+    for (const c of Object.values(k)) expect(JSON.stringify(c)).not.toMatch(/undefined/);
+  });
 });

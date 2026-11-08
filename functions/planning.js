@@ -232,6 +232,8 @@ export async function reprendrePointageDansPlanning(maintenant = Date.now()) {
   const now = maintenant;
   let batch = db().batch(); let n = 0; let inscrits = 0; let cases = 0;
   const ecrire = async (ref, data) => { batch.set(ref, data); if (++n % 400 === 0) { await batch.commit(); batch = db().batch(); } };
+  // Les journées de la même fiche (deux entrées au pointage pour une personne) sont traitées ensemble : sinon elles s'écrasent
+  const parFiche = new Map();
   for (const journees of parPersonne.values()) {
     let fiche = ficheDe(fiches, journees[0].nom);
     if (fiche?.retire) continue;
@@ -246,10 +248,13 @@ export async function reprendrePointageDansPlanning(maintenant = Date.now()) {
       await ecrire(db().doc(`planning/${id}`), doc);
       fiches.push(fiche); inscrits++;
     }
+    parFiche.set(fiche.id, { fiche, journees: [...(parFiche.get(fiche.id)?.journees || []), ...journees] });
+  }
+  for (const { fiche, journees } of parFiche.values()) {
     const cle = fiche.id;
     const { jours: apres, ecrits } = appliquerPointage(joursDesLignes(lignesDe.get(cle) || []), journees.filter((j) => mois.includes(j.date.slice(0, 7))));
     if (!ecrits.length) continue;
-    ecrits.forEach((d) => { apres[d] = { ...apres[d], par: POINTAGE.nom, at: now }; });
+    ecrits.forEach((d) => { if (apres[d]) apres[d] = { ...apres[d], par: POINTAGE.nom, at: now }; });
     const parMois = lignesParMois(apres, mois);
     for (const m of mois.filter((x) => ecrits.some((d) => d.startsWith(x)))) {
       await ecrire(db().doc(`planning_lignes/${m}_${cle}`), { cle, nom: fiche.nom, mois: m, j: parMois[m], majLe: now, majPar: POINTAGE });
