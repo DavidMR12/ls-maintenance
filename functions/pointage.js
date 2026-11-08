@@ -28,7 +28,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
   situationDe, controlerDeclaration, fusionnerConfigPointage, avecCoordinateurs, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
-  attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
+  attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, veilleDe, finDeVeillePossible, HEURE_LIMITE_VEILLE, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
 import { compteurJours, palierDe, ecartPlanning, SEUIL_ALERTE } from "./shared/pointage/compteur.js";
@@ -207,7 +207,14 @@ async function declarerFinDeJournee(request) {
   const soi = !v.cle || v.cle === `u:${u.uid}` || participants.some((m) => m.cle === v.cle && m.uid === u.uid);
   const cle = soi ? membreConnecte(participants, u, config)?.cle || `u:${u.uid}` : String(v.cle);
   const assiste = !soi;
-  const { date, horsLigne, horlogeSuspecte, tropAncienne } = dateDeclaration(assiste && !v.depuisFile ? {} : v);
+  const d = dateDeclaration(assiste && !v.depuisFile ? {} : v);
+  const { horsLigne, horlogeSuspecte, tropAncienne } = d;
+  // Service de nuit (08/11/2026) : la fin de journée de la veille se pointe le lendemain matin, jusqu'à midi
+  const veille = v.veille === true;
+  if (veille && !finDeVeillePossible(horsLigne && !horlogeSuspecte ? Number(v.heureAppareil) : Date.now())) {
+    refus(`La fin de service de la veille se pointe avant ${HEURE_LIMITE_VEILLE} h : au-delà, à régulariser avec les RH.`);
+  }
+  const date = veille ? veilleDe(d.date) : d.date;
   const idHorsLigne = texte(v.horsLigneId, 60);
   if (tropAncienne) refus("Déclaration trop ancienne : à régulariser avec les RH.");
   if (assiste && !estResponsable(u, config)) refus("Seul un responsable peut pointer pour une autre personne.", "permission-denied");
@@ -218,7 +225,7 @@ async function declarerFinDeJournee(request) {
   await db().runTransaction(async (tx) => {
     const s = await tx.get(ref);
     if (idHorsLigne && (s.data()?.horsLigneIds || []).includes(idHorsLigne)) return;
-    if (!s.exists || !soirAttendu(s.data())) refus("Déclarez d'abord la situation du matin.");
+    if (!s.exists || !soirAttendu(s.data())) refus(veille ? "Aucune journée de la veille à fermer pour cette personne." : "Déclarez d'abord la situation du matin.");
     const j = s.data();
     const erreurs = controlerFinDeJournee({ ...v, photo }, j, { assiste });
     if (erreurs.length) refus(erreurs[0], "invalid-argument");
@@ -235,7 +242,7 @@ async function declarerFinDeJournee(request) {
     };
     tx.update(ref, {
       soir,
-      histo: FieldValue.arrayUnion({ at: now, par: auteur, action: `${j.soir?.etat === "declaree" ? "Fin de journée corrigée" : "Fin de journée pointée"}${horsLigne ? " (hors connexion)" : ""}`,
+      histo: FieldValue.arrayUnion({ at: now, par: auteur, action: `${j.soir?.etat === "declaree" ? "Fin de journée corrigée" : "Fin de journée pointée"}${veille ? " le lendemain (service de nuit)" : ""}${horsLigne ? " (hors connexion)" : ""}`,
         ...(assiste ? { assiste: true, motif: soir.declaration.motifAssistance } : {}) }),
       majLe: FieldValue.serverTimestamp(),
       ...(idHorsLigne ? { horsLigneIds: FieldValue.arrayUnion(idHorsLigne) } : {}),
@@ -315,7 +322,7 @@ const avecTentative = (commande) => async (request) => {
     const config = await lireConfig();
     const cle = v.cle ? String(v.cle) : `u:${u.uid}`;
     if (cle !== `u:${u.uid}` && !estResponsable(u, config)) throw e;
-    const { date } = dateDeclaration(v);
+    const date = v.veille === true ? veilleDe(dateDeclaration(v).date) : dateDeclaration(v).date;
     const ref = db().doc(`pointage_jours/${idJour(date, cle)}`);
     const jour = await ref.get();
     const id = texte(v.horsLigneId, 60);

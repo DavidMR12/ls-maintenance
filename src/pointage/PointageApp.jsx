@@ -24,7 +24,7 @@ import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../sessio
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   SITUATIONS, MOTIFS_SANS_CAMION, ETATS_JOUR, situationDe, controlerDeclaration, horloge, clePersonne,
-  cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, controlerFinDeJournee, ecartCompteur,
+  cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, soirOuvert, veilleDe, finDeVeillePossible, HEURE_LIMITE_VEILLE, controlerFinDeJournee, ecartCompteur,
   participantsDe, attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, lecteurPointage, dernierSite, estResponsableNomme, avecCoordinateurs,
 } from "../../functions/shared/pointage/index.js";
 import { suivreConfigOps } from "../operations/operations-service";
@@ -217,6 +217,9 @@ function MaJournee({ session, config, sites, onToast }) {
   const soir = heureDe(cadenceRappels(config, "soir")[0]);
   const etatSoir = jour?.soir?.etat || "attendu";
   const [modifierSoir, setModifierSoir] = useState(false);
+  // Service de nuit (08/11/2026) : la fin de service de la veille se pointe le lendemain matin, jusqu'à midi
+  const jourVeille = (jours || []).find((j) => j.date === veilleDe(date));
+  const finVeille = finDeVeillePossible() && soirOuvert(jourVeille) ? jourVeille : null;
   const [panne, setPanne] = useState(false);
   const [ficheJour, setFicheJour] = useState(null);
 
@@ -266,6 +269,12 @@ function MaJournee({ session, config, sites, onToast }) {
       </button>
       {ficheJour && <FicheActivite fiche={ficheJourPointage({ ...ficheJour, nom: session.nom })} auteur={session.nom} onClose={() => setFicheJour(null)} />}
       {panne && <FenetrePanne vehicule={jour?.details?.vehicule || ""} site={jour?.site || ""} chauffeurDefaut={session?.nom || ""} onToast={onToast} onClose={() => setPanne(false)} />}
+      {finVeille && (
+        <Carte titre={`Fin de service du ${dateFr(finVeille.date)} (service de nuit)`}>
+          <p className="text-xs text-slate-600">Votre service d'hier n'est pas encore fermé : pointez le compteur de fin avant {HEURE_LIMITE_VEILLE} h.</p>
+          <FormFinDeJournee uid={session.uid} jour={finVeille} donnees={{ cle, veille: true }} onToast={onToast} />
+        </Carte>
+      )}
       {soirAttendu(jour) && (
         <Carte titre={`Fin de journée (pointage du soir, à partir de ${soir})`}>
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -581,6 +590,12 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
   const [alertes, setAlertes] = useState([]);
   useEffect(() => suivreAlertesJours(admin ? null : session.uid, setAlertes), [admin, session.uid]);
   const [assisteSoir, setAssisteSoir] = useState(null);
+  // Service de nuit (08/11/2026) : fins de service de la veille à fermer le lendemain matin, jusqu'à midi
+  const veille = veilleDe(date);
+  const [joursVeille, setJoursVeille] = useState([]);
+  useEffect(() => suivreJoursDuJour(veille, admin ? null : session.uid, setJoursVeille), [veille, admin, session.uid]);
+  const nomDe = new Map(tousLesParticipants.map((m) => [m.cle, m]));
+  const aFermer = finDeVeillePossible() ? joursVeille.filter(soirOuvert).sort((a, b) => String(a.nom).localeCompare(String(b.nom))) : [];
   const parCle = new Map((jours || []).map((j) => [j.cle, j]));
   const conges = participants.filter((m) => enConge.includes(m.cle) && !parCle.get(m.cle)?.situation);
   // Filtre : site déclaré ce jour (« __aucun » = pas encore déclaré)
@@ -617,6 +632,20 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
             <p key={x.id} className="text-sm"><b>{x.nom}</b> : <b className={x.palier >= 22 ? "text-red-700" : "text-amber-700"}>{x.incomplet ? "au moins " : ""}{x.n} jours</b> depuis le {dateFr(x.debut)}{x.palier >= 22 ? " · relève à organiser" : " · relève à préparer"}</p>
           ))}
           <p className="text-[11px] text-slate-500">Alerte seulement : aucune affectation n'est bloquée. Un repos confirmé remet le compteur à zéro. « Au moins » : historique incomplet.</p>
+        </Carte>
+      )}
+      {!lecture && aFermer.length > 0 && (
+        <Carte titre={`Fins de service du ${dateFr(veille)} à fermer (${aFermer.length})`}>
+          <p className="text-xs text-slate-600">Service de nuit ou fin de journée oubliée : pointez le compteur de fin avant {HEURE_LIMITE_VEILLE} h. Au-delà, à régulariser avec les RH.</p>
+          <ul className="divide-y divide-slate-100">
+            {aFermer.map((j) => (
+              <li key={j.id} className="py-2 flex items-center justify-between gap-2 text-sm">
+                <span className="min-w-0"><b>{j.nom}</b> <span className="block text-xs text-slate-500">{resumeJour(j)}{j.site ? ` · ${j.site}` : ""}</span></span>
+                <button onClick={() => setAssisteSoir({ m: nomDe.get(j.cle) || { cle: j.cle, nom: j.nom }, j, veille: true })}
+                  className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Fermer</button>
+              </li>
+            ))}
+          </ul>
         </Carte>
       )}
       {conges.length > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2"><b>En congé ({conges.length}) :</b> {conges.map((m) => m.nom).join(", ")}</p>}
@@ -705,8 +734,8 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
         </Fenetre>
       )}
       {assisteSoir && (
-        <Fenetre titre={`Fin de journée — ${assisteSoir.m.nom}`} onClose={() => setAssisteSoir(null)}>
-          <FormFinDeJournee jour={assisteSoir.j} donnees={{ cle: assisteSoir.m.cle }} assiste nomPersonne={assisteSoir.m.nom} onToast={onToast} onFini={() => setAssisteSoir(null)} />
+        <Fenetre titre={`Fin de ${assisteSoir.veille ? `service du ${dateFr(assisteSoir.j.date)}` : "journée"} — ${assisteSoir.m.nom}`} onClose={() => setAssisteSoir(null)}>
+          <FormFinDeJournee jour={assisteSoir.j} donnees={{ cle: assisteSoir.m.cle, ...(assisteSoir.veille ? { veille: true } : {}) }} assiste nomPersonne={assisteSoir.m.nom} onToast={onToast} onFini={() => setAssisteSoir(null)} />
         </Fenetre>
       )}
       {retour && <FenetreRetour j={retour} onClose={() => setRetour(null)} onRetourner={(motif) => decider(retour, "retourner", motif)} />}

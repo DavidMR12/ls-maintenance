@@ -309,6 +309,16 @@ export function controlerDeclaration(v, { dernierCompteur = null, assiste = fals
 
 /** Le pointage du soir est-il attendu pour cette journée ? (situation du matin déclarée, hors malade / congé) */
 export const soirAttendu = (j) => !!situationDe(j?.situation)?.soir && ["declaree", "validee", "retournee"].includes(j?.etat);
+/** Fin de journée pas encore pointée */
+export const soirOuvert = (j) => soirAttendu(j) && j?.soir?.etat !== "declaree";
+
+/**
+ * Service de nuit (remarque d'un superviseur du 08/11/2026 : service de 18 h à 4 h le lendemain) : la fin de journée de
+ * la veille se pointe le lendemain matin, jusqu'à midi ; au-delà, elle se régularise avec les RH.
+ */
+export const HEURE_LIMITE_VEILLE = 12;
+export const veilleDe = (date) => new Date(Date.parse(`${date}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
+export const finDeVeillePossible = (ms = Date.now()) => horloge(ms).minutes < HEURE_LIMITE_VEILLE * 60;
 
 /**
  * Contrôle du pointage du soir (PNT-04, VEH-02) : compteur de fin ≥ départ (même valeur acceptée avec

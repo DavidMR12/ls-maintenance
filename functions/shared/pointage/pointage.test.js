@@ -122,3 +122,15 @@ describe("chauffeurs non fixes sur un site : liste unique, site déclaré chaque
     expect(fusionnerConfigPointage(null).actif).toBe(false);
   });
 });
+import { veilleDe, finDeVeillePossible, soirOuvert } from "./index.js";
+describe("service de nuit (08/11/2026)", () => {
+  it("veille, limite de midi, fin de journée ouverte", () => {
+    expect(veilleDe("2026-11-01")).toBe("2026-10-31");
+    expect(veilleDe("2026-01-01")).toBe("2025-12-31");
+    expect(finDeVeillePossible(Date.UTC(2026, 10, 8, 11, 59))).toBe(true);
+    expect(finDeVeillePossible(Date.UTC(2026, 10, 8, 12, 0))).toBe(false);
+    expect(soirOuvert({ situation: "en_fonction_camion", etat: "validee", soir: { etat: "non_renseignee" } })).toBe(true);
+    expect(soirOuvert({ situation: "en_fonction_camion", etat: "validee", soir: { etat: "declaree" } })).toBe(false);
+    expect(soirOuvert(null)).toBe(false);
+  });
+});

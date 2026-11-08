@@ -300,3 +300,23 @@ describe("correction d'un relevé de compteur mal saisi (08/11/2026)", () => {
     expect(base.get("pointage_jours/2026-10-12_u:ch1").soir).toMatchObject({ etat: "declaree", compteurFin: 120180 });
   });
 });
+describe("service de nuit : fin de service de la veille le lendemain matin (08/11/2026)", () => {
+  const nuit = () => base.set("pointage_jours/2026-10-13_n:yao-paul", { date: "2026-10-13", cle: "n:yao-paul", nom: "YAO PAUL", etat: "validee", situation: "en_fonction_camion", details: { vehicule: "1791LR01", compteur: 120000, unite: "km" }, soir: { etat: "non_renseignee" }, histo: [] });
+  const fin = { cle: "n:yao-paul", photo: PHOTO, compteurFin: 120250, motifAssistance: "Service de nuit fini à 4 h" };
+  it("à 6 h, le superviseur ferme la journée de la veille ; sans « veille », la journée du jour reste exigée", async () => {
+    vi.setSystemTime(new Date(Date.UTC(2026, 9, 14, 6, 0)));
+    nuit();
+    await expect(COMMANDES_POINTAGE.declarerFinDeJournee(req("sup1", fin))).rejects.toThrow(/situation du matin/);
+    await COMMANDES_POINTAGE.declarerFinDeJournee(req("sup1", { ...fin, veille: true }));
+    const j = base.get("pointage_jours/2026-10-13_n:yao-paul");
+    expect(j.soir).toMatchObject({ etat: "declaree", compteurFin: 120250 });
+    expect(j.histo.at(-1).action).toMatch(/le lendemain \(service de nuit\)/);
+    expect(base.has("pointage_jours/2026-10-14_n:yao-paul")).toBe(false);
+  });
+  it("après midi : refusé, à régulariser avec les RH ; personne sans journée la veille : refusé", async () => {
+    nuit();
+    await expect(COMMANDES_POINTAGE.declarerFinDeJournee(req("sup1", { ...fin, veille: true }))).rejects.toThrow(/avant 12 h/);
+    vi.setSystemTime(new Date(Date.UTC(2026, 9, 14, 6, 0)));
+    await expect(COMMANDES_POINTAGE.declarerFinDeJournee(req("sup1", { ...fin, cle: "u:ch1", veille: true }))).rejects.toThrow(/veille à fermer/);
+  });
+});
