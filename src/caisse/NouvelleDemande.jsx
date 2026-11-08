@@ -173,15 +173,26 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const datesVoulues = pointage ? [...new Set([v.date, ...(Array.isArray(v.lignes) ? v.lignes : []).map((l) => l?.date)])]
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""))).sort().slice(0, 30).join(",") : "";
   const [presences, setPresences] = useState({ pret: false, jours: [], engages: [], erreur: "" });
+  // Relecture du pointage (08/11/2026) : une confirmation faite pendant que le formulaire est ouvert est prise en compte
+  // (bouton, retour sur l'application, et toutes les minutes tant qu'une personne manque)
+  const [relecture, setRelecture] = useState(0);
+  useEffect(() => {
+    if (!datesVoulues) return undefined;
+    const relire = () => { if (document.visibilityState === "visible") setRelecture((n) => n + 1); };
+    document.addEventListener("visibilitychange", relire);
+    window.addEventListener("focus", relire);
+    const t = setInterval(relire, 60000);
+    return () => { document.removeEventListener("visibilitychange", relire); window.removeEventListener("focus", relire); clearInterval(t); };
+  }, [datesVoulues]);
   useEffect(() => {
     if (!datesVoulues) { setPresences({ pret: true, jours: [], engages: [], erreur: "" }); return undefined; }
     let fini = false;
-    setPresences((x) => ({ ...x, pret: false, erreur: "" }));
+    if (!relecture) setPresences((x) => ({ ...x, pret: false, erreur: "" }));
     commandeCaisse("presencesNourriture", { dates: datesVoulues.split(",") })
       .then((r) => { if (!fini) setPresences({ pret: true, jours: r?.jours || [], engages: r?.engages || [], erreur: "" }); })
       .catch((e) => { if (!fini) setPresences({ pret: false, jours: [], engages: [], erreur: messageErreur(e) }); });
     return () => { fini = true; };
-  }, [datesVoulues]);
+  }, [datesVoulues, relecture]);
   const indexPres = useMemo(() => indexPresences(presences.jours), [presences.jours]);
   const engagesPres = useMemo(() => new Set(presences.engages), [presences.engages]);
   const presents = (date) => presentsLe(personnes, indexPres, date, f.sites || [], engagesPres);
@@ -396,7 +407,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         ) : (<>
         <div className="space-y-2">
           {sorte === "ration" && <p className="text-xs text-slate-500">Une ligne par chauffeur. <b className="text-red-700">Date, chauffeur, immatriculation et montant sont obligatoires</b> : la demande ne part pas tant qu’un champ en rouge est vide.</p>}
-          {pointage && <p className="text-xs font-bold text-ls-blue-700">Choisissez d’abord la date : seules les personnes pointées et confirmées par leur superviseur ce jour-là{(f.sites || []).length ? `, sur ${f.sites.join(", ")}` : ""}, sont proposées.{!presences.pret && !presences.erreur ? " Vérification du pointage…" : ""}</p>}
+          {pointage && <p className="text-xs font-bold text-ls-blue-700">Choisissez d’abord la date : seules les personnes pointées et confirmées par leur superviseur ce jour-là{(f.sites || []).length ? `, sur ${f.sites.join(", ")}` : ""}, sont proposées.{!presences.pret && !presences.erreur ? " Vérification du pointage…" : ""}
+            {" "}Une personne manque ? Elle n'est proposée que sur le site où elle a été pointée (une demande par site), et seulement après la confirmation du superviseur.
+            {" "}<button type="button" onClick={() => setRelecture((n) => n + 1)} className="underline">Revérifier le pointage</button></p>}
           {sorte === "admin" && <p className="text-xs text-slate-500">Une ligne par personne : date, bénéficiaire, transport ou ration, montant.</p>}
           {sorte === "maintenance" && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le camion ou l’engin concerné (ou « Équipement sans immatriculation » : Karcher, groupe électrogène…), puis le montant.</p>}
           {carburant && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le chauffeur qui reçoit le carburant (s’il s’agit d’un chauffeur), puis le montant.</p>}
@@ -593,6 +606,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             : absents.length > 0 && (
               <div className="rounded-xl border-2 p-3 text-sm mb-2 border-red-300 bg-red-50 text-red-900">
                 <b>Pas de pointage confirmé</b> : {listeRefusPresence(absents)}. Une ration ou un plat n'est possible que pour une personne planifiée par la RH, pointée et confirmée par son superviseur ce jour-là.
+                <button type="button" onClick={() => setRelecture((n) => n + 1)} className="block mt-1 underline font-bold">Revérifier le pointage</button>
               </div>
             ))}
           <button onClick={envoyer} disabled={nonInscrits.length > 0 || (pointage && (!presences.pret || absents.length > 0)) || ctl.bloquant || horsCouloir || (retard.length > 0 && justificatifsExiges()) || !!envoi || !online}
