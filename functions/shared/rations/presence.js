@@ -6,7 +6,7 @@
 // Sans planning ni pointage confirmé, la demande est impossible. Logique pure (aucune dépendance Firebase).
 // =============================================================
 import { nourrituresDatees } from "../planning/grille.js";
-import { clePlanning } from "../planning/index.js";
+import { cleSansOrdre } from "../planning/index.js";
 import { SITE_SIEGE, HORS_SITE } from "./index.js";
 
 /** Natures de la Caisse soumises au pointage confirmé : ration et plat (repas) */
@@ -16,7 +16,8 @@ export const exigePresence = (type) => TYPES_PRESENCE.includes(type);
 const SANS_SITE_UNIQUE = ["mixte", "mission"];
 
 const jourValide = (j) => /^\d{4}-\d{2}-\d{2}$/.test(String(j || ""));
-export const clePresence = (nom, date) => `${date}|${clePlanning(nom)}`;
+/** Clé nom + date, quel que soit l'ordre des mots du nom */
+export const clePresence = (nom, date) => `${date}|${cleSansOrdre(nom)}`;
 
 /** Personnes nourries par la demande avec leur jour (ration et plat seulement) */
 export const nourrituresAPointer = (d) => (exigePresence(d?.type) ? nourrituresDatees(d) : []);

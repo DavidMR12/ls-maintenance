@@ -5,7 +5,7 @@
 // Une personne a un jeu de cases { "AAAA-MM-JJ": { c, s, n, e } } : code, site (vide = site d'affectation), note, camion ou engin.
 // Logique pure (aucune dépendance Firebase).
 // =============================================================
-import { clePlanning, MESSAGE_NON_INSCRIT, TYPES_NOURRITURE } from "./index.js";
+import { clePlanning, ficheIndex, MESSAGE_NON_INSCRIT, TYPES_NOURRITURE } from "./index.js";
 
 export const MAX_JOURS_AFFILEE = 22;
 export const EFFACER = "EFFACER";
@@ -177,11 +177,11 @@ export function casesParPersonne(lignes = []) {
  * `situation` : pointage = la fiche doit être « en activité » ; sinon la seule inscription suffit.
  */
 export function droitDuJour(index, cases, nom, date, { situation = false } = {}) {
-  const cle = clePlanning(nom);
-  const fiche = index.get(cle);
+  const fiche = ficheIndex(index, nom);
   if (!fiche) return { ok: false, libelle: MESSAGE_NON_INSCRIT };
-  const x = cases.get(cle)?.[date];
-  if (x) return { ok: estTravail(x.c), libelle: `${CODES_GRILLE[x.c]?.libelle || x.c} au planning` };
+  const x = cases.get(clePlanning(fiche.nom))?.[date] || cases.get(clePlanning(nom))?.[date];
+  // Une case venue du pointage (08/11/2026) décrit ce qui a été pointé : elle ne décide pas, la fiche compte
+  if (x && x.src !== "pointage") return { ok: estTravail(x.c), libelle: `${CODES_GRILLE[x.c]?.libelle || x.c} au planning` };
   if (situation && fiche.situation !== "activite") return { ok: false, libelle: "En repos" };
   return { ok: true, libelle: "" };
 }

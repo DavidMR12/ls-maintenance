@@ -11,7 +11,7 @@
 //   attendu → declaree → validee | retournee (re-déclarable) ; non_renseignee à la clôture de la fenêtre.
 // Le silence ne vaut jamais absence (NTF-06) : « non renseignée » reste une anomalie à traiter.
 
-import { clePlanning } from "../planning/index.js";
+import { clePlanning, cleSansOrdre } from "../planning/index.js";
 
 /** Responsables du pointage par leur nom, pour tout le personnel (demandes de David du 02/11/2026) ; réglages : Direction seule */
 export const RESPONSABLES_POINTAGE = ["KONE TILOKENI", "TANO AXELLE MARIE-ANDREE", "YTE FATIMAH KPILE"];
@@ -254,8 +254,11 @@ export const lecteurPointage = (u, habiliteUids = []) => !!u && (ROLES_LECTURE_P
  */
 export function attendusPilote(participants, planningDocs, sites = []) {
   const parCle = new Map((participants || []).map((m) => [clePlanning(m.nom), m]));
+  // Même personne avec les mots dans un autre ordre (« KONATE OUMAR » au planning, « OUMAR KONATE » dans la liste)
+  const parMots = new Map();
+  for (const m of participants || []) { const k = cleSansOrdre(m.nom); parMots.set(k, parMots.has(k) ? null : m); }
   return (planningDocs || []).filter((d) => d && !d.retire && (!sites?.length || sites.includes(d.site)))
-    .map((d) => parCle.get(clePlanning(d.nom)) || { cle: clePersonne({ nom: d.nom }), nom: d.nom, uid: null, fonction: d.poste || "" });
+    .map((d) => parCle.get(clePlanning(d.nom)) || parMots.get(cleSansOrdre(d.nom)) || { cle: clePersonne({ nom: d.nom }), nom: d.nom, uid: null, fonction: d.poste || "" });
 }
 
 /** Dernier site déclaré par la personne (pour proposer le même le lendemain) */

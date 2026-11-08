@@ -32,7 +32,7 @@ export const palierDe = (n) => (n >= SEUIL_ALERTE ? SEUIL_ALERTE : n >= SEUIL_PR
 /** NTF-08 : écart entre la situation déclarée et une case remplie du planning ; signalé, sans rien bloquer ni modifier */
 export function ecartPlanning(cases, nom, date, situation) {
   const x = cases.get(clePlanning(nom))?.[date];
-  if (!x) return null;
+  if (!x || x.src === "pointage") return null;
   const travaille = estTravail(x.c);
   if (AU_TRAVAIL.includes(situation) && !travaille) return `${CODES_GRILLE[x.c]?.libelle || x.c} au planning`;
   if (["repos", "malade", "conge"].includes(situation) && travaille) return "Travail prévu au planning";

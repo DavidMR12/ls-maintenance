@@ -5,6 +5,8 @@
 // gardé dans l'historique de la fiche (date, auteur). Logique : shared/planning/index.js.
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import { journeeReprise, appliquerPointage, inscriptionDepuisPointage, ficheDe, JOURS_REPRISE } from "./shared/planning/depuis-pointage.js";
 import {
   nettoyerInscription, controlerInscription, clePlanning, estGestionnairePlanning, peutReglerPlanning, fusionnerConfigPlanning,
   POSTES_PLANNING, SITUATIONS_PLANNING, rubriqueDe, indexPlanning,
@@ -208,5 +210,53 @@ function ecrireCases(u, s, casesDe, journal) {
     return journal.code === "REPRISE" ? { ok: true, poses, reprises } : { ok: true, poses };
   });
 }
+
+/**
+ * Le planning se remplit avec le pointage (décision de David du 08/11/2026) : journées déclarées ou confirmées des
+ * `JOURS_REPRISE` derniers jours → case du jour (si la RH ne l'a pas saisie) ; personne pointée absente du planning →
+ * inscrite d'office avec son site. Une fiche retirée par la RH n'est pas réinscrite. Toutes les 30 minutes.
+ */
+const POINTAGE = { uid: "pointage", nom: "Pointage (reprise automatique)" };
+export async function reprendrePointageDansPlanning(maintenant = Date.now()) {
+  const debut = ajouterJours(new Date(maintenant).toISOString().slice(0, 10), -JOURS_REPRISE);
+  const jours = (await db().collection("pointage_jours").where("date", ">=", debut).get()).docs.map((d) => d.data()).filter(journeeReprise);
+  if (!jours.length) return { inscrits: 0, cases: 0 };
+  const fiches = (await db().collection("planning").get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const parPersonne = new Map();
+  for (const j of jours) { const k = j.cle || clePlanning(j.nom); parPersonne.set(k, [...(parPersonne.get(k) || []), j]); }
+  const mois = [...new Set(jours.map((j) => j.date.slice(0, 7)))].sort().slice(-30);
+  const lignes = (await db().collection("planning_lignes").where("mois", "in", mois).get()).docs.map((d) => d.data());
+  const lignesDe = new Map();
+  for (const l of lignes) lignesDe.set(l.cle, [...(lignesDe.get(l.cle) || []), l]);
+  const now = maintenant;
+  let batch = db().batch(); let n = 0; let inscrits = 0; let cases = 0;
+  const ecrire = async (ref, data) => { batch.set(ref, data); if (++n % 400 === 0) { await batch.commit(); batch = db().batch(); } };
+  for (const journees of parPersonne.values()) {
+    let fiche = ficheDe(fiches, journees[0].nom);
+    if (fiche?.retire) continue;
+    if (!fiche) {
+      const p = inscriptionDepuisPointage(journees);
+      if (!p) continue;
+      fiche = { id: clePlanning(p.nom), ...p, rubrique: rubriqueDe(p.poste), retire: false, inscritLe: now, inscritPar: POINTAGE, majLe: now, majPar: POINTAGE,
+        histo: [{ at: now, par: POINTAGE, action: `Inscription d'office depuis le pointage : ${resume(p)}`, note: p.note }] };
+      const { id, ...doc } = fiche;
+      await ecrire(db().doc(`planning/${id}`), doc);
+      fiches.push(fiche); inscrits++;
+    }
+    const cle = fiche.id;
+    const { jours: apres, ecrits } = appliquerPointage(joursDesLignes(lignesDe.get(cle) || []), journees.filter((j) => mois.includes(j.date.slice(0, 7))));
+    if (!ecrits.length) continue;
+    ecrits.forEach((d) => { apres[d] = { ...apres[d], par: POINTAGE.nom, at: now }; });
+    const parMois = lignesParMois(apres, mois);
+    for (const m of mois.filter((x) => ecrits.some((d) => d.startsWith(x)))) {
+      await ecrire(db().doc(`planning_lignes/${m}_${cle}`), { cle, nom: fiche.nom, mois: m, j: parMois[m], majLe: now, majPar: POINTAGE });
+    }
+    cases += ecrits.length;
+  }
+  if (n % 400) await batch.commit();
+  return { inscrits, cases };
+}
+export const planningDepuisPointage = onSchedule({ schedule: "*/30 * * * *", timeZone: "Africa/Abidjan", region: "europe-west1", timeoutSeconds: 300 },
+  () => reprendrePointageDansPlanning());
 
 export const COMMANDES_PLANNING = { inscrirePlanning, inscrirePlanningGroupe, modifierPlanning, retirerPlanning, enregistrerConfigPlanning, saisirPlanning, reprendreSemainePlanning };

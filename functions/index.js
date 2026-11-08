@@ -32,6 +32,8 @@ export { onPanneOperationsEcrite, alertesOperations } from "./operations.js";
 // Pointage : rappels de la situation du jour (toutes les 15 minutes)
 export { rappelsPointage, alertesJoursPointage, onPointageJourEcrit } from "./pointage.js";
 export { rappelsTachesActivite } from "./activites.js";
+// Planning : rempli avec le pointage, personnes pointées inscrites d'office (toutes les 30 minutes, 08/11/2026)
+export { planningDepuisPointage } from "./planning.js";
 // Module RH V2 : échéances des pièces des dossiers salariés (tous les jours à 6 h)
 export { alertesRH } from "./rh-dossiers.js";
 // Module RH V2, lot RH2 : traçabilité des conducteurs et signaux rouges trimestriels (toutes les 6 heures)

@@ -20,6 +20,16 @@ export const GESTIONNAIRES_PLANNING_DEFAUT = ["YTE FATIMAH KPILE", "KONE TILOKEN
 
 export const clePlanning = (nom) => String(nom || "").split(" (")[0].toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
   .replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+/** Même personne quel que soit l'ordre des mots (« KONATE OUMAR » = « OUMAR KONATE », 08/11/2026) */
+export const cleSansOrdre = (nom) => clePlanning(nom).split(" ").filter(Boolean).sort().join(" ");
+/** Fiche d'une personne dans l'index : même nom, sinon mêmes mots dans un autre ordre (une seule fiche) */
+export function ficheIndex(index, nom) {
+  const exacte = index.get(clePlanning(nom));
+  if (exacte || !nom) return exacte || null;
+  const k = cleSansOrdre(nom);
+  const proches = [...index.values()].filter((f) => cleSansOrdre(f.nom) === k);
+  return proches.length === 1 ? proches[0] : null;
+}
 const texte = (s, max = 120) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const jourValide = (j) => /^\d{4}-\d{2}-\d{2}$/.test(String(j || ""));
 
@@ -70,13 +80,13 @@ export function indexPlanning(docs = []) {
 export function avecSitesPlanning(personnes = [], index = new Map(), sitesDemande = []) {
   const ici = new Set(sitesDemande);
   const l = personnes.map((p) => {
-    const site = index.get(clePlanning(p.nom))?.site || p.site || "";
+    const site = ficheIndex(index, p.nom)?.site || p.site || "";
     return { ...p, site, groupe: site && ici.has(site) ? `📍 Personnel de ${site}` : p.categorie || "AUTRES" };
   });
   return [...l.filter((p) => p.groupe.startsWith("📍")), ...l.filter((p) => !p.groupe.startsWith("📍"))];
 }
-export const inscrit = (index, nom) => index.has(clePlanning(nom));
-export const enActivite = (index, nom) => index.get(clePlanning(nom))?.situation === "activite";
+export const inscrit = (index, nom) => !!ficheIndex(index, nom);
+export const enActivite = (index, nom) => ficheIndex(index, nom)?.situation === "activite";
 
 // ---------------------------------------------------------------- Nourriture : rations et plats
 /** Natures de la Caisse qui donnent droit à la nourriture */
@@ -107,7 +117,7 @@ export function filtrerPersonnesPlanning(personnes, index, cfg, { activiteSeulem
 
 /** Situation visible dans les listes (avertissement avant le blocage) */
 export function etatPlanning(index, nom) {
-  const p = index.get(clePlanning(nom));
+  const p = ficheIndex(index, nom);
   if (!p) return { code: "non_inscrit", libelle: MESSAGE_NON_INSCRIT };
   return { code: p.situation, libelle: p.situation === "repos" ? "En repos" : `En activité · ${p.site}`, inscription: p };
 }
