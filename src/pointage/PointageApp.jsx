@@ -564,7 +564,12 @@ const motsDe = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\
 export const nomCorrespond = (nom, texte) => { const n = motsDe(nom).join(""); return motsDe(texte).every((m) => n.includes(m)); };
 
 function EquipeDuJour({ session, admin, lecture = false, participants: tousLesParticipants, sites, onToast }) {
-  const { date } = horloge();
+  // Calendrier (proposition d'un superviseur du 08/11/2026) : voir un autre jour, fermer le service de nuit de la veille
+  const aujourdhui = horloge().date;
+  const [date, setDate] = useState(aujourdhui);
+  const passe = date < aujourdhui;
+  const fermerVeille = date === veilleDe(aujourdhui) && finDeVeillePossible();
+  const decaler = (n) => setDate((d) => { const x = new Date(Date.parse(`${d}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10); return x > aujourdhui ? aujourdhui : x; });
   // Planning (SAF, 29/10/2026) : blocage activé → seules les personnes au travail ce jour-là au calendrier sont attendues sur site
   const planning = usePlanning();
   const casesPlanning = useCasesPlanning();
@@ -591,7 +596,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
   useEffect(() => suivreAlertesJours(admin ? null : session.uid, setAlertes), [admin, session.uid]);
   const [assisteSoir, setAssisteSoir] = useState(null);
   // Service de nuit (08/11/2026) : fins de service de la veille à fermer le lendemain matin, jusqu'à midi
-  const veille = veilleDe(date);
+  const veille = veilleDe(aujourdhui);
   const [joursVeille, setJoursVeille] = useState([]);
   useEffect(() => suivreJoursDuJour(veille, admin ? null : session.uid, setJoursVeille), [veille, admin, session.uid]);
   const nomDe = new Map(tousLesParticipants.map((m) => [m.cle, m]));
@@ -634,7 +639,23 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
           <p className="text-[11px] text-slate-500">Alerte seulement : aucune affectation n'est bloquée. Un repos confirmé remet le compteur à zéro. « Au moins » : historique incomplet.</p>
         </Carte>
       )}
-      {!lecture && aFermer.length > 0 && (
+      <div className="rounded-xl border-2 border-slate-200 bg-white p-2 space-y-1">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => decaler(-1)} aria-label="Jour précédent" className="px-3 py-2 rounded-lg bg-slate-100 font-black text-slate-700">◀</button>
+          <input type="date" value={date} max={aujourdhui} onChange={(e) => e.target.value && setDate(e.target.value > aujourdhui ? aujourdhui : e.target.value)}
+            aria-label="Jour affiché" className={`${classeChamp} flex-1 text-center font-bold`} />
+          <button type="button" onClick={() => decaler(1)} disabled={!passe} aria-label="Jour suivant" className="px-3 py-2 rounded-lg bg-slate-100 font-black text-slate-700 disabled:opacity-30">▶</button>
+        </div>
+        {passe && (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] text-slate-600">
+              {fermerVeille ? `Hier : vous pouvez fermer les fins de service (service de nuit) jusqu'à ${HEURE_LIMITE_VEILLE} h, et confirmer les journées.` : "Jour passé : consultation et confirmation des journées. Le pointage du matin se fait le jour même."}
+            </p>
+            <button type="button" onClick={() => setDate(aujourdhui)} className="shrink-0 text-xs font-bold text-ls-blue-700 underline">Aujourd'hui</button>
+          </div>
+        )}
+      </div>
+      {!lecture && !passe && aFermer.length > 0 && (
         <Carte titre={`Fins de service du ${dateFr(veille)} à fermer (${aFermer.length})`}>
           <p className="text-xs text-slate-600">Service de nuit ou fin de journée oubliée : pointez le compteur de fin avant {HEURE_LIMITE_VEILLE} h. Au-delà, à régulariser avec les RH.</p>
           <ul className="divide-y divide-slate-100">
@@ -648,7 +669,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
           </ul>
         </Carte>
       )}
-      {conges.length > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2"><b>En congé ({conges.length}) :</b> {conges.map((m) => m.nom).join(", ")}</p>}
+      {!passe && conges.length > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2"><b>En congé ({conges.length}) :</b> {conges.map((m) => m.nom).join(", ")}</p>}
       <Select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} className={classeChamp} aria-label="Site">
         <option value="">Tous les sites ({participants.length - conges.length} personnes attendues)</option>
         {sitesDuJour.map((s) => <option key={s} value={s}>{s} ({(jours || []).filter((j) => j.site === s).length})</option>)}
@@ -713,11 +734,11 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
                   </div>
                 )}
                 {lecture ? null : <div className="flex gap-2 flex-wrap">
-                  {etat !== "validee" && (
+                  {etat !== "validee" && !passe && (
                     <button onClick={() => setAssiste(m)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Pointer pour lui / elle</button>
                   )}
-                  {soirAttendu(j) && j.soir?.etat !== "declaree" && (
-                    <button onClick={() => setAssisteSoir({ m, j })} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Fin de journée pour lui / elle</button>
+                  {soirAttendu(j) && j.soir?.etat !== "declaree" && (!passe || fermerVeille) && (
+                    <button onClick={() => setAssisteSoir({ m, j, veille: passe })} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Fin de journée pour lui / elle</button>
                   )}
                   {peutDecider && <button onClick={() => decider(j, "valider")} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><Check className="w-4 h-4" /> Confirmer</button>}
                   {peutDecider && <button onClick={() => setRetour(j)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border-2 border-red-300 text-red-700 text-xs font-bold"><Undo2 className="w-4 h-4" /> Retourner</button>}
