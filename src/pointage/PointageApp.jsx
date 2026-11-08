@@ -4,6 +4,7 @@
 // =============================================================
 import { usePlanning, useCasesPlanning } from "../planning/planning-service";
 import { droitDuJour } from "../../functions/shared/planning/grille.js";
+import { ficheIndex } from "../../functions/shared/planning/index.js";
 import Select from "../Select";
 import BoutonsPhoto from "./BoutonsPhoto";
 import { suivreConfigRH } from "../rh/rh-service";
@@ -603,15 +604,22 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
   const aFermer = finDeVeillePossible() ? joursVeille.filter(soirOuvert).sort((a, b) => String(a.nom).localeCompare(String(b.nom))) : [];
   const parCle = new Map((jours || []).map((j) => [j.cle, j]));
   const conges = participants.filter((m) => enConge.includes(m.cle) && !parCle.get(m.cle)?.situation);
-  // Filtre : site déclaré ce jour (« __aucun » = pas encore déclaré)
+  // Filtre : site déclaré ce jour (« __aucun » = pas encore déclaré). Signalement d'un superviseur du 08/11/2026 : avec son
+  // site choisi, les chauffeurs pas encore pointés (donc sans site) disparaissaient et ne pouvaient plus être pointés ; ils
+  // restent proposés, ceux que le planning met sur ce site d'abord
+  const sitePlanning = (m) => ficheIndex(planning.index, m.nom)?.site || "";
+  const rangSite = (m) => { const j = parCle.get(m.cle); return j?.site === filtreSite ? 0 : sitePlanning(m) === filtreSite ? 1 : 2; };
   const visibles = participants.filter((m) => {
     if (conges.includes(m)) return false;
     const j = parCle.get(m.cle);
     if (!filtreSite) return true;
     if (filtreSite === "__aucun") return !j?.site;
-    return j?.site === filtreSite;
+    return j?.site ? j.site === filtreSite : true;
   });
-  const b = bilanEquipe(visibles, (jours || []).filter((j) => visibles.some((m) => m.cle === j.cle)));
+  if (filtreSite && filtreSite !== "__aucun") visibles.sort((a, b) => rangSite(a) - rangSite(b));
+  // Chiffres du site : pointés sur ce site et pas encore pointés que le planning y met
+  const duSite = filtreSite && filtreSite !== "__aucun" ? visibles.filter((m) => rangSite(m) < 2) : visibles;
+  const b = bilanEquipe(duSite, (jours || []).filter((j) => duSite.some((m) => m.cle === j.cle)));
   const trouves = recherche.trim() ? visibles.filter((m) => nomCorrespond(m.nom, recherche)) : visibles;
   const sitesDuJour = [...new Set((jours || []).map((j) => j.site).filter(Boolean))].sort();
   const [assiste, setAssiste] = useState(null);
@@ -681,6 +689,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
             <div key={l} className="rounded-xl bg-slate-50 p-2"><div className={`text-xl font-black ${c}`}>{n}</div><div className="text-[11px] font-bold text-slate-500">{l}</div></div>
           ))}
         </div>
+        {filtreSite && filtreSite !== "__aucun" && <p className="text-xs text-slate-600">Les personnes <b>pas encore pointées</b> restent dans la liste, quel que soit leur site : celles que le planning met à {filtreSite} d'abord, puis les autres.</p>}
         {b.soirAttendus > 0 && <p className="text-xs text-slate-600">Fin de journée : <b>{b.soirPointes}</b> pointée(s) sur {b.soirAttendus}.</p>}
       </Carte>
       <div className="relative">
@@ -702,7 +711,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
                   <div className="min-w-0">
                     <div className="font-bold text-slate-900 text-sm">{m.nom}</div>
                     {planning.pret && !droitPlanning(m.nom).ok && <div className="text-xs font-bold text-amber-800">⚠ {droitPlanning(m.nom).libelle}</div>}
-                    <div className="text-xs text-slate-500">{m.fonction || ""}{!m.uid ? " · sans compte" : ""}{j?.site ? ` · ${j.site}` : ""}</div>
+                    <div className="text-xs text-slate-500">{m.fonction || ""}{!m.uid ? " · sans compte" : ""}{j?.site ? ` · ${j.site}` : sitePlanning(m) ? ` · prévu(e) à ${sitePlanning(m)} au planning` : " · site à indiquer au pointage"}</div>
                     {j?.ecartSite && <div className="text-xs font-bold text-amber-800">⚠ Affecté(e) à {j.affectationOps?.site} dans les Opérations</div>}
                     {j?.ecartPlanning && <div className="text-xs font-bold text-amber-800">⚠ Écart avec le planning : {j.ecartPlanning}</div>}
                   </div>
