@@ -28,7 +28,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
   situationDe, controlerDeclaration, fusionnerConfigPointage, avecCoordinateurs, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
-  attendusPilote, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
+  attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
 import { compteurJours, palierDe, ecartPlanning, SEUIL_ALERTE } from "./shared/pointage/compteur.js";
@@ -89,8 +89,8 @@ async function lireParticipants() {
   const liste = avecChauffeursDuPersonnel(participantsDe(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), personnel);
   const { sitesPilotes } = await lireConfig();
   const comptes = (await db().collection("utilisateurs").get()).docs.map((d) => ({ uid: d.id, nom: d.data().nom, actif: d.data().actif }));
-  // Processus de Mme SOULAMA (08/11/2026) : seules les personnes planifiées par la RH sont attendues, sur tous les sites
-  return avecComptes(attendusPilote(liste, (await db().collection("planning").get()).docs.map((d) => d.data()), sitesPilotes), comptes);
+  // Décision de David du 08/11/2026 : tout le personnel est proposé aux superviseurs, planifié ou non, en repos ou non
+  return avecComptes(attendusTous(liste, (await db().collection("planning").get()).docs.map((d) => d.data())), comptes);
 }
 
 /** Clés des personnes en congé validé par les RH ce jour-là */
@@ -125,14 +125,8 @@ async function declarerSituation(request) {
   if (tropAncienne) refus("Déclaration trop ancienne : à régulariser avec les RH.");
   const membre = moi || participants.find((m) => m.cle === cle);
   if (!membre) refus("Cette personne n'est pas dans la liste des personnes attendues au pointage.");
-  // Planning (SAF, 29/10/2026) : pointage sur site réservé aux personnes inscrites au planning (blocage actif)
-  const planning = await planningSiBlocage();
-  if (planning && !inscrit(planning.index, membre.nom)) refus(`${MESSAGE_NON_INSCRIT} : ${membre.nom}. Voir la chargée RH.`);
-  // Calendrier : pas de pointage au travail un jour de repos, de congé… ; repos, maladie et congé réels restent déclarables
-  if (planning && SITUATIONS_AU_TRAVAIL.includes(v.situation)) {
-    const droit = droitDuJour(planning.index, await casesDesMois([date.slice(0, 7)]), membre.nom, date);
-    if (!droit.ok) refus(`${membre.nom} : ${droit.libelle} ce jour. S'il s'agit d'un remplacement, la chargée RH corrige le planning.`);
-  }
+  // Décision de David du 08/11/2026 : le planning ne bloque plus le pointage (personne non planifiée ou en repos : pointable) ;
+  // l'écart avec une case du planning reste signalé dans la journée (ecartPlanning)
   const ajouts = (await db().doc("config/sites").get()).data()?.ajouts || [];
   const site = texte(v.site, 80);
   if (site && !tousLesSites(ajouts).includes(site)) refus("Site inconnu.", "invalid-argument");

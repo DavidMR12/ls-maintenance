@@ -106,12 +106,13 @@ describe("hors connexion (TEC-03, TEC-04, REC34, REC46)", () => {
     expect(base.get("pointage_jours/2026-10-12_n:yao-paul").tentatives[0]).toMatchObject({ id: "h9", par: { uid: "sup1" } });
     await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", decl({ cle: "n:yao-paul", motifAssistance: "x", horsLigneId: "h10" })))).rejects.toMatchObject({ code: "permission-denied" });
   });
-  it("case du planning : travail refusé un jour de repos ; repos déclaré un jour de travail signalé sans bloquer", async () => {
+  it("planning : jamais bloquant (08/11/2026) ; au travail un jour de repos au planning → écart signalé ; non planifié pointable", async () => {
     base.set("planning_lignes/2026-10_KOUASSI JEAN", { cle: "KOUASSI JEAN", mois: "2026-10", j: { 14: { c: "R" } } });
-    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 10, photo: PHOTO }))).rejects.toThrow(/Repos/);
-    base.set("planning_lignes/2026-10_KOUASSI JEAN", { cle: "KOUASSI JEAN", mois: "2026-10", j: { 14: { c: "J" } } });
-    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "repos", photo: PHOTO }));
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 10, photo: PHOTO }));
     expect(base.get("pointage_jours/2026-10-14_u:ch1").ecartPlanning).toMatch(/planning/);
+    base.delete("planning/YAO PAUL");
+    await COMMANDES_POINTAGE.declarerSituation(req("sup1", { cle: "n:yao-paul", site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "Sans téléphone" }));
+    expect(base.get("pointage_jours/2026-10-14_n:yao-paul").situation).toBe("repos");
   });
   it("alerte J20 puis J22 : une seule alerte, notifiée à chaque palier ; close au repos confirmé", async () => {
     base.set("pointage_config/config", { actif: true, sitesPilotes: [], enServiceDepuis: "2026-09-01", superviseurs: [{ uid: "sup1", nom: "ASSEKE" }] });

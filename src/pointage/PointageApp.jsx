@@ -25,7 +25,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   SITUATIONS, MOTIFS_SANS_CAMION, ETATS_JOUR, situationDe, controlerDeclaration, horloge, clePersonne,
   cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, controlerFinDeJournee, ecartCompteur,
-  participantsDe, attendusPilote, avecComptes, avecChauffeursDuPersonnel, membreConnecte, lecteurPointage, dernierSite, estResponsableNomme, avecCoordinateurs,
+  participantsDe, attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, lecteurPointage, dernierSite, estResponsableNomme, avecCoordinateurs,
 } from "../../functions/shared/pointage/index.js";
 import { suivreConfigOps } from "../operations/operations-service";
 import { rapprochementPointage } from "../../functions/shared/operations/index.js";
@@ -92,7 +92,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const [configRH, setConfigRH] = useState(null);
   useEffect(() => suivreConfigRH(setConfigRH), []);
   // Site pilote : seuls ses inscrits au planning sont attendus ; les Réglages gardent la liste entière
-  const participants = useMemo(() => avecComptes(attendusPilote(tousLesParticipants, planning.docs, config?.sitesPilotes || []),
+  const participants = useMemo(() => avecComptes(attendusTous(tousLesParticipants, planning.docs),
     comptes.map((c) => ({ uid: c.uid || c.id, nom: c.nom, actif: c.actif }))), [tousLesParticipants, planning.docs, config?.sitesPilotes, comptes]);
   // Ma journée : la personne attendue (par son compte), ou le superviseur qui se pointe lui-même
   const moi = config?.actif ? membreConnecte(participants, session, config) : null;
@@ -503,9 +503,8 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
   const planning = usePlanning();
   const casesPlanning = useCasesPlanning();
   const droitPlanning = (nom) => droitDuJour(planning.index, casesPlanning, nom, date, { situation: true });
-  const participants = useMemo(() => (planning.cfg.blocage ? tousLesParticipants.filter((m) => droitPlanning(m.nom).ok) : tousLesParticipants),
-    [tousLesParticipants, planning.index, planning.cfg, casesPlanning, date]);
-  const horsPlanning = tousLesParticipants.length - participants.length;
+  // Décision de David du 08/11/2026 : tout le personnel est proposé, planifié ou non ; le planning est seulement indiqué
+  const participants = tousLesParticipants;
   const [filtreSite, setFiltreSite] = useState("");
   const [recherche, setRecherche] = useState("");
   const [jours, setJours] = useState(null);
@@ -548,7 +547,6 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
   };
   return (
     <div className="space-y-4">
-      {horsPlanning > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2">{horsPlanning} personne(s) non inscrite(s) au planning ou en repos : masquée(s) (blocage du planning activé).</p>}
       {lecture && <p className="text-xs rounded-lg bg-ls-blue-50 text-ls-blue-800 p-2">Consultation de tous les pointages (RH, service financier) : les pointages se font par les superviseurs et les personnes elles-mêmes.</p>}
       {assistes.length > 0 && (
         <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex items-center gap-2">

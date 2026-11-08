@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { exigePresence, datesAPointer, indexPresences, presenceNourriture, refusPresence, presentsLe, clePresence, texteRefusPresence } from "./presence.js";
 import { fusionnerConfigPlanning } from "../planning/index.js";
-import { fusionnerConfigPointage, attendusPilote } from "../pointage/index.js";
+import { fusionnerConfigPointage, attendusTous } from "../pointage/index.js";
 
 const jour = (nom, date, x = {}) => ({ nom, date, site: "Fonondara/Boundiali", situation: "en_fonction_camion", etat: "validee", ...x });
 const ration = (lignes, x = {}) => ({ type: "ration", date: "2026-11-08", sites: ["Fonondara/Boundiali"], lignes, ...x });
@@ -68,10 +68,10 @@ describe("planning → pointage sur tous les sites", () => {
   it("tous les sites en service : un ancien choix d'un seul site est ignoré", () => {
     expect(fusionnerConfigPointage({ sitesPilotes: ["Tongon"] }).sitesPilotes).toEqual([]);
   });
-  it("seules les personnes planifiées sont attendues, quel que soit le site", () => {
-    const planning = [{ nom: "A", site: "Tongon" }, { nom: "B", site: "Fonondara/Boundiali" }, { nom: "C", site: "Tongon", retire: true }];
-    const l = attendusPilote([{ cle: "u:1", nom: "A", uid: "1" }, { cle: "n:z", nom: "Z" }], planning, []);
-    expect(l.map((m) => m.nom)).toEqual(["A", "B"]);
+  it("tout le personnel est proposé au pointage, planifié ou non ; plus les planifiés absents de la liste (08/11/2026)", () => {
+    const planning = [{ nom: "A", site: "Tongon" }, { nom: "B", site: "Fonondara/Boundiali" }, { nom: "C", site: "Tongon", retire: true }, { nom: "Y X" }];
+    const l = attendusTous([{ cle: "u:1", nom: "A", uid: "1" }, { cle: "n:z", nom: "Z" }, { cle: "n:x-y", nom: "X Y" }], planning);
+    expect(l.map((m) => m.nom)).toEqual(["A", "Z", "X Y", "B"]);
     expect(l[0].uid).toBe("1");
   });
 });

@@ -261,6 +261,23 @@ export function attendusPilote(participants, planningDocs, sites = []) {
     .map((d) => parCle.get(clePlanning(d.nom)) || parMots.get(cleSansOrdre(d.nom)) || { cle: clePersonne({ nom: d.nom }), nom: d.nom, uid: null, fonction: d.poste || "" });
 }
 
+/**
+ * Personnes proposées aux superviseurs pour le pointage (décision de David du 08/11/2026) : tout le personnel de la liste,
+ * planifié ou non, en repos ou non, plus les inscrits du planning absents de la liste. Le planning ne bloque plus le
+ * pointage ; il sert aux rappels et la ration reste liée au pointage confirmé.
+ */
+export function attendusTous(participants = [], planningDocs = []) {
+  const l = [...(participants || [])];
+  const cles = new Set(l.map((m) => clePlanning(m.nom)));
+  const mots = new Set(l.map((m) => cleSansOrdre(m.nom)));
+  for (const d of planningDocs || []) {
+    if (!d?.nom || d.retire || cles.has(clePlanning(d.nom)) || mots.has(cleSansOrdre(d.nom))) continue;
+    l.push({ cle: clePersonne({ nom: d.nom }), nom: d.nom, uid: null, fonction: d.poste || "" });
+    cles.add(clePlanning(d.nom)); mots.add(cleSansOrdre(d.nom));
+  }
+  return l;
+}
+
 /** Dernier site déclaré par la personne (pour proposer le même le lendemain) */
 export const dernierSite = (jours) => (jours || []).find((j) => j.site)?.site || "";
 
