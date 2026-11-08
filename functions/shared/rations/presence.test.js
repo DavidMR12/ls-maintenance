@@ -75,3 +75,13 @@ describe("planning → pointage sur tous les sites", () => {
     expect(l[0].uid).toBe("1");
   });
 });
+import { explicationPresence } from "./presence.js";
+describe("explication claire d'une personne non proposée (08/11/2026)", () => {
+  it("donne la raison et la marche à suivre", () => {
+    expect(explicationPresence(null, "2026-11-08")).toMatchObject({ ok: false, raison: "Pas pointé(e) le 08/11/2026." });
+    expect(explicationPresence(jour("A", "2026-11-08", { etat: "declaree" }), "2026-11-08").conseil).toMatch(/Revérifier le pointage/);
+    expect(explicationPresence(jour("A", "2026-11-08", { site: "Tongon Machine" }), "2026-11-08", ["Tongon"])).toMatchObject({ ok: false, conseil: "Faites une demande séparée sur le site Tongon Machine (une demande par site)." });
+    expect(explicationPresence(jour("A", "2026-11-08"), "2026-11-08", [], true).ok).toBe(false);
+    expect(explicationPresence(jour("A", "2026-11-08"), "2026-11-08", ["Fonondara/Boundiali"]).ok).toBe(true);
+  });
+});

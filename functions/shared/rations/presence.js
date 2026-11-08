@@ -82,3 +82,27 @@ const ligne = (x) => `${x.nom}${x.date && jourValide(x.date) ? ` le ${x.date.spl
 export const listeRefusPresence = (refus) => refus.map(ligne).join(", ");
 export const texteRefusPresence = (refus) =>
   `Ration ou plat impossible sans pointage confirmé : ${listeRefusPresence(refus)}. La RH planifie la personne, le superviseur la pointe et confirme sa journée, puis la demande peut être faite.`;
+
+const jj = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? d.split("-").reverse().join("/") : "ce jour");
+/**
+ * Pourquoi une personne est (ou n'est pas) proposée pour une ration ou un plat ce jour-là : { ok, raison, conseil }.
+ * Texte pour l'écran (08/11/2026 : refus toujours expliqués clairement, avec la marche à suivre).
+ */
+export function explicationPresence(j, date, sitesDemande = [], engage = false) {
+  const le = jj(date);
+  const sites = (sitesDemande || []).filter(Boolean);
+  if (!j || !j.situation || j.etat === "attendu" || j.etat === "non_renseignee") {
+    return { ok: false, raison: `Pas pointé(e) le ${le}.`, conseil: "Le superviseur doit d'abord la pointer (Pointage → Équipe du jour → « Pointer pour lui / elle »), puis confirmer sa journée." };
+  }
+  if (j.etat === "retournee") return { ok: false, raison: `Pointage du ${le} retourné par le superviseur.`, conseil: "La journée doit être corrigée puis confirmée par le superviseur." };
+  if (j.etat !== "validee") return { ok: false, raison: `Pointé(e) le ${le}, mais la journée n'est pas encore confirmée.`, conseil: "Le superviseur doit confirmer sa journée (Pointage → Équipe du jour → « Confirmer »). Touchez ensuite « Revérifier le pointage »." };
+  const p = presenceNourriture(j, sites);
+  if (!p.ok) {
+    if (j.situation === "conge") return { ok: false, raison: `En congé ou permission le ${le} selon le pointage.`, conseil: "Pas de ration ni de plat un jour de congé." };
+    if (j.situation === "malade") return { ok: false, raison: `Malade hors site le ${le} selon le pointage.`, conseil: "Pas de ration ni de plat hors site." };
+    if (j.site === SITE_SIEGE) return { ok: false, raison: `Pointé(e) au siège le ${le}.`, conseil: "Pas de ration ni de plat au siège." };
+    return { ok: false, raison: `Pointé(e) à ${j.site} le ${le}, pas sur ${sites.join(", ")}.`, conseil: `Faites une demande séparée sur le site ${j.site} (une demande par site).` };
+  }
+  if (engage) return { ok: false, raison: `Sa journée du ${le} est déjà dans un lot de rations du Pointage.`, conseil: "Elle est déjà payée par ce lot : pas de seconde ration." };
+  return { ok: true, raison: `Pointé(e) et confirmé(e) le ${le}${j.site ? ` à ${j.site}` : ""} : elle est proposée.`, conseil: "" };
+}

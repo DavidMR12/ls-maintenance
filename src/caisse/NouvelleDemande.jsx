@@ -3,7 +3,8 @@
 import { usePlanning, useCasesPlanning } from "../planning/planning-service";
 import { TYPES_NOURRITURE, filtrerPersonnesPlanning, avecSitesPlanning } from "../../functions/shared/planning/index.js";
 import { refusNourriture, listeRefusNourriture } from "../../functions/shared/planning/grille.js";
-import { exigePresence, indexPresences, refusPresence, presentsLe, listeRefusPresence } from "../../functions/shared/rations/presence.js";
+import { exigePresence, indexPresences, refusPresence, presentsLe, listeRefusPresence, explicationPresence, clePresence } from "../../functions/shared/rations/presence.js";
+import { droitDuJour } from "../../functions/shared/planning/grille.js";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -410,6 +411,15 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           {pointage && <p className="text-xs font-bold text-ls-blue-700">Choisissez d’abord la date : seules les personnes pointées et confirmées par leur superviseur ce jour-là{(f.sites || []).length ? `, sur ${f.sites.join(", ")}` : ""}, sont proposées.{!presences.pret && !presences.erreur ? " Vérification du pointage…" : ""}
             {" "}Une personne manque ? Elle n'est proposée que sur le site où elle a été pointée (une demande par site), et seulement après la confirmation du superviseur.
             {" "}<button type="button" onClick={() => setRelecture((n) => n + 1)} className="underline">Revérifier le pointage</button></p>}
+          {pointage && presences.pret && (
+            <PourquoiPasPropose personnes={personnes} sites={f.sites || []}
+              dates={[...new Set([f.date, ...(f.lignes || []).map((l) => l?.date)])].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""))).sort()}
+              expliquer={(nom, date) => {
+                if (planning.pret) { const dr = droitDuJour(planning.index, casesPlanning, nom, date); if (!dr.ok) return { ok: false, raison: `${dr.libelle}.`, conseil: "La chargée RH doit l'inscrire au planning (module Planning)." }; }
+                const k = clePresence(nom, date);
+                return explicationPresence(indexPres.get(k), date, f.sites || [], engagesPres.has(k));
+              }} />
+          )}
           {sorte === "admin" && <p className="text-xs text-slate-500">Une ligne par personne : date, bénéficiaire, transport ou ration, montant.</p>}
           {sorte === "maintenance" && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le camion ou l’engin concerné (ou « Équipement sans immatriculation » : Karcher, groupe électrogène…), puis le montant.</p>}
           {carburant && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le chauffeur qui reçoit le carburant (s’il s’agit d’un chauffeur), puis le montant.</p>}
@@ -1393,6 +1403,54 @@ function LignePiece({ l, config, onChange, onRetirer }) {
         <span className="text-xs text-slate-600">Sous-total : <b>{formatF((Number(p.qte) || 0) * (Number(p.pu) || 0))}</b></span>
         <button type="button" onClick={onRetirer} className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-white"><Trash2 className="w-3.5 h-3.5" /> Retirer</button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * « Pourquoi une personne n'est pas proposée ? » (08/11/2026) : on tape un nom, l'écran dit pourquoi, et quoi faire.
+ */
+function PourquoiPasPropose({ personnes, dates, sites, expliquer }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [texte, setTexte] = useState("");
+  const [date, setDate] = useState("");
+  const jour = dates.includes(date) ? date : dates[dates.length - 1] || "";
+  const mots = texte.trim().toUpperCase().normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/).filter(Boolean);
+  const trouves = mots.length ? personnes.filter((p) => { const n = String(p.nom).toUpperCase().normalize("NFD").replace(/\p{M}/gu, ""); return mots.every((m) => n.includes(m)); }).slice(0, 6) : [];
+  if (!ouvert) {
+    return <button type="button" onClick={() => setOuvert(true)} className="text-xs font-bold text-ls-blue-700 underline">Pourquoi une personne n'est pas proposée ?</button>;
+  }
+  return (
+    <div className="rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-black text-ls-blue-900">Pourquoi une personne n'est pas proposée ?</p>
+        <button type="button" onClick={() => setOuvert(false)} aria-label="Fermer" className="text-ls-blue-700"><X className="w-4 h-4" /></button>
+      </div>
+      {!jour ? <p className="text-xs text-ls-blue-900">Choisissez d'abord la date de la demande.</p> : (<>
+        {dates.length > 1 && (
+          <Select value={jour} onChange={(e) => setDate(e.target.value)} className={classeChamp} aria-label="Jour">
+            {dates.map((d) => <option key={d} value={d}>{d.split("-").reverse().join("/")}</option>)}
+          </Select>
+        )}
+        <input value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Tapez le nom de la personne" className={classeChamp} aria-label="Nom de la personne" />
+        {mots.length > 0 && !trouves.length && (
+          <div className="rounded-lg bg-white border border-red-200 p-2 text-sm">
+            <p className="font-bold text-red-800">Aucune personne de ce nom dans le personnel de la Caisse.</p>
+            <p className="text-xs text-slate-700">Vérifiez l'orthographe ; sinon la Direction doit l'ajouter au personnel.</p>
+          </div>
+        )}
+        {trouves.map((p) => {
+          const e = expliquer(p.nom, jour);
+          return (
+            <div key={p.nom} className={`rounded-lg bg-white border p-2 text-sm ${e.ok ? "border-emerald-200" : "border-red-200"}`}>
+              <p className="font-bold text-slate-900">{e.ok ? "✅" : "⛔"} {p.nom}</p>
+              <p className={`text-xs font-bold ${e.ok ? "text-emerald-700" : "text-red-700"}`}>{e.raison}</p>
+              {e.conseil && <p className="text-xs text-slate-700"><b>Que faire :</b> {e.conseil}</p>}
+            </div>
+          );
+        })}
+        {sites.length > 0 && <p className="text-[11px] text-ls-blue-800">Site(s) de cette demande : {sites.join(", ")}.</p>}
+      </>)}
     </div>
   );
 }

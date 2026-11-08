@@ -62,6 +62,7 @@ import {
 } from "./session";
 import { activerPushTelephone, oublierPushLocal } from "./push";
 import { app as firebaseApp, VAPID_PUBLIC_KEY } from "./firebase";
+import AvisRefus from "./AvisRefus";
 import {
   Wrench, AlertTriangle, Package, ShoppingCart, PackageOpen,
   CheckCircle2, Clock, Hourglass, ChevronRight, Trash2, Filter,
@@ -763,7 +764,10 @@ export default function App() {
     };
   }, []);
 
+  // Refus expliqués clairement (08/11/2026) : une erreur s'ouvre dans une fenêtre qui reste affichée (« J'ai compris »)
+  const [refus, setRefus] = useState(null);
   const showToast = (msg, type = "ok") => {
+    if (type === "err") { setRefus(String(msg ?? "")); return; }
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3000);
   };
@@ -1205,7 +1209,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 223 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 224 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1301,6 +1305,7 @@ export default function App() {
         {notifsOuvert && session && (
           <SyntheseNotifications session={session} onToast={showToast} onClose={() => setNotifsOuvert(false)} />
         )}
+        {refus !== null && <AvisRefus message={refus} onClose={() => setRefus(null)} />}
         {toast && (
           <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl font-medium text-sm z-[90] max-w-[90%] text-center ${
             toast.type === "err" ? "bg-red-600 text-white" : "bg-emerald-600 text-white"
@@ -1509,6 +1514,7 @@ export default function App() {
           onClose={() => setOtTargetId(null)} />
       )}
 
+      {refus !== null && <AvisRefus message={refus} onClose={() => setRefus(null)} />}
       {toast && (
         <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl font-medium text-sm z-[90] max-w-[90%] text-center ${
           toast.type === "err" ? "bg-red-600 text-white"
