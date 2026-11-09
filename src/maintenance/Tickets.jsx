@@ -6,7 +6,8 @@
 // Logique : functions/shared/maintenance/tickets.js.
 // =============================================================
 import React, { useState } from "react";
-import { ChevronLeft, Search, Download, Ticket } from "lucide-react";
+import { ChevronLeft, Search, Download, Ticket, Info, Inbox } from "lucide-react";
+import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
 import { PanneauFiche, BoutonEnTete, CarteFiche, GrilleInfos, TableauFiche } from "../vuesFiche";
 import Select from "../Select";
 import Tableau from "../Tableau";
@@ -24,7 +25,7 @@ import { useDemandesPieces } from "./DemandesPieces";
 const LIBELLES_SAISIE = { piece_changee: "Pièce changée", reparation: "Réparation", attente_piece: "Attente de pièces", vidange: "Vidange", rebut: "Mise au rebut", piece_recue: "Pièce reçue", panne: "Panne", accident: "Accident", incident_pneu: "Incident pneu" };
 const dh = (ms) => (ms ? new Date(ms).toLocaleString("fr-FR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 export const PastilleTicket = ({ statut }) => (
-  <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap text-white" style={{ background: statut?.couleur || "#999" }}>{statut?.nom}</span>
+  <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap text-white shadow-sm" style={{ background: statut?.couleur || "#999" }}>{statut?.nom}</span>
 );
 // Habillage du 09/11/2026 : fenêtre commune des fiches (en-tête bleu)
 const Panneau = ({ titre, sousTitre, onClose, actions, children }) => <PanneauFiche titre={titre} sousTitre={sousTitre} Icone={Ticket} onClose={onClose} actions={actions} z="z-[56]">{children}</PanneauFiche>;
@@ -34,8 +35,8 @@ function FiltresTickets({ f, setF, sites }) {
   return (
     <div className="space-y-2">
       <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-        <input autoFocus value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="N° (complet ou partiel), immatriculation, description…" className={`${classeChamp} pl-9`} />
+        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input autoFocus value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="N° (complet ou partiel), immatriculation, description…" className="w-full pl-10 pr-3 py-2.5 rounded-full border border-slate-200 bg-white shadow-sm text-sm focus:outline-none focus:ring-2 focus:ring-ls-blue-200" />
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={classeChamp} recherche={false}><option value="">Tous les types</option>{Object.entries(TYPES_TICKET).map(([k, x]) => <option key={k} value={k}>{x.nom}</option>)}</Select>
@@ -43,7 +44,7 @@ function FiltresTickets({ f, setF, sites }) {
         <input type="date" value={f.du} onChange={(e) => setF({ ...f, du: e.target.value })} className={classeChamp} title="Du" />
         <input type="date" value={f.au} onChange={(e) => setF({ ...f, au: e.target.value })} className={classeChamp} title="Au" />
       </div>
-      {!f.q && !f.du && !f.au && <p className="text-[11px] text-slate-500">Tickets des {Math.round(FENETRE_TICKETS_JOURS / 30)} derniers mois. Un ticket plus ancien se retrouve par son numéro, une recherche ou les dates.</p>}
+      {!f.q && !f.du && !f.au && <p className="text-[11px] text-slate-500 rounded-xl bg-ls-blue-50/60 border border-ls-blue-100 px-3 py-2 flex items-start gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 text-ls-blue-500 mt-px" /><span>Tickets des {Math.round(FENETRE_TICKETS_JOURS / 30)} derniers mois. Un ticket plus ancien se retrouve par son numéro, une recherche ou les dates.</span></p>}
     </div>
   );
 }
@@ -56,15 +57,15 @@ export function SelecteurTicket({ entries = [], sites = [], immat = "", onChoisi
   return (
     <Panneau titre="Ticket lié" onClose={onClose}>
       <FiltresTickets f={f} setF={setF} sites={sites} />
-      {immat && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!tous} onChange={(e) => setTous(!e.target.checked)} /> Seulement le matériel {immat}</label>}
-      <div className="divide-y divide-slate-100">
+      {immat && <label className="inline-flex items-center gap-2 text-xs font-bold rounded-full bg-white border border-slate-200 px-3 py-1.5"><input type="checkbox" checked={!tous} onChange={(e) => setTous(!e.target.checked)} /> Seulement le matériel {immat}</label>}
+      <div className="space-y-1.5">
         {res.map((e) => { const r = resumeTicket(e); return (
-          <button key={e.id} onClick={() => onChoisir(e)} className="w-full text-left py-2 hover:bg-ls-blue-50 flex items-start gap-2">
+          <button key={e.id} onClick={() => onChoisir(e)} className="w-full text-left p-2.5 rounded-xl border border-slate-200 border-l-4 bg-white shadow-sm hover:bg-ls-blue-50 flex items-start gap-2" style={{ borderLeftColor: r.statut?.couleur || "#999" }}>
             <div className="flex-1 min-w-0 text-sm"><b className="font-mono">{r.numero}</b> — {r.site} | {r.typeNom}{r.description ? ` : ${r.description}` : ""} | <b>{r.immat}</b> | {dh(r.at)}</div>
             <PastilleTicket statut={r.statut} />
           </button>
         ); })}
-        {!res.length && <p className="text-sm text-slate-500 py-3">Aucun ticket ne correspond.</p>}
+        {!res.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucun ticket ne correspond.</p>}
       </div>
     </Panneau>
   );
@@ -93,10 +94,10 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
     <Panneau titre={`${r.numero} — ${r.immat}`} sousTitre={r.typeNom} onClose={onClose}
       actions={<BoutonEnTete onClick={() => exporterFiche({ titre: `Ticket ${r.numero}`, sousTitre: r.texte, rubrique: "TICKET", sections, nomFichier: r.numero, auteur: session?.nom })}><Download className="w-4 h-4" /> PDF</BoutonEnTete>}>
       <section className="rounded-3xl bg-white border border-slate-200 border-t-[6px] shadow-sm p-4 space-y-3" style={{ borderTopColor: r.statut?.couleur || "#999" }}>
-        <div className="flex items-center gap-2 flex-wrap"><PastilleTicket statut={r.statut} />{duree != null && <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">Immobilisation {Math.floor(duree / 24)} j {duree % 24} h</span>}</div>
+        <div className="flex items-center gap-2 flex-wrap"><PastilleTicket statut={r.statut} />{duree != null && <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">Immobilisation {Math.floor(duree / 24)} j {duree % 24} h</span>}</div>
         <p className="text-sm text-slate-700">{r.texte}</p>
         <div className="grid grid-cols-3 gap-2">
-          {[["Achats payés", c.achats, "bg-slate-50 border-slate-200 text-slate-900"], ["Sorties du stock", c.sorties, "bg-slate-50 border-slate-200 text-slate-900"], ["Total", c.total, "bg-ls-blue-700 border-ls-blue-700 text-white"]].map(([l, v, cl]) => <div key={l} className={`rounded-2xl border p-2.5 ${cl}`}><div className="text-[10.5px] font-bold uppercase tracking-wide opacity-75">{l}</div><div className="font-black text-base leading-tight">{formatF(v)}</div></div>)}
+          {[["Achats payés", c.achats, "bg-slate-50 border-slate-200 text-slate-900"], ["Sorties du stock", c.sorties, "bg-slate-50 border-slate-200 text-slate-900"], ["Total", c.total, "bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white shadow-md"]].map(([l, v, cl]) => <div key={l} className={`rounded-2xl border p-2.5 ${cl}`}><div className="text-[10.5px] font-bold uppercase tracking-wide opacity-75">{l}</div><div className="font-black text-base leading-tight">{formatF(v)}</div></div>)}
         </div>
       </section>
       {sections.map((s) => s.lignes ? (
@@ -105,7 +106,7 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
         <CarteFiche key={s.titre} titre={s.titre} compteur={s.tableau.body.length || null}>
           {s.tableau.body.length ? <TableauFiche head={s.tableau.head} body={s.tableau.body}
             cellule={(x, i, j) => (j === 0 && s.titre.startsWith("Demandes") && onOuvrirDemande ? <button onClick={() => onOuvrirDemande(x)} className="font-mono font-bold text-ls-blue-700 underline">{x}</button> : x === "" || x == null ? "—" : x)} />
-            : <p className="text-xs text-slate-500">Rien pour l'instant.</p>}
+            : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Rien pour l'instant.</p>}
         </CarteFiche>
       ))}
     </Panneau>
@@ -121,8 +122,16 @@ export function ListeTickets({ session, entries = [], sites = [], onBack }) {
   const ticket = ouvert && entries.find((e) => e.id === ouvert);
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
-      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
-      <h2 className="text-xl font-black text-ls-blue-700">Tickets</h2>
+      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <EnTetePage Icone={Ticket} titre="Tickets" sousTitre="Pannes, incidents pneu et accidents" />
+      <Bandeau className="!p-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <ChiffreBandeau libelle="Tickets affichés" valeur={res.length} />
+          <ChiffreBandeau libelle="Ouverts" valeur={res.filter((e) => e.statut !== "termine").length} accent={res.some((e) => e.statut !== "termine")} />
+          <ChiffreBandeau libelle="Pannes" valeur={res.filter((e) => e.type === "panne").length} />
+          <ChiffreBandeau libelle="Incidents · accidents" valeur={`${res.filter((e) => e.type === "incident_pneu").length} · ${res.filter((e) => e.type === "accident").length}`} />
+        </div>
+      </Bandeau>
       <p className="text-xs text-slate-500">Une panne, un incident pneu ou un accident = un ticket unique (PAN, INC, ACC-AAAA-MM-NNNN), quel que soit le module où il a été déclaré. Les anciens tickets gardent leur n° d'OT.</p>
       <FiltresTickets f={f} setF={setF} sites={sites} />
       <Tableau lignes={res.slice(0, 300)} cle={(e) => e.id} largeurMin={680} onLigne={(e) => setOuvert(e.id)} vide="Aucun ticket."

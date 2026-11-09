@@ -1223,7 +1223,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 253 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 254 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -7255,9 +7255,9 @@ const raisonRefusValidation = (e, me, { justificatif = true } = {}) => {
 function JustificatifButton({ entry, onAdd, small }) {
   const [busy, setBusy] = useState(false);
   return (
-    <label className={`inline-flex items-center gap-1.5 font-bold rounded-lg cursor-pointer ${
-      small ? "text-xs px-2 py-1.5" : "text-sm px-3 py-2"
-    } ${busy ? "bg-slate-200 text-slate-500" : "bg-amber-100 text-amber-900 hover:bg-amber-200"}`}>
+    <label className={`inline-flex items-center gap-1.5 font-bold rounded-full cursor-pointer ${
+      small ? "text-xs px-2.5 py-1.5" : "text-sm px-3.5 py-2"
+    } ${busy ? "bg-slate-200 text-slate-500" : "bg-amber-100 border border-amber-300 text-amber-900 hover:bg-amber-200"}`}>
       {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
       {entry.photoURL ? "Remplacer le justificatif" : "Ajouter le justificatif"}
       <input type="file" accept="image/*" className="hidden" disabled={busy}
@@ -7277,7 +7277,7 @@ function JustificatifButton({ entry, onAdd, small }) {
 function BadgeCaisse({ c }) {
   const couleur = ETATS_CAISSE[c.etat]?.couleur || "#64748B";
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold text-slate-900"
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold text-slate-900"
       style={{ backgroundColor: `${couleur}26`, border: `1px solid ${couleur}` }}>
       <Wallet className="w-3 h-3" /> Caisse {c.num} · {c.libelle || ETATS_CAISSE[c.etat]?.libelle || ""}
     </span>
@@ -7293,23 +7293,23 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+      <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         {[["attente", `En attente (${attente.length})`], ["traites", "Déjà traités"]].map(([id, label]) => (
           <button key={id} onClick={() => setVue(id)}
-            className={`py-2 rounded-lg font-bold text-xs ${vue === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+            className={`py-2 rounded-full font-bold text-xs ${vue === id ? "bg-gradient-to-r from-purple-600 to-purple-500 text-white shadow-md" : "text-slate-500"}`}>
             {label}
           </button>
         ))}
       </div>
       {vue === "attente" && attente.length > 0 && (
-        <p className="text-sm text-slate-500">
-          {attente.length} achat{attente.length > 1 ? "s" : ""} à valider · <b className="text-slate-800">{fmtFCFA(total)}</b>.
+        <p className="text-sm text-slate-600 rounded-2xl bg-purple-50 border border-purple-100 px-3 py-2.5">
+          <span className="block text-base font-black text-purple-900">{attente.length} achat{attente.length > 1 ? "s" : ""} à valider · {fmtFCFA(total)}</span>
           Vous validez en tant que <b className="text-slate-800">{me.split(" (")[0]}</b>.
           Une fois validé, l'achat passe à la Caisse (RAF puis paiement).
         </p>
       )}
       {liste.length === 0 ? (
-        <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
+        <div className="bg-white rounded-2xl p-8 text-center border-2 border-dashed border-slate-200">
           <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
           <p className="text-slate-500 font-medium">{vue === "attente" ? "Aucun achat en attente." : "Aucun achat traité."}</p>
         </div>
@@ -7317,16 +7317,16 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
         const raison = raisonRefusValidation(e, me);
         const type = EVENT_TYPES.find((t) => t.id === e.type);
         return (
-          <div key={e.id} className={`bg-white rounded-xl p-4 border-2 ${
-            e.validation_achat === "validee" ? "border-emerald-200" : e.validation_achat === "rejetee" ? "border-red-200" : "border-purple-200"
+          <div key={e.id} className={`bg-white rounded-2xl p-4 border border-l-[5px] shadow-sm ${
+            e.validation_achat === "validee" ? "border-emerald-200 border-l-emerald-500" : e.validation_achat === "rejetee" ? "border-red-200 border-l-red-500" : "border-purple-200 border-l-purple-500"
           }`}>
             <div className="flex items-start gap-3">
               {e.photoURL ? (
                 <a href={e.photoURL} target="_blank" rel="noreferrer" className="shrink-0">
-                  <img src={e.photoURL} alt="Justificatif" className="w-14 h-14 rounded-lg object-cover border border-slate-200" />
+                  <img src={e.photoURL} alt="Justificatif" className="w-14 h-14 rounded-xl object-cover ring-1 ring-slate-200 shadow-sm" />
                 </a>
               ) : (
-                <div className="shrink-0 w-14 h-14 rounded-lg bg-amber-50 border-2 border-dashed border-amber-300 flex items-center justify-center text-amber-700 text-[10px] font-bold text-center leading-tight p-1">
+                <div className="shrink-0 w-14 h-14 rounded-xl bg-amber-50 border-2 border-dashed border-amber-300 flex items-center justify-center text-amber-700 text-[10px] font-bold text-center leading-tight p-1">
                   Pas de justificatif
                 </div>
               )}
@@ -7340,10 +7340,10 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
                   {" · "}{e.camion ? enginId(e.camion) : e.achat_general ? "Achat général (atelier)" : <span className="text-red-600 font-bold">engin non renseigné</span>}
                   {e.site ? ` · ${e.site}` : ""}
                 </div>
-                <div className="mt-1 grid grid-cols-3 gap-1 rounded-lg bg-purple-50 px-2 py-1.5 text-center">
-                  <div><div className="text-[10px] font-bold uppercase text-purple-500">Quantité</div><div className="text-sm font-black text-purple-900">{quantiteAchat(e)}</div></div>
-                  <div><div className="text-[10px] font-bold uppercase text-purple-500">Prix unitaire</div><div className="text-sm font-black text-purple-900">{fmtFCFA(prixUnitaireAchat(e))}</div></div>
-                  <div><div className="text-[10px] font-bold uppercase text-purple-500">Total</div><div className="text-sm font-black text-purple-900">{fmtFCFA(achatMontant(e))}</div></div>
+                <div className="my-1.5 grid grid-cols-3 gap-1.5 text-center">
+                  <div className="rounded-xl bg-purple-50 border border-purple-100 py-1"><div className="text-[10px] font-bold uppercase text-purple-500">Quantité</div><div className="text-sm font-black text-purple-900">{quantiteAchat(e)}</div></div>
+                  <div className="rounded-xl bg-purple-50 border border-purple-100 py-1"><div className="text-[10px] font-bold uppercase text-purple-500">Prix unitaire</div><div className="text-sm font-black text-purple-900">{fmtFCFA(prixUnitaireAchat(e))}</div></div>
+                  <div className="rounded-xl bg-gradient-to-br from-purple-600 to-purple-500 py-1 shadow-sm"><div className="text-[10px] font-bold uppercase text-white/80">Total</div><div className="text-sm font-black text-white">{fmtFCFA(achatMontant(e))}</div></div>
                 </div>
                 <div className="text-xs text-slate-600">
                   Fournisseur : {e.fournisseur ? <b>{e.fournisseur}</b> : <span className="text-red-600 font-bold">non renseigné</span>}
@@ -7367,18 +7367,18 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
             </div>
             {vue === "attente" && (
               <>
-                {raison && <p className="text-xs font-bold text-amber-800 bg-amber-50 rounded-lg px-2 py-1.5 mt-3">{raison}</p>}
+                {raison && <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mt-3">{raison}</p>}
                 <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-slate-100">
                   {!e.photoURL && <JustificatifButton entry={e} onAdd={onAddJustificatif} />}
                   <button onClick={() => {
                     const motif = prompt(`Motif du refus de l'achat « ${e.piece || e.description || "achat"} » :`);
                     if (motif !== null) onReject(e, motif.trim());
                   }}
-                    className="flex-1 py-2.5 rounded-lg bg-white border-2 border-red-200 text-red-600 font-bold flex items-center justify-center gap-2">
+                    className="flex-1 py-2.5 rounded-xl bg-white border border-red-200 text-red-600 font-bold flex items-center justify-center gap-2 shadow-sm">
                     <X className="w-4 h-4" /> Refuser
                   </button>
                   <button onClick={() => onValidate(e)} disabled={!!raison}
-                    className="flex-[2] py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
+                    className="flex-[2] py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2">
                     <Check className="w-4 h-4" /> Valider l'achat
                   </button>
                 </div>
@@ -7413,8 +7413,8 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
   if (!isAdmin) {
     return (
       <div className="p-4">
-        <div className="bg-white rounded-2xl p-8 text-center border-2 border-slate-200 mt-6">
-          <div className="w-16 h-16 rounded-2xl bg-ls-blue-700 flex items-center justify-center mx-auto mb-4">
+        <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm mt-6">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 shadow-md flex items-center justify-center mx-auto mb-4">
             <Lock className="w-8 h-8 text-ls-orange-400" />
           </div>
           <h2 className="font-black text-xl text-ls-blue-700 mb-2">Espace de contrôle</h2>
@@ -7422,12 +7422,12 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
             Cet espace est réservé à la responsable.
           </p>
           {pending.length + achatsAttente > 0 && (
-            <p className="text-ls-orange-600 font-bold mb-4">
+            <p className="inline-block rounded-full bg-ls-orange-50 border border-ls-orange-200 text-ls-orange-700 text-sm font-bold px-3 py-1 mb-4">
               {pending.length} sortie{pending.length > 1 ? "s" : ""} et {achatsAttente} achat{achatsAttente > 1 ? "s" : ""} en attente de validation
             </p>
           )}
           <button onClick={onUnlock}
-            className="px-6 py-3 rounded-xl bg-ls-blue-700 hover:bg-ls-blue-800 text-white font-bold inline-flex items-center gap-2">
+            className="px-6 py-3 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none inline-flex items-center gap-2">
             <Lock className="w-5 h-5" /> Entrer le code admin
           </button>
         </div>
@@ -7437,15 +7437,13 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
 
   return (
     <div className="p-4 space-y-4">
-      <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
-        <ClipboardCheck className="w-6 h-6" /> Contrôle
-      </h2>
+      <EnTetePage Icone={ClipboardCheck} titre="Contrôle" sousTitre="Sorties de pièces, achats et vérification physique" />
 
       {/* Onglets internes */}
-      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+      <div className="grid grid-cols-3 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         <button onClick={() => setTab("valider")}
-          className={`py-2.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
-            tab === "valider" ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"
+          className={`py-2.5 rounded-full font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
+            tab === "valider" ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-md" : "text-slate-500"
           }`}>
           Sorties
           {pending.length > 0 && (
@@ -7455,8 +7453,8 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
           )}
         </button>
         <button onClick={() => setTab("achats")}
-          className={`py-2.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
-            tab === "achats" ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"
+          className={`py-2.5 rounded-full font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
+            tab === "achats" ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-md" : "text-slate-500"
           }`}>
           Achats
           {achatsAttente > 0 && (
@@ -7466,8 +7464,8 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
           )}
         </button>
         <button onClick={() => setTab("verif")}
-          className={`py-2.5 rounded-lg font-bold text-sm transition-colors ${
-            tab === "verif" ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"
+          className={`py-2.5 rounded-full font-bold text-sm transition-colors ${
+            tab === "verif" ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-md" : "text-slate-500"
           }`}>
           Vérification
         </button>
@@ -7481,18 +7479,19 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
       {/* ----- À VALIDER ----- */}
       {tab === "valider" && (
         pending.length === 0 ? (
-          <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
+          <div className="bg-white rounded-2xl p-8 text-center border-2 border-dashed border-slate-200">
             <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
             <p className="text-slate-500 font-medium">Aucune sortie en attente.</p>
             <p className="text-slate-400 text-sm mt-1">Toutes les pièces sorties ont été validées.</p>
           </div>
         ) : (
           <div className="space-y-2">
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-600 rounded-2xl bg-ls-orange-50 border border-ls-orange-100 px-3 py-2.5">
+              <span className="block text-base font-black text-ls-orange-800">{pending.length} sortie{pending.length > 1 ? "s" : ""} à valider</span>
               Validez chaque sortie de pièce. La validation décrémente le stock du magasin d'origine (sauf pièce achetée directement).
             </p>
             {pending.map((e) => (
-              <div key={e.id} className="bg-white rounded-xl p-4 border-2 border-ls-orange-200">
+              <div key={e.id} className="bg-white rounded-2xl p-4 border border-ls-orange-200 border-l-[5px] border-l-ls-orange-500 shadow-sm">
                 <div className="flex items-start gap-3">
                   <VignetteArticle photoURL={e.photoURL} nom={e.piece} taille="lg" />
                   <div className="flex-1 min-w-0">
@@ -7518,17 +7517,17 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
                       {e.site || "—"} · {e.maintenancier?.split(" (")[0] || "—"} · {fmtDate(e.ts).split(" ")[0]}
                     </div>
                     {e.description && (
-                      <div className="text-xs text-slate-500 italic mt-1">« {e.description} »</div>
+                      <div className="text-xs text-slate-600 mt-1.5 rounded-xl bg-slate-50 px-2.5 py-1.5">« {e.description} »</div>
                     )}
                   </div>
                 </div>
                 <div className="flex gap-2 mt-3 pt-3 border-t border-slate-100">
                   <button onClick={() => { if (confirm(`Refuser la sortie de "${e.piece}" ?`)) onReject(e); }}
-                    className="flex-1 py-2.5 rounded-lg bg-white border-2 border-red-200 text-red-600 font-bold flex items-center justify-center gap-2">
+                    className="flex-1 py-2.5 rounded-xl bg-white border border-red-200 text-red-600 font-bold flex items-center justify-center gap-2 shadow-sm">
                     <X className="w-4 h-4" /> Refuser
                   </button>
                   <button onClick={() => onValidate(e)}
-                    className="flex-[2] py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-2">
+                    className="flex-[2] py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2">
                     <Check className="w-4 h-4" /> Valider la sortie
                   </button>
                 </div>
@@ -7541,15 +7540,18 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
       {/* ----- VÉRIFICATION (contrôle physique) ----- */}
       {tab === "verif" && (
         <>
-          <div className="bg-ls-blue-700 rounded-xl p-4 text-white flex items-center justify-between">
-            <div>
-              <div className="text-sm opacity-80">Pièces vérifiées</div>
-              <div className="text-2xl font-black">{controlledCount} / {controlList.length}</div>
+          <Bandeau>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wide text-white/80">Pièces vérifiées</div>
+                <div className="text-3xl font-black leading-tight">{controlledCount} <span className="text-white/60 text-xl">/ {controlList.length}</span></div>
+              </div>
+              <span className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center"><ClipboardCheck className="w-6 h-6 text-ls-orange-300" /></span>
             </div>
-            <ClipboardCheck className="w-8 h-8 text-ls-orange-400" />
-          </div>
+            <div className="h-2 rounded-full bg-white/20 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-emerald-300 to-emerald-400" style={{ width: `${controlList.length ? (controlledCount / controlList.length) * 100 : 0}%` }} /></div>
+          </Bandeau>
           {controlList.length === 0 ? (
-            <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
+            <div className="bg-white rounded-2xl p-8 text-center border-2 border-dashed border-slate-200">
               <PackageOpen className="w-10 h-10 text-slate-400 mx-auto mb-2" />
               <p className="text-slate-500 font-medium">Aucune pièce changée validée à contrôler.</p>
             </div>
@@ -7560,10 +7562,10 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
               </p>
               {controlList.map((e) => (
                 <button key={e.id} onClick={() => onToggleControlled(e)}
-                  className={`w-full text-left rounded-xl p-3 border-2 flex items-center gap-3 transition-colors ${
-                    e.controlled ? "bg-emerald-50 border-emerald-300" : "bg-white border-slate-200"
+                  className={`w-full text-left rounded-2xl p-3 border shadow-sm flex items-center gap-3 transition-colors ${
+                    e.controlled ? "bg-emerald-50 border-emerald-200" : "bg-white border-slate-200 hover:bg-slate-50"
                   }`}>
-                  <div className={`shrink-0 w-7 h-7 rounded-md border-2 flex items-center justify-center ${
+                  <div className={`shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center ${
                     e.controlled ? "bg-emerald-500 border-emerald-500" : "border-slate-300"
                   }`}>
                     {e.controlled && <Check className="w-5 h-5 text-white" strokeWidth={3} />}
