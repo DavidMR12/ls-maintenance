@@ -9,6 +9,7 @@ import Select from "../Select";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText, FolderOpen, Flag, Wallet,
+  ChevronRight, Search, Plus, HeartPulse, Stethoscope, ClipboardCheck,
 } from "lucide-react";
 import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
@@ -35,10 +36,52 @@ const COULEURS_TYPE = {
   non_justifiee: "bg-red-100 text-red-800", justifiee: "bg-amber-100 text-amber-800",
   conge_exceptionnel: "bg-indigo-100 text-indigo-800", conge_maladie: "bg-sky-100 text-sky-800",
 };
+const BARRES_TYPE = { non_justifiee: "bg-red-500", justifiee: "bg-amber-400", conge_exceptionnel: "bg-indigo-500", conge_maladie: "bg-sky-500" };
+const COURT_TYPE = { non_justifiee: "Non just.", justifiee: "Justif.", conge_exceptionnel: "Exc.", conge_maladie: "Maladie" };
+const BORDURE_TYPE = { non_justifiee: "border-l-red-500", justifiee: "border-l-amber-400", conge_exceptionnel: "border-l-indigo-500", conge_maladie: "border-l-sky-500" };
 const COULEURS_STATUT = {
   attente: "bg-amber-100 text-amber-800", accorde: "bg-emerald-100 text-emerald-800", refuse: "bg-slate-200 text-slate-700",
   justificatif_attente: "bg-orange-100 text-orange-800", justifie: "bg-emerald-100 text-emerald-800", annule: "bg-purple-100 text-purple-800",
 };
+// Habillage du module (demande de David du 09/11/2026 : pages RH plus belles) : avatar, en-tête de page, chiffres clés
+const TEINTES = ["bg-sky-100 text-sky-800", "bg-emerald-100 text-emerald-800", "bg-amber-100 text-amber-800", "bg-indigo-100 text-indigo-800", "bg-rose-100 text-rose-800", "bg-teal-100 text-teal-800"];
+const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
+function Avatar({ nom, grand = false }) {
+  const n = [...String(nom || "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7);
+  return <span aria-hidden className={`shrink-0 rounded-full flex items-center justify-center font-black ${grand ? "w-14 h-14 text-lg" : "w-9 h-9 text-xs"} ${TEINTES[n % TEINTES.length]}`}>{initiales(nom)}</span>;
+}
+const PAGES = {
+  tableau: [LayoutDashboard, "Tableau de bord", "Ce qui demande votre attention aujourd’hui"],
+  pointage: [CalendarX, "Absences", "Pointer une absence, retrouver et exporter les absences"],
+  conges: [CalendarDays, "Congés", "Congés exceptionnels et congés maladie"],
+  agents: [Users, "Agents", "Les absences de chaque personne"],
+  dossiers: [FolderOpen, "Dossiers du personnel", "Pièces, contrats et échéances"],
+  signalements: [Flag, "Signalements", "Signalements reçus et demandes d’explication"],
+  paiements: [Wallet, "Paiements", "Demandes de paiement de la RH"],
+  param: [Settings, "Paramètres RH", "Alerte d’absences et personnes habilitées"],
+};
+function EnTetePage({ vue }) {
+  const [I, titre, sousTitre] = PAGES[vue] || PAGES.tableau;
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center shadow-md shrink-0"><I className="w-5 h-5" /></span>
+      <div className="min-w-0">
+        <h2 className="text-xl font-black text-slate-900 leading-tight">{titre}</h2>
+        <p className="text-xs text-slate-500">{sousTitre}</p>
+      </div>
+    </div>
+  );
+}
+/** Chiffre clé du tableau de bord : touchable, mène à l'écran qui le traite */
+function Chiffre({ valeur, libelle, Icone, ton, onClick }) {
+  return (
+    <button onClick={onClick} className={`text-left rounded-2xl p-3 bg-white/10 hover:bg-white/15 border border-white/15 ${valeur ? "" : "opacity-80"}`}>
+      <div className="flex items-center justify-between"><span className="text-3xl font-black leading-none">{valeur}</span><span className={`w-8 h-8 rounded-xl flex items-center justify-center ${ton}`}><Icone className="w-4 h-4" /></span></div>
+      <div className="text-[11px] font-bold mt-1.5 text-white/90 leading-tight">{libelle}</div>
+    </button>
+  );
+}
+const dateLongue = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const Etiquette = ({ classe, children }) => <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${classe}`}>{children}</span>;
 
 export default function RhApp({ session, onMenu, onToast }) {
@@ -72,7 +115,7 @@ export default function RhApp({ session, onMenu, onToast }) {
   if (!config || (ouvert && absences === null)) {
     return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
   }
-  const ctx = { u, config, agents, absences, conges, lignes, utilisateurs, onToast, ouvrirAgent,
+  const ctx = { u, config, agents, absences, conges, lignes, utilisateurs, onToast, ouvrirAgent, aller: setVue,
     ouvrirDossier: (m) => { setDossierOuvert(m); setVue("dossiers"); }, ouvrirParametres: peutParametrerRH(u) ? () => setVue("param") : null };
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
@@ -95,6 +138,7 @@ export default function RhApp({ session, onMenu, onToast }) {
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {!ouvert && <VerrouModule session={session} module="rh" titre="Ressources humaines" onOuvert={() => setOuvert(true)} onToast={onToast} />}
         {ouvert && (<>
+        {!(vue === "agents" && ficheAgent) && !(vue === "dossiers" && dossierOuvert) && <EnTetePage vue={vue} />}
         {!agents.length && (
           <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             Aucun agent de la catégorie « ADMINISTRATION » trouvé dans la liste du personnel.
@@ -113,14 +157,15 @@ export default function RhApp({ session, onMenu, onToast }) {
         </>)}
       </main>
 
-      {ouvert && <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-        <div className={`max-w-3xl mx-auto grid ${vues.length > 6 ? "grid-cols-7" : "grid-cols-6"}`}>
+      {ouvert && <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+        <div className={`max-w-3xl mx-auto grid gap-0.5 px-1 py-1 ${vues.length > 6 ? "grid-cols-7" : "grid-cols-6"}`}>
           {vues.map((v) => {
             const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], dossiers: [FolderOpen, "Dossiers"], signalements: [Flag, "Signalés"], paiements: [Wallet, "Paiements"] }[v];
             return (
               <button key={v} onClick={() => { setVue(v); if (v === "agents") setFicheAgent(null); if (v === "dossiers") setDossierOuvert(null); }}
-                className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>
-                <I className="w-5 h-5" />{l}
+                aria-current={vue === v ? "page" : undefined}
+                className={`py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10.5px] font-bold transition-colors ${vue === v ? "bg-ls-blue-50 text-ls-blue-700" : "text-slate-500 hover:text-slate-700"}`}>
+                <I className={`w-5 h-5 ${vue === v ? "stroke-[2.5]" : ""}`} />{l}
               </button>
             );
           })}
@@ -138,7 +183,7 @@ function EcransDossiers({ vue, ctx, ouvert, setOuvert }) {
   const dossiers = useDossiers();
   const personnes = ctx.utilisateurs.filter((x) => x.actif !== false);
   if (vue === "tableau") return (<>
-    {ctx.ouvrirParametres && <button onClick={ctx.ouvrirParametres} className="w-full py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2"><Settings className="w-4 h-4" /> Paramètres RH</button>}
+    {ctx.ouvrirParametres && <button onClick={ctx.ouvrirParametres} className="w-full py-3 px-4 rounded-2xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm flex items-center gap-3"><Settings className="w-4 h-4 text-ls-blue-700" /><span className="flex-1 text-left">Paramètres RH<span className="block text-[11px] font-normal text-slate-500">Seuil d’alerte, personnes habilitées, pièces des dossiers</span></span><ChevronRight className="w-4 h-4 text-slate-400" /></button>}
     <AlertesEcheances dossiers={dossiers} onOuvrir={ctx.ouvrirDossier} onToast={ctx.onToast} />
   </>);
   if (vue === "dossiers") return <Dossiers u={ctx.u} dossiers={dossiers} onToast={ctx.onToast} ouvert={ouvert} setOuvert={setOuvert} personnes={personnes} />;
@@ -153,15 +198,19 @@ const alertes = (agents, absences, config) => agents
 
 function BandeauAlerte({ agent, alerte, onClick }) {
   return (
-    <button onClick={onClick} className="w-full text-left rounded-xl bg-red-600 text-white p-3 text-sm space-y-0.5">
-      <div className="font-black flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Absences répétées{agent ? ` — ${agent.nom}` : ""}</div>
-      <div>{alerte.nombre} absences non justifiées : {alerte.dates.map(formatJour).join(", ")}</div>
+    <button onClick={onClick} className="w-full text-left rounded-2xl bg-gradient-to-r from-red-600 to-red-500 text-white p-3 text-sm flex items-start gap-3 shadow-sm">
+      <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><AlertTriangle className="w-5 h-5" /></span>
+      <span className="flex-1 min-w-0">
+        <span className="block font-black">Absences répétées{agent ? ` — ${agent.nom}` : ""}</span>
+        <span className="block text-xs text-white/90">{alerte.nombre} absences non justifiées : {alerte.dates.map(formatJour).join(", ")}</span>
+      </span>
+      {onClick && <ChevronRight className="w-4 h-4 mt-2.5 shrink-0" />}
     </button>
   );
 }
 
 // ---------------------------------------------------------------- Tableau de bord
-function TableauDeBord({ u, config, agents, absences, conges, lignes, ouvrirAgent, onToast }) {
+function TableauDeBord({ u, config, agents, absences, conges, lignes, ouvrirAgent, onToast, aller }) {
   const jour = aujourdhui();
   const enAlerte = alertes(agents, absences, config);
   const absentsDuJour = lignes.filter((l) => l.date === jour);
@@ -170,12 +219,33 @@ function TableauDeBord({ u, config, agents, absences, conges, lignes, ouvrirAgen
   const mois = jour.slice(0, 7);
   const duMois = lignes.filter((l) => l.date.startsWith(mois));
   const parType = Object.keys(TYPES_ABSENCE).map((k) => [k, duMois.filter((l) => l.type === k).reduce((s, l) => s + l.jours, 0)]);
+  const totalMois = parType.reduce((s, [, n]) => s + n, 0);
+  const prenom = String(u.nom || "").split(/\s+/).slice(-1)[0] || "";
+  const saisie = peutSaisirRH(u, config);
   return (
     <div className="space-y-4">
+      <section className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-4 shadow-lg space-y-3">
+        <div>
+          <p className="text-xs text-white/70 first-letter:uppercase">{dateLongue(jour)}</p>
+          <p className="text-lg font-black">Bonjour{prenom ? ` ${prenom.charAt(0)}${prenom.slice(1).toLowerCase()}` : ""} 👋</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Chiffre valeur={absentsDuJour.length} libelle={absentsDuJour.length > 1 ? "absents ou en congé aujourd’hui" : "absent ou en congé aujourd’hui"} Icone={CalendarX} ton="bg-white/20" onClick={() => aller("pointage")} />
+          <Chiffre valeur={aAccorder.length} libelle={aAccorder.length > 1 ? "congés exceptionnels à accorder" : "congé exceptionnel à accorder"} Icone={ClipboardCheck} ton={aAccorder.length ? "bg-ls-orange-500" : "bg-white/20"} onClick={() => aller("conges")} />
+          <Chiffre valeur={certificats.length} libelle={certificats.length > 1 ? "certificats médicaux attendus" : "certificat médical attendu"} Icone={Stethoscope} ton={certificats.length ? "bg-ls-orange-500" : "bg-white/20"} onClick={() => aller("conges")} />
+          <Chiffre valeur={enAlerte.length} libelle={enAlerte.length > 1 ? "alertes d’absences répétées" : "alerte d’absences répétées"} Icone={AlertTriangle} ton={enAlerte.length ? "bg-red-500" : "bg-white/20"} onClick={() => aller("agents")} />
+        </div>
+      </section>
+      {saisie && (
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => aller("pointage")} className="py-3 rounded-2xl bg-white border-2 border-slate-200 font-bold text-sm text-slate-800 flex items-center justify-center gap-2 shadow-sm"><Plus className="w-4 h-4 text-ls-blue-700" /> Pointer une absence</button>
+          <button onClick={() => aller("conges")} className="py-3 rounded-2xl bg-white border-2 border-slate-200 font-bold text-sm text-slate-800 flex items-center justify-center gap-2 shadow-sm"><HeartPulse className="w-4 h-4 text-indigo-600" /> Saisir un congé</button>
+        </div>
+      )}
       {enAlerte.map(({ agent, alerte }) => <BandeauAlerte key={agent.cle} agent={agent} alerte={alerte} onClick={() => ouvrirAgent(agent.cle)} />)}
       <Carte titre={`Aujourd’hui — ${formatJour(jour)}`}>
-        {absentsDuJour.length ? absentsDuJour.map((l) => <LigneAbsence key={l.id} l={l} onAgent={ouvrirAgent} />)
-          : <p className="text-sm text-slate-500">Aucune absence ni congé aujourd’hui.</p>}
+        {absentsDuJour.length ? <div>{absentsDuJour.map((l) => <LigneAbsence key={l.id} l={l} onAgent={ouvrirAgent} />)}</div>
+          : <p className="text-sm text-slate-500 flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600" /> Tout le monde est là : aucune absence ni congé aujourd’hui.</p>}
       </Carte>
       {aAccorder.length > 0 && (
         <Carte titre={`Congés exceptionnels à accorder (${aAccorder.length})`}>
@@ -189,13 +259,14 @@ function TableauDeBord({ u, config, agents, absences, conges, lignes, ouvrirAgen
         </Carte>
       )}
       <Carte titre={`Ce mois-ci — ${libelleMoisRH(mois)}`}>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-2.5">
           {parType.map(([k, n]) => (
-            <div key={k} className={`rounded-xl p-2.5 ${COULEURS_TYPE[k]}`}>
-              <div className="text-[11px] font-bold">{TYPES_ABSENCE[k]}</div>
-              <div className="text-lg font-black">{formatJours(n)}</div>
+            <div key={k}>
+              <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><span className={`w-2.5 h-2.5 rounded-full ${BARRES_TYPE[k]}`} />{TYPES_ABSENCE[k]}</span><b>{formatJours(n)}</b></div>
+              <div className="h-2 rounded-full bg-slate-100 mt-1 overflow-hidden"><div className={`h-full rounded-full ${BARRES_TYPE[k]}`} style={{ width: `${totalMois ? Math.max(4, (n / totalMois) * 100) : 0}%` }} /></div>
             </div>
           ))}
+          <p className="text-xs text-slate-500 pt-1 border-t border-slate-100">Total du mois : <b>{formatJours(totalMois)}</b></p>
         </div>
       </Carte>
       <p className="text-xs text-slate-500">Alerte : {config.seuil} absences non justifiées sur {config.fenetre} jours (modifiable dans Paramètres).</p>
@@ -205,9 +276,10 @@ function TableauDeBord({ u, config, agents, absences, conges, lignes, ouvrirAgen
 
 function LigneAbsence({ l, onAgent, onSupprimer }) {
   return (
-    <div className="flex items-start gap-2 py-2 border-b border-slate-100 last:border-0">
+    <div className="flex items-start gap-3 py-2.5 border-b border-slate-100 last:border-0">
+      <Avatar nom={l.agent} />
       <div className="flex-1 min-w-0">
-        <button onClick={() => onAgent?.(l.cle)} className="font-bold text-sm text-slate-900 text-left">{l.agent}</button>
+        <button onClick={() => onAgent?.(l.cle)} className="font-bold text-sm text-slate-900 text-left hover:text-ls-blue-700">{l.agent}</button>
         <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
           <span className="text-xs text-slate-600">{formatJour(l.date)}</span>
           <Etiquette classe={COULEURS_TYPE[l.type]}>{TYPES_ABSENCE[l.type]}</Etiquette>
@@ -399,8 +471,8 @@ function Conges({ u, config, agents, absences, conges, onToast }) {
     <div className="space-y-4">
       {peutSaisirRH(u, config) && !form && (
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={() => setForm("exceptionnel")} className="py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm">+ Congé exceptionnel</button>
-          <button onClick={() => setForm("maladie")} className="py-3 rounded-xl bg-sky-600 text-white font-bold text-sm">+ Congé maladie</button>
+          <button onClick={() => setForm("exceptionnel")} className="py-3 rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm"><Plus className="w-4 h-4" /> Congé exceptionnel</button>
+          <button onClick={() => setForm("maladie")} className="py-3 rounded-2xl bg-gradient-to-br from-sky-600 to-sky-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm"><Stethoscope className="w-4 h-4" /> Congé maladie</button>
         </div>
       )}
       {form && <FormConge nature={form} agents={agents} absences={absences} conges={conges} onToast={onToast} onFin={() => setForm(null)} />}
@@ -496,13 +568,19 @@ function CarteConge({ c, u, config, onToast }) {
   const motif = c.nature === "exceptionnel" ? (c.motif === "Autre" ? c.motifAutre : c.motif) : "";
   const ouvert = !["annule", "refuse"].includes(c.statut);
   return (
-    <div className="rounded-xl border-2 border-slate-200 p-3 space-y-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <b className="text-sm text-slate-900">{c.agent}</b>
-        <Etiquette classe={COULEURS_TYPE[c.nature === "exceptionnel" ? "conge_exceptionnel" : "conge_maladie"]}>{NATURES_CONGE[c.nature]}</Etiquette>
-        <Etiquette classe={COULEURS_STATUT[c.statut]}>{STATUTS_CONGE[c.statut]}</Etiquette>
+    <div className={`rounded-2xl border border-slate-200 border-l-4 ${BORDURE_TYPE[c.nature === "exceptionnel" ? "conge_exceptionnel" : "conge_maladie"]} bg-white p-3 space-y-2 shadow-sm ${ouvert ? "" : "opacity-70"}`}>
+      <div className="flex items-start gap-3">
+        <Avatar nom={c.agent} />
+        <div className="flex-1 min-w-0 space-y-1">
+          <b className="block text-sm text-slate-900">{c.agent}</b>
+          <div className="flex flex-wrap gap-1.5">
+            <Etiquette classe={COULEURS_TYPE[c.nature === "exceptionnel" ? "conge_exceptionnel" : "conge_maladie"]}>{NATURES_CONGE[c.nature]}</Etiquette>
+            <Etiquette classe={COULEURS_STATUT[c.statut]}>{STATUTS_CONGE[c.statut]}</Etiquette>
+          </div>
+        </div>
+        <div className="text-right shrink-0"><div className="text-xl font-black text-slate-900 leading-none">{String(c.nb).replace(".", ",")}</div><div className="text-[10px] font-bold text-slate-500 uppercase">jour(s)</div></div>
       </div>
-      <div className="text-xs text-slate-700">Du {formatJour(c.debut)} au {formatJour(c.fin)} · <b>{formatJours(c.nb)}</b>{motif ? ` · ${motif}` : ""}</div>
+      <div className="text-xs text-slate-700 rounded-lg bg-slate-50 px-2 py-1.5">Du <b>{formatJour(c.debut)}</b> au <b>{formatJour(c.fin)}</b>{motif ? ` · ${motif}` : ""}</div>
       {c.observation && <div className="text-xs text-slate-500">{c.observation}</div>}
       {c.accord && <div className="text-xs text-slate-600">{c.statut === "accorde" ? "Accordé" : "Refusé"} par {c.accord.by?.nom} le {formatDateHeure(c.accord.at)}{c.accord.note ? ` · « ${c.accord.note} »` : ""}</div>}
       {c.annulation && <div className="text-xs text-slate-600">Annulé par {c.annulation.by?.nom} · {c.annulation.motif}</div>}
@@ -559,21 +637,33 @@ function JoindreCertificat({ id, onClose, onToast }) {
 }
 
 // ---------------------------------------------------------------- Agents et fiche agent
+const cleAgentRecherche = (t) => String(t || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 function ListeAgents({ agents, absences, lignes, config, ouvrirAgent }) {
   const annee = aujourdhui().slice(0, 4);
+  const [q, setQ] = useState("");
+  const cherche = cleAgentRecherche(q);
+  const visibles = agents.filter((a) => !cherche || cleAgentRecherche(`${a.nom} ${a.poste} ${a.site}`).includes(cherche))
+    .map((a) => ({ a, alerte: alerteAgent(a.cle, absences, config, aujourdhui()) }))
+    .sort((x, y) => !!y.alerte - !!x.alerte || x.a.nom.localeCompare(y.a.nom));
   return (
     <Carte titre={`Agents (${agents.length})`}>
-      {agents.map((a) => {
-        const alerte = alerteAgent(a.cle, absences, config, aujourdhui());
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un nom, un poste…" aria-label="Rechercher un agent" className={`${classeChamp} pl-9`} />
+      </div>
+      {!visibles.length && <p className="text-sm text-slate-500">Aucun agent ne correspond.</p>}
+      {visibles.map(({ a, alerte }) => {
         const t = totauxAgent(lignes.filter((l) => l.cle === a.cle)).annees[annee];
         return (
-          <button key={a.cle} onClick={() => ouvrirAgent(a.cle)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2">
+          <button key={a.cle} onClick={() => ouvrirAgent(a.cle)} className="w-full text-left py-2.5 border-b border-slate-100 last:border-0 flex items-center gap-3 hover:bg-slate-50 rounded-lg px-1">
+            <Avatar nom={a.nom} />
             <div className="flex-1 min-w-0">
               <div className="font-bold text-sm text-slate-900 truncate">{a.nom}</div>
               <div className="text-xs text-slate-500 truncate">{a.poste}{estServiceRH(a) ? " · service RH (pas le week-end)" : ""}</div>
+              {alerte && <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-red-600 text-white text-[10.5px] font-bold"><AlertTriangle className="w-3 h-3" /> Absences répétées</span>}
             </div>
-            {alerte && <Etiquette classe="bg-red-600 text-white">Absences répétées</Etiquette>}
-            <span className="text-xs font-bold text-slate-700 whitespace-nowrap">{formatJours(t?.total || 0)} en {annee}</span>
+            <span className="text-right shrink-0"><b className="block text-sm text-slate-900">{formatJours(t?.total || 0)}</b><span className="text-[10px] text-slate-500">en {annee}</span></span>
+            <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
           </button>
         );
       })}
@@ -587,14 +677,15 @@ function FicheAgent({ cle, agents, absences, lignes, config, u, onToast, onRetou
   const alerte = alerteAgent(cle, absences, config, aujourdhui());
   const { mois, annees } = totauxAgent(siennes);
   const types = Object.keys(TYPES_ABSENCE);
+  const anneeEnCours = aujourdhui().slice(0, 4);
   const Tableau = ({ table, libelle }) => (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto -mx-1">
       <table className="w-full text-xs">
-        <thead><tr className="text-left text-slate-500"><th className="pr-2 py-1">Période</th>{types.map((k) => <th key={k} className="pr-2">{TYPES_ABSENCE[k]}</th>)}<th>Total</th></tr></thead>
+        <thead><tr className="text-left text-slate-500 bg-slate-50"><th className="px-1 pr-2 py-1.5 rounded-l-lg">Période</th>{types.map((k) => <th key={k} className="pr-2 font-bold" title={TYPES_ABSENCE[k]}><span className="flex items-center gap-1 whitespace-nowrap"><span className={`w-2 h-2 rounded-full ${BARRES_TYPE[k]}`} />{COURT_TYPE[k]}</span></th>)}<th className="rounded-r-lg">Total</th></tr></thead>
         <tbody>
           {Object.keys(table).sort().reverse().map((k) => (
             <tr key={k} className="border-t border-slate-100">
-              <td className="pr-2 py-1 font-bold whitespace-nowrap">{libelle(k)}</td>
+              <td className="px-1 pr-2 py-1.5 font-bold whitespace-nowrap">{libelle(k)}</td>
               {types.map((t) => <td key={t} className="pr-2">{String(table[k][t] || 0).replace(".", ",")}</td>)}
               <td className="font-black">{String(table[k].total).replace(".", ",")}</td>
             </tr>
@@ -606,10 +697,23 @@ function FicheAgent({ cle, agents, absences, lignes, config, u, onToast, onRetou
   return (
     <div className="space-y-4">
       <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Agents</button>
-      <Carte>
-        <div className="font-black text-lg text-slate-900">{agent.nom}</div>
-        <div className="text-sm text-slate-600">{agent.poste}{estServiceRH(agent) ? " · service RH : pas de travail le week-end" : ""}</div>
-      </Carte>
+      <section className="rounded-3xl bg-white border-2 border-slate-200 p-4 space-y-3">
+        <div className="flex items-center gap-3">
+          <Avatar nom={agent.nom} grand />
+          <div className="min-w-0">
+            <div className="font-black text-lg text-slate-900 leading-tight">{agent.nom}</div>
+            <div className="text-sm text-slate-600">{[agent.poste, agent.site].filter(Boolean).join(" · ")}{estServiceRH(agent) ? " · service RH : pas de travail le week-end" : ""}</div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {types.map((k) => (
+            <div key={k} className={`rounded-xl p-2 ${COULEURS_TYPE[k]}`}>
+              <div className="text-lg font-black leading-none">{formatJours(annees[anneeEnCours]?.[k] || 0)}</div>
+              <div className="text-[10.5px] font-bold mt-1 leading-tight">{TYPES_ABSENCE[k]} en {anneeEnCours}</div>
+            </div>
+          ))}
+        </div>
+      </section>
       {alerte && <BandeauAlerte alerte={alerte} />}
       <Carte titre="Totaux par année (jours)">{Object.keys(annees).length ? <Tableau table={annees} libelle={(k) => k} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
       <Carte titre="Totaux par mois (jours)">{Object.keys(mois).length ? <Tableau table={mois} libelle={libelleMoisRH} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
