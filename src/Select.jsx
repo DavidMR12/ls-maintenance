@@ -6,7 +6,7 @@
 // onChange reçoit { target: { value } } comme un <select>.
 // =============================================================
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, Search, X, Check, Truck } from "lucide-react";
 import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 
 export const SEUIL_RECHERCHE = 5;
@@ -66,40 +66,101 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
     else if (e.key === "Escape") { setOuvert(false); setQ(""); }
   };
   let groupe = null;
+  // Habillage du 09/11/2026 (demande de David : listes « trop simples ») : personnes avec initiales, engins avec icône,
+  // détail (poste, marque…) en sous-titre, élément choisi coché. La recherche et les valeurs ne changent pas.
+  const genre = useMemo(() => genreListe(options), [options]);
+  const valeurChoisie = String(value ?? "");
   return (
     <div ref={boite} className="relative min-w-0">
       <button type="button" id={id} disabled={disabled} aria-label={etiquette} aria-haspopup="listbox" aria-expanded={ouvert}
         onClick={() => setOuvert((o) => !o)}
         className={`${className} w-full flex items-center justify-between gap-1 text-left disabled:opacity-50`}>
         <span className={`truncate ${choisi && choisi.valeur !== "" ? "" : "opacity-60"}`}>{choisi?.libelle || vide?.libelle || "Choisir…"}</span>
-        <ChevronDown className="w-4 h-4 shrink-0 opacity-70" />
+        <ChevronDown className={`w-4 h-4 shrink-0 opacity-70 transition-transform ${ouvert ? "rotate-180" : ""}`} />
       </button>
       {ouvert && (
-        <div className="absolute left-0 right-0 z-50 mt-1 min-w-[14rem] rounded-xl border border-slate-200 bg-white text-slate-900 shadow-xl">
-          <div className="p-2 border-b border-slate-100 relative">
-            <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input ref={champ} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={clavier} placeholder="Rechercher (nom, immatriculation…)"
-              className="w-full pl-8 pr-8 py-2 rounded-lg border border-slate-200 text-sm font-normal" aria-label="Rechercher dans la liste" />
-            {q && <button type="button" onClick={() => setQ("")} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" aria-label="Effacer"><X className="w-4 h-4" /></button>}
+        <div className="absolute left-0 right-0 z-50 mt-1.5 min-w-[16rem] rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-black/5 overflow-hidden">
+          <div className="p-2.5 border-b border-slate-100 bg-slate-50/80">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input ref={champ} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={clavier} placeholder="Rechercher (nom, immatriculation…)"
+                className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-ls-blue-200 focus:border-ls-blue-400" aria-label="Rechercher dans la liste" />
+              {q && <button type="button" onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center" aria-label="Effacer"><X className="w-3.5 h-3.5" /></button>}
+            </div>
+            <div className="mt-1.5 px-1 text-[11px] font-bold text-slate-500">{visibles.length} {visibles.length > 1 ? "résultats" : "résultat"}{q.trim() ? ` pour « ${q.trim()} »` : ""}</div>
           </div>
-          <ul role="listbox" className="max-h-64 overflow-y-auto py-1 text-sm font-normal">
-            {vide && <li><button type="button" onClick={() => prendre(vide)} className="w-full text-left px-3 py-2 text-slate-500 hover:bg-slate-50">{vide.libelle}</button></li>}
+          <ul role="listbox" className="max-h-72 overflow-y-auto p-1.5 text-sm font-normal">
+            {vide && (
+              <li><button type="button" onClick={() => prendre(vide)} className="w-full text-left px-2.5 py-2 rounded-xl text-slate-500 italic hover:bg-slate-50 flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-full border-2 border-dashed border-slate-300 shrink-0" />{vide.libelle}
+              </button></li>
+            )}
             {visibles.map((o, i) => {
               const titre = o.groupe && o.groupe !== groupe ? (groupe = o.groupe) : null;
+              const pris = o.valeur === valeurChoisie;
+              const [principal, detail] = decouper(o.libelle);
               return (
                 <React.Fragment key={`${o.groupe}|${o.valeur}`}>
-                  {titre && <li className="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">{titre}</li>}
-                  <li role="option" aria-selected={o.valeur === String(value ?? "")}>
+                  {titre && <li className="sticky -top-1.5 z-10 bg-white/95 backdrop-blur px-2.5 pt-2.5 pb-1 text-[10.5px] font-black uppercase tracking-wide text-ls-blue-700 flex items-center gap-1.5"><span aria-hidden className="w-1 h-3 rounded-full bg-ls-orange-500" />{titre}</li>}
+                  <li role="option" aria-selected={pris}>
                     <button type="button" disabled={o.desactive} onMouseEnter={() => setActif(i)} onClick={() => prendre(o)}
-                      className={`w-full text-left px-3 py-2 disabled:text-slate-300 ${i === actif ? "bg-ls-blue-50" : ""} ${o.valeur === String(value ?? "") ? "font-bold text-ls-blue-800" : ""}`}>{o.libelle}</button>
+                      className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-2.5 disabled:opacity-40 transition-colors ${pris ? "bg-ls-blue-50 ring-1 ring-ls-blue-200" : i === actif ? "bg-slate-100" : ""}`}>
+                      {genre === "personne" && <span aria-hidden className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${teinte(principal)}`}>{initiales(principal)}</span>}
+                      {genre === "engin" && <span aria-hidden className="w-8 h-8 rounded-xl bg-ls-blue-50 text-ls-blue-700 flex items-center justify-center shrink-0"><Truck className="w-4 h-4" /></span>}
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate ${pris ? "font-black text-ls-blue-800" : "font-semibold text-slate-900"} ${genre === "engin" ? "font-mono" : ""}`}>{principal}</span>
+                        {detail && <span className="block truncate text-xs text-slate-500">{adoucir(detail)}</span>}
+                      </span>
+                      {pris && <Check className="w-4 h-4 text-ls-blue-700 shrink-0" />}
+                    </button>
                   </li>
                 </React.Fragment>
               );
             })}
-            {!visibles.length && <li className="px-3 py-3 text-slate-500">Aucun résultat pour « {q} ».</li>}
+            {!visibles.length && (
+              <li className="px-3 py-6 text-center text-slate-500">
+                <Search className="w-6 h-6 mx-auto mb-1.5 text-slate-300" />Aucun résultat pour « {q} ».
+              </li>
+            )}
           </ul>
         </div>
       )}
     </div>
   );
 }
+
+// ---------------------------------------------------------------- Habillage des éléments (apparence seulement)
+const SEPARATEURS = [" — ", " – ", " · ", " (", " - "];
+/** « NOM — POSTE » → ["NOM", "POSTE"] ; sans séparateur : [libellé, ""] */
+function decouper(libelle) {
+  const l = String(libelle || "");
+  for (const s of SEPARATEURS) {
+    const k = l.indexOf(s);
+    if (k > 0) {
+      const reste = l.slice(k + s.length);
+      return [l.slice(0, k), s === " (" ? reste.replace(/\)\s*$/, "") : reste];
+    }
+  }
+  return [l, ""];
+}
+/** Détail écrit en capitales → « Chauffeur poids lourd » (plus lisible) ; sinon inchangé */
+const SIGLES = new Set(["HSE", "QHSE", "RHSE", "RH", "RAF", "DAF", "DG", "DGA", "SAF", "CNPS", "IT", "PL", "TP", "OPS", "N1", "N2", "LS", "BTP", "SG"]);
+function adoucir(t) {
+  if (!(/[A-ZÀ-Ý]{3}/.test(t) && t === t.toUpperCase() && !/\d/.test(t))) return t;
+  if (!/\s/.test(t.trim()) && t.trim().length <= 5) return t; // un seul mot court : sans doute un sigle
+  return t.split(/(\s+)/).map((m, i) => (SIGLES.has(m) ? m : i === 0 ? m.charAt(0) + m.slice(1).toLowerCase() : m.toLowerCase())).join("");
+}
+const estPlaque = (t) => /\d/.test(t) && /^[A-Z0-9][A-Z0-9 -]{3,14}$/i.test(t.trim()) && !/\s{2}/.test(t);
+const estPersonne = (t) => /^[A-Za-zÀ-ÿ'’.-]+(\s+[A-Za-zÀ-ÿ'’.-]+)+$/.test(t.trim()) && t.trim().length <= 48;
+/** Genre de la liste : « personne » ou « engin » si la plupart des éléments le sont, sinon rien (pas d'icône) */
+function genreListe(options) {
+  const l = options.filter((o) => o.valeur !== "").map((o) => decouper(o.libelle)[0]);
+  if (l.length < 3) return "";
+  const part = (f) => l.filter(f).length / l.length;
+  if (part(estPlaque) >= 0.7) return "engin";
+  if (part(estPersonne) >= 0.7 && l.some((t) => t === t.toUpperCase())) return "personne";
+  return "";
+}
+const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
+const TEINTES = ["bg-sky-100 text-sky-800", "bg-emerald-100 text-emerald-800", "bg-amber-100 text-amber-800", "bg-indigo-100 text-indigo-800", "bg-rose-100 text-rose-800", "bg-teal-100 text-teal-800"];
+const teinte = (nom) => TEINTES[[...String(nom || "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) % TEINTES.length];
