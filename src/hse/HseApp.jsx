@@ -10,7 +10,8 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
-import { User, ShieldCheck } from "lucide-react";
+import { User, ShieldCheck, Wallet, Package } from "lucide-react";
+import { EnTetePage, BarreBas } from "../habillage";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import Logo from "../Logo";
@@ -51,21 +52,25 @@ function SyntheseMois({ demandes }) {
   return (
     <Carte titre="Dépenses HSE du mois par poste">
       <div className="flex items-center gap-2">
-        <input type="month" value={mois} onChange={(e) => e.target.value && setMois(e.target.value)} className="px-2 py-1.5 rounded-lg border-2 border-slate-200 text-sm" />
+        <input type="month" value={mois} onChange={(e) => e.target.value && setMois(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-sm" />
         <span className="text-xs text-slate-500">{s.nombre} demande(s) en attente, validées ou payées</span>
       </div>
-      <div className={`rounded-xl p-3 border-2 ${atteint ? "bg-red-50 border-red-300" : "bg-slate-50 border-slate-200"}`}>
-        <div className="text-xs font-bold text-slate-500 uppercase">Total HSE</div>
-        <div className={`text-2xl font-black ${atteint ? "text-red-700" : "text-slate-900"}`}>{fcfa(s.total)}</div>
-        <div className={`text-xs font-bold ${atteint ? "text-red-700" : "text-slate-500"}`}>{atteint ? "⚠ Seuil mensuel atteint" : "Seuil mensuel"} : {fcfa(seuils.mois)}</div>
+      <div className={`rounded-3xl p-4 text-white shadow-lg bg-gradient-to-br ${atteint ? "from-red-700 to-red-500" : "from-ls-blue-700 via-ls-blue-700 to-ls-blue-500"}`}>
+        <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">Total HSE du mois</div>
+        <div className="text-3xl font-black leading-tight">{fcfa(s.total)}</div>
+        <div className="text-xs font-bold text-white/85">{atteint ? "⚠ Seuil mensuel atteint" : "Seuil mensuel"} : {fcfa(seuils.mois)}</div>
+        <div className="mt-2 h-2 rounded-full bg-white/20 overflow-hidden"><div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, seuils.mois ? (s.total / seuils.mois) * 100 : 0)}%` }} /></div>
       </div>
       {s.postes.length > 0 && (
         <ul className="divide-y divide-slate-100">
           {s.postes.map((p) => (
-            <li key={p.poste} className="py-1.5 flex items-center gap-2 text-sm">
-              <span className="flex-1 min-w-0 truncate">{p.poste}</span>
-              <span className="text-xs text-slate-500">{p.nombre}</span>
-              <b className="w-28 text-right">{fcfa(p.total)}</b>
+            <li key={p.poste} className="py-2 text-sm space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="flex-1 min-w-0 truncate font-medium">{p.poste}</span>
+                <span className="text-xs text-slate-500">{p.nombre}</span>
+                <b className="w-28 text-right">{fcfa(p.total)}</b>
+              </div>
+              <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-ls-blue-500" style={{ width: `${s.total ? (p.total / s.total) * 100 : 0}%` }} /></div>
             </li>
           ))}
         </ul>
@@ -97,14 +102,9 @@ export default function HseApp({ session, configRH, onMenu, onToast }) {
         </div>
       </header>
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
-        <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><ShieldCheck className="w-6 h-6" /> {vue === "stocks" ? "Stocks et dotations HSE" : "Dépenses HSE"}</h2>
-        {accesHse(session, configRH) && stocks && (
-          <div className="grid grid-cols-2 gap-2">
-            {[["demandes", "Demandes de paiement"], ["stocks", "Stocks et dotations"]].map(([k, l]) => (
-              <button key={k} onClick={() => setVue(k)} className={`py-2.5 rounded-xl text-sm font-black border-2 ${vue === k ? "bg-ls-orange-500 text-white border-ls-orange-500" : "bg-white text-slate-700 border-slate-200"}`}>{l}</button>
-            ))}
-          </div>
-        )}
+        {vue === "stocks" && stocks
+          ? <EnTetePage Icone={Package} titre="Stocks et dotations HSE" sousTitre="Équipements en stock et remis au personnel" />
+          : <EnTetePage Icone={ShieldCheck} titre="Dépenses HSE" sousTitre="Demandes de paiement du service HSE, envoyées à la Caisse" />}
         {accesHse(session, configRH) && stocks && vue === "stocks" ? (
           <StocksHse session={session} gere={gereStocksHse(session, configRH)} onToast={onToast} />
         ) : !accesHse(session, configRH) ? (
@@ -114,6 +114,12 @@ export default function HseApp({ session, configRH, onMenu, onToast }) {
             avant={tout ? (mes) => <SyntheseMois demandes={mes} /> : null} />
         )}
       </main>
+      {accesHse(session, configRH) && stocks && (
+        <BarreBas items={[
+          { id: "demandes", Icone: Wallet, libelle: "Demandes de paiement", actif: vue !== "stocks", onClick: () => setVue("demandes") },
+          { id: "stocks", Icone: Package, libelle: "Stocks et dotations", actif: vue === "stocks", onClick: () => setVue("stocks") },
+        ]} />
+      )}
     </div>
   );
 }

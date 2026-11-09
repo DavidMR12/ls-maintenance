@@ -21,6 +21,7 @@ import { FenetrePanne } from "../maintenance/DeclarerPanne";
 import FicheActivite from "../FicheActivite";
 import { ficheJourPointage } from "../fiches";
 import Logo from "../Logo";
+import { EnTetePage, BarreBas } from "../habillage";
 import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
@@ -142,6 +143,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+        {vueActive && <EnTetePage {...(PAGES_POINTAGE[vueActive] || PAGES_POINTAGE.jour)} />}
         {!vueActive && (
           <Carte><p className="text-sm text-slate-700">Le pointage n’est pas encore en service pour vous.</p></Carte>
         )}
@@ -162,18 +164,10 @@ export default function PointageApp({ session, onMenu, onToast }) {
       </main>
 
       {vues.length > 1 && (
-        <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-          <div className={`max-w-3xl mx-auto grid ${["grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"][vues.length - 2]}`}>
-            {vues.map((v) => {
-              const [I, l] = { jour: [CalendarCheck, "Ma journée"], activites: [ClipboardList, "Activités"], rations: [Coins, "Rations"], equipe: [Users, "Équipe du jour"], reglages: [Settings, "Réglages"] }[v];
-              return (
-                <button key={v} onClick={() => setVue(v)} className={`flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] ${vueActive === v ? "text-ls-blue-700" : "text-slate-500"}`}>
-                  <I className="w-5 h-5" /><span className="text-[11px] font-bold">{l}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+        <BarreBas items={vues.map((v) => {
+          const [I, l] = { jour: [CalendarCheck, "Ma journée"], activites: [ClipboardList, "Activités"], rations: [Coins, "Rations"], equipe: [Users, "Équipe du jour"], reglages: [Settings, "Réglages"] }[v];
+          return { id: v, Icone: I, libelle: l, actif: vueActive === v, onClick: () => setVue(v) };
+        })} />
       )}
     </div>
   );
@@ -181,6 +175,14 @@ export default function PointageApp({ session, onMenu, onToast }) {
 
 // ---------------------------------------------------------------- Pointage assisté sans réseau
 /** Sans réseau, le code personnel ne peut pas être vérifié : la liste du jour reste fermée, seule la saisie est possible */
+// En-tête de chaque écran (habillage du 09/11/2026)
+const PAGES_POINTAGE = {
+  equipe: { Icone: Users, titre: "Équipe du jour", sousTitre: "Qui est là, sur quel site, qui reste à pointer ou à confirmer" },
+  jour: { Icone: CalendarCheck, titre: "Ma journée", sousTitre: "Pointer le matin et le soir, voir si c'est confirmé" },
+  activites: { Icone: ClipboardList, titre: "Mes activités", sousTitre: "Ce que vous avez fait aujourd'hui, à faire valider" },
+  rations: { Icone: Coins, titre: "Rations", sousTitre: "Droits du jour, lots à payer et remise sur site" },
+  reglages: { Icone: Settings, titre: "Réglages du pointage", sousTitre: "Mise en service, heures et personnes attendues" },
+};
 function AssisteHorsLigne({ session, participants, sites, onToast }) {
   const [cle, setCle] = useState("");
   const m = participants.find((x) => x.cle === cle);
@@ -649,19 +651,20 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
           <p className="text-[11px] text-slate-500">Alerte seulement : aucune affectation n'est bloquée. Un repos confirmé remet le compteur à zéro. « Au moins » : historique incomplet.</p>
         </Carte>
       )}
-      <div className="rounded-xl border-2 border-slate-200 bg-white p-2 space-y-1">
+      <div className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-3 shadow-lg space-y-1.5">
+        <div className="text-[11px] font-bold uppercase tracking-wide text-white/75 px-1">Jour affiché</div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => decaler(-1)} aria-label="Jour précédent" className="px-3 py-2 rounded-lg bg-slate-100 font-black text-slate-700">◀</button>
+          <button type="button" onClick={() => decaler(-1)} aria-label="Jour précédent" className="w-11 h-11 rounded-xl bg-white/15 hover:bg-white/25 font-black text-white flex items-center justify-center shrink-0">◀</button>
           <input type="date" value={date} max={aujourdhui} onChange={(e) => e.target.value && setDate(e.target.value > aujourdhui ? aujourdhui : e.target.value)}
-            aria-label="Jour affiché" className={`${classeChamp} flex-1 text-center font-bold`} />
-          <button type="button" onClick={() => decaler(1)} disabled={!passe} aria-label="Jour suivant" className="px-3 py-2 rounded-lg bg-slate-100 font-black text-slate-700 disabled:opacity-30">▶</button>
+            aria-label="Jour affiché" className={`${classeChamp} flex-1 min-w-0 text-center font-bold text-slate-900`} />
+          <button type="button" onClick={() => decaler(1)} disabled={!passe} aria-label="Jour suivant" className="w-11 h-11 rounded-xl bg-white/15 hover:bg-white/25 font-black text-white flex items-center justify-center shrink-0 disabled:opacity-30">▶</button>
         </div>
         {passe && (
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] text-slate-600">
+            <p className="text-[11px] text-white/85">
               {fermerVeille ? `Hier : vous pouvez fermer les fins de service (service de nuit) jusqu'à ${HEURE_LIMITE_VEILLE} h, et confirmer les journées.` : "Jour passé : consultation et confirmation des journées. Le pointage du matin se fait le jour même."}
             </p>
-            <button type="button" onClick={() => setDate(aujourdhui)} className="shrink-0 text-xs font-bold text-ls-blue-700 underline">Aujourd'hui</button>
+            <button type="button" onClick={() => setDate(aujourdhui)} className="shrink-0 px-2.5 py-1 rounded-lg bg-white text-ls-blue-700 text-xs font-bold">Aujourd'hui</button>
           </div>
         )}
       </div>
@@ -687,10 +690,20 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
       </Select>
       <Carte titre={`${filtreSite && filtreSite !== "__aucun" ? filtreSite : "Pointage"} — ${dateFr(date)}`}>
         <div className="grid grid-cols-4 gap-2 text-center">
-          {[["Attendus", b.attendus, "text-slate-800"], ["Déclarés", b.declares, "text-amber-700"], ["Confirmés", b.valides, "text-emerald-700"], ["Manquants", b.manquants, "text-red-700"]].map(([l, n, c]) => (
-            <div key={l} className="rounded-xl bg-slate-50 p-2"><div className={`text-xl font-black ${c}`}>{n}</div><div className="text-[11px] font-bold text-slate-500">{l}</div></div>
+          {[["Attendus", b.attendus, "text-slate-800", "bg-slate-50 border-slate-200", "bg-slate-400"], ["Déclarés", b.declares, "text-amber-700", "bg-amber-50 border-amber-200", "bg-amber-400"],
+            ["Confirmés", b.valides, "text-emerald-700", "bg-emerald-50 border-emerald-200", "bg-emerald-500"], ["Manquants", b.manquants, "text-red-700", "bg-red-50 border-red-200", "bg-red-500"]].map(([l, n, c, fond, point]) => (
+            <div key={l} className={`rounded-2xl border p-2 ${fond}`}>
+              <div className={`text-2xl font-black leading-tight ${c}`}>{n}</div>
+              <div className="text-[10px] font-bold text-slate-600 flex items-center justify-center gap-1"><span className={`w-1.5 h-1.5 rounded-full shrink-0 ${point}`} />{l}</div>
+            </div>
           ))}
         </div>
+        {b.attendus > 0 && (
+          <div className="flex h-2 rounded-full overflow-hidden bg-slate-100" title="Confirmés, déclarés, manquants">
+            <span className="bg-emerald-500" style={{ width: `${(b.valides / b.attendus) * 100}%` }} />
+            <span className="bg-amber-400" style={{ width: `${(Math.max(0, b.declares - b.valides) / b.attendus) * 100}%` }} />
+          </div>
+        )}
         {filtreSite && filtreSite !== "__aucun" && <p className="text-xs text-slate-600">Les personnes <b>pas encore pointées</b> restent dans la liste, quel que soit leur site : celles que le planning met à {filtreSite} d'abord, puis les autres.</p>}
         {b.soirAttendus > 0 && <p className="text-xs text-slate-600">Fin de journée : <b>{b.soirPointes}</b> pointée(s) sur {b.soirAttendus}.</p>}
       </Carte>

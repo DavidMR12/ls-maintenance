@@ -42,12 +42,12 @@ export function ChiffreBandeau({ libelle, valeur, sous, onClick, alerte = false,
   );
 }
 
-/** Barre du bas : `items` = [{ id, Icone, libelle, actif, onClick }] ; un item `central` = gros bouton orange */
-export function BarreBas({ items }) {
+/** Barre du bas : `items` = [{ id, Icone, libelle, actif, onClick, badge }] ; un item `central` = gros bouton orange */
+export function BarreBas({ items, large = false, z = "z-30" }) {
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
-      <div className="max-w-3xl mx-auto grid gap-0.5 px-1 py-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-        {items.map(({ id, Icone, libelle, actif, onClick, central }) => (central ? (
+    <nav className={`fixed bottom-0 inset-x-0 ${z} bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]`}>
+      <div className={`${large ? "max-w-5xl" : "max-w-3xl"} mx-auto grid gap-0.5 px-1 py-1`} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map(({ id, Icone, libelle, actif, onClick, central, badge }) => (central ? (
           <button key={id} onClick={onClick} className="flex flex-col items-center justify-center gap-0.5">
             <span className={`w-12 h-12 -mt-6 rounded-2xl flex items-center justify-center shadow-lg border-4 border-white bg-gradient-to-br ${actif ? "from-ls-orange-600 to-ls-orange-500" : "from-ls-orange-500 to-ls-orange-400"}`}>
               <Icone className="w-6 h-6 text-white" />
@@ -57,7 +57,11 @@ export function BarreBas({ items }) {
         ) : (
           <button key={id} onClick={onClick} aria-current={actif ? "page" : undefined}
             className={`py-1.5 min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-bold transition-colors ${actif ? "bg-ls-blue-50 text-ls-blue-700" : "text-slate-500 hover:text-slate-700"}`}>
-            <Icone className={`w-5 h-5 ${actif ? "stroke-[2.5]" : ""}`} />{libelle}
+            <span className="relative">
+              <Icone className={`w-5 h-5 ${actif ? "stroke-[2.5]" : ""}`} />
+              {badge > 0 && <span className="absolute -top-2 -right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-ls-orange-500 text-white text-[10px] font-black flex items-center justify-center border-2 border-white">{badge}</span>}
+            </span>
+            <span className="leading-tight text-center">{libelle}</span>
           </button>
         )))}
       </div>

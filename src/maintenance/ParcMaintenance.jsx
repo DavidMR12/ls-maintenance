@@ -94,26 +94,35 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
   ];
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
-        {mesSites.length > 0 && <button onClick={() => onVue("journal")} className="rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 px-2 py-1.5 text-left">📋 Saisie du jour attendue : {mesSites.join(", ")}</button>}
-        <button onClick={() => onVue("open")} className="rounded-lg bg-red-50 border border-red-200 text-red-800 px-2 py-1.5 text-left">🔴 Pannes actives : {pannesActives}</button>
-        <button onClick={() => onVue("alertes")} className={`rounded-lg px-2 py-1.5 text-left border ${photos ? "bg-amber-50 border-amber-300 text-amber-900" : "bg-slate-50 border-slate-200 text-slate-600"}`}>📷 Photos à compléter : {photos}</button>
+      <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+        <button onClick={() => onVue("open")} className={`rounded-2xl px-3 py-2.5 text-left border shadow-sm flex items-center gap-2 ${pannesActives ? "bg-red-50 border-red-200 text-red-800" : "bg-white border-slate-200 text-slate-600"}`}>
+          <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${pannesActives ? "bg-red-600 text-white" : "bg-slate-100 text-slate-500"}`}><AlertTriangle className="w-4 h-4" /></span>
+          <span className="min-w-0"><span className="block text-lg font-black leading-none">{pannesActives}</span>Pannes actives</span>
+        </button>
+        <button onClick={() => onVue("alertes")} className={`rounded-2xl px-3 py-2.5 text-left border shadow-sm flex items-center gap-2 ${photos ? "bg-amber-50 border-amber-200 text-amber-900" : "bg-white border-slate-200 text-slate-600"}`}>
+          <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${photos ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-500"}`}><Camera className="w-4 h-4" /></span>
+          <span className="min-w-0"><span className="block text-lg font-black leading-none">{photos}</span>Photos à compléter</span>
+        </button>
+        {mesSites.length > 0 && <button onClick={() => onVue("journal")} className="col-span-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 px-3 py-2.5 text-left shadow-sm flex items-center gap-2">
+          <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0"><ClipboardCheck className="w-4 h-4" /></span>
+          <span className="min-w-0">Saisie du jour attendue : {mesSites.join(", ")}</span>
+        </button>}
       </div>
       {/* Demandes d'achat bien visibles (demande du 23/10/2026) */}
       {(aApprouver > 0 || (isAdmin && achats > 0)) && (
-        <button onClick={() => onVue(aApprouver ? "pieces" : "controle")} className="w-full rounded-2xl border-4 border-emerald-500 bg-emerald-50 p-3 text-left flex items-center gap-3 shadow-md">
-          <span className="text-3xl">🧾</span>
+        <button onClick={() => onVue(aApprouver ? "pieces" : "controle")} className="w-full rounded-2xl border-2 border-emerald-500 bg-gradient-to-br from-emerald-50 to-white p-3 text-left flex items-center gap-3 shadow-md">
+          <span className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0"><ShoppingCart className="w-5 h-5" /></span>
           <div className="flex-1"><div className="text-base font-black text-emerald-900 uppercase">Demandes d'achat à valider par vous : {aApprouver + achats}</div>
             <div className="text-xs text-emerald-800">Touchez pour ouvrir la liste et valider.</div></div>
           <span className="text-2xl font-black text-emerald-700">›</span>
         </button>
       )}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
         {tuiles.map(([k, titre, I, couleur, action], i) => (
-          <button key={k} onClick={action} className={`rounded-xl p-2.5 text-white bg-gradient-to-br ${couleur} shadow flex flex-col items-start gap-1 min-h-[76px] active:scale-[0.98]`}>
-            <span className="text-[10px] font-mono opacity-70">{String(i + 1).padStart(2, "0")}</span>
-            <I className="w-5 h-5" />
-            <span className="text-[11px] font-bold leading-tight text-left">{titre}</span>
+          <button key={k} onClick={action} className="relative rounded-2xl p-2.5 bg-white border border-slate-200 shadow-sm hover:shadow-md hover:border-ls-blue-200 transition-shadow flex flex-col items-start gap-1.5 min-h-[92px] active:scale-[0.98]">
+            <span className="absolute top-2 right-2 text-[9px] font-mono text-slate-400">{String(i + 1).padStart(2, "0")}</span>
+            <span className={`w-9 h-9 rounded-xl text-white bg-gradient-to-br ${couleur} shadow flex items-center justify-center`}><I className="w-[18px] h-[18px]" /></span>
+            <span className="text-[11px] font-bold leading-tight text-left text-slate-800">{titre}</span>
           </button>
         ))}
       </div>

@@ -15,6 +15,7 @@ import Scanner, { lireQr } from "./qr/Scanner";
 import Etiquettes from "./qr/Etiquettes";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
+import { Bandeau, ChiffreBandeau, BarreBas } from "./habillage";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
@@ -1221,7 +1222,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 235 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 236 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1883,8 +1884,27 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
   // Sort open tasks by oldest first (most urgent)
   const openSorted = [...openTasks].sort((a, b) => (a.ts || "").localeCompare(b.ts || ""));
 
+  const dateDuJour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return (
     <div className="p-4 space-y-4">
+      {/* Bandeau du jour (habillage du 09/11/2026) : mêmes chiffres que les anciennes cartes */}
+      <Bandeau>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75 first-letter:uppercase">{dateDuJour}</div>
+            <div className="text-xl font-black leading-tight truncate">Bonjour{me ? ` ${String(me).replace(/\s*\(.*\)\s*$/, "")}` : ""}</div>
+            <div className="text-xs text-white/80">Maintenance de la flotte</div>
+          </div>
+          <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><Wrench className="w-5 h-5" /></span>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="Aujourd'hui" valeur={todayCount} sous={todayCount > 1 ? "saisies" : "saisie"} />
+          <ChiffreBandeau libelle="Cette semaine" valeur={weekCount} sous={weekCount > 1 ? "saisies" : "saisie"} />
+          <ChiffreBandeau libelle="À fermer" valeur={openTasks.length} alerte={openTasks.length > 0}
+            sous={openTasks.length > 0 ? "Toucher pour voir" : "Rien à fermer"} onClick={openTasks.length > 0 ? onOpenTasks : undefined} />
+        </div>
+      </Bandeau>
+
       {tuiles}
 
       <button onClick={onNew}
@@ -1900,13 +1920,6 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
         <Lock className="w-4 h-4 text-ls-orange-300 ml-1" />
       </button>
 
-      <div className="grid grid-cols-3 gap-2">
-        <StatCard label="Aujourd'hui" value={todayCount} icon={Calendar} color="bg-ls-blue-600" />
-        <StatCard label="Cette semaine" value={weekCount} icon={HistoryIcon} color="bg-emerald-600" />
-        <StatCard label="À fermer" value={openTasks.length} icon={Lock}
-          color={openTasks.length > 0 ? "bg-red-600 animate-pulse" : "bg-slate-400"}
-          onClick={openTasks.length > 0 ? onOpenTasks : null} />
-      </div>
 
       {/* MES TÂCHES OUVERTES — section pinnée */}
       {myOpenTasks.length > 0 && (
@@ -1930,8 +1943,8 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
 
       {/* Other open tasks */}
       {openTasks.length > myOpenTasks.length && (
-        <section className="bg-white rounded-xl p-3 border border-slate-200">
-          <h3 className="font-bold text-slate-700 text-sm uppercase tracking-wide mb-2">
+        <section className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
+          <h3 className="flex items-center gap-2 font-black text-slate-700 text-sm uppercase tracking-wide mb-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />
             Autres tâches ouvertes ({openTasks.length - myOpenTasks.length})
           </h3>
           <div className="space-y-2">
@@ -1953,7 +1966,7 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
 
       <section>
         <div className="flex items-center justify-between mb-2 px-1">
-          <h2 className="font-bold text-slate-900 text-lg uppercase tracking-tight">Activité récente</h2>
+          <h2 className="flex items-center gap-2 font-black text-slate-900 text-lg tracking-tight"><span aria-hidden className="w-1 h-5 rounded-full bg-ls-orange-500" />Activité récente</h2>
           <button onClick={onSeeAll}
             className="text-sm text-ls-blue-600 font-bold hover:underline flex items-center gap-1">
             Tout voir <ChevronRight className="w-4 h-4" />
@@ -1966,22 +1979,6 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
         )}
       </section>
     </div>
-  );
-}
-
-function StatCard({ label, value, icon: Icon, color, onClick }) {
-  return (
-    <button onClick={onClick}
-      disabled={!onClick}
-      className={`bg-white rounded-xl p-3 shadow-sm border border-slate-200 text-left ${
-        onClick ? "hover:shadow-md transition-shadow cursor-pointer" : "cursor-default"
-      }`}>
-      <div className={`w-8 h-8 rounded-lg ${color} flex items-center justify-center mb-2`}>
-        <Icon className="w-4 h-4 text-white" strokeWidth={2.5} />
-      </div>
-      <div className="text-2xl font-black text-slate-900 leading-none">{value}</div>
-      <div className="text-xs text-slate-500 mt-1 font-medium">{label}</div>
-    </button>
   );
 }
 
@@ -7604,34 +7601,13 @@ function BottomNav({ view, setView, pendingCount = 0 }) {
     { id: "dispo", label: "Tableau", icon: Gauge },
     { id: "stock", label: "Stock", icon: Warehouse },
     { id: "control", label: "Contrôle", icon: ClipboardCheck, badge: pendingCount },
-    { id: "history", label: "Histo.", icon: HistoryIcon },
+    { id: "history", label: "Historique", icon: HistoryIcon },
     { id: "stats", label: "Stats", icon: BarChart3 },
   ];
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-ls-blue-700 text-white border-t border-ls-blue-800 shadow-2xl z-40">
-      <div className="max-w-5xl mx-auto grid grid-cols-6">
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          const active = view === t.id || (t.id === "home" && (view === "new" || view === "open"));
-          return (
-            <button key={t.id} onClick={() => setView(t.id)}
-              className={`relative py-3 flex flex-col items-center gap-1 transition-colors ${
-                active ? "text-ls-orange-400" : "text-ls-blue-200 hover:text-white"
-              }`}>
-              <div className="relative">
-                <Icon className={`w-5 h-5 ${active ? "" : "opacity-70"}`} strokeWidth={active ? 2.5 : 2} />
-                {t.badge > 0 && (
-                  <span className="absolute -top-2 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-ls-orange-500 text-white text-[10px] font-black flex items-center justify-center border border-ls-blue-700">
-                    {t.badge}
-                  </span>
-                )}
-              </div>
-              <span className="text-[10px] font-bold uppercase tracking-tight">{t.label}</span>
-              {active && <span className="absolute top-0 w-10 h-0.5 bg-ls-orange-400 rounded-b-full" />}
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+    <BarreBas large z="z-40" items={tabs.map((t) => ({
+      id: t.id, Icone: t.icon, libelle: t.label, badge: t.badge, onClick: () => setView(t.id),
+      actif: view === t.id || (t.id === "home" && (view === "new" || view === "open")),
+    }))} />
   );
 }
