@@ -2,6 +2,7 @@
 // Module Caisse : demandes de dépenses, circuit de validation, paiement, reçu.
 // Règles métier : functions/shared/caisse/ (mêmes fonctions que le serveur).
 // =============================================================
+import { Search } from "lucide-react";
 import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
@@ -435,12 +436,12 @@ function FiltresDateMontant({ dm, paye, onChange, onReinitialiser }) {
       onChange={(e) => set(k, e.target.value.replace(/\D/g, ""))} placeholder={k === "min" ? "Minimum" : "Maximum"} className={classeChamp} />
   );
   return (
-    <div className="rounded-xl border-2 border-slate-200 bg-white">
+    <div className="rounded-xl border border-slate-200 bg-slate-50">
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <button onClick={() => setOuvert((o) => !o)} className="flex items-center gap-1.5 text-sm font-bold text-ls-blue-700">
           <CalendarDays className="w-4 h-4" /> Filtrer par date et montant {filtreActif(dm) && <span className="w-2 h-2 rounded-full bg-ls-orange-500" />}
         </button>
-        <button onClick={onReinitialiser} className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 border border-slate-300">Réinitialiser</button>
+        <button onClick={onReinitialiser} className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 bg-white border border-slate-200">Réinitialiser</button>
       </div>
       {ouvert && (
         <div className="px-3 pb-3 space-y-2">
@@ -584,8 +585,13 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         <Tuile f="refuse" label="Rejetées" l={duMoisEn("refuse")} couleur={ETATS.refuse.couleur} />
       </div>
 
-      <div className="space-y-2">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <section className="rounded-2xl bg-white border border-slate-200 shadow-sm p-3 space-y-2.5">
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <input type="search" value={filtre.q} onChange={(e) => setFiltre((f) => ({ ...f, q: e.target.value }))}
+            placeholder="Rechercher (n°, objet, bénéficiaire, camion…)" className={`${classeChamp} pl-9`} />
+        </div>
+        <div className="-mx-3 px-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {FILTRES.map(([s, l]) => {
             const c = s === "paye" ? ETATS.justifiee.couleur : ETATS[s]?.couleur;
             return (
@@ -599,12 +605,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
             );
           })}
         </div>
-        <FiltresDateMontant dm={filtre.dm} paye={filtre.statut === "paye" || filtre.statut === "paye_attente"}
-          onChange={(dm) => setFiltre((f) => ({ ...f, dm }))}
-          onReinitialiser={() => setFiltre({ statut: "tous", site: "", service: "", q: "", dm: FILTRE_DATE_VIDE })} />
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <input type="search" value={filtre.q} onChange={(e) => setFiltre((f) => ({ ...f, q: e.target.value }))}
-            placeholder="Rechercher (n°, objet, bénéficiaire, camion…)" className={classeChamp} />
+        <div className="grid grid-cols-2 gap-2">
           <Select value={filtre.site} onChange={(e) => setFiltre((f) => ({ ...f, site: e.target.value }))} className={classeChamp} aria-label="Site">
             <option value="">Tous les sites</option>
             {config.sites.map((s) => <option key={s}>{s}</option>)}
@@ -615,7 +616,10 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
             {(config.services || []).map((x) => <option key={x.nom}>{x.nom}</option>)}
           </Select>
         </div>
-      </div>
+        <FiltresDateMontant dm={filtre.dm} paye={filtre.statut === "paye" || filtre.statut === "paye_attente"}
+          onChange={(dm) => setFiltre((f) => ({ ...f, dm }))}
+          onReinitialiser={() => setFiltre({ statut: "tous", site: "", service: "", q: "", dm: FILTRE_DATE_VIDE })} />
+      </section>
 
       {(filtreActif(filtre.dm) || filtre.statut !== "tous" || filtre.site || filtre.service || filtre.q) && duMois !== null && (
         <div className="rounded-2xl bg-ls-blue-50 border border-ls-blue-200 px-3 py-2 text-sm text-ls-blue-900 flex items-center justify-between gap-2">
@@ -681,7 +685,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
                     ) : carte}
                     {/* Demande du 21/10/2026 : bouton de validation visible directement sur la demande */}
                     {v && <button onClick={() => { setChoix([d.id]); setConfirmer(true); }} disabled={!navigator.onLine}
-                      className="w-full py-2 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Valider {d.num}</button>}
+                      className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm"><Check className="w-4 h-4" /> Valider {d.num}</button>}
                   </div>
                 );
               })}

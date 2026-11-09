@@ -12,6 +12,7 @@ import VerrouModule from "../VerrouModule";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, BoutonPdf, formatDateHeure } from "../caisse/ui";
 import { EnTetePage, Bandeau, ChiffreBandeau, BarreBas } from "../habillage";
+import { EnTeteFiche, GrilleInfos, HistoriqueFiche, TitreSection } from "../vuesFiche";
 import { nouveauDocument } from "../caisse/pdf";
 import { formatF } from "../../functions/shared/caisse/outils.js";
 import {
@@ -334,25 +335,36 @@ export function FicheOperation({ op, u, cfg, ops, onToast, onClose }) {
   ].filter(([, x]) => x);
   return (
     <Fenetre titre={`${CATEGORIES[op.categorie].nom} — ${tiersOp(op)}`} onClose={onClose}>
-      <div className="flex items-center gap-2 mb-2"><Pastille op={op} />{op.origine && <span className="text-xs text-slate-600">Repris de la Caisse : demande {op.origine.num} ({op.origine.mode})</span>}</div>
-      {op.doublons?.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs p-2 mb-2">⚠ Même numéro de chèque saisi {op.doublons.length} autre(s) fois pour cette banque.</div>}
-      {op.aCompleter?.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs p-2 mb-2">À compléter : {op.aCompleter.join(", ")}.</div>}
-      <div className="text-sm divide-y divide-slate-100 mb-3">{lignes.map(([l, x]) => <div key={l} className="flex justify-between gap-3 py-1"><span className="text-slate-500">{l}</span><b className="text-right">{x}</b></div>)}</div>
-      {op.rejet && <p className="text-xs text-red-700 mb-2">Rejet : {op.rejet.motif}</p>}
-      {op.annulation && <p className="text-xs text-slate-600 mb-2">Annulation : {op.annulation.motif} ({op.annulation.par?.nom})</p>}
-      <div className="mb-3">
-        <div className="text-xs font-bold text-slate-500 uppercase mb-1">Pièces</div>
-        {(op.pieces || []).map((p) => <button key={p.path} onClick={() => ouvrir(p)} className="text-sm text-ls-blue-700 font-bold flex items-center gap-1"><Eye className="w-4 h-4" /> {p.nom}</button>)}
-        {op.origine?.photo && <a href={op.origine.photo} target="_blank" rel="noreferrer" className="text-sm text-ls-blue-700 font-bold flex items-center gap-1"><Eye className="w-4 h-4" /> Preuve de paiement (Caisse)</a>}
-        {!op.pieces?.length && !op.origine?.photo && <p className="text-xs text-slate-500">Aucune pièce.</p>}
+      {/* Habillage du 09/11/2026 : en-tête de fiche, informations en tuiles, historique en ligne de temps (mêmes données) */}
+      <div className="space-y-3">
+        <EnTeteFiche Icone={ICONES[op.categorie] || Receipt} surTitre={`${CATEGORIES[op.categorie].nom}${op.mode ? ` · ${MODES[op.mode] || op.mode}` : ""}`}
+          numero={op.numero || op.reference || (op.categorie === "fournisseur" || op.categorie === "client" ? "N° à compléter" : "")} montant={formatF(op.montant)} couleur={statutDe(op).couleur}
+          etiquette={<Pastille op={op} />} titre={tiersOp(op)}
+          meta={[op.origine && `Repris de la Caisse · ${op.origine.num}`, banqueDe(cfg, op.banque)?.nom]}>
+          {op.doublons?.length > 0 && <div className="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs px-3 py-2 flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />Même numéro de chèque saisi {op.doublons.length} autre(s) fois pour cette banque.</div>}
+          {op.aCompleter?.length > 0 && <div className="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs px-3 py-2 flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /><span>À compléter : <b>{op.aCompleter.join(", ")}</b>.</span></div>}
+          {op.rejet && <div className="rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs px-3 py-2">Rejet : {op.rejet.motif}</div>}
+          {op.annulation && <div className="rounded-xl bg-slate-100 text-slate-700 text-xs px-3 py-2">Annulation : {op.annulation.motif} ({op.annulation.par?.nom})</div>}
+        </EnTeteFiche>
+        <GrilleInfos items={lignes.filter(([l]) => l !== "Montant")} />
+        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+          <TitreSection compteur={(op.pieces || []).length + (op.origine?.photo ? 1 : 0)}>Pièces</TitreSection>
+          <div className="flex flex-wrap gap-2">
+            {(op.pieces || []).map((p) => <button key={p.path} onClick={() => ouvrir(p)} className="px-3 py-2 rounded-xl bg-ls-blue-50 hover:bg-ls-blue-100 text-sm text-ls-blue-800 font-bold flex items-center gap-1.5"><Paperclip className="w-4 h-4" /> {p.nom}</button>)}
+            {op.origine?.photo && <a href={op.origine.photo} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-ls-blue-50 hover:bg-ls-blue-100 text-sm text-ls-blue-800 font-bold flex items-center gap-1.5"><Eye className="w-4 h-4" /> Preuve de paiement (Caisse)</a>}
+            {!op.pieces?.length && !op.origine?.photo && <p className="text-xs text-slate-500">Aucune pièce.</p>}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {actions.map(([k]) => <button key={k} onClick={() => setAction(k)} className={`py-2.5 rounded-xl text-sm font-black ${k === "annuler" || k === "rejeter" ? "bg-white border border-slate-300 text-slate-700" : "bg-ls-blue-700 text-white shadow-sm"}`}>{LIBELLES_ACTION[k]}</button>)}
+          <button onClick={() => setPiece(true)} className="py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 flex items-center justify-center gap-1.5"><Paperclip className="w-4 h-4" /> Joindre une pièce</button>
+          {peutGererFin(u) && op.statut !== "annule" && <button onClick={() => setModif(true)} className="py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700">Modifier</button>}
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+          <TitreSection>Historique</TitreSection>
+          <HistoriqueFiche lignes={(op.histo || []).slice().reverse().map((h) => ({ quand: formatDateHeure(h.at), titre: h.action, par: h.par?.nom, note: h.note }))} />
+        </div>
       </div>
-      <div className="flex flex-wrap gap-1.5 mb-3">
-        {actions.map(([k]) => <button key={k} onClick={() => setAction(k)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${k === "annuler" || k === "rejeter" ? "bg-slate-200 text-slate-800" : "bg-ls-blue-700 text-white"}`}>{LIBELLES_ACTION[k]}</button>)}
-        <button onClick={() => setPiece(true)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Joindre une pièce</button>
-        {peutGererFin(u) && op.statut !== "annule" && <button onClick={() => setModif(true)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Modifier</button>}
-      </div>
-      <div className="text-xs font-bold text-slate-500 uppercase mb-1">Historique</div>
-      {(op.histo || []).slice().reverse().map((h, i) => <div key={i} className="text-xs py-0.5"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
       {action && <FenetreAction op={op} action={action} cfg={cfg} onToast={onToast} onClose={() => setAction(null)} />}
       {modif && <FenetreOperation u={u} categorie={op.categorie} cfg={cfg} ops={ops} initial={op} onToast={onToast} onClose={() => setModif(false)} />}
       {piece && <FenetrePiece op={op} onToast={onToast} onClose={() => setPiece(false)} />}
