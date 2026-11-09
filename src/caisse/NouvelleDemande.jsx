@@ -27,7 +27,7 @@ import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } 
 import { IconeType, Champ, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 import { corrigerChamps } from "../correction.js";
-import { EnTetePage } from "../habillage";
+import { EnTetePage, ValeurAjustee } from "../habillage";
 
 // Habillage du 09/11/2026 : section numérotée (apparence seulement, même contenu que l'ancienne Carte)
 function Section({ n, titre, sous, children }) {
@@ -310,7 +310,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><IconeType nom={t.icon} className="w-6 h-6" /></span>
         <div className="min-w-0 flex-1">
           <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">{t.nom || "Nature à choisir"}</div>
-          <div className="text-2xl font-black leading-tight whitespace-nowrap">{formatF(v.total)}</div>
+          <ValeurAjustee className="text-2xl font-black leading-tight">{formatF(v.total)}</ValeurAjustee>
           <div className="text-[11px] text-white/80 truncate">{(f.sites || []).join(", ") || "Site à choisir"} · {f.mode}</div>
         </div>
         <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-black whitespace-nowrap ${ctl.bloquant ? "bg-red-500 text-white" : "bg-emerald-400 text-emerald-950"}`}>

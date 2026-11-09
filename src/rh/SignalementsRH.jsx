@@ -60,7 +60,7 @@ function PiecesJointes({ pieces, setPieces, max = 3, onToast, libelle = "Photos 
     <Champ label={libelle}>
       <div className="flex flex-wrap gap-2 items-center">
         {pieces.map((p, i) => (
-          <span key={p.path} className="px-2 py-1 rounded-lg bg-slate-100 text-xs flex items-center gap-1"><Paperclip className="w-3 h-3" />{p.nom || `Pièce ${i + 1}`}
+          <span key={p.path} className="px-2 py-1 rounded-full bg-slate-100 text-xs flex items-center gap-1"><Paperclip className="w-3 h-3" />{p.nom || `Pièce ${i + 1}`}
             <button type="button" onClick={() => setPieces((l) => l.filter((x) => x.path !== p.path))} className="text-red-600 font-bold ml-1">×</button></span>
         ))}
         {pieces.length < max && (
@@ -94,13 +94,13 @@ export function EmettreSignalementRH({ u, contextes, personnes, siteDefaut = "",
   const mes = [...(mesSig || []), ...(mesCou || [])].sort((a, b) => b.at - a.at);
   return (
     <div className="space-y-4">
-      {onRetour && <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>}
+      {onRetour && <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>}
       <h2 className="text-xl font-black text-ls-blue-700">Signaler au service RH</h2>
       <Carte titre="Nouveau">
         <div className="grid grid-cols-3 gap-1.5">
           {Object.entries(SORTES_SIGNALEMENT).map(([k, s]) => (
             <button key={k} type="button" onClick={() => set("sorte", k)}
-              className={`py-2.5 px-1 rounded-lg text-xs font-bold border-2 ${f.sorte === k ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white text-slate-700 border-slate-200"}`}>{s.icone} {s.libelle}</button>
+              className={`py-2.5 px-1 rounded-2xl text-xs font-bold border-2 transition ${f.sorte === k ? "bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white border-ls-blue-600 shadow-md" : "bg-white text-slate-700 border-slate-200 shadow-sm"}`}>{s.icone} {s.libelle}</button>
           ))}
         </div>
         <p className="text-xs text-slate-500">{SORTES_SIGNALEMENT[f.sorte].aide}</p>
@@ -120,7 +120,7 @@ export function EmettreSignalementRH({ u, contextes, personnes, siteDefaut = "",
         </Champ>
         <PiecesJointes pieces={photos} setPieces={setPhotos} onToast={onToast} />
         {erreur && f.cle && <p className="text-xs font-bold text-amber-800">{erreur}</p>}
-        <button disabled={!!erreur || envoi} onClick={envoyer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Envoyer au service RH"}</button>
+        <button disabled={!!erreur || envoi} onClick={envoyer} className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Envoyer au service RH"}</button>
         <p className="text-[11px] text-slate-500">Le service RH le reçoit tout de suite (notification). Vous voyez ci-dessous ce que vous avez envoyé et sa suite.</p>
       </Carte>
       <Carte titre={`Mes envois (${mes.length})`}>
@@ -153,9 +153,9 @@ export function SignalementsRH({ personnes, onToast }) {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-black text-ls-blue-700">Signalements et courriers</h2>
-      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+      <div className="grid grid-cols-3 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         {[["recus", `Reçus${ouverts ? ` (${ouverts})` : ""}`], ["courriers", `Courriers${attendues ? ` (${attendues})` : ""}`], ["compteurs", "Par personne"]].map(([k, l]) => (
-          <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-lg font-bold text-xs sm:text-sm ${onglet === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
+          <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-full font-bold text-xs sm:text-sm transition ${onglet === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>{l}</button>
         ))}
       </div>
       {onglet === "recus" && <Recus sigs={sigs} onFiche={(x) => setFiche({ col: "sig", x })} />}
@@ -205,8 +205,8 @@ function Courriers({ cous, onFiche, onNouveau }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => onNouveau("explication")} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Demande d'explication</button>
-        <button onClick={() => onNouveau("avertissement")} className="py-2.5 rounded-xl bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Lettre d'avertissement</button>
+        <button onClick={() => onNouveau("explication")} className="py-2.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Demande d'explication</button>
+        <button onClick={() => onNouveau("avertissement")} className="py-2.5 rounded-full bg-gradient-to-r from-red-700 to-red-500 text-white font-black shadow-md text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Lettre d'avertissement</button>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Select value={sorte} onChange={(e) => setSorte(e.target.value)} className={classeChamp} aria-label="Type"><option value="">Tous les courriers</option>{Object.entries(SORTES_COURRIER).map(([k, s]) => <option key={k} value={k}>{s.libelle}</option>)}</Select>
@@ -241,7 +241,7 @@ function Compteurs({ cous }) {
       </div>
       <div className="grid grid-cols-3 gap-2">
         {Object.entries(POPULATIONS).map(([k, l]) => (
-          <div key={k} className="rounded-xl bg-white border border-slate-200 p-2.5">
+          <div key={k} className="rounded-2xl bg-white border border-slate-200 shadow-sm p-2.5">
             <div className="text-[11px] font-bold uppercase text-slate-500">{l}</div>
             <div className="text-lg font-black text-red-700">{totaux[k].avertissement} <span className="text-xs font-bold text-slate-500">avertissement(s)</span></div>
             <div className="text-sm font-bold text-ls-blue-800">{totaux[k].explication} <span className="text-xs text-slate-500">demande(s) d'explication</span></div>
@@ -263,7 +263,7 @@ function Compteurs({ cous }) {
 const COULEUR_STATUT = { recu: "#F59E0B", en_cours: "#2E78D0", clos: "#00B050", emise: "#F59E0B", repondue: "#2E78D0", remise: "#2E78D0", close: "#00B050" };
 const couleurFiche = (x) => (x.annule ? "#7F7F7F" : COULEUR_STATUT[x.statut] || "#2E78D0");
 const Pieces = ({ liste }) => (liste || []).length ? (
-  <div className="flex flex-wrap gap-2">{liste.map((p, i) => <a key={p.path || i} href={p.url} target="_blank" rel="noreferrer" className="px-2 py-1 rounded-lg bg-slate-100 text-xs font-bold text-ls-blue-700 flex items-center gap-1"><Paperclip className="w-3 h-3" />{p.nom || `Pièce ${i + 1}`}</a>)}</div>
+  <div className="flex flex-wrap gap-2">{liste.map((p, i) => <a key={p.path || i} href={p.url} target="_blank" rel="noreferrer" className="px-2 py-1 rounded-full bg-slate-100 text-xs font-bold text-ls-blue-700 flex items-center gap-1"><Paperclip className="w-3 h-3" />{p.nom || `Pièce ${i + 1}`}</a>)}</div>
 ) : null;
 
 function FicheSignalement({ s, cous, onToast, onClose, onCourrier }) {
@@ -290,8 +290,8 @@ function FicheSignalement({ s, cous, onToast, onClose, onCourrier }) {
       {s.statut !== "clos" && (<>
         <Champ label="Note / décision"><textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
         <div className="grid grid-cols-2 gap-2">
-          {s.statut === "recu" && <button disabled={envoi} onClick={() => agir("prendre", "Pris en charge")} className="py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">Prendre en charge</button>}
-          <button disabled={envoi || note.trim().length < 4} onClick={() => agir("noter", "Note ajoutée")} className="py-2.5 rounded-lg bg-slate-100 disabled:opacity-50 font-bold text-sm">Ajouter la note</button>
+          {s.statut === "recu" && <button disabled={envoi} onClick={() => agir("prendre", "Pris en charge")} className="py-2.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm font-bold text-sm">Prendre en charge</button>}
+          <button disabled={envoi || note.trim().length < 4} onClick={() => agir("noter", "Note ajoutée")} className="py-2.5 rounded-full bg-slate-100 disabled:opacity-50 font-bold text-sm">Ajouter la note</button>
           <button disabled={envoi || note.trim().length < 4} onClick={() => agir("clore", "Signalement clos")} className="py-2.5 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm">Clore avec cette décision</button>
         </div>
         {s.sorte === "signalement" && !s.courrierId && (
@@ -333,8 +333,8 @@ function FicheCourrier({ c, onToast, onClose }) {
         <PiecesJointes pieces={doc} setPieces={setDoc} max={1} onToast={onToast} libelle="Document (réponse écrite, courrier signé)" />
         <div className="grid grid-cols-3 gap-2">
           <button disabled={envoi || (note.trim().length < 4 && !doc.length)} onClick={() => agir("repondre", "Réponse enregistrée")} className="py-2.5 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-xs">Enregistrer la réponse</button>
-          {c.statut !== "close" && <button disabled={envoi} onClick={() => agir("classer", "Courrier classé")} className="py-2.5 rounded-lg bg-emerald-600 text-white font-bold text-xs">Classer</button>}
-          <button disabled={envoi || note.trim().length < 4} onClick={() => agir("annuler", "Courrier annulé")} className="py-2.5 rounded-lg bg-slate-100 disabled:opacity-50 text-red-700 font-bold text-xs">Annuler (motif)</button>
+          {c.statut !== "close" && <button disabled={envoi} onClick={() => agir("classer", "Courrier classé")} className="py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold shadow-sm font-bold text-xs">Classer</button>}
+          <button disabled={envoi || note.trim().length < 4} onClick={() => agir("annuler", "Courrier annulé")} className="py-2.5 rounded-full bg-slate-100 disabled:opacity-50 text-red-700 font-bold text-xs">Annuler (motif)</button>
         </div>
       </>)}
     </Fenetre>
@@ -350,7 +350,7 @@ function NouveauCourrier({ sorte: sorteInit, signalement, personnes, onToast, on
   return (
     <Fenetre titre={SORTES_COURRIER[f.sorte]?.libelle || "Courrier"} onClose={onClose}>
       <div className="grid grid-cols-2 gap-1.5">
-        {Object.entries(SORTES_COURRIER).map(([k, s]) => <button key={k} type="button" onClick={() => set("sorte", k)} className={`py-2 rounded-lg text-xs font-bold border-2 ${f.sorte === k ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white border-slate-200"}`}>{s.libelle}</button>)}
+        {Object.entries(SORTES_COURRIER).map(([k, s]) => <button key={k} type="button" onClick={() => set("sorte", k)} className={`py-2 rounded-full text-xs font-bold border-2 transition ${f.sorte === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white border-ls-blue-600 shadow" : "bg-white border-slate-200"}`}>{s.libelle}</button>)}
       </div>
       {signalement && <p className="text-xs text-slate-600">Lié au signalement du {jour(signalement.date)} ({signalement.site}).</p>}
       <Champ label="Personne" requis><ChoixPersonne personnes={personnes} value={f.cle} onChange={(v) => set("cle", v)} /></Champ>
@@ -362,7 +362,7 @@ function NouveauCourrier({ sorte: sorteInit, signalement, personnes, onToast, on
       <Champ label="Texte du courrier"><textarea rows={5} value={f.texte} onChange={(e) => set("texte", e.target.value)} className={classeChamp} /></Champ>
       <PiecesJointes pieces={doc} setPieces={setDoc} max={1} onToast={onToast} libelle="Courrier signé (photo ou PDF, facultatif)" />
       <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); if (await commande(onToast, "enregistrerCourrierRH", { ...f, signalementId: signalement?.id || null, document: doc[0] || null }, "Courrier enregistré")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }

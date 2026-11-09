@@ -11,7 +11,7 @@ import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, BoutonPdf, formatDateHeure } from "../caisse/ui";
-import { EnTetePage, Bandeau, ChiffreBandeau, BarreBas } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BarreBas, ValeurAjustee } from "../habillage";
 import { EnTeteFiche, GrilleInfos, HistoriqueFiche, TitreSection } from "../vuesFiche";
 import { nouveauDocument } from "../caisse/pdf";
 import { formatF } from "../../functions/shared/caisse/outils.js";
@@ -143,7 +143,7 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
         <div className="flex items-end justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">Du {jourFr(du)} au {jourFr(au)}</div>
-            <div className="text-2xl font-black leading-tight whitespace-nowrap">{formatF(total)}</div>
+            <ValeurAjustee className="text-2xl font-black leading-tight">{formatF(total)}</ValeurAjustee>
             <div className="text-xs text-white/80">{comptees.length} opération(s) comptée(s), hors annulées et rejetées</div>
           </div>
           <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">{React.createElement(ICONES[categorie], { className: "w-5 h-5" })}</span>
@@ -420,7 +420,7 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
   const Tuile = ({ titre, montant, sous, liste, couleur = "bg-slate-50 border border-slate-200 text-slate-900", signe = "" }) => (
     <button disabled={!liste} onClick={() => liste && setDetail({ titre, liste })} className={`rounded-2xl p-3 text-left min-w-0 ${liste ? "hover:shadow-md transition-shadow" : ""} ${couleur}`}>
       <div className="text-[11px] font-bold uppercase opacity-80 leading-tight">{titre}</div>
-      <div className="text-lg font-black whitespace-nowrap">{signe}{formatF(montant)}</div>
+      <ValeurAjustee className="text-lg font-black">{signe}{formatF(montant)}</ValeurAjustee>
       {sous && <div className="text-[10px] opacity-80 leading-tight">{sous}</div>}
     </button>
   );
@@ -447,7 +447,7 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[11px] font-bold uppercase tracking-wide text-white/75 truncate">Solde actuel — {banque.nom}</div>
-              <div className={`text-3xl font-black leading-tight whitespace-nowrap ${t.actuel < 0 ? "text-red-200" : ""}`}>{formatF(t.actuel)}</div>
+              <ValeurAjustee className={`text-3xl font-black leading-tight ${t.actuel < 0 ? "text-red-200" : ""}`}>{formatF(t.actuel)}</ValeurAjustee>
               <div className="text-xs text-white/80">Départ {formatF(t.depart)} le {jourFr(t.dateDepart)}</div>
             </div>
             <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><Landmark className="w-5 h-5" /></span>

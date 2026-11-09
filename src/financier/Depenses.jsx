@@ -5,7 +5,7 @@
 // =============================================================
 import React, { useEffect, useState } from "react";
 import { Loader2, AlertTriangle, ChevronLeft, Eye, PieChart, Wrench, Truck, Tags, FileText } from "lucide-react";
-import { EnTetePage, Bandeau } from "../habillage";
+import { EnTetePage, Bandeau, ValeurAjustee } from "../habillage";
 import { Carte, Fenetre, classeChamp, BoutonPdf, EtiquetteEtat, Visionneuse } from "../caisse/ui";
 import { nouveauDocument } from "../caisse/pdf";
 import { suivreDemandesParPlage } from "../caisse/caisse-service";
@@ -128,7 +128,7 @@ export function TableauDepenses({ u, cfg, onToast }) {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">Total général LS — {t.nb} dépense(s)</div>
-            <div className="text-3xl font-black leading-tight whitespace-nowrap">{formatF(t.total)}</div>
+            <ValeurAjustee className="text-3xl font-black leading-tight">{formatF(t.total)}</ValeurAjustee>
             <div className="text-xs text-white/80">{p.du === p.au ? `Le ${jourFr(p.du)}` : `Du ${jourFr(p.du)} au ${jourFr(p.au)}`} · seuil {formatF(seuil)} par service</div>
           </div>
           <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><PieChart className="w-5 h-5" /></span>
@@ -144,7 +144,7 @@ export function TableauDepenses({ u, cfg, onToast }) {
           <button key={s.service} onClick={() => setListe({ titre: `${s.service} — ${formatF(s.total)}`, demandes: s.demandes })}
             className={`rounded-2xl p-3 text-left shadow-sm min-w-0 ${s.alerte ? "bg-gradient-to-br from-red-600 to-red-500 text-white" : "bg-white border border-slate-200 text-slate-900 hover:border-ls-blue-300"}`}>
             <div className="text-[11px] font-bold uppercase opacity-90 flex items-center gap-1.5"><span className={`w-2 h-2 rounded-full shrink-0 ${COULEURS_SERVICES[t.services.filter((x) => x.total > 0).indexOf(s) % COULEURS_SERVICES.length] || "bg-slate-300"}`} />{s.service}</div>
-            <div className="text-lg font-black whitespace-nowrap">{formatF(s.total)}</div>
+            <ValeurAjustee className="text-lg font-black">{formatF(s.total)}</ValeurAjustee>
             <div className="text-[11px] opacity-80">{String(s.part).replace(".", ",")} % · {s.nb} dépense(s)</div>
             <div className={`mt-1.5 h-1.5 rounded-full overflow-hidden ${s.alerte ? "bg-white/25" : "bg-slate-100"}`}><div className={`h-full rounded-full ${s.alerte ? "bg-white" : "bg-ls-blue-500"}`} style={{ width: `${Math.min(100, seuil ? (s.total / seuil) * 100 : 0)}%` }} /></div>
             {s.alerte && <div className="text-[11px] font-black mt-0.5 flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> {PERIODES_DEPENSES[p.type].alerte}</div>}
@@ -183,7 +183,7 @@ export function DepensesMaintenance({ onBack }) {
       <ChoixPeriode p={p} />
       <button onClick={() => setListe({ titre: `Maintenance — ${formatF(s.total)}`, demandes: s.demandes })} className={`w-full rounded-3xl p-4 text-left text-white shadow-lg space-y-2 ${s.alerte ? "bg-gradient-to-br from-red-600 to-red-500" : "bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500"}`}>
         <div className="text-[11px] font-bold uppercase text-white/75">Total maintenance — {s.nb} dépense(s)</div>
-        <div className="text-3xl font-black leading-tight whitespace-nowrap">{formatF(s.total)}</div>
+        <ValeurAjustee className="text-3xl font-black leading-tight">{formatF(s.total)}</ValeurAjustee>
         <div className="h-2 rounded-full bg-white/20 overflow-hidden"><div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, seuil ? (s.total / seuil) * 100 : 0)}%` }} /></div>
         <div className="text-[11px] text-white/85 flex items-center gap-1">{s.alerte && <AlertTriangle className="w-3.5 h-3.5" />}Seuil {formatF(seuil)}{s.alerte ? ` · ${PERIODES_DEPENSES[p.type].alerte}` : ""}</div>
       </button>

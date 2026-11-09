@@ -51,7 +51,7 @@ function Proposer({ lot, onFait, onClose, onToast }) {
       {apres !== null && <p className="text-sm text-slate-700">{f(avant)} → {f(apres)} : {apres > avant ? `complément de ${f(apres - avant)}` : apres < avant ? `${f(avant - apres)} à rembourser` : "aucun changement"}.</p>}
       <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <Champ label="Preuve (photo)"><input type="file" accept="image/*" onChange={(e) => setPreuve(e.target.files?.[0] || null)} className={classeChamp} /></Champ>
-      <button disabled={enCours || !l || !valeur || apres === avant || motif.trim().length < 4} onClick={envoyer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Envoyer à la Finance</button>
+      <button disabled={enCours || !l || !valeur || apres === avant || motif.trim().length < 4} onClick={envoyer} className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">Envoyer à la Finance</button>
     </Fenetre>
   );
 }
@@ -77,8 +77,8 @@ function Decider({ a, modes, onAction, onClose }) {
       )}
       <Champ label="Note (obligatoire pour refuser)"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <div className="grid grid-cols-2 gap-2">
-        <button disabled={motif.trim().length < 4} onClick={() => onAction("decider", { decision: "refuser", motif })} className="py-3 rounded-lg bg-white border-2 border-red-300 disabled:border-slate-200 disabled:text-slate-400 text-red-700 font-bold text-sm">Refuser</button>
-        <button disabled={complement && !mode} onClick={() => onAction("decider", { decision: "valider", motif, mode, wave })} className="py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Valider</button>
+        <button disabled={motif.trim().length < 4} onClick={() => onAction("decider", { decision: "refuser", motif })} className="py-3 rounded-full bg-white border-2 border-red-300 disabled:border-slate-200 disabled:text-slate-400 text-red-700 font-bold text-sm">Refuser</button>
+        <button disabled={complement && !mode} onClick={() => onAction("decider", { decision: "valider", motif, mode, wave })} className="py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">Valider</button>
       </div>
     </Fenetre>
   );
@@ -98,11 +98,11 @@ function Rembourser({ a, codeRequis, direction, onAction, onClose }) {
         </Select>
       </Champ>
       {codeRequis && <Champ label="Votre code personnel" requis><input type="password" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} className={classeChamp} /></Champ>}
-      <button disabled={codeRequis && code.length < 4} onClick={() => onAction("rembourser", { compte, code })} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Argent reçu</button>
+      <button disabled={codeRequis && code.length < 4} onClick={() => onAction("rembourser", { compte, code })} className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">Argent reçu</button>
       {direction && (
         <>
           <Champ label="Motif de l'abandon"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
-          <button disabled={motif.trim().length < 4} onClick={() => onAction("abandonner", { motif })} className="w-full py-2.5 rounded-lg bg-white border-2 border-red-300 disabled:border-slate-200 disabled:text-slate-400 text-red-700 font-bold text-sm">Abandonner le remboursement</button>
+          <button disabled={motif.trim().length < 4} onClick={() => onAction("abandonner", { motif })} className="w-full py-2.5 rounded-full bg-white border-2 border-red-300 disabled:border-slate-200 disabled:text-slate-400 text-red-700 font-bold text-sm">Abandonner le remboursement</button>
         </>
       )}
     </Fenetre>
@@ -126,11 +126,11 @@ export default function CorrectionsRations({ lot, enLigne, onFait, onToast }) {
           <div className="text-xs text-slate-600">{a.rejete ? "Complément rejeté en Caisse : rien n'est changé" : ETATS_AJUSTEMENT[a.etat]} · {a.motif} · par {a.demandeur?.nom}</div>
           {a.complementNum && <div className="text-xs text-slate-600">Lot de complément {a.complementNum}, à suivre dans la liste des lots.</div>}
           {a.preuve?.url && <a href={a.preuve.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-ls-blue-700">Voir la preuve</a>}
-          {enLigne && a.etat === "proposee" && peut.decider && a.demandeur?.uid !== peut.uid && <button onClick={() => setFenetre({ k: "decider", a })} className="block mt-1 px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">Décider</button>}
-          {enLigne && a.etat === "a_rembourser" && peut.confirmer && <button onClick={() => setFenetre({ k: "rembourser", a })} className="block mt-1 px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">Remboursement</button>}
+          {enLigne && a.etat === "proposee" && peut.decider && a.demandeur?.uid !== peut.uid && <button onClick={() => setFenetre({ k: "decider", a })} className="block mt-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold shadow-sm">Décider</button>}
+          {enLigne && a.etat === "a_rembourser" && peut.confirmer && <button onClick={() => setFenetre({ k: "rembourser", a })} className="block mt-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold shadow-sm">Remboursement</button>}
         </div>
       ))}
-      {peut.corriger && enLigne && <button onClick={() => setFenetre({ k: "proposer" })} className="w-full mt-2 py-2.5 rounded-lg bg-white border-2 border-ls-blue-700 text-ls-blue-700 font-bold text-sm">Proposer une correction</button>}
+      {peut.corriger && enLigne && <button onClick={() => setFenetre({ k: "proposer" })} className="w-full mt-2 py-2.5 rounded-full bg-white border-2 border-ls-blue-700 text-ls-blue-700 font-bold text-sm">Proposer une correction</button>}
       {fenetre?.k === "proposer" && <Proposer lot={lot} onFait={async () => { setFenetre(null); await onFait(); }} onClose={() => setFenetre(null)} onToast={onToast} />}
       {fenetre?.k === "decider" && <Decider a={fenetre.a} modes={lot.modes} onAction={(s, d) => action(fenetre.a, s, d)} onClose={() => setFenetre(null)} />}
       {fenetre?.k === "rembourser" && <Rembourser a={fenetre.a} codeRequis={peut.codeRequis} direction={peut.direction} onAction={(s, d) => action(fenetre.a, s, d)} onClose={() => setFenetre(null)} />}

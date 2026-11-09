@@ -3,6 +3,7 @@
 // encadrés, très explicites ») : « À VOUS DE VALIDER » en vert, avec l'étape, ce qu'il faut vérifier et de grands
 // boutons ; « EN ATTENTE DE … » en orange quand c'est à quelqu'un d'autre.
 // =============================================================
+import { ValeurAjustee } from "./habillage";
 import React from "react";
 
 export function EncadreAValider({ etape, montant, consignes, children }) {
@@ -14,7 +15,7 @@ export function EncadreAValider({ etape, montant, consignes, children }) {
           <div className="text-base font-black uppercase tracking-wide text-emerald-800">À vous de valider</div>
           {etape && <div className="text-sm font-bold text-emerald-900">Étape : {etape}</div>}
         </div>
-        {montant && <div className="text-lg font-black text-emerald-900 whitespace-nowrap">{montant}</div>}
+        {montant && <ValeurAjustee className="text-lg font-black text-emerald-900">{montant}</ValeurAjustee>}
       </div>
       <p className="text-sm text-slate-700">{consignes || "Vérifiez la demande ci-dessous, puis choisissez : Valider (elle passe à l'étape suivante), Renvoyer pour correction ou Refuser (motif obligatoire)."}</p>
       <div className="grid gap-2">{children}</div>

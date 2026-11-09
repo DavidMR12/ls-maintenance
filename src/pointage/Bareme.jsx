@@ -41,7 +41,7 @@ export default function Bareme({ onToast }) {
         <Tableau colonnes={colonnes} lignes={[...d.baremes].reverse()} cle={(b) => b.depuis} />
         <p className="text-xs text-slate-600 mt-2">Réduit : repos, malade sur site, demi-journée, journée mixte, mission, exception sans camion validée.</p>
         {d.baremes.filter(annulable).map((b) => (
-          <button key={b.depuis} disabled={enCours} onClick={() => envoyer({ annuler: b.depuis }, "✅ Barème annulé")} className="w-full mt-2 py-2.5 rounded-lg bg-white border-2 border-red-300 text-red-700 font-bold text-sm">Annuler le barème du {jourFr(b.depuis)}</button>
+          <button key={b.depuis} disabled={enCours} onClick={() => envoyer({ annuler: b.depuis }, "✅ Barème annulé")} className="w-full mt-2 py-2.5 rounded-full bg-white border-2 border-red-300 text-red-700 font-bold text-sm">Annuler le barème du {jourFr(b.depuis)}</button>
         ))}
       </Carte>
       {d.peutModifier ? (
@@ -53,9 +53,9 @@ export default function Bareme({ onToast }) {
           </div>
           <Champ label="Motif" requis><input value={v.motif} onChange={(e) => setV({ ...v, motif: e.target.value })} className={classeChamp} /></Champ>
           <p className="text-xs text-slate-600">Le changement s'applique aux journées à partir de cette date. Les journées passées et les lots déjà envoyés ne changent pas.</p>
-          <button disabled={enCours || !v.depuis || !v.plein || !v.reduit || v.motif.trim().length < 4} onClick={() => envoyer(v, "✅ Barème enregistré")} className="w-full py-3 rounded-lg bg-ls-orange-500 disabled:bg-slate-300 text-white font-black text-sm">Enregistrer le barème</button>
+          <button disabled={enCours || !v.depuis || !v.plein || !v.reduit || v.motif.trim().length < 4} onClick={() => envoyer(v, "✅ Barème enregistré")} className="w-full py-3 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">Enregistrer le barème</button>
         </Carte>
-      ) : <p className="text-sm text-slate-600">Seule la Direction peut changer le barème.</p>}
+      ) : <p className="rounded-xl bg-ls-blue-50/60 border border-ls-blue-100 px-3 py-2 text-sm text-slate-600">Seule la Direction peut changer le barème.</p>}
       {d.journal.length > 0 && (
         <Carte titre="Journal des changements">
           <Tableau colonnes={[{ titre: "Date", rendu: (x) => new Date(x.at).toLocaleDateString("fr-FR") }, { titre: "Action", rendu: (x) => (x.action === "ajout" ? "Ajout" : "Annulation") }, { titre: "Barème", rendu: (x) => `${jourFr(x.depuis)} : ${f(x.plein)} / ${f(x.reduit)}` }, { titre: "Par", rendu: (x) => x.par?.nom }]} lignes={[...d.journal].reverse()} cle={(x) => `${x.at}-${x.action}-${x.depuis}`} />

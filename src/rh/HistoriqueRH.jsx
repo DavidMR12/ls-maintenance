@@ -22,7 +22,7 @@ const Liens = ({ liste }) => (liste?.length ? (
 ) : <span className="text-slate-400">—</span>);
 
 const Bloc = ({ titre, couleur, resume, children }) => (
-  <div className={`rounded-xl border-l-4 ${couleur} bg-white p-3 shadow-sm space-y-2`}>
+  <div className={`rounded-2xl border border-slate-200 border-l-[5px] ${couleur} bg-white p-3 shadow-sm space-y-2`}>
     <div className="flex items-baseline justify-between gap-2 flex-wrap"><h3 className="font-black text-sm uppercase">{titre}</h3><span className="text-xs text-slate-600">{resume}</span></div>
     {children}
   </div>
@@ -64,7 +64,7 @@ export function HistoriqueSalarie({ matricule, nom, onToast }) {
     return (
       <Carte titre="Historique complet (pointages, sommes reçues, dépenses)">
         <p className="text-xs text-slate-600 mb-2">Repris automatiquement du Pointage, de la Caisse et de la Maintenance, sur les 12 derniers mois. La consultation est inscrite au journal d'audit.</p>
-        <button onClick={charger} disabled={charge} className="w-full py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm disabled:opacity-50">{charge ? "Chargement…" : "Afficher l'historique"}</button>
+        <button onClick={charger} disabled={charge} className="w-full py-2.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{charge ? "Chargement…" : "Afficher l'historique"}</button>
       </Carte>
     );
   }
@@ -75,8 +75,8 @@ export function HistoriqueSalarie({ matricule, nom, onToast }) {
           <option value="">Les 12 derniers mois (depuis le {jourFr(h.depuis)})</option>
           {listeMois.map((m) => <option key={m} value={m}>{moisFr(m)}</option>)}
         </Select>
-        <button onClick={charger} disabled={charge} className="px-3 rounded-lg bg-slate-100 text-slate-700" title="Actualiser"><RefreshCw className={`w-4 h-4 ${charge ? "animate-spin" : ""}`} /></button>
-        <button onClick={exporter} className="px-3 rounded-lg bg-slate-100 text-slate-700" title="Export CSV"><Download className="w-4 h-4" /></button>
+        <button onClick={charger} disabled={charge} className="px-3 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700" title="Actualiser"><RefreshCw className={`w-4 h-4 ${charge ? "animate-spin" : ""}`} /></button>
+        <button onClick={exporter} className="px-3 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700" title="Export CSV"><Download className="w-4 h-4" /></button>
       </div>
       <div className="space-y-3">
         <Bloc titre="1. Pointages et journées" couleur="border-ls-blue-700"

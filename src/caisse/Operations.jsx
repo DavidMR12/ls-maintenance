@@ -105,9 +105,10 @@ export default function Operations({ config, utilisateur, personnes = [], toutes
 
       <Carte titre="Période">
         <div className="flex gap-1.5 flex-wrap">
-          {[["jour", "Aujourd’hui"], ["semaine", "Cette semaine"], ["mois", "Ce mois"]].map(([k, l]) => {
-            const p = periodeRaccourci(k, aujourdhui());
-            const actif = p.debut === periode.debut && p.fin === periode.fin;
+          {[["jour", "Aujourd’hui"], ["semaine", "Cette semaine"], ["mois", "Ce mois"]].map(([k, l], _i, tous) => {
+            // Un seul raccourci allumé : le lundi, « Cette semaine » couvre le même jour qu'« Aujourd’hui »
+            const correspond = (x) => { const p = periodeRaccourci(x, aujourdhui()); return p.debut === periode.debut && p.fin === periode.fin; };
+            const actif = tous.find(([x]) => correspond(x))?.[0] === k;
             return (
               <button key={k} onClick={() => raccourci(k)}
                 className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 shadow-sm ${actif ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>

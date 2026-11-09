@@ -63,9 +63,9 @@ export function AlertesEcheances({ dossiers, onOuvrir, onToast }) {
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-xl p-3 bg-white border-2 border-slate-200"><div className="text-2xl font-black">{conformite.total ? Math.round((conformite.complets / conformite.total) * 100) : 0} %</div><div className="text-[11px] font-bold">Dossiers complets</div><div className="text-[10px] text-slate-500">{conformite.complets} / {conformite.total}</div></div>
-        <div className={`rounded-xl p-3 ${conformite.aVerifier ? "bg-amber-500 text-white" : "bg-white border-2 border-slate-200"}`}><div className="text-2xl font-black">{conformite.aVerifier}</div><div className="text-[11px] font-bold">Pièces à vérifier</div></div>
-        <div className={`rounded-xl p-3 ${actives.length ? "bg-red-600 text-white" : "bg-white border-2 border-slate-200"}`}><div className="text-2xl font-black">{actives.length}</div><div className="text-[11px] font-bold">Échéances à traiter</div></div>
+        <div className="rounded-2xl p-3 bg-white border border-slate-200 shadow-sm"><div className="text-2xl font-black text-ls-blue-800">{conformite.total ? Math.round((conformite.complets / conformite.total) * 100) : 0} %</div><div className="text-[11px] font-bold">Dossiers complets</div><div className="text-[10px] text-slate-500">{conformite.complets} / {conformite.total}</div></div>
+        <div className={`rounded-2xl p-3 shadow-sm ${conformite.aVerifier ? "bg-gradient-to-br from-amber-500 to-amber-400 text-white" : "bg-white border border-slate-200"}`}><div className="text-2xl font-black">{conformite.aVerifier}</div><div className="text-[11px] font-bold">Pièces à vérifier</div></div>
+        <div className={`rounded-2xl p-3 shadow-sm ${actives.length ? "bg-gradient-to-br from-red-600 to-red-500 text-white" : "bg-white border border-slate-200"}`}><div className="text-2xl font-black">{actives.length}</div><div className="text-[11px] font-bold">Échéances à traiter</div></div>
       </div>
       <SignauxRouges onOuvrir={onOuvrir} onToast={onToast} />
       <PointagesARegulariser onOuvrir={onOuvrir} onToast={onToast} />
@@ -78,7 +78,7 @@ export function AlertesEcheances({ dossiers, onOuvrir, onToast }) {
                 <div className="text-xs text-slate-600">{a.libelleType} · fin {formatJour(a.fin)} · <b className={a.palier === 0 ? "text-red-700" : "text-amber-700"}>{libellePalier(a.palier)}</b></div>
               </button>
               <button onClick={() => lancer(onToast, "acquitterAlerteRH", { id: a.id, clore: true, note: "Prise en charge" }, "Alerte close")}
-                className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold whitespace-nowrap">Clore</button>
+                className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold whitespace-nowrap">Clore</button>
             </div>
           ))}
         </Carte>
@@ -131,7 +131,7 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
       {!salaries.length ? (
         <Carte titre="Dossiers salariés">
           <p className="text-sm text-slate-600 mb-3">Aucune fiche pour l'instant. Les fiches sont créées à partir de la liste du personnel, avec un matricule interne unique (LS-0001, LS-0002…).</p>
-          <button disabled={envoi} onClick={initialiser} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Création…" : "Créer les fiches depuis la liste du personnel"}</button>
+          <button disabled={envoi} onClick={initialiser} className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Création…" : "Créer les fiches depuis la liste du personnel"}</button>
         </Carte>
       ) : (<>
         <div className="flex gap-2">
@@ -139,7 +139,7 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
             <option value="">Tous les salariés</option>
             {[...salaries].sort((a, b) => a.nom.localeCompare(b.nom)).map((s) => <option key={s.matricule} value={s.matricule}>{s.nom} — {s.matricule}{s.poste ? ` — ${s.poste}` : ""}</option>)}
           </Select></div>
-          <button onClick={() => setCreation(true)} title="Nouvelle fiche" className="px-3 rounded-lg bg-ls-blue-700 text-white"><Plus className="w-5 h-5" /></button>
+          <button onClick={() => setCreation(true)} title="Nouvelle fiche" className="w-11 shrink-0 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white shadow-md flex items-center justify-center"><Plus className="w-5 h-5" /></button>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Select value={groupe} onChange={(e) => setGroupe(e.target.value)} className={classeChamp} aria-label="Groupe RH">
@@ -158,16 +158,16 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
             <button disabled={envoi} onClick={initialiser} className="font-bold text-ls-blue-700">Ajouter les nouveaux de la liste</button>
           </span>
         </div>
-        <button onClick={() => setImportContrats(true)} className="w-full py-2.5 rounded-xl border-2 border-ls-blue-700 text-ls-blue-700 font-bold text-sm flex items-center justify-center gap-2"><Upload className="w-4 h-4" /> Importer les contrats (tableur .xlsx)</button>
+        <button onClick={() => setImportContrats(true)} className="w-full py-2.5 rounded-full bg-white border-2 border-ls-blue-700 text-ls-blue-700 font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Upload className="w-4 h-4" /> Importer les contrats (tableur .xlsx)</button>
         {(filtre === "contrat_absent" || filtre === "communautaires") && lignes.length > 0 && (
-          <div className="rounded-xl border-2 border-teal-300 bg-teal-50 p-3 space-y-2 text-sm">
+          <div className="rounded-2xl border border-teal-200 border-l-[5px] border-l-teal-500 bg-teal-50 p-3 space-y-2 text-sm">
             <div className="text-teal-900">{filtre === "contrat_absent"
               ? <>Cochez les <b>chauffeurs communautaires</b> (recrutés au village de l'exploitation, sans contrat) : ils sortiront de cette liste.</>
               : <>Cochez ceux qui ne sont plus communautaires (par exemple, s'ils ont signé un contrat).</>}</div>
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => setChoix(choix.length === lignes.length ? [] : lignes.map(({ s }) => s.matricule))} className="px-3 py-1.5 rounded-lg bg-white border border-teal-300 font-bold text-teal-800 text-xs">{choix.length === lignes.length ? "Tout décocher" : `Tout cocher (${lignes.length})`}</button>
+              <button onClick={() => setChoix(choix.length === lignes.length ? [] : lignes.map(({ s }) => s.matricule))} className="px-3 py-1.5 rounded-full bg-white border border-teal-300 font-bold text-teal-800 text-xs">{choix.length === lignes.length ? "Tout décocher" : `Tout cocher (${lignes.length})`}</button>
               <button disabled={!choix.length || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "marquerCommunautairesRH", { matricules: choix, valeur: filtre === "contrat_absent" }); if (r) { onToast(`✅ ${r.n} fiche(s) mise(s) à jour`); setChoix([]); } setEnvoi(false); }}
-                className="px-3 py-1.5 rounded-lg bg-teal-700 disabled:bg-slate-300 text-white font-bold text-xs">{filtre === "contrat_absent" ? `Marquer chauffeurs communautaires (${choix.length})` : `Retirer « communautaire » (${choix.length})`}</button>
+                className="px-3 py-1.5 rounded-full bg-gradient-to-r from-teal-700 to-teal-500 shadow-sm disabled:from-slate-300 disabled:to-slate-300 text-white font-bold text-xs">{filtre === "contrat_absent" ? `Marquer chauffeurs communautaires (${choix.length})` : `Retirer « communautaire » (${choix.length})`}</button>
             </div>
           </div>
         )}
@@ -221,7 +221,7 @@ function BlocContrat({ s, onToast }) {
         </div>
       ) : s.communautaire ? <p className="text-sm text-teal-800"><b>Chauffeur communautaire</b> : recruté au village de l'exploitation, sans contrat de travail.</p>
         : <p className="text-sm text-slate-500">Contrat non renseigné.</p>}
-      <button onClick={() => setModif(true)} className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">{k ? "Modifier le contrat" : "Renseigner le contrat"}</button>
+      <button onClick={() => setModif(true)} className="mt-2 px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">{k ? "Modifier le contrat" : "Renseigner le contrat"}</button>
       {modif && <FenetreContrat s={s} onToast={onToast} onClose={() => setModif(false)} />}
     </Carte>
   );
@@ -243,7 +243,7 @@ function FenetreContrat({ s, onToast, onClose }) {
       <Champ label="Motif (renouvellement, correction…)"><input value={v.motif} onChange={(e) => setV({ ...v, motif: e.target.value })} className={classeChamp} /></Champ>
       {err && <p className="text-xs text-red-700">{err}</p>}
       <button disabled={!!err || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "enregistrerContratRH", { matricule: s.matricule, ...v, fin: v.type === "cdi" ? "" : v.fin }, "Contrat enregistré")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -331,7 +331,7 @@ function FenetreImportContrats({ salaries, onToast, onClose }) {
             </div>
           ))}
         </div>
-        <button disabled={envoi || !lignes.length} onClick={importer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Import…" : `Importer ${lignes.length - Object.values(rapproche).filter((x) => x === "ignorer").length} contrat(s)`}</button>
+        <button disabled={envoi || !lignes.length} onClick={importer} className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Import…" : `Importer ${lignes.length - Object.values(rapproche).filter((x) => x === "ignorer").length} contrat(s)`}</button>
       </>)}
       {resultat && (
         <div className="space-y-2 text-sm">
@@ -339,7 +339,7 @@ function FenetreImportContrats({ salaries, onToast, onClose }) {
           {resultat.nonTrouves.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 p-2"><b>Sans fiche ({resultat.nonTrouves.length})</b> : {resultat.nonTrouves.join(", ")}. Relancez l'import et choisissez la fiche ou « nouvelle personne ».</div>}
           {resultat.ambigus.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 p-2"><b>Homonymes ({resultat.ambigus.length})</b> : {resultat.ambigus.join(", ")} — à saisir sur la bonne fiche.</div>}
           {resultat.erreurs.length > 0 && <div className="rounded-lg bg-red-50 border border-red-200 p-2"><b>Lignes refusées</b> : {resultat.erreurs.join(" ; ")}</div>}
-          <button onClick={onClose} className="w-full py-2.5 rounded-lg bg-slate-100 font-bold text-sm">Fermer</button>
+          <button onClick={onClose} className="w-full py-2.5 rounded-full bg-slate-100 font-bold text-sm">Fermer</button>
         </div>
       )}
     </Fenetre>
@@ -374,7 +374,7 @@ function FenetreSalarie({ titre, initial = {}, personnes = [], onClose, onValide
       </>)}
       {err && <p className="text-xs text-red-700 mb-2">{err}</p>}
       <button disabled={!!err || envoi} onClick={async () => { setEnvoi(true); if (await onValider(v)) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -405,14 +405,14 @@ function LignePiece({ p, referentiel, gestion, onToast, onNouvelleVersion, versi
         <Etiquette classe={COULEUR_ETAT[etat] || "bg-slate-100"}>{STATUTS_PIECE[etat] || etat}</Etiquette>
       </div>
       <div className="flex flex-wrap gap-1.5 pl-6">
-        <button onClick={() => ouvrir(onToast, p.id)} className="px-2 py-1 rounded-lg bg-ls-blue-700 text-white text-xs font-bold flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Ouvrir</button>
+        <button onClick={() => ouvrir(onToast, p.id)} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm text-xs font-bold flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Ouvrir</button>
         {gestion && p.statut === "a_verifier" && <>
-          <button onClick={() => lancer(onToast, "verifierPieceRH", { id: p.id, decision: "valide" }, "Pièce validée")} className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Valider</button>
-          <button onClick={() => setDecision("rejete")} className="px-2 py-1 rounded-lg bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1"><X className="w-3.5 h-3.5" /> Rejeter</button>
+          <button onClick={() => lancer(onToast, "verifierPieceRH", { id: p.id, decision: "valide" }, "Pièce validée")} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm text-xs font-bold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Valider</button>
+          <button onClick={() => setDecision("rejete")} className="px-2.5 py-1 rounded-full bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1"><X className="w-3.5 h-3.5" /> Rejeter</button>
         </>}
-        {enVigueur(p) && onNouvelleVersion && <button onClick={() => onNouvelleVersion(p)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><Upload className="w-3.5 h-3.5" /> Nouvelle version</button>}
-        {gestion && enVigueur(p) && <button onClick={() => setDecision("archive")} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><Archive className="w-3.5 h-3.5" /> Archiver</button>}
-        {versions.length > 0 && <button onClick={() => setVoirVersions(!voirVersions)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><History className="w-3.5 h-3.5" /> {versions.length} version(s) précédente(s)</button>}
+        {enVigueur(p) && onNouvelleVersion && <button onClick={() => onNouvelleVersion(p)} className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><Upload className="w-3.5 h-3.5" /> Nouvelle version</button>}
+        {gestion && enVigueur(p) && <button onClick={() => setDecision("archive")} className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><Archive className="w-3.5 h-3.5" /> Archiver</button>}
+        {versions.length > 0 && <button onClick={() => setVoirVersions(!voirVersions)} className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><History className="w-3.5 h-3.5" /> {versions.length} version(s) précédente(s)</button>}
       </div>
       {voirVersions && <div className="pl-6 border-l-2 border-slate-200 ml-2">{versions.map((x) => <LignePiece key={x.id} p={x} referentiel={referentiel} gestion={false} onToast={onToast} />)}</div>}
       {decision && <FenetreMotifRH titre={decision === "archive" ? "Archiver la pièce" : "Rejeter la pièce"} onClose={() => setDecision(null)}
@@ -428,7 +428,7 @@ function FenetreMotifRH({ titre, onClose, onValider }) {
     <Fenetre titre={titre} onClose={onClose}>
       <Champ label="Motif" requis><input value={m} onChange={(e) => setM(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={m.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await onValider(m)) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+        className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );
 }
@@ -463,7 +463,7 @@ function FenetrePiece({ matricule, referentiel, gestion, remplace, onClose, onTo
           <Champ label="Catégories" requis>
             <div className="flex flex-wrap gap-1.5">{CATEGORIES_PERMIS.map((c) => (
               <button key={c} type="button" onClick={() => setV({ ...v, categories: v.categories.includes(c) ? v.categories.filter((x) => x !== c) : [...v.categories, c] })}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold ${v.categories.includes(c) ? "bg-ls-blue-700 text-white" : "bg-slate-100 text-slate-700"}`}>{c}</button>
+                className={`px-2.5 py-1 rounded-full text-xs font-bold ${v.categories.includes(c) ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm" : "bg-slate-100 text-slate-700"}`}>{c}</button>
             ))}</div>
           </Champ>
         )}
@@ -480,7 +480,7 @@ function FenetrePiece({ matricule, referentiel, gestion, remplace, onClose, onTo
         {!gestion && <p className="text-xs text-slate-600 mb-2">La pièce sera vérifiée par le service RH.</p>}
       </>)}
       {v.type && err && <p className="text-xs text-red-700 mb-2">{err}</p>}
-      <button disabled={!!err || envoi} onClick={valider} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+      <button disabled={!!err || envoi} onClick={valider} className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -512,12 +512,12 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
   const compte = personnes.find((p) => p.uid && p.uid === s.uid);
   return (
     <div className="space-y-3">
-      <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Tous les salariés</button>
+      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Tous les salariés</button>
       {/* En-tête de la fiche (habillage du 09/11/2026) : mêmes informations qu'avant */}
       <EnTeteFiche Icone={User} surTitre={`${GROUPES_RH[s.groupe] || s.groupe || "Salarié"}${s.statut === "sorti" ? " · SORTI(E)" : ""}`} numero={s.matricule}
         montant={`${c.ok} / ${c.obligatoires}`} montantLibelle="Pièces" couleur={s.statut === "sorti" ? "#7F7F7F" : c.complet ? "#00B050" : c.manquantes.length || c.expirees.length ? "#DC2626" : "#ED7D31"}
         titre={s.nom} meta={[s.poste || "Poste non renseigné", s.dateEntree && `Entré(e) le ${formatJour(s.dateEntree)}`, `Compte : ${compte ? compte.nom : s.uid ? "rattaché" : "aucun"}`]}>
-        <button onClick={() => setModif(true)} className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Modifier la fiche</button>
+        <button onClick={() => setModif(true)} className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm hover:bg-slate-50 text-slate-700 text-xs font-bold">Modifier la fiche</button>
       </EnTeteFiche>
       <BlocContrat s={s} onToast={onToast} />
       <Carte titre={`Pièces obligatoires : ${c.ok} / ${c.obligatoires}`}>
@@ -529,7 +529,7 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
             {c.expirees.length > 0 && <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2"><b className="text-red-700">Expirées :</b> {c.expirees.map((t) => t.libelle).join(", ")}</div>}
           </div>
         )}
-        <button onClick={() => setDepot({})} className="mt-2 w-full py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Ajouter une pièce</button>
+        <button onClick={() => setDepot({})} className="mt-2 w-full py-2.5 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Ajouter une pièce</button>
       </Carte>
       <PiecesParRubrique siennes={siennes} referentiel={referentiel} gestion onToast={onToast} onNouvelleVersion={(p) => setDepot(p)} />
       <HistoriqueSalarie key={s.matricule} matricule={s.matricule} nom={s.nom} onToast={onToast} />
@@ -580,7 +580,7 @@ export function ReferentielPieces({ u, dossiers, onToast }) {
         <input value={r.paliers.join(", ")} onChange={(e) => setR({ ...r, paliers: e.target.value.split(/[,; ]+/).map(Number).filter((n) => n > 0) })} className={classeChamp} />
       </Champ>
       <button disabled={envoi} onClick={async () => { setEnvoi(true); await lancer(onToast, "enregistrerReferentielRH", r, "Référentiel enregistré"); setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer le référentiel"}</button>
+        className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer le référentiel"}</button>
     </Carte>
   );
 }
@@ -620,7 +620,7 @@ export function MonDossier({ session, onMenu, onToast }) {
               <div className="text-sm"><b>{fiche.matricule}</b> · {GROUPES_RH[fiche.groupe] || fiche.groupe}{fiche.poste ? ` · ${fiche.poste}` : ""}</div>
               {(() => { const c = completude(fiche, pieces, referentiel, jour); return !c.complet && c.obligatoires ? (
                 <p className="text-xs text-amber-800 mt-1">À fournir ou à renouveler : {[...c.manquantes, ...c.expirees].map((t) => t.libelle).join(", ") || "pièces en cours de vérification"}</p>) : null; })()}
-              <button onClick={() => setDepot({})} className="mt-2 w-full py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2"><Upload className="w-4 h-4" /> Déposer une pièce</button>
+              <button onClick={() => setDepot({})} className="mt-2 w-full py-2.5 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm flex items-center justify-center gap-2"><Upload className="w-4 h-4" /> Déposer une pièce</button>
             </Carte>
             <PiecesParRubrique siennes={pieces} referentiel={referentiel} gestion={false} onToast={onToast} onNouvelleVersion={(p) => setDepot(p)} />
             {!pieces.length && <p className="text-sm text-slate-500 text-center">Aucune pièce dans votre dossier pour l'instant.</p>}

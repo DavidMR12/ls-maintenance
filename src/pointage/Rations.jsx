@@ -34,7 +34,7 @@ function Lignes({ titre, lignes, montant, baremes, onAction }) {
           <div className="text-sm font-bold">{l.nom} · {jourFr(l.date)}</div>
           {l.exception && <div className="text-xs text-slate-600">{ETATS_EXCEPTION[l.exception.etat]} : {l.exception.motif}</div>}
           <div className="flex flex-wrap gap-2 mt-1">
-            {(l.actions || []).map((a) => <button key={a} onClick={() => onAction(l, a)} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">{a === "valider" ? `Valider (${f(baremeDu(l.date, baremes)?.reduit)})` : LIBELLES[a]}</button>)}
+            {(l.actions || []).map((a) => <button key={a} onClick={() => onAction(l, a)} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold shadow-sm">{a === "valider" ? `Valider (${f(baremeDu(l.date, baremes)?.reduit)})` : LIBELLES[a]}</button>)}
           </div>
         </div>
       ))}
@@ -78,9 +78,9 @@ export default function Rations({ session, sites, sitesPilotes, onToast }) {
   const avecMotif = (l, a) => (["justifier", "refuser"].includes(a) ? setFenetre({ l, a }) : agir(l, a));
 
   const onglets = (
-    <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+    <div className="grid grid-cols-3 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
       {[["calcul", "Calcul"], ["remise", `Remise sur site${enAttente ? ` (${enAttente} à envoyer)` : ""}`], ["bareme", "Barème"]].map(([k, l]) => (
-        <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-lg text-sm font-bold ${onglet === k ? "bg-white text-ls-blue-800 shadow" : "text-slate-600"}`}>{l}</button>
+        <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-full text-sm font-bold transition ${onglet === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-600"}`}>{l}</button>
       ))}
     </div>
   );
@@ -101,15 +101,15 @@ export default function Rations({ session, sites, sitesPilotes, onToast }) {
           <Champ label="Du"><input type="date" value={du} onChange={(e) => setDu(e.target.value)} className={classeChamp} /></Champ>
           <Champ label="Au"><input type="date" value={au} onChange={(e) => setAu(e.target.value)} className={classeChamp} /></Champ>
         </div>
-        <button onClick={calculer} disabled={!site || enCours} className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-blue-700 text-white font-black disabled:opacity-40">
+        <button onClick={calculer} disabled={!site || enCours} className="w-full flex items-center justify-center gap-2 py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
           {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Calculator className="w-5 h-5" />} Calculer
         </button>
       </Carte>
       {r && (
         <>
-          <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 px-3 py-2 flex items-center justify-between gap-2 text-ls-blue-900">
-            <span className="text-sm"><b>{r.droits.length}</b> journée{r.droits.length > 1 ? "s" : ""} avec droit</span>
-            <b className="text-lg">{f(r.total)}</b>
+          <div className="rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 text-white shadow-md px-4 py-3 flex items-center justify-between gap-2">
+            <span className="text-sm text-white/90"><b className="text-white">{r.droits.length}</b> journée{r.droits.length > 1 ? "s" : ""} avec droit</span>
+            <b className="text-xl font-black whitespace-nowrap">{f(r.total)}</b>
           </div>
           <Lignes titre="À payer" lignes={r.droits} montant baremes={r.baremes} onAction={avecMotif} />
           <Lignes titre="À confirmer (non compté)" lignes={r.aConfirmer} baremes={r.baremes} onAction={avecMotif} />
@@ -125,7 +125,7 @@ export default function Rations({ session, sites, sitesPilotes, onToast }) {
               </Champ>
               {estMobileMoney(mode) && <Champ label="Numéro Wave du superviseur" requis><input value={wave} inputMode="numeric" onChange={(e) => setWave(e.target.value)} className={classeChamp} /></Champ>}
               <p className="text-xs text-slate-600">La demande de ration part à votre nom : validation N1, RAF, puis Direction. Vous recevez les fonds et les remettez sur site.</p>
-              <button onClick={envoyer} disabled={!mode || enCours} className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
+              <button onClick={envoyer} disabled={!mode || enCours} className="w-full flex items-center justify-center gap-2 py-3 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
                 <Send className="w-5 h-5" /> Envoyer {f(r.total)}
               </button>
             </Carte>
@@ -135,7 +135,7 @@ export default function Rations({ session, sites, sitesPilotes, onToast }) {
       {fenetre && (
         <Fenetre titre={`${LIBELLES[fenetre.a]} — ${fenetre.l.nom}`} onClose={() => setFenetre(null)}>
           <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
-          <button disabled={motif.trim().length < 4} onClick={() => agir(fenetre.l, fenetre.a, motif)} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{LIBELLES[fenetre.a]}</button>
+          <button disabled={motif.trim().length < 4} onClick={() => agir(fenetre.l, fenetre.a, motif)} className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{LIBELLES[fenetre.a]}</button>
         </Fenetre>
       )}
     </div>

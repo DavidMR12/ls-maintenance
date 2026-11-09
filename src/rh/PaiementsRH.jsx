@@ -92,7 +92,7 @@ export default function PaiementsRH({ session, onToast, serviceImpose = "Adminis
   return (
     <div className="space-y-3">
       {peutCreer && (
-        <button onClick={() => { setModif(null); setVue("nouvelle"); }} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-ls-orange-500 text-white font-black text-sm">
+        <button onClick={() => { setModif(null); setVue("nouvelle"); }} className="w-full flex items-center justify-center gap-2 py-3 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">
           <Plus className="w-5 h-5" /> Nouvelle demande de paiement
         </button>
       )}

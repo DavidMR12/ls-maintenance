@@ -3,6 +3,7 @@
 // une fois ouverts) : en-tête de fiche, frise des étapes, grille d'informations, historique en ligne de temps, fenêtre
 // de fiche. Uniquement l'apparence : aucune donnée ni règle ici.
 // =============================================================
+import { ValeurAjustee } from "./habillage";
 import React from "react";
 import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
@@ -23,7 +24,7 @@ export function EnTeteFiche({ Icone, numero, surTitre, montant, montantLibelle =
         {montant != null && (
           <div className="text-right shrink-0">
             <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">{montantLibelle}</div>
-            <div className="text-xl font-black leading-tight whitespace-nowrap">{montant}</div>
+            <ValeurAjustee className="text-xl font-black leading-tight">{montant}</ValeurAjustee>
           </div>
         )}
       </div>

@@ -3,7 +3,30 @@
 // tuile d'icône, bandeau de chiffres clés, barre de navigation du bas avec l'onglet actif surligné.
 // Uniquement l'apparence : aucun calcul ni aucune donnée ici.
 // =============================================================
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
+
+/**
+ * Valeur sur une seule ligne qui rétrécit jusqu'à tenir dans sa case (gros montants dans des tuiles étroites sur
+ * téléphone : signalement de David du 09/11/2026). Taille de départ donnée par les classes, puis -1 px jusqu'à 10 px.
+ */
+export function ValeurAjustee({ children, className = "" }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const ajuster = () => {
+      el.style.fontSize = "";
+      let taille = parseFloat(getComputedStyle(el).fontSize) || 18;
+      while (el.scrollWidth > el.clientWidth + 0.5 && taille > 10) { taille -= 1; el.style.fontSize = `${taille}px`; }
+    };
+    ajuster();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(ajuster);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [children]);
+  return <div ref={ref} className={`whitespace-nowrap overflow-hidden ${className}`}>{children}</div>;
+}
 
 /** Titre d'une page : tuile d'icône dégradée, titre, sous-titre, action à droite (bouton « Nouveau »…) */
 export function EnTetePage({ Icone, titre, sousTitre, action = null }) {
@@ -36,7 +59,7 @@ export function ChiffreBandeau({ libelle, valeur, sous, onClick, alerte = false,
   return (
     <Balise onClick={onClick} className={`text-left rounded-2xl p-3 border min-w-0 ${alerte ? "bg-red-500/90 border-red-300" : accent ? "bg-ls-orange-500 border-ls-orange-300 shadow-md" : "bg-white/10 border-white/15"} ${onClick ? "hover:bg-white/15" : ""}`}>
       <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80 leading-tight">{libelle}</div>
-      <div className="text-lg sm:text-xl font-black leading-tight whitespace-nowrap">{valeur}</div>
+      <ValeurAjustee className="text-lg sm:text-xl font-black leading-tight">{valeur}</ValeurAjustee>
       {sous && <div className="text-[11px] text-white/75 leading-tight">{sous}</div>}
     </Balise>
   );
