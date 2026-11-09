@@ -31,7 +31,7 @@ import {
   attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, veilleDe, finDeVeillePossible, HEURE_LIMITE_VEILLE, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
-import { compteurJours, palierDe, ecartPlanning, SEUIL_ALERTE } from "./shared/pointage/compteur.js";
+import { compteurJours, palierDe, ecartPlanning, SEUIL_ALERTE, localisationManquante, MESSAGE_LOCALISATION_ECART } from "./shared/pointage/compteur.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
 import { enCongeLe } from "./shared/rh/tracabilite.js";
 import { cleNom } from "./shared/rh/dossiers.js";
@@ -147,7 +147,9 @@ async function declarerSituation(request) {
   const affectation = (await db().doc(`ops_affectations/${clePersonneOps(membre.nom)}`).get()).data();
   const rappro = rapprochementPointage(affectation, site);
   // Écart avec une case remplie du planning (NTF-08) : signalé au responsable, sans rien bloquer
-  const ecart = ecartPlanning(await casesDesMois([date.slice(0, 7)]), membre.nom, date, s?.k);
+  const ecart = ecartPlanning(await casesDesMois([date.slice(0, 7)]), membre.nom, date, s?.k, site);
+  // Décision de David du 09/11/2026 : en cas d'écart avec le planning, la localisation du téléphone est obligatoire
+  if (localisationManquante(ecart, gpsPropre(v.gps))) refus(`${ecart}. ${MESSAGE_LOCALISATION_ECART}`, "failed-precondition");
   const refJour = db().doc(`pointage_jours/${idJour(date, cle)}`);
   const refCompteur = s?.vehicule ? db().doc(`pointage_compteurs/${cleVehicule(details.vehicule)}`) : null;
   const now = Date.now();

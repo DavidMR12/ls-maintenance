@@ -1,6 +1,6 @@
 // Compteur des 22 jours (REC30 à REC32) et écart avec le planning
 import { describe, it, expect } from "vitest";
-import { compteurJours, palierDe, ecartPlanning } from "./compteur.js";
+import { compteurJours, palierDe, ecartPlanning, localisationManquante } from "./compteur.js";
 
 const jour = (d, situation = "en_fonction_camion", etat = "declaree") => ({ date: d, situation, etat });
 const dates = (du, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(`${du}T00:00:00Z`) + i * 86400000).toISOString().slice(0, 10));
@@ -33,4 +33,14 @@ it("ecartPlanning : signale les deux sens, rien sans case remplie", () => {
   expect(ecartPlanning(cases, "YAO PAUL", "2026-10-02", "repos")).toBe("Travail prévu au planning");
   expect(ecartPlanning(cases, "YAO PAUL", "2026-10-02", "mission")).toBeNull();
   expect(ecartPlanning(cases, "YAO PAUL", "2026-10-03", "repos")).toBeNull();
+});
+
+it("ecartPlanning : site différent du site prévu ; localisation exigée seulement en cas d'écart", () => {
+  const cases = new Map([["YAO PAUL", { "2026-10-02": { c: "J", s: "Tongon" } }]]);
+  expect(ecartPlanning(cases, "YAO PAUL", "2026-10-02", "en_fonction_camion", "Olodio")).toBe("Site prévu au planning : Tongon");
+  expect(ecartPlanning(cases, "YAO PAUL", "2026-10-02", "en_fonction_camion", "TONGON")).toBeNull();
+  expect(ecartPlanning(cases, "YAO PAUL", "2026-10-02", "en_fonction_camion", "")).toBeNull();
+  expect(localisationManquante("Repos au planning", null)).toBe(true);
+  expect(localisationManquante("Repos au planning", { lat: 9.3, lng: -5.6 })).toBe(false);
+  expect(localisationManquante(null, null)).toBe(false);
 });

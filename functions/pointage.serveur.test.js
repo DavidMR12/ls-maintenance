@@ -110,9 +110,12 @@ describe("hors connexion (TEC-03, TEC-04, REC34, REC46)", () => {
     expect(base.get("pointage_jours/2026-10-12_n:yao-paul").tentatives[0]).toMatchObject({ id: "h9", par: { uid: "sup1" } });
     await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", decl({ cle: "n:yao-paul", motifAssistance: "x", horsLigneId: "h10" })))).rejects.toMatchObject({ code: "permission-denied" });
   });
-  it("planning : jamais bloquant (08/11/2026) ; au travail un jour de repos au planning → écart signalé ; non planifié pointable", async () => {
+  it("planning : jamais bloquant (08/11/2026), mais localisation exigée en cas d'écart (09/11/2026) ; au travail un jour de repos au planning → écart signalé ; non planifié pointable", async () => {
     base.set("planning_lignes/2026-10_KOUASSI JEAN", { cle: "KOUASSI JEAN", mois: "2026-10", j: { 14: { c: "R" } } });
-    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 10, photo: PHOTO }));
+    // 09/11/2026 : écart avec le planning → localisation obligatoire
+    await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 10, photo: PHOTO })))
+      .rejects.toThrow(/localisation/);
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 10, photo: PHOTO, gps: { lat: 9.4, lng: -5.6, precision: 20 } }));
     expect(base.get("pointage_jours/2026-10-14_u:ch1").ecartPlanning).toMatch(/planning/);
     base.delete("planning/YAO PAUL");
     await COMMANDES_POINTAGE.declarerSituation(req("sup1", { cle: "n:yao-paul", site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "Sans téléphone" }));

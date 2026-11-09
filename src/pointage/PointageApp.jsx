@@ -4,6 +4,7 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import { usePlanning, useCasesPlanning } from "../planning/planning-service";
+import { ecartPlanning, localisationManquante, MESSAGE_LOCALISATION_ECART } from "../../functions/shared/pointage/compteur.js";
 import { droitDuJour } from "../../functions/shared/planning/grille.js";
 import { ficheIndex } from "../../functions/shared/planning/index.js";
 import Select from "../Select";
@@ -278,7 +279,7 @@ function MaJournee({ session, config, sites, onToast }) {
         {(jour?.tentatives || []).map((t) => <p key={t.id} className="text-xs font-bold text-amber-800">⚠ Pointage hors connexion non retenu : {t.motif}</p>)}
       </Carte>
       {(etat === "attendu" || etat === "non_renseignee" || etat === "retournee" || modifier) && etat !== "validee" ? (
-        <FormSituation uid={session.uid} onToast={onToast} onFini={() => setModifier(false)} donnees={{ cle }} sites={sites}
+        <FormSituation uid={session.uid} onToast={onToast} onFini={() => setModifier(false)} donnees={{ cle }} sites={sites} nomPlanning={session.nom}
           siteParDefaut={jour?.site || (rappro && !rappro.transit ? rappro.siteAffecte : "") || dernierSite(jours)} siteAffecte={rappro && !rappro.transit ? rappro.siteAffecte : ""} />
       ) : etat === "declaree" ? (
         <button onClick={() => setModifier(true)} className="w-full py-2.5 rounded-lg border-2 border-slate-300 bg-white font-bold text-sm text-slate-700">
@@ -355,6 +356,7 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
   const egal = s?.vehicule && v.compteurFin !== "" && Number(v.compteurFin) === Number(jour.details?.compteur);
   const envoyer = async () => {
     if (erreurs.length) { onToast(erreurs[0], "err"); return; }
+    if (sansLocalisation) { onToast(MESSAGE_LOCALISATION_ECART, "err"); return; }
     try {
       const donneesSoir = { ...donnees, ...v, gps: gps || null, photoGalerie: galerie };
       setEnvoi("Enregistrement…");
@@ -466,7 +468,7 @@ function DernierReleve({ vehicule, saisie, peutCorriger, onToast }) {
  * Déclaration de la situation du jour. `donnees.cle` = personne pointée ; `assiste` = le responsable
  * pointe pour elle (motif obligatoire). Photo obligatoire (décision du 14/10/2026), GPS facultatif.
  */
-export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "", sites = [], siteParDefaut = "", siteAffecte = "", onToast, onFini }) {
+export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "", nomPlanning = "", sites = [], siteParDefaut = "", siteAffecte = "", onToast, onFini }) {
   const [v, setV] = useState({ site: siteParDefaut, situation: "", vehicule: "", compteur: "", motif: "", lieu: "", commentaire: "", motifAssistance: "" });
   const [photo, setPhoto] = useState(null);
   const [galerie, setGalerie] = useState(false);
@@ -478,6 +480,11 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
   const unite = getEngin(v.vehicule)?.compteur === "h" ? "h" : "km";
   useEffect(() => { positionPonctuelle().then(setGps); }, []);
   useEffect(() => () => apercu && URL.revokeObjectURL(apercu), [apercu]);
+  // Écart avec le planning de la RH (09/11/2026) : localisation obligatoire
+  const casesPlanning = useCasesPlanning();
+  const ecart = ecartPlanning(casesPlanning, nomPersonne || nomPlanning, horloge().date, v.situation, v.site);
+  const sansLocalisation = localisationManquante(ecart, gps);
+  const relocaliser = () => { setGps(undefined); positionPonctuelle(15000).then(setGps); };
 
   const choisirPhoto = async (file, depuisGalerie = false) => {
     if (!file) return;
@@ -582,11 +589,19 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
           <input value={v.motifAssistance} onChange={(e) => set("motifAssistance", e.target.value)} placeholder="ex. Pas de téléphone, téléphone en panne" className={classeChamp} />
         </Champ>
       )}
+      {ecart && (
+        <div className={`rounded-2xl border-2 p-3 text-sm space-y-2 ${sansLocalisation ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+          <div className="flex items-start gap-2 font-bold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><span>Différent du planning de la RH : {ecart}. La localisation du téléphone est obligatoire.</span></div>
+          {sansLocalisation && gps !== undefined && (
+            <button type="button" onClick={relocaliser} className="w-full py-2 rounded-xl bg-red-600 text-white font-bold flex items-center justify-center gap-2"><MapPin className="w-4 h-4" /> Activer / réessayer la localisation</button>
+          )}
+        </div>
+      )}
       <p className={`text-xs flex items-center gap-1.5 rounded-xl px-3 py-2 ${gps ? "bg-emerald-50 text-emerald-800" : "bg-slate-50 text-slate-500"}`}>
-        <MapPin className="w-3.5 h-3.5 shrink-0" /> {gps === undefined ? "Position en cours…" : gps ? `Position enregistrée (± ${Math.round(gps.precision || 0)} m)` : "Position non disponible (facultative)"}
+        <MapPin className="w-3.5 h-3.5 shrink-0" /> {gps === undefined ? "Position en cours…" : gps ? `Position enregistrée (± ${Math.round(gps.precision || 0)} m)` : (ecart ? "Position non disponible : obligatoire ici" : "Position non disponible (facultative)")}
       </p>
       {s && erreurs.length > 0 && <p className="text-xs font-bold text-red-700">{erreurs[0]}</p>}
-      <button onClick={envoyer} disabled={!s || erreurs.length > 0 || !!envoi}
+      <button onClick={envoyer} disabled={!s || erreurs.length > 0 || !!envoi || sansLocalisation}
         className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:opacity-40 disabled:shadow-none">
         {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} {envoi || "Enregistrer"}
       </button>
@@ -713,7 +728,12 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
           </ul>
         </Carte>
       )}
-      {!passe && conges.length > 0 && <p className="text-xs rounded-lg bg-slate-100 text-slate-700 p-2"><b>En congé ({conges.length}) :</b> {conges.map((m) => m.nom).join(", ")}</p>}
+      {!passe && conges.length > 0 && (
+        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 space-y-1.5">
+          <div className="text-xs font-black text-emerald-900 flex items-center gap-1.5"><Palmtree className="w-4 h-4" /> En congé ({conges.length})</div>
+          <div className="flex flex-wrap gap-1">{conges.map((m) => <span key={m.cle} className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-[11px] font-bold text-emerald-800">{m.nom}</span>)}</div>
+        </div>
+      )}
       <Select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} className={classeChamp} aria-label="Site">
         <option value="">Tous les sites ({participants.length - conges.length} personnes attendues)</option>
         {sitesDuJour.map((s) => <option key={s} value={s}>{s} ({(jours || []).filter((j) => j.site === s).length})</option>)}
@@ -746,27 +766,46 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
       </div>
       {recherche.trim() && <p className="text-xs text-slate-600">{trouves.length ? `${trouves.length} personne(s) trouvée(s)` : `Aucun nom ne correspond à « ${recherche.trim()} »${filtreSite ? " pour ce filtre de site" : ""}.`}</p>}
       {jours === null ? <Loader2 className="w-6 h-6 animate-spin text-slate-400 mx-auto" /> : (
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {trouves.map((m) => {
             const j = parCle.get(m.cle);
             const etat = j?.etat || "attendu";
             const peutDecider = j && ["declaree", "retournee"].includes(etat) && !(j.uid && j.uid === session.uid);
+            const teinte = { validee: ["border-l-emerald-500", "bg-emerald-500"], declaree: ["border-l-amber-400", "bg-amber-400"], retournee: ["border-l-red-500", "bg-red-500"], non_renseignee: ["border-l-red-500", "bg-red-500"] }[etat] || ["border-l-slate-300", "bg-slate-400"];
+            const [IconeSit, fondSit] = LOOK_SITUATION[j?.situation] || [];
+            const alertesCarte = [
+              planning.pret && !droitPlanning(m.nom).ok && droitPlanning(m.nom).libelle,
+              j?.ecartSite && `Affecté(e) à ${j.affectationOps?.site} dans les Opérations`,
+              j?.ecartPlanning && `Écart avec le planning : ${j.ecartPlanning}${j.gps ? " (localisé)" : ""}`,
+            ].filter(Boolean);
             return (
-              <li key={m.cle} className="bg-white rounded-xl border-2 border-slate-200 p-3 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-bold text-slate-900 text-sm">{m.nom}</div>
-                    {planning.pret && !droitPlanning(m.nom).ok && <div className="text-xs font-bold text-amber-800">⚠ {droitPlanning(m.nom).libelle}</div>}
-                    <div className="text-xs text-slate-500">{m.fonction || ""}{!m.uid ? " · sans compte" : ""}{j?.site ? ` · ${j.site}` : sitePlanning(m) ? ` · prévu(e) à ${sitePlanning(m)} au planning` : " · site à indiquer au pointage"}</div>
-                    {j?.ecartSite && <div className="text-xs font-bold text-amber-800">⚠ Affecté(e) à {j.affectationOps?.site} dans les Opérations</div>}
-                    {j?.ecartPlanning && <div className="text-xs font-bold text-amber-800">⚠ Écart avec le planning : {j.ecartPlanning}</div>}
+              <li key={m.cle} className={`bg-white rounded-2xl border border-slate-200 border-l-[5px] ${teinte[0]} shadow-sm p-3 space-y-2.5`}>
+                <div className="flex items-start gap-3">
+                  <span className="relative shrink-0">
+                    <span className="w-10 h-10 rounded-full bg-ls-blue-50 text-ls-blue-800 text-xs font-black flex items-center justify-center">{initialesNom(m.nom)}</span>
+                    <span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${teinte[1]}`} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-black text-slate-900 text-sm leading-tight">{m.nom}</div>
+                    <div className="text-xs text-slate-500 truncate">{m.fonction || "—"}</div>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold ${j?.site ? "bg-ls-blue-50 text-ls-blue-800" : "bg-slate-100 text-slate-500"}`}><MapPin className="w-3 h-3" />{j?.site || (sitePlanning(m) ? `prévu(e) à ${sitePlanning(m)}` : "site à indiquer")}</span>
+                      {!m.uid && <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-500">sans compte</span>}
+                      {j?.gps && <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 text-emerald-700">GPS</span>}
+                    </div>
                   </div>
                   <EtatJour etat={etat} />
                 </div>
+                {alertesCarte.length > 0 && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 space-y-0.5">
+                    {alertesCarte.map((t) => <div key={t} className="text-xs font-bold text-amber-800 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />{t}</div>)}
+                  </div>
+                )}
                 {j?.situation && (
-                  <div className="flex items-center gap-2 text-sm text-slate-800">
-                    {j.photo?.url && <button onClick={() => setZoom(j.photo.url)} className="w-12 h-12 rounded-lg overflow-hidden bg-slate-100 shrink-0"><img src={j.photo.url} alt="" className="w-full h-full object-cover" /></button>}
-                    <span className="min-w-0">
+                  <div className="flex items-center gap-2.5 text-sm text-slate-800 rounded-xl bg-slate-50 p-2">
+                    {j.photo?.url ? <button onClick={() => setZoom(j.photo.url)} className="w-12 h-12 rounded-xl overflow-hidden bg-slate-100 shrink-0 ring-2 ring-white shadow-sm"><img src={j.photo.url} alt="" className="w-full h-full object-cover" /></button>
+                      : IconeSit && <span className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 ${fondSit}`}><IconeSit className="w-5 h-5" /></span>}
+                    <span className="min-w-0 font-semibold">
                       {resumeJour(j)}
                       <span className="block text-[11px] text-slate-500">
                         {formatDateHeure(j.declaration?.recuLe)}{j.declaration?.assiste ? ` · pointé par ${j.declaration.par?.nom}` : ""}{j.gps ? " · GPS" : ""}
@@ -788,15 +827,15 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
                     {ecartCompteur(j) !== null && <span className="text-slate-600">{ecartCompteur(j)} {j.details?.unite === "h" ? "h" : "km"}</span>}
                   </div>
                 )}
-                {lecture ? null : <div className="flex gap-2 flex-wrap">
+                {lecture ? null : <div className="flex gap-2 flex-wrap pt-0.5">
                   {etat !== "validee" && !passe && (
-                    <button onClick={() => setAssiste(m)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Pointer pour lui / elle</button>
+                    <button onClick={() => setAssiste(m)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ls-blue-50 hover:bg-ls-blue-100 text-ls-blue-800 text-xs font-bold"><UserCheck className="w-4 h-4" /> Pointer pour lui / elle</button>
                   )}
                   {soirAttendu(j) && j.soir?.etat !== "declaree" && (!passe || fermerVeille) && (
-                    <button onClick={() => setAssisteSoir({ m, j, veille: passe })} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Fin de journée pour lui / elle</button>
+                    <button onClick={() => setAssisteSoir({ m, j, veille: passe })} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold"><Moon className="w-4 h-4" /> Fin de journée pour lui / elle</button>
                   )}
-                  {peutDecider && <button onClick={() => decider(j, "valider")} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><Check className="w-4 h-4" /> Confirmer</button>}
-                  {peutDecider && <button onClick={() => setRetour(j)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border-2 border-red-300 text-red-700 text-xs font-bold"><Undo2 className="w-4 h-4" /> Retourner</button>}
+                  {peutDecider && <button onClick={() => decider(j, "valider")} className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm"><Check className="w-4 h-4" /> Confirmer</button>}
+                  {peutDecider && <button onClick={() => setRetour(j)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border-2 border-red-200 hover:bg-red-50 text-red-700 text-xs font-bold"><Undo2 className="w-4 h-4" /> Retourner</button>}
                 </div>}
               </li>
             );

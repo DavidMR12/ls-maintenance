@@ -109,36 +109,57 @@ export function AccueilOps({ ctx, filtre, donnees, onVue, onPanne }) {
 
 const COULEURS_SITES = ["bg-blue-600", "bg-ls-blue-800", "bg-emerald-600", "bg-red-500", "bg-orange-500", "bg-purple-600", "bg-teal-600", "bg-amber-500", "bg-pink-600", "bg-sky-600"];
 function ActiviteSites({ s, libPeriode, onVoir }) {
+  // Habillage du 09/11/2026 (demande de David) : une carte par site, barre d'état des camions ; mêmes chiffres qu'avant
+  const tot = s.sites.reduce((t, l) => ({ camions: t.camions + (l.camions || 0), production: t.production + (l.production || 0), disponibles: t.disponibles + (l.disponibles || 0), immobilises: t.immobilises + (l.immobilises || 0), personnel: t.personnel + (l.personnel || 0) }), { camions: 0, production: 0, disponibles: 0, immobilises: 0, personnel: 0 });
   return (
-    <div className="rounded-2xl bg-white border border-slate-200 p-3 min-w-0">
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="font-black text-ls-blue-900">Activité par site <span className="font-normal text-slate-500 text-sm">({libPeriode.toLowerCase()})</span></h3>
-        <button onClick={onVoir} className="text-sm font-bold text-ls-blue-700">Voir tout</button>
+    <div className="rounded-2xl bg-white border border-slate-200 shadow-sm min-w-0 overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-4 py-3 bg-gradient-to-r from-ls-blue-50 to-white border-b border-slate-100">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center shrink-0 shadow-sm"><MapPinned className="w-[18px] h-[18px]" /></span>
+          <div className="min-w-0">
+            <h3 className="font-black text-slate-900 leading-tight">Activité par site</h3>
+            <p className="text-[11px] text-slate-500">{libPeriode} · {tot.camions} camion(s) · {tot.personnel} personne(s)</p>
+          </div>
+        </div>
+        <button onClick={onVoir} className="shrink-0 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-ls-blue-700 hover:bg-ls-blue-50 flex items-center gap-1">Voir tout <ChevronRight className="w-3.5 h-3.5" /></button>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-[12px] tabular-nums min-w-[520px]">
-          <thead><tr className="bg-slate-50 text-slate-600 text-left">
-            {["Site", "Camions", "En prod.", "Disp.", "Immobilisés", "Personnel", "Malades", "Tonnage", "CA estimé"].map((h) => <th key={h} className="px-2 py-1.5 font-bold">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {s.sites.map((l, i) => (
-              <tr key={l.site} className="border-t border-slate-100">
-                <td className="px-2 py-1.5 font-bold whitespace-nowrap"><span className={`inline-block w-2.5 h-2.5 rounded-full mr-1.5 ${l.site === HORS_SITE ? "bg-red-700" : COULEURS_SITES[i % COULEURS_SITES.length]}`} />{l.site}</td>
-                <td className="px-2">{l.camions}</td>
-                <td className="px-2 text-emerald-700 font-bold">{l.production}</td>
-                <td className="px-2 text-orange-600 font-bold">{l.disponibles}</td>
-                <td className="px-2 text-red-600 font-bold">{l.immobilises}</td>
-                <td className="px-2">{l.personnel}</td>
-                <td className={`px-2 font-bold ${l.malades ? "text-red-600" : "text-slate-400"}`}>{l.malades}</td>
-                <td className="px-2 whitespace-nowrap">{nf(l.tonnage)} t{l.location ? ` · ${String(l.location).replace(".", ",")} j` : ""}</td>
-                <td className="px-2 whitespace-nowrap">{l.caInconnu && !l.ca ? "—" : nf(l.ca)}</td>
-              </tr>
-            ))}
-            {!s.sites.length && <tr><td colSpan={9} className="px-2 py-3 text-slate-500">Aucune affectation ni activité pour l'instant.</td></tr>}
-          </tbody>
-        </table>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 px-4 pt-3 text-[11px] font-bold text-slate-600">
+        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />En production {tot.production}</span>
+        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-orange-400" />Disponibles {tot.disponibles}</span>
+        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-red-500" />Immobilisés {tot.immobilises}</span>
       </div>
-      <p className="text-[11px] text-slate-500 mt-1">Immobilisés : état de la Maintenance. Malades : pointage du jour. CA estimé : tonnage × tarif par tonne, ou jours de location × tarif par jour (Paramètres).</p>
+      <ul className="p-3 space-y-2 max-h-[30rem] overflow-y-auto">
+        {s.sites.map((l, i) => {
+          const n = Math.max(1, (l.production || 0) + (l.disponibles || 0) + (l.immobilises || 0));
+          return (
+            <li key={l.site} className="rounded-xl border border-slate-200 p-2.5 hover:border-slate-300 hover:shadow-sm transition">
+              <div className="flex items-center gap-2">
+                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${l.site === HORS_SITE ? "bg-red-700" : COULEURS_SITES[i % COULEURS_SITES.length]}`} />
+                <span className="font-black text-sm text-slate-900 truncate flex-1 min-w-0">{l.site}</span>
+                <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-black tabular-nums"><Truck className="w-3 h-3" />{l.camions}</span>
+              </div>
+              {l.camions > 0 && (
+                <div className="flex h-2 rounded-full overflow-hidden bg-slate-100 mt-2" title={`${l.production} en production, ${l.disponibles} disponibles, ${l.immobilises} immobilisés`}>
+                  <span className="bg-emerald-500" style={{ width: `${(l.production / n) * 100}%` }} />
+                  <span className="bg-orange-400" style={{ width: `${(l.disponibles / n) * 100}%` }} />
+                  <span className="bg-red-500" style={{ width: `${(l.immobilises / n) * 100}%` }} />
+                </div>
+              )}
+              <div className="flex flex-wrap gap-1 mt-2 text-[10.5px] font-bold tabular-nums">
+                <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700">{l.production} en prod.</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-orange-50 text-orange-700">{l.disponibles} disp.</span>
+                <span className={`px-1.5 py-0.5 rounded-md ${l.immobilises ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-400"}`}>{l.immobilises} immobilisé(s)</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-slate-50 text-slate-600 inline-flex items-center gap-1"><Users className="w-3 h-3" />{l.personnel}</span>
+                <span className={`px-1.5 py-0.5 rounded-md ${l.malades ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-400"}`}>{l.malades} malade(s)</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-slate-50 text-slate-600 inline-flex items-center gap-1"><Weight className="w-3 h-3" />{nf(l.tonnage)} t{l.location ? ` · ${String(l.location).replace(".", ",")} j` : ""}</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 inline-flex items-center gap-1"><Coins className="w-3 h-3" />{l.caInconnu && !l.ca ? "CA —" : `${nf(l.ca)} F`}</span>
+              </div>
+            </li>
+          );
+        })}
+        {!s.sites.length && <li className="px-2 py-3 text-sm text-slate-500">Aucune affectation ni activité pour l'instant.</li>}
+      </ul>
+      <p className="text-[11px] text-slate-500 px-4 pb-3">Immobilisés : état de la Maintenance. Malades : pointage du jour. CA estimé : tonnage × tarif par tonne, ou jours de location × tarif par jour (Paramètres).</p>
     </div>
   );
 }
@@ -175,22 +196,35 @@ function Transactions({ ctx, donnees, site }) {
   const [fiche, setFiche] = useState(null);
   const l = lignesTransactions(ctx, donnees, site);
   return (
-    <div className="rounded-2xl bg-white border border-slate-200 p-3 min-w-0">
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="font-black text-ls-blue-900">Dernières transactions</h3>
-        <button onClick={() => setTout(!tout)} className="text-sm font-bold text-ls-blue-700">{tout ? "Réduire" : "Voir tout"}</button>
-      </div>
-      <div className="divide-y divide-slate-100">
-        {l.slice(0, tout ? 40 : 6).map((x) => (
-          <div key={x.id} onClick={x.fiche ? () => setFiche(x.fiche()) : undefined} className={`flex items-center gap-2.5 py-2 ${x.fiche ? "cursor-pointer hover:bg-slate-50 rounded-lg" : ""}`}>
-            <span className={`${x.fond} w-9 h-9 rounded-lg flex items-center justify-center text-white shrink-0`}><x.I className="w-4.5 h-4.5" /></span>
-            <span className="flex-1 min-w-0"><span className="block font-bold text-sm truncate">{x.titre}</span><span className="block text-xs text-slate-500 truncate">{x.sous}</span></span>
-            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${x.badge[1]}`}>{x.badge[0]}</span>
-            <span className="text-xs text-slate-500 w-11 text-right">{heure(x.at)}</span>
+    <div className="rounded-2xl bg-white border border-slate-200 shadow-sm min-w-0 overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-4 py-3 bg-gradient-to-r from-ls-blue-50 to-white border-b border-slate-100">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-ls-orange-500 to-ls-orange-600 text-white flex items-center justify-center shrink-0 shadow-sm"><ListChecks className="w-[18px] h-[18px]" /></span>
+          <div className="min-w-0">
+            <h3 className="font-black text-slate-900 leading-tight">Dernières transactions</h3>
+            <p className="text-[11px] text-slate-500">Convois, pannes, demandes, affectations</p>
           </div>
-        ))}
-        {!l.length && <p className="text-sm text-slate-500 py-2">Aucune transaction récente.</p>}
+        </div>
+        <button onClick={() => setTout(!tout)} className="shrink-0 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-ls-blue-700 hover:bg-ls-blue-50">{tout ? "Réduire" : "Voir tout"}</button>
       </div>
+      <ul className="p-2 space-y-1">
+        {l.slice(0, tout ? 40 : 6).map((x) => (
+          <li key={x.id} onClick={x.fiche ? () => setFiche(x.fiche()) : undefined}
+            className={`flex items-center gap-3 px-2 py-2 rounded-xl ${x.fiche ? "cursor-pointer hover:bg-slate-50" : ""}`}>
+            <span className={`${x.fond} w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm`}><x.I className="w-5 h-5" /></span>
+            <span className="flex-1 min-w-0">
+              <span className="block font-bold text-sm text-slate-900 truncate">{x.titre}</span>
+              <span className="block text-xs text-slate-500 truncate">{x.sous}</span>
+            </span>
+            <span className="shrink-0 flex flex-col items-end gap-1">
+              <span className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${x.badge[1]}`}>{x.badge[0]}</span>
+              <span className="text-[11px] text-slate-400 tabular-nums">{heure(x.at)}</span>
+            </span>
+            {x.fiche && <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />}
+          </li>
+        ))}
+        {!l.length && <li className="text-sm text-slate-500 px-2 py-3">Aucune transaction récente.</li>}
+      </ul>
       {fiche && <FicheActivite fiche={fiche} auteur={ctx.u?.nom} onClose={() => setFiche(null)} />}
     </div>
   );
