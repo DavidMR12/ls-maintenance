@@ -1223,7 +1223,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 256 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 257 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1676,6 +1676,15 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version, onNotifi
 }
 
 /** Menu du compte : rôles, changement de module, comptes (Direction), code, déconnexion */
+/** Icône d'une ligne du menu du compte (habillage du 09/11/2026) */
+function IconeMenu({ Icone, rouge = false }) {
+  return (
+    <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${rouge ? "bg-red-50 text-red-600" : "bg-ls-blue-50 text-ls-blue-700"}`}>
+      <Icone className="w-5 h-5" />
+    </span>
+  );
+}
+
 function MenuUtilisateur({ session, motDePassePersonnel = false, onPortail, onComptes, onNotifications, onDeconnexion, onToast, onClose, onSession }) {
   const [codeOuvert, setCodeOuvert] = useState(false);
   const [roleTest, setRoleTest] = useState(session?.roleCaisse || "");
@@ -1712,51 +1721,57 @@ function MenuUtilisateur({ session, motDePassePersonnel = false, onPortail, onCo
       setEnCours(false);
     }
   };
-  const ligne = "w-full text-left px-4 py-3 rounded-xl bg-slate-50 hover:bg-slate-100 font-bold text-slate-800 flex items-center gap-3";
-  const champCode = "w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 text-base font-bold";
+  const ligne = "w-full text-left px-3 py-2.5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:bg-slate-50 hover:border-ls-blue-200 transition font-bold text-slate-800 flex items-center gap-3";
+  const fleche = <ChevronRight className="w-4 h-4 ml-auto text-slate-300 shrink-0" />;
+  const champCode = "w-full px-3 py-2.5 rounded-xl border border-slate-200 text-base font-bold focus:outline-none focus:ring-2 focus:ring-ls-blue-200";
+  const initialesCompte = String(session?.nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
   return createPortal(
     <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
-        <div className="flex items-start gap-2">
-          <div className="flex-1">
-            <div className="font-black text-ls-blue-700">{session?.nom}</div>
-            <div className="text-xs text-slate-500">
+      <div className="bg-slate-50 w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-4 space-y-2.5 max-h-[92vh] overflow-y-auto">
+        <div className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-4 shadow-lg flex items-start gap-3">
+          <span className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-black text-lg shrink-0">{initialesCompte}</span>
+          <div className="flex-1 min-w-0">
+            <div className="font-black leading-tight break-words">{session?.nom}</div>
+            <div className="flex flex-wrap gap-1 mt-1.5">
               {[session?.roleMaintenance && `Maintenance : ${LIBELLES_ROLE_MAINTENANCE[session.roleMaintenance]}`,
-                session?.roleCaisse && `Caisse : ${LIBELLES_ROLE_CAISSE[session.roleCaisse]}`].filter(Boolean).join(" · ")}
+                session?.roleCaisse && `Caisse : ${LIBELLES_ROLE_CAISSE[session.roleCaisse]}`].filter(Boolean).map((r) => (
+                <span key={r} className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15 border border-white/20">{r}</span>
+              ))}
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/15" aria-label="Fermer"><X className="w-5 h-5" /></button>
         </div>
         {session?.support && (
-          <div className="rounded-xl bg-purple-50 border-2 border-purple-200 p-3 space-y-1.5">
+          <div className="rounded-2xl bg-purple-50 border border-purple-200 border-l-[5px] border-l-purple-500 p-3 space-y-1.5">
             <div className="text-xs font-black uppercase text-purple-800">Support : rôle Caisse</div>
             <Select value={roleTest} disabled={roleEnCours} onChange={(e) => changerRoleTest(e.target.value)}
-              className="w-full px-2 py-2 rounded-lg border-2 border-purple-200 bg-white text-sm font-medium">
+              className="w-full px-2 py-2 rounded-xl border border-purple-200 bg-white text-sm font-medium">
               <option value="">Aucun</option>
               {Object.entries(LIBELLES_ROLE_CAISSE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </Select>
             <p className="text-[11px] text-purple-900">Compte invisible dans les listes, mais vos saisies et validations portent le nom « SUPPORT TECHNIQUE » : annulez vos essais.</p>
           </div>
         )}
-        {onPortail && <button onClick={onPortail} className={ligne}><LayoutGrid className="w-5 h-5 text-ls-blue-700" /> Changer de module</button>}
-        {onNotifications && <button onClick={onNotifications} className={ligne}><Bell className="w-5 h-5 text-ls-blue-700" /> {estDirectionNotif(session) ? "Synthèse des notifications" : "Mes notifications"}</button>}
-        {onComptes && <button onClick={onComptes} className={ligne}><Users className="w-5 h-5 text-ls-blue-700" /> Comptes du personnel</button>}
+        {onPortail && <button onClick={onPortail} className={ligne}><IconeMenu Icone={LayoutGrid} /> Changer de module{fleche}</button>}
+        {onNotifications && <button onClick={onNotifications} className={ligne}><IconeMenu Icone={Bell} /> {estDirectionNotif(session) ? "Synthèse des notifications" : "Mes notifications"}{fleche}</button>}
+        {onComptes && <button onClick={onComptes} className={ligne}><IconeMenu Icone={Users} /> Comptes du personnel{fleche}</button>}
         {codeOuvert ? (
-          <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
+          <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-3 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-black text-slate-800"><IconeMenu Icone={KeyRound} /> Nouveau mot de passe</div>
             <input type="password" autoComplete="current-password" value={ancien} onChange={(e) => setAncien(e.target.value)} placeholder="Mot de passe actuel" className={champCode} />
             <input type="password" autoComplete="new-password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} placeholder={`Nouveau (${LONGUEUR_MIN_MDP} caractères minimum)`} className={champCode} />
             <input type="password" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} placeholder="Retapez le nouveau" className={champCode} />
             <button onClick={changer} disabled={!okCode || enCours}
-              className="w-full py-2.5 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
+              className="w-full py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black flex items-center justify-center gap-2">
               {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Enregistrer le nouveau mot de passe
             </button>
           </div>
         ) : (
           (session?.roleCaisse === "DG" || session?.support || motDePassePersonnel) && (
-            <button onClick={() => setCodeOuvert(true)} className={ligne}><KeyRound className="w-5 h-5 text-ls-blue-700" /> Changer mon mot de passe</button>
+            <button onClick={() => setCodeOuvert(true)} className={ligne}><IconeMenu Icone={KeyRound} /> Changer mon mot de passe{fleche}</button>
           )
         )}
-        <button onClick={onDeconnexion} className={`${ligne} text-red-700`}><LogOut className="w-5 h-5" /> Se déconnecter</button>
+        <button onClick={onDeconnexion} className={`${ligne} !text-red-700 mt-1`}><IconeMenu Icone={LogOut} rouge /> Se déconnecter</button>
       </div>
     </div>,
     document.body
