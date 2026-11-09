@@ -3,7 +3,8 @@
 import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronDown, Loader2, Search, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronDown, Loader2, Search, RefreshCw, History, Inbox } from "lucide-react";
+import { Bandeau, ChiffreBandeau, EnTetePage } from "../habillage";
 import { formatF, formatDate, achatsDePieces, grouperAchats, listeFournisseurs, ETATS, correspondRecherche } from "../../functions/shared/caisse/index.js";
 import { lireToutesLesDemandes } from "./caisse-service";
 import { messageErreur } from "../session";
@@ -45,11 +46,12 @@ export default function Historique({ utilisateur, onOuvrir, onRetour, onToast })
 
   return (
     <div className="space-y-4">
-      <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
-      <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
+      <EnTetePage Icone={History} titre="Historique des achats" sousTitre="Pièces achetées et fournisseurs, toutes demandes confondues" />
+      <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         {[["pieces", "Achats de pièces"], ["fournisseurs", "Fournisseurs"]].map(([k, l]) => (
           <button key={k} onClick={() => { setOnglet(k); setOuvert(null); }}
-            className={`py-2 rounded-lg font-bold text-sm ${onglet === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
+            className={`py-2 rounded-full font-bold text-sm transition ${onglet === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>{l}</button>
         ))}
       </div>
       <Carte>
@@ -73,9 +75,15 @@ export default function Historique({ utilisateur, onOuvrir, onRetour, onToast })
         <div className="text-center py-10 text-slate-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement de toutes les demandes…</div>
       ) : onglet === "pieces" ? (
         <>
-          <p className="text-sm text-slate-600"><b>{piecesVues.length}</b> pièce(s) · <b>{piecesVues.reduce((s, p) => s + p.nombre, 0)}</b> achat(s) · <b>{formatF(piecesVues.reduce((s, p) => s + p.montant, 0))}</b></p>
+          <Bandeau>
+            <div className="grid grid-cols-3 gap-2">
+              <ChiffreBandeau libelle="Pièces" valeur={piecesVues.length} />
+              <ChiffreBandeau libelle="Achats" valeur={piecesVues.reduce((s, p) => s + p.nombre, 0)} />
+              <ChiffreBandeau libelle="Montant" valeur={formatF(piecesVues.reduce((s, p) => s + p.montant, 0))} accent />
+            </div>
+          </Bandeau>
           {piecesVues.map((p) => (
-            <div key={p.cle} className="bg-white rounded-xl border-2 border-slate-200">
+            <div key={p.cle} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
               <button onClick={() => setOuvert(ouvert === p.cle ? null : p.cle)} className="w-full text-left p-3 flex items-start gap-2">
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-slate-900">{p.nom}</div>
@@ -86,7 +94,7 @@ export default function Historique({ utilisateur, onOuvrir, onRetour, onToast })
                   {p.engins.length > 0 && (
                     <div className="flex flex-wrap gap-1 mt-1">
                       {p.engins.map((e) => (
-                        <span key={e.engin} className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold ${e.n > 1 ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-700"}`}>
+                        <span key={e.engin} className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold ${e.n > 1 ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-700"}`}>
                           {e.engin}{e.n > 1 ? ` × ${e.n}` : ""}
                         </span>
                       ))}
@@ -110,15 +118,21 @@ export default function Historique({ utilisateur, onOuvrir, onRetour, onToast })
               )}
             </div>
           ))}
-          {!piecesVues.length && <p className="text-center text-sm text-slate-500 py-6">Aucun achat de pièce avec ces filtres.</p>}
+          {!piecesVues.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox className="w-4 h-4 text-slate-400" />Aucun achat de pièce avec ces filtres.</p>}
           <BoutonPdf onToast={onToast} disabled={!piecesVues.length}
             onExporter={() => exporterHistoriquePieces(piecesVues, { filtres, auteur: utilisateur.nom })} />
         </>
       ) : (
         <>
-          <p className="text-sm text-slate-600"><b>{fournisseursVus.length}</b> fournisseur(s) · engagé <b>{formatF(fournisseursVus.reduce((s, f) => s + f.engage, 0))}</b> · payé <b>{formatF(fournisseursVus.reduce((s, f) => s + f.paye, 0))}</b></p>
+          <Bandeau>
+            <div className="grid grid-cols-3 gap-2">
+              <ChiffreBandeau libelle="Fournisseurs" valeur={fournisseursVus.length} />
+              <ChiffreBandeau libelle="Engagé" valeur={formatF(fournisseursVus.reduce((s, f) => s + f.engage, 0))} />
+              <ChiffreBandeau libelle="Payé" valeur={formatF(fournisseursVus.reduce((s, f) => s + f.paye, 0))} accent />
+            </div>
+          </Bandeau>
           {fournisseursVus.map((f) => (
-            <div key={f.cle} className="bg-white rounded-xl border-2 border-slate-200">
+            <div key={f.cle} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
               <button onClick={() => setOuvert(ouvert === f.cle ? null : f.cle)} className="w-full text-left p-3 flex items-start gap-2">
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-slate-900">{f.nom}</div>
@@ -139,12 +153,12 @@ export default function Historique({ utilisateur, onOuvrir, onRetour, onToast })
               )}
             </div>
           ))}
-          {!fournisseursVus.length && <p className="text-center text-sm text-slate-500 py-6">Aucun fournisseur avec ces filtres.</p>}
+          {!fournisseursVus.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox className="w-4 h-4 text-slate-400" />Aucun fournisseur avec ces filtres.</p>}
           <BoutonPdf onToast={onToast} disabled={!fournisseursVus.length}
             onExporter={() => exporterFournisseurs(fournisseursVus, { filtres, auteur: utilisateur.nom })} />
         </>
       )}
-      <button onClick={charger} className="w-full flex items-center justify-center gap-2 py-2 text-xs font-bold text-slate-500"><RefreshCw className="w-3.5 h-3.5" /> Recharger</button>
+      <button onClick={charger} className="mx-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-xs font-bold text-slate-600"><RefreshCw className="w-3.5 h-3.5" /> Recharger</button>
     </div>
   );
 }

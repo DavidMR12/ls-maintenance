@@ -15,7 +15,7 @@ import Scanner, { lireQr } from "./qr/Scanner";
 import Etiquettes from "./qr/Etiquettes";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
-import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage } from "./habillage";
+import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage, ValeurAjustee } from "./habillage";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
@@ -1223,7 +1223,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 255 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 256 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1475,9 +1475,11 @@ export default function App() {
         {/* Ancien onglet « Parc » réparti en trois rubriques de l'accueil (demande du 17/10/2026) */}
         {["entretien", "pneus", "administratif"].includes(view) && (
           <div className="pt-4">
-            <div className="px-4 flex items-center justify-between">
-              <button onClick={() => setView("home")} className="text-sm font-bold text-ls-blue-700">‹ Accueil</button>
-              <h2 className="text-lg font-black text-ls-blue-700">{{ entretien: "Suivi entretien", pneus: "Déclaration pneumatique", administratif: "Suivi administratif" }[view]}</h2>
+            <div className="px-4 space-y-3">
+              <button onClick={() => setView("home")} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ArrowLeft className="w-4 h-4" /> Accueil</button>
+              <EnTetePage Icone={view === "administratif" ? ShieldCheck : view === "entretien" ? Gauge : TruckIcon}
+                titre={{ entretien: "Suivi entretien", pneus: "Déclaration pneumatique", administratif: "Suivi administratif" }[view]}
+                sousTitre={{ entretien: "Compteurs et vidanges par engin", pneus: "Schéma du camion, stock et journal des pneus", administratif: "Visite technique, assurance, carte de transport" }[view]} />
             </div>
             {view === "administratif" ? (
               <FichesView entries={entries} pneus={pneus}
@@ -4670,10 +4672,10 @@ function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit, lots, 
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+      <div className="grid grid-cols-3 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         {[["schema", "Camion"], ["stock", "Stock pneus"], ["journal", "Journal"]].map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)}
-            className={`py-2 rounded-lg font-bold text-xs ${tab === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+            className={`py-2 rounded-full font-bold text-xs transition ${tab === id ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>
             {label}
           </button>
         ))}
@@ -4687,7 +4689,7 @@ function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit, lots, 
       {tab === "stock" && <PneusStockTab pneus={pneus} openSheet={setSheet} admin={isAdmin} lots={lots} />}
       {isAdmin && tab === "stock" && (
         <button onClick={() => importerInventaireInitial(pneus, me, onCommit)}
-          className="w-full py-2.5 rounded-xl border-2 border-dashed border-ls-blue-300 text-ls-blue-700 font-bold text-sm bg-white">
+          className="w-full py-2.5 rounded-full border-2 border-dashed border-ls-blue-300 text-ls-blue-700 font-bold text-sm bg-white">
           Admin : importer l'inventaire initial (pneus en place)
         </button>
       )}
@@ -4738,31 +4740,31 @@ function PneusSchemaTab({ entries, pneus, journalPneus, openSheet }) {
       <EnginSelect value={immat} onChange={setImmat} />
 
       {!immat ? (
-        <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500 text-sm">
+        <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
           Choisissez un engin pour afficher ses pneus.
         </div>
       ) : configs.length === 0 ? (
-        <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500 text-sm">
+        <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
           Pas de schéma pneus pour cet engin ({engin?.famille === "CHANTIER" ? "engin de chantier" : !engin?.compteur ? "attelage : ses pneus sont sur le schéma du tracteur" : "configuration à définir"}).
         </div>
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="bg-white rounded-xl p-2 border-2 border-slate-200">
+            <div className="bg-white rounded-2xl p-2 border border-slate-200 shadow-sm">
               <div className="font-black text-lg text-slate-900">{nbEquipes}/{nbPositions}</div>
               <div className="text-[11px] text-slate-500">Positions équipées</div>
             </div>
-            <div className={`rounded-xl p-2 border-2 ${nbUses ? "bg-red-50 border-red-300" : "bg-white border-slate-200"}`}>
+            <div className={`rounded-2xl p-2 border shadow-sm ${nbUses ? "bg-red-50 border-red-200 border-l-[5px] border-l-red-500" : "bg-white border-slate-200"}`}>
               <div className={`font-black text-lg ${nbUses ? "text-red-700" : "text-slate-900"}`}>{nbUses}</div>
               <div className="text-[11px] text-slate-500">Sculpture &lt; {PNEU_SCULPTURE_ALERTE} mm</div>
             </div>
-            <div className="bg-white rounded-xl p-2 border-2 border-slate-200">
+            <div className="bg-white rounded-2xl p-2 border border-slate-200 shadow-sm">
               <div className="font-black text-sm text-slate-900 mt-1">{km ? `${fmtNum(km.value)} km` : "—"}</div>
               <div className="text-[11px] text-slate-500">Dernier km</div>
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border-2 border-slate-200 p-2">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-2">
             <svg viewBox={`0 0 360 ${schema.height}`} className="w-full max-w-sm mx-auto block select-none">
               {schema.blocks.map((b, i) => (
                 <g key={i}>
@@ -4813,7 +4815,7 @@ function PneusSchemaTab({ entries, pneus, journalPneus, openSheet }) {
           </div>
 
           {sel.length === 1 && (
-            <div className="bg-white rounded-xl border-2 border-yellow-400 p-3 space-y-3">
+            <div className="bg-white rounded-2xl border border-yellow-300 border-l-[5px] border-l-yellow-400 shadow-sm p-3 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="text-xs font-bold text-slate-500 uppercase">Position {sel[0]}</div>
@@ -4840,13 +4842,13 @@ function PneusSchemaTab({ entries, pneus, journalPneus, openSheet }) {
               <div className="grid grid-cols-2 gap-2">
                 {selTire ? (
                   <>
-                    <button onClick={() => open("changer")} className="py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">Changer le pneu</button>
-                    <button onClick={() => open("reparer")} className="py-2.5 rounded-lg bg-purple-600 text-white font-bold text-sm">Réparer / crevaison</button>
-                    <button onClick={() => open("modifier")} className="py-2.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">Modifier les infos</button>
-                    <button onClick={() => open("retirer")} className="py-2.5 rounded-lg bg-slate-100 text-red-700 font-bold text-sm">Retirer sans remplacer</button>
+                    <button onClick={() => open("changer")} className="py-2.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm shadow-md">Changer le pneu</button>
+                    <button onClick={() => open("reparer")} className="py-2.5 rounded-full bg-gradient-to-r from-purple-700 to-purple-500 text-white font-bold text-sm shadow-md">Réparer / crevaison</button>
+                    <button onClick={() => open("modifier")} className="py-2.5 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 font-bold text-sm">Modifier les infos</button>
+                    <button onClick={() => open("retirer")} className="py-2.5 rounded-full bg-white border border-red-200 shadow-sm text-red-700 font-bold text-sm">Retirer sans remplacer</button>
                   </>
                 ) : (
-                  <button onClick={() => open("poser")} className="col-span-2 py-2.5 rounded-lg bg-emerald-600 text-white font-bold text-sm">Poser un pneu</button>
+                  <button onClick={() => open("poser")} className="col-span-2 py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold text-sm shadow-md">Poser un pneu</button>
                 )}
               </div>
               <p className="text-[11px] text-slate-500 italic">Touchez un 2ᵉ pneu pour les permuter.</p>
@@ -4874,13 +4876,13 @@ function PneusStockTab({ pneus, openSheet, admin, lots }) {
   return (
     <div className="space-y-3">
       <button onClick={() => openSheet({ kind: "entree" })}
-        className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white font-bold flex items-center justify-center gap-2">
+        className="w-full py-3 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2">
         <Plus className="w-5 h-5" /> Entrée d'un seul pneu
       </button>
       <div className="grid grid-cols-3 gap-1.5">
         {["STOCK", "REPARATION", "RECHAPAGE", "REBUT", "FOURNISSEUR", "CAMION"].map((l) => (
           <button key={l} onClick={() => setLieu(l)}
-            className={`rounded-lg p-2 text-left border-2 ${lieu === l ? "border-ls-blue-700 bg-ls-blue-50" : "border-slate-200 bg-white"}`}>
+            className={`rounded-2xl p-2 text-left border-2 shadow-sm transition ${lieu === l ? "border-ls-blue-600 bg-ls-blue-50" : "border-slate-200 bg-white"}`}>
             <div className="font-black text-slate-900">{compte(l)}</div>
             <div className="text-[10px] text-slate-500 font-bold uppercase leading-tight">{PNEU_LIEU_LABEL[l]}</div>
           </button>
@@ -4890,7 +4892,7 @@ function PneusStockTab({ pneus, openSheet, admin, lots }) {
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="N° de série, marque, dimension, lieu…"
-          className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-white" />
+          className="w-full pl-9 pr-3 py-2.5 rounded-full border border-slate-200 bg-white shadow-sm" />
       </div>
       <Tableau lignes={liste} cle={(t) => t.serial} vide={`Aucun pneu « ${PNEU_LIEU_LABEL[lieu]} ».`} largeurMin={760}
         classeLigne={(t) => (plusieursSeries(t.serial) ? "!bg-red-50" : "")}
@@ -4916,7 +4918,7 @@ function PneusStockTab({ pneus, openSheet, admin, lots }) {
                 <option value="">Déplacer…</option>
                 {PNEU_DESTINATIONS.filter((d) => d !== t.location).map((d) => <option key={d} value={d}>{d === "STOCK" ? "Retour en stock" : PNEU_LIEU_LABEL[d]}</option>)}
               </Select>
-              <button onClick={() => openSheet({ kind: "modifier", tire: t })} className="text-[11px] font-bold px-2 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-700">Modifier</button>
+              <button onClick={() => openSheet({ kind: "modifier", tire: t })} className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-ls-blue-50 text-ls-blue-700">Modifier</button>
             </div>
           )) },
         ]} />
@@ -4937,12 +4939,12 @@ function PneusJournalTab({ journalPneus }) {
       <div className="grid grid-cols-2 gap-2">
         <EnginSelect value={immat} onChange={setImmat} compact emptyLabel="Tous les engins" />
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-          placeholder="Rechercher…" className="px-2 py-2 rounded-lg border border-slate-200 text-sm bg-white" />
+          placeholder="Rechercher…" className="px-3 py-2 rounded-full border border-slate-200 text-sm bg-white shadow-sm" />
       </div>
       <div className="flex items-center justify-between">
         <span className="text-xs text-slate-500 font-mono uppercase">{lignes.length} ligne{lignes.length > 1 ? "s" : ""}</span>
         <button onClick={() => exportJournalPneusCSV(lignes)} disabled={!lignes.length}
-          className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-ls-orange-400 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50">
+          className="px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm font-bold text-xs flex items-center gap-1.5 disabled:opacity-50">
           <Download className="w-3.5 h-3.5" /> Export CSV
         </button>
       </div>
@@ -5101,7 +5103,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
       <div className="bg-white w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
         <div className="sticky top-0 bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-2 rounded-t-3xl z-10">
           <span className="font-black text-ls-blue-700 flex-1">{titre}</span>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-slate-100"><X className="w-5 h-5" /></button>
         </div>
 
         <div className="p-4 space-y-4">
@@ -5109,7 +5111,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
 
           {/* Pneu retiré */}
           {(kind === "changer" || kind === "retirer") && (
-            <div className="rounded-xl border-2 border-red-200 bg-red-50 p-3 space-y-2">
+            <div className="rounded-2xl border border-red-200 border-l-[5px] border-l-red-500 bg-red-50 p-3 space-y-2">
               <div className="text-xs font-black uppercase text-red-800">Pneu retiré : <span className="font-mono">{t.serial}</span></div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -5128,7 +5130,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
                 <div className="grid grid-cols-3 gap-1.5">
                   {PNEU_DESTINATIONS.map((d) => (
                     <button key={d} type="button" onClick={() => set("destination", d)}
-                      className={`py-2 rounded-lg text-[11px] font-bold border-2 ${f.destination === d ? "bg-red-700 text-white border-red-700" : "bg-white text-slate-600 border-slate-200"}`}>
+                      className={`py-2 rounded-full text-[11px] font-bold border-2 ${f.destination === d ? "bg-red-700 text-white border-red-700" : "bg-white text-slate-600 border-slate-200"}`}>
                       {d}
                     </button>
                   ))}
@@ -5139,12 +5141,12 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
 
           {/* Pneu posé */}
           {(kind === "changer" || kind === "poser") && (
-            <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50 p-3 space-y-2">
+            <div className="rounded-2xl border border-emerald-200 border-l-[5px] border-l-emerald-500 bg-emerald-50 p-3 space-y-2">
               <div className="text-xs font-black uppercase text-emerald-800">Pneu posé</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {[["stock", `Du stock (${stockDispo.length})`], ["nouveau", "Nouveau n°"]].map(([id, label]) => (
                   <button key={id} type="button" onClick={() => set("poseSource", id)}
-                    className={`py-2 rounded-lg text-xs font-bold border-2 ${f.poseSource === id ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-600 border-slate-200"}`}>
+                    className={`py-2 rounded-full text-xs font-bold border-2 ${f.poseSource === id ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-600 border-slate-200"}`}>
                     {label}
                   </button>
                 ))}
@@ -5176,7 +5178,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
               <div className="grid grid-cols-2 gap-1.5">
                 {[["place", "Réparé sur place"], ["envoye", "Envoyé en réparation"]].map(([id, label]) => (
                   <button key={id} type="button" onClick={() => set("mode", id)}
-                    className={`py-2.5 rounded-lg text-xs font-bold border-2 ${f.mode === id ? "bg-purple-700 text-white border-purple-700" : "bg-white text-slate-600 border-slate-200"}`}>
+                    className={`py-2.5 rounded-full text-xs font-bold border-2 ${f.mode === id ? "bg-purple-700 text-white border-purple-700" : "bg-white text-slate-600 border-slate-200"}`}>
                     {label}
                   </button>
                 ))}
@@ -5200,7 +5202,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
             });
             return (
               <div className="space-y-2">
-                <div className="rounded-xl bg-slate-50 border-2 border-slate-200 p-3 text-sm space-y-1">
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-sm space-y-1">
                   <div><b>{sheet.a}</b> : <span className="font-mono">{montes[sheet.a]?.serial || "vide"}</span> → {sheet.b}</div>
                   <div><b>{sheet.b}</b> : <span className="font-mono">{montes[sheet.b]?.serial || "vide"}</span> → {sheet.a}</div>
                 </div>
@@ -5244,7 +5246,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
           )}
 
           {avecPhoto && (
-            <label className="flex items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 p-3 cursor-pointer">
+            <label className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 bg-white p-3 cursor-pointer">
               <Camera className="w-5 h-5 text-slate-500 shrink-0" />
               <span className="flex-1 text-sm text-slate-700">
                 {photo ? <b>Photo prête : {photo.name || "image"}</b>
@@ -5260,7 +5262,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
           )}
 
           {/* Contexte de l'opération */}
-          <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
+          <div className="rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Lbl>Date</Lbl>
@@ -5307,9 +5309,9 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
         </div>
 
         <div className="sticky bottom-0 p-4 border-t border-slate-100 flex gap-2 bg-slate-50">
-          <button onClick={onClose} className="flex-1 py-3 rounded-xl bg-white border-2 border-slate-200 font-bold text-slate-700">Annuler</button>
+          <button onClick={onClose} className="flex-1 py-3 rounded-full bg-white border border-slate-200 shadow-sm font-bold text-slate-700">Annuler</button>
           <button onClick={submit} disabled={saving}
-            className="flex-[2] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-black flex items-center justify-center gap-2">
+            className="flex-[2] py-3 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black flex items-center justify-center gap-2">
             {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
             {kind === "permuter" ? "Confirmer la permutation" : "Enregistrer"}
           </button>
@@ -5406,7 +5408,7 @@ function FichesView({ entries, pneus, onMaj }) {
           const bientot = compte(d.id, "bientot");
           const abs = compte(d.id, "absente");
           return (
-            <div key={d.id} className={`rounded-xl p-2.5 border-2 ${exp ? "bg-red-50 border-red-300" : "bg-white border-slate-200"}`}>
+            <div key={d.id} className={`rounded-2xl p-2.5 border shadow-sm ${exp ? "bg-red-50 border-red-200 border-l-[5px] border-l-red-500" : "bg-white border-slate-200"}`}>
               <div className="text-[11px] font-bold text-slate-600 leading-tight">{d.label}</div>
               <div className={`text-xl font-black ${exp ? "text-red-700" : "text-slate-900"}`}>{exp}</div>
               <div className="text-[10px] text-slate-500 leading-tight">expirée{exp > 1 ? "s" : ""} · {bientot} bientôt · {abs} non renseignée{abs > 1 ? "s" : ""}</div>
@@ -5415,10 +5417,10 @@ function FichesView({ entries, pneus, onMaj }) {
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+      <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         {[["a_traiter", "À traiter"], ["tous", "Tous les engins"]].map(([id, label]) => (
           <button key={id} onClick={() => setFiltre(id)}
-            className={`py-2 rounded-lg font-bold text-xs ${filtre === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+            className={`py-2 rounded-full font-bold text-xs transition ${filtre === id ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>
             {label}
           </button>
         ))}
@@ -5434,7 +5436,7 @@ function FichesView({ entries, pneus, onMaj }) {
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="Immat., marque, VIN…"
-            className="w-full pl-8 pr-2 py-2.5 rounded-lg border border-slate-200 bg-white text-sm" />
+            className="w-full pl-8 pr-2 py-2.5 rounded-full border border-slate-200 bg-white shadow-sm text-sm" />
         </div>
       </div>
 
@@ -5445,14 +5447,14 @@ function FichesView({ entries, pneus, onMaj }) {
       <div className="space-y-2">
         {visibles.map(({ engin, echeances }) => (
           <button key={engin.id} onClick={() => setOuvert(engin.id)}
-            className="w-full text-left bg-white rounded-xl p-3 border-2 border-slate-200 hover:border-ls-blue-300">
+            className="w-full text-left bg-white rounded-2xl p-3 border border-slate-200 shadow-sm hover:border-ls-blue-300 hover:shadow-md transition">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono font-black text-slate-900">{engin.id}</span>
               <span className="text-xs text-slate-500 truncate">{engin.marque}</span>
             </div>
             <div className="flex flex-wrap gap-1.5 mt-2">
               {echeances.map((e) => (
-                <span key={e.id} className={`text-[11px] font-bold px-2 py-1 rounded-lg border ${ECHEANCE_STYLE[e.statut].c}`}>
+                <span key={e.id} className={`text-[11px] font-bold px-2 py-1 rounded-full border ${ECHEANCE_STYLE[e.statut].c}`}>
                   {e.label} : {e.date ? fmtJour(e.date) : ECHEANCE_STYLE[e.statut].t}
                 </span>
               ))}
@@ -5494,14 +5496,14 @@ function FicheEnginModal({ engin, entries, pneus, onMaj, onClose }) {
             <div className="font-mono font-black text-ls-blue-700">{engin.id}</div>
             <div className="text-xs text-slate-500 truncate">{engin.marque}</div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-slate-100"><X className="w-5 h-5" /></button>
         </div>
 
         <div className="p-4 space-y-4">
           <div className="space-y-2">
             <div className="text-xs font-black uppercase text-ls-blue-700">Échéances</div>
             {echeances.map((e) => (
-              <div key={e.id} className={`rounded-xl border-2 p-3 ${ECHEANCE_STYLE[e.statut].c}`}>
+              <div key={e.id} className={`rounded-2xl border p-3 shadow-sm ${ECHEANCE_STYLE[e.statut].c}`}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold">{e.label}</span>
                   <span className="text-xs font-black uppercase">{ECHEANCE_STYLE[e.statut].t}</span>
@@ -5510,7 +5512,7 @@ function FicheEnginModal({ engin, entries, pneus, onMaj, onClose }) {
                 <div className="flex items-center justify-between gap-2 mt-1">
                   <span className="text-[11px] opacity-80">{e.source || "Aucune information"}</span>
                   <button onClick={() => onMaj(e.id)}
-                    className="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-white/80 border border-current shrink-0">
+                    className="text-xs font-bold px-3 py-1.5 rounded-full bg-white/80 border border-current shrink-0">
                     Mettre à jour
                   </button>
                 </div>
@@ -6702,7 +6704,7 @@ function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
     </section>
   );
   const Chiffre = ({ label, value, accent }) => (
-    <div className="rounded-lg border border-slate-200 p-2">
+    <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-2">
       <div className={`text-lg font-black ${accent || "text-slate-900"}`}>{value}</div>
       <div className="text-[11px] text-slate-500 leading-tight">{label}</div>
     </div>
@@ -6717,16 +6719,16 @@ function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
             <BarChart3 className="w-5 h-5 text-ls-blue-700" />
             <span className="font-black text-ls-blue-700 flex-1">Rapport mensuel</span>
             <button onClick={() => window.print()}
-              className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center gap-1.5">
+              className="px-3 py-2 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm shadow-md flex items-center gap-1.5">
               <Download className="w-4 h-4" /> Imprimer / PDF
             </button>
-            <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+            <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-100"><X className="w-5 h-5" /></button>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <input type="month" value={mois} max={new Date().toISOString().slice(0, 7)} onChange={(e) => e.target.value && setMois(e.target.value)}
-              className="px-2 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm" />
+              className="px-3 py-2 rounded-xl border border-slate-200 shadow-sm font-bold text-sm" />
             <Select value={site} onChange={(e) => setSite(e.target.value)}
-              className="px-2 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm bg-white">
+              className="px-3 py-2 rounded-xl border border-slate-200 shadow-sm font-bold text-sm bg-white">
               <option value="">Tous les sites</option>
               {sitesAvecHistorique(entries).map((x) => <option key={x} value={x}>{x}</option>)}
             </Select>
@@ -7009,11 +7011,11 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
   if (!isAdmin) {
     return (
       <div className="p-4">
-        <button onClick={onBack} className="flex items-center gap-1 text-ls-blue-700 font-bold mb-4">
+        <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700 mb-4">
           <ArrowLeft className="w-4 h-4" /> Retour
         </button>
-        <div className="bg-white rounded-2xl p-8 text-center border-2 border-slate-200 mt-2">
-          <div className="w-16 h-16 rounded-2xl bg-ls-blue-700 flex items-center justify-center mx-auto mb-4">
+        <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm mt-2">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 shadow-md flex items-center justify-center mx-auto mb-4">
             <BarChart3 className="w-8 h-8 text-ls-orange-400" />
           </div>
           <h2 className="font-black text-xl text-ls-blue-700 mb-2">Synthèse</h2>
@@ -7021,7 +7023,7 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
             Tableau de bord réservé. L'accès est protégé par un code.
           </p>
           <button onClick={onUnlock}
-            className="px-6 py-3 rounded-xl bg-ls-blue-700 hover:bg-ls-blue-800 text-white font-bold inline-flex items-center gap-2">
+            className="px-6 py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md inline-flex items-center gap-2">
             <Lock className="w-5 h-5" /> Entrer le code
           </button>
         </div>
@@ -7033,11 +7035,11 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
     const p = pct(value, prevValue);
     const up = p > 0, flat = p === 0;
     return (
-      <div className="bg-white rounded-xl p-3 border-2 border-slate-200">
+      <div className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm min-w-0">
         <div className="text-xs text-slate-500 font-medium">{label}</div>
-        <div className="text-xl font-black text-slate-900 mt-1">
+        <ValeurAjustee className="text-xl font-black text-slate-900 mt-1">
           {fcfa ? fmtFCFA(value) : value}
-        </div>
+        </ValeurAjustee>
         <div className={`flex items-center gap-1 text-xs font-bold mt-1 ${
           flat ? "text-slate-400" : up ? "text-red-600" : "text-emerald-600"
         }`}>
@@ -7051,24 +7053,22 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
   return (
     <div className="p-4 space-y-4">
       <div className="flex items-center justify-between">
-        <button onClick={onBack} className="flex items-center gap-1 text-ls-blue-700 font-bold">
+        <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700">
           <ArrowLeft className="w-4 h-4" /> Accueil
         </button>
-        <span className="text-xs px-2 py-1 rounded-md bg-slate-100 text-slate-500 font-bold flex items-center gap-1">
+        <span className="text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 shadow-sm text-slate-500 font-bold flex items-center gap-1">
           <Lock className="w-3 h-3" /> Lecture seule
         </span>
       </div>
 
-      <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
-        <BarChart3 className="w-6 h-6" /> Synthèse
-      </h2>
+      <EnTetePage Icone={BarChart3} titre="Synthèse" sousTitre="Activité, coûts et stock de la Maintenance" />
 
       <button onClick={() => setRapportOuvert(true)}
-        className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white font-black flex items-center justify-center gap-2">
+        className="w-full py-3 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2">
         <FileText className="w-5 h-5" /> Rapport mensuel (imprimable / PDF)
       </button>
       {onDepenses && (
-        <button onClick={onDepenses} className="w-full py-3 rounded-xl bg-ls-blue-700 hover:bg-ls-blue-800 text-white font-black flex items-center justify-center gap-2">
+        <button onClick={onDepenses} className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2">
           <BarChart3 className="w-5 h-5" /> Tableau des dépenses de maintenance
         </button>
       )}
@@ -7078,12 +7078,12 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
       )}
 
       {/* Filtres période + site */}
-      <div className="bg-white rounded-xl p-4 border-2 border-slate-200 space-y-3">
+      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Période</label>
           <div className="relative">
             <Select value={period} onChange={(e) => setPeriod(e.target.value)}
-              className="w-full px-3 py-2.5 pl-10 rounded-lg border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none">
+              className="w-full px-3 py-2.5 pl-10 rounded-xl border border-slate-200 bg-white font-bold text-slate-900 appearance-none">
               {Object.entries(periodLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
             <Calendar className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -7095,13 +7095,13 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
               <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Du</label>
               <input type="date" value={customFrom} max={customTo}
                 onChange={(e) => setCustomFrom(e.target.value)}
-                className="w-full px-2 py-2 rounded-lg border-2 border-slate-200 font-medium text-sm" />
+                className="w-full px-2 py-2 rounded-xl border border-slate-200 font-medium text-sm" />
             </div>
             <div>
               <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Au</label>
               <input type="date" value={customTo} min={customFrom} max={todayStr}
                 onChange={(e) => setCustomTo(e.target.value)}
-                className="w-full px-2 py-2 rounded-lg border-2 border-slate-200 font-medium text-sm" />
+                className="w-full px-2 py-2 rounded-xl border border-slate-200 font-medium text-sm" />
             </div>
           </div>
         )}
@@ -7109,7 +7109,7 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Site</label>
           <div className="relative">
             <Select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}
-              className="w-full px-3 py-2.5 pl-10 rounded-lg border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none">
+              className="w-full px-3 py-2.5 pl-10 rounded-xl border border-slate-200 bg-white font-bold text-slate-900 appearance-none">
               <option value="__all__">Tous les sites</option>
               {sitesAvecHistorique(entries, stock).map((s) => <option key={s} value={s}>{s}</option>)}
             </Select>
@@ -7145,20 +7145,13 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
       </div>
 
       {/* Indicateurs complémentaires */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="bg-ls-blue-700 rounded-xl p-3 text-white">
-          <div className="text-lg font-black">{cur.open}</div>
-          <div className="text-[11px] opacity-80">Tâches ouvertes</div>
+      <Bandeau>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="Tâches ouvertes" valeur={cur.open} />
+          <ChiffreBandeau libelle="Sorties à valider" valeur={cur.pending} accent={cur.pending > 0} />
+          <ChiffreBandeau libelle="Durée moy. interv." valeur={cur.avgDur ? fmtDuration(cur.avgDur) : "—"} />
         </div>
-        <div className="bg-ls-orange-500 rounded-xl p-3 text-white">
-          <div className="text-lg font-black">{cur.pending}</div>
-          <div className="text-[11px] opacity-80">Sorties à valider</div>
-        </div>
-        <div className="bg-emerald-600 rounded-xl p-3 text-white">
-          <div className="text-lg font-black">{cur.avgDur ? fmtDuration(cur.avgDur) : "—"}</div>
-          <div className="text-[11px] opacity-80">Durée moy. interv.</div>
-        </div>
-      </div>
+      </Bandeau>
 
       {/* Détail par site (uniquement si "tous les sites") */}
       {siteFilter === "__all__" && (
@@ -7167,13 +7160,13 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
             <MapPin className="w-5 h-5" /> Comparaison par site
           </h3>
           {perSite.length === 0 ? (
-            <div className="bg-white rounded-xl p-6 text-center border-2 border-dashed border-slate-200 text-slate-500">
+            <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
               Aucune donnée sur cette période.
             </div>
           ) : (
             <div className="space-y-2">
               {perSite.sort((a, b) => b.total - a.total).map((r) => (
-                <div key={r.site} className="bg-white rounded-xl p-3 border-2 border-slate-200">
+                <div key={r.site} className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
                   <div className="font-bold text-slate-900 mb-2 flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-ls-blue-600" /> {r.site}
                   </div>
@@ -7222,7 +7215,7 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
 
 function SyntheseCell({ label, value, small, box }) {
   return (
-    <div className={box ? "bg-white rounded-lg p-3 border-2 border-slate-200" : ""}>
+    <div className={box ? "bg-white rounded-2xl p-3 border border-slate-200 shadow-sm" : ""}>
       <div className={`font-black text-slate-900 ${small ? "text-sm" : "text-lg"}`}>{value}</div>
       <div className="text-[11px] text-slate-500">{label}</div>
     </div>
