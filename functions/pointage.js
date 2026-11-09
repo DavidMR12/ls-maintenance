@@ -27,7 +27,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
-  situationDe, controlerDeclaration, fusionnerConfigPointage, avecCoordinateurs, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS,
+  situationDe, controlerDeclaration, fusionnerConfigPointage, avecCoordinateurs, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS, avecSuperviseurs,
   attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, veilleDe, finDeVeillePossible, HEURE_LIMITE_VEILLE, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
@@ -87,10 +87,11 @@ async function lireParticipants() {
   const snap = await db().collection("pointage_equipes").get();
   const personnel = (await db().doc("caisse_config/personnel").get()).data()?.personnel || [];
   const liste = avecChauffeursDuPersonnel(participantsDe(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), personnel);
-  const { sitesPilotes } = await lireConfig();
+  const config = await lireConfig();
   const comptes = (await db().collection("utilisateurs").get()).docs.map((d) => ({ uid: d.id, nom: d.data().nom, actif: d.data().actif }));
   // Décision de David du 08/11/2026 : tout le personnel est proposé aux superviseurs, planifié ou non, en repos ou non
-  return avecComptes(attendusTous(liste, (await db().collection("planning").get()).docs.map((d) => d.data())), comptes);
+  // Superviseurs et coordinateurs du Pointage dans la liste (09/11/2026), sous la clé de leur compte
+  return avecComptes(avecSuperviseurs(attendusTous(liste, (await db().collection("planning").get()).docs.map((d) => d.data())), config), comptes);
 }
 
 /** Clés des personnes en congé validé par les RH ce jour-là */

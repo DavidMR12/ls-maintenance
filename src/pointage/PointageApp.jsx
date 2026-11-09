@@ -26,7 +26,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   SITUATIONS, MOTIFS_SANS_CAMION, ETATS_JOUR, situationDe, controlerDeclaration, horloge, clePersonne,
   cadenceRappels, resumeJour, bilanEquipe, nettoyerEquipe, ETATS_SOIR, soirAttendu, soirOuvert, veilleDe, finDeVeillePossible, HEURE_LIMITE_VEILLE, controlerFinDeJournee, ecartCompteur,
-  participantsDe, attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, lecteurPointage, dernierSite, estResponsableNomme, avecCoordinateurs,
+  participantsDe, attendusTous, avecComptes, avecSuperviseurs, avecChauffeursDuPersonnel, membreConnecte, lecteurPointage, dernierSite, estResponsableNomme, avecCoordinateurs,
 } from "../../functions/shared/pointage/index.js";
 import { suivreConfigOps } from "../operations/operations-service";
 import { rapprochementPointage } from "../../functions/shared/operations/index.js";
@@ -93,8 +93,8 @@ export default function PointageApp({ session, onMenu, onToast }) {
   const [configRH, setConfigRH] = useState(null);
   useEffect(() => suivreConfigRH(setConfigRH), []);
   // Site pilote : seuls ses inscrits au planning sont attendus ; les Réglages gardent la liste entière
-  const participants = useMemo(() => avecComptes(attendusTous(tousLesParticipants, planning.docs),
-    comptes.map((c) => ({ uid: c.uid || c.id, nom: c.nom, actif: c.actif }))), [tousLesParticipants, planning.docs, config?.sitesPilotes, comptes]);
+  const participants = useMemo(() => avecComptes(avecSuperviseurs(attendusTous(tousLesParticipants, planning.docs), config || {}),
+    comptes.map((c) => ({ uid: c.uid || c.id, nom: c.nom, actif: c.actif }))), [tousLesParticipants, planning.docs, config, comptes]);
   // Ma journée : la personne attendue (par son compte), ou le superviseur qui se pointe lui-même
   const moi = config?.actif ? membreConnecte(participants, session, config) : null;
   // Responsables : tous les superviseurs, pour tous les sites (ils changent de site)

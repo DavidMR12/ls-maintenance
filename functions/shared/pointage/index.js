@@ -237,6 +237,26 @@ export function avecComptes(participants, comptes = []) {
   });
 }
 
+/**
+ * Superviseurs dans la liste du pointage (signalement du 09/11/2026 : OUATTARA IBRAHIMA, superviseur, introuvable dans
+ * l'Équipe du jour) : chaque responsable du Pointage (superviseurs et coordinateurs des Réglages) qui n'est ni chauffeur de la
+ * liste ni inscrit au planning y est ajouté sous la clé de son compte (`u:{uid}`, la même que « Ma journée ») ; un autre
+ * responsable peut ainsi le retrouver, le pointer et confirmer sa journée. Les responsables nommés du siège (RH, finances)
+ * ne sont pas ajoutés : ils ne sont pas attendus sur site.
+ */
+export function avecSuperviseurs(participants = [], config = {}) {
+  const l = [...(participants || [])];
+  const uids = new Set(l.map((m) => m.uid).filter(Boolean));
+  const noms = new Set(l.map((m) => cleSansOrdre(m.nom)));
+  for (const s of config?.superviseurs || []) {
+    if (!s?.uid || !s.nom || uids.has(s.uid) || estResponsableNomme(s.nom) || noms.has(cleSansOrdre(s.nom))) continue;
+    const nom = String(s.nom).replace(/\s+/g, " ").trim().toUpperCase();
+    l.push({ cle: clePersonne({ uid: s.uid }), nom, uid: String(s.uid), fonction: s.coordinateur ? "Coordinateur" : "Superviseur" });
+    uids.add(s.uid); noms.add(cleSansOrdre(nom));
+  }
+  return l;
+}
+
 /** La personne connectée dans la liste : par son compte ; un superviseur du Pointage peut toujours se pointer lui-même */
 export function membreConnecte(participants, u, config) {
   const m = participants.find((x) => x.uid && x.uid === u.uid);
