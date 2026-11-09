@@ -6,18 +6,29 @@
 // =====================================================================
 import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 import React, { useMemo, useRef, useState } from "react";
-import { ChevronRight, ArrowLeft, Loader2, Lock, Search, ShieldCheck, Eye, EyeOff, KeyRound } from "lucide-react";
+import { ChevronRight, ArrowLeft, Loader2, Lock, Search, ShieldCheck, Eye, EyeOff, KeyRound, UserRound } from "lucide-react";
 import Logo from "./Logo";
 import { seConnecter, connexionSansMotDePasse, definirPremierMotDePasse, connexionSupport, appeler, messageErreur, LONGUEUR_MIN_MDP } from "./session";
 
 const ORDRE_CATEGORIES = ["ADMINISTRATION", "DIRECTION DE SITE", "MAINTENANCE"];
 
+// Habillage du 09/11/2026 : fond à motifs, carte du logo, initiales (apparence seulement)
+const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
+const TEINTES = ["bg-ls-blue-600", "bg-ls-orange-500", "bg-emerald-600", "bg-violet-600", "bg-sky-600", "bg-rose-500", "bg-teal-600", "bg-amber-500"];
+const teinte = (nom) => TEINTES[[...String(nom || "")].reduce((t, c) => t + c.charCodeAt(0), 0) % TEINTES.length];
+function Avatar({ nom, grand = false }) {
+  return <span className={`${grand ? "w-14 h-14 text-lg" : "w-9 h-9 text-xs"} rounded-full ${teinte(nom)} text-white font-black flex items-center justify-center shrink-0 shadow-sm`}>{initiales(nom)}</span>;
+}
+
 function Cadre({ version, children, onLogo }) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-ls-blue-700 via-ls-blue-600 to-ls-blue-800 flex items-center justify-center p-4">
-      <div className="max-w-md w-full">
-        <div className="text-center mb-6 bg-white rounded-2xl p-6 shadow-2xl">
-          <div onClick={onLogo} className="inline-block select-none"><Logo size={110} withText /></div>
+    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-ls-blue-800 via-ls-blue-700 to-ls-blue-500 flex items-center justify-center p-4">
+      <span aria-hidden className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-white/10 blur-2xl" />
+      <span aria-hidden className="pointer-events-none absolute -bottom-32 -right-20 w-96 h-96 rounded-full bg-ls-orange-500/25 blur-3xl" />
+      <span aria-hidden className="pointer-events-none absolute top-1/3 right-10 w-40 h-40 rounded-full bg-sky-300/15 blur-2xl" />
+      <div className="relative max-w-md w-full space-y-4">
+        <div className="text-center bg-white/95 backdrop-blur rounded-3xl px-6 pt-6 pb-5 shadow-2xl">
+          <div onClick={onLogo} className="inline-block select-none"><Logo size={104} withText /></div>
           <p className="text-slate-500 text-sm italic mt-2">We do it better than anyone</p>
           <div className="mt-3">
             <span className="inline-block bg-fuchsia-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider shadow">
@@ -25,7 +36,8 @@ function Cadre({ version, children, onLogo }) {
             </span>
           </div>
         </div>
-        <div className="bg-white rounded-2xl p-6 shadow-2xl">{children}</div>
+        <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-2xl">{children}</div>
+        <p className="text-center text-[11px] text-white/70">LS Logistique & Transport</p>
       </div>
     </div>
   );
@@ -41,7 +53,7 @@ export function ChampMotDePasse({ value, onChange, autoFocus, onEnter, placehold
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && onEnter) onEnter(); }}
         placeholder={placeholder}
-        className="w-full pl-4 pr-12 py-3 rounded-xl border-2 border-slate-200 text-lg font-bold text-slate-900 focus:border-ls-blue-500 focus:outline-none" />
+        className="w-full pl-4 pr-12 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-lg font-bold text-slate-900 focus:border-ls-blue-500 focus:bg-white focus:outline-none" />
       <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? "Masquer" : "Afficher"}
         className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-500">
         {visible ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -65,7 +77,7 @@ function NouveauMotDePasse({ onValider, enCours, libelle }) {
       </p>
       {confirmation && mdp !== confirmation && <p className="text-sm font-bold text-red-600">Les deux saisies sont différentes.</p>}
       <button onClick={valider} disabled={!ok || enCours}
-        className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 disabled:bg-slate-300 text-white font-black flex items-center justify-center gap-2">
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black flex items-center justify-center gap-2">
         {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <KeyRound className="w-5 h-5" />} {libelle}
       </button>
     </div>
@@ -140,11 +152,16 @@ export default function Connexion({ annuaire, version }) {
     return (
       <Cadre version={version} onLogo={appuiLogo}>
         <button onClick={() => { setChoisi(null); setMdp(""); setErreur(""); }}
-          className="flex items-center gap-1 text-ls-blue-700 font-bold text-sm mb-4">
+          className="inline-flex items-center gap-1 pl-1.5 pr-3 py-1.5 rounded-full bg-ls-blue-50 hover:bg-ls-blue-100 text-ls-blue-700 font-bold text-sm mb-4">
           <ArrowLeft className="w-4 h-4" /> Changer de nom
         </button>
-        <div className="text-slate-400 text-xs font-black uppercase tracking-wider">Connexion</div>
-        <div className="font-black text-lg text-ls-blue-700 mb-4">{p.nom}</div>
+        <div className="flex items-center gap-3 mb-5 rounded-2xl bg-gradient-to-r from-ls-blue-50 to-white border border-ls-blue-100 p-3">
+          <Avatar nom={p.nom} grand />
+          <div className="min-w-0">
+            <div className="text-slate-400 text-[11px] font-black uppercase tracking-wider">Connexion</div>
+            <div className="font-black text-lg text-slate-900 leading-tight">{p.nom}</div>
+          </div>
+        </div>
         {p.motDePasse === "a_definir" || p.motDePasse === "commun" ? (
           <>
             <div className="text-slate-400 text-xs font-black uppercase tracking-wider -mt-2 mb-2">Première connexion</div>
@@ -163,49 +180,59 @@ export default function Connexion({ annuaire, version }) {
           </div>
         ) : (
           <>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-              Votre mot de passe
+            <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              <Lock className="w-3.5 h-3.5" /> Votre mot de passe
             </label>
             <ChampMotDePasse value={mdp} onChange={setMdp} autoFocus onEnter={entrer} />
             <button onClick={entrer} disabled={!mdp || enCours}
-              className="w-full mt-4 py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 disabled:bg-slate-300 text-white font-black flex items-center justify-center gap-2">
+              className="w-full mt-4 py-3.5 rounded-2xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black flex items-center justify-center gap-2">
               {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Lock className="w-5 h-5" />} Se connecter
             </button>
             {p.motDePasse !== "personnel" && <p className="text-xs text-slate-500 mt-3">Pas encore de mot de passe personnel ? Demandez-le à la Direction.</p>}
             {p.motDePasse === "personnel" && <p className="text-xs text-slate-500 mt-3">Mot de passe oublié ? La Direction peut vous en donner un nouveau.</p>}
           </>
         )}
-        {erreur && <p className="text-sm font-bold text-red-600 mt-2">{erreur}</p>}
+        {erreur && <p className="text-sm font-bold text-red-700 mt-3 rounded-xl bg-red-50 border border-red-200 px-3 py-2">{erreur}</p>}
       </Cadre>
     );
   }
 
   return (
     <Cadre version={version} onLogo={appuiLogo}>
-      <h2 className="text-ls-blue-700 font-black mb-1 text-xl uppercase tracking-tight">Carnet de bord</h2>
-      <p className="text-slate-500 text-sm mb-4">Choisissez votre nom</p>
+      <div className="flex items-center gap-3 mb-4">
+        <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center shadow-md shrink-0"><UserRound className="w-5 h-5" /></span>
+        <div>
+          <h2 className="text-slate-900 font-black text-xl leading-tight">Carnet de bord</h2>
+          <p className="text-slate-500 text-sm">Touchez votre nom pour vous connecter</p>
+        </div>
+      </div>
       <div className="relative mb-4">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
         <input type="text" value={recherche} onChange={(e) => setRecherche(e.target.value)}
           placeholder="Rechercher un nom…"
-          className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 bg-slate-50" />
+          className="w-full pl-10 pr-3 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-ls-blue-500 focus:outline-none" />
       </div>
       <div className="space-y-5">
         {groupes.map(([cat, membres]) => (
           <div key={cat}>
-            <h3 className="text-slate-400 text-xs font-black uppercase tracking-wider mb-2">{cat}</h3>
-            <div className="space-y-2">
+            <h3 className="flex items-center gap-2 text-slate-500 text-[11px] font-black uppercase tracking-wider mb-2">
+              <span aria-hidden className="w-1 h-3.5 rounded-full bg-ls-orange-500" />{cat}
+              <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px]">{membres.length}</span>
+            </h3>
+            <div className="space-y-1.5">
               {membres.map((p) => (
                 <button key={p.uid} onClick={() => choisir(p)}
-                  className="w-full text-left px-4 py-3 rounded-xl bg-slate-100 hover:bg-ls-orange-500 hover:text-white text-slate-800 font-medium transition-colors border border-slate-200 hover:border-ls-orange-600 flex items-center justify-between">
-                  <span>{p.nom}</span>
-                  <ChevronRight className="w-4 h-4 opacity-50" />
+                  className="group w-full text-left pl-2 pr-3 py-2 rounded-2xl bg-white hover:bg-ls-orange-50 text-slate-800 font-semibold transition-colors border border-slate-200 hover:border-ls-orange-300 hover:shadow-sm flex items-center gap-3">
+                  <Avatar nom={p.nom} />
+                  <span className="flex-1 min-w-0 leading-tight break-words">{p.nom}</span>
+                  {p.motDePasse && <Lock className="w-3.5 h-3.5 text-slate-300 shrink-0" />}
+                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-ls-orange-500 shrink-0" />
                 </button>
               ))}
             </div>
           </div>
         ))}
-        {groupes.length === 0 && <p className="text-sm text-slate-500">Aucun nom ne correspond.</p>}
+        {groupes.length === 0 && <p className="text-sm text-slate-500 rounded-2xl bg-slate-50 px-3 py-4 text-center">Aucun nom ne correspond.</p>}
       </div>
     </Cadre>
   );
@@ -233,10 +260,11 @@ function AccesSupport({ version, onRetour }) {
   };
   return (
     <Cadre version={version}>
-      <button onClick={onRetour} className="flex items-center gap-1 text-ls-blue-700 font-bold text-sm mb-4"><ArrowLeft className="w-4 h-4" /> Retour</button>
+      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-1.5 pr-3 py-1.5 rounded-full bg-ls-blue-50 text-ls-blue-700 font-bold text-sm mb-4"><ArrowLeft className="w-4 h-4" /> Retour</button>
+      <div className="flex items-center gap-2 font-black text-slate-900 mb-3"><ShieldCheck className="w-5 h-5 text-ls-blue-700" /> Accès support</div>
       <div className="space-y-3">
         <input value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} autoComplete="username" autoCapitalize="none"
-          placeholder="Identifiant" className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 text-lg font-bold focus:border-ls-blue-500 focus:outline-none" />
+          placeholder="Identifiant" className="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-lg font-bold focus:border-ls-blue-500 focus:bg-white focus:outline-none" />
         <ChampMotDePasse value={mdp} onChange={setMdp} onEnter={entrer} />
         <button onClick={entrer} disabled={!identifiant || !mdp || enCours}
           className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-black flex items-center justify-center gap-2">

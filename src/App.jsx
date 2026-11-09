@@ -72,7 +72,7 @@ import {
   Download, Search, ListChecks, BarChart3, User, Calendar,
   Truck as TruckIcon, MapPin, Plus, Save, History as HistoryIcon,
   Camera, WifiOff, Wifi, X, Loader2, Lock, AlertCircle, Timer, QrCode, ScanLine,
-  Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck,
+  Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck, Pencil,
   TrendingUp, TrendingDown, ArrowLeft, Layers,
   CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell, LogOut, KeyRound, Users, Wallet, LayoutGrid,
 } from "lucide-react";
@@ -1222,7 +1222,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 246 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 247 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2117,12 +2117,17 @@ function ModifierTacheModal({ entry, me, onSave, onCancel }) {
   };
   return createPortal(
     <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center">
-      <div className="bg-white w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="font-black text-ls-blue-700 text-lg">Modifier la tâche ouverte</h3>
-          <button onClick={onCancel} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Fermer"><X className="w-5 h-5" /></button>
+      <div className="bg-white w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
+        <div className="sticky top-0 z-10 bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white px-4 py-3 rounded-t-3xl flex items-center gap-3">
+          <span className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><Pencil className="w-5 h-5" /></span>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-black text-lg leading-tight">Modifier la tâche ouverte</h3>
+            <p className="text-xs text-white/80 truncate">{entry.camion ? enginId(entry.camion) : "Sans engin"}{entry.site ? ` · ${entry.site}` : ""}</p>
+          </div>
+          <button onClick={onCancel} className="p-2 rounded-lg hover:bg-white/20" aria-label="Fermer"><X className="w-5 h-5" /></button>
         </div>
-        <p className="text-xs text-slate-500">{EVENT_TYPES.find((t) => t.id === entry.type)?.label}{entry.ticket_numero ? ` · ${entry.ticket_numero}` : ""}{entry.ot_numero ? ` · ${entry.ot_numero}` : ""} · ouverte par {String(entry.maintenancier || "").split(" (")[0]}. Les modifications sont tracées.</p>
+        <div className="p-4 space-y-3">
+        <p className="text-xs text-slate-600 rounded-xl bg-slate-50 px-3 py-2">{EVENT_TYPES.find((t) => t.id === entry.type)?.label}{entry.ticket_numero ? ` · ${entry.ticket_numero}` : ""}{entry.ot_numero ? ` · ${entry.ot_numero}` : ""} · ouverte par {String(entry.maintenancier || "").split(" (")[0]}. Les modifications sont tracées.</p>
         <div>
           <SectionLabel>Engin</SectionLabel>
           <EnginSelect value={f.camion} onChange={(v) => set("camion", v)} />
@@ -2154,7 +2159,8 @@ function ModifierTacheModal({ entry, me, onSave, onCancel }) {
           <div className="text-[11px] text-slate-500">Déjà modifiée : {entry.modifications.map((m) => `${fmtDate(m.at)} par ${String(m.par || "").split(" (")[0]} (${(m.champs || []).join(", ")})`).join(" ; ")}</div>
         )}
         <button disabled={envoi || !changes.length || f.description.trim().length < 3} onClick={enregistrer}
-          className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold">{envoi ? "Enregistrement…" : changes.length ? `Enregistrer (${changes.length} modification${changes.length > 1 ? "s" : ""})` : "Aucune modification"}</button>
+          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black shadow-md flex items-center justify-center gap-2"><Save className="w-5 h-5" />{envoi ? "Enregistrement…" : changes.length ? `Enregistrer (${changes.length} modification${changes.length > 1 ? "s" : ""})` : "Aucune modification"}</button>
+        </div>
       </div>
     </div>,
     document.body,
@@ -2201,9 +2207,9 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
     <div className="fixed inset-0 bg-slate-900/80 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="bg-white w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
         {/* Header */}
-        <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white p-4 rounded-t-3xl">
+        <div className="sticky top-0 z-10 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white p-4 rounded-t-3xl">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
               <Lock className="w-5 h-5" />
             </div>
             <div className="flex-1">
@@ -2217,10 +2223,10 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
         </div>
 
         {/* Recap */}
-        <div className="p-4 border-b border-slate-100 bg-slate-50">
+        <div className="m-4 mb-0 p-3 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white">
           <div className="flex items-start gap-3">
             {type && (
-              <div className={`shrink-0 w-10 h-10 rounded-lg ${type.bg} flex items-center justify-center`}>
+              <div className={`shrink-0 w-11 h-11 rounded-xl ${type.bg} flex items-center justify-center shadow-sm`}>
                 {(() => { const I = type.icon; return <I className="w-5 h-5 text-white" />; })()}
               </div>
             )}
@@ -2246,15 +2252,13 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
         {/* Form */}
         <div className="p-4 space-y-4">
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1 block">
-              Date & heure de fermeture
-            </label>
+            <SectionLabel>1. Date et heure de fermeture</SectionLabel>
             <input type="datetime-local" value={closedAt}
               onChange={(e) => setClosedAt(e.target.value)}
               max={nowLocal}
-              className="w-full px-3 py-3 rounded-lg border-2 border-slate-200 bg-white font-medium" />
+              className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
             {previewDuration !== null && (
-              <div className={`mt-2 px-3 py-2 rounded-lg flex items-center gap-2 ${
+              <div className={`mt-2 px-3 py-2.5 rounded-xl flex items-center gap-2 ${
                 previewDuration < 0
                   ? "bg-red-50 text-red-800 border border-red-200"
                   : "bg-ls-blue-50 text-ls-blue-800 border border-ls-blue-200"
@@ -2270,30 +2274,28 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1 block">
-              Note de résolution (optionnel)
-            </label>
+            <SectionLabel>2. Note de résolution <span className="text-slate-400 font-normal">(facultatif)</span></SectionLabel>
             <textarea value={resolutionNote}
               onChange={(e) => setResolutionNote(e.target.value)}
               placeholder="Comment la panne a-t-elle été résolue ? Pièces remplacées, action menée…"
               rows={3}
-              className="w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-white resize-none" />
+              className="w-full px-3 py-2 rounded-xl border-2 border-slate-200 bg-white resize-none" />
           </div>
 
           <SignaturePad value={signature} onChange={setSignature} label="Signature de l'intervenant" nom={String(me || "").split(" (")[0]} />
 
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
             <strong>Info :</strong> En fermant la tâche, vous validez qu'elle est terminée et le temps écoulé sera enregistré comme durée d'intervention.
           </div>
         </div>
 
-        <div className="p-4 border-t border-slate-100 flex gap-2 bg-slate-50">
+        <div className="sticky bottom-0 p-4 border-t border-slate-100 flex gap-2 bg-white/95 backdrop-blur">
           <button onClick={onCancel}
-            className="flex-1 px-4 py-3 rounded-xl bg-white border-2 border-slate-200 font-bold text-slate-700">
+            className="flex-1 px-4 py-3 rounded-2xl bg-white border-2 border-slate-200 font-bold text-slate-700">
             Annuler
           </button>
           <button onClick={handleSave} disabled={!canSave}
-            className="flex-[2] px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-black uppercase tracking-wide shadow-lg flex items-center justify-center gap-2">
+            className="flex-[2] px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black uppercase tracking-wide shadow-lg flex items-center justify-center gap-2">
             <Lock className="w-5 h-5" />
             Fermer la tâche
           </button>
@@ -2877,33 +2879,33 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   };
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="p-4 space-y-4 [&>section]:bg-white [&>section]:rounded-2xl [&>section]:border [&>section]:border-slate-200 [&>section]:shadow-sm [&>section]:p-4">
+      <div className="flex items-center gap-3">
+        <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center shadow-md shrink-0"><ClipboardCheck className="w-5 h-5" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl font-black text-slate-900 leading-tight">Nouvelle saisie</h2>
+          <p className="text-xs text-slate-500 truncate">Maintenance · {String(me || "").split(" (")[0]}</p>
+        </div>
+        {typeObj && (() => { const Icon = typeObj.icon; return <span className={`shrink-0 inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full text-white text-xs font-black ${typeObj.bg}`}><Icon className="w-3.5 h-3.5" />{typeObj.label}</span>; })()}
+      </div>
       {/* Type */}
       <section>
         <SectionLabel>1. Type de tâche</SectionLabel>
-        <div className="relative">
-          <Select value={type} onChange={(e) => setType(e.target.value)}
-            className={`w-full px-4 py-4 rounded-xl border-2 font-bold appearance-none cursor-pointer ${
-              typeObj
-                ? `${typeObj.border} bg-gradient-to-br ${typeObj.bgGradient} ${typeObj.text}`
-                : "border-slate-200 text-slate-700 bg-white"
-            }`}>
-            <option value="" disabled className="text-slate-400 bg-white">
-              — Sélectionner une tâche —
-            </option>
-            {EVENT_TYPES.filter((t) => !t.cache).map((t) => (
-              <option key={t.id} value={t.id} className="bg-white text-slate-900 font-medium">
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Type de tâche">
+          {EVENT_TYPES.filter((t) => !t.cache).map((t) => {
+            const Icon = t.icon; const pris = type === t.id;
+            return (
+              <button key={t.id} type="button" role="radio" aria-checked={pris} onClick={() => setType(t.id)}
+                className={`relative flex flex-col items-center justify-center gap-1.5 p-2 min-h-[78px] rounded-2xl border-2 text-[11px] font-bold text-center leading-tight transition-all ${
+                  pris ? `${t.border} bg-gradient-to-br ${t.bgGradient} ${t.text} shadow-md` : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:shadow-sm"}`}>
+                <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${pris ? "bg-white/20" : `${t.bg} text-white`}`}><Icon className="w-5 h-5" strokeWidth={2.4} /></span>
                 {t.label}
-              </option>
-            ))}
-          </Select>
-          {typeObj && (
-            <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2">
-              {(() => { const Icon = typeObj.icon; return <Icon className="w-6 h-6" strokeWidth={2.5} />; })()}
-            </div>
-          )}
+                {pris && <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-white text-slate-900 flex items-center justify-center"><Check className="w-2.5 h-2.5" /></span>}
+              </button>
+            );
+          })}
         </div>
-        {typeObj && <p className="text-xs text-slate-500 mt-2 italic">{typeObj.hint}</p>}
+        {typeObj && <p className="text-xs text-slate-600 mt-2 rounded-xl bg-slate-50 px-3 py-2">{typeObj.hint}</p>}
         {onDemandeAchat && (
           <button type="button" onClick={onDemandeAchat} className="mt-2 w-full text-left px-3 py-2 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 text-xs">
             🛒 <b>Un achat (pièce, consommable, prestation) ?</b> {MESSAGE_ACHAT_PAR_DEMANDE} <u>Ouvrir les demandes d'achat</u>
@@ -3613,13 +3615,13 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
         </section>
       )}
 
-      <div className="sticky bottom-20 pt-2 flex gap-2 bg-slate-50/90 backdrop-blur -mx-4 px-4 py-2">
+      <div className="sticky bottom-20 z-20 pt-2 flex gap-2 bg-slate-50/90 backdrop-blur -mx-4 px-4 py-2 border-t border-slate-200/70">
         <button onClick={onCancel}
-          className="flex-1 px-4 py-4 rounded-xl bg-white border-2 border-slate-200 font-bold text-slate-700">
+          className="flex-1 px-4 py-3.5 rounded-2xl bg-white border-2 border-slate-200 hover:bg-slate-50 font-bold text-slate-700">
           Annuler
         </button>
         <button onClick={handleSubmit} disabled={!canSubmit}
-          className="flex-[2] px-4 py-4 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 disabled:bg-slate-300 text-white font-black uppercase tracking-wide shadow-lg flex items-center justify-center gap-2">
+          className="flex-[2] px-4 py-3.5 rounded-2xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black uppercase tracking-wide shadow-lg flex items-center justify-center gap-2">
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           {saving ? "Enregistrement…" : "Enregistrer"}
         </button>
@@ -3628,10 +3630,15 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   );
 }
 
+// Habillage du 09/11/2026 : « 2. Immatriculation » → pastille numérotée ; sinon petit trait orange (apparence seulement)
 function SectionLabel({ children }) {
+  const kids = React.Children.toArray(children);
+  const m = typeof kids[0] === "string" ? kids[0].match(/^(\d+)\.\s*/) : null;
   return (
-    <label className="block text-xs font-bold uppercase tracking-wider text-ls-blue-700 mb-2 px-1">
-      {children}
+    <label className="flex items-center gap-2 text-[13px] font-black text-slate-800 mb-2 px-0.5">
+      {m ? <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white text-[11px] font-black flex items-center justify-center shrink-0 shadow-sm">{m[1]}</span>
+        : <span aria-hidden className="w-1 h-3.5 rounded-full bg-ls-orange-500 shrink-0" />}
+      <span className="min-w-0">{m ? [kids[0].slice(m[0].length), ...kids.slice(1)] : kids}</span>
     </label>
   );
 }
@@ -3922,9 +3929,9 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
   };
 
   const Field = ({ label, children }) => (
-    <div>
+    <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 min-w-0">
       <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
-      <div className="text-sm font-bold text-slate-900">{children || "—"}</div>
+      <div className="text-sm font-bold text-slate-900 break-words">{children || "—"}</div>
     </div>
   );
 
@@ -3932,14 +3939,17 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
     <div className="ot-portal fixed inset-0 bg-slate-900/80 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="ot-sheet bg-white w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
         {/* Barre d'actions (non imprimée) */}
-        <div className="no-print sticky top-0 z-10 bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-2 rounded-t-3xl">
-          <ClipboardCheck className="w-5 h-5 text-ls-blue-700" />
-          <span className="font-black text-ls-blue-700 flex-1">Ordre de travail</span>
+        <div className="no-print sticky top-0 z-10 bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white px-4 py-3 flex items-center gap-2.5 rounded-t-3xl">
+          <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><ClipboardCheck className="w-5 h-5" /></span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-black leading-tight">Ordre de travail</span>
+            <span className="block text-[11px] text-white/80 font-mono truncate">{ot.ot_numero}{ot.camion ? ` · ${enginId(ot.camion)}` : ""}</span>
+          </span>
           <button onClick={() => window.print()}
-            className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center gap-1.5">
-            <Download className="w-4 h-4" /> Imprimer / PDF
+            className="px-3 py-2 rounded-xl bg-white text-ls-blue-700 font-bold text-sm flex items-center gap-1.5 shadow-sm">
+            <Download className="w-4 h-4" /> <span className="hidden sm:inline">Imprimer / </span>PDF
           </button>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100">
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/20" aria-label="Fermer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -3960,7 +3970,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
           </div>
 
           {/* Identification */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <Field label="Véhicule">{enginId(ot.camion)}{truck ? <span className="block text-xs font-medium text-slate-500">{truck.marque}</span> : null}</Field>
             <Field label="Site">{ot.site}</Field>
             <Field label="Type">{type?.label}</Field>
@@ -3989,9 +3999,14 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
                 <div className="font-black text-sm text-ls-blue-700 uppercase">Suivi du ticket</div>
                 {etatTicket(ot) && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md text-white" style={{ background: etatTicket(ot).couleur }}>{etatTicket(ot).nom}</span>}
               </div>
-              <ol className="text-xs space-y-0.5">
-                {chronologie(ot).map((c, i) => (
-                  <li key={i}><span className="text-slate-500">{fmtDate(new Date(c.at).toISOString())}</span> · <b>{ETAPES_CYCLE[c.etape] || c.etape}</b>{c.par?.nom ? ` · ${String(c.par.nom).split(" (")[0]}` : ""}{c.note ? ` · ${c.note}` : ""}</li>
+              <ol className="text-xs">
+                {chronologie(ot).map((c, i, l) => (
+                  <li key={i} className="relative flex gap-2.5 pb-2">
+                    {i < l.length - 1 && <span aria-hidden className="absolute left-[5px] top-3 bottom-0 w-0.5 bg-ls-blue-100" />}
+                    <span className={`relative mt-1 w-3 h-3 rounded-full shrink-0 ${i === l.length - 1 ? "bg-ls-orange-500" : "bg-ls-blue-500"}`} />
+                    <span className="min-w-0"><b className="text-slate-900">{ETAPES_CYCLE[c.etape] || c.etape}</b>{c.par?.nom ? ` · ${String(c.par.nom).split(" (")[0]}` : ""}{c.note ? ` · ${c.note}` : ""}
+                      <span className="block text-slate-500">{fmtDate(new Date(c.at).toISOString())}</span></span>
+                  </li>
                 ))}
               </ol>
               {ot.statut !== "termine" && (
@@ -4032,7 +4047,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 
           {/* Pièces */}
           <div>
-            <div className="font-black text-sm text-ls-blue-700 uppercase mb-2">Pièces utilisées</div>
+            <div className="font-black text-sm text-ls-blue-700 uppercase mb-2 flex items-center gap-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />Pièces utilisées</div>
             {pieces.length === 0 ? (
               <p className="text-sm text-slate-500 italic">
                 Aucune pièce rattachée. Enregistrez une « Pièce changée » en choisissant cet ordre de travail.
@@ -4060,7 +4075,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 
           {/* Dépenses */}
           <div>
-            <div className="font-black text-sm text-ls-blue-700 uppercase mb-2">Dépenses</div>
+            <div className="font-black text-sm text-ls-blue-700 uppercase mb-2 flex items-center gap-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />Dépenses</div>
             {depenses.length === 0 ? (
               <p className="text-sm text-slate-500 italic">Aucune dépense enregistrée.</p>
             ) : (
@@ -4094,7 +4109,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
           </div>
 
           {/* Totaux */}
-          <div className="rounded-xl bg-ls-blue-700 text-white p-3 grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white p-3 grid grid-cols-3 gap-2 text-center shadow-md">
             <div><div className="text-[11px] opacity-80">Pièces</div><div className="font-black">{fmtFCFA(totalPieces)}</div></div>
             <div><div className="text-[11px] opacity-80">Dépenses</div><div className="font-black">{fmtFCFA(totalDepenses)}</div></div>
             <div><div className="text-[11px] opacity-80">Coût total</div><div className="font-black text-ls-orange-300">{fmtFCFA(totalPieces + totalDepenses)}</div></div>
