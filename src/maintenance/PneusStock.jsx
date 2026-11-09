@@ -6,7 +6,8 @@
 import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
-import { CircleDot, Plus, Loader2, Search } from "lucide-react";
+import { CircleDot, Plus, Loader2, Search, AlertTriangle, MapPin, Truck, ClipboardPaste, Scissors } from "lucide-react";
+import { Bandeau, ChiffreBandeau } from "../habillage";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
@@ -77,25 +78,25 @@ function EditeurLignes({ lignes, setLignes, pneus }) {
   };
   return (
     <div className="space-y-2">
-      <details className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs">
-        <summary className="font-bold text-slate-700 cursor-pointer">Coller une liste de numéros (facultatif)</summary>
+      <details className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs">
+        <summary className="font-bold text-ls-blue-700 cursor-pointer flex items-center gap-1.5"><ClipboardPaste className="w-4 h-4 text-ls-orange-500" />Coller une liste de numéros (facultatif)</summary>
         <textarea value={colle} onChange={(e) => setColle(e.target.value)} rows={3} className={`${classeChamp} mt-1`} placeholder="Un numéro par ligne : ils remplissent les lignes vides dans l'ordre" />
-        <button type="button" disabled={!colle.trim()} onClick={remplir} className="mt-1 px-3 py-1.5 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold">Remplir les lignes</button>
+        <button type="button" disabled={!colle.trim()} onClick={remplir} className="mt-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-bold">Remplir les lignes</button>
       </details>
-      <div className="grid grid-cols-[1.6rem_1fr_6.5rem_4.2rem] gap-1 text-[11px] font-bold text-slate-500 uppercase px-0.5">
+      <div className="grid grid-cols-[1.6rem_1fr_6.5rem_4.2rem] gap-1 text-[10.5px] font-black text-ls-blue-700 uppercase tracking-wide px-0.5">
         <span>#</span><span>N° de série</span><span>Camion</span><span>Position</span>
       </div>
       <div className="max-h-[50vh] overflow-y-auto space-y-1 pr-0.5">
         {lignes.map((l, i) => (
           <div key={i} className="grid grid-cols-[1.6rem_1fr_6.5rem_4.2rem] gap-1 items-center">
-            <span className="text-xs text-slate-400 text-right pr-1">{i + 1}</span>
-            <input value={l.serie} onChange={(e) => maj(i, { serie: e.target.value.toUpperCase() })} className="min-w-0 border rounded-lg px-2 py-2 text-sm font-mono" placeholder="N° série" aria-label={`N° de série du pneu ${i + 1}`} />
+            <span className="w-6 h-6 rounded-full bg-slate-100 text-[10px] font-black text-slate-500 flex items-center justify-center">{i + 1}</span>
+            <input value={l.serie} onChange={(e) => maj(i, { serie: e.target.value.toUpperCase() })} className="min-w-0 border-2 border-slate-200 rounded-xl px-2 py-2 text-sm font-mono" placeholder="N° série" aria-label={`N° de série du pneu ${i + 1}`} />
             <Select value={l.immat} onChange={(e) => maj(i, { immat: e.target.value, position: "" })} className="min-w-0 border rounded-lg px-1 py-2 text-xs" aria-label={`Camion du pneu ${i + 1}`}>
               <option value="">En attente</option>
               {ENGINS_SCHEMA.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}
             </Select>
             <button type="button" disabled={!l.immat} onClick={() => setSchema(i)}
-              className={`py-2 rounded-lg text-xs font-bold ${l.position ? "bg-emerald-600 text-white" : l.immat ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-slate-100 text-slate-400"}`}>
+              className={`py-2 rounded-xl text-xs font-bold ${l.position ? "bg-emerald-600 text-white shadow-sm" : l.immat ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-slate-100 text-slate-400"}`}>
               {l.position || (l.immat ? "Choisir" : "—")}
             </button>
           </div>
@@ -144,13 +145,21 @@ export function OngletPneumatiques({ session, cfgOps, sites, pneus, site, onToas
   const peutQuelquePart = [...sites, HORS_SITE].some((s) => peutReceptionnerLot(session, cfgOps, s));
   return (
     <div className="space-y-3">
+      <Bandeau>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="En stock" valeur={Object.values(parSite).reduce((s, x) => s + x.stock, 0)} />
+          <ChiffreBandeau libelle="Montés" valeur={montes} />
+          <ChiffreBandeau libelle="Sans n° de série" valeur={reste} alerte={reste > 0} />
+        </div>
+      </Bandeau>
       {reste > 0 && (
-        <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-900">
-          <b>🛞 {reste} pneu(s) reçu(s) sans n° de série</b> : indisponibles pour toute sortie, transfert ou montage tant que leur numéro n'est pas saisi. Relance chaque jour à 11 h.
+        <div className="rounded-2xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-900 flex items-start gap-3 shadow-sm">
+          <span className="w-9 h-9 rounded-xl bg-red-500 text-white flex items-center justify-center shrink-0"><AlertTriangle className="w-5 h-5" /></span>
+          <span><b>{reste} pneu(s) reçu(s) sans n° de série</b> : indisponibles pour toute sortie, transfert ou montage tant que leur numéro n'est pas saisi. Relance chaque jour à 11 h.</span>
         </div>
       )}
       {peutQuelquePart && (
-        <button onClick={() => setReception(true)} className="w-full py-3 rounded-xl bg-ls-orange-500 text-white font-bold flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> Réception d'un lot de pneus</button>
+        <button onClick={() => setReception(true)} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> Réception d'un lot de pneus</button>
       )}
       <Carte titre={`Lots à compléter (${aCompleter.length})`}>
         {lots === null ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : (
@@ -165,15 +174,15 @@ export function OngletPneumatiques({ session, cfgOps, sites, pneus, site, onToas
                   <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-emerald-500" style={{ width: `${Math.round((e.identifies / Math.max(1, e.recus)) * 100)}%` }} /></div>
                   <div className="text-[11px] text-slate-600 mt-0.5 whitespace-nowrap">{e.identifies} / {e.recus} · <b className="text-red-700">reste {e.reste}</b></div>
                 </div>); } },
-              { titre: "", rendu: (l) => (peutReceptionnerLot(session, cfgOps, l.site) ? <button onClick={() => setCompleter(l)} className="px-2.5 py-1 rounded-lg bg-ls-blue-700 text-white text-xs font-bold whitespace-nowrap">Saisir les n°</button> : null) },
+              { titre: "", rendu: (l) => (peutReceptionnerLot(session, cfgOps, l.site) ? <button onClick={() => setCompleter(l)} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-bold whitespace-nowrap shadow-sm">Saisir les n°</button> : null) },
             ]} />
         )}
       </Carte>
       <Carte titre={`Pneus en stock par site (registre) · ${montes} monté(s)`}>
         <Tableau lignes={Object.entries(parSite).sort()} cle={([s]) => s} vide={`Aucun pneu en stock${site ? ` à ${site}` : ""}.`} largeurMin={320}
           colonnes={[
-            { titre: "Site", rendu: ([s]) => <b>{s}</b> },
-            { titre: "En stock", classe: "text-right", rendu: ([, x]) => x.stock },
+            { titre: "Site", rendu: ([s]) => <b className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-ls-blue-500" />{s}</b> },
+            { titre: "En stock", classe: "text-right", rendu: ([, x]) => <span className="inline-block min-w-[2rem] text-center rounded-full bg-emerald-50 text-emerald-800 font-black px-2">{x.stock}</span> },
             { titre: "En réparation", classe: "text-right", rendu: ([, x]) => x.reparation || "—" },
           ]} />
         <p className="text-[11px] text-slate-500 mt-1">Montage, permutation, réforme : écran Pneumatiques (schéma du camion), toujours par n° de série et position.</p>
@@ -225,15 +234,15 @@ function FenetreReception({ session, cfgOps, sites, siteDefaut, pneus, onToast, 
         <Champ label="BL / facture"><input value={v.fact} onChange={(e) => set("fact", e.target.value)} className={classeChamp} /></Champ>
       </div>
       {lignes.length > 0 && (
-        <div className="mb-2">
-          <div className="text-xs font-bold text-slate-700 mb-1">Les {lignes.length} pneus : {saisies.length} numéro(s) saisi(s){saisies.length < lignes.length ? ` · ${lignes.length - saisies.length} à compléter plus tard` : ""}</div>
+        <div className="mb-2 rounded-2xl border border-slate-200 p-2.5">
+          <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700 mb-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Les {lignes.length} pneus : {saisies.length} numéro(s) saisi(s){saisies.length < lignes.length ? ` · ${lignes.length - saisies.length} à compléter plus tard` : ""}</div>
           <EditeurLignes lignes={lignes} setLignes={setLignes} pneus={pneus} />
           {incompletes(lignes) && <p className="text-xs text-red-700 mt-1">Choisir la position sur le schéma pour chaque pneu affecté à un camion.</p>}
         </div>
       )}
       <p className="text-xs text-slate-500 mb-2">Un pneu acheté par une demande d'achat crée son lot tout seul à la réception de la demande. Ici : livraison sans demande, ou correction.</p>
       <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "receptionnerLotMaintenance", { ...v, lignes: saisies }, (x) => `Lot ${x?.num} reçu`); setEnvoi(false); if (r) onClose(); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer le lot"}</button>
+        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer le lot"}</button>
     </Fenetre>
   );
 }
@@ -245,11 +254,15 @@ function FenetreSeries({ lot, pneus, onToast, onClose }) {
   const saisies = lignesSaisies(lignes);
   return (
     <Fenetre titre={`${lot.num} — n° de série`} onClose={onClose}>
-      <p className="text-sm text-slate-700 mb-2">{lot.site} · {lot.dim} {lot.marque} · {e.identifies} / {e.recus} identifiés · <b>reste {e.reste}</b></p>
+      <div className="mb-3 rounded-2xl bg-slate-50 border border-slate-200 p-3 text-sm">
+        <div className="flex justify-between gap-2"><span className="font-bold">{lot.site} · {lot.dim} {lot.marque}</span><b className="text-red-700 whitespace-nowrap">reste {e.reste}</b></div>
+        <div className="h-2 rounded-full bg-slate-200 overflow-hidden mt-1.5"><div className="h-full bg-emerald-500" style={{ width: `${Math.round((e.identifies / Math.max(1, e.recus)) * 100)}%` }} /></div>
+        <div className="text-[11px] text-slate-500 mt-0.5">{e.identifies} / {e.recus} identifiés</div>
+      </div>
       <EditeurLignes lignes={lignes} setLignes={setLignes} pneus={pneus} />
       {incompletes(lignes) && <p className="text-xs text-red-700 mt-1">Choisir la position sur le schéma pour chaque pneu affecté à un camion.</p>}
       <button disabled={!saisies.length || incompletes(lignes) || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "completerSeriesLot", { num: lot.num, lignes: saisies }, (x) => (x?.reste ? `${saisies.length} pneu(s) identifié(s), reste ${x.reste}` : "Lot complet")); setEnvoi(false); if (r) onClose(); }}
-        className="mt-2 w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : `Enregistrer ${saisies.length} pneu(s)`}</button>
+        className="mt-2 w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : `Enregistrer ${saisies.length} pneu(s)`}</button>
     </Fenetre>
   );
 }
@@ -261,13 +274,13 @@ export function ReprisePneus({ item, onToast }) {
   const [envoi, setEnvoi] = useState(false);
   return (
     <>
-      <button onClick={() => setOuvert(true)} className="mt-2 w-full py-2 rounded-lg bg-red-600 text-white text-xs font-bold flex items-center justify-center gap-1"><CircleDot className="w-4 h-4" /> Reprendre en Pneumatiques ({Number(item.quantity) || 0})</button>
+      <button onClick={() => setOuvert(true)} className="mt-2 w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white text-xs font-bold flex items-center justify-center gap-1 shadow-sm"><CircleDot className="w-4 h-4" /> Reprendre en Pneumatiques ({Number(item.quantity) || 0})</button>
       {ouvert && (
         <Fenetre titre="Reprise vers Pneumatiques" onClose={() => setOuvert(false)}>
           <p className="text-sm text-slate-700 mb-2">L'article « {item.part} » ({item.site}) passe à 0 avec un ajustement tracé, et un lot de {Number(item.quantity) || 0} pneu(s) « séries à compléter » est créé sur {item.site}. Les numéros de série se saisissent ensuite dans Stock &gt; Pneumatiques.</p>
           <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
           <button disabled={envoi || motif.trim().length < 4} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "reprendrePneusDuStock", { stockId: item.id, motif }, (x) => `Lot ${x?.num} créé : ${x?.quantite} pneu(s) à identifier`); setEnvoi(false); if (r) setOuvert(false); }}
-            className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer la reprise"}</button>
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm shadow-md">{envoi ? "Envoi…" : "Confirmer la reprise"}</button>
         </Fenetre>
       )}
     </>
@@ -288,7 +301,7 @@ function PneusEnAttente({ pneus, registre, site, onToast }) {
   };
   return (
     <Carte titre={`Pneus en attente de pose (${liste.length})`}>
-      <div className="relative mb-1"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="N° de série, dimension, lot" className={`${classeChamp} pl-9`} /></div>
+      <div className="relative mb-2"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="N° de série, dimension, lot" className={`${classeChamp} pl-9`} /></div>
       <Tableau lignes={liste.slice(0, 100)} cle={(p) => p.serial} vide={`Aucun pneu en attente${site ? ` à ${site}` : ""}.`} largeurMin={560} hauteurMax="55vh"
         onLigne={(p) => setChoix({ p, immat: "" })}
         colonnes={[
@@ -297,18 +310,21 @@ function PneusEnAttente({ pneus, registre, site, onToast }) {
           { titre: "Marque", rendu: (p) => p.marque || "—" },
           { titre: "Site", rendu: (p) => p.lieu || "—" },
           { titre: "Lot", rendu: (p) => <span className="text-xs text-slate-500 whitespace-nowrap">{p.lot || "—"}</span> },
-          { titre: "", rendu: () => <Pastille classe="bg-ls-blue-700 text-white">Poser ›</Pastille> },
+          { titre: "", rendu: () => <Pastille classe="bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white">Poser ›</Pastille> },
         ]} />
       {liste.length > 100 && <p className="text-xs text-slate-500 mt-1">100 premiers affichés : précisez la recherche.</p>}
       {choix && !schema && (
         <Fenetre titre={`Poser ${choix.p.serial}`} onClose={() => setChoix(null)}>
-          <p className="text-sm text-slate-600 mb-2">{choix.p.dimension} {choix.p.marque} · en stock à {choix.p.lieu}</p>
+          <div className="mb-3 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 p-3 text-white shadow-sm">
+            <span className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><CircleDot className="w-5 h-5" /></span>
+            <div className="min-w-0 text-sm"><div className="font-black font-mono">{choix.p.serial}</div><div className="text-xs text-white/80">{choix.p.dimension} {choix.p.marque} · en stock à {choix.p.lieu}</div></div>
+          </div>
           <Champ label="Camion" requis>
             <Select value={choix.immat} onChange={(e) => setChoix({ ...choix, immat: e.target.value })} className={classeChamp}>
               <option value="">Choisir…</option>{ENGINS_SCHEMA.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}
             </Select>
           </Champ>
-          <button disabled={!choix.immat} onClick={() => setSchema(true)} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Choisir la position sur le schéma</button>
+          <button disabled={!choix.immat} onClick={() => setSchema(true)} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm flex items-center justify-center gap-1.5"><Truck className="w-4 h-4" /> Choisir la position sur le schéma</button>
         </Fenetre>
       )}
       {choix && schema && <SchemaPositions immat={choix.immat} pneus={registre} onChoisir={poser} onClose={() => setSchema(false)} />}
@@ -322,7 +338,7 @@ export function BoutonReceptionLot({ session, cfgOps, sites, pneus, onToast }) {
   if (![...sites, HORS_SITE].some((s) => peutReceptionnerLot(session, cfgOps, s))) return null;
   return (
     <>
-      <button onClick={() => setOuvert(true)} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> Réception d'un lot (plusieurs pneus)</button>
+      <button onClick={() => setOuvert(true)} className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold flex items-center justify-center gap-2 shadow-sm"><Plus className="w-5 h-5" /> Réception d'un lot (plusieurs pneus)</button>
       {ouvert && <FenetreReception session={session} cfgOps={cfgOps} sites={sites} siteDefaut="" pneus={pneus} onToast={onToast} onClose={() => setOuvert(false)} />}
     </>
   );
@@ -343,11 +359,11 @@ export function SeparerFiche({ fiche, stock = [], sites = [], onToast }) {
   useEffect(() => { setStockId(articles.find((a) => Number(a.quantity) === series.length)?.id || ""); }, [site]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <button onClick={(e) => { e.stopPropagation(); setOuvert(true); }} className="mt-1 px-2 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold whitespace-nowrap">Séparer en {series.length} pneus</button>
+      <button onClick={(e) => { e.stopPropagation(); setOuvert(true); }} className="mt-1 px-2.5 py-1 rounded-full bg-red-600 text-white text-[11px] font-bold whitespace-nowrap inline-flex items-center gap-1 shadow-sm"><Scissors className="w-3 h-3" />Séparer en {series.length} pneus</button>
       {ouvert && (
         <Fenetre titre={`Séparer en ${series.length} pneus`} onClose={() => setOuvert(false)}>
           <p className="text-sm text-slate-700 mb-2">Cette fiche contient <b>{series.length} numéros de série</b> dans un seul pneu. Chaque numéro devient un pneu ({fiche.etat || "NEUF"} {fiche.marque || ""}), en stock sur le site choisi ; la fiche erronée est supprimée et la correction est tracée.</p>
-          <div className="rounded-lg bg-slate-50 border border-slate-200 p-2 mb-2 max-h-32 overflow-y-auto font-mono text-[11px] text-slate-700">{series.join(" · ")}</div>
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-2 mb-2 max-h-32 overflow-y-auto font-mono text-[11px] text-slate-700">{series.join(" · ")}</div>
           {fiche.lieu && <p className="text-xs text-slate-500 mb-1">Lieu saisi : « {fiche.lieu} » (gardé dans la note du lot).</p>}
           <Champ label="Site des pneus" requis>
             <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}><option value="">Choisir…</option>{sites.map((s) => <option key={s} value={s}>{s}</option>)}</Select>
@@ -360,7 +376,7 @@ export function SeparerFiche({ fiche, stock = [], sites = [], onToast }) {
             </Champ>
           )}
           <button disabled={!site || envoi} onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "separerFicheMultiple", { cle: fiche.cle || cleSerie(fiche.serial), site, stockId }, (x) => `${x?.pneus} pneus enregistrés (lot ${x?.num})`); setEnvoi(false); if (r) setOuvert(false); }}
-            className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : `Séparer en ${series.length} pneus`}</button>
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm shadow-md">{envoi ? "Envoi…" : `Séparer en ${series.length} pneus`}</button>
         </Fenetre>
       )}
     </>

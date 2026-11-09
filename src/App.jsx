@@ -15,7 +15,7 @@ import Scanner, { lireQr } from "./qr/Scanner";
 import Etiquettes from "./qr/Etiquettes";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
-import { Bandeau, ChiffreBandeau, BarreBas } from "./habillage";
+import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage } from "./habillage";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
@@ -75,6 +75,7 @@ import {
   Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck, Pencil,
   TrendingUp, TrendingDown, ArrowLeft, Layers,
   CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell, LogOut, KeyRound, Users, Wallet, LayoutGrid,
+  CircleDot, ArrowLeftRight, Lightbulb,
 } from "lucide-react";
 import {
   subscribeEntries,
@@ -1222,7 +1223,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 249 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 250 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -6004,7 +6005,7 @@ function AjustementStock({ item, onAdjust, onClose }) {
         placeholder={motif === "Autre" ? "Préciser le motif *" : "Précision (optionnel)"}
         className="w-full px-3 py-2 rounded-lg border-2 border-slate-200 text-sm" />
       <div className="flex gap-2">
-        <button onClick={onClose} className="flex-1 py-2 rounded-lg bg-white border-2 border-slate-200 font-bold text-sm text-slate-700">Annuler</button>
+        <button onClick={onClose} className="flex-1 py-2.5 rounded-xl bg-white border-2 border-slate-200 font-bold text-sm text-slate-700">Annuler</button>
         <button disabled={!ok} onClick={() => { onAdjust(item, n, [motif, precision.trim()].filter(Boolean).join(" — ")); onClose(); }}
           className="flex-[2] py-2 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
           Enregistrer l'ajustement
@@ -6184,20 +6185,17 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
   return (
     <div className="p-4 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
-          <Warehouse className="w-6 h-6" /> Stock
-        </h2>
-        <button onClick={exportCSV} disabled={stock.length === 0}
-          className="px-3 py-2 rounded-lg bg-ls-blue-700 hover:bg-ls-blue-800 text-ls-orange-400 font-bold text-sm flex items-center gap-2 disabled:opacity-50">
+      <EnTetePage Icone={Warehouse} titre="Stock" sousTitre="Pièces, pneumatiques, entrées et sorties par magasin"
+        action={<button onClick={exportCSV} disabled={stock.length === 0}
+          className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-ls-blue-700 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 shrink-0">
           <Download className="w-4 h-4" /> Export
-        </button>
-      </div>
+        </button>} />
 
-      {/* Sélecteur de site */}
+      {/* Sélecteur de site + recherche (habillage du 09/11/2026) */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-ls-blue-700 mb-2">
-          Magasin (site)
+        <label className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700 mb-2">
+          <span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Magasin (site)
         </label>
         <div className="relative">
           <Select value={site} onChange={(e) => setSite(e.target.value)}
@@ -6214,17 +6212,18 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Où se trouve une pièce ? Rechercher…"
-          className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-white" />
+          className="w-full pl-9 pr-3 py-2.5 rounded-xl border-2 border-slate-200 bg-white" />
+      </div>
       </div>
 
       {/* Onglets : articles / mouvements */}
-      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
-        {[["articles", "Pièces"], ["pneus", "Pneumatiques"], ["mouvements", "Entrées / sorties"]].map(([id, label]) => (
+      <div className="grid grid-cols-3 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-2xl">
+        {[["articles", "Pièces", Boxes], ["pneus", "Pneumatiques", CircleDot], ["mouvements", "Entrées / sorties", ArrowLeftRight]].map(([id, label, I]) => (
           <button key={id} onClick={() => setTab(id)}
-            className={`py-2.5 rounded-lg font-bold text-sm transition-colors ${
-              tab === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"
+            className={`py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors flex flex-col sm:flex-row items-center justify-center gap-1 ${
+              tab === id ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"
             }`}>
-            {label}
+            <I className="w-4 h-4" />{label}
           </button>
         ))}
       </div>
@@ -6234,11 +6233,11 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
       {tab === "mouvements" && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 font-mono uppercase tracking-wider">
-              {mouvements.length} mouvement{mouvements.length > 1 ? "s" : ""}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-ls-blue-50 px-3 py-1 text-xs font-bold text-ls-blue-800">
+              <ArrowLeftRight className="w-3.5 h-3.5" />{mouvements.length} mouvement{mouvements.length > 1 ? "s" : ""}
             </span>
             <button onClick={exportMouvements} disabled={mouvements.length === 0}
-              className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-ls-orange-400 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50">
+              className="px-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-ls-blue-700 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50">
               <Download className="w-3.5 h-3.5" /> Export
             </button>
           </div>
@@ -6248,7 +6247,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             colonnes={[
               { titre: "Date", rendu: (e) => <span className="whitespace-nowrap">{fmtDateShort(e.ts)}</span> },
               { titre: "Sens", classe: "text-center", rendu: (e) => { const entree = e.type === "piece_recue" || (e.type === "ajustement_stock" && e.quantite > 0);
-                return <span className={`inline-block min-w-[2.6rem] text-center font-black rounded-md px-1.5 py-0.5 ${entree ? "bg-emerald-100 text-emerald-700" : e.type === "rebut" ? "bg-slate-200 text-slate-700" : "bg-ls-orange-100 text-ls-orange-700"}`}>{entree ? "+" : "−"}{e.quantite != null ? Math.abs(e.quantite) : ""}</span>; } },
+                return <span className={`inline-block min-w-[2.6rem] text-center font-black rounded-full px-2 py-0.5 ${entree ? "bg-emerald-100 text-emerald-700" : e.type === "rebut" ? "bg-slate-200 text-slate-700" : "bg-ls-orange-100 text-ls-orange-700"}`}>{entree ? "+" : "−"}{e.quantite != null ? Math.abs(e.quantite) : ""}</span>; } },
               { titre: "Pièce", rendu: (e) => <b className="text-slate-900">{e.piece || "Pièce"}</b> },
               { titre: "Mouvement", rendu: (e) => <span className="text-xs">{e.type === "ajustement_stock" ? `Ajustement (${e.quantite_avant ?? e.ancienne_quantite ?? "?"} → ${e.quantite_apres ?? e.nouvelle_quantite ?? "?"}) : ${e.description || "—"}`
                 : e.type === "piece_recue" ? "Entrée" : e.type === "rebut" ? "Mise au rebut" : "Sortie pour camion"}</span> },
@@ -6265,27 +6264,20 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
       {tab === "articles" && (<>
 
       {/* Résumé du site */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="bg-ls-blue-700 rounded-xl p-3 text-white">
-          <div className="text-2xl font-black">{totalArticles}</div>
-          <div className="text-xs opacity-80 mt-1">Articles</div>
+      <Bandeau>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="Articles" valeur={totalArticles} />
+          <ChiffreBandeau libelle="Unités totales" valeur={totalUnites} accent />
+          <ChiffreBandeau libelle="En rupture" valeur={ruptures} alerte={ruptures > 0} />
         </div>
-        <div className="bg-emerald-600 rounded-xl p-3 text-white">
-          <div className="text-2xl font-black">{totalUnites}</div>
-          <div className="text-xs opacity-80 mt-1">Unités totales</div>
-        </div>
-        <div className={`rounded-xl p-3 text-white ${ruptures > 0 ? "bg-red-600" : "bg-slate-400"}`}>
-          <div className="text-2xl font-black">{ruptures}</div>
-          <div className="text-xs opacity-80 mt-1">En rupture</div>
-        </div>
-      </div>
+      </Bandeau>
 
       {/* QR codes : trouver un article ou une localisation, imprimer les étiquettes */}
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => setScanStock(true)} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2">
+        <button onClick={() => setScanStock(true)} className="py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">
           <ScanLine className="w-5 h-5" /> Scanner
         </button>
-        <button onClick={() => setEtiquettes(true)} className="py-2.5 rounded-xl bg-white border-2 border-ls-blue-200 text-ls-blue-700 font-bold text-sm flex items-center justify-center gap-2">
+        <button onClick={() => setEtiquettes(true)} className="py-3 rounded-xl bg-white border-2 border-slate-200 shadow-sm text-ls-blue-700 font-bold text-sm flex items-center justify-center gap-2">
           <QrCode className="w-5 h-5" /> Étiquettes QR
         </button>
       </div>
@@ -6294,14 +6286,14 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
       {/* Bouton ajouter */}
       <button onClick={() => { setShowAdd(!showAdd); if (!showAdd) resetForm(); }}
-        className="w-full py-3 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white font-bold flex items-center justify-center gap-2">
+        className={`w-full py-3.5 rounded-xl font-black flex items-center justify-center gap-2 ${showAdd ? "bg-white border-2 border-slate-200 text-slate-700" : "bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white shadow-md"}`}>
         {showAdd ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
         {showAdd ? "Fermer le formulaire" : "Réceptionner une pièce / matériel"}
       </button>
 
       {/* Formulaire de réception détaillé */}
       {showAdd && (
-        <div className="bg-white rounded-xl p-4 border-2 border-ls-orange-200 space-y-4">
+        <div className="bg-white rounded-2xl p-4 border border-slate-200 border-t-4 border-t-ls-orange-500 shadow-sm space-y-4">
           {/* Pièce ou matériel */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
@@ -6310,9 +6302,9 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             <div className="grid grid-cols-2 gap-2">
               {["Pièce", "Matériel"].map((k) => (
                 <button key={k} onClick={() => set("kind", k)}
-                  className={`py-3 rounded-lg font-bold border-2 transition-colors ${
+                  className={`py-3 rounded-xl font-bold border-2 transition-colors ${
                     form.kind === k
-                      ? "bg-ls-blue-700 text-white border-ls-blue-700"
+                      ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white border-ls-blue-700 shadow-sm"
                       : "bg-white text-slate-600 border-slate-200"
                   }`}>
                   {k}
@@ -6436,7 +6428,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
                 </button>
               </div>
             ) : (
-              <label className="flex items-center justify-center gap-2 py-4 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 font-medium cursor-pointer hover:bg-slate-50">
+              <label className="flex items-center justify-center gap-2 py-4 rounded-2xl border-2 border-dashed border-ls-blue-200 bg-ls-blue-50/40 text-ls-blue-700 font-bold cursor-pointer hover:bg-ls-blue-50">
                 <Camera className="w-5 h-5" /> Prendre / choisir une photo
                 <input type="file" accept="image/*" onChange={onPhoto} className="hidden" />
               </label>
@@ -6451,9 +6443,9 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             <div className="grid grid-cols-2 gap-2">
               {["Stock", "Camion"].map((d) => (
                 <button key={d} onClick={() => set("destination", d)}
-                  className={`py-3 rounded-lg font-bold border-2 flex items-center justify-center gap-2 transition-colors ${
+                  className={`py-3 rounded-xl font-bold border-2 flex items-center justify-center gap-2 transition-colors ${
                     form.destination === d
-                      ? "bg-ls-blue-700 text-white border-ls-blue-700"
+                      ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white border-ls-blue-700 shadow-sm"
                       : "bg-white text-slate-600 border-slate-200"
                   }`}>
                   {d === "Stock" ? <Warehouse className="w-4 h-4" /> : <TruckIcon className="w-4 h-4" />}
@@ -6473,7 +6465,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
           {/* Boutons */}
           <div className="flex gap-2 pt-1">
             <button onClick={() => { resetForm(); setShowAdd(false); }}
-              className="flex-1 py-3 rounded-lg bg-white border-2 border-slate-200 font-bold text-slate-700">
+              className="flex-1 py-3 rounded-xl bg-white border-2 border-slate-200 font-bold text-slate-700">
               Annuler
             </button>
             {pneuCommePiece && <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-800 font-bold mb-2">🛞 {MESSAGE_PNEU}</div>}
@@ -6484,7 +6476,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
               </label>
             )}
             <button onClick={handleSubmit} disabled={!canSave}
-              className="flex-[2] py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
+              className="flex-[2] py-3 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 disabled:from-slate-300 disabled:to-slate-300 text-white font-black shadow-md disabled:shadow-none flex items-center justify-center gap-2">
               <Save className="w-5 h-5" /> Enregistrer
             </button>
           </div>
@@ -6520,7 +6512,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
           { titre: "Reçu le", rendu: (it) => <span className="whitespace-nowrap text-xs">{it.receivedAt ? fmtDate(it.receivedAt).split(" ")[0] : "—"}</span> },
           ...(isAdmin ? [{ titre: "Actions", rendu: (it) => (
             <div className="flex items-center gap-1">
-              {ajuste !== it.id && <button onClick={() => setAjuste(it.id)} className="px-2 py-1 rounded-lg bg-ls-blue-100 text-ls-blue-700 text-[11px] font-bold">Ajuster</button>}
+              {ajuste !== it.id && <button onClick={() => setAjuste(it.id)} className="px-2.5 py-1 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-700 text-[11px] font-bold inline-flex items-center gap-1"><Pencil className="w-3 h-3" />Ajuster</button>}
               <button onClick={() => { if (confirm(`Retirer "${it.part}" du stock ? La suppression sera tracée dans les entrées / sorties.`)) onDelete(it); }} aria-label={`Retirer ${it.part}`}
                 className="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
             </div>
@@ -6529,8 +6521,8 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
       </>)}
 
-      <p className="text-xs text-slate-500 italic text-center pt-2">
-        💡 Le stock se met à jour automatiquement : une « Pièce reçue » l'augmente ; une « Pièce changée » prise du stock ou une « Mise au rebut » le diminue après validation.
+      <p className="text-xs text-slate-600 rounded-2xl bg-ls-blue-50/60 border border-ls-blue-100 px-3 py-2.5 flex items-start gap-2">
+        <Lightbulb className="w-4 h-4 shrink-0 text-ls-orange-500 mt-px" /><span>Le stock se met à jour automatiquement : une « Pièce reçue » l'augmente ; une « Pièce changée » prise du stock ou une « Mise au rebut » le diminue après validation.</span>
       </p>
     </div>
   );

@@ -8,7 +8,8 @@
 import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, Plus, Search, X, Camera, Trash2, Loader2, Download, Check } from "lucide-react";
+import { ChevronLeft, Plus, Search, X, Camera, Trash2, Loader2, Download, Check, BookOpen, Cpu, Layers, SlidersHorizontal, Link2, GitCompare, Package, Inbox, AlertTriangle, Pencil } from "lucide-react";
+import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import Select from "../Select";
@@ -69,14 +70,14 @@ export const materielPour = (immat, materiels = {}) => {
 const MATERIELS_PARC = ENGINS.filter((e) => e.famille !== "ATTELAGES");
 export const MODELES = [...new Set(MATERIELS_PARC.map((e) => modeleDe(e.marque)).filter(Boolean))].sort();
 export const PastilleCompat = ({ c }) => !c ? null : (
-  <span title={c.raison} className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap" style={{ background: NIVEAUX_COMPAT[c.niveau]?.couleur || "#999", color: ["a_confirmer"].includes(c.niveau) ? "#3D2E00" : "#fff" }}>
+  <span title={c.raison} className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap" style={{ background: NIVEAUX_COMPAT[c.niveau]?.couleur || "#999", color: ["a_confirmer"].includes(c.niveau) ? "#3D2E00" : "#fff" }}>
     {NIVEAUX_COMPAT[c.niveau]?.nom || c.niveau}
   </span>
 );
-const PastilleStatutCompat = ({ s }) => <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap" style={{ background: STATUTS_COMPAT[s]?.couleur, color: s === "a_confirmer" ? "#3D2E00" : "#fff" }}>{STATUTS_COMPAT[s]?.nom}</span>;
+const PastilleStatutCompat = ({ s }) => <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style={{ background: STATUTS_COMPAT[s]?.couleur, color: s === "a_confirmer" ? "#3D2E00" : "#fff" }}>{STATUTS_COMPAT[s]?.nom}</span>;
 
 export const PastilleArticle = ({ a }) => (
-  <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap" style={{ background: STATUTS_ARTICLE[a?.statut]?.couleur || "#999", color: a?.statut === "a_valider" ? "#3D2E00" : "#fff" }}>
+  <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap" style={{ background: STATUTS_ARTICLE[a?.statut]?.couleur || "#999", color: a?.statut === "a_valider" ? "#3D2E00" : "#fff" }}>
     {STATUTS_ARTICLE[a?.statut]?.nom || "Sans fiche"}{a?.provisoire ? " · provisoire" : ""}
   </span>
 );
@@ -87,10 +88,11 @@ function Panneau({ titre, sousTitre, onClose, actions, children }) {
   return createPortal(
     <div className="fixed inset-0 z-[55] bg-slate-900/60 flex items-end sm:items-center justify-center" onClick={onClose}>
       <div className="bg-white w-full max-w-2xl max-h-[94vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 py-3 flex items-start gap-2">
-          <div className="flex-1 min-w-0"><h3 className="font-black text-ls-blue-700 text-lg leading-tight">{titre}</h3>{sousTitre && <div className="text-xs text-slate-500 mt-0.5">{sousTitre}</div>}</div>
+        <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-start gap-2">
+          <span aria-hidden className="w-1.5 self-stretch rounded-full bg-gradient-to-b from-ls-orange-500 to-ls-orange-400 shrink-0" />
+          <div className="flex-1 min-w-0"><h3 className="font-black text-slate-900 text-lg leading-tight">{titre}</h3>{sousTitre && <div className="text-xs text-slate-500 mt-0.5">{sousTitre}</div>}</div>
           {actions}
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Fermer"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center shrink-0" aria-label="Fermer"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-4 space-y-4">{children}</div>
       </div>
@@ -99,7 +101,7 @@ function Panneau({ titre, sousTitre, onClose, actions, children }) {
   );
 }
 const Bloc = ({ titre, children }) => (
-  <section><h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">{titre}</h4>{children}</section>
+  <section><h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wide text-ls-blue-700 mb-1.5"><span aria-hidden className="w-1 h-3.5 rounded-full bg-ls-orange-500 shrink-0" />{titre}</h4>{children}</section>
 );
 
 // ---------------------------------------------------------------- Écran « Référentiel des pièces »
@@ -124,22 +126,29 @@ export function Referentiel({ session, cfgOps, stock = [], demandes = [], onBack
   const fiche = ouverte && articles.find((a) => a.id === ouverte);
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
-      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Retour</button>
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="text-xl font-black text-ls-blue-700">Référentiel des pièces</h2>
-        <div className="flex gap-1.5 flex-wrap">
-          <button onClick={() => setMats(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Matériels (versions)</button>
-          {valideur && <button onClick={() => setGab(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Gabarits</button>}
-          {createur && <button onClick={() => setEdition({})} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle fiche</button>}
+      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Retour</button>
+      <EnTetePage Icone={BookOpen} titre="Référentiel des pièces" sousTitre="Une fiche par pièce : code LS, références, caractéristiques" />
+      <Bandeau>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="Fiches" valeur={articles.length} onClick={() => setStatut("")} />
+          <ChiffreBandeau libelle="Actives" valeur={articles.filter((a) => a.statut === "active").length} onClick={() => setStatut("active")} />
+          <ChiffreBandeau libelle="À valider" valeur={aValider} accent={aValider > 0} onClick={() => setStatut("a_valider")} />
         </div>
+      </Bandeau>
+      <div className="flex gap-1.5 flex-wrap">
+        <button onClick={() => setMats(true)} className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-bold flex items-center gap-1"><Cpu className="w-4 h-4 text-ls-blue-600" /> Matériels (versions)</button>
+        {valideur && <button onClick={() => setGab(true)} className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-bold flex items-center gap-1"><Layers className="w-4 h-4 text-ls-blue-600" /> Gabarits</button>}
       </div>
+      {createur && <button onClick={() => setEdition({})} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> Nouvelle fiche</button>}
       <p className="text-xs text-slate-500">Une fiche par pièce, avec son code LS, ses références et ses caractéristiques. Les demandes d'achat pointent sur la fiche ; une pièce introuvable crée une fiche provisoire, validée par M. Boris Anoma avant le visa technique.</p>
       {valideur && catalogue.length > 0 && (
         <button onClick={() => lancer(onToast, "importerCatalogueArticles", {}).then((r) => r && onToast(`✅ ${r.crees} fiche(s) reprise(s) de l'ancien catalogue`))}
-          className="w-full text-left rounded-xl border-2 border-dashed border-ls-blue-300 bg-ls-blue-50 px-3 py-2 text-sm text-ls-blue-900">
+          className="w-full text-left rounded-2xl border-2 border-dashed border-ls-blue-300 bg-ls-blue-50 px-3 py-2.5 text-sm text-ls-blue-900">
           <b>Reprendre l'ancien catalogue ({catalogue.length} pièce(s))</b> — une fiche par pièce encore absente, sans doublon (peut être relancé).
         </button>
       )}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
+      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Recherche</div>
       <div className="relative">
         <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Code LS, référence (exacte ou partielle), désignation, marque, fournisseur…" className={`${classeChamp} pl-9`} />
@@ -148,15 +157,16 @@ export function Referentiel({ session, cfgOps, stock = [], demandes = [], onBack
         <Select value={famille} onChange={(e) => setFamille(e.target.value)} className={classeChamp}><option value="">Toutes les familles</option>{Object.entries(FAMILLES_PIECES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
         <Select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp}><option value="">Tous les états</option>{Object.entries(STATUTS_ARTICLE).map(([k, s]) => <option key={k} value={k}>{s.nom}</option>)}</Select>
       </div>
-      {aValider > 0 && statut !== "a_valider" && <button onClick={() => setStatut("a_valider")} className="px-3 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">{aValider} fiche(s) à valider</button>}
-      <div className="text-xs text-slate-500">{liste.length} fiche(s)</div>
+      </div>
+      {aValider > 0 && statut !== "a_valider" && <button onClick={() => setStatut("a_valider")} className="px-3 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1 shadow-sm"><AlertTriangle className="w-3.5 h-3.5" />{aValider} fiche(s) à valider</button>}
+      <div className="inline-flex items-center gap-1.5 rounded-full bg-ls-blue-50 px-3 py-1 text-xs font-bold text-ls-blue-800"><Package className="w-3.5 h-3.5" />{liste.length} fiche(s)</div>
       <Tableau lignes={liste.slice(0, 300)} vide={articles.length ? "Aucune fiche ne correspond." : "Aucune fiche pour l'instant."} largeurMin={640} onLigne={(a) => setOuverte(a.id)}
         colonnes={[
-          { titre: "Code", rendu: (a) => <span className="font-mono text-xs">{a.code}</span> },
+          { titre: "Code", rendu: (a) => <span className="font-mono text-xs font-bold text-ls-blue-700 whitespace-nowrap">{a.code}</span> },
           { titre: "Désignation", rendu: (a) => <span className="font-bold">{a.designation}</span> },
           { titre: "Référence", rendu: (a) => <span className="font-mono text-xs">{refPrincipale(a)}{(a.references || []).length > 1 ? ` +${a.references.length - 1}` : ""}</span> },
           { titre: "Famille", rendu: (a) => FAMILLES_PIECES[a.famille] || a.famille },
-          { titre: "Stock", classe: "text-right", rendu: (a) => totalStock(a, stock) || "—" },
+          { titre: "Stock", classe: "text-right", rendu: (a) => totalStock(a, stock) ? <span className="inline-block min-w-[2rem] text-center rounded-full bg-emerald-50 text-emerald-800 font-black px-2">{totalStock(a, stock)}</span> : "—" },
           { titre: "État", rendu: (a) => <PastilleArticle a={a} /> },
         ]} />
       {fiche && <FicheArticle a={fiche} articles={articles} gabarits={gabarits} materiels={materiels} session={session} cfgOps={cfgOps} stock={stock} demandes={demandes} onToast={onToast} onClose={() => setOuverte(null)} onModifier={() => setEdition(fiche)} onOuvrir={setOuverte} />}
@@ -207,35 +217,35 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
   return (
     <Panneau titre={`${a.code} — ${a.designation}`} sousTitre={<span className="flex items-center gap-2 flex-wrap"><PastilleArticle a={a} />{a.creePar?.nom && <span>créée par {a.creePar.nom} le {formatDateHeure(a.creeLe)}</span>}</span>} onClose={onClose}
       actions={<button onClick={() => exporterFiche({ titre: `Fiche article ${a.code}`, sousTitre: a.designation, rubrique: "RÉFÉRENTIEL DES PIÈCES", sections, photos: (a.photos || []).map((p) => ({ url: p.url, libelle: p.libelle })), nomFichier: a.code, auteur: session.nom })}
-        className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-xs font-bold flex items-center gap-1"><Download className="w-4 h-4" /> PDF</button>}>
-      {a.statut === "remplacee" && a.remplacant && <button onClick={() => onOuvrir?.(a.remplacant.id)} className="w-full text-left rounded-xl border-2 border-purple-300 bg-purple-50 p-3 text-sm text-purple-900"><b>Remplacée par {a.remplacant.code}</b> — ouvrir la fiche à jour</button>}
+        className="px-3 py-2 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold flex items-center gap-1 shadow-sm shrink-0"><Download className="w-4 h-4" /> PDF</button>}>
+      {a.statut === "remplacee" && a.remplacant && <button onClick={() => onOuvrir?.(a.remplacant.id)} className="w-full text-left rounded-2xl border-2 border-purple-300 bg-purple-50 p-3 text-sm text-purple-900 shadow-sm"><b>Remplacée par {a.remplacant.code}</b> — ouvrir la fiche à jour</button>}
       {a.statut === "a_valider" && (
-        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <b>Fiche à valider{a.provisoire ? " (provisoire, créée depuis une demande d'achat)" : ""}.</b> Une demande d'achat qui l'utilise ne peut pas recevoir le visa technique avant sa validation.
+        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 shadow-sm">
+          <b className="inline-flex items-center gap-1"><AlertTriangle className="w-4 h-4 text-amber-500" />Fiche à valider{a.provisoire ? " (provisoire, créée depuis une demande d'achat)" : ""}.</b> Une demande d'achat qui l'utilise ne peut pas recevoir le visa technique avant sa validation.
           {manques.length > 0 && <ul className="list-disc ml-5 mt-1">{manques.map((m) => <li key={m}>{m}</li>)}</ul>}
         </div>
       )}
       <div className="flex flex-wrap gap-1.5">
-        {(valideur || createur) && onModifier && <button onClick={onModifier} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold">Modifier</button>}
+        {(valideur || createur) && onModifier && <button onClick={onModifier} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold inline-flex items-center gap-1 shadow-sm"><Pencil className="w-3.5 h-3.5" />Modifier</button>}
         {valideur && Object.entries(ACTIONS_STATUT).filter(([, x]) => x.de.includes(a.statut)).map(([k, x]) => (
-          <button key={k} onClick={() => setAction(k)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${k === "valider" || k === "reactiver" ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-800"}`}>{x.libelle}</button>
+          <button key={k} onClick={() => setAction(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold shadow-sm ${k === "valider" || k === "reactiver" ? "bg-emerald-600 text-white" : "bg-white border border-slate-200 text-slate-800"}`}>{x.libelle}</button>
         ))}
-        {valideur && !["remplacee"].includes(a.statut) && <button onClick={() => setAction("fusionner")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold">Fusionner un doublon dans cette fiche</button>}
+        {valideur && !["remplacee"].includes(a.statut) && <button onClick={() => setAction("fusionner")} className="px-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-slate-800 text-xs font-bold inline-flex items-center gap-1"><GitCompare className="w-3.5 h-3.5" />Fusionner un doublon dans cette fiche</button>}
       </div>
       <Bloc titre={`Compatibilités (${compats.length})`}>
         <div className="space-y-1">
           {compats.map((e) => (
-            <div key={e.id} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs flex items-start gap-2">
+            <div key={e.id} className="rounded-xl border border-slate-200 border-l-4 border-l-ls-blue-500 bg-white px-2.5 py-2 text-xs flex items-start gap-2">
               <div className="flex-1 min-w-0"><div className="font-bold">{libelleCompat(e)}</div><div className="text-slate-500">{e.source || "sans source"} · {e.par?.nom}{e.at ? ` · ${new Date(e.at).toISOString().slice(0, 10)}` : ""}{e.preuve?.url ? <> · <a href={e.preuve.url} target="_blank" rel="noreferrer" className="underline">preuve</a></> : null}</div></div>
               <PastilleStatutCompat s={e.statut} />
               {(valideur || (e.par?.uid === session.uid && e.statut === "a_confirmer")) && <button onClick={() => setCompatEdit(e)} className="text-ls-blue-700 font-bold">modifier</button>}
               {valideur && <button onClick={() => setRetrait(e)} className="text-slate-500">retirer</button>}
             </div>
           ))}
-          {!compats.length && <p className="text-xs text-slate-500">Aucune compatibilité enregistrée : la pièce ne sera proposée d'office pour aucun matériel.</p>}
+          {!compats.length && <p className="text-xs text-slate-500 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center">Aucune compatibilité enregistrée : la pièce ne sera proposée d'office pour aucun matériel.</p>}
         </div>
-        {creer && <button onClick={() => setCompatEdit({})} className="mt-1 text-xs font-bold text-ls-blue-700">+ Ajouter une compatibilité</button>}
-        <div className="mt-2 flex items-center gap-2 flex-wrap text-xs">
+        {creer && <button onClick={() => setCompatEdit({})} className="mt-1.5 px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs font-bold text-ls-blue-700 inline-flex items-center gap-1"><Link2 className="w-3.5 h-3.5" /> Ajouter une compatibilité</button>}
+        <div className="mt-2 flex items-center gap-2 flex-wrap text-xs rounded-xl bg-slate-50 border border-slate-200 p-2">
           <span className="text-slate-500">Tester un matériel :</span>
           <div className="w-44"><Select value={test} onChange={(e) => setTest(e.target.value)} className={classeChamp}><option value="">Choisir…</option>{MATERIELS_PARC.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select></div>
           {cTest && <><PastilleCompat c={cTest} /><span className="text-slate-600">{cTest.raison}</span></>}
@@ -243,33 +253,33 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
       </Bloc>
       <Bloc titre={`Équivalences (${equivs.length})`}>
         {equivs.map((q) => (
-          <div key={q.articleId} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs flex items-start gap-2 mb-1">
+          <div key={q.articleId} className="rounded-xl border border-slate-200 border-l-4 border-l-ls-orange-500 bg-white px-2.5 py-2 text-xs flex items-start gap-2 mb-1">
             <button onClick={() => onOuvrir?.(q.articleId)} className="flex-1 min-w-0 text-left"><b className="font-mono text-ls-blue-700 underline">{q.code}</b> {q.designation} — {RELATIONS[q.relation]}{q.conditions ? ` : ${q.conditions}` : ""}<div className="text-slate-500">{q.source} · proposée par {q.proposePar?.nom}{q.validePar ? ` · décidée par ${q.validePar.nom}` : ""}{q.motifDecision ? ` (${q.motifDecision})` : ""}</div></button>
-            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${q.statut === "validee" ? "bg-emerald-600 text-white" : q.statut === "rejetee" ? "bg-slate-400 text-white" : "bg-amber-300 text-amber-950"}`}>{STATUTS_EQUIV[q.statut]}</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${q.statut === "validee" ? "bg-emerald-600 text-white" : q.statut === "rejetee" ? "bg-slate-400 text-white" : "bg-amber-300 text-amber-950"}`}>{STATUTS_EQUIV[q.statut]}</span>
             {valideur && q.statut === "a_valider" && <>
               <button onClick={() => lancer(onToast, "deciderEquivalence", { articleId: a.id, autreId: q.articleId, decision: "valider" }, "Équivalence validée")} className="text-emerald-700 font-bold">valider</button>
               <button onClick={() => { const m = window.prompt("Motif du rejet"); if (m) lancer(onToast, "deciderEquivalence", { articleId: a.id, autreId: q.articleId, decision: "rejeter", motif: m }, "Équivalence rejetée"); }} className="text-red-700 font-bold">rejeter</button>
             </>}
           </div>
         ))}
-        {!equivs.length && <p className="text-xs text-slate-500">Aucune équivalence. Une équivalence non validée n'est jamais proposée comme compatible.</p>}
-        {creer && <button onClick={() => setEquivEdit(true)} className="mt-1 text-xs font-bold text-ls-blue-700">+ Proposer une pièce équivalente</button>}
+        {!equivs.length && <p className="text-xs text-slate-500 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center">Aucune équivalence. Une équivalence non validée n'est jamais proposée comme compatible.</p>}
+        {creer && <button onClick={() => setEquivEdit(true)} className="mt-1.5 px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs font-bold text-ls-blue-700 inline-flex items-center gap-1"><GitCompare className="w-3.5 h-3.5" /> Proposer une pièce équivalente</button>}
       </Bloc>
-      {(a.photos || []).length > 0 && <div className="flex flex-wrap gap-2">{a.photos.map((p, i) => <a key={i} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="" className="w-20 h-20 object-cover rounded-lg border" /></a>)}</div>}
+      {(a.photos || []).length > 0 && <div className="flex flex-wrap gap-2">{a.photos.map((p, i) => <a key={i} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="" className="w-20 h-20 object-cover rounded-xl border-2 border-white shadow-md" /></a>)}</div>}
       {sections.filter((s) => !["Compatibilités", "Équivalences"].includes(s.titre)).map((s) => s.lignes ? (
         s.lignes.some(([, v]) => v) && <Bloc key={s.titre} titre={s.titre}>
-          <dl className="rounded-xl border border-slate-200 divide-y divide-slate-100 text-sm">
-            {s.lignes.filter(([, v]) => v).map(([k, v]) => <div key={k} className="grid grid-cols-[minmax(7rem,38%)_1fr] gap-2 px-3 py-1.5"><dt className="text-slate-500">{k}</dt><dd className="font-medium break-words">{v}</dd></div>)}
+          <dl className="rounded-2xl border border-slate-200 divide-y divide-slate-100 text-sm bg-white shadow-sm overflow-hidden">
+            {s.lignes.filter(([, v]) => v).map(([k, v]) => <div key={k} className="grid grid-cols-[minmax(7rem,38%)_1fr] gap-2 px-3 py-2 even:bg-slate-50/60"><dt className="text-slate-500 text-xs font-bold">{k}</dt><dd className="font-medium break-words">{v}</dd></div>)}
           </dl>
         </Bloc>
       ) : (
         <Bloc key={s.titre} titre={s.titre}>
           {s.tableau.body.length ? (
-            <div className="rounded-xl border border-slate-200 overflow-x-auto">
-              <table className="w-full text-[12px]"><thead><tr className="bg-slate-100 text-left">{s.tableau.head.map((h) => <th key={h} className="px-2 py-1.5 text-[10px] uppercase text-slate-600 whitespace-nowrap">{h}</th>)}</tr></thead>
+            <div className="rounded-2xl border border-slate-200 overflow-x-auto bg-white shadow-sm">
+              <table className="w-full text-[12px]"><thead><tr className="bg-slate-50 text-left">{s.tableau.head.map((h) => <th key={h} className="px-2 py-1.5 text-[10px] uppercase text-slate-600 whitespace-nowrap">{h}</th>)}</tr></thead>
                 <tbody>{s.tableau.body.map((r, i) => <tr key={i} className={i % 2 ? "bg-slate-50/70" : ""}>{r.map((c, j) => <td key={j} className="px-2 py-1.5 border-t border-slate-100 align-top">{typeof c === "number" && s.titre === "Achats" && j === 4 ? formatF(c) : c || "—"}</td>)}</tr>)}</tbody></table>
             </div>
-          ) : <p className="text-xs text-slate-500">—</p>}
+          ) : <p className="text-xs text-slate-400 rounded-xl border-2 border-dashed border-slate-200 p-2 text-center">—</p>}
         </Bloc>
       ))}
       {action && <FenetreStatut a={a} action={action} articles={articles} onToast={onToast} onClose={() => setAction(null)} />}
@@ -303,12 +313,12 @@ function FenetreStatut({ a, action, articles, onToast, onClose }) {
     <Fenetre titre={fusion ? "Fusionner un doublon" : x.libelle} onClose={onClose}>
       {fusion && <p className="text-xs text-slate-600">La fiche choisie passe « Remplacée » ; ses références sont gardées ici (les références constructeur deviennent « anciennes »). Comparez bien les deux pièces avant.</p>}
       {besoinAutre && (
-        <button onClick={() => setChoix(true)} className="w-full text-left rounded-lg border-2 border-slate-200 p-2 text-sm">
+        <button onClick={() => setChoix(true)} className="w-full text-left rounded-xl border-2 border-dashed border-ls-blue-200 bg-ls-blue-50/40 p-2.5 text-sm">
           {autre ? <><b>{autre.code}</b> — {autre.designation}</> : fusion ? "Choisir la fiche en double…" : "Choisir la fiche qui la remplace (active)…"}
         </button>
       )}
       {motifRequis && <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
-      <button disabled={envoi || (motifRequis && motif.trim().length < 4) || (besoinAutre && !autre)} onClick={go} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+      <button disabled={envoi || (motifRequis && motif.trim().length < 4) || (besoinAutre && !autre)} onClick={go} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
       {choix && <ChoixArticle articles={articles.filter((b) => b.id !== a.id && (fusion ? b.statut !== "remplacee" : b.statut === "active"))} titre={fusion ? "Fiche en double" : "Fiche de remplacement"} onClose={() => setChoix(false)} onChoisir={(b) => { setAutre(b); setChoix(false); }} />}
     </Fenetre>
   );
@@ -373,10 +383,10 @@ export function EditeurArticle({ initial, articles = [], gabarits, session, cfgO
             {(r.type === "fournisseur" || r.type === "constructeur") && <input value={r.type === "fournisseur" ? r.fournisseur || "" : r.marque || ""} onChange={(e) => majRef(i, r.type === "fournisseur" ? { fournisseur: e.target.value } : { marque: e.target.value })} className={`${classeChamp} col-span-2 text-xs`} placeholder={r.type === "fournisseur" ? "Fournisseur" : "Marque du constructeur"} />}
           </div>
         ))}
-        <button onClick={() => maj({ references: [...a.references, { type: "fournisseur", valeur: "", marque: "", fournisseur: "" }] })} className="text-xs font-bold text-ls-blue-700">+ Autre référence (ancienne, fournisseur, compatible)</button>
+        <button onClick={() => maj({ references: [...a.references, { type: "fournisseur", valeur: "", marque: "", fournisseur: "" }] })} className="px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs font-bold text-ls-blue-700">+ Autre référence (ancienne, fournisseur, compatible)</button>
       </Bloc>
       {doublons.length > 0 && (
-        <div className={`rounded-xl border-2 p-3 text-sm ${fortes.length ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+        <div className={`rounded-2xl border-2 p-3 text-sm shadow-sm ${fortes.length ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
           <b>{fortes.length ? "Cette référence existe déjà :" : "Fiches proches à comparer :"}</b>
           {doublons.map((d) => <div key={d.article.id}>• {d.article.code} — {d.article.designation} ({d.raison}, {STATUTS_ARTICLE[d.article.statut]?.nom})</div>)}
           {fortes.length > 0 && <label className="flex items-center gap-2 mt-1 font-bold"><input type="checkbox" checked={different} onChange={(e) => setDifferent(e.target.checked)} /> Pièce différente (homonyme technique) : créer quand même</label>}
@@ -396,7 +406,7 @@ export function EditeurArticle({ initial, articles = [], gabarits, session, cfgO
             <button onClick={() => maj({ libres: a.libres.filter((_, j) => j !== i) })} className="text-red-600 p-1"><Trash2 className="w-4 h-4" /></button>
           </div>
         ))}
-        <button onClick={() => maj({ libres: [...(a.libres || []), { libelle: "", valeur: "" }] })} className="text-xs font-bold text-ls-blue-700">+ Autre caractéristique</button>
+        <button onClick={() => maj({ libres: [...(a.libres || []), { libelle: "", valeur: "" }] })} className="px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs font-bold text-ls-blue-700">+ Autre caractéristique</button>
       </Bloc>
       <Bloc titre="Classification">
         <div className="grid grid-cols-2 gap-2">
@@ -407,8 +417,8 @@ export function EditeurArticle({ initial, articles = [], gabarits, session, cfgO
       </Bloc>
       <Bloc titre="Photos (face, référence, raccord, emballage)">
         <div className="flex flex-wrap items-center gap-2">
-          {(a.photos || []).map((p, i) => <span key={i} className="relative"><img src={p.url} alt="" className="w-16 h-16 object-cover rounded-lg border" /><button onClick={() => maj({ photos: a.photos.filter((_, j) => j !== i) })} className="absolute -top-1 -right-1 bg-white rounded-full text-red-600"><X className="w-4 h-4" /></button></span>)}
-          <label className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> {photoEnCours ? "Envoi…" : "Ajouter une photo"}
+          {(a.photos || []).map((p, i) => <span key={i} className="relative"><img src={p.url} alt="" className="w-16 h-16 object-cover rounded-xl border-2 border-white shadow-md" /><button onClick={() => maj({ photos: a.photos.filter((_, j) => j !== i) })} className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-600 rounded-full text-white flex items-center justify-center shadow"><X className="w-3.5 h-3.5" /></button></span>)}
+          <label className="w-16 h-16 rounded-xl border-2 border-dashed border-ls-blue-200 bg-ls-blue-50/40 text-ls-blue-700 text-[10px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer text-center leading-tight"><Camera className="w-5 h-5" /> {photoEnCours ? "Envoi…" : "Ajouter"}
             <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(e.target.files[0])} /></label>
         </div>
       </Bloc>
@@ -417,9 +427,9 @@ export function EditeurArticle({ initial, articles = [], gabarits, session, cfgO
       {pb.length > 0 && <p className="text-xs text-red-700">{pb[0]}</p>}
       <div className="grid grid-cols-2 gap-2">
         <button disabled={envoi || pb.length > 0 || (fortes.length > 0 && !different) || (motifRequis && motif.trim().length < 4)} onClick={() => enregistrer(false)}
-          className={`py-3 rounded-lg font-bold text-sm disabled:opacity-50 ${valideur ? "bg-slate-100 text-slate-800" : "bg-ls-blue-700 text-white col-span-2"}`}>{envoi ? "Envoi…" : existant ? "Enregistrer" : "Enregistrer (à valider)"}</button>
+          className={`py-3.5 rounded-xl font-bold text-sm disabled:opacity-50 ${valideur ? "bg-white border-2 border-slate-200 text-slate-800" : "bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md col-span-2"}`}>{envoi ? "Envoi…" : existant ? "Enregistrer" : "Enregistrer (à valider)"}</button>
         {valideur && <button disabled={envoi || pb.length > 0 || manques.length > 0 || (fortes.length > 0 && !different) || (motifRequis && motif.trim().length < 4)} onClick={() => enregistrer(true)}
-          className="py-3 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1"><Check className="w-4 h-4" /> Enregistrer et valider</button>}
+          className="py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm shadow-md flex items-center justify-center gap-1"><Check className="w-4 h-4" /> Enregistrer et valider</button>}
       </div>
     </Panneau>
   );
@@ -440,7 +450,7 @@ export function ChoixArticle({ articles = [], titre = "Choisir une pièce du ré
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Code LS, référence, désignation, marque…" className={`${classeChamp} pl-9`} />
       </div>
       {materiel && (
-        <div className={`rounded-lg p-2 text-xs flex items-center gap-2 flex-wrap ${elargi ? "bg-amber-50 border border-amber-300 text-amber-900" : "bg-emerald-50 border border-emerald-300 text-emerald-900"}`}>
+        <div className={`rounded-xl p-2.5 text-xs flex items-center gap-2 flex-wrap ${elargi ? "bg-amber-50 border border-amber-300 text-amber-900" : "bg-emerald-50 border border-emerald-300 text-emerald-900"}`}>
           {elargi ? <span><b>Recherche élargie</b> : toutes les pièces. Une pièce non confirmée pour {materiel.modele || materiel.id} devra être confirmée par M. Boris Anoma avant son visa.</span>
             : <span>Pièces compatibles avec <b>{materiel.id}</b> ({materiel.modele}{materiel.version ? ` · ${materiel.version}` : ""}) : {compatibles.length}</span>}
           <button onClick={() => setElargi(!elargi)} className="ml-auto underline font-bold">{elargi ? (compatibles.length ? "Compatibles seulement" : "") : "Recherche élargie"}</button>
@@ -452,8 +462,8 @@ export function ChoixArticle({ articles = [], titre = "Choisir une pièce du ré
           const c = materiel ? compatibiliteEtendue(a, materiel, articles) : null;
           const bloque = ["remplacee", "suspendue", "obsolete"].includes(a.statut) || c?.niveau === "incompatible";
           return (
-            <button key={a.id} onClick={() => !bloque && onChoisir(a)} className={`w-full text-left py-2 flex gap-2 items-center ${bloque ? "opacity-60" : "hover:bg-ls-blue-50"}`}>
-              {a.photos?.[0] ? <img src={a.photos[0].url} alt="" className="w-10 h-10 object-cover rounded" /> : <div className="w-10 h-10 rounded bg-slate-100" />}
+            <button key={a.id} onClick={() => !bloque && onChoisir(a)} className={`w-full text-left py-2 px-1 rounded-xl flex gap-2 items-center ${bloque ? "opacity-60" : "hover:bg-ls-blue-50"}`}>
+              {a.photos?.[0] ? <img src={a.photos[0].url} alt="" className="w-11 h-11 object-cover rounded-xl shadow-sm" /> : <div className="w-11 h-11 rounded-xl bg-ls-blue-50 text-ls-blue-400 flex items-center justify-center"><Package className="w-5 h-5" /></div>}
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-bold truncate">{a.designation}</div>
                 <div className="text-[11px] text-slate-500 truncate font-mono">{a.code} · {refPrincipale(a) || "sans référence"}{(a.marques || []).length ? ` · ${a.marques.join(", ")}` : ""}</div>
@@ -463,7 +473,7 @@ export function ChoixArticle({ articles = [], titre = "Choisir une pièce du ré
             </button>
           );
         })}
-        {!res.length && <p className="text-sm text-slate-500 py-3">Aucune fiche ne correspond.</p>}
+        {!res.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 my-2 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucune fiche ne correspond.</p>}
       </div>
       {onIntrouvable && <button onClick={() => onIntrouvable(q)} className="w-full py-2.5 rounded-xl border-2 border-dashed border-slate-300 text-slate-700 font-bold text-sm">Pièce introuvable : créer une fiche provisoire</button>}
     </Panneau>
@@ -480,7 +490,7 @@ function EditeurGabarits({ gabarits, onToast, onClose }) {
     <Panneau titre="Gabarits de caractéristiques" onClose={onClose}>
       <p className="text-xs text-slate-600">Caractéristiques proposées selon la famille de pièce. « Requis » : à renseigner pour valider une pièce critique.</p>
       {Object.entries(g).map(([k, x]) => (
-        <div key={k} className="rounded-xl border border-slate-200 p-2 space-y-1.5">
+        <div key={k} className="rounded-2xl border border-slate-200 border-l-4 border-l-ls-blue-500 bg-white shadow-sm p-2.5 space-y-1.5">
           <div className="flex gap-1.5 items-center">
             <input value={x.nom} onChange={(e) => setG({ ...g, [k]: { ...x, nom: e.target.value } })} className={`${classeChamp} font-bold`} />
             <button onClick={() => { const n = { ...g }; delete n[k]; setG(n); setSupprimes([...supprimes, k]); }} className="text-red-600 p-1" title="Supprimer le gabarit"><Trash2 className="w-4 h-4" /></button>
@@ -496,12 +506,12 @@ function EditeurGabarits({ gabarits, onToast, onClose }) {
           <button onClick={() => setG({ ...g, [k]: { ...x, attributs: [...x.attributs, { cle: `c${Date.now().toString(36)}`, libelle: "", unite: "", requis: false }] } })} className="text-xs font-bold text-ls-blue-700">+ Caractéristique</button>
         </div>
       ))}
-      <button onClick={() => { const k = `g${Date.now().toString(36)}`; setG({ ...g, [k]: { nom: "Nouveau gabarit", attributs: [] } }); }} className="text-sm font-bold text-ls-blue-700">+ Nouveau gabarit</button>
+      <button onClick={() => { const k = `g${Date.now().toString(36)}`; setG({ ...g, [k]: { nom: "Nouveau gabarit", attributs: [] } }); }} className="w-full py-2.5 rounded-xl border-2 border-dashed border-ls-blue-200 text-sm font-bold text-ls-blue-700">+ Nouveau gabarit</button>
       <button disabled={envoi} onClick={async () => {
         setEnvoi(true);
         const payload = { ...Object.fromEntries(supprimes.map((k) => [k, null])), ...g };
         if (await lancer(onToast, "enregistrerGabaritsArticles", { gabarits: payload }, "Gabarits enregistrés")) onClose(); else setEnvoi(false);
-      }} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer les gabarits"}</button>
+      }} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer les gabarits"}</button>
     </Panneau>
   );
 }
@@ -511,7 +521,7 @@ function RetraitCompat({ onConfirmer }) {
   const [motif, setMotif] = useState("");
   return <>
     <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
-    <button disabled={motif.trim().length < 4} onClick={() => onConfirmer(motif)} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Retirer</button>
+    <button disabled={motif.trim().length < 4} onClick={() => onConfirmer(motif)} className="w-full py-3 rounded-xl bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" /> Retirer</button>
   </>;
 }
 export function EditeurCompat({ a, initial = {}, valideur, materiels = {}, onToast, onClose }) {
@@ -525,7 +535,7 @@ export function EditeurCompat({ a, initial = {}, valideur, materiels = {}, onToa
   return (
     <Fenetre titre={initial.id ? "Modifier la compatibilité" : `Compatibilité de ${a.code}`} onClose={onClose}>
       <div className="flex gap-1.5">
-        {[["modele", "Un modèle"], ["materiel", "Un matériel précis"]].map(([k, l]) => <button key={k} onClick={() => maj({ portee: k })} className={`flex-1 py-2 rounded-lg text-xs font-bold border-2 ${e.portee === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "border-slate-200"}`}>{l}</button>)}
+        {[["modele", "Un modèle"], ["materiel", "Un matériel précis"]].map(([k, l]) => <button key={k} onClick={() => maj({ portee: k })} className={`flex-1 py-2.5 rounded-xl text-xs font-bold border-2 ${e.portee === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white shadow-sm" : "border-slate-200 bg-white"}`}>{l}</button>)}
       </div>
       {e.portee === "modele" ? <>
         <Champ label="Modèle" requis><Select value={e.modele} onChange={(x) => maj({ modele: x.target.value })} className={classeChamp}><option value="">Choisir…</option>{MODELES.map((m) => <option key={m} value={m}>{m}</option>)}</Select></Champ>
@@ -542,7 +552,7 @@ export function EditeurCompat({ a, initial = {}, valideur, materiels = {}, onToa
       {!valideur && <p className="text-xs text-slate-500">Votre proposition reste « à confirmer » jusqu'à la validation de M. Boris Anoma.</p>}
       {pb.length > 0 && <p className="text-xs text-red-700">{pb[0]}</p>}
       <button disabled={envoi || pb.length > 0} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "enregistrerCompatibilite", { articleId: a.id, entree: e }, "Compatibilité enregistrée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -556,14 +566,14 @@ function FenetreEquivalence({ a, articles, valideur, onToast, onClose }) {
   const ok = autre && q.source.trim().length >= 3 && (q.relation !== "sous_conditions" || q.conditions.trim().length >= 4);
   return (
     <Fenetre titre={`Pièce équivalente à ${a.code}`} onClose={onClose}>
-      <button onClick={() => setChoix(true)} className="w-full text-left rounded-lg border-2 border-slate-200 p-2 text-sm">{autre ? <><b>{autre.code}</b> — {autre.designation}</> : "Choisir la pièce équivalente…"}</button>
+      <button onClick={() => setChoix(true)} className="w-full text-left rounded-xl border-2 border-dashed border-ls-blue-200 bg-ls-blue-50/40 p-2.5 text-sm">{autre ? <><b>{autre.code}</b> — {autre.designation}</> : "Choisir la pièce équivalente…"}</button>
       <Champ label="Relation"><Select value={q.relation} onChange={(e) => setQ({ ...q, relation: e.target.value })} className={classeChamp} recherche={false}>{Object.entries(RELATIONS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
       {q.relation === "sous_conditions" && <Champ label="Conditions d'utilisation" requis><input value={q.conditions} onChange={(e) => setQ({ ...q, conditions: e.target.value })} className={classeChamp} placeholder="ex. avec ressorts neufs, adapter le raccord" /></Champ>}
       <Champ label="Source / preuve" requis><input value={q.source} onChange={(e) => setQ({ ...q, source: e.target.value })} className={classeChamp} placeholder="ex. table de correspondance fournisseur, essai" /></Champ>
       {valideur ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={valider} onChange={(e) => setValider(e.target.checked)} /> Valider directement (validation technique)</label>
         : <p className="text-xs text-slate-500">L'équivalence reste « à valider » : elle ne sert à aucun achat avant la validation technique.</p>}
       <button disabled={envoi || !ok} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "proposerEquivalence", { articleId: a.id, autreId: autre.id, equivalence: q, valider }, "Équivalence enregistrée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
       {choix && <ChoixArticle articles={articles.filter((b) => b.id !== a.id && !["remplacee", "obsolete"].includes(b.statut))} titre="Pièce équivalente" onClose={() => setChoix(false)} onChoisir={(b) => { setAutre(b); setChoix(false); }} />}
     </Fenetre>
   );
@@ -591,7 +601,7 @@ function EditeurMateriels({ materiels, valideur, onToast, onClose }) {
         <Champ label="Motorisation (précision)"><input value={edit.motorisation || ""} onChange={(e) => setEdit({ ...edit, motorisation: e.target.value })} className={classeChamp} /></Champ>
         <Champ label="N° de série (châssis)"><input value={edit.serie || ""} onChange={(e) => setEdit({ ...edit, serie: e.target.value })} className={classeChamp} placeholder={edit.vin} />{!edit.serie && edit.vin && <button onClick={() => setEdit({ ...edit, serie: edit.vin })} className="text-xs font-bold text-ls-blue-700 mt-1">Reprendre le VIN de la fiche engin : {edit.vin}</button>}</Champ>
         <button onClick={async () => { if (await lancer(onToast, "enregistrerMateriel", { id: edit.id, version: edit.version, motorisation: edit.motorisation, serie: edit.serie }, "Fiche technique enregistrée")) setEdit(null); }}
-          className="w-full py-3 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">Enregistrer</button>
+          className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">Enregistrer</button>
       </Fenetre>}
     </Panneau>
   );
