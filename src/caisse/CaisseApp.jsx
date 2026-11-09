@@ -10,6 +10,7 @@ import {
   Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell, CheckSquare, Square, History,
 } from "lucide-react";
 import Logo from "../Logo";
+import { EnTetePage, Bandeau, ChiffreBandeau, BarreBas } from "../habillage";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
@@ -190,7 +191,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
               <Logo size={32} />
             </div>
             <div className="min-w-0">
-              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
+              <div className="font-black text-base tracking-tight leading-tight whitespace-nowrap">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
               <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">CAISSE · DÉPENSES</div>
             </div>
           </div>
@@ -214,7 +215,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
               </span>
             )}
             <button onClick={onMenu} title="Mon compte"
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[45vw]">
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[34vw] sm:max-w-[45vw]">
               <User className="w-4 h-4 text-ls-orange-400 shrink-0" />
               <span className="truncate">{session.nom}</span>
             </button>
@@ -229,12 +230,13 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             Lecture des demandes impossible ({erreurLecture.code || "erreur"}). Vérifiez votre connexion ou demandez à la Direction de vérifier votre rôle Caisse.
           </div>
         )}
+        {vue === "liste" && <EnTetePage Icone={ListChecks} titre="Demandes de dépenses" sousTitre="Validation, paiement et justificatifs" />}
         {vue === "liste" && ["OPS", "RAF", "DG"].includes(session.roleCaisse) && (
           <ProposerNotifications session={session} onToast={onToast} />
         )}
         {vue === "liste" && voitToutesLesDemandes(utilisateur) && (
           <button onClick={() => aller("historique")}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-ls-blue-200 bg-white text-ls-blue-700 font-bold text-sm">
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl border border-slate-200 shadow-sm bg-white text-ls-blue-700 font-bold text-sm hover:border-ls-blue-300">
             <History className="w-4 h-4" /> Historique des achats de pièces · Fournisseurs
           </button>
         )}
@@ -274,21 +276,13 @@ export default function CaisseApp({ session, onMenu, onToast }) {
         {vue === "param" && <Parametres {...contexte} personnel={personnel} sitesAjoutes={sitesAjoutes} lectureSeule={!estDG && !session.support} ajoutPersonne={droitAjoutPersonne({ ...utilisateur, support: session.support }, cfgOps)} />}
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-        <div className={`max-w-3xl mx-auto grid ${voitOperations ? "grid-cols-5" : "grid-cols-4"}`}>
-          <BoutonNav actif={vue === "liste" || vue === "detail"} onClick={() => aller("liste")} icone={ListChecks} label="Demandes" />
-          <button onClick={() => { setModif(null); aller("nouvelle"); }}
-            className="flex flex-col items-center justify-center py-1.5">
-            <span className={`w-11 h-11 -mt-5 rounded-full flex items-center justify-center shadow-lg border-4 border-white ${vue === "nouvelle" ? "bg-ls-orange-600" : "bg-ls-orange-500"}`}>
-              <Plus className="w-6 h-6 text-white" />
-            </span>
-            <span className={`text-[11px] font-bold ${vue === "nouvelle" ? "text-ls-orange-600" : "text-slate-500"}`}>Nouvelle</span>
-          </button>
-          {voitOperations && <BoutonNav actif={vue === "operations"} onClick={() => aller("operations")} icone={CalendarDays} label="Opérations" />}
-          <BoutonNav actif={vue === "pneus"} onClick={() => aller("pneus")} icone={CircleDot} label="Pneus" />
-          <BoutonNav actif={vue === "param"} onClick={() => aller("param")} icone={Settings} label="Paramètres" />
-        </div>
-      </nav>
+      <BarreBas items={[
+        { id: "liste", Icone: ListChecks, libelle: "Demandes", actif: vue === "liste" || vue === "detail" || vue === "historique", onClick: () => aller("liste") },
+        { id: "nouvelle", Icone: Plus, libelle: "Nouvelle", actif: vue === "nouvelle", central: true, onClick: () => { setModif(null); aller("nouvelle"); } },
+        ...(voitOperations ? [{ id: "operations", Icone: CalendarDays, libelle: "Opérations", actif: vue === "operations" || vue === "solde", onClick: () => aller("operations") }] : []),
+        { id: "pneus", Icone: CircleDot, libelle: "Pneus", actif: vue === "pneus", onClick: () => aller("pneus") },
+        { id: "param", Icone: Settings, libelle: "Paramètres", actif: vue === "param", onClick: () => aller("param") },
+      ]} />
     </div>
   );
 }
@@ -323,15 +317,6 @@ function ProposerNotifications({ session, onToast }) {
         </div>
       </div>
     </div>
-  );
-}
-
-function BoutonNav({ actif, onClick, icone: I, label }) {
-  return (
-    <button onClick={onClick} className={`flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] ${actif ? "text-ls-blue-700" : "text-slate-500"}`}>
-      <I className="w-5 h-5" />
-      <span className="text-[11px] font-bold">{label}</span>
-    </button>
   );
 }
 
@@ -393,12 +378,12 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
   const manque = justificatifsManquants(d);
   return (
     <button onClick={() => onOuvrir(d.id)} style={{ borderLeftColor: couleurEtat(d) }}
-      className="w-full text-left bg-white rounded-xl border-2 border-slate-200 border-l-[6px] overflow-hidden hover:border-ls-blue-300">
+      className="w-full text-left bg-white rounded-2xl border border-slate-200 border-l-[6px] shadow-sm overflow-hidden hover:shadow-md transition-shadow">
       {alerteAchatMaintenance(d) && (
         <div className="px-3 py-1 text-[11px] font-black text-white" style={{ backgroundColor: COULEUR_ALERTE_MAINTENANCE }}>{TEXTE_ALERTE_MAINTENANCE}</div>
       )}
       <div className="p-3 flex gap-3">
-      <div className="w-9 h-9 rounded-lg bg-ls-blue-50 text-ls-blue-700 flex items-center justify-center shrink-0">
+      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-ls-blue-50 to-ls-blue-100 text-ls-blue-700 flex items-center justify-center shrink-0">
         <IconeType nom={t.icon} />
       </div>
       <div className="flex-1 min-w-0 space-y-1">
@@ -425,7 +410,7 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
           {d.photos?.length > 0 && <span className="inline-flex items-center gap-1"><Camera className="w-3 h-3" /> {d.photos.length}</span>}
         </div>
       </div>
-      <div className="font-black text-sm text-slate-900 whitespace-nowrap shrink-0">{formatF(d.total)}</div>
+      <div className="font-black text-base text-slate-900 whitespace-nowrap shrink-0">{formatF(d.total)}</div>
       </div>
     </button>
   );
@@ -549,8 +534,8 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   };
 
   const Tuile = ({ f, label, l, couleur, children }) => (
-    <button onClick={() => filtrer(f)} style={{ backgroundColor: `${couleur}1F`, borderColor: filtre.statut === f ? couleur : "transparent" }}
-      className="rounded-xl p-2.5 text-left border-2 text-slate-900 min-w-0">
+    <button onClick={() => filtrer(f)} style={{ backgroundColor: `${couleur}1A`, borderColor: filtre.statut === f ? couleur : "transparent" }}
+      className="rounded-2xl p-2.5 text-left border-2 text-slate-900 min-w-0 hover:shadow-sm transition-shadow">
       <div className="text-[11px] font-bold uppercase flex items-center gap-1.5">
         <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: couleur }} /> {label}
       </div>
@@ -563,24 +548,29 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between bg-white rounded-xl border-2 border-slate-200 p-1.5">
-        <button onClick={() => setMois(decalerMois(mois, -1))} aria-label="Mois précédent" className="p-2 rounded-lg hover:bg-slate-100"><ChevronLeft className="w-5 h-5" /></button>
-        <div className="font-black text-ls-blue-700 capitalize">{libelleMois(mois)}</div>
-        <button onClick={() => setMois(decalerMois(mois, 1))} aria-label="Mois suivant" className="p-2 rounded-lg hover:bg-slate-100"><ChevronRight className="w-5 h-5" /></button>
-      </div>
-
-      {/* Sur téléphone, la liste commence sous les tuiles et les filtres : accès direct à ce que la personne a à faire */}
-      {nbAFaire > 0 && (
-        <button onClick={() => document.getElementById("a-faire")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-          className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-ls-orange-500 text-white font-black text-sm">
-          <Clock className="w-4 h-4" /> {nbAFaire} à faire par moi
-        </button>
-      )}
+      <Bandeau>
+        <div className="flex items-center justify-between gap-2">
+          <button onClick={() => setMois(decalerMois(mois, -1))} aria-label="Mois précédent" className="w-10 h-10 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0"><ChevronLeft className="w-5 h-5" /></button>
+          <div className="text-center min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">Mois affiché</div>
+            <div className="text-xl font-black capitalize leading-tight">{libelleMois(mois)}</div>
+          </div>
+          <button onClick={() => setMois(decalerMois(mois, 1))} aria-label="Mois suivant" className="w-10 h-10 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0"><ChevronRight className="w-5 h-5" /></button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <ChiffreBandeau libelle={liste.length > 1 ? "Demandes du mois" : "Demande du mois"} valeur={duMois === null ? "…" : liste.length}
+            sous={duMois === null ? "" : `${formatF(somme(liste.filter((d) => !["refuse", "annule"].includes(etatDe(d)))))} hors rejetées et annulées`} />
+          {/* Sur téléphone, la liste commence sous les tuiles et les filtres : accès direct à ce que la personne a à faire */}
+          <ChiffreBandeau libelle="À faire par moi" valeur={nbAFaire} accent={nbAFaire > 0}
+            sous={nbAFaire > 0 ? "Toucher pour y aller" : "Rien en attente"}
+            onClick={nbAFaire > 0 ? () => document.getElementById("a-faire")?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined} />
+        </div>
+      </Bandeau>
 
       {/* Tuiles du mois (point 13) : la colonne « Validées » est divisée en « À payer » et « Payé » */}
       <div className="grid grid-cols-2 sm:grid-cols-4 grid-flow-row-dense gap-2">
         <Tuile f="attente" label="En attente" l={duMoisEn("attente")} couleur={ETATS.attente.couleur} />
-        <div className="col-span-2 rounded-xl border-2 border-slate-200 bg-white p-1.5 space-y-1">
+        <div className="col-span-2 rounded-2xl border border-slate-200 shadow-sm bg-white p-1.5 space-y-1">
           <div className="text-[10px] font-black uppercase tracking-wide text-slate-500 px-1">Validées</div>
           <div className="grid grid-cols-2 gap-1.5">
             <Tuile f="a_payer" label="À payer" l={duMoisEn("a_payer")} couleur={ETATS.a_payer.couleur} />
@@ -600,7 +590,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
             const c = s === "paye" ? ETATS.justifiee.couleur : ETATS[s]?.couleur;
             return (
               <button key={s} onClick={() => setFiltre((f) => ({ ...f, statut: s }))}
-                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border-2 ${filtre.statut === s ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${filtre.statut === s ? "bg-ls-blue-700 border-ls-blue-700 text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:border-ls-blue-300"}`}>
                 {c && <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: c }} />} {l}
                 {s === "paye_attente" && nbJustificatifs > 0 && (
                   <span className="px-1.5 rounded-full text-[10px] text-white" style={{ backgroundColor: ETATS.paye_attente.couleur }}>{nbJustificatifs}</span>
@@ -628,7 +618,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
       </div>
 
       {(filtreActif(filtre.dm) || filtre.statut !== "tous" || filtre.site || filtre.service || filtre.q) && duMois !== null && (
-        <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 px-3 py-2 text-sm text-ls-blue-900 flex items-center justify-between gap-2">
+        <div className="rounded-2xl bg-ls-blue-50 border border-ls-blue-200 px-3 py-2 text-sm text-ls-blue-900 flex items-center justify-between gap-2">
           <span><b>{items.length}</b> demande{items.length > 1 ? "s" : ""} trouvée{items.length > 1 ? "s" : ""}</span>
           <b className="whitespace-nowrap">{formatF(items.reduce((a, d) => a + (d.total || 0), 0))}</b>
         </div>
@@ -656,10 +646,12 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
       ) : (
         <div className="space-y-4">
           {groupes.map(({ g, l }) => (
-            <section key={g} className={`space-y-2 ${g === 1 && avecTitres ? "rounded-2xl border-2 border-ls-orange-300 bg-ls-orange-50 p-3" : ""}`}>
+            <section key={g} className={`space-y-2 ${g === 1 && avecTitres ? "rounded-3xl border border-ls-orange-200 bg-gradient-to-b from-ls-orange-50 to-white p-3 shadow-sm" : ""}`}>
               {avecTitres && (
                 <h3 className={`flex items-center gap-2 text-sm font-black ${g === 1 ? "text-ls-orange-800" : "text-slate-600"}`}>
-                  {g === 1 && <Clock className="w-4 h-4" />} {titres[g]} ({l.length})
+                  {g === 1 ? <span className="w-7 h-7 rounded-xl bg-ls-orange-500 text-white flex items-center justify-center"><Clock className="w-4 h-4" /></span> : <span aria-hidden className="w-1 h-4 rounded-full bg-slate-300" />}
+                  <span className="flex-1">{titres[g]}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-xs ${g === 1 ? "bg-ls-orange-500 text-white" : "bg-slate-200 text-slate-700"}`}>{l.length}</span>
                 </h3>
               )}
               {g === 1 && validables.length > 1 && (

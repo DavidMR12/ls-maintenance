@@ -3,6 +3,7 @@
 // RAF, Direction et caisse voient tout ; le valideur N1 seulement le transport et les rations.
 // Chaque ligne ouvre la fiche de l'opération (point 14).
 import Select from "../Select";
+import { EnTetePage } from "../habillage";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, CalendarDays, ArrowDownCircle, ArrowUpCircle, Scale, Loader2, ClipboardCopy, FileSpreadsheet } from "lucide-react";
 import {
@@ -90,7 +91,7 @@ export default function Operations({ config, utilisateur, personnes = [], toutes
   return (
     <div className="space-y-4">
       <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
-      <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><CalendarDays className="w-6 h-6" /> Opérations journalières</h2>
+      <EnTetePage Icone={CalendarDays} titre="Opérations journalières" sousTitre="Entrées et sorties d’argent de la période, filtres et exports" />
       {estN1 && <p className="text-xs text-slate-600">Transport du personnel et rations seulement.</p>}
 
       <Carte titre="Période">

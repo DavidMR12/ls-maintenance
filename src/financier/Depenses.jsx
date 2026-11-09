@@ -4,7 +4,8 @@
 // Dépenses = demandes de la Caisse (en attente, validées, payées). Logique : functions/shared/financier/depenses.js.
 // =============================================================
 import React, { useEffect, useState } from "react";
-import { Loader2, AlertTriangle, ChevronLeft, Eye } from "lucide-react";
+import { Loader2, AlertTriangle, ChevronLeft, Eye, PieChart } from "lucide-react";
+import { EnTetePage } from "../habillage";
 import { Carte, Fenetre, classeChamp, BoutonPdf, EtiquetteEtat, Visionneuse } from "../caisse/ui";
 import { nouveauDocument } from "../caisse/pdf";
 import { suivreDemandesParPlage } from "../caisse/caisse-service";
@@ -15,6 +16,8 @@ import {
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 
+// Couleurs des services dans la barre de répartition (habillage du 09/11/2026)
+const COULEURS_SERVICES = ["bg-ls-orange-400", "bg-emerald-400", "bg-sky-300", "bg-amber-300", "bg-rose-300", "bg-indigo-300"];
 const pad = (n) => String(n).padStart(2, "0");
 const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const jourFr = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
@@ -118,19 +121,32 @@ export function TableauDepenses({ u, cfg, onToast }) {
   };
   return (
     <div className="space-y-3">
-      <h2 className="text-lg font-black text-ls-blue-700">Dépenses par service</h2>
+      <EnTetePage Icone={PieChart} titre="Dépenses par service" sousTitre="Demandes de la Caisse en attente, validées ou payées" />
       <ChoixPeriode p={p} />
-      <button onClick={() => setListe({ titre: "Toutes les dépenses de LS", demandes: t.services.flatMap((s) => s.demandes) })} className="w-full rounded-xl p-3 bg-ls-blue-700 text-white text-left">
-        <div className="text-[11px] font-bold uppercase opacity-80">Total général LS — {t.nb} dépense(s)</div>
-        <div className="text-2xl font-black">{formatF(t.total)}</div>
+      <button onClick={() => setListe({ titre: "Toutes les dépenses de LS", demandes: t.services.flatMap((s) => s.demandes) })}
+        className="w-full rounded-3xl p-4 bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white text-left shadow-lg space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">Total général LS — {t.nb} dépense(s)</div>
+            <div className="text-3xl font-black leading-tight whitespace-nowrap">{formatF(t.total)}</div>
+            <div className="text-xs text-white/80">{p.du === p.au ? `Le ${jourFr(p.du)}` : `Du ${jourFr(p.du)} au ${jourFr(p.au)}`} · seuil {formatF(seuil)} par service</div>
+          </div>
+          <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><PieChart className="w-5 h-5" /></span>
+        </div>
+        {t.total > 0 && (
+          <div className="flex h-2.5 rounded-full overflow-hidden bg-white/15">
+            {t.services.filter((s) => s.total > 0).map((s, i) => <span key={s.service} title={s.service} className={COULEURS_SERVICES[i % COULEURS_SERVICES.length]} style={{ width: `${(s.total / t.total) * 100}%` }} />)}
+          </div>
+        )}
       </button>
       <div className="grid grid-cols-2 gap-2">
         {t.services.map((s) => (
           <button key={s.service} onClick={() => setListe({ titre: `${s.service} — ${formatF(s.total)}`, demandes: s.demandes })}
-            className={`rounded-xl p-3 text-left ${s.alerte ? "bg-red-600 text-white" : "bg-white border-2 border-slate-200 text-slate-900"}`}>
-            <div className="text-[11px] font-bold uppercase opacity-90">{s.service}</div>
+            className={`rounded-2xl p-3 text-left shadow-sm min-w-0 ${s.alerte ? "bg-gradient-to-br from-red-600 to-red-500 text-white" : "bg-white border border-slate-200 text-slate-900 hover:border-ls-blue-300"}`}>
+            <div className="text-[11px] font-bold uppercase opacity-90 flex items-center gap-1.5"><span className={`w-2 h-2 rounded-full shrink-0 ${COULEURS_SERVICES[t.services.filter((x) => x.total > 0).indexOf(s) % COULEURS_SERVICES.length] || "bg-slate-300"}`} />{s.service}</div>
             <div className="text-lg font-black whitespace-nowrap">{formatF(s.total)}</div>
             <div className="text-[11px] opacity-80">{String(s.part).replace(".", ",")} % · {s.nb} dépense(s)</div>
+            <div className={`mt-1.5 h-1.5 rounded-full overflow-hidden ${s.alerte ? "bg-white/25" : "bg-slate-100"}`}><div className={`h-full rounded-full ${s.alerte ? "bg-white" : "bg-ls-blue-500"}`} style={{ width: `${Math.min(100, seuil ? (s.total / seuil) * 100 : 0)}%` }} /></div>
             {s.alerte && <div className="text-[11px] font-black mt-0.5 flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> {PERIODES_DEPENSES[p.type].alerte}</div>}
           </button>
         ))}

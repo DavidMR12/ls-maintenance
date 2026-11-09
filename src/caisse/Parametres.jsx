@@ -1,7 +1,8 @@
 // Paramètres de la caisse : modifiables par la DG, consultables par les autres (la RAF ajoute une personne au personnel).
 import Select from "../Select";
+import { EnTetePage } from "../habillage";
 import React, { useEffect, useState } from "react";
-import { Plus, Trash2, Save, Loader2, Lock, Users, Download, Pencil } from "lucide-react";
+import { Plus, Trash2, Save, Loader2, Lock, Users, Download, Pencil, Settings } from "lucide-react";
 import { ROLES, ROLE_COURT, validerConfig, norm, trierPersonnel, nomsProches, cleMotsTries, siteDuPersonnel, correspondRecherche } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { commandeCaisse } from "./caisse-service";
@@ -41,7 +42,7 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
 
   return (
     <div className="space-y-4 min-w-0">
-      <h2 className="text-xl font-black text-ls-blue-700">Paramètres de la caisse</h2>
+      <EnTetePage Icone={Settings} titre="Paramètres de la caisse" sousTitre="Types de dépenses, circuits, listes, sites et personnel" />
       {ro && (
         <div className="flex items-start gap-2 rounded-xl bg-slate-100 border-2 border-slate-200 p-3 text-sm text-slate-700">
           <Lock className="w-4 h-4 mt-0.5 shrink-0" /> {ajoutPersonne === "chauffeurs"

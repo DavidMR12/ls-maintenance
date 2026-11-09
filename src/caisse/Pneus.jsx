@@ -7,6 +7,7 @@ import Select from "../Select";
 import { useLotsPneus } from "../maintenance/PneusStock";
 import Tableau, { Pastille } from "../Tableau";
 import { etatLot, ORIGINES_LOT } from "../../functions/shared/maintenance/lots-pneus.js";
+import { EnTetePage } from "../habillage";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft, Plus, Search, Download, Send, Undo2, Loader2, Check, X, AlertTriangle, ImagePlus, CircleDot,
@@ -77,7 +78,7 @@ export default function Pneus({ config, utilisateur, personnes = [], toutes, onT
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><CircleDot className="w-6 h-6" /> Pneus</h2>
+        <EnTetePage Icone={CircleDot} titre="Pneus" sousTitre="Stock du dépôt et des sites, envois et lots reçus" />
         {gerer && (
           <button onClick={() => setVue("lots")} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">
             Lots reçus

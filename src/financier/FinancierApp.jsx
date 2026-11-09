@@ -11,6 +11,7 @@ import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, BoutonPdf, formatDateHeure } from "../caisse/ui";
+import { EnTetePage, Bandeau, ChiffreBandeau, BarreBas } from "../habillage";
 import { nouveauDocument } from "../caisse/pdf";
 import { formatF } from "../../functions/shared/caisse/outils.js";
 import {
@@ -37,6 +38,14 @@ export function Pastille({ op, className = "" }) {
   return <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${className}`} style={{ background: s.couleur, color: s.texteNoir ? "#3D2E00" : "#fff" }}>{s.nom}</span>;
 }
 const ICONES = { client: Users, fournisseur: Truck, cnps: Landmark, impot: Receipt, tableau: LayoutDashboard, depenses: PieChart };
+// En-tête de chaque page (habillage du 09/11/2026)
+const SOUS_TITRES = {
+  client: "Chèques reçus des clients : déposés, encaissés ou rejetés",
+  fournisseur: "Chèques et virements aux fournisseurs, dont les paiements de la Caisse",
+  cnps: "Cotisations et régularisations payées à la CNPS",
+  impot: "ITS, TVA, patente et autres impôts payés",
+};
+const LIBELLES_NAV = { client: "Clients", fournisseur: "Fourniss.", cnps: "CNPS", impot: "Impôts", tableau: "Banque", depenses: "Dépenses" };
 
 export default function FinancierApp({ session, onMenu, onToast }) {
   const [cfg, setCfg] = useState(null);
@@ -74,7 +83,7 @@ export default function FinancierApp({ session, onMenu, onToast }) {
         {!ouvert && <VerrouModule session={session} module="financier" titre="Financier" onOuvert={() => setOuvert(true)} onToast={onToast} />}
         {ouvert && (<>
           {relevesEnRetard.length > 0 && (
-            <button onClick={() => setVue("tableau")} className="w-full text-left rounded-xl bg-red-600 text-white p-3 text-sm">
+            <button onClick={() => setVue("tableau")} className="w-full text-left rounded-2xl bg-gradient-to-r from-red-600 to-red-500 text-white p-3 text-sm shadow-md">
               <div className="font-black flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Relevé bancaire manquant</div>
               <div>{relevesEnRetard.map((r) => `${r.nomBanque} : ${libelleMois(r.mois)}`).join(" · ")} — à joindre dans l'onglet Banque.</div>
             </button>
@@ -87,18 +96,7 @@ export default function FinancierApp({ session, onMenu, onToast }) {
       </main>
       {opFiche && <FicheOperation op={opFiche} {...ctx} onClose={() => setFiche(null)} />}
       {ouvert && (
-        <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200">
-          <div className="max-w-3xl mx-auto grid grid-cols-6">
-            {vues.map((v) => {
-              const I = ICONES[v];
-              return (
-                <button key={v} onClick={() => setVue(v)} className={`py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-bold ${vue === v ? "text-ls-blue-700" : "text-slate-500"}`}>
-                  <I className="w-5 h-5" />{v === "tableau" ? "Banque" : v === "depenses" ? "Dépenses" : CATEGORIES[v].nom}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+        <BarreBas items={vues.map((v) => ({ id: v, Icone: ICONES[v], libelle: LIBELLES_NAV[v], actif: vue === v || (v === "tableau" && vue === "param"), onClick: () => setVue(v) }))} />
       )}
     </div>
   );
@@ -138,10 +136,31 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
   };
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-black text-ls-blue-700">{C.titre}</h2>
-        <button onClick={() => setCreation(true)} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouveau</button>
-      </div>
+      <EnTetePage Icone={ICONES[categorie]} titre={C.titre} sousTitre={SOUS_TITRES[categorie]}
+        action={<button onClick={() => setCreation(true)} className="px-3 py-2 rounded-xl bg-gradient-to-br from-ls-orange-500 to-ls-orange-600 text-white text-sm font-bold flex items-center gap-1 shadow-md shrink-0"><Plus className="w-4 h-4" /> Nouveau</button>} />
+      <Bandeau>
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">Du {jourFr(du)} au {jourFr(au)}</div>
+            <div className="text-2xl font-black leading-tight whitespace-nowrap">{formatF(total)}</div>
+            <div className="text-xs text-white/80">{comptees.length} opération(s) comptée(s), hors annulées et rejetées</div>
+          </div>
+          <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">{React.createElement(ICONES[categorie], { className: "w-5 h-5" })}</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {Object.entries(STATUTS[categorie]).map(([k, st]) => {
+            const l = filtrerOperations(ops, { categorie, du, au, tiers, statut: k });
+            return (
+              <button key={k} onClick={() => setStatut(statut === k ? "" : k)}
+                className={`text-left rounded-2xl p-2.5 border min-w-0 ${statut === k ? "bg-white text-slate-900 border-white" : "bg-white/10 border-white/15 hover:bg-white/15"}`}>
+                <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase leading-tight"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: st.couleur }} />{st.nom}</div>
+                <div className="text-lg font-black leading-tight">{l.length}</div>
+                <div className={`text-[11px] whitespace-nowrap ${statut === k ? "text-slate-600" : "text-white/75"}`}>{formatF(l.reduce((x, o) => x + o.montant, 0))}</div>
+              </button>
+            );
+          })}
+        </div>
+      </Bandeau>
       <Carte titre="Filtres">
         <Periode du={du} au={au} setDu={setDu} setAu={setAu} />
         <div className="grid grid-cols-2 gap-2">
@@ -153,12 +172,14 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
         </div>
       </Carte>
       <div className="flex items-center justify-between text-sm">
-        <span className="text-slate-600">{liste.length} ligne(s) · <b className="text-slate-900">{formatF(total)}</b></span>
+        <span className="text-slate-600"><b className="text-slate-900">{liste.length}</b> ligne(s) affichée(s)</span>
         <BoutonPdf label="PDF" onExporter={exporter} onToast={onToast} disabled={!liste.length} />
       </div>
       <Carte titre={C.titre}>
         {liste.map((o) => (
-          <button key={o.id} onClick={() => ouvrirFiche(o.id)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2">
+          <button key={o.id} onClick={() => ouvrirFiche(o.id)} style={{ borderLeftColor: statutDe(o).couleur }}
+            className="w-full text-left p-2.5 rounded-xl border border-slate-200 border-l-4 hover:bg-slate-50 flex items-center gap-3">
+            <span className="w-9 h-9 rounded-xl bg-ls-blue-50 text-ls-blue-700 flex items-center justify-center shrink-0 text-xs font-black">{(tiersOp(o) || "?").trim().slice(0, 2).toUpperCase()}</span>
             <div className="flex-1 min-w-0">
               <div className="font-bold text-sm text-slate-900 truncate">{tiersOp(o) || "—"}{o.numero ? <span className="text-slate-500 font-normal"> · n° {o.numero}</span> : null}</div>
               <div className="text-xs text-slate-500 truncate">{jourFr(dateOp(o))}{o.periode ? ` · ${o.periode}` : ""}{o.mode && categorie !== "client" ? ` · ${MODES[o.mode]}` : ""}{o.origine ? ` · Caisse ${o.origine.num}` : ""}</div>
@@ -287,7 +308,7 @@ function FenetreOperation({ u, categorie, cfg, ops, onClose, onToast, initial })
       {!initial && <ChampsPieces pieces={pieces} setPieces={setPieces} onToast={onToast} />}
       {initial && <Champ label="Motif de la modification" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
       {doublons.length > 0 && (
-        <div className="rounded-lg bg-amber-50 border-2 border-amber-300 text-amber-900 text-xs p-2 mb-2 flex gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0" />
+        <div className="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs p-2 mb-2 flex gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0" />
           Même numéro de chèque déjà saisi pour cette banque ({doublons.map((d) => `${jourFr(dateOp(d))}, ${formatF(d.montant)}`).join(" ; ")}). Vérifiez avant d'enregistrer (non bloquant).</div>
       )}
       {err && <p className="text-xs text-red-700 mb-2">{err}</p>}
@@ -314,8 +335,8 @@ export function FicheOperation({ op, u, cfg, ops, onToast, onClose }) {
   return (
     <Fenetre titre={`${CATEGORIES[op.categorie].nom} — ${tiersOp(op)}`} onClose={onClose}>
       <div className="flex items-center gap-2 mb-2"><Pastille op={op} />{op.origine && <span className="text-xs text-slate-600">Repris de la Caisse : demande {op.origine.num} ({op.origine.mode})</span>}</div>
-      {op.doublons?.length > 0 && <div className="rounded-lg bg-amber-50 border-2 border-amber-300 text-amber-900 text-xs p-2 mb-2">⚠ Même numéro de chèque saisi {op.doublons.length} autre(s) fois pour cette banque.</div>}
-      {op.aCompleter?.length > 0 && <div className="rounded-lg bg-amber-50 border-2 border-amber-300 text-amber-900 text-xs p-2 mb-2">À compléter : {op.aCompleter.join(", ")}.</div>}
+      {op.doublons?.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs p-2 mb-2">⚠ Même numéro de chèque saisi {op.doublons.length} autre(s) fois pour cette banque.</div>}
+      {op.aCompleter?.length > 0 && <div className="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs p-2 mb-2">À compléter : {op.aCompleter.join(", ")}.</div>}
       <div className="text-sm divide-y divide-slate-100 mb-3">{lignes.map(([l, x]) => <div key={l} className="flex justify-between gap-3 py-1"><span className="text-slate-500">{l}</span><b className="text-right">{x}</b></div>)}</div>
       {op.rejet && <p className="text-xs text-red-700 mb-2">Rejet : {op.rejet.motif}</p>}
       {op.annulation && <p className="text-xs text-slate-600 mb-2">Annulation : {op.annulation.motif} ({op.annulation.par?.nom})</p>}
@@ -384,8 +405,8 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
   const [detail, setDetail] = useState(null);
   const banque = banqueDe(cfg, banqueId) || actives[0];
   const t = banque ? tableauBanque(banque, ops, { du, au, aujourdhui: aujourdhui() }) : null;
-  const Tuile = ({ titre, montant, sous, liste, couleur = "bg-white border-2 border-slate-200 text-slate-900", signe = "" }) => (
-    <button disabled={!liste} onClick={() => liste && setDetail({ titre, liste })} className={`rounded-xl p-3 text-left ${couleur}`}>
+  const Tuile = ({ titre, montant, sous, liste, couleur = "bg-slate-50 border border-slate-200 text-slate-900", signe = "" }) => (
+    <button disabled={!liste} onClick={() => liste && setDetail({ titre, liste })} className={`rounded-2xl p-3 text-left min-w-0 ${liste ? "hover:shadow-md transition-shadow" : ""} ${couleur}`}>
       <div className="text-[11px] font-bold uppercase opacity-80 leading-tight">{titre}</div>
       <div className="text-lg font-black whitespace-nowrap">{signe}{formatF(montant)}</div>
       {sous && <div className="text-[10px] opacity-80 leading-tight">{sous}</div>}
@@ -404,33 +425,44 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
   };
   return (
     <div className="space-y-3">
-      {onParametres && <button onClick={onParametres} className="w-full py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2"><Settings className="w-4 h-4" /> Paramètres : banques, soldes de départ, listes</button>}
+      <EnTetePage Icone={LayoutDashboard} titre="Banque" sousTitre="Solde de chaque banque, mouvements de la période et relevés" />
+      {onParametres && <button onClick={onParametres} className="w-full py-2.5 rounded-2xl bg-white border border-slate-200 shadow-sm text-slate-700 font-bold text-sm flex items-center justify-center gap-2 hover:border-ls-blue-300"><Settings className="w-4 h-4" /> Paramètres : banques, soldes de départ, listes</button>}
       {!banque ? (
         <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Aucune banque enregistrée. {onParametres ? "Ajoutez la banque et son solde de départ dans les Paramètres." : "La RAF ou la Direction doit l'enregistrer dans les Paramètres."}</div>
       ) : (<>
+        {!t.definie && <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Solde de départ de {banque.nom} non défini : les montants ci-dessous partent de 0.</div>}
+        <Bandeau>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-white/75 truncate">Solde actuel — {banque.nom}</div>
+              <div className={`text-3xl font-black leading-tight whitespace-nowrap ${t.actuel < 0 ? "text-red-200" : ""}`}>{formatF(t.actuel)}</div>
+              <div className="text-xs text-white/80">Départ {formatF(t.depart)} le {jourFr(t.dateDepart)}</div>
+            </div>
+            <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><Landmark className="w-5 h-5" /></span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <ChiffreBandeau libelle="Solde prévisionnel" valeur={formatF(t.previsionnel)} sous="Avec les chèques en attente" />
+            <ChiffreBandeau libelle="Variation de la période" valeur={`${t.finPeriode - t.debutPeriode >= 0 ? "+ " : "− "}${formatF(Math.abs(t.finPeriode - t.debutPeriode))}`} sous={`Du ${jourFr(du)} au ${jourFr(au)}`} />
+          </div>
+        </Bandeau>
         <Carte titre="Banque et période">
           {actives.length > 1 && <Champ label="Banque"><SelectBanque value={banqueId} onChange={setBanqueId} cfg={cfg} /></Champ>}
           <Periode du={du} au={au} setDu={setDu} setAu={setAu} />
         </Carte>
-        {!t.definie && <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Solde de départ de {banque.nom} non défini : les montants ci-dessous partent de 0.</div>}
-        <div className="grid grid-cols-2 gap-2">
-          <Tuile titre={`Solde actuel — ${banque.nom}`} montant={t.actuel} couleur="bg-ls-blue-700 text-white" sous={`Départ ${formatF(t.depart)} le ${jourFr(t.dateDepart)}`} />
-          <Tuile titre="Solde prévisionnel" montant={t.previsionnel} couleur="bg-ls-blue-600 text-white" sous="Avec les chèques en attente" />
-        </div>
         <Carte titre={`Période du ${jourFr(du)} au ${jourFr(au)}`}>
           <div className="grid grid-cols-2 gap-2">
             <Tuile titre="Solde début de période" montant={t.debutPeriode} />
             <Tuile titre="Solde fin de période" montant={t.finPeriode} />
-            <Tuile titre="Chèques clients encaissés" montant={t.encaisses.total} signe="+ " liste={t.encaisses.operations} sous={`${t.encaisses.operations.length} chèque(s)`} couleur="bg-emerald-50 border-2 border-emerald-300 text-emerald-900" />
-            <Tuile titre="Chèques fournisseurs débités" montant={t.debites.total} signe="− " liste={t.debites.operations} sous={`${t.debites.operations.length} opération(s)`} couleur="bg-red-50 border-2 border-red-200 text-red-900" />
-            <Tuile titre="CNPS (banque)" montant={t.cnps.total} signe="− " liste={t.cnps.operations} sous={`${t.cnps.operations.length} paiement(s)`} couleur="bg-red-50 border-2 border-red-200 text-red-900" />
-            <Tuile titre="Impôts (banque)" montant={t.impots.total} signe="− " liste={t.impots.operations} sous={`${t.impots.operations.length} paiement(s)`} couleur="bg-red-50 border-2 border-red-200 text-red-900" />
+            <Tuile titre="Chèques clients encaissés" montant={t.encaisses.total} signe="+ " liste={t.encaisses.operations} sous={`${t.encaisses.operations.length} chèque(s)`} couleur="bg-emerald-50 border border-emerald-200 text-emerald-900" />
+            <Tuile titre="Chèques fournisseurs débités" montant={t.debites.total} signe="− " liste={t.debites.operations} sous={`${t.debites.operations.length} opération(s)`} couleur="bg-red-50 border border-red-200 text-red-900" />
+            <Tuile titre="CNPS (banque)" montant={t.cnps.total} signe="− " liste={t.cnps.operations} sous={`${t.cnps.operations.length} paiement(s)`} couleur="bg-red-50 border border-red-200 text-red-900" />
+            <Tuile titre="Impôts (banque)" montant={t.impots.total} signe="− " liste={t.impots.operations} sous={`${t.impots.operations.length} paiement(s)`} couleur="bg-red-50 border border-red-200 text-red-900" />
           </div>
         </Carte>
         <Carte titre="En attente (hors solde)">
           <div className="grid grid-cols-2 gap-2">
-            <Tuile titre="Déposés non encaissés" montant={t.deposes.total} signe="+ " liste={t.deposes.operations} sous={`${t.deposes.operations.length} chèque(s)`} couleur="bg-amber-50 border-2 border-amber-300 text-amber-900" />
-            <Tuile titre="Émis non débités" montant={t.emis.total} signe="− " liste={t.emis.operations} sous={`${t.emis.operations.length} chèque(s)`} couleur="bg-amber-50 border-2 border-amber-300 text-amber-900" />
+            <Tuile titre="Déposés non encaissés" montant={t.deposes.total} signe="+ " liste={t.deposes.operations} sous={`${t.deposes.operations.length} chèque(s)`} couleur="bg-amber-50 border border-amber-200 text-amber-900" />
+            <Tuile titre="Émis non débités" montant={t.emis.total} signe="− " liste={t.emis.operations} sous={`${t.emis.operations.length} chèque(s)`} couleur="bg-amber-50 border border-amber-200 text-amber-900" />
           </div>
         </Carte>
         <div className="flex justify-end"><BoutonPdf onExporter={exporter} onToast={onToast} /></div>
@@ -501,7 +533,8 @@ function Parametres({ u, cfg, onToast, onRetour }) {
   };
   return (
     <div className="space-y-3">
-      <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Tableau de bord</button>
+      <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Banque</button>
+      <EnTetePage Icone={Settings} titre="Paramètres du Financier" sousTitre="Banques, soldes de départ, clients, impôts, seuils et relevés" />
       <Carte titre="Banques">
         {banques.map((b, i) => (
           <div key={b.id || i} className="py-2 border-b border-slate-100 last:border-0 space-y-1.5">

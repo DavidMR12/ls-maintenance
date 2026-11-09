@@ -96,8 +96,8 @@ export function Champ({ label, requis, children, className = "" }) {
 
 export function Carte({ titre, children, className = "" }) {
   return (
-    <section className={`bg-white rounded-2xl border-2 border-slate-200 p-4 space-y-3 ${className}`}>
-      {titre && <h3 className="text-xs font-black uppercase tracking-wide text-ls-blue-700">{titre}</h3>}
+    <section className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3 ${className}`}>
+      {titre && <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />{titre}</h3>}
       {children}
     </section>
   );
@@ -113,9 +113,9 @@ export function Fenetre({ titre, onClose, children }) {
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
       <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}
-        className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-4 space-y-3 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-black text-ls-blue-700">{titre}</h3>
+        className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-4 space-y-3 max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <h3 className="font-black text-lg text-slate-900 leading-tight">{titre}</h3>
           <button onClick={onClose} aria-label="Fermer" className="p-2 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
         </div>
         {children}

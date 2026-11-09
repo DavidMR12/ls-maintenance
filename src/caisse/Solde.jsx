@@ -3,6 +3,7 @@
 // habilitée avec son code), recomptage (RAF, Direction), récapitulatif des mouvements cliquables (point 14).
 // La caisse en consultation (Mme Koné) voit tout sans rien modifier.
 import Select from "../Select";
+import { EnTetePage } from "../habillage";
 import React, { useState } from "react";
 import { ChevronLeft, Wallet, Plus, Calculator, Loader2, AlertTriangle, CalendarDays } from "lucide-react";
 import {
@@ -47,7 +48,7 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
   return (
     <div className="space-y-4">
       <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
-      <h2 className="text-xl font-black text-ls-blue-700 flex items-center gap-2"><Wallet className="w-6 h-6" /> Soldes</h2>
+      <EnTetePage Icone={Wallet} titre="Soldes" sousTitre="Wave et caisse en espèces : approvisionnement, recomptage, mouvements" />
 
       <div className="grid grid-cols-2 gap-2">
         {COMPTES_CAISSE.map((c) => {
@@ -55,7 +56,7 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
           const rouge = c === "wave" && x && soldeBas(x.montant, config.seuilSolde);
           return (
             <button key={c} onClick={() => setCompte(c)}
-              className={`rounded-xl p-2.5 text-left border-2 ${compte === c ? "border-ls-blue-600 ring-2 ring-ls-blue-200" : "border-slate-200"} ${rouge ? "bg-red-50" : "bg-white"}`}>
+              className={`rounded-2xl p-3 text-left border-2 shadow-sm ${compte === c ? "border-ls-blue-600 ring-2 ring-ls-blue-100" : "border-transparent"} ${rouge ? "bg-red-50" : "bg-white"}`}>
               <div className="text-[11px] font-bold uppercase text-slate-500">{COMPTES[c].nom}</div>
               <div className={`text-sm font-black whitespace-nowrap ${rouge ? "text-red-700" : "text-ls-blue-800"}`}>
                 {x === undefined ? "…" : x ? formatF(x.montant) : "—"}
@@ -67,7 +68,7 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
 
       <p className="text-xs text-slate-500">Le solde bancaire est suivi dans le module Financier : les paiements par chèque ou par virement y sont repris automatiquement.</p>
 
-      <div className={`rounded-2xl p-5 border-2 ${bas ? "bg-red-50 border-red-400" : "bg-white border-slate-200"}`}>
+      <div className={`rounded-3xl p-5 border shadow-sm ${bas ? "bg-red-50 border-red-300" : "bg-gradient-to-br from-white to-ls-blue-50 border-slate-200"}`}>
         {s === undefined ? <Loader2 className="w-6 h-6 animate-spin text-slate-400" /> : !s ? (
           <p className="text-sm text-slate-700">
             Aucun solde enregistré pour le compte <b>{COMPTES[compte].nom}</b>. Commencez par <b>« Définir le solde »</b> avec le montant
