@@ -12,6 +12,7 @@ import {
   ChevronRight, Search, Plus, HeartPulse, Stethoscope, ClipboardCheck,
 } from "lucide-react";
 import Logo from "../Logo";
+import { EnTeteFiche } from "../vuesFiche";
 import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, messageErreur } from "../session";
 import { suivrePersonnel } from "../caisse/caisse-service";
@@ -82,7 +83,7 @@ function Chiffre({ valeur, libelle, Icone, ton, onClick }) {
   );
 }
 const dateLongue = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-const Etiquette = ({ classe, children }) => <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${classe}`}>{children}</span>;
+const Etiquette = ({ classe, children }) => <span className={`inline-block shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md text-[11px] font-bold ${classe}`}>{children}</span>;
 
 export default function RhApp({ session, onMenu, onToast }) {
   const [config, setConfig] = useState(null);
@@ -681,10 +682,10 @@ function FicheAgent({ cle, agents, absences, lignes, config, u, onToast, onRetou
   const Tableau = ({ table, libelle }) => (
     <div className="overflow-x-auto -mx-1">
       <table className="w-full text-xs">
-        <thead><tr className="text-left text-slate-500 bg-slate-50"><th className="px-1 pr-2 py-1.5 rounded-l-lg">Période</th>{types.map((k) => <th key={k} className="pr-2 font-bold" title={TYPES_ABSENCE[k]}><span className="flex items-center gap-1 whitespace-nowrap"><span className={`w-2 h-2 rounded-full ${BARRES_TYPE[k]}`} />{COURT_TYPE[k]}</span></th>)}<th className="rounded-r-lg">Total</th></tr></thead>
+        <thead><tr className="text-left text-ls-blue-800 bg-ls-blue-50"><th className="px-1 pr-2 py-1.5 rounded-l-lg">Période</th>{types.map((k) => <th key={k} className="pr-2 font-bold" title={TYPES_ABSENCE[k]}><span className="flex items-center gap-1 whitespace-nowrap"><span className={`w-2 h-2 rounded-full ${BARRES_TYPE[k]}`} />{COURT_TYPE[k]}</span></th>)}<th className="rounded-r-lg">Total</th></tr></thead>
         <tbody>
           {Object.keys(table).sort().reverse().map((k) => (
-            <tr key={k} className="border-t border-slate-100">
+            <tr key={k} className="border-t border-slate-100 even:bg-slate-50/70">
               <td className="px-1 pr-2 py-1.5 font-bold whitespace-nowrap">{libelle(k)}</td>
               {types.map((t) => <td key={t} className="pr-2">{String(table[k][t] || 0).replace(".", ",")}</td>)}
               <td className="font-black">{String(table[k].total).replace(".", ",")}</td>
@@ -697,23 +698,19 @@ function FicheAgent({ cle, agents, absences, lignes, config, u, onToast, onRetou
   return (
     <div className="space-y-4">
       <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Agents</button>
-      <section className="rounded-3xl bg-white border-2 border-slate-200 p-4 space-y-3">
-        <div className="flex items-center gap-3">
-          <Avatar nom={agent.nom} grand />
-          <div className="min-w-0">
-            <div className="font-black text-lg text-slate-900 leading-tight">{agent.nom}</div>
-            <div className="text-sm text-slate-600">{[agent.poste, agent.site].filter(Boolean).join(" · ")}{estServiceRH(agent) ? " · service RH : pas de travail le week-end" : ""}</div>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {/* En-tête de la fiche (habillage du 09/11/2026) : mêmes informations qu'avant */}
+      <EnTeteFiche Icone={() => <span className="text-base font-black">{initiales(agent.nom)}</span>} surTitre="Fiche agent" numero={`Absences ${anneeEnCours}`} mono={false}
+        montant={formatJours(annees[anneeEnCours]?.total || 0)} montantLibelle={`Total ${anneeEnCours}`} couleur={alerte ? "#DC2626" : "#2E78D0"} titre={agent.nom}
+        meta={[agent.poste, agent.site, estServiceRH(agent) && "Service RH : pas de travail le week-end"]}>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
           {types.map((k) => (
-            <div key={k} className={`rounded-xl p-2 ${COULEURS_TYPE[k]}`}>
+            <div key={k} className={`rounded-2xl p-2.5 ${COULEURS_TYPE[k]}`}>
               <div className="text-lg font-black leading-none">{formatJours(annees[anneeEnCours]?.[k] || 0)}</div>
               <div className="text-[10.5px] font-bold mt-1 leading-tight">{TYPES_ABSENCE[k]} en {anneeEnCours}</div>
             </div>
           ))}
         </div>
-      </section>
+      </EnTeteFiche>
       {alerte && <BandeauAlerte alerte={alerte} />}
       <Carte titre="Totaux par année (jours)">{Object.keys(annees).length ? <Tableau table={annees} libelle={(k) => k} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
       <Carte titre="Totaux par mois (jours)">{Object.keys(mois).length ? <Tableau table={mois} libelle={libelleMoisRH} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>

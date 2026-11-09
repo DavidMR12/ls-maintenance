@@ -11,14 +11,14 @@ import { Check, X } from "lucide-react";
  * En-tête d'une fiche : bandeau bleu (icône, numéro, montant), liseré de la couleur de l'état, titre, informations en
  * pastilles, puis le contenu propre à la fiche (alertes, état).
  */
-export function EnTeteFiche({ Icone, numero, surTitre, montant, montantLibelle = "Montant", couleur = "#2E78D0", etiquette, titre, meta = [], children }) {
+export function EnTeteFiche({ Icone, numero, surTitre, montant, montantLibelle = "Montant", couleur = "#2E78D0", etiquette, titre, meta = [], children, mono = true }) {
   return (
     <section className="rounded-3xl overflow-hidden shadow-lg bg-white border border-slate-200 border-t-[6px]" style={{ borderTopColor: couleur }}>
       <div className="bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white px-4 py-3 flex items-center gap-3">
         {Icone && <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><Icone className="w-5 h-5" /></span>}
         <div className="min-w-0 flex-1">
           {surTitre && <div className="text-[11px] font-bold uppercase tracking-wide text-white/75 truncate">{surTitre}</div>}
-          {numero && <div className="font-mono font-black text-base leading-tight truncate">{numero}</div>}
+          {numero && <div className={`${mono ? "font-mono" : ""} font-black text-base leading-tight truncate`}>{numero}</div>}
         </div>
         {montant != null && (
           <div className="text-right shrink-0">

@@ -10,6 +10,7 @@ import { Loader2, Plus, Search, FileText, Eye, Check, X, Upload, History, Archiv
 import Logo from "../Logo";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, telechargerCsv } from "../caisse/ui";
+import { EnTeteFiche, HistoriqueFiche } from "../vuesFiche";
 import {
   GROUPES_RH, RUBRIQUES, ECHEANCES, STATUTS_PIECE, CATEGORIES_PERMIS, ACTIONS_AUDIT, typePiece, controlerPiece, controlerSalarie, etatPiece,
   joursRestants, palierAlerte, libellePalier, completude, enVigueur, cleNom, fusionnerReferentiel,
@@ -30,7 +31,7 @@ const COULEUR_ETAT = {
   a_verifier: "bg-amber-100 text-amber-900", valide: "bg-emerald-100 text-emerald-800", rejete: "bg-slate-200 text-slate-700",
   expire: "bg-red-600 text-white", remplace: "bg-slate-100 text-slate-500", archive: "bg-slate-100 text-slate-500",
 };
-const Etiquette = ({ classe, children }) => <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${classe}`}>{children}</span>;
+const Etiquette = ({ classe, children }) => <span className={`inline-block shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md text-[11px] font-bold ${classe}`}>{children}</span>;
 async function lancer(onToast, type, data, message) {
   try { const r = await commandeRH(type, data); if (message) onToast("✅ " + message); return r || true; }
   catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
@@ -512,21 +513,20 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
   return (
     <div className="space-y-3">
       <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Tous les salariés</button>
-      <Carte titre={s.nom}>
-        <div className="text-sm space-y-0.5">
-          <div><b>{s.matricule}</b> · {GROUPES_RH[s.groupe] || s.groupe}{s.statut === "sorti" ? " · SORTI(E)" : ""}</div>
-          <div className="text-slate-600">{s.poste || "Poste non renseigné"}{s.dateEntree ? ` · entré(e) le ${formatJour(s.dateEntree)}` : ""}</div>
-          <div className="text-slate-600">Compte : {compte ? compte.nom : s.uid ? "rattaché" : "aucun"}</div>
-        </div>
-        <button onClick={() => setModif(true)} className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Modifier la fiche</button>
-      </Carte>
+      {/* En-tête de la fiche (habillage du 09/11/2026) : mêmes informations qu'avant */}
+      <EnTeteFiche Icone={User} surTitre={`${GROUPES_RH[s.groupe] || s.groupe || "Salarié"}${s.statut === "sorti" ? " · SORTI(E)" : ""}`} numero={s.matricule}
+        montant={`${c.ok} / ${c.obligatoires}`} montantLibelle="Pièces" couleur={s.statut === "sorti" ? "#7F7F7F" : c.complet ? "#00B050" : c.manquantes.length || c.expirees.length ? "#DC2626" : "#ED7D31"}
+        titre={s.nom} meta={[s.poste || "Poste non renseigné", s.dateEntree && `Entré(e) le ${formatJour(s.dateEntree)}`, `Compte : ${compte ? compte.nom : s.uid ? "rattaché" : "aucun"}`]}>
+        <button onClick={() => setModif(true)} className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Modifier la fiche</button>
+      </EnTeteFiche>
       <BlocContrat s={s} onToast={onToast} />
       <Carte titre={`Pièces obligatoires : ${c.ok} / ${c.obligatoires}`}>
+        <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${c.complet ? "bg-emerald-500" : "bg-ls-orange-500"}`} style={{ width: `${c.obligatoires ? Math.min(100, (c.ok / c.obligatoires) * 100) : 100}%` }} /></div>
         {c.complet ? <p className="text-sm text-emerald-700 font-bold">Dossier complet.</p> : (
-          <div className="text-sm space-y-1">
-            {c.manquantes.length > 0 && <div><b className="text-red-700">Manquantes :</b> {c.manquantes.map((t) => t.libelle).join(", ")}</div>}
-            {c.aVerifier.length > 0 && <div><b className="text-amber-700">À vérifier :</b> {c.aVerifier.map((t) => t.libelle).join(", ")}</div>}
-            {c.expirees.length > 0 && <div><b className="text-red-700">Expirées :</b> {c.expirees.map((t) => t.libelle).join(", ")}</div>}
+          <div className="text-sm space-y-1.5">
+            {c.manquantes.length > 0 && <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2"><b className="text-red-700">Manquantes :</b> {c.manquantes.map((t) => t.libelle).join(", ")}</div>}
+            {c.aVerifier.length > 0 && <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2"><b className="text-amber-700">À vérifier :</b> {c.aVerifier.map((t) => t.libelle).join(", ")}</div>}
+            {c.expirees.length > 0 && <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2"><b className="text-red-700">Expirées :</b> {c.expirees.map((t) => t.libelle).join(", ")}</div>}
           </div>
         )}
         <button onClick={() => setDepot({})} className="mt-2 w-full py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Ajouter une pièce</button>
@@ -535,10 +535,8 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
       <HistoriqueSalarie key={s.matricule} matricule={s.matricule} nom={s.nom} onToast={onToast} />
       <TracabiliteSalarie matricule={s.matricule} onToast={onToast} />
       <Carte titre="Historique de la fiche">
-        {(s.histo || []).slice().reverse().map((h, i) => (
-          <div key={i} className="text-xs py-1 border-b border-slate-100 last:border-0"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}
-            {h.champs ? ` · ${h.champs.map((k) => `${k} : ${h.avant?.[k] || "—"} → ${h.apres?.[k] || "—"}`).join(" ; ")}` : ""}{h.motif ? ` · ${h.motif}` : ""}</div>
-        ))}
+        <HistoriqueFiche lignes={(s.histo || []).slice().reverse().map((h) => ({ quand: formatDateHeure(h.at), titre: h.action, par: h.par?.nom,
+          note: [h.champs ? h.champs.map((k) => `${k} : ${h.avant?.[k] || "—"} → ${h.apres?.[k] || "—"}`).join(" ; ") : "", h.motif].filter(Boolean).join(" · ") }))} />
         {journal === null ? <button onClick={() => setJournal([])} className="mt-2 text-xs font-bold text-ls-blue-700">Afficher le journal d'audit (consultations, dépôts…)</button> : (
           <div className="mt-2 pt-2 border-t-2 border-slate-100">
             {journal.map((a) => <div key={a.id} className="text-xs py-1"><span className="text-slate-500">{formatDateHeure(a.at)}</span> · <b>{ACTIONS_AUDIT[a.action] || a.action}</b> · {a.par?.nom} ({a.role}){a.motif ? ` · ${a.motif}` : ""}</div>)}

@@ -50,7 +50,7 @@ const dateFr = (iso) => iso.split("-").reverse().join("/");
 function EtatJour({ etat }) {
   const e = ETATS_JOUR[etat] || ETATS_JOUR.attendu;
   return (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style={{ backgroundColor: e.couleur }}>
+    <span className="inline-flex items-center shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold leading-5 text-white shadow-sm" style={{ backgroundColor: e.couleur }}>
       {e.libelle}
     </span>
   );
@@ -312,7 +312,7 @@ function MaJournee({ session, config, sites, onToast }) {
 /** Étiquette de l'état du pointage du soir */
 function EtatSoir({ etat }) {
   const e = ETATS_SOIR[etat] || ETATS_SOIR.attendu;
-  return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style={{ backgroundColor: e.couleur }}>{e.libelle}</span>;
+  return <span className="inline-flex items-center shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold leading-5 text-white shadow-sm" style={{ backgroundColor: e.couleur }}>{e.libelle}</span>;
 }
 
 /**

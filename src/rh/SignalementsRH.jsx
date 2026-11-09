@@ -8,7 +8,8 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, Loader2, Paperclip, Plus } from "lucide-react";
+import { ChevronLeft, Loader2, Paperclip, Plus, Flag, Mail } from "lucide-react";
+import { EnTeteFiche, GrilleInfos, HistoriqueFiche, TitreSection } from "../vuesFiche";
 import Select from "../Select";
 import Tableau, { Pastille } from "../Tableau";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
@@ -258,7 +259,9 @@ function Compteurs({ cous }) {
   );
 }
 
-const Ligne = ({ l, children }) => children ? <div className="text-sm"><span className="text-slate-500">{l} : </span>{children}</div> : null;
+// Couleur du liseré des fiches (habillage du 09/11/2026)
+const COULEUR_STATUT = { recu: "#F59E0B", en_cours: "#2E78D0", clos: "#00B050", emise: "#F59E0B", repondue: "#2E78D0", remise: "#2E78D0", close: "#00B050" };
+const couleurFiche = (x) => (x.annule ? "#7F7F7F" : COULEUR_STATUT[x.statut] || "#2E78D0");
 const Pieces = ({ liste }) => (liste || []).length ? (
   <div className="flex flex-wrap gap-2">{liste.map((p, i) => <a key={p.path || i} href={p.url} target="_blank" rel="noreferrer" className="px-2 py-1 rounded-lg bg-slate-100 text-xs font-bold text-ls-blue-700 flex items-center gap-1"><Paperclip className="w-3 h-3" />{p.nom || `Pièce ${i + 1}`}</a>)}</div>
 ) : null;
@@ -270,19 +273,20 @@ function FicheSignalement({ s, cous, onToast, onClose, onCourrier }) {
   const courrier = s.courrierId ? cous.find((c) => c.id === s.courrierId) : null;
   return (
     <Fenetre titre={`${SORTES_SIGNALEMENT[s.sorte]?.icone || ""} ${libelleSorte(s)} — ${s.personne?.nom}`} onClose={onClose}>
-      <Pastille classe={statutDe(s).couleur}>{statutDe(s).libelle}</Pastille>
-      <Ligne l="Personne">{s.personne?.nom}{s.personne?.poste ? ` — ${s.personne.poste}` : ""}{s.personne?.matricule ? ` (${s.personne.matricule})` : ""}</Ligne>
-      <Ligne l="Site">{s.site}</Ligne>
-      <Ligne l="Date des faits">{jour(s.date)}</Ligne>
-      <Ligne l="Motif">{s.motif === "Autre" ? s.precision : s.motif}</Ligne>
-      {s.sorte === "maladie" && <Ligne l="Descente du site">{s.descente ? "Oui" : "Non"}</Ligne>}
-      <Ligne l="Émis par">{s.par?.nom} le {quand(s.at)}</Ligne>
-      <p className="text-sm whitespace-pre-wrap rounded-lg bg-slate-50 border border-slate-200 p-2">{s.description}</p>
-      <Pieces liste={s.photos} />
-      {courrier && <Ligne l="Courrier établi">{SORTES_COURRIER[courrier.sorte]?.libelle} du {jour(courrier.date)} — {courrier.objet}</Ligne>}
-      {(s.traitements || []).length > 0 && (
-        <div className="space-y-1">{s.traitements.map((t, i) => <div key={i} className="text-xs text-slate-600 border-l-2 border-ls-blue-200 pl-2"><b>{t.action}</b> · {t.par?.nom} · {quand(t.at)}{t.texte ? ` — ${t.texte}` : ""}</div>)}</div>
-      )}
+      <div className="space-y-3 mb-3">
+        <EnTeteFiche Icone={Flag} surTitre={libelleSorte(s)} numero={`Faits du ${jour(s.date)}`} mono={false} couleur={couleurFiche(s)}
+          etiquette={<Pastille classe={statutDe(s).couleur}>{statutDe(s).libelle}</Pastille>} titre={s.personne?.nom}
+          meta={[s.personne?.poste, s.personne?.matricule, s.site]}>
+          {s.description && <p className="text-sm whitespace-pre-wrap rounded-xl bg-slate-50 border-l-4 border-ls-blue-300 px-3 py-2 text-slate-800">{s.description}</p>}
+          <Pieces liste={s.photos} />
+        </EnTeteFiche>
+        <GrilleInfos items={[["Motif", s.motif === "Autre" ? s.precision : s.motif], s.sorte === "maladie" && ["Descente du site", s.descente ? "Oui" : "Non"],
+          ["Émis par", `${s.par?.nom || "—"} le ${quand(s.at)}`], courrier && ["Courrier établi", `${SORTES_COURRIER[courrier.sorte]?.libelle} du ${jour(courrier.date)} — ${courrier.objet}`]].filter(Boolean)} />
+        {(s.traitements || []).length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-3"><TitreSection compteur={s.traitements.length}>Suivi</TitreSection>
+            <HistoriqueFiche lignes={s.traitements.slice().reverse().map((t) => ({ quand: quand(t.at), titre: t.action, par: t.par?.nom, note: t.texte }))} /></div>
+        )}
+      </div>
       {s.statut !== "clos" && (<>
         <Champ label="Note / décision"><textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
         <div className="grid grid-cols-2 gap-2">
@@ -309,16 +313,21 @@ function FicheCourrier({ c, onToast, onClose }) {
   const agir = async (action, message) => { setEnvoi(true); if (await commande(onToast, "suivreCourrierRH", { id: c.id, action, texte: note, document: doc[0] || null }, message)) { setNote(""); setDoc([]); } setEnvoi(false); };
   return (
     <Fenetre titre={`${SORTES_COURRIER[c.sorte]?.libelle} — ${c.personne?.nom}`} onClose={onClose}>
-      <Pastille classe={statutDe(c).couleur}>{statutDe(c).libelle}</Pastille>
-      <Ligne l="Personne">{c.personne?.nom}{c.personne?.poste ? ` — ${c.personne.poste}` : ""} · {POPULATIONS[c.personne?.population]}</Ligne>
-      <Ligne l="Date">{jour(c.date)}</Ligne>
-      <Ligne l="Objet">{c.objet}</Ligne>
-      <Ligne l="Site">{c.site}</Ligne>
-      <Ligne l="Établi par">{c.par?.nom} ({c.origine === "operations" ? "Opérations" : "RH"}) le {quand(c.at)}</Ligne>
-      {c.texte && <p className="text-sm whitespace-pre-wrap rounded-lg bg-slate-50 border border-slate-200 p-2">{c.texte}</p>}
-      <Pieces liste={[c.document, ...(c.photos || [])].filter(Boolean).filter((p, i, l) => l.findIndex((x) => x.path === p.path) === i)} />
-      {c.reponse && (<div className="rounded-lg bg-ls-blue-50 border border-ls-blue-200 p-2 text-sm"><b>Réponse de l'agent</b> ({quand(c.reponse.at)}) : {c.reponse.texte}<Pieces liste={c.reponse.document ? [c.reponse.document] : []} /></div>)}
-      <div className="space-y-1">{(c.histo || []).map((h, i) => <div key={i} className="text-xs text-slate-600 border-l-2 border-ls-blue-200 pl-2"><b>{h.action}</b> · {h.par?.nom} · {quand(h.at)}{h.texte ? ` — ${h.texte}` : ""}</div>)}</div>
+      <div className="space-y-3 mb-3">
+        <EnTeteFiche Icone={Mail} surTitre={SORTES_COURRIER[c.sorte]?.libelle} numero={`Du ${jour(c.date)}`} mono={false} couleur={couleurFiche(c)}
+          etiquette={<Pastille classe={statutDe(c).couleur}>{statutDe(c).libelle}</Pastille>} titre={c.personne?.nom}
+          meta={[c.personne?.poste, POPULATIONS[c.personne?.population], c.site]}>
+          {c.objet && <div className="text-sm"><span className="text-slate-500">Objet : </span><b>{c.objet}</b></div>}
+          {c.texte && <p className="text-sm whitespace-pre-wrap rounded-xl bg-slate-50 border-l-4 border-ls-blue-300 px-3 py-2 text-slate-800">{c.texte}</p>}
+          <Pieces liste={[c.document, ...(c.photos || [])].filter(Boolean).filter((p, i, l) => l.findIndex((x) => x.path === p.path) === i)} />
+          <div className="text-xs text-slate-500">Établi par {c.par?.nom} ({c.origine === "operations" ? "Opérations" : "RH"}) le {quand(c.at)}</div>
+        </EnTeteFiche>
+        {c.reponse && (<div className="rounded-2xl bg-ls-blue-50 border border-ls-blue-200 p-3 text-sm space-y-1"><div className="text-[11px] font-black uppercase tracking-wide text-ls-blue-800">Réponse de l'agent · {quand(c.reponse.at)}</div><div className="whitespace-pre-wrap">{c.reponse.texte}</div><Pieces liste={c.reponse.document ? [c.reponse.document] : []} /></div>)}
+        {(c.histo || []).length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-3"><TitreSection compteur={c.histo.length}>Suivi</TitreSection>
+            <HistoriqueFiche lignes={c.histo.slice().reverse().map((h) => ({ quand: quand(h.at), titre: h.action, par: h.par?.nom, note: h.texte }))} /></div>
+        )}
+      </div>
       {!c.annule && (<>
         <Champ label={c.sorte === "explication" && !c.reponse ? "Réponse de l'agent / note" : "Note"}><textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
         <PiecesJointes pieces={doc} setPieces={setDoc} max={1} onToast={onToast} libelle="Document (réponse écrite, courrier signé)" />
