@@ -44,7 +44,6 @@ export const MESSAGE_POSTE_HSE = "Choisir le poste de dépense HSE (EPI, visites
 export const MESSAGE_HSE_PAR_LE_MODULE = "Les demandes du profil HSE se font dans le module HSE (service HSE).";
 export const demandeHorsModuleHse = (roles = [], v) => (roles || []).includes("HSE") && !estServiceHse(v);
 import { controlerLignes, enginsParLigne, camionsDesLignes, sorteLignes } from "./lignes.js";
-import { justificatifsExiges, TEXTE_TOLERANCE } from "../justificatifs.js";
 
 export const PHOTO_ANCIENNE_PIECE = CONSTANTES.libellePhotoAncienneePiece;
 
@@ -219,15 +218,8 @@ export function controlerDemande(v, ctx) {
 
   // Formation du 19/10/2026 (point 15) : on demande les fonds, on paie, puis on joint le reçu. La facture n'est plus
   // exigée à la création d'une demande (ex. carburant) ; seules les rations (liste justifiée) et le palier à devis l'exigent.
-  // Tolérance de Mme SOULAMA (21/10/2026) : justificatifs facultatifs jusqu'au dimanche 25/10 à 6 h, puis règles reprises
-  const exiges = justificatifsExiges(ctx?.maintenant);
   const photoExigee = circ.palier.photo || (t.photo && t.k === "ration");
-  if (!exiges) {
-    const photoConseillee = circ.palier.photo || t.photo;
-    if (photos.length) ok(`Justificatif joint (${photos.length})`);
-    else if (photoConseillee) warn(`Devis / facture conseillé (${circ.palier.photo ? `${circ.palier.nom} : au-delà de ${formatF(plafondPrecedent(circ.palier, config.seuils))}` : t.nom}) — ${TEXTE_TOLERANCE}`);
-    else warn("Aucune photo jointe — facultatif");
-  } else if (!photoExigee && t.photo && !photos.length) warn("Facture ou reçu à joindre après le paiement (pièce justificative)");
+  if (!photoExigee && t.photo && !photos.length) warn("Facture ou reçu à joindre après le paiement (pièce justificative)");
   else if (photoExigee) {
     photos.length > 0
       ? ok(`Justificatif joint (${photos.length})`)
@@ -271,7 +263,6 @@ export function controlerDemande(v, ctx) {
       else if (ex.pos && p.pos === "Sans objet") { ko(`${n} : préciser la localisation de la pièce (côté, essieu…)`); bad = true; }
       if (ex.ref && !p.ref) {
         if (photoPiece) warn(`${n} : référence non saisie, identification par la photo seulement`);
-        else if (!exiges) warn(`${n} : ni référence ni photo de l’ancienne pièce (conseillé ; obligatoire à partir du 25/10 à 6 h)`);
         else { ko(`${n} : référence de la pièce ou photo de l’ancienne pièce obligatoire`); bad = true; }
       }
       if (!bad) ok(`${n} : ${p.qte} × ${formatF(p.pu)}${p.ref ? ` · réf. ${p.ref}` : ""}`);

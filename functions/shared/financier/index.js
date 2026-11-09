@@ -8,7 +8,6 @@
 // =============================================================
 
 import { fusionnerSeuils } from "./depenses.js";
-import { justificatifsExiges, TEXTE_TOLERANCE } from "../justificatifs.js";
 
 const texte = (s, max = 200) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 export const estDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || "")) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
@@ -159,8 +158,7 @@ export function appliquerTransition(op, action, data, { u, cfg, maintenant = Dat
   if (!t) throw new Error("Action inconnue.");
   if (!t.de.includes(op.statut)) throw new Error(`Impossible depuis l'état « ${statutDe(op).nom} ».`);
   if (t.gestion && !peutGererFin(u)) throw new Error("Réservé à la RAF et à la Direction.");
-  // Tolérance jusqu'au 25/10/2026 à 6 h (Mme SOULAMA) : la photo du chèque déposé redevient exigée ensuite
-  if (justificatifsExiges(maintenant) && t.piece && !data?.piece) throw new Error("Joindre la photo du chèque déposé (ou du bordereau de dépôt).");
+  if (t.piece && !data?.piece) throw new Error("Joindre la photo du chèque déposé (ou du bordereau de dépôt).");
   const motif = texte(data?.motif, 300);
   if (t.motif && motif.length < 4) throw new Error("Indiquer le motif.");
   const date = texte(data?.date, 10);
@@ -246,7 +244,7 @@ export function filtrerOperations(ops, { categorie, du, au, statut, tiers, banqu
 export function controlerSaisieAvancee(op, u, pieces = [], maintenant = Date.now()) {
   if (op.categorie !== "client") return null;
   if (op.dateEncaissement && !peutGererFin(u)) return "Seule la RAF (ou la Direction) passe un chèque « encaissé ».";
-  if (justificatifsExiges(maintenant) && op.dateDepot && !pieces.length) return "Joindre la photo du chèque déposé (ou du bordereau de dépôt).";
+  if (op.dateDepot && !pieces.length) return "Joindre la photo du chèque déposé (ou du bordereau de dépôt).";
   return null;
 }
 

@@ -25,7 +25,6 @@ import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
 import { IconeType, Champ, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
-import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 import { corrigerChamps } from "../correction.js";
 import { EnTetePage, ValeurAjustee } from "../habillage";
 
@@ -647,9 +646,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </ul>
 
         {!online && <p className="text-xs font-bold text-ls-orange-700">Hors-ligne : le brouillon est gardé sur le téléphone, l’envoi se fera avec du réseau.</p>}
-        {retard.length > 0 && (justificatifsExiges()
-          ? <p className="text-sm font-bold text-red-700 rounded-lg bg-red-50 border-2 border-red-300 p-2">⛔ {texteRetardJustificatif(retard)}</p>
-          : <p className="text-sm font-bold text-amber-900 rounded-lg bg-amber-50 border-2 border-amber-300 p-2">⚠️ Pièce justificative en retard : {retard.map((d) => d.num).join(", ")}. Pensez à la joindre. {TEXTE_TOLERANCE}</p>)}
+        {retard.length > 0 && <p className="text-sm font-bold text-red-700 rounded-lg bg-red-50 border-2 border-red-300 p-2">⛔ {texteRetardJustificatif(retard)}</p>}
         <div className="flex gap-2 pt-1">
           {nonInscrits.length > 0 && (
             <div className="rounded-xl border-2 p-3 text-sm mb-2 border-red-300 bg-red-50 text-red-900">
@@ -664,7 +661,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
                 <button type="button" onClick={() => setRelecture((n) => n + 1)} className="block mt-1 underline font-bold">Revérifier le pointage</button>
               </div>
             ))}
-          <button onClick={envoyer} disabled={nonInscrits.length > 0 || (pointage && (!presences.pret || absents.length > 0)) || ctl.bloquant || horsCouloir || (retard.length > 0 && justificatifsExiges()) || !!envoi || !online}
+          <button onClick={envoyer} disabled={nonInscrits.length > 0 || (pointage && (!presences.pret || absents.length > 0)) || ctl.bloquant || horsCouloir || retard.length > 0 || !!envoi || !online}
             className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:opacity-40 disabled:shadow-none">
             {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
             {modif ? "Renvoyer la demande" : "Envoyer la demande"}

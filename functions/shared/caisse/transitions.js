@@ -15,7 +15,6 @@ import {
 import { etatDe } from "./etat.js";
 import { estDemandeMaintenance, nettoyerProformas } from "./proformas.js";
 import { sorteLignes, nettoyerLigne, enginsParLigne, camionsDesLignes, chauffeursDesLignes } from "./lignes.js";
-import { justificatifsExiges, TEXTE_TOLERANCE } from "../justificatifs.js";
 import { acomptesDe, resteAPayer, controlerAcompte } from "./acomptes.js";
 
 export class ErreurMetier extends Error {}
@@ -220,8 +219,7 @@ export function joindreJustificatif(d, u, config, { now, photo, photoArticles = 
   }
   if (!NATURES_JUSTIFICATIF[nature]) refus(MESSAGE_NATURE_JUSTIFICATIF);
   if (!photo) refus("La photo de la pièce justificative est obligatoire.");
-  // Tolérance jusqu'au 25/10/2026 à 6 h (Mme SOULAMA) : la photo des articles achetés redevient exigée ensuite
-  if (justificatifsExiges() && exigePhotoArticles(d) && !photoArticles) refus("La photo des articles achetés est obligatoire.");
+  if (exigePhotoArticles(d) && !photoArticles) refus("La photo des articles achetés est obligatoire.");
   const c = copie(d);
   c.justificatif = { at: now, by: signature(u), nature, photo, ...(photoArticles ? { photoArticles } : {}), note: String(note).trim() };
   c.histo.push(histo(u, now, `Pièce justificative jointe : ${NATURES_JUSTIFICATIF[nature]}`, c.justificatif.note));

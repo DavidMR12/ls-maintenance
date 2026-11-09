@@ -4,7 +4,6 @@ import {
   filtrerOperations, accesFinancier, peutGererFin, modeDepuisCaisse, controlerSaisieAvancee, relevesAttendus,
 } from "./index.js";
 
-// Règles complètes (après la tolérance sur les justificatifs, qui finit le 25/10/2026 à 6 h) : voir tolerance-justificatifs.test.js
 vi.useFakeTimers({ toFake: ["Date"] });
 vi.setSystemTime(new Date("2026-10-26T08:00:00Z"));
 

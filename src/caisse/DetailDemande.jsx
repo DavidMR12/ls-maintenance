@@ -20,7 +20,6 @@ import { EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeC
 import { exporterFicheDemande } from "./pdf";
 import EncadreRefus from "../EncadreRefus";
 import { EncadreAValider, BoutonDecision } from "../EncadreValidation";
-import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 import { NATURES_JUSTIFICATIF, MESSAGE_NATURE_JUSTIFICATIF, libelleNatureJustificatif } from "../../functions/shared/caisse/transitions.js";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier, soldeWave, libelleRetour = "Demandes" }) {
@@ -397,7 +396,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
     if (action === "acompte") { const m = controlerAcompte(d, montantSaisi(montantAcompte)); if (m) { onToast(m, "err"); return; } }
     if (action === "recuPaiement" && !fichiersRecus.length) { onToast("Choisissez au moins un reçu (photo ou PDF)", "err"); return; }
     const sansRecuOk = action === "justificatif" && sansRecu;
-    if (justificatifsExiges() && articles && !photoArticles && !sansRecuOk) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
+    if (articles && !photoArticles && !sansRecuOk) { onToast("Ajoutez la photo des articles achetés", "err"); return; }
     if (action === "justificatif" && !sansRecuOk && !NATURES_JUSTIFICATIF[natureJustif]) { onToast(MESSAGE_NATURE_JUSTIFICATIF, "err"); return; }
     if (sansRecuOk && note.trim().length < 4) { onToast("Indiquez le motif d’absence de reçu", "err"); return; }
     if (estDocument && action !== "recuPaiement" && !photo && !sansRecuOk) { onToast(action === "recuPaiement" ? "Choisissez la photo du reçu de paiement" : "Choisissez la photo de la pièce justificative", "err"); return; }

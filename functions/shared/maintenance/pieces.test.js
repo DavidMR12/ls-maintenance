@@ -10,7 +10,6 @@ import { fusionnerConfig } from "../caisse/config.js";
 import { peutValider } from "../caisse/permissions.js";
 import { etatDe } from "../caisse/etat.js";
 
-// Règles complètes (après la tolérance sur les justificatifs, qui finit le 25/10/2026 à 6 h) : voir tolerance-justificatifs.test.js
 vi.useFakeTimers({ toFake: ["Date"] });
 vi.setSystemTime(new Date("2026-10-26T08:00:00Z"));
 

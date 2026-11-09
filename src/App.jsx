@@ -2,7 +2,6 @@ import Select from "./Select";
 import { LIEN_ENTRANT } from "./lienEntrant";
 import { useVuePersistante } from "./vuePersistante";
 import { corrigerChamps } from "./correction.js";
-import { justificatifsExiges } from "../functions/shared/justificatifs.js";
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
@@ -1223,7 +1222,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 257 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 258 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -7254,8 +7253,7 @@ const isAchatEnAttente = (e) => isAchat(e) && e.validation_achat !== "validee" &
 const raisonRefusValidation = (e, me, { justificatif = true } = {}) => {
   if (e.maintenancier && e.maintenancier === me) return "Vous avez saisi cet achat : un autre responsable doit le valider.";
   if (e.paye_par && e.paye_par === me) return "Vous avez payé cet achat : un autre responsable doit le valider.";
-  // Tolérance de Mme SOULAMA jusqu'au 25/10/2026 à 6 h : photo de la facture facultative, exigée ensuite
-  if (justificatif && justificatifsExiges() && !e.photoURL) return "Justificatif manquant : ajoutez la photo de la facture, du reçu ou du devis.";
+  if (justificatif && !e.photoURL) return "Justificatif manquant : ajoutez la photo de la facture, du reçu ou du devis.";
   return null;
 };
 

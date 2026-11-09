@@ -27,7 +27,6 @@ import {
   ligneJournalCaisse, MAX_PNEUS_OPERATION, aujourdhui, MAX_PROFORMAS,
   achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE, demandeHorsModuleHse, MESSAGE_HSE_PAR_LE_MODULE,
 } from "./shared/caisse/index.js";
-import { justificatifsExiges } from "./shared/justificatifs.js";
 import { planningSiBlocage, casesDesMois } from "./planning.js";
 import { refusNourriture, moisDesNourritures, texteRefusNourriture } from "./shared/planning/grille.js";
 import { datesAPointer, indexPresences, refusPresence, texteRefusPresence, clePresence } from "./shared/rations/presence.js";
@@ -106,8 +105,7 @@ async function creerDemande(request) {
   if (u.uid) {
     const miennes = (await db().collection("demandes").where("demandeur.uid", "==", u.uid).get()).docs.map((x) => ({ id: x.id, ...x.data() }));
     const retard = justificatifsEnRetard(miennes, u.uid, now);
-    // Tolérance de Mme SOULAMA : pas de blocage avant le dimanche 25/10/2026 à 6 h, puis blocage repris
-    if (retard.length && justificatifsExiges(now)) throw new ErreurCaisse("failed-precondition", texteRetardJustificatif(retard));
+    if (retard.length) throw new ErreurCaisse("failed-precondition", texteRetardJustificatif(retard));
   }
   const autres = await demandesRecentes(v.date);
   // Contrôles avant de consommer un numéro (lève une erreur si un contrôle bloque)
