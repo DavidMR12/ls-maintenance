@@ -5,7 +5,8 @@
 // règle du 3e achat. Logique : functions/shared/maintenance/stock-pose.js, tickets.js, pieces.js.
 // =============================================================
 import React, { useEffect, useState } from "react";
-import { ChevronLeft, Loader2 } from "lucide-react";
+import { ChevronLeft, Loader2, PackageSearch, Settings, SlidersHorizontal } from "lucide-react";
+import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import Select from "../Select";
@@ -32,7 +33,7 @@ function useAlertesAchat() {
   return l;
 }
 export const accesVueDirectionPieces = (s) => !!s && (s.support || ["DG", "RAF", "TECH"].includes(s.roleCaisse) || s.roleMaintenance === "responsable");
-const Bloc = ({ titre, children }) => <section className="space-y-1.5"><h3 className="text-sm font-black text-slate-700">{titre}</h3>{children}</section>;
+const Bloc = ({ titre, children }) => <section className="space-y-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-4"><h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />{titre}</h3>{children}</section>;
 
 export function PiecesDirection({ session, entries = [], stock = [], sites = [], onBack, onToast }) {
   const demandes = useDemandesPieces();
@@ -62,22 +63,30 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
     .sort((a, b) => (b.soumiseLe || b.creeLe || 0) - (a.soumiseLe || a.creeLe || 0));
   return (
     <div className="p-4 space-y-4 max-w-4xl mx-auto">
-      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="text-xl font-black text-ls-blue-700">Pièces — vue Direction</h2>
-        {direction && <button onClick={() => setReglages(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Réglages du 3e achat</button>}
-      </div>
+      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <EnTetePage Icone={PackageSearch} titre="Pièces — vue Direction" sousTitre="Coûts, achats répétés, changements précoces et alertes"
+        action={direction ? <button onClick={() => setReglages(true)} className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-4 h-4" /> 3e achat</button> : null} />
       <p className="text-xs text-slate-500">Règle du 3e achat : {PERIMETRES_ACHAT[cfg.perimetre].toLowerCase()}, sur {cfg.mois} mois · pose rapprochée : moins de {cfg.joursPoseRapprochee} jours ou sous garantie.</p>
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
+      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Période et site</div>
       <div className="grid grid-cols-2 gap-2">
         <Select value={periode} onChange={(e) => setPeriode(Number(e.target.value))} className={classeChamp} recherche={false}>{[[30, "30 derniers jours"], [90, "3 derniers mois"], [365, "12 derniers mois"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
         <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}><option value="">Tous les sites</option>{sites.map((s) => <option key={s} value={s}>{s}</option>)}</Select>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {[["Coût des pièces", formatF(couts.total)], ["dont pannes / réparations", formatF(couts.parCategorie.panne)], ["dont entretien préventif", formatF(couts.parCategorie.entretien)],
-          ["dont stock, consommables, autres", formatF(couts.parCategorie.autre)], ["3e achats à traiter", aTraiter.length], ["Changements précoces", precoces.length], ["Alertes non traitées", aTraiter.length + ecarts.length + incompletes.length]].map(([l, v]) => (
-          <div key={l} className="rounded-xl bg-white border-2 border-slate-200 p-3"><div className="text-[11px] text-slate-500">{l}</div><div className="text-lg font-black text-slate-900">{v}</div></div>
-        ))}
       </div>
+      <Bandeau>
+        <ChiffreBandeau libelle="Coût des pièces" valeur={formatF(couts.total)} accent />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="dont pannes / réparations" valeur={formatF(couts.parCategorie.panne)} />
+          <ChiffreBandeau libelle="dont entretien préventif" valeur={formatF(couts.parCategorie.entretien)} />
+          <ChiffreBandeau libelle="dont stock, consommables, autres" valeur={formatF(couts.parCategorie.autre)} />
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="3e achats à traiter" valeur={aTraiter.length} alerte={aTraiter.length > 0} />
+          <ChiffreBandeau libelle="Changements précoces" valeur={precoces.length} alerte={precoces.length > 0} />
+          <ChiffreBandeau libelle="Alertes non traitées" valeur={aTraiter.length + ecarts.length + incompletes.length} alerte={aTraiter.length + ecarts.length + incompletes.length > 0} />
+        </div>
+      </Bandeau>
 
       <Bloc titre={`Achats d'entretien rattachés à un ticket de panne — à vérifier (${aReclasser.length})`}>
         <p className="text-[11px] text-slate-500">Origine « Entretien / Préventif », ou pièces d'entretien (vidange, filtres, huile, graissage…) sur un ticket de panne. Un achat reclassé en entretien sort du coût des pannes ; rien n'est reclassé automatiquement.</p>
@@ -88,7 +97,7 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
             { titre: "Pièces", rendu: (d) => <span className="text-xs">{(d.lignes || []).map((l) => l.designation).filter(Boolean).slice(0, 3).join(", ")}{d.motif ? ` — ${d.motif}` : ""}</span> },
             { titre: "Lien actuel", rendu: (d) => <span className="text-xs">{d.ticket?.numero ? `Ticket ${d.ticket.numero}` : "Ticket"} · {ORIGINES[d.origine] || "origine ?"}{categorieAchat(d) === "entretien" ? " (déjà compté en entretien)" : ""}</span> },
             { titre: "Montant", classe: "text-right", rendu: (d) => formatF(totalDemande(d)) },
-            { titre: "", rendu: (d) => <button onClick={() => setReclasser(d)} className="px-2 py-1 rounded bg-ls-blue-700 text-white text-xs font-bold whitespace-nowrap">Reclasser en entretien</button> },
+            { titre: "", rendu: (d) => <button onClick={() => setReclasser(d)} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold whitespace-nowrap shadow-sm">Reclasser en entretien</button> },
           ]} />
       </Bloc>
 
@@ -100,8 +109,8 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
             { titre: "Rang", rendu: (a) => `${a.rang}e` },
             { titre: "Matériel / site", rendu: (a) => [a.immat, a.site].filter(Boolean).join(" · ") },
             { titre: "Les achats", rendu: (a) => <span className="text-xs">{(a.achats || []).slice(0, 3).map((x) => `${jour(x.at)} ${x.immat || ""} ${x.quantite} × ${formatF(x.pu)} ${x.fournisseur || ""} (${x.num})`).join(" ; ")}</span> },
-            { titre: "Décision", rendu: (a) => (a.traitee ? <span className="text-xs text-emerald-800">{a.decision} — {a.traiteePar?.nom}</span>
-              : direction ? <button onClick={() => setTraiter(a)} className="px-2 py-1 rounded bg-ls-blue-700 text-white text-xs font-bold">Prendre en charge</button> : <span className="text-xs text-amber-800">À traiter</span>) },
+            { titre: "Décision", rendu: (a) => (a.traitee ? <span className="text-xs text-emerald-800 rounded-full bg-emerald-50 px-2 py-0.5">{a.decision} — {a.traiteePar?.nom}</span>
+              : direction ? <button onClick={() => setTraiter(a)} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-bold whitespace-nowrap shadow-sm">Prendre en charge</button> : <span className="text-xs text-amber-800 rounded-full bg-amber-50 px-2 py-0.5">À traiter</span>) },
           ]} />
       </Bloc>
 
@@ -112,7 +121,7 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
             { titre: "Matériel", rendu: (x) => <span className="font-mono text-xs">{x.immat}</span> },
             { titre: "Pièce", rendu: (x) => x.designation },
             { titre: "Constat", rendu: (x) => (x.defaillanceSeule ? `Défaillance le ${x.defaillance.date} : ${x.defaillance.description}` : `Reposée ${x.jours} j après la pose du ${x.precedente.datePose || jour(x.precedente.at)} (${x.precedente.demande})`) },
-            { titre: "Garantie", rendu: (x) => (x.sousGarantie ? <b className="text-red-700">Sous garantie</b> : "—") },
+            { titre: "Garantie", rendu: (x) => (x.sousGarantie ? <b className="text-red-700 rounded-full bg-red-50 px-2 py-0.5">Sous garantie</b> : "—") },
           ]} />
       </Bloc>
 
@@ -165,7 +174,7 @@ function FenetreReclasser({ d, onToast, onClose }) {
         setEnvoi(true);
         try { await commandeMnt("lierTicketDemande", { id: d.id, ticketId: null, motifSansTicket: { code: "preventif", precision: "" }, motif }); onToast("✅ Achat reclassé en entretien"); onClose(); }
         catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
-      }} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Reclasser"}</button>
+      }} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Reclasser"}</button>
     </Fenetre>
   );
 }
@@ -180,7 +189,7 @@ function FenetreDecision({ alerte, onToast, onClose }) {
       <button disabled={envoi || note.trim().length < 4} onClick={async () => {
         setEnvoi(true);
         try { await commandeMnt("traiterAlerteAchat", { id: alerte.id, note }); onToast("✅ Alerte prise en charge"); onClose(); } catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
-      }} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer la décision"}</button>
+      }} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer la décision"}</button>
     </Fenetre>
   );
 }
@@ -195,7 +204,7 @@ function FenetreReglages({ cfg, onToast, onClose }) {
       <button disabled={envoi} onClick={async () => {
         setEnvoi(true);
         try { await commandeMnt("enregistrerConfigAchats", v); onToast("✅ Réglages enregistrés"); onClose(); } catch (e) { onToast("❌ " + messageErreur(e), "err"); setEnvoi(false); }
-      }} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+      }} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }

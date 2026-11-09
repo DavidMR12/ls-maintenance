@@ -4,7 +4,7 @@
 // serveur refuse un 23e jour d'affilée. Onglets Général et Par site ; le décompte de présence est dans PresenceRepos.jsx.
 // =============================================================
 import React, { useMemo, useState } from "react";
-import { CalendarDays, Copy, Download, Share2 } from "lucide-react";
+import { CalendarDays, Copy, Download, Share2, Info, Users } from "lucide-react";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import { messageErreur } from "../session";
@@ -44,8 +44,8 @@ export function Filtres({ v, maj, personnes, personnel, sites, avecSite = true }
 function Legende() {
   return (
     <details className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-      <summary className="cursor-pointer text-xs font-black uppercase tracking-wide text-slate-500">Légende des codes</summary>
-      <div className="mt-2 flex flex-wrap gap-1.5">{Object.entries(CODES_GRILLE).map(([k, c]) => <span key={k} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 py-0.5 pl-0.5 pr-2 text-xs font-bold"><BadgeCode c={k} />{c.libelle}</span>)}</div>
+      <summary className="cursor-pointer flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-ls-blue-700"><Info className="w-4 h-4 text-ls-orange-500" />Légende des codes</summary>
+      <div className="mt-2 flex flex-wrap gap-1.5">{Object.entries(CODES_GRILLE).map(([k, c]) => <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-0.5 pl-0.5 pr-2.5 text-xs font-bold"><BadgeCode c={k} />{c.libelle}</span>)}</div>
       <p className="mt-2 text-xs text-slate-600"><b>Jours passés</b> : ce que le superviseur a pointé et confirmé (<b>J✓</b> ; <b>J≠</b> = différent de ce que la RH avait prévu). <b>Jours à venir</b> : ce que la RH a planifié.</p>
       <p className="mt-2 text-xs text-slate-500">Sous le code : le site quand la personne n'est pas sur son site d'affectation. Case cerclée de rouge : même engin attribué deux fois le même jour. ⛔ : plus de {MAX_JOURS_AFFILEE} jours de travail d'affilée.</p>
     </details>
@@ -100,7 +100,7 @@ export default function GrilleMois({ affichees, plan, jours, semaineAffichee, si
     );
   };
   const corps = groupes.flatMap(([categorie, liste]) => [
-    <tr key={`g-${categorie}`}><td colSpan={jours.length + 3} className="bg-slate-100"><div className="sticky left-0 inline-block px-2 py-1 text-[11px] font-black uppercase tracking-wide text-slate-500">{libelleCategorie(categorie)} · {liste.length}</div></td></tr>,
+    <tr key={`g-${categorie}`}><td colSpan={jours.length + 3} className="bg-ls-blue-50"><div className="sticky left-0 inline-block px-2 py-1 text-[11px] font-black uppercase tracking-wide text-ls-blue-800">{libelleCategorie(categorie)} · {liste.length}</div></td></tr>,
     ...liste.map(ligne),
   ]);
   const totalJour = (libelle, valeurs, rouge, fin = ["", ""]) => (
@@ -115,13 +115,13 @@ export default function GrilleMois({ affichees, plan, jours, semaineAffichee, si
     <div className="space-y-3">
       {gere && (
         <div className="flex flex-wrap gap-2">
-          <button onClick={onSaisie} disabled={!affichees.length} className="px-4 py-2.5 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center gap-1.5"><CalendarDays className="w-4 h-4" /> Saisie groupée</button>
-          {semaineAffichee && <button onClick={onReprise} disabled={!affichees.length} className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-sm flex items-center gap-1.5"><Copy className="w-4 h-4" /> Reprendre sem. précédente</button>}
+          <button onClick={onSaisie} disabled={!affichees.length} className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm flex items-center gap-1.5 shadow-md"><CalendarDays className="w-4 h-4" /> Saisie groupée</button>
+          {semaineAffichee && <button onClick={onReprise} disabled={!affichees.length} className="px-4 py-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-sm flex items-center gap-1.5"><Copy className="w-4 h-4" /> Reprendre sem. précédente</button>}
         </div>
       )}
       <Legende />
-      {!affichees.length ? <p className="py-6 text-center text-sm text-slate-500">{q ? `${q} n'est pas encore inscrit(e) au planning (onglet « Personnel »).` : "Personne avec ces filtres. Inscrivez d'abord les personnes au planning (onglet « Personnel »)."}</p> : (<>
-        <p className="text-sm text-slate-500">{affichees.length} personne(s) affichée(s){site ? ` · ${site}` : ""}</p>
+      {!affichees.length ? <p className="rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">{q ? `${q} n'est pas encore inscrit(e) au planning (onglet « Personnel »).` : "Personne avec ces filtres. Inscrivez d'abord les personnes au planning (onglet « Personnel »)."}</p> : (<>
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-ls-blue-50 px-3 py-1 text-xs font-bold text-ls-blue-800"><Users className="w-3.5 h-3.5" />{affichees.length} personne(s) affichée(s){site ? ` · ${site}` : ""}</p>
         <div className="max-h-[72vh] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
           <table className="w-max min-w-full border-separate border-spacing-0 text-xs">
             <thead>
@@ -144,8 +144,8 @@ export default function GrilleMois({ affichees, plan, jours, semaineAffichee, si
           </table>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => telechargerCsv(nomFichier, lignesGrille(plan, affichees, jours))} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-sm flex items-center gap-1.5"><Download className="w-4 h-4" /> Exporter (CSV)</button>
-          {onPartage && <button onClick={onPartage} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-sm flex items-center gap-1.5"><Share2 className="w-4 h-4" /> Partager le planning du site</button>}
+          <button onClick={() => telechargerCsv(nomFichier, lignesGrille(plan, affichees, jours))} className="px-4 py-2.5 rounded-xl border-2 border-slate-200 bg-white font-bold text-sm flex items-center gap-1.5 shadow-sm"><Download className="w-4 h-4" /> Exporter (CSV)</button>
+          {onPartage && <button onClick={onPartage} className="px-4 py-2.5 rounded-xl border-2 border-slate-200 bg-white font-bold text-sm flex items-center gap-1.5 shadow-sm"><Share2 className="w-4 h-4" /> Partager le planning du site</button>}
         </div>
       </>)}
     </div>
@@ -158,7 +158,7 @@ function ChoixCode({ value, onChange }) {
     <div className="grid grid-cols-[repeat(auto-fill,minmax(98px,1fr))] gap-1.5">
       {Object.entries(CODES_GRILLE).map(([k, c]) => (
         <button key={k} type="button" onClick={() => onChange(k)} style={{ ...couleurCode(k), outline: value === k ? "3px solid #0f172a" : "none", outlineOffset: "-3px" }}
-          className="flex flex-col items-center gap-0.5 rounded-xl px-1.5 py-2 text-[12.5px] font-black leading-tight">{k}<span className="text-[10.5px] font-bold">{c.libelle}</span></button>
+          className="flex flex-col items-center gap-0.5 rounded-xl px-1.5 py-2 text-[12.5px] font-black leading-tight shadow-sm">{k}<span className="text-[10.5px] font-bold">{c.libelle}</span></button>
       ))}
     </div>
   );
@@ -173,8 +173,8 @@ function RefusVingtTrois({ refus, envoi, onPlacer, onFermer }) {
       {refus.length > 10 && <div className="text-xs">et {refus.length - 10} autre(s).</div>}
       <p className="text-xs">« Placer les repos obligatoires » met un jour de repos (R) à chacune de ces dates, puis enregistre le reste de la saisie.</p>
       <div className="grid grid-cols-2 gap-2 mt-2">
-        <button disabled={envoi} onClick={onPlacer} className="py-2.5 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Placer les repos obligatoires et enregistrer</button>
-        <button onClick={onFermer} className="py-2.5 rounded-lg border-2 border-slate-300 bg-white text-slate-800 font-bold text-sm">Fermer</button>
+        <button disabled={envoi} onClick={onPlacer} className="py-2.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-bold text-sm">Placer les repos obligatoires et enregistrer</button>
+        <button onClick={onFermer} className="py-2.5 rounded-xl border-2 border-slate-300 bg-white text-slate-800 font-bold text-sm">Fermer</button>
       </div>
     </div>
   );
@@ -237,7 +237,7 @@ export function FenetreSaisie({ depart, rangees, sites, flotte, onToast, onClose
       {!seul && <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={!v.ecraser} onChange={(e) => setV({ ...v, ecraser: !e.target.checked })} className="w-5 h-5" /> Ne pas écraser les jours déjà planifiés</label>}
       {erreur && <p className="text-xs text-red-700 mb-2">{erreur}</p>}
       {refus ? <RefusVingtTrois refus={refus} envoi={envoi} onPlacer={() => go(true)} onFermer={() => setRefus(null)} />
-        : <button disabled={envoi || !!erreur} onClick={() => go(false)} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Enregistrement…" : "Enregistrer"}</button>}
+        : <button disabled={envoi || !!erreur} onClick={() => go(false)} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Enregistrement…" : "Enregistrer"}</button>}
     </Fenetre>
   );
 }
@@ -259,7 +259,7 @@ export function FenetreReprise({ cles, lundi, onToast, onClose }) {
     <Fenetre titre="Reprendre la semaine précédente" onClose={onClose}>
       <p className="text-sm text-slate-600">Les jours vides de la semaine du {dateLongue(lundi)} seront remplis comme la semaine d'avant, pour {cles.length} personne(s). Les jours déjà planifiés ne changent pas.</p>
       {refus ? <RefusVingtTrois refus={refus} envoi={envoi} onPlacer={() => go(true)} onFermer={onClose} />
-        : <button disabled={envoi} onClick={() => go(false)} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Enregistrement…" : "Reprendre"}</button>}
+        : <button disabled={envoi} onClick={() => go(false)} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Enregistrement…" : "Reprendre"}</button>}
     </Fenetre>
   );
 }
@@ -270,7 +270,7 @@ export function FenetreCase({ e, jour, x, onClose }) {
     <Fenetre titre={`${e.nom} — ${dateLongue(jour)}`} onClose={onClose}>
       {x ? (
         <div className="space-y-1 text-sm">
-          <div className="flex items-center gap-1.5 font-bold"><BadgeCode c={x.c} />{CODES_GRILLE[x.c]?.libelle}</div>
+          <div className="flex items-center gap-1.5 font-bold rounded-xl bg-slate-50 border border-slate-200 p-2"><BadgeCode c={x.c} />{CODES_GRILLE[x.c]?.libelle}</div>
           <div>Site : <b>{siteDeCase(e, x) || "—"}</b></div>
           <div>Camion / engin : <b>{x.e || "—"}</b></div>
           <div>Note : {x.n || "—"}</div>

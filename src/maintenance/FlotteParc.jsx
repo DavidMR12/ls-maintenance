@@ -5,7 +5,8 @@
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
-import { ChevronLeft, Plus, Search, X, Truck } from "lucide-react";
+import { ChevronLeft, Plus, Search, X, Truck, MapPin, Gauge, Pencil, Trash2, Undo2, LogOut } from "lucide-react";
+import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
 import { db } from "../firebase";
 import Select from "../Select";
 import Tableau, { Pastille } from "../Tableau";
@@ -68,14 +69,22 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
 
   return (
     <div className="space-y-3">
-      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+<button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <EnTetePage Icone={Truck} titre="Flotte : camions et engins" sousTitre={gere ? "Ajouter, modifier, retirer un matériel" : "Consultation du registre du parc"} />
+      <Bandeau>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="En service" valeur={enService} accent onClick={() => setVoir("service")} />
+          <ChiffreBandeau libelle="Retirés" valeur={retires} onClick={() => setVoir("retires")} />
+          <ChiffreBandeau libelle="Affichés" valeur={lignes.length} />
+        </div>
+      </Bandeau>
       <Carte titre={`Flotte : camions et engins (${enService} en service)`}>
         <p className="text-xs text-slate-600">
           {gere ? "Ajoutez, modifiez ou retirez un camion ou un engin. Un matériel retiré garde ses saisies et son historique ; il peut être remis dans la flotte."
             : "Consultation. L'ajout, la modification et le retrait sont réservés aux superviseurs, aux responsables des opérations, au responsable Maintenance et à la Direction."}
         </p>
         {gere && (
-          <button onClick={() => setEdition({ ...VIDE })} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">
+          <button onClick={() => setEdition({ ...VIDE })} className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">
             <Plus className="w-4 h-4" /> Ajouter un camion ou un engin
           </button>
         )}
@@ -109,9 +118,9 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
 
       {journal.length > 0 && (
         <Carte titre="Derniers changements de la flotte">
-          <ul className="space-y-1.5 text-xs">
+          <ul className="space-y-1.5 text-xs border-l-2 border-ls-blue-100 ml-1.5 pl-3">
             {journal.slice(0, 15).map((j, i) => (
-              <li key={i} className="border-b border-slate-100 pb-1">
+              <li key={i} className="relative pb-1"><span className={`absolute -left-[17px] top-1 w-2 h-2 rounded-full ${j.action === "retrait" ? "bg-red-500" : j.action === "ajout" ? "bg-emerald-500" : "bg-ls-blue-500"}`} />
                 <b>{formatDateHeure(j.at)}</b> · {j.par?.nom} · {({ ajout: "ajout", modification: "modification", retrait: "retrait", restauration: "remise dans la flotte", sortie_site: "sortie du site" })[j.action] || j.action} de <b className="font-mono">{j.materiel}</b>
                 {j.details?.length > 0 && <span className="block text-slate-600">{j.details.join(" · ")}</span>}
                 {j.motif && <span className="block text-slate-600">Motif : {j.motif}</span>}
@@ -123,27 +132,35 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
 
       {ouverte && !edition && !action && (
         <Fenetre titre={ouverte.id} onClose={() => setFiche(null)}>
-          <div className="space-y-1 text-sm">
-            <p className="flex items-center gap-2"><Truck className="w-4 h-4 text-ls-blue-700" /> {familleDe(ouverte.famille)}</p>
-            <p><b>Marque et modèle :</b> {ouverte.marque || "—"}</p>
-            <p><b>Compteur :</b> {ouverte.compteur ? COMPTEURS[ouverte.compteur] : "sans compteur"}</p>
+          <div className="space-y-1.5 text-sm">
+            <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 p-3 text-white shadow-sm">
+              <span className="w-11 h-11 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><Truck className="w-5 h-5" /></span>
+              <div className="min-w-0">
+                <div className="font-black leading-tight break-words">{ouverte.marque || "—"}</div>
+                <div className="flex flex-wrap gap-1 mt-0.5 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-white/15">{familleDe(ouverte.famille)}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-white/15 inline-flex items-center gap-1"><Gauge className="w-3 h-3" />{ouverte.compteur ? COMPTEURS[ouverte.compteur] : "sans compteur"}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-white/15 inline-flex items-center gap-1"><MapPin className="w-3 h-3" />{etatDe.get(cleMateriel(ouverte.id))?.site || "—"}</span>
+                </div>
+              </div>
+            </div>
             {ouverte.attelage && <p><b>Attelage :</b> {ouverte.attelage}</p>}
             {(ouverte.alias || []).length > 0 && <p><b>Autres écritures :</b> {ouverte.alias.join(", ")}</p>}
             <p><b>Site (affectation des Opérations) :</b> {etatDe.get(cleMateriel(ouverte.id))?.site || "—"}</p>
             {sortSite && !ouverte.retire && etatDe.get(cleMateriel(ouverte.id))?.site && (
               <button onClick={() => setAction({ type: "sortir", e: ouverte, site: etatDe.get(cleMateriel(ouverte.id)).site, motif: "" })}
-                className="mt-1 px-3 py-2 rounded-lg border-2 border-amber-400 text-amber-800 text-sm font-bold">Sortir du site {etatDe.get(cleMateriel(ouverte.id)).site}</button>
+                className="mt-1 px-3 py-2 rounded-xl border-2 border-amber-300 bg-amber-50 text-amber-800 text-sm font-bold inline-flex items-center gap-1.5"><LogOut className="w-4 h-4" /> Sortir du site {etatDe.get(cleMateriel(ouverte.id)).site}</button>
             )}
-            {etatDe.get(cleMateriel(ouverte.id))?.etat && <p><b>État Maintenance :</b> {ETATS[etatDe.get(cleMateriel(ouverte.id)).etat]?.nom}</p>}
+            {etatDe.get(cleMateriel(ouverte.id))?.etat && <p className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2"><b>État Maintenance :</b> {ETATS[etatDe.get(cleMateriel(ouverte.id)).etat]?.nom}</p>}
             <p className="text-xs text-slate-500">{ouverte.origine === "ajout" ? `Ajouté par ${ouverte.ajoutePar?.nom || "—"}` : "Registre du parc d'origine"}</p>
-            {ouverte.retire && <p className="rounded-lg bg-slate-100 p-2 text-xs">Retiré le {formatDateHeure(ouverte.retire.at)} par {ouverte.retire.par?.nom} : {ouverte.retire.motif}</p>}
+            {ouverte.retire && <p className="rounded-xl bg-slate-100 border border-slate-200 p-2 text-xs">Retiré le {formatDateHeure(ouverte.retire.at)} par {ouverte.retire.par?.nom} : {ouverte.retire.motif}</p>}
           </div>
           {gere && (
             <div className="flex gap-2 flex-wrap pt-2">
               {!ouverte.retire && <button onClick={() => setEdition({ cle: ouverte.cle, id: ouverte.id, famille: ouverte.famille, marque: ouverte.marque || "", compteur: ouverte.compteur || "", alias: (ouverte.alias || []).join(", "), attelage: ouverte.attelage || "", motif: "" })}
-                className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold">Modifier</button>}
-              {!ouverte.retire && <button onClick={() => setAction({ type: "retirer", e: ouverte, motif: "" })} className="px-3 py-2 rounded-lg border-2 border-red-300 text-red-700 text-sm font-bold">Retirer de la flotte</button>}
-              {ouverte.retire && <button onClick={() => setAction({ type: "restaurer", e: ouverte, motif: "" })} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-bold">Remettre dans la flotte</button>}
+                className="px-3 py-2 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-sm font-bold inline-flex items-center gap-1.5 shadow-sm"><Pencil className="w-4 h-4" /> Modifier</button>}
+              {!ouverte.retire && <button onClick={() => setAction({ type: "retirer", e: ouverte, motif: "" })} className="px-3 py-2 rounded-xl border-2 border-red-200 bg-red-50 text-red-700 text-sm font-bold inline-flex items-center gap-1.5"><Trash2 className="w-4 h-4" /> Retirer de la flotte</button>}
+              {ouverte.retire && <button onClick={() => setAction({ type: "restaurer", e: ouverte, motif: "" })} className="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-sm font-bold inline-flex items-center gap-1.5 shadow-sm"><Undo2 className="w-4 h-4" /> Remettre dans la flotte</button>}
             </div>
           )}
         </Fenetre>
@@ -186,7 +203,7 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
             </Champ>
           )}
           <button disabled={enCours || !edition.id.trim() || !edition.famille || !edition.marque.trim() || (edition.famille !== "ATTELAGES" && !edition.compteur) || (edition.cle && edition.motif.trim().length < 4)}
-            onClick={enregistrer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
+            onClick={enregistrer} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">
             {enCours ? "Enregistrement…" : edition.cle ? "Enregistrer la modification" : "Ajouter à la flotte"}
           </button>
         </Fenetre>
@@ -205,7 +222,7 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
               placeholder={action.type === "sortir" ? "ex. pas sur ce site, rattaché par erreur à une panne" : action.type === "retirer" ? "ex. vendu, réformé, fin de sous-traitance, saisi par erreur" : "ex. retour sur le parc"} className={classeChamp} />
           </Champ>
           <button disabled={enCours || action.motif.trim().length < 4} onClick={agir}
-            className={`w-full py-3 rounded-lg text-white font-bold text-sm disabled:bg-slate-300 ${action.type === "sortir" ? "bg-amber-600" : action.type === "retirer" ? "bg-red-600" : "bg-emerald-600"}`}>
+            className={`w-full py-3.5 rounded-xl text-white font-black text-sm shadow-md disabled:bg-slate-300 disabled:shadow-none ${action.type === "sortir" ? "bg-amber-600" : action.type === "retirer" ? "bg-red-600" : "bg-emerald-600"}`}>
             {enCours ? "Enregistrement…" : action.type === "sortir" ? "Sortir du site" : action.type === "retirer" ? "Retirer de la flotte" : "Remettre dans la flotte"}
           </button>
         </Fenetre>

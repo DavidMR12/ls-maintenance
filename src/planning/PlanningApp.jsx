@@ -8,7 +8,7 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
-import { User, Plus, Settings, Lock, ChevronLeft, ChevronRight, LayoutDashboard, CalendarRange, MapPin, CalendarCheck, UserCircle, Users } from "lucide-react";
+import { User, Plus, Settings, Lock, ChevronLeft, ChevronRight, LayoutDashboard, CalendarRange, MapPin, CalendarCheck, UserCircle, Users, HardHat, Briefcase, Check, Coffee, CalendarDays, Trash2 } from "lucide-react";
 import { EnTetePage, BarreBas } from "../habillage";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
@@ -30,6 +30,7 @@ import GrilleMois, { ChoixPersonne, FenetreCase, FenetreReprise, FenetreSaisie, 
 import TableauBordPlanning, { FicheCamion, FicheChauffeur, Tuile, FenetreListeTuile } from "./TableauBordPlanning";
 import { ChoixMonNom, EffectifSites, FenetrePartage, FichePersonne, PresenceRepos } from "./FichePersonne";
 
+const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
 const jour = (j) => (j ? j.split("-").reverse().join("/") : "—");
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
 /** Poste proposé d'après la liste du personnel */
@@ -168,7 +169,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
           </div>
         )}
 
-        {(!pret || lignes === null) ? <p className="text-sm text-slate-500">Chargement…</p> : <>
+        {(!pret || lignes === null) ? <p className="rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">Chargement…</p> : <>
           {v.onglet === "bord" && <TableauBordPlanning plan={plan} personnes={personnes} jour={v.jour} sites={sites} flotte={FLOTTE_PLANNING} onChauffeur={setChauffeur} onCamion={setCamion} onPersonne={ouvrirFiche} onSite={ouvrirSite} />}
           {v.onglet === "general" && <>
             <Filtres v={v} maj={maj} personnes={personnes} personnel={listePersonnel} sites={sites} />
@@ -196,7 +197,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
             : <ChoixMonNom personnes={personnes} onChoix={(c) => { garderMonNom(c); setMonNom(c); }} />)}
           {v.onglet === "fiche" && (fiche
             ? <FichePersonne e={fiche} plan={plan} mois={v.mois} gere={gere} onRetour={() => maj({ onglet: v.retour })} onCase={ouvrirCase} onPartage={partagerPersonne} />
-            : <button onClick={() => maj({ onglet: v.retour })} className="font-black text-ls-blue-800">‹ Retour</button>)}
+            : <button onClick={() => maj({ onglet: v.retour })} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Retour</button>)}
           {v.onglet === "personnel" && <OngletPersonnel docs={docs} cfg={cfg} personnes={personnes} listePersonnel={listePersonnel} comptes={comptes} sites={sites} gere={gere} regle={regle} onToast={onToast} />}
         </>}
       </main>
@@ -242,19 +243,21 @@ function OngletPersonnel({ docs, cfg, personnes, listePersonnel, comptes, sites,
         lignes={personnes.filter((e) => (listeTuile === "tous" ? true : listeTuile === "site" ? !!e.site : !e.site))
           .map((e) => ({ cle: e.id || e.cle, nom: e.nom, site: e.site, sous: [e.fonction, SITUATIONS_PLANNING[e.situation]].filter(Boolean).join(" · ") }))}
         onClose={() => setListeTuile(null)} onLigne={(id) => { setListeTuile(null); setFiche(id); }} />}
-      <div className="rounded-xl border-2 p-3 text-sm flex items-start gap-2 border-red-300 bg-red-50 text-red-900">
-        <Lock className="w-5 h-5 shrink-0" />
+      <div className="rounded-2xl border-2 p-3 text-sm flex items-start gap-3 border-red-200 bg-red-50 text-red-900 shadow-sm">
+        <span className="w-9 h-9 rounded-xl bg-red-500 text-white flex items-center justify-center shrink-0"><Lock className="w-5 h-5" /></span>
         <div className="flex-1">
           <b>Le planning commande</b> : seule une personne planifiée ici est attendue au pointage ; seule une personne pointée et confirmée par
           son superviseur peut recevoir une ration ou un plat. Un jour de repos, de congé ou d'absence au calendrier, elle n'est pas pointée au travail.
           <div className="text-xs mt-1">Planning tenu par <b>{gestionnaire}</b>{gere ? "" : " ; consultation seulement"}.</div>
         </div>
-        {regle && <button onClick={() => setReglages(true)} className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-3.5 h-3.5" /> Réglages</button>}
+        {regle && <button onClick={() => setReglages(true)} className="px-2.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-3.5 h-3.5" /> Réglages</button>}
       </div>
       <div className="grid grid-cols-2 gap-2">
         {Object.entries(RUBRIQUES_PLANNING).map(([k, r]) => (
-          <button key={k} onClick={() => setRubrique(k)} className={`rounded-xl border-2 p-2.5 text-left ${rubrique === k ? "border-ls-blue-700 bg-ls-blue-50" : "border-slate-200 bg-white"}`}>
-            <div className="text-xs font-bold text-slate-600">{r.libelle}</div>
+          <button key={k} onClick={() => setRubrique(k)} className={`relative rounded-2xl border-2 p-3 text-left bg-white shadow-sm ${rubrique === k ? "border-ls-orange-500 ring-2 ring-ls-orange-100" : "border-slate-200"}`}>
+            {rubrique === k && <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-ls-orange-500 text-white flex items-center justify-center shadow"><Check className="w-3 h-3" /></span>}
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center mb-1">{k === "terrain" ? <HardHat className="w-4 h-4" /> : <Briefcase className="w-4 h-4" />}</span>
+            <div className="text-xs font-bold text-slate-600 leading-tight">{r.libelle}</div>
             <div className="text-2xl font-black text-ls-blue-800">{compte(k)}</div>
           </button>
         ))}
@@ -262,7 +265,7 @@ function OngletPersonnel({ docs, cfg, personnes, listePersonnel, comptes, sites,
       {rubrique === "terrain" && (
         <div className="flex gap-1.5">
           {Object.entries(SITUATIONS_PLANNING).map(([k, l]) => (
-            <button key={k} onClick={() => setSituation(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${situation === k ? (k === "activite" ? "bg-emerald-700 border-emerald-700 text-white" : "bg-slate-600 border-slate-600 text-white") : "bg-white border-slate-200 text-slate-700"}`}>{l} ({compte("terrain", k)})</button>
+            <button key={k} onClick={() => setSituation(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 inline-flex items-center gap-1 shadow-sm ${situation === k ? (k === "activite" ? "bg-emerald-700 border-emerald-700 text-white" : "bg-slate-600 border-slate-600 text-white") : "bg-white border-slate-200 text-slate-700"}`}>{k === "activite" ? <HardHat className="w-3.5 h-3.5" /> : <Coffee className="w-3.5 h-3.5" />}{l} ({compte("terrain", k)})</button>
           ))}
         </div>
       )}
@@ -270,11 +273,11 @@ function OngletPersonnel({ docs, cfg, personnes, listePersonnel, comptes, sites,
         <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{sites.map((s) => <option key={s}>{s}</option>)}</Select>
         <ChoixPersonne value={q} onChange={setQ} personnel={listePersonnel} />
       </div>
-      {gere && <button onClick={() => setInscrire(true)} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Inscrire au planning (une, plusieurs ou toutes)</button>}
+      {gere && <button onClick={() => setInscrire(true)} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Inscrire au planning (une, plusieurs ou toutes)</button>}
       <Carte titre={`${lignes.length} personne(s)`}>
         <Tableau lignes={lignes} cle={(d) => d.id} onLigne={(d) => setFiche(d.id)} vide={q ? `${q} n'est pas encore inscrit(e) au planning, ou pas dans cette liste.` : "Personne dans cette liste."} largeurMin={560}
           colonnes={[
-            { titre: "Nom", rendu: (d) => <b>{d.nom}</b> },
+            { titre: "Nom", rendu: (d) => <span className="flex items-center gap-2"><span className="w-7 h-7 rounded-full bg-ls-blue-50 text-ls-blue-800 text-[10px] font-black flex items-center justify-center shrink-0">{initiales(d.nom)}</span><b>{d.nom}</b></span> },
             { titre: "Poste", rendu: (d) => POSTES_PLANNING[d.poste] },
             { titre: "Site", rendu: (d) => d.site || "—" },
             { titre: "Période", rendu: (d) => `${jour(d.debut)} → ${jour(d.finPrevue)}` },
@@ -333,7 +336,7 @@ function FenetreInscription({ personnes, docs, sites, onToast, onClose }) {
       <ChampsInscription v={v} setV={setV} sites={sites} posteFacultatif />
       <Champ label="Note"><input value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} className={classeChamp} /></Champ>
       {erreur && noms.length > 0 && <p className="text-xs text-red-700 mb-2">{erreur}</p>}
-      <button disabled={envoi || !!erreur} onClick={go} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Enregistrement…" : `Inscrire ${noms.length || ""} personne(s)`}</button>
+      <button disabled={envoi || !!erreur} onClick={go} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />{envoi ? "Enregistrement…" : `Inscrire ${noms.length || ""} personne(s)`}</button>
     </Fenetre>
   );
 }
@@ -353,31 +356,40 @@ function FichePlanning({ d, gere, sites, onToast, onClose }) {
   const basculer = d.situation === "activite" ? { situation: "repos" } : { situation: "activite" };
   return (
     <Fenetre titre={d.nom} onClose={onClose}>
-      <div className="text-sm space-y-0.5 mb-3">
-        <div><b>{POSTES_PLANNING[d.poste]}</b> · {SITUATIONS_PLANNING[d.situation]}{d.site ? ` · ${d.site}` : ""}</div>
-        <div className="text-slate-600">Du {jour(d.debut)} au {jour(d.finPrevue)}</div>
-        {d.note && <div className="text-slate-600">{d.note}</div>}
+      <div className="mb-3 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 p-3 text-white shadow-sm">
+        <span className="w-11 h-11 rounded-full bg-white/15 border border-white/20 text-sm font-black flex items-center justify-center shrink-0">{initiales(d.nom)}</span>
+        <div className="min-w-0 text-sm">
+          <div className="font-black">{POSTES_PLANNING[d.poste]}</div>
+          <div className="flex flex-wrap gap-1 mt-0.5 text-[11px] font-bold">
+            <span className={`px-2 py-0.5 rounded-full ${d.situation === "repos" ? "bg-white/20" : "bg-emerald-500"}`}>{SITUATIONS_PLANNING[d.situation]}</span>
+            {d.site && <span className="px-2 py-0.5 rounded-full bg-white/15 inline-flex items-center gap-1"><MapPin className="w-3 h-3" />{d.site}</span>}
+            <span className="px-2 py-0.5 rounded-full bg-white/15 inline-flex items-center gap-1"><CalendarDays className="w-3 h-3" />{jour(d.debut)} → {jour(d.finPrevue)}</span>
+          </div>
+          {d.note && <div className="text-xs text-white/80 mt-1">{d.note}</div>}
+        </div>
       </div>
       {gere && (<>
         {d.situation === "activite"
-          ? <button disabled={envoi} onClick={() => lancer("modifierPlanning", { ...v, ...basculer }, `${d.nom} passé(e) en repos`)} className="w-full mb-2 py-2.5 rounded-lg bg-slate-600 text-white font-bold text-sm">Passer « en repos »</button>
+          ? <button disabled={envoi} onClick={() => lancer("modifierPlanning", { ...v, ...basculer }, `${d.nom} passé(e) en repos`)} className="w-full mb-2 py-2.5 rounded-xl bg-gradient-to-r from-slate-600 to-slate-500 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm"><Coffee className="w-4 h-4" /> Passer « en repos »</button>
           : <p className="text-xs text-slate-600 mb-2">Pour repasser en activité, choisissez la situation « En activité » et le site ci-dessous.</p>}
-        <div className="rounded-xl border-2 border-slate-200 p-2.5 mb-2">
-          <div className="text-xs font-bold text-slate-600 mb-1">Modifier (site, situation, poste, dates)</div>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3 mb-2">
+          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700 mb-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Modifier (site, situation, poste, dates)</div>
           <ChampsInscription v={v} setV={setV} sites={sites} />
           <Champ label="Motif / note du changement"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
           {erreur && <p className="text-xs text-red-700 mb-2">{erreur}</p>}
-          <button disabled={envoi || !change || !!erreur} onClick={() => lancer("modifierPlanning", { ...v, motif }, "Planning mis à jour")} className="w-full py-2.5 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
+          <button disabled={envoi || !change || !!erreur} onClick={() => lancer("modifierPlanning", { ...v, motif }, "Planning mis à jour")} className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Enregistrer</button>
         </div>
-        {!retrait ? <button onClick={() => setRetrait(true)} className="text-xs text-red-700 underline mb-2">Retirer du planning</button> : (
-          <div className="rounded-xl border-2 border-red-200 bg-red-50 p-2.5 mb-2">
+        {!retrait ? <button onClick={() => setRetrait(true)} className="mb-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-red-50 text-red-700 text-xs font-bold"><Trash2 className="w-3.5 h-3.5" /> Retirer du planning</button> : (
+          <div className="rounded-2xl border-2 border-red-200 bg-red-50 p-3 mb-2">
             <Champ label="Motif du retrait" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
-            <button disabled={envoi || motif.trim().length < 4} onClick={() => lancer("retirerPlanning", { motif }, `${d.nom} retiré(e) du planning`)} className="w-full py-2.5 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">Retirer</button>
+            <button disabled={envoi || motif.trim().length < 4} onClick={() => lancer("retirerPlanning", { motif }, `${d.nom} retiré(e) du planning`)} className="w-full py-2.5 rounded-xl bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" /> Retirer</button>
           </div>
         )}
       </>)}
-      <div className="text-xs font-bold text-slate-500 uppercase mt-2 mb-1">Historique</div>
-      {(d.histo || []).slice().reverse().map((h, k) => <div key={k} className="text-[11px] py-0.5"><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
+      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700 mt-2 mb-1"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Historique</div>
+      <div className="space-y-1 border-l-2 border-ls-blue-100 ml-1.5 pl-3">
+        {(d.histo || []).slice().reverse().map((h, k) => <div key={k} className="relative text-[11px] py-0.5"><span className="absolute -left-[17px] top-1.5 w-2 h-2 rounded-full bg-ls-blue-500" /><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
+      </div>
     </Fenetre>
   );
 }
@@ -399,7 +411,7 @@ function FenetreReglages({ cfg, comptes, onToast, onClose }) {
           {comptes.filter((x) => x.actif !== false).sort((a, b) => a.nom.localeCompare(b.nom)).map((x) => <option key={x.uid} value={x.uid}>{x.nom}</option>)}
         </Select>
       </Champ>
-      <button disabled={envoi} onClick={go} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
+      <button disabled={envoi} onClick={go} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">Enregistrer</button>
     </Fenetre>
   );
 }

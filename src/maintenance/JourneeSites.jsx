@@ -6,7 +6,8 @@
 // =============================================================
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, CircleCheck, Plus, Settings } from "lucide-react";
+import { ChevronLeft, CircleCheck, Plus, Settings, MapPinned, CalendarCheck, Clock, Wrench, SlidersHorizontal, Inbox } from "lucide-react";
+import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
@@ -17,6 +18,7 @@ import { lireAffectationOps } from "../pointage/pointage-service";
 import { commandeMnt } from "./maintenance-service";
 
 const COULEURS = { activite: "bg-blue-600 text-white", ras: "bg-emerald-100 text-emerald-800 border border-emerald-300", aucune: "bg-red-600 text-white" };
+const BORD = { activite: "border-l-blue-600", ras: "border-l-emerald-500", aucune: "border-l-red-600" };
 const heure = (t) => (t ? new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Abidjan" }) : "—");
 const quand = (t) => (t ? new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Abidjan" }) : "jamais");
 const NATURES = { creation: "Saisie", mise_a_jour: "Mise à jour", ras: "RAS confirmé", sans_evolution: "Panne sans évolution" };
@@ -52,30 +54,36 @@ export function CarteJournee({ session, sites, onAjouter, onToast }) {
   const st = site && activite ? statutSite(site, date, activite) : null;
   const moi = st?.ras.find((r) => r.nom === session.nom);
   return (
-    <div className="rounded-2xl border-2 border-ls-blue-200 bg-white p-3 space-y-2">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="font-black text-ls-blue-800 text-sm">Ma journée · {new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}{site ? ` · ${site}` : ""}</div>
-        {st && <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${COULEURS[st.statut]}`}>{LIBELLES_STATUT[st.statut]}{st.statut === "activite" ? ` (${st.actions})` : ""}</span>}
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center gap-3 bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 px-3 py-2.5 text-white">
+        <span className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><CalendarCheck className="w-5 h-5" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="font-black text-sm leading-tight">Ma journée · {new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}</div>
+          {site && <div className="text-[11px] text-white/80 truncate">{site}</div>}
+        </div>
+        {st && <span className={`text-[11px] font-black px-2.5 py-1 rounded-full whitespace-nowrap shadow-sm ${st.statut === "ras" ? "bg-emerald-500 text-white" : COULEURS[st.statut]}`}>{LIBELLES_STATUT[st.statut]}{st.statut === "activite" ? ` (${st.actions})` : ""}</span>}
       </div>
+      <div className="p-3 space-y-2">
       {aff === null && (
         <Select value={choisi} onChange={(e) => setChoisi(e.target.value)} className={classeChamp} aria-label="Site">
           <option value="">Pas d'affectation : choisir le site</option>{sites.map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
       )}
-      {st?.ras.length > 0 && <p className="text-xs text-emerald-800">RAS confirmé par {st.ras.map((r) => `${r.nom.split(" (")[0]} à ${heure(r.at)}`).join(", ")}</p>}
-      <p className="text-[11px] text-slate-500">Rappels à {cfg.heures.join(" et ")} ; sans information ni RAS à {cfg.limite}, le site est signalé à la Direction.</p>
+      {st?.ras.length > 0 && <p className="text-xs text-emerald-800 rounded-xl bg-emerald-50 px-3 py-2">RAS confirmé par {st.ras.map((r) => `${r.nom.split(" (")[0]} à ${heure(r.at)}`).join(", ")}</p>}
+      <p className="text-[11px] text-slate-500 flex items-start gap-1"><Clock className="w-3.5 h-3.5 shrink-0 mt-px" />Rappels à {cfg.heures.join(" et ")} ; sans information ni RAS à {cfg.limite}, le site est signalé à la Direction.</p>
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={onAjouter} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Ajouter une information</button>
-        <button disabled={!site || !!moi} onClick={() => setRas(true)} className="py-2.5 rounded-xl bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-500 text-white font-bold text-sm flex items-center justify-center gap-1"><CircleCheck className="w-4 h-4" /> {moi ? "RAS envoyé" : "Confirmer RAS"}</button>
+        <button onClick={onAjouter} className="py-3 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black text-sm flex items-center justify-center gap-1 shadow-md"><Plus className="w-4 h-4" /> Ajouter une information</button>
+        <button disabled={!site || !!moi} onClick={() => setRas(true)} className="py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-500 text-white font-black text-sm flex items-center justify-center gap-1 shadow-md disabled:shadow-none"><CircleCheck className="w-4 h-4" /> {moi ? "RAS envoyé" : "Confirmer RAS"}</button>
       </div>
       {ras && (
         <Fenetre titre={`Confirmer RAS — ${site}`} onClose={() => setRas(false)}>
           <p className="text-sm text-slate-700 mb-2">Je déclare qu'aucun fait nouveau n'est à signaler aujourd'hui à {site}. La déclaration est datée et signée avec mon compte ({session.nom.split(" (")[0]}).</p>
           <p className="text-xs text-slate-500 mb-2">Une panne en cours sans évolution se signale sur sa fiche (« Aucune évolution aujourd'hui »), sans la fermer.</p>
           <Champ label="Remarque (facultatif)"><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
-          <button onClick={async () => { if (await lancer(onToast, "confirmerRAS", { site, note }, `RAS confirmé pour ${site}`)) setRas(false); }} className="w-full py-3 rounded-lg bg-emerald-600 text-white font-bold text-sm">Confirmer RAS</button>
+          <button onClick={async () => { if (await lancer(onToast, "confirmerRAS", { site, note }, `RAS confirmé pour ${site}`)) setRas(false); }} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-black text-sm shadow-md flex items-center justify-center gap-1.5"><CircleCheck className="w-5 h-5" /> Confirmer RAS</button>
         </Fenetre>
       )}
+      </div>
     </div>
   );
 }
@@ -110,12 +118,19 @@ export function ControleSites({ session, sites, entries, onBack, onToast }) {
   const direction = session.support || session.roleCaisse === "DG";
   return (
     <div className="p-4 space-y-3 max-w-5xl mx-auto">
-      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xl font-black text-ls-blue-700">Contrôle des sites</h2>
-        {direction && <button onClick={() => setReglages(true)} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><Settings className="w-4 h-4" /> Heures</button>}
-      </div>
-      <p className="text-xs text-slate-500">Rappels à {cfg.heures.join(" et ")}, contrôle à {cfg.limite}. « Aucune donnée » ≠ absence de travail : le RAS est la preuve minimale. Lecture seule.</p>
+      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <EnTetePage Icone={MapPinned} titre="Contrôle des sites" sousTitre={`Rappels à ${cfg.heures.join(" et ")}, contrôle à ${cfg.limite} · lecture seule`}
+        action={direction ? <button onClick={() => setReglages(true)} className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-4 h-4" /> Heures</button> : null} />
+      <Bandeau>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="Sites silencieux" valeur={compte("aucune")} alerte={compte("aucune") > 0} />
+          <ChiffreBandeau libelle="RAS confirmé" valeur={compte("ras")} />
+          <ChiffreBandeau libelle="Activité renseignée" valeur={compte("activite")} />
+        </div>
+        <p className="text-[11px] text-white/80">« Aucune donnée » ≠ absence de travail : le RAS est la preuve minimale.</p>
+      </Bandeau>
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
+      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Filtres</div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={classeChamp} aria-label="Journée" />
         <Select value={filtre.site} onChange={(e) => setFiltre({ ...filtre, site: e.target.value })} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{[...new Set([...tousSites, ...sites])].sort().map((s) => <option key={s}>{s}</option>)}</Select>
@@ -123,19 +138,15 @@ export function ControleSites({ session, sites, entries, onBack, onToast }) {
         <Select value={filtre.categorie} onChange={(e) => setFiltre({ ...filtre, categorie: e.target.value })} className={classeChamp} aria-label="Catégorie"><option value="">Tous les matériels</option><option value="camion">Camions</option><option value="engin">Engins</option><option value="liaison">Véhicules de liaison</option></Select>
         <Select value={filtre.criticite} onChange={(e) => setFiltre({ ...filtre, criticite: e.target.value })} className={classeChamp} aria-label="Criticité"><option value="">Toutes criticités</option>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {[["aucune", "Sites silencieux"], ["ras", "RAS confirmé"], ["activite", "Activité renseignée"]].map(([k, l]) => (
-          <div key={k} className={`rounded-xl p-3 ${COULEURS[k]}`}><div className="text-2xl font-black">{compte(k)}</div><div className="text-[11px] font-bold">{l}</div></div>
-        ))}
       </div>
-      <div className="rounded-2xl bg-white border border-slate-200 p-2 overflow-x-auto">
+      <div className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-x-auto">
         <table className="w-full text-[12.5px] min-w-[720px] tabular-nums">
-          <thead><tr className="text-left text-slate-500 bg-slate-50">{["Site", "Statut", "Dernière saisie", "Pannes", "OT ouverts", "Pièces en attente", "Pneus sans n°", "RAS / attendus"].map((h) => <th key={h} className="px-2 py-1.5">{h}</th>)}</tr></thead>
+          <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500 bg-slate-50">{["Site", "Statut", "Dernière saisie", "Pannes", "OT ouverts", "Pièces en attente", "Pneus sans n°", "RAS / attendus"].map((h) => <th key={h} className="px-2 py-1.5">{h}</th>)}</tr></thead>
           <tbody>
             {lignes.sort((a, b) => ["aucune", "ras", "activite"].indexOf(a.statut) - ["aucune", "ras", "activite"].indexOf(b.statut) || a.site.localeCompare(b.site)).map((l) => (
-              <tr key={l.site} className="border-t border-slate-100">
-                <td className="px-2 py-1.5 font-bold">{l.site}</td>
-                <td className="px-2"><span className={`text-[11px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${COULEURS[l.statut]}`}>{LIBELLES_STATUT[l.statut]}{l.statut === "activite" ? ` · ${l.actions}` : ""}</span>{l.alerte ? <span className="ml-1 text-[10px] text-red-700 font-bold">alerte envoyée</span> : null}</td>
+              <tr key={l.site} className="border-t border-slate-100 even:bg-slate-50/50">
+                <td className={`px-2 py-2 font-bold border-l-[5px] ${BORD[l.statut]}`}>{l.site}</td>
+                <td className="px-2"><span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap ${COULEURS[l.statut]}`}>{LIBELLES_STATUT[l.statut]}{l.statut === "activite" ? ` · ${l.actions}` : ""}</span>{l.alerte ? <span className="ml-1 text-[10px] text-red-700 font-bold">alerte envoyée</span> : null}</td>
                 <td className="px-2 whitespace-nowrap">{quand(l.derniereSaisie)}</td>
                 <td className={`px-2 ${l.pannes ? "text-red-700 font-bold" : ""}`}>{l.pannes}</td>
                 <td className="px-2">{l.ot}</td>
@@ -150,11 +161,11 @@ export function ControleSites({ session, sites, entries, onBack, onToast }) {
       </div>
       <div className="grid md:grid-cols-2 gap-3">
         <Carte titre={`Journal du ${date.split("-").reverse().join("/")} (${duJour.length})`}>
-          {duJour.slice(0, 80).map((a, i) => <div key={i} className="text-xs py-1 border-b border-slate-100 last:border-0"><span className="text-slate-500">{heure(a.at)}</span> · <b>{a.site}</b> · {NATURES[a.nature] || a.nature}{a.materiel ? ` · ${a.materiel}` : ""}{a.par?.nom ? ` · ${a.par.nom.split(" (")[0]}` : ""}{a.note ? ` · ${a.note}` : ""}</div>)}
-          {!duJour.length && <p className="text-sm text-slate-500">Aucune saisie ni RAS.</p>}
+          {duJour.slice(0, 80).map((a, i) => <div key={i} className="text-xs py-1.5 border-b border-slate-100 last:border-0"><span className="inline-block px-1.5 py-0.5 rounded-md bg-ls-blue-50 text-ls-blue-800 font-bold tabular-nums mr-1">{heure(a.at)}</span><b>{a.site}</b> · {NATURES[a.nature] || a.nature}{a.materiel ? ` · ${a.materiel}` : ""}{a.par?.nom ? ` · ${a.par.nom.split(" (")[0]}` : ""}{a.note ? ` · ${a.note}` : ""}</div>)}
+          {!duJour.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucune saisie ni RAS.</p>}
         </Carte>
         <Carte titre={`Pannes ouvertes (${pannes.length})`}>
-          {pannes.slice(0, 60).map((p) => <div key={p.id} className="text-xs py-1 border-b border-slate-100 last:border-0"><b>{p.camion}</b> · {p.site} · {p.ot_numero || ""}{(p.gravite || p.diag_gravite) ? ` · ${GRAVITES[p.gravite || p.diag_gravite] || ""}` : ""} · {String(p.description || "").slice(0, 60)}</div>)}
+          {pannes.slice(0, 60).map((p) => <div key={p.id} className="text-xs py-1.5 border-b border-slate-100 last:border-0"><Wrench className="w-3.5 h-3.5 inline text-red-500 mr-1" /><b>{p.camion}</b> · {p.site} · {p.ot_numero || ""}{(p.gravite || p.diag_gravite) ? ` · ${GRAVITES[p.gravite || p.diag_gravite] || ""}` : ""} · {String(p.description || "").slice(0, 60)}</div>)}
           {!pannes.length && <p className="text-sm text-slate-500">Aucune.</p>}
         </Carte>
       </div>
@@ -176,7 +187,7 @@ function ReglagesRelances({ cfg, onToast, onClose }) {
       {c.heures.length < 6 && <button onClick={() => setC({ ...c, heures: [...c.heures, "17:00"] })} className="text-xs font-bold text-ls-blue-700 mb-2">+ Ajouter un rappel</button>}
       <Champ label="Heure limite (site silencieux signalé)"><input type="time" value={c.limite} onChange={(e) => setC({ ...c, limite: e.target.value })} className={classeChamp} /></Champ>
       <label className="flex items-center gap-2 text-sm mb-3"><input type="checkbox" checked={c.actif} onChange={(e) => setC({ ...c, actif: e.target.checked })} /> Relances actives</label>
-      <button onClick={async () => { if (await lancer(onToast, "enregistrerConfigRelances", c, "Heures enregistrées")) onClose(); }} className="w-full py-3 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">Enregistrer</button>
+      <button onClick={async () => { if (await lancer(onToast, "enregistrerConfigRelances", c, "Heures enregistrées")) onClose(); }} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">Enregistrer</button>
     </Fenetre>
   );
 }
