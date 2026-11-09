@@ -61,8 +61,18 @@ async function envoyerEntree(e, depuisFile) {
  * Pointage de la personne elle-même : envoyé tout de suite si le réseau répond, sinon gardé sur le téléphone.
  * Un refus du serveur remonte à l'écran. Renvoie { enAttente }.
  */
+/** Identifiant de pointage : crypto.randomUUID n'existe pas sur les navigateurs anciens (Landry, 09/11/2026) */
+function identifiantUnique() {
+  try { if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID(); } catch { /* contexte non sécurisé */ }
+  const o = new Uint8Array(16);
+  try { crypto.getRandomValues(o); } catch { for (let i = 0; i < 16; i++) o[i] = Math.floor(Math.random() * 256); }
+  o[6] = (o[6] & 0x0f) | 0x40; o[8] = (o[8] & 0x3f) | 0x80;
+  const h = [...o].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 export async function pointer({ uid, type, data, photo, assiste = false, nomPersonne = "", remise = false, par = null }) {
-  const id = crypto.randomUUID();
+  const id = identifiantUnique();
   const at = Date.now();
   const entree = { id, uid, type, at, date: horloge(at).date, photo: photo || null, assiste, nomPersonne, remise, par, data: { ...data, horsLigneId: id, heureAppareil: at } };
   if (navigator.onLine) {

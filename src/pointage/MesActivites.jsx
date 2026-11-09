@@ -90,7 +90,7 @@ function ListeLignes({ titre, lignes, onCorriger, onContester }) {
 
 /** Ligne de rapport préremplie : « Autre » avec le titre de la tâche, l'employé peut choisir une activité plus précise */
 const ligneDeTache = (metier, t) => {
-  const autre = CATALOGUE[metier].at(-1);
+  const autre = CATALOGUE[metier][CATALOGUE[metier].length - 1];
   return { ...VIDE, tache: t.id, tacheTitre: t.titre, code: autre.code, champs: { objet: t.titre } };
 };
 

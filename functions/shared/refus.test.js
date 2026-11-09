@@ -20,3 +20,19 @@ describe("refus expliqués clairement (08/11/2026)", () => {
     expect(expliquerRefus("").raison).toBe("L'action n'a pas pu être faite.");
   });
 });
+
+describe("messages techniques traduits (09/11/2026)", () => {
+  it("erreur du navigateur en anglais → français, détail gardé pour le support", () => {
+    const r = expliquerRefus("randomUUID is not a function");
+    expect(r).toMatchObject({ titre: "Téléphone à mettre à jour", details: [] });
+    expect(r.raison).toMatch(/navigateur de ce téléphone est trop ancien/);
+    expect(r.conseil).toMatch(/Play Store.*Détail pour le support : randomUUID is not a function/);
+    expect(expliquerRefus("Failed to fetch").titre).toBe("Pas de connexion");
+    expect(expliquerRefus("Missing or insufficient permissions.").titre).toBe("Action réservée");
+    expect(expliquerRefus("Something went wrong in the worker").titre).toBe("Problème technique");
+  });
+  it("les messages français du serveur restent tels quels", () => {
+    expect(expliquerRefus("Le serveur ne répond pas. Réessayez dans un instant.")).toMatchObject({ raison: "Le serveur ne répond pas.", conseil: "Réessayez dans un instant." });
+    expect(expliquerRefus("Compteur inchangé : indiquez pourquoi.").titre).toBe("Action refusée");
+  });
+});
