@@ -13,7 +13,7 @@ import { suivreConfigRH } from "../rh/rh-service";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search,
-  Truck, HardHat, Clock, Shuffle, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save,
+  Truck, HardHat, Clock, Shuffle, Gauge, MessageSquare, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save,
 } from "lucide-react";
 import { Bandeau, ChiffreBandeau } from "../habillage";
 import MesActivites from "./MesActivites";
@@ -356,7 +356,6 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
   const egal = s?.vehicule && v.compteurFin !== "" && Number(v.compteurFin) === Number(jour.details?.compteur);
   const envoyer = async () => {
     if (erreurs.length) { onToast(erreurs[0], "err"); return; }
-    if (sansLocalisation) { onToast(MESSAGE_LOCALISATION_ECART, "err"); return; }
     try {
       const donneesSoir = { ...donnees, ...v, gps: gps || null, photoGalerie: galerie };
       setEnvoi("Enregistrement…");
@@ -372,36 +371,52 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
     } catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(""); }
   };
   return (
-    <div className="space-y-2">
+    <div className="space-y-4">
       {s?.vehicule && (
-        <>
-          <p className="text-xs text-slate-600">Départ : <b>{jour.details?.compteur} {h ? "h" : "km"}</b> ({jour.details?.vehicule})</p>
+        <Etape n={1} titre={h ? "Horamètre de fin" : "Kilométrage de fin"} fait={v.compteurFin !== "" && Number(v.compteurFin) >= Number(jour.details?.compteur) && (!egal || v.motifEcart.trim().length > 0)}>
+          <div className="rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white p-3 flex items-center gap-3 shadow-sm">
+            <span className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><Gauge className="w-5 h-5" /></span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80">Départ de la journée</div>
+              <div className="text-lg font-black leading-tight">{jour.details?.compteur} {h ? "h" : "km"}</div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-black whitespace-nowrap flex items-center gap-1"><Truck className="w-3.5 h-3.5" />{jour.details?.vehicule}</span>
+          </div>
           <Champ label={h ? "Horamètre de fin (h)" : "Kilométrage de fin (km)"} requis>
-            <input type="number" inputMode="numeric" min="0" value={v.compteurFin} onChange={(e) => set("compteurFin", e.target.value)} className={classeChamp} />
+            <input type="number" inputMode="numeric" min="0" value={v.compteurFin} onChange={(e) => set("compteurFin", e.target.value)} className={`${classeChamp} text-lg font-black`} />
           </Champ>
           {v.compteurFin !== "" && Number(v.compteurFin) >= Number(jour.details?.compteur) && (
-            <p className="text-xs font-bold text-slate-700">{h ? "Durée" : "Distance"} de la journée : {Number(v.compteurFin) - Number(jour.details?.compteur)} {h ? "h" : "km"}</p>
+            <p className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold"><Check className="w-3.5 h-3.5" />{h ? "Durée" : "Distance"} de la journée : {Number(v.compteurFin) - Number(jour.details?.compteur)} {h ? "h" : "km"}</p>
           )}
           {egal && (
             <Champ label="Compteur inchangé : pourquoi ?" requis>
               <input value={v.motifEcart} onChange={(e) => set("motifEcart", e.target.value)} placeholder="ex. Attente du chargement, pas de déplacement" className={classeChamp} />
             </Champ>
           )}
-        </>
+        </Etape>
       )}
-      <Champ label="Commentaire (facultatif)"><input value={v.commentaire} onChange={(e) => set("commentaire", e.target.value)} className={classeChamp} /></Champ>
-      <span className="block text-xs font-bold text-slate-600">{s?.vehicule ? "Photo du compteur" : "Photo sur place"}<span className="text-red-600"> *</span></span>
-      <BoutonsPhoto photo={photo} galerie={galerie} onChoix={choisirPhoto} />
-      {apercu && <img src={apercu} alt="" className="w-full max-h-48 object-contain rounded-lg bg-slate-100" />}
+      <Etape n={s?.vehicule ? 2 : 1} titre={s?.vehicule ? "Photo du compteur" : "Photo sur place"} fait={!!photo}>
+        <BoutonsPhoto photo={photo} galerie={galerie} onChoix={choisirPhoto} />
+        {apercu && <img src={apercu} alt="" className="w-full max-h-48 object-contain rounded-2xl bg-slate-100 border border-slate-200" />}
+      </Etape>
+      <Etape n={s?.vehicule ? 3 : 2} titre="Commentaire (facultatif)" fait={v.commentaire.trim().length > 0}>
+        <div className="relative">
+          <MessageSquare className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input value={v.commentaire} onChange={(e) => set("commentaire", e.target.value)} placeholder="Un mot sur la journée" aria-label="Commentaire" className={`${classeChamp} pl-9`} />
+        </div>
+      </Etape>
       {assiste && (
         <Champ label="Pourquoi pointez-vous pour cette personne ?" requis>
           <input value={v.motifAssistance} onChange={(e) => set("motifAssistance", e.target.value)} className={classeChamp} />
         </Champ>
       )}
       {erreurs.length > 0 && <p className="text-xs font-bold text-red-700">{erreurs[0]}</p>}
+      <p className={`text-xs flex items-center gap-1.5 rounded-xl px-3 py-2 ${gps ? "bg-emerald-50 text-emerald-800" : "bg-slate-50 text-slate-500"}`}>
+        <MapPin className="w-3.5 h-3.5 shrink-0" /> {gps === undefined ? "Position en cours…" : gps ? `Position enregistrée (± ${Math.round(gps.precision || 0)} m)` : "Position non disponible (facultative)"}
+      </p>
       <button onClick={envoyer} disabled={erreurs.length > 0 || !!envoi}
-        className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-blue-700 text-white font-black disabled:opacity-40">
-        {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} {envoi || "Pointer ma fin de journée"}
+        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:opacity-40 disabled:shadow-none">
+        {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Moon className="w-5 h-5" />} {envoi || (assiste ? `Pointer la fin de journée de ${nomPersonne}` : "Pointer ma fin de journée")}
       </button>
     </div>
   );

@@ -6,7 +6,7 @@
 // =============================================================
 import Select from "../Select";
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, ChevronLeft, FileDown, Loader2, PenLine } from "lucide-react";
+import { CheckCircle2, ChevronLeft, FileDown, Loader2, PenLine, HandCoins, Undo2, WifiOff, Send, Lock, MapPin, CalendarDays, Info } from "lucide-react";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { commandePointage, envoyerPhotoPointage } from "./pointage-service";
@@ -35,18 +35,24 @@ function modifierLocal(uid, faire) {
 const sansSignatures = (x) => ({ ...x, remise: { ...x.remise, tentatives: x.remise.tentatives.map(({ signature, ...t }) => t) },
   personnes: x.personnes.map((p) => (p.emargement ? { ...p, emargement: { ...p.emargement, signature: null } } : p)) });
 
+const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
+const BOUTON = "w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black text-sm shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none";
+
 const ecartOuReste = (b) => b.ecart > 0 || b.resteADistribuer > 0;
 
 function Chiffres({ b }) {
   const cases = [["Droit validé", b.droit], ["Décaissé", b.decaisse], ["Reçu sur site", b.recu], ["Distribué", b.distribue], ["Retourné", b.retourDeclare], ["Reste à distribuer", b.resteADistribuer]];
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-      {cases.map(([l, v]) => (
-        <div key={l} className="rounded-lg bg-white border border-slate-200 px-3 py-2">
-          <div className="text-[11px] font-bold text-slate-500">{l}</div>
-          <div className="text-sm font-black text-slate-900">{f(v)}</div>
-        </div>
-      ))}
+      {cases.map(([l, v], i) => {
+        const reste = i === cases.length - 1 && v > 0;
+        return (
+          <div key={l} className={`rounded-2xl px-3 py-2 border min-w-0 ${reste ? "bg-ls-orange-500 border-ls-orange-300 shadow-md" : "bg-white/10 border-white/15"}`}>
+            <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80 leading-tight">{l}</div>
+            <div className="text-base font-black text-white whitespace-nowrap">{f(v)}</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -62,7 +68,7 @@ function FenetreSaisie({ titre, avecMontant = true, montant: depart = "", libell
       {avecMontant && <Champ label="Montant" requis><input value={montant} inputMode="numeric" onChange={(e) => setMontant(e.target.value)} className={classeChamp} /></Champ>}
       {libelle && <Champ label={libelle} requis={requis}><input value={texte} onChange={(e) => setTexte(e.target.value)} className={classeChamp} /></Champ>}
       {children}
-      <button disabled={enCours || !pret || (avecMontant && !montant) || (requis && texte.trim().length < 4)} onClick={valider} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
+      <button disabled={enCours || !pret || (avecMontant && !montant) || (requis && texte.trim().length < 4)} onClick={valider} className={BOUTON}>{enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />} Enregistrer</button>
     </Fenetre>
   );
 }
@@ -81,9 +87,17 @@ function Emargement({ lot, p, session, onFait, onClose, onToast }) {
   };
   return (
     <Fenetre titre={`Émargement — ${p.nom}`} onClose={onClose}>
-      <p className="text-sm text-slate-700">Remettez <b>{f(p.aRemettre)}</b> ({p.jours} jour{p.jours > 1 ? "s" : ""} : {p.dates.map(jourFr).join(", ")}), puis faites signer la personne elle-même.</p>
+      <div className="rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white p-3 flex items-center gap-3 shadow-sm">
+        <span className="w-11 h-11 rounded-full bg-white/15 border border-white/20 text-sm font-black flex items-center justify-center shrink-0">{initiales(p.nom)}</span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80">À remettre en main propre</div>
+          <div className="text-xl font-black leading-tight">{f(p.aRemettre)}</div>
+          <div className="text-[11px] text-white/80">{p.jours} jour{p.jours > 1 ? "s" : ""} : {p.dates.map(jourFr).join(", ")}</div>
+        </div>
+      </div>
+      <p className="text-xs text-slate-600 flex items-start gap-1.5"><Info className="w-4 h-4 shrink-0 text-ls-blue-600" /> Remettez l'argent, puis faites signer la personne elle-même.</p>
       <SignaturePad value={signature} onChange={setSignature} label={`Signature de ${p.nom}`} />
-      <button disabled={!signature || enCours} onClick={signer} className="w-full py-3 rounded-lg bg-ls-orange-500 disabled:bg-slate-300 text-white font-black text-sm">Confirmer la remise de {f(p.aRemettre)}</button>
+      <button disabled={!signature || enCours} onClick={signer} className={BOUTON}>{enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <PenLine className="w-5 h-5" />} Confirmer la remise de {f(p.aRemettre)}</button>
     </Fenetre>
   );
 }
@@ -121,8 +135,8 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
   if (introuvable) {
     return (
       <div className="space-y-3">
-        <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Tous les lots</button>
-        <p className="text-sm text-slate-700">Ce lot n'est pas sur ce téléphone : ouvrez-le une fois avec du réseau avant de partir.</p>
+        <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Tous les lots</button>
+        <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50 p-5 text-center text-sm text-amber-900 space-y-2"><WifiOff className="w-8 h-8 mx-auto text-amber-500" /><div className="font-bold">Ce lot n'est pas sur ce téléphone : ouvrez-le une fois avec du réseau avant de partir.</div></div>
       </div>
     );
   }
@@ -137,35 +151,52 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
   const peutCloturer = peut.cloturer && lot.blocages.length === 0;
   return (
     <div className="space-y-4">
-      <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Tous les lots</button>
-      <div className="rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 p-3 space-y-2">
+      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Tous les lots</button>
+      <section className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-4 shadow-lg space-y-3">
         <div className="flex items-start justify-between gap-2">
-          <div><div className="font-black text-ls-blue-900">{lot.num} · {lot.site}</div><div className="text-xs text-slate-600">Du {jourFr(lot.du)} au {jourFr(lot.au)} · {ETATS_REMISE[lot.etat]}</div></div>
-          <button onClick={() => exporterEmargement(lot, { auteur: session.nom })} className="shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold"><FileDown className="w-4 h-4" /> PDF</button>
+          <div className="min-w-0">
+            <div className="text-lg font-black leading-tight break-words">{lot.num}</div>
+            <div className="flex flex-wrap gap-1.5 mt-1">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold"><MapPin className="w-3 h-3" />{lot.site}</span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold"><CalendarDays className="w-3 h-3" />{jourFr(lot.du)} – {jourFr(lot.au)}</span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-ls-orange-500 text-[11px] font-black">{ETATS_REMISE[lot.etat]}</span>
+            </div>
+          </div>
+          <button onClick={() => exporterEmargement(lot, { auteur: session.nom })} className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white text-ls-blue-700 text-xs font-black shadow-sm"><FileDown className="w-4 h-4" /> PDF</button>
         </div>
         <Chiffres b={b} />
-        {ecart && b.recu > 0 && <p className="text-xs font-bold text-red-700">Écart : {f(b.ecart)} décaissés mais pas reçus sur site.</p>}
-        {b.recu > 0 && <p className="text-xs text-slate-600">La réception ne prouve pas la distribution : seules les signatures ci-dessous comptent.</p>}
-      </div>
+        {ecart && b.recu > 0 && <p className="text-xs font-bold rounded-xl bg-red-500/90 border border-red-300 px-3 py-2">Écart : {f(b.ecart)} décaissés mais pas reçus sur site.</p>}
+        {b.recu > 0 && <p className="text-[11px] text-white/80">La réception ne prouve pas la distribution : seules les signatures ci-dessous comptent.</p>}
+      </section>
       {peut.agir && (
         <div className="grid grid-cols-2 gap-2">
-          <button disabled={aRecevoir <= 0} onClick={() => setFenetre({ k: "reception" })} className="py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Argent reçu sur site</button>
-          <button disabled={b.resteADistribuer <= 0 || !enLigne} onClick={() => setFenetre({ k: "retour" })} className="py-3 rounded-lg bg-white border-2 border-ls-blue-700 disabled:border-slate-300 disabled:text-slate-400 text-ls-blue-700 font-bold text-sm">Retourner le reliquat</button>
+          <button disabled={aRecevoir <= 0} onClick={() => setFenetre({ k: "reception" })} className="py-3 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm"><HandCoins className="w-4 h-4" /> Argent reçu sur site</button>
+          <button disabled={b.resteADistribuer <= 0 || !enLigne} onClick={() => setFenetre({ k: "retour" })} className="py-3 rounded-2xl bg-white border-2 border-ls-blue-700 disabled:border-slate-300 disabled:text-slate-400 text-ls-blue-700 font-bold text-sm flex items-center justify-center gap-1.5"><Undo2 className="w-4 h-4" /> Retourner le reliquat</button>
         </div>
       )}
       <Carte titre={`Émargement (${servis} / ${lot.personnes.length})`}>
-        <ul className="divide-y divide-slate-100">
+        {lot.personnes.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex justify-between text-[11px] font-bold text-slate-500"><span>Avancement</span><span>{Math.round((servis / lot.personnes.length) * 100)} %</span></div>
+            <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style={{ width: `${(servis / lot.personnes.length) * 100}%` }} /></div>
+          </div>
+        )}
+        <ul className="space-y-2">
           {lot.personnes.map((p) => (
-            <li key={p.cle} className="py-2 flex items-center gap-2">
+            <li key={p.cle} className={`rounded-2xl border p-2.5 flex items-center gap-2.5 border-l-[5px] ${p.emargement ? "border-emerald-200 border-l-emerald-500 bg-emerald-50/40" : p.bloquee ? "border-red-200 border-l-red-500 bg-red-50/40" : "border-slate-200 border-l-ls-orange-500 bg-white"}`}>
+              <span className={`relative w-10 h-10 rounded-full text-xs font-black flex items-center justify-center shrink-0 ${p.emargement ? "bg-emerald-600 text-white" : "bg-ls-blue-50 text-ls-blue-800"}`}>
+                {initiales(p.nom)}
+                {!p.emargement && p.bloquee && <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-red-500 text-white flex items-center justify-center border-2 border-white"><Lock className="w-2 h-2" /></span>}
+              </span>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-bold">{p.nom}</div>
+                <div className="text-sm font-black text-slate-900 leading-tight break-words">{p.nom}</div>
                 <div className="text-xs text-slate-600">{p.jours} jour{p.jours > 1 ? "s" : ""} · {f(p.emargement?.montant ?? p.aRemettre)}{!p.emargement && p.aRemettre !== p.montant ? ` (au lieu de ${f(p.montant)})` : ""}</div>
                 {!p.emargement && p.bloquee && <div className="text-xs font-bold text-red-700">Correction en cours : remise bloquée</div>}
                 {p.emargement && <SignatureAffichee titre="Remis par" s={{ image: p.emargement.signature, nom: p.emargement.par?.nom, at: p.emargement.at }} />}
                 {p.emargement?.enAttente && <div className="text-xs font-bold text-amber-800">📴 Signée, à envoyer</div>}
               </div>
-              {p.emargement ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                : peut.agir && !p.bloquee && p.aRemettre > 0 && <button disabled={p.aRemettre > b.resteADistribuer} onClick={() => setFenetre({ k: "emarger", p })} className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-orange-500 disabled:bg-slate-300 text-white text-xs font-bold"><PenLine className="w-4 h-4" /> Émarger</button>}
+              {p.emargement ? <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
+                : peut.agir && !p.bloquee && p.aRemettre > 0 && <button disabled={p.aRemettre > b.resteADistribuer} onClick={() => setFenetre({ k: "emarger", p })} className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 disabled:from-slate-300 disabled:to-slate-300 text-white text-xs font-black shadow-sm"><PenLine className="w-4 h-4" /> Émarger</button>}
             </li>
           ))}
         </ul>
@@ -180,7 +211,7 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
         <Carte titre={`Faites sans réseau, non retenues (${remise.tentatives.length})`}>
           <p className="text-xs text-slate-600">Ces opérations ont eu lieu sur site mais n'entrent pas dans les chiffres. Décision de la Direction à la clôture.</p>
           {remise.tentatives.map((x) => (
-            <div key={x.id} className="py-2 border-t border-slate-100">
+            <div key={x.id} className="rounded-2xl border border-red-200 border-l-[5px] border-l-red-500 bg-red-50/40 p-2.5">
               <div className="text-sm font-bold">{x.nom} · {f(x.montant)} · {quand(x.at)}</div>
               <div className="text-xs text-red-700">{x.raison}</div>
               {x.signature && <SignatureAffichee titre="Par" s={{ image: x.signature, nom: x.par?.nom, at: x.at }} />}
@@ -192,20 +223,20 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
         <Carte titre="Retours de reliquat">
           <Tableau colonnes={[{ titre: "Date", rendu: (r) => quand(r.at) }, { titre: "Montant", rendu: (r) => f(r.montant) }, { titre: "Motif", rendu: (r) => r.motif }, { titre: "Caisse", rendu: (r) => (r.confirme ? `Reçu par ${r.confirme.par?.nom}` : "À confirmer") }]} lignes={remise.retours} cle={(r) => r.id} />
           {peut.confirmer && enLigne && retoursAttente.map((r) => (
-            <button key={r.id} onClick={() => setFenetre({ k: "confirmer", r })} className="w-full mt-2 py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold text-sm">Confirmer le retour de {f(r.montant)}</button>
+            <button key={r.id} onClick={() => setFenetre({ k: "confirmer", r })} className="w-full mt-2 py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm"><CheckCircle2 className="w-4 h-4" /> Confirmer le retour de {f(r.montant)}</button>
           ))}
         </Carte>
       )}
       <CorrectionsRations lot={lot} enLigne={enLigne} onFait={charger} onToast={onToast} />
       {remise.cloture ? (
         <Carte titre="Clôture">
-          <p className="text-sm">Clôturé le {quand(remise.cloture.at)} par {remise.cloture.par?.nom}{remise.cloture.motif ? ` : ${remise.cloture.motif}` : ""}.</p>
+          <p className="text-sm flex items-start gap-1.5"><CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>Clôturé le {quand(remise.cloture.at)} par {remise.cloture.par?.nom}{remise.cloture.motif ? ` : ${remise.cloture.motif}` : ""}.</span></p>
           {remise.cloture.nonRemis.length > 0 && <p className="text-sm text-slate-700 mt-1">Non remis, journées à reprendre dans un nouveau lot : {remise.cloture.nonRemis.map((p) => `${p.nom} (${f(p.montant)})`).join(", ")}.</p>}
         </Carte>
       ) : peut.cloturer && enLigne && (
         <Carte titre="Clôturer le lot">
-          {lot.blocages.map((x) => <p key={x} className="text-sm text-slate-700">• {x}</p>)}
-          <button disabled={!peutCloturer} onClick={() => setFenetre({ k: "cloture" })} className="w-full mt-2 py-3 rounded-lg bg-ls-orange-500 disabled:bg-slate-300 text-white font-black text-sm">Clôturer</button>
+          {lot.blocages.map((x) => <p key={x} className="text-sm text-amber-900 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex items-start gap-1.5"><Lock className="w-4 h-4 shrink-0 mt-0.5" />{x}</p>)}
+          <button disabled={!peutCloturer} onClick={() => setFenetre({ k: "cloture" })} className={`${BOUTON} mt-2`}><Lock className="w-5 h-5" /> Clôturer</button>
         </Carte>
       )}
       {fenetre?.k === "reception" && <FenetreSaisie titre="Argent reçu sur site" montant={aRecevoir} libelle="Note" onClose={() => setFenetre(null)} onValider={recevoir} />}
@@ -269,12 +300,13 @@ export default function RemiseRations({ session, enLigne, sites, sitesPilotes, o
     setActualiser((n) => n + 1);
   };
   const bandeau = (attentes.length > 0 || !enLigne) && (
-    <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex items-center gap-2">
+    <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex items-center gap-3 shadow-sm">
+      <span className="w-9 h-9 rounded-xl bg-amber-400 text-white flex items-center justify-center shrink-0"><WifiOff className="w-5 h-5" /></span>
       <span className="flex-1 min-w-0">
-        {!enLigne && <b className="block">📴 Sans réseau : réception et émargement restent sur ce téléphone.</b>}
+        {!enLigne && <b className="block">Sans réseau : réception et émargement restent sur ce téléphone.</b>}
         {attentes.length > 0 && <>{attentes.length} opération(s) à envoyer{enLigne ? "" : " dès le retour du réseau, avec votre code personnel"}.</>}
       </span>
-      {enLigne && attentes.length > 0 && <button onClick={envoyer} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-sm font-bold">Envoyer</button>}
+      {enLigne && attentes.length > 0 && <button onClick={envoyer} className="px-3 py-2 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-sm font-bold flex items-center gap-1 shadow-sm"><Send className="w-4 h-4" /> Envoyer</button>}
     </div>
   );
   if (ouvert) return <div className="space-y-4">{bandeau}<FicheLot key={actualiser} id={ouvert} session={session} enLigne={enLigne} attentes={attentes} onRetour={() => setOuvert(null)} onToast={onToast} /></div>;
@@ -293,7 +325,7 @@ export default function RemiseRations({ session, enLigne, sites, sitesPilotes, o
         </Select>
       </Champ>
       {site && lots === null && <div className="flex justify-center py-6"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>}
-      {lots?.length === 0 && <p className="text-sm text-slate-600 py-2">{enLigne ? "Aucun lot pour ce site." : "Aucun lot gardé sur ce téléphone pour ce site."}</p>}
+      {lots?.length === 0 && <div className="rounded-2xl border-2 border-dashed border-slate-200 p-5 text-center text-sm text-slate-500 space-y-1"><HandCoins className="w-8 h-8 mx-auto text-slate-300" /><div className="font-bold">{enLigne ? "Aucun lot pour ce site." : "Aucun lot gardé sur ce téléphone pour ce site."}</div></div>}
       {lots?.length > 0 && <Tableau colonnes={colonnes} lignes={lots} cle={(l) => l.id} onLigne={(l) => setOuvert(l.id)} />}
     </Carte>
     </div>
@@ -329,7 +361,7 @@ function FeuillesEmargement({ id, feuilles, peut, enLigne, onFait, onToast }) {
         <div className="flex flex-wrap gap-2 my-2">
           {feuilles.map((x) => (
             <a key={x.id} href={x.url} target="_blank" rel="noreferrer" className="block w-24">
-              <img src={x.url} alt="" className="w-24 h-24 object-cover rounded-lg bg-slate-100" />
+              <img src={x.url} alt="" className="w-24 h-24 object-cover rounded-2xl bg-slate-100 border border-slate-200 shadow-sm" />
               <span className="block text-[10px] text-slate-500 leading-tight">{quand(x.at)} · {x.par?.nom}</span>
               {x.galerie && <span className="block text-[10px] font-bold text-amber-800">🖼 galerie</span>}
             </a>
@@ -340,7 +372,7 @@ function FeuillesEmargement({ id, feuilles, peut, enLigne, onFait, onToast }) {
         <div className="space-y-2">
           <BoutonsPhoto photo={photo} galerie={galerie} onChoix={choisir} avis="Photo de la galerie : elle sera signalée comme importée." />
           {apercu && <img src={apercu} alt="" className="w-full max-h-56 object-contain rounded-lg bg-slate-100" />}
-          {photo && <button disabled={envoi} onClick={envoyer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer la photo de la feuille"}</button>}
+          {photo && <button disabled={envoi} onClick={envoyer} className={BOUTON}>{envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />} {envoi ? "Envoi…" : "Enregistrer la photo de la feuille"}</button>}
         </div>
       ) : <p className="text-xs text-slate-500">Sans réseau : la photo de la feuille s'ajoute au retour du réseau.</p>)}
     </Carte>
