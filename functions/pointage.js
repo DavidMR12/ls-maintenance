@@ -148,8 +148,9 @@ async function declarerSituation(request) {
   const rappro = rapprochementPointage(affectation, site);
   // Écart avec une case remplie du planning (NTF-08) : signalé au responsable, sans rien bloquer
   const ecart = ecartPlanning(await casesDesMois([date.slice(0, 7)]), membre.nom, date, s?.k, site);
-  // Décision de David du 09/11/2026 : en cas d'écart avec le planning, la localisation du téléphone est obligatoire
-  if (localisationManquante(ecart, gpsPropre(v.gps))) refus(`${ecart}. ${MESSAGE_LOCALISATION_ECART}`, "failed-precondition");
+  // Décisions de David du 09/11/2026 : en cas d'écart avec le planning, la localisation du téléphone est obligatoire,
+  // sauf en pointage assisté (le responsable pointe pour une autre personne)
+  if (!assiste && localisationManquante(ecart, gpsPropre(v.gps))) refus(`${ecart}. ${MESSAGE_LOCALISATION_ECART}`, "failed-precondition");
   const refJour = db().doc(`pointage_jours/${idJour(date, cle)}`);
   const refCompteur = s?.vehicule ? db().doc(`pointage_compteurs/${cleVehicule(details.vehicule)}`) : null;
   const now = Date.now();

@@ -483,7 +483,7 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
   // Écart avec le planning de la RH (09/11/2026) : localisation obligatoire
   const casesPlanning = useCasesPlanning();
   const ecart = ecartPlanning(casesPlanning, nomPersonne || nomPlanning, horloge().date, v.situation, v.site);
-  const sansLocalisation = localisationManquante(ecart, gps);
+  const sansLocalisation = !assiste && localisationManquante(ecart, gps); // pas exigée en pointage assisté (09/11/2026)
   const relocaliser = () => { setGps(undefined); positionPonctuelle(15000).then(setGps); };
 
   const choisirPhoto = async (file, depuisGalerie = false) => {
@@ -591,7 +591,7 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
       )}
       {ecart && (
         <div className={`rounded-2xl border-2 p-3 text-sm space-y-2 ${sansLocalisation ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
-          <div className="flex items-start gap-2 font-bold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><span>Différent du planning de la RH : {ecart}. La localisation du téléphone est obligatoire.</span></div>
+          <div className="flex items-start gap-2 font-bold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><span>Différent du planning de la RH : {ecart}.{assiste ? " L'écart sera signalé au responsable." : " La localisation du téléphone est obligatoire."}</span></div>
           {sansLocalisation && gps !== undefined && (
             <button type="button" onClick={relocaliser} className="w-full py-2 rounded-xl bg-red-600 text-white font-bold flex items-center justify-center gap-2"><MapPin className="w-4 h-4" /> Activer / réessayer la localisation</button>
           )}

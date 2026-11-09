@@ -118,8 +118,11 @@ describe("hors connexion (TEC-03, TEC-04, REC34, REC46)", () => {
     await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 10, photo: PHOTO, gps: { lat: 9.4, lng: -5.6, precision: 20 } }));
     expect(base.get("pointage_jours/2026-10-14_u:ch1").ecartPlanning).toMatch(/planning/);
     base.delete("planning/YAO PAUL");
+    // Pointage assisté : écart avec le planning (travail prévu, déclaré en repos) accepté sans localisation
+    base.set("planning_lignes/2026-10_YAO PAUL", { cle: "YAO PAUL", mois: "2026-10", j: { 14: { c: "J" } } });
     await COMMANDES_POINTAGE.declarerSituation(req("sup1", { cle: "n:yao-paul", site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "Sans téléphone" }));
     expect(base.get("pointage_jours/2026-10-14_n:yao-paul").situation).toBe("repos");
+    expect(base.get("pointage_jours/2026-10-14_n:yao-paul").ecartPlanning).toBe("Travail prévu au planning");
   });
   it("alerte J20 puis J22 : une seule alerte, notifiée à chaque palier ; close au repos confirmé", async () => {
     base.set("pointage_config/config", { actif: true, sitesPilotes: [], enServiceDepuis: "2026-09-01", superviseurs: [{ uid: "sup1", nom: "ASSEKE" }] });
