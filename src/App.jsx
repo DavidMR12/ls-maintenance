@@ -1223,7 +1223,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 252 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 253 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2009,24 +2009,24 @@ function OpenTaskCard({ entry, onClose, dim }) {
   const isUrgent = elapsed > 24 * 3600 * 1000; // 24h
 
   return (
-    <div onClick={ouvrirSiCarte(onDetail, entry)} className={`bg-white rounded-lg p-3 border-2 flex items-center gap-3 ${onDetail ? "cursor-pointer" : ""} ${
-      isUrgent ? "border-red-400" : "border-slate-200"
+    <div onClick={ouvrirSiCarte(onDetail, entry)} className={`bg-white rounded-2xl p-3 border border-l-[5px] shadow-sm flex items-center gap-3 ${onDetail ? "cursor-pointer hover:shadow-md transition" : ""} ${
+      isUrgent ? "border-red-200 border-l-red-500" : "border-slate-200 border-l-ls-orange-400"
     } ${dim ? "opacity-75" : ""}`}>
-      <div className={`shrink-0 w-9 h-9 rounded-lg ${type?.bg || "bg-slate-500"} flex items-center justify-center`}>
+      <div className={`shrink-0 w-10 h-10 rounded-xl ${type?.bg || "bg-slate-500"} flex items-center justify-center shadow-sm`}>
         <Icon className="w-4 h-4 text-white" strokeWidth={2.5} />
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-bold text-slate-900 text-sm">{type?.label}</span>
+          <span className="font-black text-slate-900 text-sm">{type?.label}</span>
           {entry.camion && (
-            <span className="font-mono text-xs bg-ls-blue-700 text-ls-orange-400 px-1.5 py-0.5 rounded">
+            <span className="font-mono text-xs font-bold bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 text-ls-orange-300 px-2 py-0.5 rounded-full">
               {enginId(entry.camion)}
             </span>
           )}
         </div>
         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-          <span className={`text-xs flex items-center gap-1 font-bold ${
-            isUrgent ? "text-red-700" : "text-ls-orange-700"
+          <span className={`text-[11px] flex items-center gap-1 font-bold rounded-full px-2 py-0.5 ${
+            isUrgent ? "bg-red-50 text-red-700" : "bg-ls-orange-50 text-ls-orange-700"
           }`}>
             <Timer className="w-3 h-3" /> Ouvert depuis {fmtDuration(elapsed)}
           </span>
@@ -2040,14 +2040,14 @@ function OpenTaskCard({ entry, onClose, dim }) {
       {autorise ? (
         <div className="shrink-0 flex flex-col gap-1">
           <button onClick={onClose}
-            className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-1.5 shadow">
+            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-sm font-black flex items-center gap-1.5 shadow-md">
             <Lock className="w-4 h-4" />
             Fermer
           </button>
-          {onModifier && <button onClick={() => onModifier(entry)} className="px-3 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-700 text-xs font-bold">Modifier</button>}
+          {onModifier && <button onClick={() => onModifier(entry)} className="px-3 py-1 rounded-xl bg-white border border-ls-blue-200 text-ls-blue-700 text-xs font-bold">Modifier</button>}
         </div>
       ) : (
-        <span className="shrink-0 text-[11px] text-slate-500 text-right max-w-[7rem]">🔒 Fermeture par {String(entry.maintenancier || "l'auteur").split(" (")[0]}</span>
+        <span className="shrink-0 text-[11px] text-slate-500 text-right max-w-[7.5rem] rounded-xl bg-slate-50 border border-slate-200 px-2 py-1">🔒 Fermeture par {String(entry.maintenancier || "l'auteur").split(" (")[0]}</span>
       )}
     </div>
   );
@@ -2062,21 +2062,13 @@ function OpenTasksView({ entries, onClose, onBack }) {
 
   return (
     <div className="p-4 space-y-4">
-      <div className="flex items-center gap-2">
-        <button onClick={onBack}
-          className="p-2 rounded-lg bg-white border border-slate-200">
-          <ChevronRight className="w-5 h-5 rotate-180" />
-        </button>
-        <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex-1">
-          Tâches ouvertes
-        </h2>
-      </div>
-      <p className="text-sm text-slate-600 italic">
-        Toutes les pannes et réparations non encore clôturées, triées de la plus ancienne à la plus récente.
-      </p>
+      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700">
+        <ChevronRight className="w-4 h-4 rotate-180" /> Retour
+      </button>
+      <EnTetePage Icone={Hourglass} titre="Tâches ouvertes" sousTitre="Pannes et réparations non clôturées, de la plus ancienne à la plus récente." />
 
       {openTasks.length === 0 ? (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-8 text-center">
+        <div className="bg-emerald-50 border-2 border-dashed border-emerald-200 rounded-2xl p-8 text-center">
           <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto mb-2" />
           <p className="font-bold text-emerald-900">Toutes les tâches sont fermées 🎉</p>
         </div>
@@ -2322,20 +2314,20 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
   return (
     <>
     <div onClick={ouvrirSiCarte(tache.onDetail, entry)} title="Voir le détail"
-      className={`bg-white rounded-xl shadow-sm border overflow-hidden ${tache.onDetail ? "cursor-pointer hover:shadow-md active:scale-[0.995] transition" : ""} ${
+      className={`bg-white rounded-2xl shadow-sm border overflow-hidden ${tache.onDetail ? "cursor-pointer hover:shadow-md active:scale-[0.995] transition" : ""} ${
       open ? "border-red-300" : "border-slate-200"
     }`}>
-      <div className={`h-1 bg-gradient-to-r ${type.bgGradient}`} />
+      <div className={`h-1.5 bg-gradient-to-r ${type.bgGradient}`} />
       <div className="p-3">
         <div className="flex items-start gap-3">
-          <div className={`shrink-0 w-10 h-10 rounded-lg ${type.bg} flex items-center justify-center shadow-sm`}>
+          <div className={`shrink-0 w-11 h-11 rounded-2xl ${type.bg} flex items-center justify-center shadow-md`}>
             <Icon className="w-5 h-5 text-white" strokeWidth={2.5} />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="font-bold text-slate-900">{type.label}</span>
+              <span className="font-black text-slate-900">{type.label}</span>
               {entry.camion && (
-                <span className="font-mono text-xs bg-ls-blue-700 text-ls-orange-400 px-2 py-0.5 rounded">
+                <span className="font-mono text-xs font-bold bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 text-ls-orange-300 px-2 py-0.5 rounded-full shadow-sm">
                   {enginId(entry.camion)}
                 </span>
               )}
@@ -2380,36 +2372,36 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
             )}
             {(entry.ot_numero || entry.ticket_numero || entry.km != null || entry.heures != null) && (
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {entry.ticket_numero && <span className="text-xs font-bold px-2 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200">🎫 {entry.ticket_numero}</span>}
+                {entry.ticket_numero && <span className="text-xs font-bold px-2 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200">🎫 {entry.ticket_numero}</span>}
                 {entry.ot_numero && (
                   onOpenOt ? (
                     <button onClick={() => onOpenOt(entry)}
-                      className="text-xs font-bold px-2 py-1 rounded-lg bg-ls-blue-700 text-white flex items-center gap-1 hover:bg-ls-blue-800">
+                      className="text-xs font-bold px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white flex items-center gap-1 shadow-sm">
                       <ClipboardCheck className="w-3.5 h-3.5" />
                       {OT_TYPES.includes(entry.type) ? `Ordre de travail ${entry.ot_numero}` : `Lié à ${entry.ot_numero}`}
                     </button>
                   ) : (
-                    <span className="text-xs font-bold px-2 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-700">{entry.ot_numero}</span>
+                    <span className="text-xs font-bold px-2 py-1 rounded-full bg-ls-blue-50 text-ls-blue-700">{entry.ot_numero}</span>
                   )
                 )}
                 {entry.km != null && (
-                  <span className="text-xs font-mono font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-700">{fmtNum(entry.km)} km</span>
+                  <span className="text-xs font-mono font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700">{fmtNum(entry.km)} km</span>
                 )}
                 {entry.heures != null && (
-                  <span className="text-xs font-mono font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-700">{fmtNum(entry.heures)} h</span>
+                  <span className="text-xs font-mono font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700">{fmtNum(entry.heures)} h</span>
                 )}
               </div>
             )}
             {entry.description && (
-              <div className="text-sm text-slate-600 mt-1 line-clamp-2">{entry.description}</div>
+              <div className="text-sm text-slate-700 mt-1.5 line-clamp-2 rounded-xl bg-slate-50 px-2.5 py-1.5">{entry.description}</div>
             )}
             {entry.resolution_note && (
-              <div className="text-sm text-emerald-700 mt-1 line-clamp-2 italic">
+              <div className="text-sm text-emerald-800 mt-1.5 line-clamp-2 rounded-xl bg-emerald-50 border border-emerald-100 px-2.5 py-1.5">
                 ✓ {entry.resolution_note}
               </div>
             )}
             {Array.isArray(entry.checklist) && entry.checklist.length > 0 && (
-              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 px-2 py-1 rounded-lg">
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 px-2 py-1 rounded-full">
                 <ClipboardCheck className="w-3.5 h-3.5" />
                 Check-list : {entry.checklist.length} étape{entry.checklist.length > 1 ? "s" : ""} vérifiée{entry.checklist.length > 1 ? "s" : ""}
               </div>
@@ -2421,52 +2413,52 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
               </div>
             )}
             {statutPhotos(entry) && statutPhotos(entry) !== "complet" && (
-              <div className={`mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg ${statutPhotos(entry) === "rouge" ? "bg-red-600 text-white" : statutPhotos(entry) === "regularise" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-300"}`}>
+              <div className={`mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full ${statutPhotos(entry) === "rouge" ? "bg-red-600 text-white" : statutPhotos(entry) === "regularise" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-300"}`}>
                 📷 {LIBELLES_PHOTO[statutPhotos(entry)]}
               </div>
             )}
             {entry.type === "panne" && entry.statut !== "termine" && !entry.doublon_de && !intervenantsDe(entry).length && (
-              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg bg-red-50 text-red-800 border border-red-200">🛠️ Affectation Maintenance en attente</div>
+              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-red-50 text-red-800 border border-red-200">🛠️ Affectation Maintenance en attente</div>
             )}
             {entry.doublon_de && (
-              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200">Rattachée à la panne déjà ouverte</div>
+              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Rattachée à la panne déjà ouverte</div>
             )}
             {entry.type === "panne" && !diagnosticComplet(entry) && (
-              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">🩺 Diagnostic à compléter</div>
+              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">🩺 Diagnostic à compléter</div>
             )}
             {onFiche && ["panne", "accident", "incident_pneu"].includes(entry.type) && (
-              <button onClick={() => onFiche(entry)} className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-lg bg-ls-blue-700 text-white">{entry.type === "panne" ? "Fiche panne" : "Fiche"} &amp; photos</button>
+              <button onClick={() => onFiche(entry)} className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-ls-blue-700 text-white">{entry.type === "panne" ? "Fiche panne" : "Fiche"} &amp; photos</button>
             )}
             {entry.type === "accident" && (
-              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-rose-50 text-rose-900 border border-rose-200 px-2 py-1 rounded-lg">
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-rose-50 text-rose-900 border border-rose-200 px-2 py-1 rounded-full">
                 {TYPES_ACCIDENT[entry.accident_type] || "Accident"} · gravité {GRAVITES[entry.accident_gravite] || "?"}{entry.accident_immobilise ? " · immobilisé" : " · sans immobilisation"}{entry.accident_hse ? " · déclaration HSE" : ""}
               </div>
             )}
             {entry.type === "incident_pneu" && (
-              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-rose-50 text-rose-900 border border-rose-200 px-2 py-1 rounded-lg">
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-rose-50 text-rose-900 border border-rose-200 px-2 py-1 rounded-full">
                 {TYPES_INCIDENT_PNEU[entry.incident_type] || "Incident"} · position {entry.position_pneu || "?"}{entry.serie_pneu ? ` · n° ${entry.serie_pneu}` : ""}{entry.cout_incident ? ` · ${new Intl.NumberFormat("fr-FR").format(entry.cout_incident)} F` : ""}{entry.panne_liee ? " · panne liée" : ""}
               </div>
             )}
             {Array.isArray(entry.appoints) && entry.appoints.length > 0 && (
-              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-lg">
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-full">
                 <Droplet className="w-3.5 h-3.5" /> Appoint : {libelleAppoints(entry.appoints)}
               </div>
             )}
             {entry.type === "attente_piece" && (entry.fournisseur || entry.date_prevue) && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {entry.fournisseur && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium bg-yellow-50 text-yellow-800 border border-yellow-300 px-2 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium bg-yellow-50 text-yellow-800 border border-yellow-300 px-2 py-1 rounded-full">
                     🏭 {entry.fournisseur}
                   </span>
                 )}
                 {entry.date_prevue && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium bg-yellow-50 text-yellow-800 border border-yellow-300 px-2 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium bg-yellow-50 text-yellow-800 border border-yellow-300 px-2 py-1 rounded-full">
                     📅 Prévu : {entry.date_prevue.split("-").reverse().join("/")}
                   </span>
                 )}
               </div>
             )}
-            <div className="flex items-center gap-3 mt-2 text-xs text-slate-500 flex-wrap">
+            <div className="flex items-center gap-x-3 gap-y-1 mt-2.5 pt-2 border-t border-slate-100 text-xs text-slate-500 flex-wrap">
               <span className="flex items-center gap-1">
                 <Calendar className="w-3 h-3" />
                 {compact ? fmtDateShort(entry.ts) : fmtDate(entry.ts)}
@@ -2507,15 +2499,15 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
             {OUTFLOW_TYPES.includes(entry.type) && (
               <div className="mt-2">
                 {entry.validation === "validee" ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">
                     <Check className="w-3 h-3" /> Sortie validée{entry.validatedBy && entry.validatedBy !== "Admin" ? ` par ${entry.validatedBy.split(" (")[0]}` : ""}
                   </span>
                 ) : entry.validation === "rejetee" ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold">
                     <X className="w-3 h-3" /> Sortie refusée
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-ls-orange-100 text-ls-orange-700 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-ls-orange-100 text-ls-orange-700 text-xs font-bold">
                     <Clock className="w-3 h-3" /> En attente de validation
                   </span>
                 )}
@@ -2523,7 +2515,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
             )}
             {entry.caisse?.num && <div className="mt-2"><BadgeCaisse c={entry.caisse} /></div>}
             {entry._enAttente && (
-              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 px-2 py-1 rounded-lg">
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 px-2 py-1 rounded-full">
                 <Loader2 className="w-3.5 h-3.5" /> Pas encore envoyé — partira au retour du réseau
               </div>
             )}
@@ -2531,20 +2523,20 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
             {isAchat(entry) && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {entry.validation_achat === "validee" ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">
                     <Check className="w-3 h-3" /> Achat validé par {(entry.achat_valide_par || "").split(" (")[0]}
                   </span>
                 ) : entry.validation_achat === "rejetee" ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold">
                     <X className="w-3 h-3" /> Achat refusé{entry.achat_motif_refus ? ` : ${entry.achat_motif_refus}` : ""}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-purple-100 text-purple-800 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-bold">
                     <Clock className="w-3 h-3" /> Achat à valider
                   </span>
                 )}
                 {!entry.photoURL && (
-                  <span className="px-2 py-1 rounded-md bg-amber-100 text-amber-800 text-xs font-bold">Justificatif manquant</span>
+                  <span className="px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">Justificatif manquant</span>
                 )}
                 {!entry.photoURL && onAddJustificatif && entry.validation_achat !== "rejetee" && (
                   <JustificatifButton entry={entry} onAdd={onAddJustificatif} small />
@@ -2555,10 +2547,10 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
             {open && onCloseTask && tache.peutAgir(entry) && (
               <div className="mt-2 flex gap-1.5">
                 <button onClick={() => onCloseTask(entry)}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+                  className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
                   <Lock className="w-3 h-3" /> Fermer la tâche
                 </button>
-                {tache.onModifier && <button onClick={() => tache.onModifier(entry)} className="px-3 py-1.5 rounded-lg bg-ls-blue-50 text-ls-blue-700 text-xs font-bold">Modifier</button>}
+                {tache.onModifier && <button onClick={() => tache.onModifier(entry)} className="px-3.5 py-1.5 rounded-full bg-white border border-ls-blue-200 text-ls-blue-700 text-xs font-bold">Modifier</button>}
               </div>
             )}
             {open && onCloseTask && !tache.peutAgir(entry) && (
@@ -2575,7 +2567,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
                 ev.stopPropagation();
                 if (confirm("Supprimer cette entrée ?")) onDelete(entry.id, entry.photoURL);
               }}
-                className="shrink-0 p-2 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600">
+                className="shrink-0 p-2 rounded-full hover:bg-red-50 text-slate-400 hover:text-red-600">
                 <Trash2 className="w-4 h-4" />
               </button>
             )
@@ -4205,24 +4197,23 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJ
 
   return (
     <div className="p-4 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight">Historique</h2>
-        <button onClick={exportCSV} disabled={filtered.length === 0}
-          className="px-3 py-2 rounded-lg bg-ls-blue-700 hover:bg-ls-blue-800 text-ls-orange-400 font-bold text-sm flex items-center gap-2 disabled:opacity-50">
-          <Download className="w-4 h-4" /> Export CSV
-        </button>
-      </div>
+      <EnTetePage Icone={HistoryIcon} titre="Historique" sousTitre="Toutes les saisies de la Maintenance"
+        action={<button onClick={exportCSV} disabled={filtered.length === 0}
+          className="px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-ls-blue-700 font-bold text-sm flex items-center gap-1.5 disabled:opacity-50">
+          <Download className="w-4 h-4" /> CSV
+        </button>} />
 
       <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-          placeholder="Recherche libre…"
-          className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 bg-white" />
+          placeholder="Rechercher : engin, pièce, OT, ticket, description…"
+          className="w-full pl-10 pr-3 py-2.5 rounded-full border border-slate-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-ls-blue-200" />
       </div>
 
-      <details className="bg-white rounded-xl p-3 border border-slate-200">
+      <details className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
         <summary className="font-bold text-sm cursor-pointer flex items-center gap-2 text-slate-700">
-          <Filter className="w-4 h-4" /> Filtres
+          <span className="w-7 h-7 rounded-lg bg-ls-orange-50 text-ls-orange-600 flex items-center justify-center"><Filter className="w-4 h-4" /></span> Filtres
+          {[filterType !== "all", filterStatut !== "all", !!filterCamion, !!filterMaint].filter(Boolean).length > 0 && <span className="text-[11px] font-black rounded-full bg-ls-orange-500 text-white px-2 py-0.5">{[filterType !== "all", filterStatut !== "all", !!filterCamion, !!filterMaint].filter(Boolean).length}</span>}
         </summary>
         <div className="grid grid-cols-2 gap-2 mt-3">
           <Select value={filterType} onChange={(e) => setFilterType(e.target.value)}
@@ -4244,8 +4235,8 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJ
         </div>
       </details>
 
-      <div className="text-xs text-slate-500 font-mono uppercase tracking-wider">
-        {filtered.length} entrée{filtered.length > 1 ? "s" : ""}
+      <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
+        <span className="rounded-full bg-ls-blue-50 border border-ls-blue-100 text-ls-blue-800 px-2.5 py-0.5">{filtered.length} entrée{filtered.length > 1 ? "s" : ""}</span>
       </div>
 
       {filtered.length === 0 ? <EmptyState /> : (

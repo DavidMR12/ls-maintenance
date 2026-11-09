@@ -50,7 +50,7 @@ import { corrigerChamps } from "../correction.js";
 import { NATURES_JUSTIFICATIF } from "../../functions/shared/caisse/transitions.js";
 
 const Pastille = ({ d }) => (
-  <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
+  <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap shadow-sm" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
 );
 async function lancer(onToast, type, data, message, onErreur) {
   try { const r = await commandeMnt(type, data); if (message) onToast("✅ " + message); return r || true; }
@@ -592,13 +592,13 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       {/* En-tête de la fiche (habillage du 09/11/2026) : mêmes informations qu'avant */}
       <div className="mb-3">
         <EnTeteFiche Icone={ShoppingCart} surTitre={TYPES_DEMANDE[d.typeDemande || "pieces"]} numero={d.id} montant={formatF(totalDemande(d))} montantLibelle="Total" couleur={STATUTS[d.statut]?.couleur || "#999"}
-          etiquette={<div className="flex flex-wrap items-center gap-2"><Pastille d={d} />{d.caisseNum && d.caisseNum !== d.id && <span className="text-xs text-slate-600">Caisse {d.caisseNum}</span>}{d.urgence !== "normale" && <span className="px-2 py-0.5 rounded-md bg-red-100 text-xs font-black text-red-700">{URGENCES[d.urgence]}</span>}</div>}
+          etiquette={<div className="flex flex-wrap items-center gap-2"><Pastille d={d} />{d.caisseNum && d.caisseNum !== d.id && <span className="text-xs text-slate-600">Caisse {d.caisseNum}</span>}{d.urgence !== "normale" && <span className="px-2.5 py-0.5 rounded-full bg-red-600 text-xs font-black text-white shadow-sm">{URGENCES[d.urgence]}</span>}</div>}
           titre={libelleMateriel(d)}
           meta={[<span key="s" className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" />{d.site}</span>, ORIGINES[d.origine], NATURES[d.nature],
             <span key="p" className="inline-flex items-center gap-1"><User className="w-3 h-3" />{d.demandeur?.nom}{d.soumiseLe ? ` · ${formatDateHeure(d.soumiseLe)}` : ""}</span>]}>
           {d.motif && <p className="text-sm text-slate-800 rounded-xl bg-slate-50 px-3 py-2">{d.motif}</p>}
           <div className="text-xs text-slate-700">{d.modePaiement || d.wave || d.beneficiaire ? `Règlement : ${[d.modePaiement || "mode à préciser", d.beneficiaire, d.wave && `Wave ${d.wave}`].filter(Boolean).join(" · ")}` : ""}{estPrestation(d) ? " · clôturée au paiement" : ""}</div>
-          <button onClick={() => exporterFiche({ ...ficheDemandeAchat(d), auteur: session.nom })} className="px-3 py-2 rounded-xl bg-ls-blue-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-sm"><Download className="w-4 h-4" /> Rapport PDF</button>
+          <button onClick={() => exporterFiche({ ...ficheDemandeAchat(d), auteur: session.nom })} className="px-3 py-2 rounded-full bg-white border border-slate-200 text-ls-blue-700 text-xs font-black inline-flex items-center gap-1.5 shadow-sm"><Download className="w-4 h-4" /> Rapport PDF</button>
         </EnTeteFiche>
       </div>
       {/* Validation bien visible (demande du 22/10/2026) */}
@@ -618,9 +618,9 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       )}
       {/* Ticket exigé avant l'accord final : alerte et bouton bien visibles (signalement du 21/10/2026) */}
       {ticketExige(d) && !(d.ticket?.id || d.lien) && !["cloturee", "annulee", "refusee"].includes(d.statut) && (
-        <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 mb-2 space-y-2">
+        <div className="rounded-2xl border border-red-200 border-l-[5px] border-l-red-500 bg-red-50 p-3 mb-2 space-y-2 shadow-sm">
           <div className="text-sm font-bold text-red-800">🎫 Ticket de la panne à choisir : la Direction ne peut pas donner l'accord final sans lui.</div>
-          {peutLier ? <button onClick={() => setLien(true)} className="w-full py-2.5 rounded-lg bg-red-600 text-white font-bold text-sm">Choisir le ticket de la panne</button>
+          {peutLier ? <button onClick={() => setLien(true)} className="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white font-black text-sm shadow-md">Choisir le ticket de la panne</button>
             : <div className="text-xs text-red-800">À faire par le demandeur, M. Boris, un responsable Maintenance ou la Direction.</div>}
         </div>
       )}
@@ -629,27 +629,27 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
           : <div><b>Sans ticket :</b> {d.motifSansTicket ? `${MOTIFS_SANS_TICKET[d.motifSansTicket.code]}${d.motifSansTicket.precision ? ` (${d.motifSansTicket.precision})` : ""}` : "—"}{ticketExige(d) ? <span className="text-red-700 font-bold"> · ticket exigé avant l'accord final</span> : null}</div>}
         {d.justificationDivergence && <div className="text-amber-800">Écart justifié : {d.justificationDivergence}</div>}
         {(d.liaisons || []).map((x, k) => <div key={k} className="text-slate-500">{formatDateHeure(x.at)} · {x.par?.nom} : {x.avant} → {x.apres}{x.motif ? ` (${x.motif})` : ""}</div>)}
-        {peutLier && !(ticketExige(d) && !(d.ticket?.id || d.lien)) && <button onClick={() => setLien(true)} className="text-ls-blue-700 font-bold underline">Corriger le lien</button>}
+        {peutLier && !(ticketExige(d) && !(d.ticket?.id || d.lien)) && <button onClick={() => setLien(true)} className="mt-1 px-3 py-1 rounded-full bg-white border border-ls-blue-200 text-ls-blue-700 font-bold">Corriger le lien</button>}
       </div>
       {ecarts.length > 0 && (
-        <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-2 mb-2 text-xs text-amber-900 space-y-1">
+        <div className="rounded-2xl border border-amber-200 border-l-[5px] border-l-amber-500 bg-amber-50 p-3 mb-2 text-xs text-amber-900 space-y-1">
           <b>Écarts de réception à traiter (la demande ne se clôture pas avant)</b>
-          {ecarts.map((x) => <div key={`${x.reception}-${x.anomalie}`}>• {x.quantite} × {d.lignes[x.ligne]?.designation} : {x.motif}{gereEcarts && <button onClick={() => setEcart(x)} className="ml-2 px-2 py-0.5 rounded bg-amber-600 text-white font-bold">Traiter</button>}</div>)}
+          {ecarts.map((x) => <div key={`${x.reception}-${x.anomalie}`}>• {x.quantite} × {d.lignes[x.ligne]?.designation} : {x.motif}{gereEcarts && <button onClick={() => setEcart(x)} className="ml-2 px-2.5 py-0.5 rounded-full bg-amber-600 text-white font-bold shadow-sm">Traiter</button>}</div>)}
         </div>
       )}
       {(d.alertes || []).length > 0 && (
-        <details className="rounded-lg border border-slate-200 p-2 mb-2 text-xs"><summary className="font-bold cursor-pointer">Alertes de la demande ({d.alertes.length}) : décision et justification</summary>
+        <details className="rounded-2xl border border-slate-200 bg-white shadow-sm p-3 mb-2 text-xs"><summary className="font-bold cursor-pointer text-slate-700">⚠️ Alertes de la demande ({d.alertes.length}) : décision et justification</summary>
           {d.alertes.map((a, k) => <div key={k} className="py-0.5 border-b border-slate-100 last:border-0"><b>{a.message}</b> → {a.decision}{a.justification ? ` · « ${a.justification} »` : ""} <span className="text-slate-500">({a.par?.nom}, v{a.version})</span></div>)}
         </details>
       )}
       {aRegulariser.length > 0 && (
-        <div className="rounded-lg border-2 border-red-300 bg-red-50 p-2 mb-2 text-xs text-red-900">
+        <div className="rounded-2xl border border-red-200 border-l-[5px] border-l-red-500 bg-red-50 p-3 mb-2 text-xs text-red-900">
           <b>Urgence incomplète</b> — {d.justificationIncomplet} · à régulariser avant l'accord final : {aRegulariser.map(({ l, i }) => `ligne ${i + 1} (${l.designation})`).join(", ")}
-          <button onClick={() => setRegul(true)} className="ml-2 px-2 py-0.5 rounded bg-red-700 text-white font-bold">Régulariser</button>
+          <button onClick={() => setRegul(true)} className="ml-2 px-2.5 py-0.5 rounded-full bg-red-700 text-white font-bold shadow-sm">Régulariser</button>
         </div>
       )}
       {(d.reachats || []).length > 0 && (
-        <div className={`rounded-lg border p-2 mb-2 text-xs ${d.troisiemeAchat ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+        <div className={`rounded-2xl border border-l-[5px] p-3 mb-2 text-xs ${d.troisiemeAchat ? "border-red-200 border-l-red-500 bg-red-50 text-red-900" : "border-amber-200 border-l-amber-500 bg-amber-50 text-amber-900"}`}>
           <b>{d.troisiemeAchat ? "⚠ Ce dossier constituerait un 3e achat de la même pièce" : "Achats précédents de la même pièce"}</b>
           {d.reachats.map((x, k) => <div key={k}>• {texteReachat(x)}</div>)}
           {d.motifReachat && <div><b>Motif du réachat :</b> {d.motifReachat}</div>}
@@ -688,9 +688,10 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
                 {c && <div className="mt-0.5 flex items-center gap-1 flex-wrap"><PastilleCompat c={c} /><span className="text-slate-500">{c.raison}</span>
                   {valideurArt && !niveauConfirme(c.niveau) && c.niveau !== "incompatible" && <button onClick={() => setConfirmer(a)} className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Confirmer pour {materiel.modele || materiel.id}</button>}</div>}
               </>;
-            })()}{l.motifMalgreStock ? <div className="text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}<div className="text-slate-500">{(() => { const q = quantitesLigne(l, d); return `Demandé ${q.demandee} · commandé ${q.commandee} · reçu ${q.recue} · refusé ${q.refusee} · réservé ${q.reservee} · posé ${q.posee}${q.abandonnee ? ` · abandonné ${q.abandonnee}` : ""}`; })()}</div>
+            })()}{l.motifMalgreStock ? <div className="text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}<div className="mt-1 flex flex-wrap gap-1">{(() => { const q = quantitesLigne(l, d); return [["Demandé", q.demandee, "bg-slate-100 text-slate-700"], ["Commandé", q.commandee, "bg-ls-blue-50 text-ls-blue-800"], ["Reçu", q.recue, "bg-emerald-50 text-emerald-800"], ["Refusé", q.refusee, "bg-red-50 text-red-700"], ["Réservé", q.reservee, "bg-amber-50 text-amber-800"], ["Posé", q.posee, "bg-violet-50 text-violet-800"], ["Abandonné", q.abandonnee, "bg-slate-100 text-slate-500"]]
+                .filter(([lib, n]) => n || ["Demandé", "Reçu", "Posé"].includes(lib)).map(([lib, n, c]) => <span key={lib} className={`text-[10.5px] font-bold rounded-full px-2 py-0.5 ${c}`}>{lib} {n}</span>); })()}</div>
             {(l.montages || []).map((m, k) => (
-              <div key={k} className="mt-0.5 text-[11px] text-slate-600">🔧 {m.datePose || ""} · {m.immat || d.immat} · {m.qte} posé(s) par {m.technicien}{m.compteur != null ? ` · ${m.compteur} ${m.unite || "km"}` : ""}{m.serie ? ` · n° ${m.serie}` : ""}
+              <div key={k} className="mt-1 text-[11px] text-slate-600 rounded-xl bg-slate-50 border border-slate-100 px-2 py-1">🔧 {m.datePose || ""} · {m.immat || d.immat} · {m.qte} posé(s) par {m.technicien}{m.compteur != null ? ` · ${m.compteur} ${m.unite || "km"}` : ""}{m.serie ? ` · n° ${m.serie}` : ""}
                 {m.garantieMois ? ` · garantie jusqu'au ${new Date(finGarantie(m)).toISOString().slice(0, 10)}` : ""}{m.resultat ? ` · essai ${RESULTATS_TEST[m.resultat]}` : ""}{m.deposee?.etat ? ` · déposée : ${ETATS_DEPOSEE[m.deposee.etat]}` : ""}
                 {m.defaillance ? <b className="text-red-700"> · défaillance le {m.defaillance.date} : {m.defaillance.description}</b> : <button onClick={() => setDefaillance({ ligne: i, montage: k })} className="ml-1 underline text-red-700">défaillance ?</button>}
               </div>
@@ -699,8 +700,8 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
         </div>
       ))}
       </div>
-      <div className="mt-2 flex justify-between items-center rounded-xl bg-ls-blue-700 text-white px-3 py-2.5 font-black"><span>Total</span><span className="text-base">{formatF(totalDemande(d))}</span></div>
-      {(d.devis || []).map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="text-xs text-ls-blue-700 font-bold flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> {p.nom || "Devis"}</a>)}
+      <div className="mt-2 flex justify-between items-center rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white px-3 py-3 font-black shadow-md"><span>Total</span><span className="text-base">{formatF(totalDemande(d))}</span></div>
+      {(d.devis || []).length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{d.devis.map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs text-ls-blue-700 font-bold inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> {p.nom || "Devis"}</a>)}</div>}
       <div className="mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm p-3">
         <TitreSection>Validations (version {d.version || 1})</TitreSection>
         <Frise>
@@ -713,20 +714,20 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
           })}
         </Frise>
       </div>
-      <div className="flex flex-wrap gap-1.5 mt-3">
-        {session?.support && d.statut === "a_valider" && d.etape === 4 && <p className="w-full text-xs font-bold text-amber-800">Accord final réservé à M. ou Mme SOULAMA : le compte support ne peut pas le donner.</p>}
-        {peutModifier && <button onClick={onModifier} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">{d.statut === "renvoyee" ? "Corriger et renvoyer" : "Compléter / soumettre"}</button>}
+      <div className="flex flex-wrap gap-2 mt-3">
+        {session?.support && d.statut === "a_valider" && d.etape === 4 && <p className="w-full text-xs font-bold text-amber-800 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">Accord final réservé à M. ou Mme SOULAMA : le compte support ne peut pas le donner.</p>}
+        {peutModifier && <button onClick={onModifier} className="px-4 py-2 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-xs">{d.statut === "renvoyee" ? "Corriger et renvoyer" : "Compléter / soumettre"}</button>}
         {(d.demandeur?.uid === moi || ["TECH", "RAF", "DG"].includes(session.roleCaisse)) && ["brouillon", "renvoyee", "a_valider"].includes(d.statut) && d.etape <= 3 && (
-          <label className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">+ Devis<input type="file" accept="application/pdf,image/*" className="hidden" onChange={async (e) => {
+          <label className="px-4 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-bold cursor-pointer">+ Devis<input type="file" accept="application/pdf,image/*" className="hidden" onChange={async (e) => {
             const f = e.target.files?.[0]; if (!f) return;
             try { const p = await envoyerProforma(f); await lancer(onToast, "joindreDevisPieces", { id: d.id, devis: [{ ...p, nom: p.nom || "Devis" }] }, "Devis joint"); } catch (er) { onToast("❌ " + messageErreur(er), "err"); }
           }} /></label>
         )}
-        {!estPrestation(d) && (["CAISSE", "RAF", "DG", "TECH"].includes(session.roleCaisse) || session.support) && ["approuvee", "commandee"].includes(d.statut) && <button onClick={() => setAction("livraison")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> En livraison</button>}
-        {!estPrestation(d) && responsable && d.demandeur?.uid !== moi && ["approuvee", "commandee", "en_livraison", "recue_partielle"].includes(d.statut) && <button onClick={() => setAction("reception")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><PackageCheck className="w-3.5 h-3.5" /> Réception</button>}
-        {(responsable || d.demandeur?.uid === moi) && d.lignes.some((l) => (l.recue || 0) > (l.montee || 0)) && <button onClick={() => setAction("montage")} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold flex items-center gap-1"><Wrench className="w-3.5 h-3.5" /> Montage</button>}
-        {!d.paiement && estOuverte(d) && (gestion || (d.demandeur?.uid === moi && ["a_valider", "renvoyee"].includes(d.statut))) && <button onClick={() => setAction("annuler")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Annuler</button>}
-        {d.demandeur?.uid === moi && d.statut === "brouillon" && <button onClick={() => setAction("annuler")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Annuler</button>}
+        {!estPrestation(d) && (["CAISSE", "RAF", "DG", "TECH"].includes(session.roleCaisse) || session.support) && ["approuvee", "commandee"].includes(d.statut) && <button onClick={() => setAction("livraison")} className="px-4 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-bold flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> En livraison</button>}
+        {!estPrestation(d) && responsable && d.demandeur?.uid !== moi && ["approuvee", "commandee", "en_livraison", "recue_partielle"].includes(d.statut) && <button onClick={() => setAction("reception")} className="px-4 py-2 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-xs font-bold shadow-md flex items-center gap-1"><PackageCheck className="w-3.5 h-3.5" /> Réception</button>}
+        {(responsable || d.demandeur?.uid === moi) && d.lignes.some((l) => (l.recue || 0) > (l.montee || 0)) && <button onClick={() => setAction("montage")} className="px-4 py-2 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold shadow-md flex items-center gap-1"><Wrench className="w-3.5 h-3.5" /> Montage</button>}
+        {!d.paiement && estOuverte(d) && (gestion || (d.demandeur?.uid === moi && ["a_valider", "renvoyee"].includes(d.statut))) && <button onClick={() => setAction("annuler")} className="px-4 py-2 rounded-full bg-white border border-red-200 text-red-700 text-xs font-bold">Annuler</button>}
+        {d.demandeur?.uid === moi && d.statut === "brouillon" && <button onClick={() => setAction("annuler")} className="px-4 py-2 rounded-full bg-white border border-red-200 text-red-700 text-xs font-bold">Annuler</button>}
       </div>
       {d.paiement && <BlocJustificatif d={d} moi={moi} session={session} onToast={onToast} />}
       {d.receptions?.length > 0 && <div className="mt-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-3"><TitreSection compteur={d.receptions.length}>Réceptions</TitreSection>{d.receptions.map((r, k) => <div key={k} className="text-xs flex gap-2 py-1 border-t border-slate-100 first:border-0"><PackageCheck className="w-4 h-4 text-emerald-600 shrink-0" /><span>{formatDateHeure(r.at)} · BL {r.bl} · {r.par?.nom}{r.anomalies?.length ? ` · ⚠ ${r.anomalies.map((a) => `${a.quantite} non conforme(s) : ${a.motif}`).join(", ")}` : ""}</span></div>)}</div>}
@@ -755,12 +756,12 @@ function BlocJustificatif({ d, moi, session, onToast }) {
   const j = d.justificatif;
   const peut = !j && (d.demandeur?.uid === moi || ["TECH", "RAF", "DG"].includes(session?.roleCaisse));
   return (
-    <div className={`mt-3 rounded-xl border-2 p-3 ${j ? "border-emerald-300 bg-emerald-50" : "border-amber-400 bg-amber-50"}`}>
+    <div className={`mt-3 rounded-2xl border border-l-[5px] p-3 shadow-sm ${j ? "border-emerald-200 border-l-emerald-500 bg-emerald-50" : "border-amber-200 border-l-amber-500 bg-amber-50"}`}>
       <div className="text-xs font-bold uppercase mb-1">{j ? "✅ Pièce justificative" : "📎 Pièce justificative à joindre"}</div>
       {j?.sansRecu ? <div className="text-sm">Sans reçu — {j.motif} · {j.validation === "validee" ? "validé par la Direction" : "validation de la Direction attendue"}</div>
         : j ? <div className="text-sm"><b>{NATURES_JUSTIFICATIF[j.nature] || "Document"}</b> · {j.par?.nom} · {formatDateHeure(j.at)}{j.note ? ` · ${j.note}` : ""}{j.photo?.url && <> · <a href={j.photo.url} target="_blank" rel="noopener noreferrer" className="text-ls-blue-700 underline">voir</a></>}</div>
         : <div className="text-sm text-amber-900">La demande est payée : joignez la <b>facture</b>, le <b>reçu d'achat</b> ou le <b>reçu de prestation de service</b>. La preuve de transfert Wave n'est pas acceptée.</div>}
-      {peut && <button onClick={() => setOuvert(true)} className="mt-2 px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">Joindre la pièce justificative</button>}
+      {peut && <button onClick={() => setOuvert(true)} className="mt-2 px-4 py-2 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-xs">Joindre la pièce justificative</button>}
       {ouvert && <FenetreJustificatif d={d} onToast={onToast} onClose={() => setOuvert(false)} />}
     </div>
   );
@@ -783,23 +784,23 @@ function FenetreJustificatif({ d, onToast, onClose }) {
   };
   return (
     <Fenetre titre={`Pièce justificative — ${d.id}`} onClose={onClose}>
-      <label className="flex items-start gap-2 text-sm rounded-lg bg-amber-50 border border-amber-200 p-2 mb-2"><input type="checkbox" checked={sansRecu} onChange={(e) => setSansRecu(e.target.checked)} className="mt-1" />
+      <label className="flex items-start gap-2 text-sm rounded-xl bg-amber-50 border border-amber-200 p-2.5 mb-2"><input type="checkbox" checked={sansRecu} onChange={(e) => setSansRecu(e.target.checked)} className="mt-1" />
         <span><b>Pas de reçu</b> (dépannage sur la route, paiement sur place…) : indiquez le motif ; la Direction validera l'opération.</span></label>
       {sansRecu ? <Champ label="Motif d'absence de reçu" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ> : <>
         <Champ label="Document joint" requis>
           <div className="space-y-1.5">
             {Object.entries(NATURES_JUSTIFICATIF).map(([k, l]) => (
-              <label key={k} className={`flex items-center gap-2 text-sm rounded-lg border-2 p-2 ${nature === k ? "border-ls-blue-600 bg-ls-blue-50 font-bold" : "border-slate-200"}`}>
+              <label key={k} className={`flex items-center gap-2 text-sm rounded-xl border-2 p-2.5 cursor-pointer ${nature === k ? "border-ls-blue-500 bg-ls-blue-50 font-bold shadow-sm" : "border-slate-200 bg-white"}`}>
                 <input type="radio" name="natureJustifPdr" checked={nature === k} onChange={() => setNature(k)} className="w-4 h-4" /> {l}
               </label>
             ))}
           </div>
         </Champ>
-        <div className="rounded-lg bg-red-50 border-2 border-red-300 p-2 text-xs text-red-800 mb-2"><b>La preuve de transfert Wave n'est pas acceptée</b> comme pièce justificative : elle montre que l'argent a été envoyé, pas ce qu'il a payé.</div>
+        <div className="rounded-xl bg-red-50 border border-red-200 border-l-[5px] border-l-red-500 p-2.5 text-xs text-red-800 mb-2"><b>La preuve de transfert Wave n'est pas acceptée</b> comme pièce justificative : elle montre que l'argent a été envoyé, pas ce qu'il a payé.</div>
         <Champ label="Photo ou PDF du document" requis><input type="file" accept="image/*,application/pdf" onChange={(e) => setFichier(e.target.files?.[0] || null)} className="block w-full text-sm" /></Champ>
         <Champ label="Note"><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} placeholder="ex. Facture n° 0245 ETS SENE" /></Champ>
       </>}
-      <button disabled={envoi || !ok} onClick={go} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+      <button disabled={envoi || !ok} onClick={go} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }

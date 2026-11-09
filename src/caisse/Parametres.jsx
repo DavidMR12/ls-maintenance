@@ -2,7 +2,8 @@
 import Select from "../Select";
 import { EnTetePage } from "../habillage";
 import React, { useEffect, useState } from "react";
-import { Plus, Trash2, Save, Loader2, Lock, Users, Download, Pencil, Settings, MapPin, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, Save, Loader2, Lock, Users, Download, Pencil, Settings, MapPin, AlertTriangle, CreditCard, UtensilsCrossed, ShieldCheck, BellRing, Car, Disc3, Ruler, ListChecks } from "lucide-react";
+import EditeurListe from "../EditeurListe";
 import { ROLES, ROLE_COURT, validerConfig, norm, trierPersonnel, nomsProches, cleMotsTries, siteDuPersonnel, correspondRecherche } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
 import { commandeCaisse } from "./caisse-service";
@@ -174,13 +175,21 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
         <p className="text-xs text-slate-500">Le dernier type (« {c.types[c.types.length - 1]?.nom} ») sert de repli et ne peut pas être supprimé.</p>
       </Carte>
 
-      <Carte titre="Listes (une valeur par ligne)">
+      <Carte titre="Listes">
+        <p className="text-xs text-slate-500 -mt-1 flex items-center gap-1.5"><ListChecks className="w-3.5 h-3.5 text-ls-blue-500 shrink-0" />Toucher une valeur pour la modifier, la croix pour la retirer ; « + » ou Entrée pour ajouter.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {[["modes", "Modes de paiement"], ["postesRation", "Postes des rations (« Autre » est toujours proposé)"], ["postesHse", "Postes de dépense HSE (module HSE)"], ["destinatairesRepetition", "Alertes « achat répété » : noms des comptes prévenus (Direction technique, HSE)"], ["modeles", "Modèles de véhicules"], ["pneuMarques", "Marques de pneus"], ["pneuDims", "Dimensions de pneus"]].map(([k, l]) => (
-            <Champ key={k} label={l}>
-              <textarea rows={6} value={lignes(c[k])} onChange={(e) => maj((y) => { y[k] = e.target.value.split("\n"); })}
-                onBlur={() => maj((y) => { y[k] = versListe(lignes(y[k])); })} className={`${classeChamp} font-mono text-xs`} />
-            </Champ>
+          {[
+            ["modes", "Modes de paiement", "", CreditCard, "ex. Mobile money (Wave)"],
+            ["postesRation", "Postes des rations", "« Autre » est toujours proposé.", UtensilsCrossed, "ex. Superviseur"],
+            ["postesHse", "Postes de dépense HSE", "Module HSE.", ShieldCheck, "ex. EPI"],
+            ["destinatairesRepetition", "Alertes « achat répété »", "Noms des comptes prévenus (Direction technique, HSE).", BellRing, "Nom du compte"],
+            ["modeles", "Modèles de véhicules", "", Car, "ex. HOWO A7 420"],
+            ["pneuMarques", "Marques de pneus", "", Disc3, "ex. Michelin"],
+            ["pneuDims", "Dimensions de pneus", "", Ruler, "ex. 315/80 R22.5"],
+          ].map(([k, l, aide, I, ph]) => (
+            <EditeurListe key={k} titre={l} aide={aide} Icone={I} valeurs={c[k]} lectureSeule={ro} placeholder={ph} idListe={k}
+              suggestions={k === "destinatairesRepetition" ? [...new Set(utilisateurs.filter((u) => u.actif !== false).map((u) => u.nom).filter(Boolean))].sort() : []}
+              onChange={(v) => maj((y) => { y[k] = v; })} />
           ))}
         </div>
       </Carte>
@@ -191,10 +200,8 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
             <summary className="font-bold text-sm cursor-pointer">{f.fam || "Nouvelle famille"} <span className="ml-1 text-[11px] font-black rounded-full bg-ls-blue-50 text-ls-blue-800 px-2 py-0.5">{f.pieces.filter(Boolean).length}</span></summary>
             <div className="space-y-2 pt-2">
               <Champ label="Famille"><input value={f.fam} onChange={(e) => maj((y) => { y.catalogue[i].fam = e.target.value; })} className={classeChamp} /></Champ>
-              <Champ label="Pièces (une par ligne)">
-                <textarea rows={8} value={lignes(f.pieces)} onChange={(e) => maj((y) => { y.catalogue[i].pieces = e.target.value.split("\n"); })}
-                  onBlur={() => maj((y) => { y.catalogue[i].pieces = versListe(lignes(y.catalogue[i].pieces)); })} className={`${classeChamp} text-xs`} />
-              </Champ>
+              <EditeurListe titre="Pièces" valeurs={f.pieces} lectureSeule={ro} placeholder="ex. Filtre à huile" idListe={`cat-${i}`}
+                onChange={(v) => maj((y) => { y.catalogue[i].pieces = v; })} />
               {!ro && <button type="button" onClick={() => maj((y) => { y.catalogue.splice(i, 1); })} className="flex items-center gap-1 text-xs font-bold text-red-700"><Trash2 className="w-3.5 h-3.5" /> Supprimer la famille</button>}
             </div>
           </details>

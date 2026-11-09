@@ -1,7 +1,7 @@
 // Détail d'une demande : statut, actions permises, circuit, lignes, informations, photos, historique.
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
-import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare, Wallet, MapPin, CalendarDays, Truck } from "lucide-react";
+import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare, Wallet, MapPin, CalendarDays, Truck, AlertTriangle, Repeat, ExternalLink, Inbox, Paperclip } from "lucide-react";
 import { EnTeteFiche, EtapeFrise, Frise, GrilleInfos, HistoriqueFiche } from "../vuesFiche";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
@@ -32,7 +32,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   useEffect(() => (chargee ? undefined : suivreDemande(id, setSeule)), [id, !!chargee]);
   const d = chargee || seule;
 
-  const retour = <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> {libelleRetour}</button>;
+  const retour = <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> {libelleRetour}</button>;
   if (d === undefined) return <div className="space-y-4">{retour}<div className="text-center py-10"><Loader2 className="w-6 h-6 animate-spin mx-auto text-slate-400" /></div></div>;
   if (!d) return <div className="space-y-4">{retour}<p className="text-center text-slate-500 py-10">Demande introuvable.</p></div>;
 
@@ -45,22 +45,22 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   const manque = justificatifsManquants(d);
   const signe = (x) => (x ? `Joint par ${x.by?.nom || "—"} · ${formatDateHeure(x.at)}${x.note ? ` · ${x.note}` : ""}` : "");
   const boutons = [
-    peutValider(d, utilisateur, config) && !fournisseurManquant(d) && { k: "valider", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-emerald-600 text-white" },
+    peutValider(d, utilisateur, config) && !fournisseurManquant(d) && { k: "valider", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-md" },
     // Demande d'achat de la Maintenance : la RAF et la Direction valident aussi ici (décision transmise à la Maintenance)
-    peutValiderPdrEnCaisse(d, utilisateur) && { k: "validerPdr", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-emerald-600 text-white" },
-    peutRefuser(d, utilisateur, config) && { k: "refuser", label: "Refuser", icone: X, cls: "bg-red-600 text-white" },
+    peutValiderPdrEnCaisse(d, utilisateur) && { k: "validerPdr", label: `Valider${e ? ` — ${e.label}` : ""}`, icone: Check, cls: "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-md" },
+    peutRefuser(d, utilisateur, config) && { k: "refuser", label: "Refuser", icone: X, cls: "bg-gradient-to-r from-red-600 to-red-500 text-white shadow-md" },
     // Troisième choix (demande de la Direction du 18/10/2026) : la demande reste en suspens jusqu'à la réponse du demandeur
-    peutDemanderInfos(d, utilisateur, config) && { k: "infos", label: "Demander des informations", icone: HelpCircle, cls: "bg-purple-700 text-white" },
-    peutRepondreInfos(d, utilisateur) && { k: "repondre", label: "Fournir les informations demandées", icone: MessageSquare, cls: "bg-purple-700 text-white" },
-    peutPayer(d, utilisateur) && { k: "payer", label: acomptesDe(d).length ? `Payer le reste (${formatF(resteAPayer(d))})` : "Marquer payé", icone: Banknote, cls: "bg-ls-blue-700 text-white" },
+    peutDemanderInfos(d, utilisateur, config) && { k: "infos", label: "Demander des informations", icone: HelpCircle, cls: "bg-gradient-to-r from-purple-700 to-purple-500 text-white shadow-md" },
+    peutRepondreInfos(d, utilisateur) && { k: "repondre", label: "Fournir les informations demandées", icone: MessageSquare, cls: "bg-gradient-to-r from-purple-700 to-purple-500 text-white shadow-md" },
+    peutPayer(d, utilisateur) && { k: "payer", label: acomptesDe(d).length ? `Payer le reste (${formatF(resteAPayer(d))})` : "Marquer payé", icone: Banknote, cls: "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-md" },
     // Paiement partiel (SAF, 23/10/2026) : un ou plusieurs acomptes jusqu'au solde
-    peutPayer(d, utilisateur) && { k: "acompte", label: "Enregistrer un acompte", icone: Banknote, cls: "bg-purple-600 text-white" },
+    peutPayer(d, utilisateur) && { k: "acompte", label: "Enregistrer un acompte", icone: Banknote, cls: "bg-gradient-to-r from-purple-600 to-fuchsia-500 text-white shadow-md" },
     // Formation du 19/10/2026 (point 19) : juste à côté de « Marquer payé » ; la demande revient au demandeur
-    peutRefuserPaiement(d, utilisateur) && { k: "refusPaiement", label: "Refuser le paiement", icone: X, cls: "bg-red-600 text-white" },
-    peutJoindreRecuPaiement(d, utilisateur) && { k: "recuPaiement", label: aRecuPaiement(d) ? "Joindre un autre reçu de paiement" : "Joindre le reçu de paiement", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
-    peutJoindreJustificatif(d, utilisateur) && { k: "justificatif", label: "Joindre la pièce justificative", icone: Receipt, cls: "bg-ls-blue-700 text-white" },
-    peutModifier(d, utilisateur) && { k: "modifier", label: d.statut === "refuse" ? "Corriger et renvoyer" : infosEnAttente(d) ? "Modifier la demande" : "Modifier", icone: Pencil, cls: "bg-white border-2 border-slate-300 text-slate-700" },
-    peutAnnuler(d, utilisateur) && { k: "annuler", label: "Annuler la demande", icone: Trash2, cls: "bg-white border-2 border-slate-300 text-slate-700" },
+    peutRefuserPaiement(d, utilisateur) && { k: "refusPaiement", label: "Refuser le paiement", icone: X, cls: "bg-gradient-to-r from-red-600 to-red-500 text-white shadow-md" },
+    peutJoindreRecuPaiement(d, utilisateur) && { k: "recuPaiement", label: aRecuPaiement(d) ? "Joindre un autre reçu de paiement" : "Joindre le reçu de paiement", icone: Receipt, cls: "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-md" },
+    peutJoindreJustificatif(d, utilisateur) && { k: "justificatif", label: "Joindre la pièce justificative", icone: Receipt, cls: "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-md" },
+    peutModifier(d, utilisateur) && { k: "modifier", label: d.statut === "refuse" ? "Corriger et renvoyer" : infosEnAttente(d) ? "Modifier la demande" : "Modifier", icone: Pencil, cls: "bg-white border border-slate-200 text-slate-700 shadow-sm" },
+    peutAnnuler(d, utilisateur) && { k: "annuler", label: "Annuler la demande", icone: Trash2, cls: "bg-white border border-slate-200 text-slate-700 shadow-sm" },
   ].filter(Boolean);
 
   const toutesPhotos = [
@@ -87,7 +87,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     <div className="space-y-4">
       {retour}
       {alerteAchatMaintenance(d) && (
-        <div className="rounded-xl px-4 py-2.5 text-sm font-black text-white" style={{ backgroundColor: COULEUR_ALERTE_MAINTENANCE }}>{TEXTE_ALERTE_MAINTENANCE}</div>
+        <div className="rounded-2xl px-4 py-3 text-sm font-black text-white shadow-md flex items-center gap-2" style={{ backgroundColor: COULEUR_ALERTE_MAINTENANCE }}><AlertTriangle className="w-5 h-5 shrink-0" />{TEXTE_ALERTE_MAINTENANCE}</div>
       )}
       {/* En-tête de la fiche (habillage du 09/11/2026) : mêmes informations qu'avant */}
       <EnTeteFiche Icone={Wallet} surTitre={d.typeNom || t.nom} numero={d.num} montant={formatF(d.total)} montantLibelle="Total" couleur={couleur}
@@ -102,28 +102,29 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           </div>
         )}
         {sansRecuEnAttente(d) && (
-          <div className="rounded-lg border-2 border-amber-400 bg-amber-50 p-2 text-sm text-amber-900">
+          <div className="rounded-xl border border-amber-300 border-l-[5px] border-l-amber-500 bg-amber-50 p-2.5 text-sm text-amber-900">
             <b>Sans reçu</b> — {d.justificatif.motif} ({d.justificatif.by?.nom}). Validation manuelle de la Direction attendue.
             {(utilisateur?.roles || []).includes("DG") && <div className="flex gap-2 mt-1.5">
-              <button disabled={!online} onClick={async () => { try { await commandeCaisse("deciderSansRecuDemande", { id: d.id, decision: "valider" }); onToast("Opération sans reçu validée"); } catch (e) { onToast("❌ " + messageErreur(e), "err"); } }} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Valider sans reçu</button>
-              <button disabled={!online} onClick={async () => { const m = window.prompt("Motif du refus (le justificatif sera de nouveau attendu)"); if (!m) return; try { await commandeCaisse("deciderSansRecuDemande", { id: d.id, decision: "refuser", note: m }); onToast("Refusé : justificatif attendu"); } catch (e) { onToast("❌ " + messageErreur(e), "err"); } }} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">Refuser</button>
+              <button disabled={!online} onClick={async () => { try { await commandeCaisse("deciderSansRecuDemande", { id: d.id, decision: "valider" }); onToast("Opération sans reçu validée"); } catch (e) { onToast("❌ " + messageErreur(e), "err"); } }} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-xs font-bold shadow-sm">Valider sans reçu</button>
+              <button disabled={!online} onClick={async () => { const m = window.prompt("Motif du refus (le justificatif sera de nouveau attendu)"); if (!m) return; try { await commandeCaisse("deciderSansRecuDemande", { id: d.id, decision: "refuser", note: m }); onToast("Refusé : justificatif attendu"); } catch (e) { onToast("❌ " + messageErreur(e), "err"); } }} className="px-3 py-1.5 rounded-full bg-white border border-red-300 text-red-700 text-xs font-bold">Refuser</button>
             </div>}
           </div>
         )}
         {d.justificatif?.sansRecu && d.justificatif.validation === "validee" && <div className="text-xs text-emerald-800">Sans reçu validé par {d.justificatif.validePar?.nom} — {d.justificatif.motif}</div>}
         {d.statut === "annule" && d.annulation && <div className="text-sm">Annulée par {d.annulation.by?.nom}{d.annulation.motif ? ` · ${d.annulation.motif}` : ""}</div>}
         {d.statut === "valide" && (acomptesDe(d).length > 0 || recusDe(d).length > 0) && (
-          <div className="rounded-xl border-2 p-3 space-y-2" style={{ borderColor: "#B05CE0", backgroundColor: "#B05CE00F" }}>
+          <div className="rounded-2xl border p-3 space-y-2" style={{ borderColor: "#B05CE066", backgroundColor: "#B05CE00F" }}>
+            <div className="h-2 rounded-full bg-white overflow-hidden ring-1 ring-purple-100"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style={{ width: `${d.total ? Math.min(100, (montantPaye(d) / d.total) * 100) : 0}%` }} /></div>
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div><div className="text-[11px] font-bold uppercase text-slate-500">Total</div><div className="font-black">{formatF(d.total)}</div></div>
-              <div><div className="text-[11px] font-bold uppercase text-slate-500">Déjà payé</div><div className="font-black text-emerald-700">{formatF(montantPaye(d))}</div></div>
-              <div><div className="text-[11px] font-bold uppercase text-slate-500">Reste à payer</div><div className="font-black" style={{ color: resteAPayer(d) ? "#8E2BC4" : "#00B050" }}>{formatF(resteAPayer(d))}</div></div>
+              <div className="rounded-xl bg-white border border-slate-200 py-1.5"><div className="text-[10px] font-bold uppercase text-slate-500">Total</div><div className="font-black text-sm">{formatF(d.total)}</div></div>
+              <div className="rounded-xl bg-white border border-slate-200 py-1.5"><div className="text-[10px] font-bold uppercase text-slate-500">Déjà payé</div><div className="font-black text-sm text-emerald-700">{formatF(montantPaye(d))}</div></div>
+              <div className="rounded-xl bg-white border border-slate-200 py-1.5"><div className="text-[10px] font-bold uppercase text-slate-500">Reste à payer</div><div className="font-black" style={{ color: resteAPayer(d) ? "#8E2BC4" : "#00B050" }}>{formatF(resteAPayer(d))}</div></div>
             </div>
             {acomptesDe(d).length > 0 && (
               <div className="space-y-1">
                 <div className="text-xs font-black uppercase text-slate-600">Acomptes</div>
                 {acomptesDe(d).map((a, i) => (
-                  <div key={a.id || i} className="text-xs bg-white rounded-lg border border-slate-200 px-2 py-1.5">
+                  <div key={a.id || i} className="text-xs bg-white rounded-xl border border-slate-200 border-l-4 border-l-purple-400 px-2.5 py-1.5">
                     <b>{i + 1}. {String(a.date || "").split("-").reverse().join("/")} · {formatF(a.montant)}</b> · {a.mode}{a.ref ? ` · réf. ${a.ref}` : ""} · {a.by?.nom}{a.solde ? " · solde" : ""}
                     <div className="flex flex-wrap gap-1.5 mt-0.5">{(a.recus || []).length ? a.recus.map((r, k) => <a key={k} href={r.url} target="_blank" rel="noreferrer" className="text-ls-blue-700 font-bold underline">{r.pdf ? "📄" : "🖼"} Reçu {k + 1}</a>) : <span className="text-amber-700 font-bold">Reçu à joindre</span>}</div>
                   </div>
@@ -137,8 +138,8 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         )}
         {d.statut === "valide" && (
           <div className="flex flex-wrap gap-3 text-sm font-bold">
-            {d.paiement ? <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800"><Check className="w-4 h-4" /> Payé le {formatDateHeure(d.paiement.at)}</span>
-              : <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-800"><Banknote className="w-4 h-4" /> À payer{d.executantNom ? ` par ${d.executantNom}` : ""}</span>}
+            {d.paiement ? <span className="flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800"><Check className="w-4 h-4" /> Payé le {formatDateHeure(d.paiement.at)}</span>
+              : <span className="flex items-center gap-1 px-3 py-1 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-800"><Banknote className="w-4 h-4" /> À payer{d.executantNom ? ` par ${d.executantNom}` : ""}</span>}
           </div>
         )}
         {estDemandeMaintenance(d) && d.sansProforma && !estRepriseMaintenance(d) && (
@@ -152,13 +153,13 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       {d.infos?.echanges?.length > 0 && <EchangesInfos d={d} onZoom={setZoom} />}
       {estRepriseMaintenance(d) && <OrigineMaintenance o={d.origine} onZoom={setZoom} />}
       {d.origine?.type === "lot_rations" && (
-        <a href="/?module=pointage" className="block rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 p-3 text-sm font-bold text-ls-blue-800">
+        <a href="/?module=pointage" className="flex items-start gap-2 rounded-2xl bg-ls-blue-50 border border-ls-blue-200 shadow-sm p-3 text-sm font-bold text-ls-blue-800"><ExternalLink className="w-4 h-4 mt-0.5 shrink-0" />
           🍽 Lot de rations : le reçu sur site, les émargements et le reliquat se suivent dans Pointage &gt; Rations &gt; Remise sur site.
         </a>
       )}
       {d.repetition?.achats?.length > 0 && (
-        <div className="rounded-xl border-2 border-orange-300 bg-orange-50 p-3 text-sm text-orange-900 space-y-1">
-          <b>Achat répété ({d.repetition.jours} jours)</b>
+        <div className="rounded-2xl border border-orange-200 border-l-[5px] border-l-orange-500 bg-orange-50 p-3 text-sm text-orange-900 space-y-1">
+          <b className="flex items-center gap-1.5"><Repeat className="w-4 h-4" />Achat répété ({d.repetition.jours} jours)</b>
           {d.repetition.achats.map((r, i) => <div key={i}>• {texteRepetition(r)}</div>)}
           <div><b>Motif :</b> {d.repetition.motif || "non indiqué (achat saisi dans la Maintenance)"}</div>
         </div>
@@ -166,24 +167,24 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
 
       {/* Point 6 : simple information, la validation reste possible ; le paiement Wave attendra un approvisionnement */}
       {(d.statut === "attente" || (d.statut === "valide" && !d.paiement)) && compteDuMode(d.mode) === "wave" && soldeWaveInsuffisant(soldeWave, d.total) && (
-        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="rounded-2xl border border-amber-200 border-l-[5px] border-l-amber-500 bg-amber-50 p-3 text-sm text-amber-900">
           <b>Solde Wave insuffisant</b> ({formatF(soldeWave)}).{" "}
           {d.statut === "attente" ? "Vous pouvez valider quand même ; le paiement attendra un approvisionnement." : "Le paiement par Wave attend un approvisionnement."}
         </div>
       )}
       {doublons.length > 0 && (
-        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
-          <b>Alerte rations</b>
+        <div className="rounded-2xl border border-amber-200 border-l-[5px] border-l-amber-500 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
+          <b className="flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" />Alerte rations</b>
           {doublons.map((m) => <div key={m}>• {m}</div>)}
         </div>
       )}
       {d.origine?.pdr && d.statut === "attente" && (
-        <a href={`/?module=maintenance&vue=pieces&pdr=${encodeURIComponent(d.origine.pdr)}`} className="block rounded-xl bg-ls-blue-50 border-2 border-ls-blue-200 p-3 text-sm font-bold text-ls-blue-800">
+        <a href={`/?module=maintenance&vue=pieces&pdr=${encodeURIComponent(d.origine.pdr)}`} className="flex items-start gap-2 rounded-2xl bg-ls-blue-50 border border-ls-blue-200 shadow-sm p-3 text-sm font-bold text-ls-blue-800"><ExternalLink className="w-4 h-4 mt-0.5 shrink-0" />
           🔧 Ouvrir la demande d'achat {d.origine.pdr} dans la Maintenance (ticket de la panne, renvoi pour correction…)
         </a>
       )}
       {accordFinalPdrReserve(d, utilisateur) && (
-        <div className="rounded-xl bg-amber-50 border-2 border-amber-300 p-3 text-sm text-amber-900">
+        <div className="rounded-2xl bg-amber-50 border border-amber-200 border-l-[5px] border-l-amber-500 p-3 text-sm text-amber-900">
           <b>Accord final réservé à M. ou Mme SOULAMA.</b> Le compte support ne peut pas le donner : ils voient le bouton « Valider » ici (Caisse) et dans Maintenance &gt; Demandes d'achat.
         </div>
       )}
@@ -204,11 +205,11 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {boutons.filter((b) => !(boutons.some((x) => ["valider", "validerPdr"].includes(x.k)) && ["valider", "validerPdr", "refuser", "infos"].includes(b.k))).map((b) => (
             <button key={b.k} disabled={!online} onClick={() => (b.k === "modifier" ? onModifier(d) : setAction(b.k))}
-              className={`flex items-center justify-center gap-2 py-3 px-3 rounded-lg font-bold text-sm disabled:opacity-40 ${b.cls}`}>
+              className={`flex items-center justify-center gap-2 py-3 px-3 rounded-xl font-bold text-sm disabled:opacity-40 ${b.cls}`}>
               <b.icone className="w-4 h-4 shrink-0" /> <span className="truncate">{b.label}</span>
             </button>
           ))}
-          {!online && <p className="text-xs text-ls-orange-700 font-bold sm:col-span-2">Connexion Internet requise pour agir sur une demande.</p>}
+          {!online && <p className="text-xs text-ls-orange-700 font-bold sm:col-span-2 rounded-xl bg-ls-orange-50 border border-ls-orange-200 px-3 py-2">Connexion Internet requise pour agir sur une demande.</p>}
         </div>
       )}
 
@@ -273,7 +274,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             ))}
             {d.frais > 0 && <tr className="text-slate-500"><td className="py-2 px-2" colSpan={avecEngins ? 2 : 1}>Frais de transfert</td><td className="py-2 px-2 text-right whitespace-nowrap">{formatF(d.frais)}</td></tr>}
             <tr><td colSpan={avecEngins ? 3 : 2} className="pt-2">
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-ls-blue-700 text-white font-black px-3 py-2.5"><span>Total à décaisser</span><span className="text-base whitespace-nowrap">{formatF(d.total)}</span></div>
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black px-3 py-3 shadow-md"><span>Total à décaisser</span><span className="text-base whitespace-nowrap">{formatF(d.total)}</span></div>
             </td></tr>
           </tbody>
         </table>
@@ -283,15 +284,15 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         <Carte titre={d.groupe.some((p) => p.lib) ? `Détail du transport (${d.groupe.length} ligne${d.groupe.length > 1 ? "s" : ""})` : `Paiement groupé (${d.groupe.length} personnes)`}>
           <table className="w-full text-sm">
             {d.groupe.some((p) => p.lib) && (
-              <thead><tr className="text-left text-[11px] uppercase text-slate-500"><th className="pr-2">Libellé</th><th className="pr-2">Chauffeur</th><th className="pr-2">N° Wave</th><th className="text-right">Montant</th></tr></thead>
+              <thead><tr className="text-left text-[10.5px] uppercase tracking-wide text-ls-blue-800 bg-ls-blue-50"><th className="py-1.5 px-2 rounded-l-lg">Libellé</th><th className="py-1.5 pr-2">Chauffeur</th><th className="py-1.5 pr-2">N° Wave</th><th className="py-1.5 px-2 text-right rounded-r-lg">Montant</th></tr></thead>
             )}
             <tbody>
               {d.groupe.map((p, i) => (
-                <tr key={i} className="border-b border-slate-100">
-                  {d.groupe.some((x) => x.lib) && <td className="py-1.5 pr-2">{p.lib || "—"}</td>}
-                  <td className="py-1.5 pr-2">{p.nom}</td>
+                <tr key={i} className="border-b border-slate-100 last:border-0 odd:bg-slate-50/60">
+                  {d.groupe.some((x) => x.lib) && <td className="py-1.5 px-2">{p.lib || "—"}</td>}
+                  <td className="py-1.5 pr-2 font-medium">{p.nom}</td>
                   <td className="py-1.5 pr-2 font-mono text-xs text-slate-600 whitespace-nowrap">{p.wave || "—"}</td>
-                  <td className="py-1.5 text-right whitespace-nowrap">{formatF(p.montant)}</td>
+                  <td className="py-1.5 px-2 text-right whitespace-nowrap font-bold">{formatF(p.montant)}</td>
                 </tr>
               ))}
             </tbody>
@@ -324,7 +325,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
               </button>
             ))}
           </div>
-        ) : <p className="text-xs text-slate-500">Aucune photo.</p>}
+        ) : <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-xs text-slate-500"><Inbox className="w-6 h-6 mx-auto text-slate-300 mb-1" />Aucune photo.</p>}
       </Carte>
 
       <Carte titre="Historique">
@@ -520,19 +521,19 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       )}
       {action === "justificatif" && (
         <>
-          <label className="flex items-start gap-2 text-sm rounded-lg bg-amber-50 border border-amber-200 p-2"><input type="checkbox" checked={sansRecu} onChange={(e) => setSansRecu(e.target.checked)} className="mt-1" />
+          <label className="flex items-start gap-2 text-sm rounded-xl bg-amber-50 border border-amber-200 p-2.5"><input type="checkbox" checked={sansRecu} onChange={(e) => setSansRecu(e.target.checked)} className="mt-1" />
             <span><b>Pas de reçu</b> (dépannage sur la route, paiement sur place…) : indiquez le motif ci-dessous ; la Direction validera l’opération.</span></label>
           {sansRecu ? <Champ label="Motif d’absence de reçu" requis><input value={note} onChange={(ev) => setNote(ev.target.value)} className={classeChamp} placeholder="ex. soudure sur la route entre Bouaké et Korhogo, payée sur place" /></Champ> : <>
           <Champ label="Document joint" requis>
             <div className="space-y-1.5">
               {Object.entries(NATURES_JUSTIFICATIF).map(([k, l]) => (
-                <label key={k} className={`flex items-center gap-2 text-sm rounded-lg border-2 p-2 ${natureJustif === k ? "border-ls-blue-600 bg-ls-blue-50 font-bold" : "border-slate-200"}`}>
+                <label key={k} className={`flex items-center gap-2 text-sm rounded-xl border-2 p-2.5 cursor-pointer ${natureJustif === k ? "border-ls-blue-500 bg-ls-blue-50 font-bold shadow-sm" : "border-slate-200 bg-white"}`}>
                   <input type="radio" name="natureJustif" checked={natureJustif === k} onChange={() => setNatureJustif(k)} className="w-4 h-4" /> {l}
                 </label>
               ))}
             </div>
           </Champ>
-          <div className="rounded-lg bg-red-50 border-2 border-red-300 p-2 text-xs text-red-800"><b>La preuve de transfert Wave n'est pas acceptée</b> comme pièce justificative : elle montre que l'argent a été envoyé, pas ce qu'il a payé. Joignez la facture ou le reçu remis par le fournisseur ou le prestataire.</div>
+          <div className="rounded-xl bg-red-50 border border-red-200 border-l-[5px] border-l-red-500 p-2.5 text-xs text-red-800"><b>La preuve de transfert Wave n'est pas acceptée</b> comme pièce justificative : elle montre que l'argent a été envoyé, pas ce qu'il a payé. Joignez la facture ou le reçu remis par le fournisseur ou le prestataire.</div>
           {fichierPhoto(natureJustif ? `Photo : ${NATURES_JUSTIFICATIF[natureJustif].toLowerCase()}` : "Photo de la facture ou du reçu", true)}
           {articles && (
             <Champ label="Photo des articles achetés" requis>
@@ -553,7 +554,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       )}
       {action === "repondre" && (
         <>
-          {question && <div className="rounded-lg bg-purple-50 border border-purple-200 p-2 text-sm"><b>{question.by?.nom}</b> demande : {question.texte}</div>}
+          {question && <div className="rounded-xl bg-purple-50 border border-purple-200 p-2.5 text-sm"><b>{question.by?.nom}</b> demande : {question.texte}</div>}
           <Champ label="Votre réponse" requis>
             <textarea value={note} onChange={(ev) => setNote(ev.target.value)} rows={3} className={classeChamp} />
           </Champ>
@@ -567,11 +568,11 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       )}
       <div className="flex gap-2 pt-1">
         <button onClick={confirmer} disabled={!!enCours}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-black text-white disabled:opacity-50 ${action === "refuser" || action === "annuler" ? "bg-red-600" : action === "infos" || action === "repondre" ? "bg-purple-700" : "bg-emerald-600"}`}>
+          className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-black text-white shadow-md disabled:opacity-50 bg-gradient-to-r ${action === "refuser" || action === "annuler" || action === "refusPaiement" ? "from-red-600 to-red-500" : action === "infos" || action === "repondre" ? "from-purple-700 to-purple-500" : "from-emerald-600 to-emerald-500"}`}>
           {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
           {{ valider: "Valider", refuser: "Refuser", payer: "Confirmer le paiement", acompte: "Enregistrer l'acompte", recuPaiement: "Enregistrer", justificatif: "Enregistrer", annuler: "Annuler la demande", infos: "Envoyer la demande", repondre: "Envoyer" }[action]}
         </button>
-        <button onClick={onClose} disabled={!!enCours} className="px-4 py-3 rounded-lg border-2 border-slate-300 font-bold text-slate-700">Fermer</button>
+        <button onClick={onClose} disabled={!!enCours} className="px-4 py-3 rounded-xl bg-white border border-slate-200 shadow-sm font-bold text-slate-700">Fermer</button>
       </div>
       {enCours && <p className="text-xs text-slate-600">{enCours}</p>}
     </Fenetre>
@@ -582,15 +583,15 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
 function EchangesInfos({ d, onZoom }) {
   const attente = infosEnAttente(d);
   return (
-    <div className={`rounded-xl border-2 p-3 text-sm space-y-2 ${attente ? "border-purple-400 bg-purple-50" : "border-slate-200 bg-white"}`}>
-      <b className="text-purple-900">{attente ? "❓ En attente d’informations du demandeur — validation suspendue" : "Informations complémentaires"}</b>
+    <div className={`rounded-2xl border p-3 text-sm space-y-2 shadow-sm ${attente ? "border-purple-300 border-l-[5px] border-l-purple-500 bg-purple-50" : "border-slate-200 bg-white"}`}>
+      <b className="text-purple-900 flex items-center gap-1.5"><MessageSquare className="w-4 h-4 shrink-0" />{attente ? "❓ En attente d’informations du demandeur — validation suspendue" : "Informations complémentaires"}</b>
       {d.infos.echanges.map((x, i) => (
-        <div key={i} className={`rounded-lg p-2 ${x.sorte === "question" ? "bg-white border border-purple-200" : "bg-emerald-50 border border-emerald-200"}`}>
+        <div key={i} className={`rounded-2xl p-2.5 ${x.sorte === "question" ? "bg-white border border-purple-200 mr-6 rounded-tl-md" : "bg-emerald-50 border border-emerald-200 ml-6 rounded-tr-md"}`}>
           <div className="text-[11px] text-slate-500">{x.sorte === "question" ? "Question" : "Réponse"} de <b>{x.by?.nom || "—"}</b> · {formatDateHeure(x.at)}{x.etape ? ` · ${x.etape}` : ""}</div>
           {x.texte && <div className="whitespace-pre-wrap">{x.texte}</div>}
           {x.photos?.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-1">
-              {x.photos.map((p) => <button key={p.id || p.url} onClick={() => onZoom(p.url)}><img src={p.url} alt="" className="w-16 h-16 object-cover rounded border" /></button>)}
+              {x.photos.map((p) => <button key={p.id || p.url} onClick={() => onZoom(p.url)}><img src={p.url} alt="" className="w-16 h-16 object-cover rounded-xl ring-1 ring-slate-200" /></button>)}
             </div>
           )}
         </div>
@@ -602,8 +603,8 @@ function EchangesInfos({ d, onZoom }) {
 /** Achat repris automatiquement du module Maintenance : qui l'a saisi, et la pièce jointe à la saisie */
 function OrigineMaintenance({ o, onZoom }) {
   return (
-    <div className="rounded-xl border-2 border-purple-200 bg-purple-50 p-3 text-sm text-purple-950 space-y-1">
-      <b>Achat saisi dans le module Maintenance</b>
+    <div className="rounded-2xl border border-purple-200 border-l-[5px] border-l-purple-500 bg-purple-50 p-3 text-sm text-purple-950 space-y-1 shadow-sm">
+      <b className="flex items-center gap-1.5"><Paperclip className="w-4 h-4" />Achat saisi dans le module Maintenance</b>
       <div>{o.typeNom} · saisi par <b>{o.maintenancier || "—"}</b>{o.saisieLe ? ` le ${formatDateHeure(o.saisieLe)}` : ""}</div>
       {(o.payePar || o.modeMaintenance) && <div>Payé par : {o.payePar || "—"}{o.modeMaintenance ? ` · ${o.modeMaintenance}` : ""}</div>}
       {o.ot && <div>Ordre de travail : {o.ot}</div>}
@@ -613,7 +614,7 @@ function OrigineMaintenance({ o, onZoom }) {
         passer par la Maintenance : la demande suit tant que cet accord n’est pas donné.
       </div>
       {o.photo && (
-        <button onClick={() => onZoom(o.photo)} className="text-xs font-bold text-purple-800 underline">Voir la photo jointe à la saisie (facture, reçu ou devis)</button>
+        <button onClick={() => onZoom(o.photo)} className="mt-1 px-3 py-1.5 rounded-full bg-white border border-purple-200 text-xs font-bold text-purple-800">Voir la photo jointe à la saisie (facture, reçu ou devis)</button>
       )}
     </div>
   );
