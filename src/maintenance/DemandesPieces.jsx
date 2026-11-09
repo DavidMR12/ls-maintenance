@@ -11,6 +11,8 @@ import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2, ScanLine, ShoppingCart, MapPin, User, Download } from "lucide-react";
 import { EnTeteFiche, EtapeFrise, Frise, HistoriqueFiche, TitreSection } from "../vuesFiche";
+import { EnTetePage, Bandeau } from "../habillage";
+import { BookOpen, Info, Hammer } from "lucide-react";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
@@ -62,8 +64,8 @@ function CarteAchat({ d, session, onOuvrir }) {
   const valides = new Set(visasValables(d).map((v) => v.etape));
   const enCours = d.statut === "a_valider" ? ETAPES.find((e) => e.niveau === d.etape) : null;
   return (
-    <button onClick={onOuvrir} className={`w-full text-left rounded-xl bg-white shadow-sm border-2 overflow-hidden flex ${aMoi ? "border-emerald-500" : "border-slate-200"}`}>
-      <div className="w-2 shrink-0" style={{ background: couleur }} />
+    <button onClick={onOuvrir} className={`w-full text-left rounded-2xl bg-white shadow-sm hover:shadow-md transition-shadow border overflow-hidden flex ${aMoi ? "border-emerald-500 ring-2 ring-emerald-100" : "border-slate-200"}`}>
+      <div className="w-1.5 shrink-0" style={{ background: couleur }} />
       <div className="flex-1 min-w-0 p-3 space-y-1.5">
         {aMoi && <div className="inline-block px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-black">✅ À VOUS DE VALIDER</div>}
         <div className="flex items-start justify-between gap-2">
@@ -72,8 +74,9 @@ function CarteAchat({ d, session, onOuvrir }) {
             <div className="text-xs text-slate-600 truncate">{d.id} · {d.site} · {d.lignes?.length || 0} ligne(s) · {d.demandeur?.nom}</div>
             <div className="text-xs truncate">{chauffeursDe(d).length > 1 ? "Chauffeurs" : "Chauffeur"} : {d.chauffeur ? <b>{d.chauffeur}</b> : <span className="text-slate-400 italic">non renseigné</span>}</div>
           </div>
-          <div className="text-right shrink-0"><div className="text-lg font-black text-slate-900">{formatF(totalDemande(d))}</div><Pastille d={d} /></div>
+          <div className="text-right shrink-0"><div className="text-lg font-black text-slate-900 whitespace-nowrap">{formatF(totalDemande(d))}</div></div>
         </div>
+        <div><Pastille d={d} /></div>
         {d.lignes?.length > 0 && <div className="text-xs text-slate-700 truncate">{d.lignes.slice(0, 3).map((l) => `${l.qte} × ${l.designation}`).join(" · ")}{d.lignes.length > 3 ? " …" : ""}</div>}
         {etapes.length > 0 && ["a_valider", "approuvee", "commandee", "en_livraison", "recue_partielle", "recue", "montee", "cloturee"].includes(d.statut) && (
           <div className="flex flex-wrap gap-1">
@@ -133,43 +136,50 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
       <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xl font-black text-ls-blue-700">Demandes d'achat</h2>
-        <div className="flex gap-1.5">
-          <button onClick={() => setReferentiel(true)} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">Référentiel des pièces</button>
-          <button onClick={() => setForm({ typeDemande: "pieces" })} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-4 h-4" /> Nouvelle</button>
-        </div>
+      {/* Habillage du 09/11/2026 : en-tête de page, bandeau des chiffres, onglets en segments (mêmes données et filtres) */}
+      <EnTetePage Icone={ShoppingCart} titre="Demandes d'achat" sousTitre="Pièces, pneus, consommables, outillage"
+        action={<div className="flex gap-1.5 shrink-0">
+          <button onClick={() => setReferentiel(true)} title="Référentiel des pièces" className="px-2.5 sm:px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-ls-blue-800 text-sm font-bold flex items-center gap-1.5 shadow-sm"><BookOpen className="w-4 h-4" /><span className="hidden sm:inline">Référentiel des pièces</span></button>
+          <button onClick={() => setForm({ typeDemande: "pieces" })} className="px-3.5 py-2.5 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white text-sm font-black flex items-center gap-1.5 shadow-md"><Plus className="w-4 h-4" /> Nouvelle</button>
+        </div>} />
+      <div className="flex items-center gap-2.5 rounded-2xl bg-amber-50 border border-amber-200 px-3 py-2">
+        <Info className="w-4 h-4 text-amber-600 shrink-0" />
+        <p className="text-xs text-amber-900 flex-1 min-w-0">Main-d'œuvre, lavage, prestations externes : demande dans la <b>Caisse</b> (service Maintenance, « Prestation de service »).</p>
       </div>
-      <p className="text-xs text-slate-500">Seul point d'entrée des achats de la Maintenance : pièces, pneus, consommables, outillage, prestations. La Caisse reçoit la même demande, avec le même numéro.</p>
-      <p className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2">Main-d'œuvre, lavage et prestations externes : la demande se fait dans la <b>Caisse</b> (service Maintenance, type « Prestation de service »). Ici : achats de pièces, pneus et consommables.</p>
-      {duType("prestation").length > 0 && <div className="grid grid-cols-2 gap-2">
-        {[["pieces", "🔩 Achats de pièces"], ["prestation", "🛠 Anciennes prestations"]].map(([k, l]) => { const c = compteurs(k); return (
-          <button key={k} onClick={() => setType(k)} className={`text-left rounded-xl border-2 px-3 py-2 ${type === k ? "border-ls-orange-500 bg-ls-orange-50" : "border-slate-200 bg-white"}`}>
-            <div className={`text-sm font-black ${type === k ? "text-ls-orange-800" : "text-slate-700"}`}>{l}</div>
-            <div className="text-[11px] text-slate-600">À approuver par moi : <b>{c.aMoi}</b> · en cours : <b>{c.enCours}</b> · payées : <b>{c.payees}</b></div>
+      {duType("prestation").length > 0 && <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-200/70">
+        {[["pieces", Wrench, "Achats de pièces"], ["prestation", Hammer, "Anciennes prestations"]].map(([k, I, l]) => { const c = compteurs(k); return (
+          <button key={k} onClick={() => setType(k)} className={`text-left rounded-xl px-3 py-2 transition-colors ${type === k ? "bg-white shadow-sm" : "hover:bg-white/50"}`}>
+            <div className={`text-sm font-black flex items-center gap-1.5 ${type === k ? "text-ls-blue-800" : "text-slate-600"}`}><I className="w-4 h-4" />{l}</div>
+            <div className="text-[11px] text-slate-500">À moi <b className="text-slate-700">{c.aMoi}</b> · en cours <b className="text-slate-700">{c.enCours}</b> · payées <b className="text-slate-700">{c.payees}</b></div>
           </button>
         ); })}
       </div>}
-      <div className="flex gap-1.5">
-        {[["moi", `À approuver par moi (${aMoi.length})`], ["mes", "Mes demandes"], ["toutes", "Toutes"]].map(([k, l]) => (
-          <button key={k} onClick={() => setOnglet(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${onglet === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
-        ))}
-      </div>
       {/* Vue d'ensemble (demande du 23/10/2026 : demandes plus visibles, pas une simple ligne) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {[["À valider par moi", aMoi.length, "bg-emerald-600", () => setOnglet("moi")],
-          ["En validation", demandesType.filter((d) => d.statut === "a_valider").length, "bg-amber-500", () => setOnglet("toutes")],
-          ["Approuvées (à payer / en cours)", demandesType.filter((d) => ["approuvee", "commandee", "en_livraison", "recue_partielle"].includes(d.statut)).length, "bg-ls-blue-700", () => setOnglet("toutes")],
-          ["Renvoyées / refusées", demandesType.filter((d) => ["renvoyee", "refusee"].includes(d.statut)).length, "bg-red-600", () => setOnglet("toutes")]].map(([l, n, c, f]) => (
-          <button key={l} onClick={f} className={`rounded-xl ${c} text-white p-3 text-left shadow`}>
-            <div className="text-2xl font-black">{n}</div><div className="text-[11px] font-bold uppercase leading-tight opacity-95">{l}</div>
-          </button>
-        ))}
-      </div>
-      <div className="text-sm font-bold text-slate-600">{liste.length} demande(s)</div>
+      <Bandeau>
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-white/10">
+          {[["moi", "À approuver", aMoi.length], ["mes", "Mes demandes", null], ["toutes", "Toutes", null]].map(([k, l, n]) => (
+            <button key={k} onClick={() => setOnglet(k)} className={`px-2 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 whitespace-nowrap ${onglet === k ? "bg-white text-ls-blue-800 shadow" : "text-white/85 hover:bg-white/10"}`}>
+              {l}{n != null && <span className={`min-w-[20px] px-1.5 rounded-full text-[11px] ${n ? "bg-ls-orange-500 text-white" : onglet === k ? "bg-slate-100 text-slate-500" : "bg-white/20"}`}>{n}</span>}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {[["À valider par moi", aMoi.length, "bg-emerald-400", () => setOnglet("moi")],
+            ["En validation", demandesType.filter((d) => d.statut === "a_valider").length, "bg-amber-400", () => setOnglet("toutes")],
+            ["Approuvées", demandesType.filter((d) => ["approuvee", "commandee", "en_livraison", "recue_partielle"].includes(d.statut)).length, "bg-sky-300", () => setOnglet("toutes"), "à payer / en cours"],
+            ["Renvoyées / refusées", demandesType.filter((d) => ["renvoyee", "refusee"].includes(d.statut)).length, "bg-red-400", () => setOnglet("toutes")]].map(([l, n, point, f, sous]) => (
+            <button key={l} onClick={f} className={`text-left rounded-2xl p-3 border min-w-0 hover:bg-white/15 ${l === "À valider par moi" && n ? "bg-ls-orange-500 border-ls-orange-300 shadow-md" : "bg-white/10 border-white/15"}`}>
+              <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide text-white/85 leading-tight"><span className={`w-2 h-2 rounded-full shrink-0 ${point}`} />{l}</div>
+              <div className="text-2xl font-black leading-tight">{n}</div>
+              {sous && <div className="text-[11px] text-white/75 leading-tight">{sous}</div>}
+            </button>
+          ))}
+        </div>
+      </Bandeau>
+      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />{onglet === "moi" ? "À approuver par moi" : onglet === "mes" ? "Mes demandes" : "Toutes les demandes"}<span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]">{liste.length}</span></div>
       <div className="space-y-2">
         {liste.map((d) => <CarteAchat key={d.id} d={d} session={session} onOuvrir={() => setOuverte(d.id)} />)}
-        {!liste.length && <p className="text-sm text-slate-500 bg-white rounded-xl border-2 border-dashed border-slate-200 p-6 text-center">{onglet === "moi" ? "Rien à valider pour vous en ce moment." : "Aucune demande."}</p>}
+        {!liste.length && <p className="text-sm text-slate-500 bg-white rounded-2xl border-2 border-dashed border-slate-200 p-8 text-center">{onglet === "moi" ? "Rien à valider pour vous en ce moment." : "Aucune demande."}</p>}
       </div>
       {fiche && <FichePieces d={fiche} entries={entries} sites={sites} session={session} cfgOps={cfgOps} articles={articles || []} gabarits={gabarits} materiels={materiels} stock={stock} demandes={demandes} onToast={onToast} onModifier={() => { setForm(fiche); setOuverte(null); }} onClose={() => setOuverte(null)} />}
     </div>
