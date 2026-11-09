@@ -6,8 +6,8 @@
 // signatures tracées au doigt intégrées au PDF.
 // =============================================================
 import React, { useState } from "react";
-import { createPortal } from "react-dom";
-import { X, Download, Loader2 } from "lucide-react";
+import { Download, Loader2, FileText } from "lucide-react";
+import { PanneauFiche, BoutonEnTete, CarteFiche, GrilleInfos, TableauFiche } from "./vuesFiche";
 import { nouveauDocument, t as txt } from "./caisse/pdf";
 
 /** Valeur affichable (vide = ligne masquée) */
@@ -52,80 +52,51 @@ export default function FicheActivite({ fiche, auteur, onClose }) {
   const [envoi, setEnvoi] = useState(false);
   if (!fiche) return null;
   const { titre, sousTitre, sections = [], photos = [], signatures = [] } = fiche;
-  return createPortal(
-    <div className="fixed inset-0 z-[60] bg-slate-900/70 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div className="bg-white w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 py-3 flex items-start gap-2">
-          <div className="flex-1 min-w-0">
-            <h3 className="font-black text-ls-blue-700 text-lg leading-tight">{titre}</h3>
-            {sousTitre && <p className="text-xs text-slate-500">{sousTitre}</p>}
+  // Habillage du 09/11/2026 : fenêtre à en-tête bleu, sections en cartes, informations en tuiles
+  return (
+    <PanneauFiche titre={titre} sousTitre={sousTitre} Icone={FileText} onClose={onClose} z="z-[60]"
+      actions={<BoutonEnTete disabled={envoi} onClick={async () => { setEnvoi(true); try { await exporterFiche({ ...fiche, auteur }); } finally { setEnvoi(false); } }}>
+        {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Rapport PDF
+      </BoutonEnTete>}>
+      {sections.map((s, i) => {
+        if (s.lignes) {
+          const l = s.lignes.filter(([, v]) => !vide(v));
+          if (!l.length) return null;
+          return <CarteFiche key={i} titre={s.titre}><GrilleInfos items={l.map(([k, v]) => [k, enTexte(v)])} /></CarteFiche>;
+        }
+        if (s.liste?.length) {
+          return (
+            <CarteFiche key={i} titre={s.titre} compteur={s.liste.length}>
+              <ul className="space-y-1.5 text-sm">
+                {s.liste.map((x, j) => <li key={j} className="flex gap-2 rounded-xl bg-slate-50 px-3 py-2"><span aria-hidden className="mt-1.5 w-1.5 h-1.5 rounded-full bg-ls-blue-500 shrink-0" /><span className="min-w-0">{enTexte(x)}</span></li>)}
+              </ul>
+            </CarteFiche>
+          );
+        }
+        if (s.tableau?.body?.length) {
+          return (
+            <CarteFiche key={i} titre={s.titre} compteur={s.tableau.body.length}>
+              <TableauFiche head={s.tableau.head} body={s.tableau.body} classe="text-[13px]" cellule={(c) => (vide(c) ? "—" : enTexte(c))} />
+            </CarteFiche>
+          );
+        }
+        return null;
+      })}
+      {photos.length > 0 && (
+        <CarteFiche titre="Photos" compteur={photos.length}>
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            {photos.map((p, i) => <a key={i} href={p.url} target="_blank" rel="noreferrer" title={p.libelle || ""} className="relative block aspect-square rounded-xl overflow-hidden ring-1 ring-slate-200 shadow-sm hover:ring-2 hover:ring-ls-blue-400">
+              <img src={p.url} alt={p.libelle || `Photo ${i + 1}`} className="w-full h-full object-cover" />
+              {p.libelle && <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate">{p.libelle}</span>}
+            </a>)}
           </div>
-          <button disabled={envoi} onClick={async () => { setEnvoi(true); try { await exporterFiche({ ...fiche, auteur }); } finally { setEnvoi(false); } }}
-            className="px-3 py-2 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
-            {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Rapport PDF
-          </button>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Fermer"><X className="w-5 h-5" /></button>
-        </div>
-        <div className="p-4 space-y-4">
-          {sections.map((s, i) => {
-            if (s.lignes) {
-              const l = s.lignes.filter(([, v]) => !vide(v));
-              if (!l.length) return null;
-              return (
-                <section key={i}>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">{s.titre}</h4>
-                  <dl className="rounded-xl border border-slate-200 divide-y divide-slate-100 text-sm">
-                    {l.map(([k, v]) => (
-                      <div key={k} className="grid grid-cols-[minmax(7rem,38%)_1fr] gap-2 px-3 py-1.5">
-                        <dt className="text-slate-500">{k}</dt><dd className="font-medium text-slate-900 break-words whitespace-pre-wrap">{enTexte(v)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-              );
-            }
-            if (s.liste?.length) {
-              return (
-                <section key={i}>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">{s.titre}</h4>
-                  <ul className="rounded-xl border border-slate-200 divide-y divide-slate-100 text-sm">
-                    {s.liste.map((x, j) => <li key={j} className="px-3 py-1.5">{enTexte(x)}</li>)}
-                  </ul>
-                </section>
-              );
-            }
-            if (s.tableau?.body?.length) {
-              return (
-                <section key={i}>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">{s.titre}</h4>
-                  <div className="rounded-xl border border-slate-200 overflow-x-auto">
-                    <table className="w-full text-[13px] tabular-nums">
-                      <thead><tr className="bg-slate-100 text-left">{s.tableau.head.map((h) => <th key={h} className="px-2.5 py-1.5 text-[11px] font-bold uppercase text-slate-600 whitespace-nowrap">{h}</th>)}</tr></thead>
-                      <tbody>{s.tableau.body.map((r, j) => <tr key={j} className={j % 2 ? "bg-slate-50/70" : ""}>{r.map((c, k) => <td key={k} className="px-2.5 py-1.5 border-t border-slate-100">{vide(c) ? "—" : enTexte(c)}</td>)}</tr>)}</tbody>
-                    </table>
-                  </div>
-                </section>
-              );
-            }
-            return null;
-          })}
-          {photos.length > 0 && (
-            <section>
-              <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Photos ({photos.length})</h4>
-              <div className="flex flex-wrap gap-2">
-                {photos.map((p, i) => <a key={i} href={p.url} target="_blank" rel="noreferrer" title={p.libelle || ""}><img src={p.url} alt={p.libelle || `Photo ${i + 1}`} className="w-24 h-24 object-cover rounded-lg border" /></a>)}
-              </div>
-            </section>
-          )}
-          {signatures.filter((x) => x?.image).map((sg, i) => (
-            <section key={i}>
-              <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">{sg.titre || "Signature"}</h4>
-              <div className="rounded-xl border border-slate-200 p-2 inline-block"><img src={sg.image} alt="Signature" className="h-16" /><div className="text-[11px] text-slate-500">{sg.nom}{sg.date ? ` · ${sg.date}` : ""}</div></div>
-            </section>
-          ))}
-        </div>
-      </div>
-    </div>,
-    document.body,
+        </CarteFiche>
+      )}
+      {signatures.filter((x) => x?.image).map((sg, i) => (
+        <CarteFiche key={i} titre={sg.titre || "Signature"}>
+          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-2 inline-block"><img src={sg.image} alt="Signature" className="h-16" /><div className="text-[11px] text-slate-500">{sg.nom}{sg.date ? ` · ${sg.date}` : ""}</div></div>
+        </CarteFiche>
+      ))}
+    </PanneauFiche>
   );
 }

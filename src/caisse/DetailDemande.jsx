@@ -1,7 +1,8 @@
 // Détail d'une demande : statut, actions permises, circuit, lignes, informations, photos, historique.
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
-import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare } from "lucide-react";
+import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare, Wallet, MapPin, CalendarDays, Truck } from "lucide-react";
+import { EnTeteFiche, EtapeFrise, Frise, GrilleInfos, HistoriqueFiche } from "../vuesFiche";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
   peutValider, peutValiderPdrEnCaisse, accordFinalPdrReserve, peutRefuser, peutRefuserPaiement, paiementRefuse, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, sansRecuEnAttente, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
@@ -88,20 +89,12 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       {alerteAchatMaintenance(d) && (
         <div className="rounded-xl px-4 py-2.5 text-sm font-black text-white" style={{ backgroundColor: COULEUR_ALERTE_MAINTENANCE }}>{TEXTE_ALERTE_MAINTENANCE}</div>
       )}
-      <div className="rounded-2xl border-2 p-4 space-y-2 bg-white text-slate-900" style={{ borderColor: couleur, backgroundColor: `${couleur}14` }}>
-        <div className="flex items-center justify-between gap-2">
-          <EtiquetteEtat d={d} className="text-xs" />
-          <span className="font-mono text-xs font-bold">{d.num}</span>
-        </div>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="font-black text-slate-900">{d.objet}</div>
-            <div className="text-xs opacity-80">{d.typeNom || t.nom} · {d.site} · {formatDate(d.date)}</div>
-            {chauffeurs.length > 0 && <div className="text-sm mt-0.5">🚚 {chauffeurs.length > 1 ? "Chauffeurs" : "Chauffeur"} : <b>{chauffeurs.join(", ")}</b></div>}
-          </div>
-          <div className="text-xl font-black whitespace-nowrap">{formatF(d.total)}</div>
-        </div>
-        {e && <div className="text-sm flex items-start gap-1"><Clock className="w-4 h-4 mt-0.5 shrink-0" /><span>En attente de : <b>{e.label}</b> — {nomsDesRoles(e, utilisateurs)}</span></div>}
+      {/* En-tête de la fiche (habillage du 09/11/2026) : mêmes informations qu'avant */}
+      <EnTeteFiche Icone={Wallet} surTitre={d.typeNom || t.nom} numero={d.num} montant={formatF(d.total)} montantLibelle="Total" couleur={couleur}
+        etiquette={<EtiquetteEtat d={d} className="text-xs" />} titre={d.objet}
+        meta={[<span key="s" className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" />{d.site}</span>, <span key="d" className="inline-flex items-center gap-1"><CalendarDays className="w-3 h-3" />{formatDate(d.date)}</span>, d.service]}>
+        {chauffeurs.length > 0 && <div className="text-sm flex items-center gap-1.5"><Truck className="w-4 h-4 text-slate-500 shrink-0" />{chauffeurs.length > 1 ? "Chauffeurs" : "Chauffeur"} : <b>{chauffeurs.join(", ")}</b></div>}
+        {e && <div className="text-sm flex items-start gap-1.5 rounded-xl bg-ls-orange-50 border border-ls-orange-200 text-ls-orange-900 px-3 py-2"><Clock className="w-4 h-4 mt-0.5 shrink-0" /><span>En attente de : <b>{e.label}</b> — {nomsDesRoles(e, utilisateurs)}</span></div>}
         {d.statut === "refuse" && d.refus && <div className="text-sm"><b>{paiementRefuse(d) ? "Paiement refusé" : "Motif du refus"} :</b> {d.refus.motif}{paiementRefuse(d) ? " — à corriger puis renvoyer" : ""}</div>}
         {d.statut === "attente" && fournisseurManquant(d) && (
           <div className="text-sm font-bold text-red-700">
@@ -144,8 +137,8 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         )}
         {d.statut === "valide" && (
           <div className="flex flex-wrap gap-3 text-sm font-bold">
-            {d.paiement ? <span className="flex items-center gap-1"><Check className="w-4 h-4" /> Payé le {formatDateHeure(d.paiement.at)}</span>
-              : <span className="flex items-center gap-1"><Banknote className="w-4 h-4" /> À payer{d.executantNom ? ` par ${d.executantNom}` : ""}</span>}
+            {d.paiement ? <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800"><Check className="w-4 h-4" /> Payé le {formatDateHeure(d.paiement.at)}</span>
+              : <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-800"><Banknote className="w-4 h-4" /> À payer{d.executantNom ? ` par ${d.executantNom}` : ""}</span>}
           </div>
         )}
         {estDemandeMaintenance(d) && d.sansProforma && !estRepriseMaintenance(d) && (
@@ -154,7 +147,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         {manque.length > 0 && (
           <div className="text-sm font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>
         )}
-      </div>
+      </EnTeteFiche>
 
       {d.infos?.echanges?.length > 0 && <EchangesInfos d={d} onZoom={setZoom} />}
       {estRepriseMaintenance(d) && <OrigineMaintenance o={d.origine} onZoom={setZoom} />}
@@ -220,7 +213,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       )}
 
       <Carte titre="Circuit">
-        <ol className="space-y-3">
+        <Frise>
           {(d.circuit || []).map((s, i) => {
             const etat = s.fait ? "fait" : d.statut === "attente" && i === d.etape ? "encours" : d.statut === "refuse" && i === d.etape ? "refuse" : "";
             return (
@@ -239,7 +232,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             titre={exigePhotoArticles(d) ? "Pièce justificative et photo des articles (demandeur)" : "Pièce justificative (demandeur)"}
             qui={aJustificatif(d) ? "" : "facture, reçu d'achat ou reçu de prestation (pas la preuve Wave)"}
             detail={[libelleNatureJustificatif(d.justificatif), signe(d.justificatif || d.recu)].filter(Boolean).join(" · ")} />
-        </ol>
+        </Frise>
       </Carte>
 
       {d.proformas?.length > 0 && (
@@ -265,21 +258,23 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         </Carte>
       )}
 
-      <Carte titre="Détail">
-        <table className="w-full text-sm">
+      <Carte titre={`Détail (${(d.lignes || []).length} ligne${(d.lignes || []).length > 1 ? "s" : ""})`}>
+        <table className="w-full text-sm border-separate border-spacing-0">
           <tbody>
             {(d.lignes || []).map((l, i) => (
-              <tr key={i} className="border-b border-slate-100">
-                <td className="py-1.5 pr-2">
+              <tr key={i} className="odd:bg-slate-50">
+                <td className="py-2 px-2 rounded-l-lg">
                   {l.piece ? <LibellePiece l={l} /> : l.lib}{l.nature && !l.lib.includes(l.nature) ? ` · ${l.nature}` : ""}
                   {l.chauffeur && <span className="block text-xs text-slate-500">Chauffeur : <b className="text-slate-700">{l.chauffeur}</b></span>}
                 </td>
-                {avecEngins && <td className="py-1.5 pr-2 font-mono text-xs whitespace-nowrap align-top">{enginDeLigne(l) || "—"}</td>}
-                <td className="py-1.5 text-right whitespace-nowrap align-top">{formatF(l.mt)}</td>
+                {avecEngins && <td className="py-2 pr-2 font-mono text-xs whitespace-nowrap align-top">{enginDeLigne(l) || "—"}</td>}
+                <td className="py-2 px-2 text-right whitespace-nowrap align-top font-semibold rounded-r-lg">{formatF(l.mt)}</td>
               </tr>
             ))}
-            {d.frais > 0 && <tr className="border-b border-slate-100 text-slate-500"><td className="py-1.5" colSpan={avecEngins ? 2 : 1}>Frais de transfert</td><td className="py-1.5 text-right whitespace-nowrap">{formatF(d.frais)}</td></tr>}
-            <tr className="font-black text-ls-blue-700"><td className="pt-2" colSpan={avecEngins ? 2 : 1}>Total à décaisser</td><td className="pt-2 text-right whitespace-nowrap">{formatF(d.total)}</td></tr>
+            {d.frais > 0 && <tr className="text-slate-500"><td className="py-2 px-2" colSpan={avecEngins ? 2 : 1}>Frais de transfert</td><td className="py-2 px-2 text-right whitespace-nowrap">{formatF(d.frais)}</td></tr>}
+            <tr><td colSpan={avecEngins ? 3 : 2} className="pt-2">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-ls-blue-700 text-white font-black px-3 py-2.5"><span>Total à décaisser</span><span className="text-base whitespace-nowrap">{formatF(d.total)}</span></div>
+            </td></tr>
           </tbody>
         </table>
       </Carte>
@@ -304,11 +299,9 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         </Carte>
       )}
 
-      <Carte>
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-          {info.map(([k, v]) => (
-            <div key={k} className="min-w-0"><dt className="text-[11px] font-bold text-slate-500">{k}</dt><dd className="text-sm font-medium text-slate-900 break-words">{v}</dd></div>
-          ))}
+      <Carte titre="Informations">
+        <GrilleInfos items={info} />
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 empty:hidden">
           {d.beneficiaires?.length > 0 && (
             <div className="col-span-2">
               <dt className="text-[11px] font-bold text-slate-500">Bénéficiaires des rations ({d.beneficiaires.length})</dt>
@@ -317,7 +310,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
               </dd>
             </div>
           )}
-          {d.obs && <div className="col-span-2"><dt className="text-[11px] font-bold text-slate-500">Observations</dt><dd className="text-sm text-slate-900 whitespace-pre-wrap">{d.obs}</dd></div>}
+          {d.obs && <div className="col-span-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2"><dt className="text-[10.5px] font-bold uppercase tracking-wide text-amber-800">Observations</dt><dd className="text-sm text-slate-900 whitespace-pre-wrap">{d.obs}</dd></div>}
         </dl>
       </Carte>
 
@@ -325,7 +318,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         {toutesPhotos.length ? (
           <div className="grid grid-cols-3 gap-2">
             {toutesPhotos.map((p, i) => (
-              <button key={`${p.id}-${i}`} onClick={() => setZoom(p.url)} className="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
+              <button key={`${p.id}-${i}`} onClick={() => setZoom(p.url)} className="relative aspect-square rounded-xl overflow-hidden bg-slate-100 ring-1 ring-slate-200 hover:ring-2 hover:ring-ls-blue-400 shadow-sm">
                 <img src={p.url} alt="" loading="lazy" className="w-full h-full object-cover" />
                 <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate">{p.label || "Photo"}</span>
               </button>
@@ -335,14 +328,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       </Carte>
 
       <Carte titre="Historique">
-        <ul className="space-y-1.5">
-          {[...(d.histo || [])].reverse().map((h, i) => (
-            <li key={i} className="text-sm flex gap-2">
-              <span className="text-[11px] font-mono text-slate-500 shrink-0 pt-0.5">{formatDateHeure(h.at)}</span>
-              <span><b>{h.action}</b> — {h.by?.nom || "—"}{h.note ? ` · ${h.note}` : ""}</span>
-            </li>
-          ))}
-        </ul>
+        <HistoriqueFiche lignes={[...(d.histo || [])].reverse().map((h) => ({ quand: formatDateHeure(h.at), titre: h.action, par: h.by?.nom || "—", note: h.note }))} />
       </Carte>
 
       <BoutonPdf label="Télécharger la fiche (PDF)" onToast={onToast}
@@ -365,21 +351,7 @@ function LibellePiece({ l }) {
   );
 }
 
-function Etape({ n, etat, titre, qui, detail }) {
-  const pastille = etat === "fait" ? "bg-emerald-600 text-white" : etat === "encours" ? "bg-orange-500 text-white" : etat === "refuse" ? "bg-red-600 text-white" : "bg-slate-200 text-slate-600";
-  return (
-    <li className="flex gap-2 items-start">
-      <span className={`w-6 h-6 rounded-full text-xs font-black flex items-center justify-center shrink-0 ${pastille}`}>
-        {etat === "fait" ? <Check className="w-3.5 h-3.5" /> : etat === "refuse" ? <X className="w-3.5 h-3.5" /> : n}
-      </span>
-      <div className="min-w-0">
-        <div className={`text-sm font-bold ${etat === "encours" ? "text-orange-700" : ""}`}>{titre}</div>
-        {qui && <div className="text-xs text-slate-500">{qui}</div>}
-        {detail && <div className="text-xs text-slate-700">{detail}</div>}
-      </div>
-    </li>
-  );
-}
+const Etape = EtapeFrise;
 
 /** Fenêtres d'action : valider, refuser, payer, reçu, annuler */
 function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {

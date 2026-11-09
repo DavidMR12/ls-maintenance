@@ -6,8 +6,8 @@
 // Logique : functions/shared/maintenance/tickets.js.
 // =============================================================
 import React, { useState } from "react";
-import { createPortal } from "react-dom";
-import { ChevronLeft, Search, X, Download } from "lucide-react";
+import { ChevronLeft, Search, Download, Ticket } from "lucide-react";
+import { PanneauFiche, BoutonEnTete, CarteFiche, GrilleInfos, TableauFiche } from "../vuesFiche";
 import Select from "../Select";
 import Tableau from "../Tableau";
 import { classeChamp } from "../caisse/ui";
@@ -26,20 +26,8 @@ const dh = (ms) => (ms ? new Date(ms).toLocaleString("fr-FR", { timeZone: "UTC",
 export const PastilleTicket = ({ statut }) => (
   <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap text-white" style={{ background: statut?.couleur || "#999" }}>{statut?.nom}</span>
 );
-function Panneau({ titre, onClose, actions, children }) {
-  return createPortal(
-    <div className="fixed inset-0 z-[56] bg-slate-900/60 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div className="bg-white w-full max-w-2xl max-h-[94vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 py-3 flex items-start gap-2">
-          <h3 className="flex-1 font-black text-ls-blue-700 text-lg leading-tight">{titre}</h3>{actions}
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Fermer"><X className="w-5 h-5" /></button>
-        </div>
-        <div className="p-4 space-y-4">{children}</div>
-      </div>
-    </div>,
-    document.body,
-  );
-}
+// Habillage du 09/11/2026 : fenêtre commune des fiches (en-tête bleu)
+const Panneau = ({ titre, sousTitre, onClose, actions, children }) => <PanneauFiche titre={titre} sousTitre={sousTitre} Icone={Ticket} onClose={onClose} actions={actions} z="z-[56]">{children}</PanneauFiche>;
 
 /** Filtres communs : recherche, type, site, période (deux derniers mois par défaut, ou dates) */
 function FiltresTickets({ f, setF, sites }) {
@@ -102,22 +90,23 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
     { titre: "Interventions rattachées", tableau: { head: ["Date", "Saisie", "Par", "Détail"], body: inter.map((e) => [dh(msDe(e.ts)), LIBELLES_SAISIE[e.type] || e.type, String(e.maintenancier || "").split(" (")[0], e.piece || e.description || ""]) } },
   ];
   return (
-    <Panneau titre={`${r.numero} — ${r.immat}`} onClose={onClose}
-      actions={<button onClick={() => exporterFiche({ titre: `Ticket ${r.numero}`, sousTitre: r.texte, rubrique: "TICKET", sections, nomFichier: r.numero, auteur: session?.nom })} className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-xs font-bold flex items-center gap-1"><Download className="w-4 h-4" /> PDF</button>}>
-      <div className="flex items-center gap-2 flex-wrap"><PastilleTicket statut={r.statut} /><span className="text-xs text-slate-600">{r.texte}</span></div>
-      <div className="grid grid-cols-3 gap-2">
-        {[["Achats payés", c.achats], ["Sorties du stock", c.sorties], ["Total", c.total]].map(([l, v]) => <div key={l} className="rounded-xl bg-slate-50 border border-slate-200 p-2"><div className="text-[11px] text-slate-500">{l}</div><div className="font-black">{formatF(v)}</div></div>)}
-      </div>
+    <Panneau titre={`${r.numero} — ${r.immat}`} sousTitre={r.typeNom} onClose={onClose}
+      actions={<BoutonEnTete onClick={() => exporterFiche({ titre: `Ticket ${r.numero}`, sousTitre: r.texte, rubrique: "TICKET", sections, nomFichier: r.numero, auteur: session?.nom })}><Download className="w-4 h-4" /> PDF</BoutonEnTete>}>
+      <section className="rounded-3xl bg-white border border-slate-200 border-t-[6px] shadow-sm p-4 space-y-3" style={{ borderTopColor: r.statut?.couleur || "#999" }}>
+        <div className="flex items-center gap-2 flex-wrap"><PastilleTicket statut={r.statut} />{duree != null && <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">Immobilisation {Math.floor(duree / 24)} j {duree % 24} h</span>}</div>
+        <p className="text-sm text-slate-700">{r.texte}</p>
+        <div className="grid grid-cols-3 gap-2">
+          {[["Achats payés", c.achats, "bg-slate-50 border-slate-200 text-slate-900"], ["Sorties du stock", c.sorties, "bg-slate-50 border-slate-200 text-slate-900"], ["Total", c.total, "bg-ls-blue-700 border-ls-blue-700 text-white"]].map(([l, v, cl]) => <div key={l} className={`rounded-2xl border p-2.5 ${cl}`}><div className="text-[10.5px] font-bold uppercase tracking-wide opacity-75">{l}</div><div className="font-black text-base leading-tight">{formatF(v)}</div></div>)}
+        </div>
+      </section>
       {sections.map((s) => s.lignes ? (
-        <section key={s.titre}><h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">{s.titre}</h4>
-          <dl className="rounded-xl border border-slate-200 divide-y divide-slate-100 text-sm">{s.lignes.filter(([, v]) => v).map(([k, v]) => <div key={k} className="grid grid-cols-[minmax(7rem,38%)_1fr] gap-2 px-3 py-1.5"><dt className="text-slate-500">{k}</dt><dd className="font-medium break-words">{v}</dd></div>)}</dl>
-        </section>
+        <CarteFiche key={s.titre} titre={s.titre}><GrilleInfos items={s.lignes.filter(([, v]) => v)} /></CarteFiche>
       ) : (
-        <section key={s.titre}><h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">{s.titre}</h4>
-          {s.tableau.body.length ? <div className="rounded-xl border border-slate-200 overflow-x-auto"><table className="w-full text-[12px]"><thead><tr className="bg-slate-100 text-left">{s.tableau.head.map((h) => <th key={h} className="px-2 py-1.5 text-[10px] uppercase text-slate-600 whitespace-nowrap">{h}</th>)}</tr></thead>
-            <tbody>{s.tableau.body.map((row, i) => <tr key={i} className={i % 2 ? "bg-slate-50/70" : ""}>{row.map((x, j) => <td key={j} className="px-2 py-1.5 border-t border-slate-100 align-top">{j === 0 && s.titre.startsWith("Demandes") && onOuvrirDemande ? <button onClick={() => onOuvrirDemande(x)} className="font-mono text-ls-blue-700 underline">{x}</button> : x === "" || x == null ? "—" : x}</td>)}</tr>)}</tbody></table></div>
-            : <p className="text-xs text-slate-500">—</p>}
-        </section>
+        <CarteFiche key={s.titre} titre={s.titre} compteur={s.tableau.body.length || null}>
+          {s.tableau.body.length ? <TableauFiche head={s.tableau.head} body={s.tableau.body}
+            cellule={(x, i, j) => (j === 0 && s.titre.startsWith("Demandes") && onOuvrirDemande ? <button onClick={() => onOuvrirDemande(x)} className="font-mono font-bold text-ls-blue-700 underline">{x}</button> : x === "" || x == null ? "—" : x)} />
+            : <p className="text-xs text-slate-500">Rien pour l'instant.</p>}
+        </CarteFiche>
       ))}
     </Panneau>
   );
