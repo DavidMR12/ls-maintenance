@@ -191,6 +191,11 @@ const LOOK_SITUATION = {
   en_fonction_camion: [Truck, "bg-ls-blue-600"], sans_camion: [HardHat, "bg-sky-500"], demi_journee: [Clock, "bg-indigo-500"], mixte: [Shuffle, "bg-violet-500"],
   repos: [Coffee, "bg-teal-500"], malade: [Thermometer, "bg-rose-500"], conge: [Palmtree, "bg-emerald-500"], mission: [Plane, "bg-amber-500"], autre: [HelpCircle, "bg-slate-500"],
 };
+// Précision courte sous le nom de la tuile (une ligne) ; le libellé complet s'affiche sous la grille une fois choisi
+const AIDE_SITUATION = {
+  en_fonction_camion: "Camion / engin", sans_camion: "Sur site", demi_journee: "Sur site", mixte: "Siège, site, trajet",
+  repos: "Sur site", malade: "Arrêt", conge: "Ou permission", mission: "Déplacement", autre: "À préciser",
+};
 /** Étape numérotée d'un formulaire */
 const Etape = ({ n, titre, fait, children }) => (
   <div className="space-y-2">
@@ -539,23 +544,25 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
       </div>
       </Etape>
       <Etape n={2} titre="Situation du jour" fait={!!v.situation}>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      {/* Grille régulière 3 × 3 : tuiles de même taille, contenu centré ; le libellé complet du choix s'affiche dessous */}
+      <div className="grid grid-cols-3 auto-rows-fr gap-2">
         {SITUATIONS.map((x) => {
           const [I, fond] = LOOK_SITUATION[x.k] || [HelpCircle, "bg-slate-500"];
           const pris = v.situation === x.k;
           return (
-            <button key={x.k} type="button" onClick={() => set("situation", x.k)} aria-pressed={pris}
-              className={`relative min-h-[64px] p-2.5 rounded-2xl border-2 text-left flex items-start gap-2.5 transition-all ${pris ? "border-ls-orange-500 bg-ls-orange-50 shadow-md" : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"}`}>
-              <span className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm ${fond}`}><I className="w-[18px] h-[18px]" /></span>
-              <span className="min-w-0 pr-3">
-                <span className={`block text-sm font-black leading-tight ${pris ? "text-ls-orange-800" : "text-slate-800"}`}>{x.court}</span>
-                {x.libelle !== x.court && <span className="block text-[11px] leading-snug text-slate-500 mt-0.5">{x.libelle}</span>}
-              </span>
+            <button key={x.k} type="button" onClick={() => set("situation", x.k)} aria-pressed={pris} title={x.libelle}
+              className={`relative h-full min-h-[96px] px-1.5 py-2.5 rounded-2xl border-2 flex flex-col items-center justify-center text-center gap-1.5 transition-all ${pris ? "border-ls-orange-500 bg-ls-orange-50 shadow-md" : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"}`}>
+              <span className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm ${fond}`}><I className="w-5 h-5" /></span>
+              <span className={`block w-full text-[13px] sm:text-sm font-black leading-tight ${pris ? "text-ls-orange-800" : "text-slate-800"}`}>{x.court}</span>
+              {AIDE_SITUATION[x.k] && <span className="block w-full text-[10.5px] sm:text-[11px] leading-tight text-slate-500 truncate">{AIDE_SITUATION[x.k]}</span>}
               {pris && <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-ls-orange-500 text-white flex items-center justify-center"><Check className="w-3 h-3" /></span>}
             </button>
           );
         })}
       </div>
+      {s && s.libelle !== s.court && (
+        <p className="mt-2 rounded-xl bg-ls-orange-50 border border-ls-orange-200 px-3 py-2 text-xs font-bold text-ls-orange-900 text-center">{s.libelle}</p>
+      )}
       </Etape>
       {s && <div className="flex items-center gap-2 pt-1"><span className="w-6 h-6 rounded-full bg-ls-blue-700 text-white text-[11px] font-black flex items-center justify-center">3</span><span className="text-sm font-black text-slate-800">Détails</span></div>}
 
@@ -601,7 +608,7 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
       )}
       {assiste && (
         <Champ label="Pourquoi pointez-vous pour cette personne ?" requis>
-          <input value={v.motifAssistance} onChange={(e) => set("motifAssistance", e.target.value)} placeholder="ex. Pas de téléphone, téléphone en panne" className={classeChamp} />
+          <input value={v.motifAssistance} onChange={(e) => set("motifAssistance", e.target.value)} placeholder="ex. Téléphone en panne" className={classeChamp} />
         </Champ>
       )}
       {ecart && (
