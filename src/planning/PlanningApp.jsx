@@ -8,7 +8,8 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
-import { User, Plus, Settings, Lock, ChevronLeft, ChevronRight } from "lucide-react";
+import { User, Plus, Settings, Lock, ChevronLeft, ChevronRight, LayoutDashboard, CalendarRange, MapPin, CalendarCheck, UserCircle, Users } from "lucide-react";
+import { EnTetePage, BarreBas } from "../habillage";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import Tableau from "../Tableau";
@@ -41,6 +42,16 @@ function posteDevine(p) {
   return "";
 }
 
+// Habillage du 09/11/2026 : icône, libellé court (barre du bas), titre et explication de chaque onglet
+const PAGES_PLANNING = {
+  bord: [LayoutDashboard, "Tableau", "Tableau de bord", "Qui travaille, qui est au repos, camions et effectif minimum du jour"],
+  general: [CalendarRange, "Général", "Planning général", "Tout le personnel, à la semaine ou au mois"],
+  site: [MapPin, "Par site", "Planning par site", "Effectif et planning d'un site"],
+  presence: [CalendarCheck, "Présence", "Présence & repos", "Jours de présence du mois, pour la paie"],
+  moi: [UserCircle, "Mon planning", "Mon planning", "Vos jours de travail et de repos"],
+  personnel: [Users, "Personnel", "Personnel du planning", "Inscriptions, postes, sites et réglages"],
+  fiche: [UserCircle, "Fiche", "Fiche de la personne", "Calendrier du mois et partage"],
+};
 const ONGLETS = [["bord", "Tableau de bord"], ["general", "Général"], ["site", "Par site"], ["presence", "Présence & repos"], ["moi", "Mon planning"], ["personnel", "Personnel"]];
 const moisVoisin = (mois, n) => {
   const [a, m] = mois.split("-").map(Number);
@@ -107,7 +118,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
   const allerJour = (j) => maj({ jour: j, mois: j.slice(0, 7) });
   const partagerPersonne = (e) => setPartage({ texte: textePlanningPersonne(plan, e, v.mois, titreMois), tel: e.tel });
   const fiche = v.onglet === "fiche" ? parCle.get(cleFiche) : null;
-  const bouton = "grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white";
+  const bouton = "grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15 hover:bg-white/25 text-white";
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
@@ -120,41 +131,36 @@ export default function PlanningApp({ session, onMenu, onToast }) {
               <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">PLANNING DU PERSONNEL</div>
             </div>
           </div>
-          <button onClick={onMenu} title="Mon compte" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[55vw]">
+          <button onClick={onMenu} title="Mon compte" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[36vw] sm:max-w-[55vw]">
             <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
           </button>
         </div>
       </header>
       <main className="max-w-6xl mx-auto px-4 py-4 space-y-3">
-        <div className="flex items-baseline gap-2"><span className="text-xs font-black uppercase tracking-wide text-slate-500">RH</span><h2 className="text-xl font-black text-ls-blue-800">Planning du personnel</h2></div>
-        {v.onglet !== "fiche" && (
-          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4">
-            {ONGLETS.map(([k, l]) => <button key={k} onClick={() => maj({ onglet: k })} className={`whitespace-nowrap rounded-full border-2 px-3 py-1.5 text-[13px] font-bold ${v.onglet === k ? "border-ls-blue-700 bg-ls-blue-700 text-white" : "border-slate-200 bg-white text-slate-600"}`}>{l}</button>)}
-          </div>
-        )}
+        {(() => { const [I, , titre, sous] = PAGES_PLANNING[v.onglet] || PAGES_PLANNING.bord; return <EnTetePage Icone={I} titre={titre} sousTitre={sous} />; })()}
         {v.onglet === "bord" && (
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5">
+          <div className="flex items-center gap-2 rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-2.5 shadow-lg">
             <button aria-label="Jour précédent" onClick={() => allerJour(ajouterJours(v.jour, -1))} className={bouton}><ChevronLeft className="w-4 h-4" /></button>
             <div className="flex flex-1 flex-col items-center text-center font-black">
               <div className="first-letter:uppercase">{libelleJour(v.jour)}</div>
               <div className="mt-1 flex items-center gap-1 text-xs">
-                <input type="date" aria-label="Jour" value={v.jour} onChange={(e) => e.target.value && allerJour(e.target.value)} className="rounded-md border border-slate-200 px-1.5 py-0.5" />
-                <button onClick={() => allerJour(auj)} className="rounded-md bg-slate-100 px-2.5 py-0.5 font-black text-slate-600">Aujourd'hui</button>
+                <input type="date" aria-label="Jour" value={v.jour} onChange={(e) => e.target.value && allerJour(e.target.value)} className="rounded-lg border-0 bg-white px-1.5 py-0.5 text-slate-900" />
+                <button onClick={() => allerJour(auj)} className="rounded-lg bg-white/20 hover:bg-white/30 px-2.5 py-0.5 font-black text-white">Aujourd'hui</button>
               </div>
             </div>
             <button aria-label="Jour suivant" onClick={() => allerJour(ajouterJours(v.jour, 1))} className={bouton}><ChevronRight className="w-4 h-4" /></button>
           </div>
         )}
         {["general", "site", "presence", "moi", "fiche"].includes(v.onglet) && (
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5">
+          <div className="flex items-center gap-2 rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-2.5 shadow-lg">
             <button aria-label="Précédent" onClick={() => (auMois ? allerMois(-1) : allerSemaine(-1))} className={bouton}><ChevronLeft className="w-4 h-4" /></button>
             <div className="flex flex-1 flex-col items-center text-center font-black">
               <div className="first-letter:uppercase">{auMois ? titreMois : `Du ${dateCourte(jours[0])} au ${dateLongue(jours[6])}`}</div>
               {["general", "site"].includes(v.onglet) && (
-                <div className="mt-1 inline-flex gap-0.5 rounded-lg bg-slate-100 p-0.5 text-xs">
-                  <button onClick={() => { const l = lundiDe(v.mois === auj.slice(0, 7) ? auj : `${v.mois}-01`); maj({ mode: "semaine", lundi: l, mois: ajouterJours(l, 3).slice(0, 7) }); }} className={`rounded-md px-2.5 py-0.5 font-black ${v.mode === "semaine" ? "bg-white shadow" : "text-slate-500"}`}>Semaine</button>
-                  <button onClick={() => maj({ mode: "mois" })} className={`rounded-md px-2.5 py-0.5 font-black ${v.mode === "mois" ? "bg-white shadow" : "text-slate-500"}`}>Mois</button>
-                  <button onClick={() => maj({ lundi: lundiDe(auj), mois: auj.slice(0, 7), jour: auj })} className="rounded-md px-2.5 py-0.5 font-black text-slate-500">Aujourd'hui</button>
+                <div className="mt-1 inline-flex gap-0.5 rounded-lg bg-white/15 p-0.5 text-xs">
+                  <button onClick={() => { const l = lundiDe(v.mois === auj.slice(0, 7) ? auj : `${v.mois}-01`); maj({ mode: "semaine", lundi: l, mois: ajouterJours(l, 3).slice(0, 7) }); }} className={`rounded-md px-2.5 py-0.5 font-black ${v.mode === "semaine" ? "bg-white text-ls-blue-800 shadow" : "text-white/80"}`}>Semaine</button>
+                  <button onClick={() => maj({ mode: "mois" })} className={`rounded-md px-2.5 py-0.5 font-black ${v.mode === "mois" ? "bg-white text-ls-blue-800 shadow" : "text-white/80"}`}>Mois</button>
+                  <button onClick={() => maj({ lundi: lundiDe(auj), mois: auj.slice(0, 7), jour: auj })} className="rounded-md px-2.5 py-0.5 font-black text-white/80">Aujourd'hui</button>
                 </div>
               )}
             </div>
@@ -194,6 +200,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
           {v.onglet === "personnel" && <OngletPersonnel docs={docs} cfg={cfg} personnes={personnes} listePersonnel={listePersonnel} comptes={comptes} sites={sites} gere={gere} regle={regle} onToast={onToast} />}
         </>}
       </main>
+      <BarreBas items={ONGLETS.map(([k]) => ({ id: k, Icone: PAGES_PLANNING[k][0], libelle: PAGES_PLANNING[k][1], actif: v.onglet === k || (v.onglet === "fiche" && v.retour === k), onClick: () => maj({ onglet: k }) }))} />
       {saisie && <FenetreSaisie depart={saisie} rangees={affichees} sites={sites} flotte={FLOTTE_PLANNING} onToast={onToast} onClose={() => setSaisie(null)} />}
       {reprise && <FenetreReprise cles={reprise.cles} lundi={reprise.lundi} onToast={onToast} onClose={() => setReprise(null)} />}
       {detail && <FenetreCase e={detail.e} jour={detail.jour} x={detail.x} onClose={() => setDetail(null)} />}

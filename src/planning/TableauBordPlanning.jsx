@@ -15,13 +15,13 @@ const VERT = "#1E8E4E"; const ORANGE = "#C26A00"; const ROUGE = "#C8322B"; const
 const COLONNES = [["chauffeurs", "Chauffeurs"], ["operateurs", "Opérateurs"], ["mecaniciens", "Mécanicien"], ["superviseurs", "Superviseur"], ["hse", "HSE"]];
 export const Tuile = ({ libelle, valeur, couleur = MARINE, rouge, onClick }) => {
   const contenu = (<>
-    <span className="text-[11px] font-black uppercase">{libelle}</span>
-    <span className={`text-2xl font-black tabular-nums ${rouge ? "text-red-700" : ""}`}>{valeur}</span>
+    <span className="flex items-center gap-1.5 text-[11px] font-black uppercase text-slate-600"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: couleur }} />{libelle}</span>
+    <span className={`text-3xl font-black tabular-nums leading-tight ${rouge ? "text-red-700" : "text-slate-900"}`}>{valeur}</span>
     {onClick && <span className="text-[10.5px] font-bold text-slate-500">Voir la liste ›</span>}
   </>);
-  const classe = "flex flex-col rounded-xl border-l-4 bg-white p-2.5 shadow-sm text-left";
+  const classe = "flex flex-col gap-0.5 rounded-2xl border border-slate-200 border-l-4 bg-white p-3 shadow-sm text-left";
   return onClick
-    ? <button onClick={onClick} className={`${classe} hover:bg-slate-50 active:bg-slate-100`} style={{ borderColor: couleur }}>{contenu}</button>
+    ? <button onClick={onClick} className={`${classe} hover:shadow-md transition-shadow active:bg-slate-50`} style={{ borderColor: couleur }}>{contenu}</button>
     : <div className={classe} style={{ borderColor: couleur }}>{contenu}</div>;
 };
 
@@ -90,7 +90,7 @@ function EffectifMinimum({ lignes, jour, onSite }) {
     return <td key={k} className={`border-b border-slate-200 px-2 py-1.5 text-center font-black tabular-nums ${total ? "border-t-2" : ""} ${manque ? "bg-red-50 text-red-700" : "text-green-800"}`}>{r.planifie[k]} / {r.besoin[k]}{manque > 0 && <small className="block text-[10px] font-bold">manque {manque}</small>}</td>;
   };
   return (
-    <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+    <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
       <div className="flex flex-wrap items-baseline gap-2">
         <h3 className="text-[15px] font-black" style={{ color: MARINE }}>Effectif minimum par site et de toute la flotte</h3>
         <span className={`rounded-md px-2 py-0.5 text-xs font-black text-white ${t.sitesSousEffectif ? "bg-red-600" : "bg-green-700"}`}>{t.sitesSousEffectif ? `${t.sitesSousEffectif} site(s) en sous-effectif` : "Tous les sites sont couverts"}</span>
@@ -164,7 +164,7 @@ export default function TableauBordPlanning({ plan, personnes, jour, sites, flot
       <p className="text-sm text-slate-500">Touchez un chauffeur pour voir son camion, ou un camion pour voir qui le conduit et où il se trouve. La partie camions ne concerne que les chauffeurs.</p>
       <div className="grid gap-3 md:grid-cols-2">
         {d.sites.map((r) => (
-          <section key={r.site} className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+          <section key={r.site} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2">
               <button className="flex-1 truncate text-left text-[15px] font-black" style={{ color: MARINE }} onClick={() => onSite(r.site)}>{r.site} ›</button>
               <span className="text-xs text-slate-500">{r.affectes} affecté(s)</span>
@@ -218,7 +218,7 @@ export function FicheChauffeur({ e, plan, personnes, jour, flotte, libelleMois, 
   return (
     <Fenetre titre={e.nom} onClose={onClose}>
       <p className="text-sm text-slate-500">{e.fonction} · affecté(e) à {e.site || "aucun site"}</p>
-      <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+      <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <div className="text-[11px] font-black uppercase text-slate-500">Le {dateLongue(jour)}</div>
         {c ? <div className="flex items-center gap-2"><BadgeCode c={c.c} /><b>{CODES_GRILLE[c.c]?.libelle}</b><span>· {siteDeCase(e, c) || "—"}</span></div> : <p className="text-sm text-slate-500">Rien de planifié ce jour.</p>}
         {camion && (
@@ -254,7 +254,7 @@ export function FicheCamion({ immat, plan, personnes, jour, flotte, libelleMois,
   return (
     <Fenetre titre={`Camion ${immat}`} onClose={onClose}>
       {habituel && <p className="text-sm text-slate-500">Site habituel : <b>{habituel}</b></p>}
-      <div className="space-y-1.5 rounded-xl border border-slate-200 p-3">
+      <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <div className="text-[11px] font-black uppercase text-slate-500">Le {dateLongue(jour)}</div>
         {ceJour.length ? ceJour.map(({ e, c, site }) => {
           const hors = camions.find((x) => x.e.cle === e.cle)?.camion?.horsSite;

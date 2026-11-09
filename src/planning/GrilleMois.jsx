@@ -43,7 +43,7 @@ export function Filtres({ v, maj, personnes, personnel, sites, avecSite = true }
 
 function Legende() {
   return (
-    <details className="rounded-xl border border-slate-200 bg-white p-3">
+    <details className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
       <summary className="cursor-pointer text-xs font-black uppercase tracking-wide text-slate-500">Légende des codes</summary>
       <div className="mt-2 flex flex-wrap gap-1.5">{Object.entries(CODES_GRILLE).map(([k, c]) => <span key={k} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 py-0.5 pl-0.5 pr-2 text-xs font-bold"><BadgeCode c={k} />{c.libelle}</span>)}</div>
       <p className="mt-2 text-xs text-slate-600"><b>Jours passés</b> : ce que le superviseur a pointé et confirmé (<b>J✓</b> ; <b>J≠</b> = différent de ce que la RH avait prévu). <b>Jours à venir</b> : ce que la RH a planifié.</p>
@@ -122,7 +122,7 @@ export default function GrilleMois({ affichees, plan, jours, semaineAffichee, si
       <Legende />
       {!affichees.length ? <p className="py-6 text-center text-sm text-slate-500">{q ? `${q} n'est pas encore inscrit(e) au planning (onglet « Personnel »).` : "Personne avec ces filtres. Inscrivez d'abord les personnes au planning (onglet « Personnel »)."}</p> : (<>
         <p className="text-sm text-slate-500">{affichees.length} personne(s) affichée(s){site ? ` · ${site}` : ""}</p>
-        <div className="max-h-[72vh] overflow-auto rounded-xl border border-slate-200 bg-white">
+        <div className="max-h-[72vh] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
           <table className="w-max min-w-full border-separate border-spacing-0 text-xs">
             <thead>
               <tr>

@@ -21,7 +21,7 @@ export function FichePersonne({ e, plan, mois, gere, onRetour, onPasMoi, onCase,
   return (
     <div className="space-y-3 max-w-xl mx-auto">
       {onRetour && <button onClick={onRetour} className="font-black text-ls-blue-800">‹ Retour</button>}
-      <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+      <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <div className="flex items-start gap-2">
           <div className="flex-1"><div className="text-[17px] font-black">{e.nom}</div><div className="text-slate-500">{e.fonction}</div></div>
           {onPasMoi && <button onClick={onPasMoi} className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold">Ce n'est pas moi</button>}
