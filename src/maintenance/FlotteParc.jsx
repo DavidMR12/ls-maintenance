@@ -12,7 +12,7 @@ import Tableau, { Pastille } from "../Tableau";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
 import { messageErreur } from "../session";
 import { REGISTRE, FAMILLES, surChangementParc } from "../data/parc";
-import { peutGererParc, COMPTEURS } from "../../functions/shared/maintenance/registre.js";
+import { peutGererParc, peutSortirDuSite, COMPTEURS } from "../../functions/shared/maintenance/registre.js";
 import { correspondRecherche } from "../../functions/shared/caisse/index.js";
 import { cleMateriel, ETATS } from "../../functions/shared/maintenance/etats.js";
 import { suivreParc, commandeMnt } from "./maintenance-service";
@@ -29,6 +29,7 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
   useEffect(() => suivreParc(setEtats), []);
   const etatDe = useMemo(() => new Map(etats.map((m) => [m.cle, m])), [etats]);
   const gere = peutGererParc(session, cfgOps);
+  const sortSite = peutSortirDuSite(session, cfgOps);
 
   const [recherche, setRecherche] = useState("");
   const [famille, setFamille] = useState("");
@@ -55,6 +56,11 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
     if (await lancer("enregistrerEnginParc", { cle, motif, fiche: f }, cle ? `${f.id} modifié` : `${f.id.toUpperCase()} ajouté à la flotte`)) setEdition(null);
   };
   const agir = async () => {
+    if (action.type === "sortir") {
+      const ok = await lancer("sortirMaterielDuSite", { immat: action.e.id, motif: action.motif }, `${action.e.id} sorti de ${action.site}`);
+      if (ok) { setAction(null); setFiche(null); }
+      return;
+    }
     const ok = await lancer(action.type === "retirer" ? "retirerEnginParc" : "restaurerEnginParc", { cle: action.e.cle, motif: action.motif },
       action.type === "retirer" ? `${action.e.id} retiré de la flotte` : `${action.e.id} remis dans la flotte`);
     if (ok) { setAction(null); setFiche(null); }
@@ -124,6 +130,10 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
             {ouverte.attelage && <p><b>Attelage :</b> {ouverte.attelage}</p>}
             {(ouverte.alias || []).length > 0 && <p><b>Autres écritures :</b> {ouverte.alias.join(", ")}</p>}
             <p><b>Site (affectation des Opérations) :</b> {etatDe.get(cleMateriel(ouverte.id))?.site || "—"}</p>
+            {sortSite && !ouverte.retire && etatDe.get(cleMateriel(ouverte.id))?.site && (
+              <button onClick={() => setAction({ type: "sortir", e: ouverte, site: etatDe.get(cleMateriel(ouverte.id)).site, motif: "" })}
+                className="mt-1 px-3 py-2 rounded-lg border-2 border-amber-400 text-amber-800 text-sm font-bold">Sortir du site {etatDe.get(cleMateriel(ouverte.id)).site}</button>
+            )}
             {etatDe.get(cleMateriel(ouverte.id))?.etat && <p><b>État Maintenance :</b> {ETATS[etatDe.get(cleMateriel(ouverte.id)).etat]?.nom}</p>}
             <p className="text-xs text-slate-500">{ouverte.origine === "ajout" ? `Ajouté par ${ouverte.ajoutePar?.nom || "—"}` : "Registre du parc d'origine"}</p>
             {ouverte.retire && <p className="rounded-lg bg-slate-100 p-2 text-xs">Retiré le {formatDateHeure(ouverte.retire.at)} par {ouverte.retire.par?.nom} : {ouverte.retire.motif}</p>}
@@ -183,19 +193,20 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
       )}
 
       {action && (
-        <Fenetre titre={action.type === "retirer" ? `Retirer ${action.e.id} de la flotte` : `Remettre ${action.e.id} dans la flotte`} onClose={() => setAction(null)}>
+        <Fenetre titre={action.type === "sortir" ? `Sortir ${action.e.id} de ${action.site}` : action.type === "retirer" ? `Retirer ${action.e.id} de la flotte` : `Remettre ${action.e.id} dans la flotte`} onClose={() => setAction(null)}>
           <p className="text-sm text-slate-700">
-            {action.type === "retirer"
+            {action.type === "sortir" ? `Le matériel reste dans la flotte mais passe « Non affecté » : il ne compte plus dans le parc ni dans les immobilisations de ${action.site}. Son état, ses pannes et son historique restent. Un matériel affecté à ce site dans les Opérations se sort par Opérations > Affectations (refusé ici).`
+              : action.type === "retirer"
               ? "Le matériel disparaît des listes de choix (saisies, demandes, convois). Ses saisies, tickets et son historique restent consultables. Un matériel encore affecté à un site dans les Opérations ne peut pas être retiré."
               : "Le matériel revient dans les listes de choix, avec l'état « à confirmer »."}
           </p>
           <Champ label="Motif" requis>
             <input value={action.motif} onChange={(e) => setAction({ ...action, motif: e.target.value })}
-              placeholder={action.type === "retirer" ? "ex. vendu, réformé, fin de sous-traitance, saisi par erreur" : "ex. retour sur le parc"} className={classeChamp} />
+              placeholder={action.type === "sortir" ? "ex. pas sur ce site, rattaché par erreur à une panne" : action.type === "retirer" ? "ex. vendu, réformé, fin de sous-traitance, saisi par erreur" : "ex. retour sur le parc"} className={classeChamp} />
           </Champ>
           <button disabled={enCours || action.motif.trim().length < 4} onClick={agir}
-            className={`w-full py-3 rounded-lg text-white font-bold text-sm disabled:bg-slate-300 ${action.type === "retirer" ? "bg-red-600" : "bg-emerald-600"}`}>
-            {enCours ? "Enregistrement…" : action.type === "retirer" ? "Retirer de la flotte" : "Remettre dans la flotte"}
+            className={`w-full py-3 rounded-lg text-white font-bold text-sm disabled:bg-slate-300 ${action.type === "sortir" ? "bg-amber-600" : action.type === "retirer" ? "bg-red-600" : "bg-emerald-600"}`}>
+            {enCours ? "Enregistrement…" : action.type === "sortir" ? "Sortir du site" : action.type === "retirer" ? "Retirer de la flotte" : "Remettre dans la flotte"}
           </button>
         </Fenetre>
       )}
