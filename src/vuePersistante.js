@@ -12,8 +12,10 @@ export function lireVue(cle) {
   try { const s = sessionStorage.getItem(PREFIXE + cle); return s === null ? undefined : JSON.parse(s); } catch { return undefined; }
 }
 
-export function useVuePersistante(cle, initial, { exclure = [] } = {}) {
+export function useVuePersistante(cle, initial, { exclure = [], impose = null } = {}) {
   const [v, setV] = useState(() => {
+    // Écran demandé par un lien (notification) : passe avant l'écran gardé
+    if (impose !== null && impose !== undefined) return impose;
     const lu = lireVue(cle);
     if (lu !== undefined && lu !== null && !exclure.includes(lu)) return lu;
     return typeof initial === "function" ? initial() : initial;

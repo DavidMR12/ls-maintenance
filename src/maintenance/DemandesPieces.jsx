@@ -4,6 +4,7 @@
 // miroir dans la Caisse, livraison, réception (partielle / non conforme), montage, clôture.
 // Logique : functions/shared/maintenance/pieces.js ; écritures : functions/maintenance-pieces.js.
 // =============================================================
+import { LIEN_ENTRANT } from "../lienEntrant";
 import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
@@ -111,7 +112,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   const [type, setType] = useState(preset?.typeDemande === "prestation" ? "prestation" : "pieces");
   const [form, setForm] = useState(preset ? { ...preset } : null);
   // Lien direct vers une demande (« /?module=maintenance&vue=pieces&pdr=PDR-… », depuis la fiche Caisse)
-  const [ouverte, setOuverte] = useState(() => ouvrir || new URLSearchParams(window.location.search).get("pdr"));
+  const [ouverte, setOuverte] = useState(() => ouvrir || LIEN_ENTRANT.get("pdr"));
   const [referentiel, setReferentiel] = useState(false);
   if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const tous = demandes;

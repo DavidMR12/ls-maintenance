@@ -1,4 +1,5 @@
 import Select from "./Select";
+import { LIEN_ENTRANT } from "./lienEntrant";
 import { useVuePersistante } from "./vuePersistante";
 import { corrigerChamps } from "./correction.js";
 import { justificatifsExiges } from "../functions/shared/justificatifs.js";
@@ -571,12 +572,14 @@ const otPieces = (entries, otNumero) =>
 // =====================================================================
 // MAIN COMPONENT
 // =====================================================================
+/** Vues Maintenance ouvrables par un lien (« /?vue=dispo ») */
+const VUES_LIEN = ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif", "sites", "tickets", "direction_pieces", "chauffeurs_pannes", "flotte"];
 export default function App() {
   const [view, setView] = useVuePersistante("maintenance", () => {
     // Lien d'une notification Maintenance (ex. « /?vue=dispo ») : ouvre directement la vue
-    const v = new URLSearchParams(window.location.search).get("vue");
-    return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif", "sites", "tickets", "direction_pieces", "chauffeurs_pannes", "flotte"].includes(v) ? v : "home";
-  }, { exclure: ["new"] });
+    const v = LIEN_ENTRANT.get("vue");
+    return VUES_LIEN.includes(v) ? v : "home";
+  }, { exclure: ["new"], impose: VUES_LIEN.includes(LIEN_ENTRANT.get("vue")) && (!LIEN_ENTRANT.get("module") || LIEN_ENTRANT.get("module") === "maintenance") ? LIEN_ENTRANT.get("vue") : null });
   // Maintenance V5 : fiche de diagnostic ouverte (panne)
   const [ficheDiagId, setFicheDiagId] = useState(null);
   // Maintenance V5, lot M2 : demande de pièces ouverte depuis une panne (préremplie)
@@ -608,7 +611,7 @@ export default function App() {
   const [activation, setActivation] = useState(false);
   const [module, setModule] = useState(() => {
     // Lien d'une notification (ex. « /?module=pointage ») : ouvre directement le module
-    const demande = new URLSearchParams(window.location.search).get("module");
+    const demande = LIEN_ENTRANT.get("module");
     if (demande) return demande;
     try { return sessionStorage.getItem("ls-module"); } catch { return null; }
   });
@@ -645,6 +648,14 @@ export default function App() {
     setModule(m);
     try { m ? sessionStorage.setItem("ls-module", m) : sessionStorage.removeItem("ls-module"); } catch {}
   };
+  // L'adresse suit le module ouvert (09/11/2026) : un rafraîchissement rouvre ce module, pas celui d'un ancien lien
+  useEffect(() => {
+    try {
+      module ? sessionStorage.setItem("ls-module", module) : sessionStorage.removeItem("ls-module");
+      const voulu = module ? `/?module=${encodeURIComponent(module)}` : "/";
+      if (window.location.pathname + window.location.search !== voulu) window.history.replaceState(window.history.state, "", voulu);
+    } catch { /* navigateur ancien */ }
+  }, [module]);
 
   const uidSession = session?.uid;
   useEffect(() => (uidSession ? suivreConfigPointage(setConfigPointage) : undefined), [uidSession]);
@@ -1210,7 +1221,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 232 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 233 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
