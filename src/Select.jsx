@@ -30,18 +30,21 @@ export function lireOptions(children) {
 export default function Select({ value, onChange, children, className = "", disabled, recherche, ...reste }) {
   const options = useMemo(() => lireOptions(children), [children]);
   const choix = options.filter((o) => o.valeur !== "");
-  if ((recherche === false || choix.length <= SEUIL_RECHERCHE) && recherche !== true) {
-    return <select value={value} onChange={onChange} className={className} disabled={disabled} {...reste}>{children}</select>;
-  }
-  return <ListeRecherche value={value} onChange={onChange} options={options} className={className} disabled={disabled} etiquette={reste["aria-label"]} id={reste.id} />;
+  // Sécurité : aucune option lisible → liste native (comportement d'origine)
+  if (!choix.length) return <select value={value} onChange={onChange} className={className} disabled={disabled} {...reste}>{children}</select>;
+  // 09/11/2026 (demande de David) : les petites listes ont le même menu, sans champ de recherche
+  const avecRecherche = recherche === true || (recherche !== false && choix.length > SEUIL_RECHERCHE);
+  return <ListeRecherche value={value} onChange={onChange} options={options} className={className} disabled={disabled} etiquette={reste["aria-label"]} id={reste.id} avecRecherche={avecRecherche} />;
 }
 
-function ListeRecherche({ value, onChange, options, className, disabled, etiquette, id }) {
+function ListeRecherche({ value, onChange, options, className, disabled, etiquette, id, avecRecherche = true }) {
+  const [aDroite, setADroite] = useState(false);
   const [ouvert, setOuvert] = useState(false);
   const [q, setQ] = useState("");
   const [actif, setActif] = useState(0);
   const boite = useRef(null);
   const champ = useRef(null);
+  const liste = useRef(null);
   const vide = options.find((o) => o.valeur === "");
   const choisi = options.find((o) => o.valeur === String(value ?? ""));
   const visibles = useMemo(() => options.filter((o) => o.valeur !== "" && (!q.trim() || correspondRecherche({ libelle: o.libelle, detail: o.groupe }, q))), [options, q]);
@@ -50,7 +53,10 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
     const fermer = (e) => { if (boite.current && !boite.current.contains(e.target)) setOuvert(false); };
     document.addEventListener("mousedown", fermer);
     document.addEventListener("touchstart", fermer);
-    setTimeout(() => champ.current?.focus(), 0);
+    // Menu aligné à droite s'il dépasserait de l'écran (liste dans la colonne de droite sur téléphone)
+    const r = boite.current?.getBoundingClientRect();
+    setADroite(!!r && r.left + Math.max(r.width, avecRecherche ? 256 : 192) > window.innerWidth - 8);
+    setTimeout(() => (avecRecherche ? champ.current : liste.current)?.focus(), 0);
     return () => { document.removeEventListener("mousedown", fermer); document.removeEventListener("touchstart", fermer); };
   }, [ouvert]);
   useEffect(() => { setActif(0); }, [q]);
@@ -79,8 +85,8 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
         <ChevronDown className={`w-4 h-4 shrink-0 opacity-70 transition-transform ${ouvert ? "rotate-180" : ""}`} />
       </button>
       {ouvert && (
-        <div className="absolute left-0 right-0 z-50 mt-1.5 min-w-[16rem] rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-black/5 overflow-hidden">
-          <div className="p-2.5 border-b border-slate-100 bg-slate-50/80">
+        <div className={`absolute ${aDroite ? "right-0" : "left-0"} z-50 mt-1.5 w-full ${avecRecherche ? "min-w-[16rem]" : "min-w-[12rem]"} rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-black/5 overflow-hidden`}>
+          {avecRecherche && <div className="p-2.5 border-b border-slate-100 bg-slate-50/80">
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input ref={champ} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={clavier} placeholder="Rechercher (nom, immatriculation…)"
@@ -88,11 +94,12 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
               {q && <button type="button" onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center" aria-label="Effacer"><X className="w-3.5 h-3.5" /></button>}
             </div>
             <div className="mt-1.5 px-1 text-[11px] font-bold text-slate-500">{visibles.length} {visibles.length > 1 ? "résultats" : "résultat"}{q.trim() ? ` pour « ${q.trim()} »` : ""}</div>
-          </div>
-          <ul role="listbox" className="max-h-72 overflow-y-auto p-1.5 text-sm font-normal">
+          </div>}
+          <ul ref={liste} tabIndex={-1} onKeyDown={avecRecherche ? undefined : clavier} role="listbox" className="max-h-72 overflow-y-auto p-1.5 text-sm font-normal focus:outline-none">
             {vide && (
               <li><button type="button" onClick={() => prendre(vide)} className="w-full text-left px-2.5 py-2 rounded-xl text-slate-500 italic hover:bg-slate-50 flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-full border-2 border-dashed border-slate-300 shrink-0" />{vide.libelle}
+                {genre && <span className="w-8 h-8 rounded-full border-2 border-dashed border-slate-300 shrink-0" />}{vide.libelle}
+                {valeurChoisie === "" && <Check className="w-4 h-4 text-ls-blue-700 shrink-0 ml-auto not-italic" />}
               </button></li>
             )}
             {visibles.map((o, i) => {
