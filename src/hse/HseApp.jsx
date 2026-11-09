@@ -8,6 +8,7 @@
 // voient tout le module (synthèse par poste, seuil du tableau des dépenses) et y créent aussi des demandes (décision de David
 // du 04/11/2026). Chauffeur concerné exigé sur toute demande HSE.
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
 import { User, ShieldCheck } from "lucide-react";
 import { doc, onSnapshot } from "firebase/firestore";
@@ -77,7 +78,7 @@ function SyntheseMois({ demandes }) {
 export default function HseApp({ session, configRH, onMenu, onToast }) {
   const tout = voitTout(session, configRH);
   // Stocks et dotations du personnel (SAF, 05/11/2026) : HSE et RH gèrent, finances et Direction consultent
-  const [vue, setVue] = useState("demandes");
+  const [vue, setVue] = useVuePersistante("hse", "demandes");
   const stocks = voitStocksHse(session, configRH);
   return (
     <div className="min-h-screen bg-slate-50 pb-24">

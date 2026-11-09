@@ -8,6 +8,7 @@
 //   c = rôle Caisse (DG | RAF | TECH | OPS | CAISSE | SUP)
 //   t = support technique (accès complet, absent des listes du personnel)
 // =============================================================
+import { oublierVues } from "./vuePersistante";
 import {
   onIdTokenChanged, signInWithEmailAndPassword, signOut,
   updatePassword, reauthenticateWithCredential, EmailAuthProvider,
@@ -171,6 +172,7 @@ export async function connexionSupport(identifiant, motDePasse, onEtape = () => 
   await auth.currentUser.getIdToken(true);
 }
 export const seDeconnecter = () => {
+  oublierVues();
   try { localStorage.removeItem(CLE_PROFIL); } catch {}
   return signOut(auth);
 };

@@ -1,5 +1,6 @@
 // Étiquettes QR à imprimer (rapport d'évolution du 15/10/2026) : une par article du stock et une par
 // localisation de la pièce (magasin + étagère / travée). Planche A4 de 3 colonnes, à découper et coller.
+import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, Printer, Loader2, QrCode } from "lucide-react";
@@ -17,7 +18,7 @@ export function localisationsDuStock(stock) {
 }
 
 export default function Etiquettes({ stock, onClose }) {
-  const [onglet, setOnglet] = useState("articles");
+  const [onglet, setOnglet] = useVuePersistante("etiquettes", "articles");
   const articles = useMemo(() => stock.filter((it) => it.destination !== "Camion")
     .sort((a, b) => String(a.site).localeCompare(String(b.site)) || String(a.part).localeCompare(String(b.part))), [stock]);
   const localisations = useMemo(() => localisationsDuStock(stock), [stock]);

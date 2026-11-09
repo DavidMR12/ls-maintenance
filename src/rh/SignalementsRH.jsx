@@ -6,6 +6,7 @@
 // - `SignalementsRH` : onglet du module RH (gestionnaires) : reçus, courriers, compteurs.
 // Logique : functions/shared/rh/signalements.js ; écritures : functions/rh-signalements.js.
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Loader2, Paperclip, Plus } from "lucide-react";
 import Select from "../Select";
@@ -138,7 +139,7 @@ export function EmettreSignalementRH({ u, contextes, personnes, siteDefaut = "",
 
 // ================================================================ Module RH : reçus, courriers, compteurs
 export function SignalementsRH({ personnes, onToast }) {
-  const [onglet, setOnglet] = useState("recus");
+  const [onglet, setOnglet] = useVuePersistante("rh-signalements", "recus");
   const [sigs, setSigs] = useState(null);
   const [cous, setCous] = useState(null);
   useEffect(() => suivreSignalementsRH(setSigs), []);

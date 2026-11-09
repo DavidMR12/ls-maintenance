@@ -2,6 +2,7 @@
 // Rations du Pointage (cahier V1.1, §15 à §17) : calcul d'un site sur une période, exceptions « sans camion », envoi du lot en Caisse.
 // Logique : functions/shared/rations/index.js ; commandes : functions/rations.js. L'argent reste à la Caisse.
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
 import { Calculator, Loader2, Send } from "lucide-react";
@@ -52,7 +53,7 @@ export default function Rations({ session, sites, sitesPilotes, onToast }) {
   const [wave, setWave] = useState("");
   const [fenetre, setFenetre] = useState(null);
   const [motif, setMotif] = useState("");
-  const [onglet, setOnglet] = useState("calcul");
+  const [onglet, setOnglet] = useVuePersistante("pointage-rations", "calcul");
   const [attente, setAttente] = useState([]);
   useEffect(() => suivreAttente(session.uid, setAttente), [session.uid]);
   const enAttente = attente.filter((e) => e.remise).length;

@@ -6,6 +6,7 @@
 // change le site ou la situation, retire ; les autres consultent. Réglages (Direction) : gestionnaire, interrupteur du
 // blocage (pointage et nourriture réservés aux personnes inscrites).
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
 import { User, Plus, Settings, Lock, ChevronLeft, ChevronRight } from "lucide-react";
 import Select from "../Select";
@@ -63,7 +64,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
   const regle = peutReglerPlanning(u);
   const sites = tousLesSites();
   const auj = aujourdhui();
-  const [v, setV] = useState({ onglet: "bord", jour: auj, mode: "mois", lundi: lundiDe(auj), mois: auj.slice(0, 7), q: "", categorie: "", site: "", siteChoisi: "", retour: "bord" });
+  const [v, setV] = useVuePersistante("planning", { onglet: "bord", jour: auj, mode: "mois", lundi: lundiDe(auj), mois: auj.slice(0, 7), q: "", categorie: "", site: "", siteChoisi: "", retour: "bord" });
   const maj = (p) => setV((o) => ({ ...o, ...p }));
   const [cleFiche, setCleFiche] = useState("");
   const [monNom, setMonNom] = useState(lireMonNom);

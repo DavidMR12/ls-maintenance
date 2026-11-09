@@ -4,6 +4,7 @@
 // vues des tuiles qui n'existaient pas encore (suivi des camions, BL, maintenance, HSE, stock, dépenses, carburant).
 // Chiffres : functions/shared/operations/accueil.js (sources existantes, rien n'est ressaisi).
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
@@ -238,7 +239,7 @@ export function SuiviCamions({ ctx, filtre, donnees, onRetour }) {
 /** 08 — BL : véhicules partis avec ou sans n° de BL ; BL manquant complété après le départ (habilités du site) */
 export function BLDocuments({ ctx, filtre, onRetour }) {
   const { convois, ecriture, onToast } = ctx;
-  const [vue, setVue] = useState("manquants");
+  const [vue, setVue] = useVuePersistante("ops-accueil", "manquants");
   const [saisie, setSaisie] = useState(null);
   const [fiche, setFiche] = useState(null);
   const { du, au } = bornesAccueil(filtre.periode === "jour" ? "semaine" : filtre.periode, Date.now(), filtre.date);

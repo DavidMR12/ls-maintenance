@@ -4,6 +4,7 @@
 // alerte en cas d'absences répétées, fiche par agent, filtres et export PDF.
 // Logique : functions/shared/rh/index.js ; écritures : functions/rh.js (commandes serveur).
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -63,7 +64,7 @@ export default function RhApp({ session, onMenu, onToast }) {
   // Paramètres depuis le Tableau
   // Demandes de paiement de la RH (04/11/2026) : directement dans la Caisse, pour un compte qui y a un rôle
   const vues = ["tableau", "pointage", "conges", "agents", "dossiers", "signalements", ...(session.roleCaisse ? ["paiements"] : [])];
-  const [vue, setVue] = useState("tableau");
+  const [vue, setVue] = useVuePersistante("rh", "tableau");
   const [dossierOuvert, setDossierOuvert] = useState(null);
   const [ficheAgent, setFicheAgent] = useState(null);
   const ouvrirAgent = (cle) => { setFicheAgent(cle); setVue("agents"); };

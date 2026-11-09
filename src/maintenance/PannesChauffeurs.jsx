@@ -3,6 +3,7 @@
 // pannes sur la période (jour, semaine, mois) ; chaque total s'ouvre sur les pannes concernées (fiche de l'activité).
 // Responsable Maintenance, comptabilité et Direction (voitPannesChauffeurs).
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import React, { useMemo, useState } from "react";
 import { ChevronLeft, ChevronDown, ChevronRight } from "lucide-react";
 import Select from "../Select";
@@ -19,7 +20,7 @@ const jourHeure = (t) => { const m = msDe(t); return m ? new Date(m).toLocaleStr
 
 export function PannesChauffeurs({ entries, sites, onBack, onDetail, onOuvrirDemande }) {
   const demandes = useDemandesPieces();
-  const [vue, setVue] = useState("pannes");
+  const [vue, setVue] = useVuePersistante("mnt-pannes-chauffeurs", "pannes");
   const [periode, setPeriode] = useState("mois");
   const [site, setSite] = useState("");
   const [ouvert, setOuvert] = useState(null);

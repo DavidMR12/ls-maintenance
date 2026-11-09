@@ -3,6 +3,7 @@
 // Caisse par chèque ou virement, repris automatiquement), paiements CNPS et impôts, tableau de bord du solde par
 // banque. Code personnel à l'ouverture. Logique : functions/shared/financier ; écritures : functions/financier.js.
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, PieChart, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft } from "lucide-react";
@@ -41,7 +42,7 @@ export default function FinancierApp({ session, onMenu, onToast }) {
   const [cfg, setCfg] = useState(null);
   const [ops, setOps] = useState(null);
   const [ouvert, setOuvert] = useState(!!session.support || session.roleCaisse === "DG");
-  const [vue, setVue] = useState("tableau");
+  const [vue, setVue] = useVuePersistante("financier", "tableau");
   const [fiche, setFiche] = useState(null);
   useEffect(() => suivreConfigFin(setCfg), []);
   useEffect(() => (ouvert ? suivreOperationsFin(setOps) : undefined), [ouvert]);

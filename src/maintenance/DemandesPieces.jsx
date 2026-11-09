@@ -4,6 +4,7 @@
 // miroir dans la Caisse, livraison, réception (partielle / non conforme), montage, clôture.
 // Logique : functions/shared/maintenance/pieces.js ; écritures : functions/maintenance-pieces.js.
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useState } from "react";
@@ -105,7 +106,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   const articles = useArticles();
   const { gabarits } = useGabarits();
   const materiels = useMateriels();
-  const [onglet, setOnglet] = useState("moi");
+  const [onglet, setOnglet] = useVuePersistante("mnt-demandes", "moi");
   // Deux options séparées (note du SAF du 20/10/2026) : achats de pièces / règlements de prestations
   const [type, setType] = useState(preset?.typeDemande === "prestation" ? "prestation" : "pieces");
   const [form, setForm] = useState(preset ? { ...preset } : null);

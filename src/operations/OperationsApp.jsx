@@ -3,6 +3,7 @@
 // chauffeurs avant départ, départ / transit, arrivées à confirmer, affectations exclusives (personnel, véhicules,
 // Hors site), sorties, rôles nominatifs. Logique : functions/shared/operations ; écritures : functions/operations.js.
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import { FACTURATIONS, NATURES_VEHICULE, libelleVehicule, immatSousTraitant } from "../../functions/shared/operations/index.js";
 import { EmettreSignalementRH, peutSignalerRH } from "../rh/SignalementsRH";
 import { sitePrefere } from "../sitePrefere";
@@ -89,9 +90,9 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const contextes = useMemo(() => contextesOps(tousLesSites(sitesAjoutes)), [sitesAjoutes]);
   const personnes = useMemo(() => personnesOps(personnel?.personnel || [], utilisateurs), [personnel, utilisateurs]);
   const actives = affectations.filter((a) => a.statut === "actif");
-  const [vue, setVue] = useState("accueil");
-  const [sousVue, setSousVue] = useState("departs");
-  const [sousExpl, setSousExpl] = useState("convois");
+  const [vue, setVue] = useVuePersistante("ops", "accueil");
+  const [sousVue, setSousVue] = useVuePersistante("ops-personnel", "departs");
+  const [sousExpl, setSousExpl] = useVuePersistante("ops-exploitation", "convois");
   if (!cfg) return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
   const ecriture = contextesEcriture(u, cfg, contextes);
   // Navigation (maquette du 17/10/2026) : Accueil, Sites, Convois, Chauffeurs, Maintenance, Stock, Dépenses, Rapports, Plus ;

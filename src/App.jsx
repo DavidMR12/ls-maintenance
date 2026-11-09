@@ -1,4 +1,5 @@
 import Select from "./Select";
+import { useVuePersistante } from "./vuePersistante";
 import { corrigerChamps } from "./correction.js";
 import { justificatifsExiges } from "../functions/shared/justificatifs.js";
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
@@ -571,11 +572,11 @@ const otPieces = (entries, otNumero) =>
 // MAIN COMPONENT
 // =====================================================================
 export default function App() {
-  const [view, setView] = useState(() => {
+  const [view, setView] = useVuePersistante("maintenance", () => {
     // Lien d'une notification Maintenance (ex. « /?vue=dispo ») : ouvre directement la vue
     const v = new URLSearchParams(window.location.search).get("vue");
     return ["dispo", "journal", "pieces", "rapports", "pneus", "entretien", "administratif", "sites", "tickets", "direction_pieces", "chauffeurs_pannes", "flotte"].includes(v) ? v : "home";
-  });
+  }, { exclure: ["new"] });
   // Maintenance V5 : fiche de diagnostic ouverte (panne)
   const [ficheDiagId, setFicheDiagId] = useState(null);
   // Maintenance V5, lot M2 : demande de pièces ouverte depuis une panne (préremplie)
@@ -1209,7 +1210,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 230 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 231 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -4649,7 +4650,7 @@ async function importerInventaireInitial(pneus, me, onCommit) {
 
 // ---------- Écran ----------
 function PneusView({ entries, pneus, journalPneus, me, isAdmin, onCommit, lots, chauffeurs = [] }) {
-  const [tab, setTab] = useState("schema");
+  const [tab, setTab] = useVuePersistante("mnt-pneus", "schema");
   const [sheet, setSheet] = useState(null); // { kind, ...contexte }
 
   return (
@@ -5995,7 +5996,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
   const [ajuste, setAjuste] = useState(null); // id de l'article en cours d'ajustement
   const [site, setSite] = useState("__all__");
   const allSites = site === "__all__";
-  const [tab, setTab] = useState("articles");
+  const [tab, setTab] = useVuePersistante("mnt-stock", "articles");
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [scanStock, setScanStock] = useState(false);
@@ -7278,7 +7279,7 @@ function BadgeCaisse({ c }) {
 }
 
 function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }) {
-  const [vue, setVue] = useState("attente");
+  const [vue, setVue] = useVuePersistante("mnt-achats", "attente");
   const attente = entries.filter(isAchatEnAttente);
   const traites = entries.filter((e) => isAchat(e) && !isAchatEnAttente(e)).slice(0, 30);
   const liste = vue === "attente" ? attente : traites;
@@ -7389,7 +7390,7 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
 // =====================================================================
 function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onToggleControlled,
   onValidateAchat, onRejectAchat, onAddJustificatif }) {
-  const [tab, setTab] = useState("valider");
+  const [tab, setTab] = useVuePersistante("mnt-controle", "valider");
 
   const changedPieces = useMemo(
     () => entries

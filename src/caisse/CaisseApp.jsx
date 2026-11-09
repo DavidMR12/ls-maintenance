@@ -2,6 +2,7 @@
 // Module Caisse : demandes de dépenses, circuit de validation, paiement, reçu.
 // Règles métier : functions/shared/caisse/ (mêmes fonctions que le serveur).
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -51,7 +52,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   // Superviseurs désignés dans les Opérations : ajout de chauffeurs (04/11/2026) ; illisible → rôle SUP seulement
   const [cfgOps, setCfgOps] = useState(null);
   useEffect(() => suivreConfigOps(setCfgOps), []);
-  const [vue, setVue] = useState("liste");
+  const [vue, setVue] = useVuePersistante("caisse", "liste", { exclure: ["detail", "nouvelle"] });
   const [detailId, setDetailId] = useState(null);
   const [modif, setModif] = useState(null);
   const [filtre, setFiltre] = useState({ statut: "tous", site: "", service: "", q: "", dm: FILTRE_DATE_VIDE });

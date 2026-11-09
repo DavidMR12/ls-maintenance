@@ -1,5 +1,6 @@
 // Historique des achats de pièces et liste des fournisseurs (rapport d'évolution du 15/10/2026, point 5).
 // Toutes les demandes sont lues une fois à l'ouverture (comptes qui voient toutes les demandes).
+import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronDown, Loader2, Search, RefreshCw } from "lucide-react";
@@ -19,7 +20,7 @@ function depuis(periode) {
 
 export default function Historique({ utilisateur, onOuvrir, onRetour, onToast }) {
   const [demandes, setDemandes] = useState(null);
-  const [onglet, setOnglet] = useState("pieces");
+  const [onglet, setOnglet] = useVuePersistante("caisse-historique", "pieces");
   const [periode, setPeriode] = useState("12");
   const [q, setQ] = useState("");
   const [engin, setEngin] = useState("");

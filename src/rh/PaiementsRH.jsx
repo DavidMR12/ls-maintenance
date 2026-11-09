@@ -6,6 +6,7 @@
 // des dépenses. Même écran pour le module HSE (service HSE, poste de dépense HSE) : `tout` = la comptabilité et la
 // Direction voient toutes les demandes du service, sans en créer.
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
@@ -28,7 +29,7 @@ export default function PaiementsRH({ session, onToast, serviceImpose = "Adminis
   const [personnel, setPersonnel] = useState(undefined);
   const [mes, setMes] = useState(null);
   const [erreur, setErreur] = useState(null);
-  const [vue, setVue] = useState("liste");
+  const [vue, setVue] = useVuePersistante("rh-paiements", "liste", { exclure: ["detail", "nouvelle"] });
   const [detailId, setDetailId] = useState(null);
   const [modif, setModif] = useState(null);
   const [q, setQ] = useState("");

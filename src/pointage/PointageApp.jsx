@@ -2,6 +2,7 @@
 // Module Pointage (étape 1, sans argent) : situation du jour de chaque salarié, pointage assisté par
 // le responsable, équipe du jour, réglages de la Direction. Règles : functions/shared/pointage/.
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import { usePlanning, useCasesPlanning } from "../planning/planning-service";
 import { droitDuJour } from "../../functions/shared/planning/grille.js";
 import { ficheIndex } from "../../functions/shared/planning/index.js";
@@ -105,8 +106,9 @@ export default function PointageApp({ session, onMenu, onToast }) {
   // Équipe du jour : toujours visible pour la Direction / le support ; pour les superviseurs, une fois en service
   const activites = !!metierDe(session) || peutValiderActivites(session) || peutAssisterActivites(session);
   const rations = admin || nommee || (!!config?.actif && (responsable || ROLES_RATIONS.includes(session.roleCaisse)));
-  const vues = [moi && "jour", activites && "activites", (admin || nommee || lecteur || (responsable && config?.actif)) && "equipe", rations && "rations", admin && "reglages"].filter(Boolean);
-  const [vue, setVue] = useState(null);
+  // Demande de David du 09/11/2026 : l'Équipe du jour d'abord (écran d'arrivée), puis Ma journée, les Activités, les Rations
+  const vues = [(admin || nommee || lecteur || (responsable && config?.actif)) && "equipe", moi && "jour", activites && "activites", rations && "rations", admin && "reglages"].filter(Boolean);
+  const [vue, setVue] = useVuePersistante("pointage", null);
   const vueActive = vues.includes(vue) ? vue : vues[0] || null;
   // Équipe du jour et Réglages : code personnel à chaque ouverture du module (Direction et support dispensés)
   const [ouvert, setOuvert] = useState(!!session.support || session.roleCaisse === "DG");

@@ -4,6 +4,7 @@
 // avec exports PDF / tableur ; bloc « anomalies OPÉRATIONS » de la Direction sur le tableau de bord.
 // Logique : functions/shared/maintenance/rapports.js.
 // =============================================================
+import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Loader2, Download, AlertTriangle } from "lucide-react";
@@ -30,7 +31,7 @@ const h = (x) => (x == null ? "—" : `${String(x).replace(".", ",")} h`);
 // ---------------------------------------------------------------- Rapports
 export function RapportsMaintenance({ session, sites, entries, journalPneus = [], onBack, onToast }) {
   const [donnees, setDonnees] = useState(null);
-  const [onglet, setOnglet] = useState("indicateurs");
+  const [onglet, setOnglet] = useVuePersistante("mnt-rapports", "indicateurs");
   const [site, setSite] = useState("");
   const [du, setDu] = useState(`${aujourdhui().slice(0, 8)}01`);
   const [au, setAu] = useState(aujourdhui());
