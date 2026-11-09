@@ -15,6 +15,14 @@ const plaque = (s) => texte(s, 30).toUpperCase();
 export const peutGererParc = (u, cfg) => !!u && (u.support === true || u.roleCaisse === "DG" || u.roleMaintenance === "responsable"
   || ["superviseurs", "responsables", "coordinateurs", "maintenance"].some((k) => (cfg?.[k] || []).some((x) => x.uid === u.uid)));
 
+/**
+ * Sortie d'un matériel du site que lui donne la Maintenance (demande du 09/11/2026) : quand aucune affectation des
+ * Opérations ne l'y rattache (site repris d'une ancienne déclaration de panne). Réservé à la RAF, à la Direction, au
+ * responsable Maintenance et au support.
+ */
+export const peutSortirDuSite = (u, cfg) => !!u && (u.support === true || ["DG", "RAF"].includes(u.roleCaisse) || u.roleMaintenance === "responsable"
+  || (cfg?.maintenance || []).some((x) => x.uid === u.uid));
+
 /** Fiche saisie nettoyée : immatriculation, famille, marque et modèle, compteur, autres écritures, attelage */
 export function nettoyerFiche(v = {}) {
   const id = plaque(v.id);

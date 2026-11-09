@@ -215,3 +215,19 @@ describe("Lot P3 — numéros de ticket (serveur)", () => {
     expect(base.get("compteurs/TK-ACC-2026-10").data.n).toBe(1);
   });
 });
+
+describe("Sortie d'un matériel d'un site (demande du 09/11/2026)", () => {
+  it("RAF : sortie sans affectation active → « Non affecté », journal de la flotte ; refus si affecté dans les Opérations, sans motif ou sans droit", async () => {
+    const R = (await import("./parc-registre.js")).COMMANDES_PARC;
+    const sortir = (uid, immat, motif, tok = {}) => R.sortirMaterielDuSite(req(uid, { immat, motif }, tok));
+    await expect(sortir("supT", "1791LR01", "pas sur ce site")).rejects.toThrow(/RAF/);
+    await expect(sortir("raf", "1791LR01", "ok", { c: "RAF" })).rejects.toThrow(/motif/);
+    ecrire("ops_affectations/V_1745KE01", { type: "vehicule", statut: "actif", nom: "1745KE01", contexte: "Tongon" });
+    await expect(sortir("raf", "1745-KE-01", "pas sur ce site", { c: "RAF" })).rejects.toThrow(/Opérations > Affectations/);
+    const r = await sortir("raf", "1791-LR-01", "rattaché par erreur à une panne", { c: "RAF" });
+    expect(r).toMatchObject({ ok: true, site: "Tongon" });
+    expect(parc("1791LR01")).toMatchObject({ site: null, etat: "operationnel", sortieSite: { site: "Tongon", par: { uid: "raf" }, motif: "rattaché par erreur à une panne" } });
+    expect(base.get("mnt_config/parc").data.journal[0]).toMatchObject({ action: "sortie_site", materiel: "1791LR01" });
+    await expect(sortir("boris", "1791LR01", "encore une fois")).rejects.toThrow(/aucun site/);
+  });
+});

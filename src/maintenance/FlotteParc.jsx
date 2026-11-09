@@ -106,7 +106,7 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
           <ul className="space-y-1.5 text-xs">
             {journal.slice(0, 15).map((j, i) => (
               <li key={i} className="border-b border-slate-100 pb-1">
-                <b>{formatDateHeure(j.at)}</b> · {j.par?.nom} · {({ ajout: "ajout", modification: "modification", retrait: "retrait", restauration: "remise dans la flotte" })[j.action] || j.action} de <b className="font-mono">{j.materiel}</b>
+                <b>{formatDateHeure(j.at)}</b> · {j.par?.nom} · {({ ajout: "ajout", modification: "modification", retrait: "retrait", restauration: "remise dans la flotte", sortie_site: "sortie du site" })[j.action] || j.action} de <b className="font-mono">{j.materiel}</b>
                 {j.details?.length > 0 && <span className="block text-slate-600">{j.details.join(" · ")}</span>}
                 {j.motif && <span className="block text-slate-600">Motif : {j.motif}</span>}
               </li>

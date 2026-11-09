@@ -11,7 +11,7 @@ import { fusionnerConfigOps, cleVehiculeOps } from "./shared/operations/index.js
 import { cleMateriel } from "./shared/maintenance/etats.js";
 import { plateKey } from "./shared/maintenance/parc-base.js";
 import {
-  peutGererParc, nettoyerFiche, fusionnerRegistre, controlerFiche, avecAncienneImmat, differencesFiche, categorieParc,
+  peutGererParc, peutSortirDuSite, nettoyerFiche, fusionnerRegistre, controlerFiche, avecAncienneImmat, differencesFiche, categorieParc,
 } from "./shared/maintenance/registre.js";
 
 const db = () => getFirestore();
@@ -116,4 +116,43 @@ async function restaurerEnginParc(request) {
   return { ok: true };
 }
 
-export const COMMANDES_PARC = { enregistrerEnginParc, retirerEnginParc, restaurerEnginParc };
+/**
+ * Sortie d'un matériel d'un site dans la Maintenance (demande du 09/11/2026) : le site de la Maintenance vient des
+ * affectations des Opérations, mais une panne déclarée sur un matériel sans affectation lui donne le site de la
+ * déclaration. Sans affectation active, la RAF, la Direction ou le responsable Maintenance l'en sortent, avec un motif :
+ * il passe « Non affecté » (hors des totaux et des immobilisations du site). Son état et son historique restent.
+ */
+async function sortirMaterielDuSite(request) {
+  if (!request.auth) refus("Connexion requise.", "unauthenticated");
+  const t = request.auth.token || {};
+  if (t.actif !== true) refus("Compte inactif.", "permission-denied");
+  const u = { uid: request.auth.uid, nom: request.auth.nom || "", roleCaisse: t.c || null, roleMaintenance: t.m || null, support: t.t === true };
+  const cfg = fusionnerConfigOps((await db().doc("ops_config/config").get()).data());
+  if (!peutSortirDuSite(u, cfg)) refus("Réservé à la RAF, à la Direction et au responsable Maintenance.", "permission-denied");
+  const cle = cleMateriel(request.data?.immat);
+  if (!cle) refus("Matériel manquant.");
+  const motif = texte(request.data?.motif);
+  if (motif.length < 4) refus("Indiquer le motif de la sortie du site.");
+  const affectations = (await db().collection("ops_affectations").where("type", "==", "vehicule").where("statut", "==", "actif").get()).docs.map((x) => x.data());
+  let ancien = null;
+  let immat = cle;
+  await db().runTransaction(async (tx) => {
+    const ref = db().doc(`mnt_parc/${cle}`);
+    const [s, sp] = [await tx.get(ref), await tx.get(REF())];
+    const m = s.exists ? s.data() : null;
+    if (!m?.site) refus("Ce matériel n'est rattaché à aucun site dans la Maintenance.");
+    immat = m.immat || cle;
+    const d = sp.exists ? sp.data() : {};
+    const e = fusionnerRegistre(d.fiches || {}).find((x) => [x.id, x.cle, ...(x.alias || [])].some((k) => cleMateriel(k) === cle));
+    const ecritures = new Set([immat, cle, ...(e ? [e.id, e.cle, ...(e.alias || [])] : [])].map(cleVehiculeOps));
+    const a = affectations.find((x) => ecritures.has(cleVehiculeOps(x.nom)));
+    if (a) refus(`${immat} est affecté à ${a.contexte || "un site"} dans les Opérations : le sortir par Opérations > Affectations.`);
+    ancien = m.site;
+    const sortie = { at: Date.now(), par: { uid: u.uid, nom: u.nom }, site: ancien, motif };
+    tx.set(ref, { site: null, sortieSite: sortie, majLe: Date.now() }, { merge: true });
+    tx.set(REF(), { journal: [ligneJournal(u, "sortie_site", immat, [`Sorti de ${ancien} (Maintenance)`], motif), ...(d.journal || [])].slice(0, JOURNAL_MAX), maj: Date.now() }, { merge: true });
+  });
+  return { ok: true, site: ancien, immat };
+}
+
+export const COMMANDES_PARC = { enregistrerEnginParc, retirerEnginParc, restaurerEnginParc, sortirMaterielDuSite };

@@ -52,3 +52,12 @@ describe("registre du parc", () => {
     expect(differencesFiche(avant, apres)).toEqual(["Immatriculation : LS-005 → AB-777-CD01", "Autres écritures : LS-005"]);
   });
 });
+
+describe("Sortie d'un site (09/11/2026)", () => {
+  it("RAF, Direction, responsable Maintenance et support ; pas les superviseurs", async () => {
+    const { peutSortirDuSite } = await import("./registre.js");
+    const cfg = { superviseurs: [{ uid: "s" }], maintenance: [{ uid: "m" }] };
+    expect([{ uid: "a", roleCaisse: "RAF" }, { uid: "b", roleCaisse: "DG" }, { uid: "m" }, { uid: "r", roleMaintenance: "responsable" }, { uid: "t", support: true }].every((u) => peutSortirDuSite(u, cfg))).toBe(true);
+    expect([{ uid: "s" }, { uid: "x", roleCaisse: "SUP" }, null].some((u) => peutSortirDuSite(u, cfg))).toBe(false);
+  });
+});

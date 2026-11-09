@@ -26,6 +26,7 @@ import { useDemandesPieces } from "./DemandesPieces";
 import { AnomaliesDG } from "./RapportsMaintenance";
 import { peutDecider } from "../../functions/shared/maintenance/pieces.js";
 import { corrigerTexte } from "../correction.js";
+import { peutSortirDuSite } from "../../functions/shared/maintenance/registre.js";
 
 const aujourdhui = () => jourDe(Date.now());
 const jourFr = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
@@ -198,8 +199,10 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
 function DetailSite({ site, parc, session, cfgOps, entries, onToast, onOuvrirEntree, onClose }) {
   const [changer, setChanger] = useState(null);
   const [attester, setAttester] = useState(null);
+  const [sortir, setSortir] = useState(null);
   const maintenant = Date.now();
   const saisie = peutSaisirSite(session, cfgOps, site);
+  const peutSortir = site !== "Non affecté" && peutSortirDuSite(session, cfgOps);
   // Les matériels à traiter d'abord : indisponibles, puis à confirmer, puis opérationnels
   const ordre = ["panne", "attente_piece", "arret", "entretien", "lavage", "a_confirmer", "operationnel"];
   const lignes = [...parc].sort((a, b) => ordre.indexOf(etatAffiche(a, maintenant)) - ordre.indexOf(etatAffiche(b, maintenant)) || a.immat.localeCompare(b.immat));
@@ -225,6 +228,7 @@ function DetailSite({ site, parc, session, cfgOps, entries, onToast, onOuvrirEnt
             <div className="flex flex-wrap gap-1.5">
               {saisie && <button onClick={() => setChanger(m)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Changer l'état</button>}
               {estIndisponible(m.etat) && exigeAttestations(m) && <button onClick={() => setAttester(m)} className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">Attester la remise en service</button>}
+              {peutSortir && <button onClick={() => setSortir(m)} className="px-2 py-1 rounded-lg border border-red-300 text-red-700 text-xs font-bold">Sortir du site</button>}
             </div>
           </div>
         );
@@ -232,6 +236,22 @@ function DetailSite({ site, parc, session, cfgOps, entries, onToast, onOuvrirEnt
       {!lignes.length && <p className="text-sm text-slate-500">Aucun matériel.</p>}
       {changer && <FenetreEtat m={changer} onToast={onToast} onClose={() => setChanger(null)} />}
       {attester && <FenetreRetour m={attester} session={session} cfgOps={cfgOps} onToast={onToast} onClose={() => setAttester(null)} />}
+      {sortir && <FenetreSortie m={sortir} site={site} onToast={onToast} onClose={() => setSortir(null)} />}
+    </Fenetre>
+  );
+}
+
+/** Demande du 09/11/2026 : sortir un matériel d'un site où aucune affectation des Opérations ne le rattache (RAF, Direction, responsable Maintenance) */
+function FenetreSortie({ m, site, onToast, onClose }) {
+  const [motif, setMotif] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  return (
+    <Fenetre titre={`Sortir ${m.immat} de ${site}`} onClose={onClose}>
+      <p className="text-xs text-slate-600 mb-2">Le matériel passe « Non affecté » : il ne compte plus dans le parc ni dans les immobilisations de {site}. Son état, ses pannes et son historique restent. Un matériel affecté à ce site dans les Opérations se sort par Opérations &gt; Affectations (refusé ici).</p>
+      <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder="ex. pas sur ce site, rattaché par erreur à une panne" /></Champ>
+      <button disabled={motif.trim().length < 4 || envoi}
+        onClick={async () => { setEnvoi(true); if (await lancer(onToast, "sortirMaterielDuSite", { immat: m.immat, motif }, `${m.immat} sorti de ${site}`)) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Sortir du site"}</button>
     </Fenetre>
   );
 }
