@@ -5,7 +5,7 @@
 import Select from "../Select";
 import { EnTetePage } from "../habillage";
 import React, { useState } from "react";
-import { ChevronLeft, Wallet, Plus, Calculator, Loader2, AlertTriangle, CalendarDays } from "lucide-react";
+import { ChevronLeft, Wallet, Plus, Calculator, Loader2, AlertTriangle, CalendarDays, Smartphone, Banknote, Info, Inbox } from "lucide-react";
 import {
   formatF, soldeBas, montantMouvement, peutRecompterSolde, estPayeur, codeCaisseValide, COMPTES, ORDRE_COMPTES, compteDe,
 } from "../../functions/shared/caisse/index.js";
@@ -24,7 +24,7 @@ export function AlerteSolde({ solde, seuil, onOuvrir }) {
   if (!solde || !soldeBas(solde.montant, seuil)) return null;
   return (
     <button onClick={onOuvrir}
-      className="w-full flex items-start gap-2 rounded-xl border-2 border-red-400 bg-red-600 text-white p-3 text-left shadow">
+      className="w-full flex items-start gap-2 rounded-2xl border-2 border-red-400 bg-gradient-to-r from-red-600 to-red-500 text-white p-3 text-left shadow-md">
       <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
       <span className="text-sm">
         <b>Solde Wave bas : {formatF(solde.montant)}</b><br />
@@ -47,7 +47,7 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
 
   return (
     <div className="space-y-4">
-      <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
+      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
       <EnTetePage Icone={Wallet} titre="Soldes" sousTitre="Wave et caisse en espèces : approvisionnement, recomptage, mouvements" />
 
       <div className="grid grid-cols-2 gap-2">
@@ -56,8 +56,8 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
           const rouge = c === "wave" && x && soldeBas(x.montant, config.seuilSolde);
           return (
             <button key={c} onClick={() => setCompte(c)}
-              className={`rounded-2xl p-3 text-left border-2 shadow-sm ${compte === c ? "border-ls-blue-600 ring-2 ring-ls-blue-100" : "border-transparent"} ${rouge ? "bg-red-50" : "bg-white"}`}>
-              <div className="text-[11px] font-bold uppercase text-slate-500">{COMPTES[c].nom}</div>
+              className={`relative rounded-2xl p-3 text-left border-2 shadow-sm ${compte === c ? "border-ls-orange-500 ring-2 ring-ls-orange-100" : "border-slate-200"} ${rouge ? "bg-red-50" : "bg-white"}`}>
+              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-500"><span className={`w-6 h-6 rounded-lg flex items-center justify-center text-white ${c === "wave" ? "bg-sky-500" : "bg-emerald-600"}`}>{c === "wave" ? <Smartphone className="w-3.5 h-3.5" /> : <Banknote className="w-3.5 h-3.5" />}</span>{COMPTES[c].nom}</div>
               <div className={`text-sm font-black whitespace-nowrap ${rouge ? "text-red-700" : "text-ls-blue-800"}`}>
                 {x === undefined ? "…" : x ? formatF(x.montant) : "—"}
               </div>
@@ -66,20 +66,20 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
         })}
       </div>
 
-      <p className="text-xs text-slate-500">Le solde bancaire est suivi dans le module Financier : les paiements par chèque ou par virement y sont repris automatiquement.</p>
+      <p className="text-xs text-slate-500 flex items-start gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-px text-ls-blue-500" />Le solde bancaire est suivi dans le module Financier : les paiements par chèque ou par virement y sont repris automatiquement.</p>
 
-      <div className={`rounded-3xl p-5 border shadow-sm ${bas ? "bg-red-50 border-red-300" : "bg-gradient-to-br from-white to-ls-blue-50 border-slate-200"}`}>
+      <div className={`rounded-3xl p-5 border shadow-lg ${bas ? "bg-red-50 border-red-300" : "bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white"}`}>
         {s === undefined ? <Loader2 className="w-6 h-6 animate-spin text-slate-400" /> : !s ? (
-          <p className="text-sm text-slate-700">
+          <p className={`text-sm ${bas ? "text-slate-700" : "text-white/90"}`}>
             Aucun solde enregistré pour le compte <b>{COMPTES[compte].nom}</b>. Commencez par <b>« Définir le solde »</b> avec le montant
             réellement disponible aujourd’hui : les paiements suivants seront déduits automatiquement.
           </p>
         ) : (
           <>
-            <div className="text-xs font-bold uppercase text-slate-500">Solde {COMPTES[compte].nom}</div>
-            <div className={`text-4xl font-black ${bas ? "text-red-700" : "text-ls-blue-800"}`}>{formatF(s.montant)}</div>
+            <div className={`text-xs font-bold uppercase ${bas ? "text-slate-500" : "text-white/75"}`}>Solde {COMPTES[compte].nom}</div>
+            <div className={`text-4xl font-black ${bas ? "text-red-700" : "text-white"}`}>{formatF(s.montant)}</div>
             {compte === "wave" && (
-              <div className={`text-xs mt-1 ${bas ? "text-red-700 font-bold" : "text-slate-500"}`}>
+              <div className={`text-xs mt-1 inline-block rounded-full px-2.5 py-0.5 ${bas ? "text-red-700 font-bold bg-red-100" : "text-white/85 bg-white/15"}`}>
                 {bas ? "Sous le seuil d’alerte" : "Seuil d’alerte"} : {formatF(config.seuilSolde)}
               </div>
             )}
@@ -90,30 +90,30 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
       {(approvisionner || recompter) && (
         <div className="grid grid-cols-2 gap-2">
           {approvisionner && (
-            <button onClick={() => setAction("appro")} className="flex items-center justify-center gap-2 py-3 rounded-lg bg-emerald-600 text-white font-bold text-sm">
+            <button onClick={() => setAction("appro")} className="flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">
               <Plus className="w-4 h-4" /> Approvisionner
             </button>
           )}
           {recompter && (
-            <button onClick={() => setAction("solde")} className="flex items-center justify-center gap-2 py-3 rounded-lg bg-white border-2 border-slate-300 text-slate-700 font-bold text-sm">
+            <button onClick={() => setAction("solde")} className="flex items-center justify-center gap-2 py-3.5 rounded-xl bg-white border-2 border-slate-200 shadow-sm text-slate-700 font-bold text-sm">
               <Calculator className="w-4 h-4" /> {s ? "Recompter" : "Définir le solde"}
             </button>
           )}
         </div>
       )}
-      {!approvisionner && <p className="text-xs font-bold text-slate-600">Consultation seulement.</p>}
+      {!approvisionner && <p className="inline-block text-xs font-bold text-slate-600 rounded-full bg-slate-100 px-3 py-1">Consultation seulement.</p>}
       <p className="text-xs text-slate-500">
         Chaque paiement sort du compte de son mode de paiement : Wave, espèces (caisse), chèque ou virement (banque).
         « Recompter » remplace le solde par le montant réellement constaté ; l’écart est conservé dans l’historique.
       </p>
       {onOperations && (
-        <button onClick={onOperations} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 border-ls-blue-300 bg-white text-ls-blue-700 font-bold text-sm">
+        <button onClick={onOperations} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-ls-blue-200 bg-white shadow-sm text-ls-blue-700 font-bold text-sm">
           <CalendarDays className="w-4 h-4" /> Opérations journalières (filtres par période, site, nature…)
         </button>
       )}
 
       <Carte titre={`Mouvements — ${COMPTES[compte].nom}`}>
-        {!duCompte.length ? <p className="text-xs text-slate-500">Aucun mouvement.</p> : (
+        {!duCompte.length ? <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucun mouvement.</p> : (
           <ul className="divide-y divide-slate-100">
             {duCompte.map((m) => <li key={m.id}><LigneMouvement m={m} onOuvrir={ouvrir} /></li>)}
           </ul>
@@ -175,10 +175,10 @@ function FenetreSolde({ action, compte: compteInitial, avecCode, codeDefini, onT
         : <p className="text-sm font-bold text-red-700">Choisissez d’abord votre code de caisse : Paramètres → Mon code de caisse.</p>)}
       <div className="flex gap-2 pt-1">
         <button onClick={confirmer} disabled={enCours}
-          className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-emerald-600 text-white font-black disabled:opacity-50">
+          className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
           {enCours && <Loader2 className="w-5 h-5 animate-spin" />} Enregistrer
         </button>
-        <button onClick={onClose} disabled={enCours} className="px-4 py-3 rounded-lg border-2 border-slate-300 font-bold text-slate-700">Fermer</button>
+        <button onClick={onClose} disabled={enCours} className="px-4 py-3 rounded-xl border-2 border-slate-200 font-bold text-slate-700">Fermer</button>
       </div>
     </Fenetre>
   );

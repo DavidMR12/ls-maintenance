@@ -5,7 +5,8 @@
 import Select from "../Select";
 import { EnTetePage } from "../habillage";
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, CalendarDays, ArrowDownCircle, ArrowUpCircle, Scale, Loader2, ClipboardCopy, FileSpreadsheet } from "lucide-react";
+import { ChevronLeft, CalendarDays, ArrowDownCircle, ArrowUpCircle, Scale, Loader2, ClipboardCopy, FileSpreadsheet, Inbox } from "lucide-react";
+import { Bandeau, ChiffreBandeau } from "../habillage";
 import {
   formatF, aujourdhui, ETATS, COMPTES, ORDRE_COMPTES, compteDe, libelleMouvement, periodeRaccourci, bornesPeriode,
   filtrerOperations, totauxOperations, TYPES_N1,
@@ -16,18 +17,18 @@ import { exporterOperations } from "./pdf";
 import { lignesSaisieCaisse, texteSaisie } from "../../functions/shared/caisse/export-saisie.js";
 
 const ICONES = {
-  appro: { icone: ArrowUpCircle, couleur: "text-emerald-700" },
-  paiement: { icone: ArrowDownCircle, couleur: "text-red-700" },
-  solde: { icone: Scale, couleur: "text-ls-blue-700" },
-  retour_ration: { icone: ArrowUpCircle, couleur: "text-emerald-700" },
+  appro: { icone: ArrowUpCircle, couleur: "text-emerald-700", fond: "bg-emerald-50" },
+  paiement: { icone: ArrowDownCircle, couleur: "text-red-700", fond: "bg-red-50" },
+  solde: { icone: Scale, couleur: "text-ls-blue-700", fond: "bg-ls-blue-50" },
+  retour_ration: { icone: ArrowUpCircle, couleur: "text-emerald-700", fond: "bg-emerald-50" },
 };
 
 /** Ligne d'un mouvement (à placer dans un <li>) : libellé « Site – Nature – Montant », date et n° de demande (point 14) */
 export function LigneMouvement({ m, onOuvrir }) {
   const l = ICONES[m.type] || ICONES.solde;
   return (
-    <button onClick={() => onOuvrir(m)} className="w-full text-left py-2 flex gap-2 items-start hover:bg-slate-50 rounded-lg">
-        <l.icone className={`w-5 h-5 shrink-0 mt-0.5 ${l.couleur}`} />
+    <button onClick={() => onOuvrir(m)} className="w-full text-left py-2 px-1 flex gap-2.5 items-start hover:bg-slate-50 rounded-xl">
+        <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${l.fond || "bg-slate-50"}`}><l.icone className={`w-5 h-5 ${l.couleur}`} /></span>
         <span className="flex-1 min-w-0 text-sm">
           <span className="block font-bold text-slate-900">{libelleMouvement(m)}</span>
           <span className="block text-xs text-slate-500">
@@ -51,9 +52,9 @@ export function FicheMouvement({ m, onClose }) {
   ].filter(Boolean);
   return (
     <Fenetre titre={libelleMouvement(m)} onClose={onClose}>
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+      <dl className="grid grid-cols-2 gap-2">
         {lignes.map(([k, v]) => (
-          <div key={k}><dt className="text-[11px] font-bold text-slate-500">{k}</dt><dd className="text-sm font-medium text-slate-900">{v}</dd></div>
+          <div key={k} className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2"><dt className="text-[11px] font-bold text-slate-500">{k}</dt><dd className="text-sm font-medium text-slate-900">{v}</dd></div>
         ))}
       </dl>
     </Fenetre>
@@ -90,9 +91,17 @@ export default function Operations({ config, utilisateur, personnes = [], toutes
 
   return (
     <div className="space-y-4">
-      <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
+      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
       <EnTetePage Icone={CalendarDays} titre="Opérations journalières" sousTitre="Entrées et sorties d’argent de la période, filtres et exports" />
-      {estN1 && <p className="text-xs text-slate-600">Transport du personnel et rations seulement.</p>}
+      {estN1 && <p className="inline-block text-xs font-bold text-slate-600 rounded-full bg-slate-100 px-3 py-1">Transport du personnel et rations seulement.</p>}
+      <Bandeau>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="Entrées" valeur={formatF(tot.entrees)} />
+          <ChiffreBandeau libelle="Sorties" valeur={formatF(tot.sorties)} />
+          <ChiffreBandeau libelle="Solde" valeur={formatF(tot.solde)} alerte={tot.solde < 0} accent={tot.solde >= 0} />
+        </div>
+        <p className="text-[11px] text-white/80">{liste.length} opération(s) du {periode.debut.split("-").reverse().join("/")} au {periode.fin.split("-").reverse().join("/")}</p>
+      </Bandeau>
 
       <Carte titre="Période">
         <div className="flex gap-1.5 flex-wrap">
@@ -101,7 +110,7 @@ export default function Operations({ config, utilisateur, personnes = [], toutes
             const actif = p.debut === periode.debut && p.fin === periode.fin;
             return (
               <button key={k} onClick={() => raccourci(k)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${actif ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 shadow-sm ${actif ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
             );
           })}
         </div>
@@ -143,18 +152,18 @@ export default function Operations({ config, utilisateur, personnes = [], toutes
 
       <Carte titre={`Opérations (${liste.length})`}>
         {mouvements === null ? <Loader2 className="w-6 h-6 animate-spin text-slate-400" /> : !liste.length ? (
-          <p className="text-xs text-slate-500">Aucune opération sur cette période avec ces filtres.</p>
+          <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucune opération sur cette période avec ces filtres.</p>
         ) : (
           <ul className="divide-y divide-slate-100">
             {liste.map((m) => (
               <li key={m.id}>
                 <LigneMouvement m={m} onOuvrir={ouvrir} />
-                {m.d && <div className="pl-7 pb-2"><EtiquetteEtat d={m.d} /></div>}
+                {m.d && <div className="pl-12 pb-2"><EtiquetteEtat d={m.d} /></div>}
               </li>
             ))}
           </ul>
         )}
-        <dl className="grid grid-cols-3 gap-2 pt-2 border-t-2 border-slate-200 text-center">
+        <dl className="grid grid-cols-3 gap-2 pt-2 mt-1 border-t-2 border-slate-200 text-center rounded-b-xl">
           <div><dt className="text-[11px] font-bold text-slate-500">Entrées</dt><dd className="font-black text-emerald-700">{formatF(tot.entrees)}</dd></div>
           <div><dt className="text-[11px] font-bold text-slate-500">Sorties</dt><dd className="font-black text-red-700">{formatF(tot.sorties)}</dd></div>
           <div><dt className="text-[11px] font-bold text-slate-500">Solde de la période</dt><dd className={`font-black ${tot.solde < 0 ? "text-red-700" : "text-ls-blue-800"}`}>{formatF(tot.solde)}</dd></div>
@@ -203,8 +212,8 @@ function ExportSaisie({ liste, periode, onToast }) {
       {enAttente > 0 && <p className="text-xs text-amber-800">⏳ {enAttente} paiement(s) en cours de chargement : patientez avant de copier.</p>}
       {aVerifier > 0 && <p className="text-xs text-amber-800">⚠ {aVerifier} ligne(s) avec un poste repris par défaut (« Poste à vérifier » dans les observations).</p>}
       <div className="grid grid-cols-2 gap-2">
-        <button disabled={!lignes.length || enAttente > 0} onClick={copier} className="py-2.5 rounded-lg bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5"><ClipboardCopy className="w-4 h-4" /> Copier</button>
-        <button disabled={!lignes.length || enAttente > 0} onClick={telecharger} className="py-2.5 rounded-lg bg-white border-2 border-emerald-700 text-emerald-800 disabled:border-slate-300 disabled:text-slate-400 font-bold text-sm flex items-center justify-center gap-1.5"><FileSpreadsheet className="w-4 h-4" /> Télécharger</button>
+        <button disabled={!lignes.length || enAttente > 0} onClick={copier} className="py-3 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-600 disabled:from-slate-300 disabled:to-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm"><ClipboardCopy className="w-4 h-4" /> Copier</button>
+        <button disabled={!lignes.length || enAttente > 0} onClick={telecharger} className="py-3 rounded-xl bg-white border-2 border-emerald-700 text-emerald-800 disabled:border-slate-300 disabled:text-slate-400 font-bold text-sm flex items-center justify-center gap-1.5"><FileSpreadsheet className="w-4 h-4" /> Télécharger</button>
       </div>
     </Carte>
   );

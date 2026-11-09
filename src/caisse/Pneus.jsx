@@ -10,8 +10,9 @@ import { etatLot, ORIGINES_LOT } from "../../functions/shared/maintenance/lots-p
 import { EnTetePage } from "../habillage";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronLeft, Plus, Search, Download, Send, Undo2, Loader2, Check, X, AlertTriangle, ImagePlus, CircleDot,
+  ChevronLeft, Plus, Search, Download, Send, Undo2, Loader2, Check, X, AlertTriangle, ImagePlus, CircleDot, Package, Inbox, Info, SlidersHorizontal,
 } from "lucide-react";
+import { Bandeau, ChiffreBandeau } from "../habillage";
 import {
   formatF, formatDate, aujourdhui, norm, cleSerie, lireSeries, genererSeries, controlerReception, statutCaisse,
   QUALITES_PNEU, MAX_PNEUS_OPERATION,
@@ -77,31 +78,25 @@ export default function Pneus({ config, utilisateur, personnes = [], toutes, onT
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <EnTetePage Icone={CircleDot} titre="Pneus" sousTitre="Stock du dépôt et des sites, envois et lots reçus" />
-        {gerer && (
-          <button onClick={() => setVue("lots")} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">
-            Lots reçus
-          </button>
-        )}
-      </div>
-      <p className="text-xs text-slate-500">Les lots de pneus se reçoivent dans la Maintenance (Stock &gt; Pneumatiques), un pneu = un n° de série. La Caisse consulte les lots, achats et paiements.</p>
+      <EnTetePage Icone={CircleDot} titre="Pneus" sousTitre="Stock du dépôt et des sites, envois et lots reçus"
+        action={gerer ? <button onClick={() => setVue("lots")} className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 font-bold text-xs shrink-0"><Package className="w-4 h-4 text-ls-blue-600" /> Lots reçus</button> : null} />
+      <p className="text-xs text-slate-500 flex items-start gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-px text-ls-blue-500" />Les lots de pneus se reçoivent dans la Maintenance (Stock &gt; Pneumatiques), un pneu = un n° de série. La Caisse consulte les lots, achats et paiements.</p>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {["stock", "site", "monte", "reforme"].map((st) => (
-          <button key={st} onClick={() => { setFiltre((f) => ({ ...f, statut: f.statut === st ? "dispo" : st })); setPage(1); }}
-            className={`rounded-xl p-2.5 text-left border-2 ${filtre.statut === st ? "border-ls-blue-600" : "border-transparent"} ${STATUTS[st].couleur}`}>
-            <div className="text-[11px] font-bold uppercase">{STATUTS[st].label}</div>
-            <div className="text-2xl font-black leading-tight">{pneus ? compte(st) : "…"}</div>
-          </button>
-        ))}
-      </div>
+      <Bandeau>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {["stock", "site", "monte", "reforme"].map((st) => (
+            <ChiffreBandeau key={st} libelle={STATUTS[st].label} valeur={pneus ? compte(st) : "…"} accent={filtre.statut === st}
+              onClick={() => { setFiltre((f) => ({ ...f, statut: f.statut === st ? "dispo" : st })); setPage(1); }} />
+          ))}
+        </div>
+      </Bandeau>
 
-      <div className="space-y-2">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
+        <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Filtres</div>
         <div className="flex gap-1.5 overflow-x-auto pb-1">
           {[["dispo", "Disponibles"], ["tous", "Tous"], ["autre", "Réparation / autre"]].map(([s, l]) => (
             <button key={s} onClick={() => { setFiltre((f) => ({ ...f, statut: s })); setPage(1); }}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border-2 ${filtre.statut === s ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
+              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border-2 ${filtre.statut === s ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
           ))}
         </div>
         <div className="relative">
@@ -125,16 +120,16 @@ export default function Pneus({ config, utilisateur, personnes = [], toutes, onT
       {gerer && selectionnables.length > 0 && (
         <div className="flex items-center gap-2 text-xs">
           <button onClick={() => setSelection(new Set(selectionnables.slice(0, MAX_PNEUS_OPERATION).map((p) => p.serial)))}
-            className="px-2.5 py-1.5 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold">Tout sélectionner{selectionnables.length > MAX_PNEUS_OPERATION ? ` (${MAX_PNEUS_OPERATION} max)` : ""}</button>
-          <button onClick={() => setSelection(new Set())} className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold">Rien</button>
-          <span className="text-slate-500">{selection.size} sélectionné(s)</span>
+            className="px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-700 font-bold">Tout sélectionner{selectionnables.length > MAX_PNEUS_OPERATION ? ` (${MAX_PNEUS_OPERATION} max)` : ""}</button>
+          <button onClick={() => setSelection(new Set())} className="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 font-bold">Rien</button>
+          <span className={`rounded-full px-2.5 py-1 font-bold ${selection.size ? "bg-ls-orange-50 text-ls-orange-700" : "text-slate-500"}`}>{selection.size} sélectionné(s)</span>
         </div>
       )}
 
       {pneus === null ? (
         <div className="text-center py-10 text-slate-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement des pneus…</div>
       ) : !filtres.length ? (
-        <p className="text-center py-10 text-slate-500">{pneus.length ? "Aucun pneu avec ces filtres." : "Aucun pneu enregistré. Commencez par une réception de lot."}</p>
+        <p className="rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />{pneus.length ? "Aucun pneu avec ces filtres." : "Aucun pneu enregistré. Commencez par une réception de lot."}</p>
       ) : (
         <div className="space-y-1.5">
           <Tableau lignes={affiches} cle={(p) => p.serial} largeurMin={680} onLigne={(p) => setFiche(p.serial)}
@@ -150,7 +145,7 @@ export default function Pneus({ config, utilisateur, personnes = [], toutes, onT
               { titre: "Statut", rendu: (p) => <Pastille classe={STATUTS[p.st].couleur}>{STATUTS[p.st].label}</Pastille> },
             ]} />
           {filtres.length > affiches.length && (
-            <button onClick={() => setPage((x) => x + 1)} className="w-full py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">
+            <button onClick={() => setPage((x) => x + 1)} className="w-full py-2.5 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm">
               Afficher la suite ({filtres.length - affiches.length} restant(s))
             </button>
           )}
@@ -158,17 +153,17 @@ export default function Pneus({ config, utilisateur, personnes = [], toutes, onT
       )}
 
       <button onClick={exporter} disabled={!filtres.length}
-        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 font-bold text-sm disabled:opacity-50">
+        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-slate-200 bg-white shadow-sm text-slate-700 font-bold text-sm disabled:opacity-50">
         <Download className="w-4 h-4" /> Exporter le stock affiché (CSV)
       </button>
 
       {selection.size > 0 && (
         <div className="sticky bottom-20 grid grid-cols-2 gap-2">
-          <button onClick={() => setAction("transfert")} className="flex items-center justify-center gap-1.5 py-3 rounded-lg bg-ls-blue-700 text-white font-bold text-sm shadow-lg">
+          <button onClick={() => setAction("transfert")} className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black text-sm shadow-lg">
             <Send className="w-4 h-4" /> Envoyer vers un site ({selection.size})
           </button>
           <button onClick={() => setAction("retour")} disabled={!choisis.some((p) => p.st === "site")}
-            className="flex items-center justify-center gap-1.5 py-3 rounded-lg bg-white border-2 border-slate-300 text-slate-700 font-bold text-sm shadow-lg disabled:opacity-40">
+            className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm shadow-lg disabled:opacity-40">
             <Undo2 className="w-4 h-4" /> Retour au dépôt
           </button>
         </div>
@@ -208,7 +203,7 @@ function FenetreMouvement({ action, choisis, config, personnes, onToast, onClose
   };
   return (
     <Fenetre titre={transfert ? `Envoyer ${concernes.length} pneu(s) vers un site` : `Retour au dépôt (${concernes.length})`} onClose={() => !enCours && onClose(false)}>
-      <p className="text-xs text-slate-500 font-mono break-words">{concernes.map((p) => p.serial).join(", ")}</p>
+      <p className="text-xs text-slate-600 font-mono break-words rounded-xl bg-slate-50 border border-slate-200 p-2 max-h-28 overflow-y-auto">{concernes.map((p) => p.serial).join(", ")}</p>
       {transfert ? (
         <>
           <Champ label="Site de destination" requis>
@@ -235,10 +230,10 @@ function FenetreMouvement({ action, choisis, config, personnes, onToast, onClose
       )}
       <div className="flex gap-2 pt-1">
         <button onClick={valider} disabled={enCours || !concernes.length}
-          className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-emerald-600 text-white font-black disabled:opacity-50">
+          className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
           {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} Confirmer
         </button>
-        <button onClick={() => onClose(false)} disabled={enCours} className="px-4 py-3 rounded-lg border-2 border-slate-300 font-bold text-slate-700">Fermer</button>
+        <button onClick={() => onClose(false)} disabled={enCours} className="px-4 py-3 rounded-xl border-2 border-slate-200 font-bold text-slate-700">Fermer</button>
       </div>
     </Fenetre>
   );
@@ -248,7 +243,7 @@ function FenetreMouvement({ action, choisis, config, personnes, onToast, onClose
 function FichePneu({ p, depot, onRetour }) {
   const [journal, setJournal] = useState(undefined);
   useEffect(() => (p ? suivreJournalPneu(p.serial, setJournal) : undefined), [p?.serial]);
-  const retour = <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Pneus</button>;
+  const retour = <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Pneus</button>;
   if (!p) return <div className="space-y-4">{retour}<p className="text-slate-500">Pneu introuvable.</p></div>;
   const infos = [
     ["Statut", STATUTS[p.st].label], ["Lieu / camion", lieuDe(p, p.st, depot)], ["Marque", p.marque], ["Dimension", p.dimension],
@@ -258,17 +253,26 @@ function FichePneu({ p, depot, onRetour }) {
   return (
     <div className="space-y-4">
       {retour}
-      <h2 className="text-xl font-black text-ls-blue-700 font-mono break-all">{p.serial}</h2>
+      <div className="flex items-center gap-3 rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 p-4 text-white shadow-lg">
+        <span className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><CircleDot className="w-6 h-6" /></span>
+        <div className="min-w-0">
+          <h2 className="text-xl font-black font-mono break-all leading-tight">{p.serial}</h2>
+          <div className="flex flex-wrap gap-1 mt-1 text-[11px] font-bold">
+            <span className={`px-2 py-0.5 rounded-full ${STATUTS[p.st].couleur}`}>{STATUTS[p.st].label}</span>
+            <span className="px-2 py-0.5 rounded-full bg-white/15">{[p.marque, p.dimension].filter(Boolean).join(" · ") || "—"}</span>
+          </div>
+        </div>
+      </div>
       <Carte>
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-          {infos.map(([k, v]) => <div key={k}><dt className="text-[11px] font-bold text-slate-500">{k}</dt><dd className="text-sm font-medium text-slate-900">{v || "—"}</dd></div>)}
+        <dl className="grid grid-cols-2 gap-2">
+          {infos.map(([k, v]) => <div key={k} className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2"><dt className="text-[11px] font-bold text-slate-500">{k}</dt><dd className="text-sm font-medium text-slate-900">{v || "—"}</dd></div>)}
         </dl>
       </Carte>
       <Carte titre="Historique">
-        {journal === undefined ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : !journal.length ? <p className="text-xs text-slate-500">Aucun mouvement.</p> : (
-          <ul className="space-y-1.5">
+        {journal === undefined ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : !journal.length ? <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">Aucun mouvement.</p> : (
+          <ul className="space-y-1.5 border-l-2 border-ls-blue-100 ml-1.5 pl-3">
             {journal.map((l) => (
-              <li key={l.id} className="text-sm">
+              <li key={l.id} className="relative text-sm"><span className="absolute -left-[17px] top-1.5 w-2 h-2 rounded-full bg-ls-blue-500" />
                 <span className="text-[11px] font-mono text-slate-500">{formatDate(l.date)} {l.heure || ""}</span>{" "}
                 <b>{l.type}</b>{l.immat ? ` · ${l.immat}` : ""}{l.position ? ` · ${l.position}` : ""}{l.obs ? ` · ${l.obs}` : ""}
                 <span className="text-xs text-slate-500"> — {l.saisiPar || l.pneumaticien || "—"}</span>
@@ -287,10 +291,10 @@ function LotsRecus({ onRetour }) {
   const l = (lots || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   return (
     <div className="space-y-3">
-      <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700">‹ Pneus</button>
-      <h2 className="text-xl font-black text-ls-blue-700">Lots de pneus reçus</h2>
+      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Pneus</button>
+      <EnTetePage Icone={Package} titre="Lots de pneus reçus" sousTitre="Consultation : quantités, numéros de série, fournisseurs" />
       <Carte titre={`${l.length} lot(s)`}>
-        {lots === null ? <p className="text-sm text-slate-500">Chargement…</p> : (
+        {lots === null ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : (
           <Tableau lignes={l} cle={(x) => x.num} vide="Aucun lot." largeurMin={760}
             colonnes={[
               { titre: "Lot", rendu: (x) => <b className="whitespace-nowrap">{x.num}</b> },
