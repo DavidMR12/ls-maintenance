@@ -5,7 +5,8 @@
 // =============================================================
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, RefreshCw, Download } from "lucide-react";
+import { AlertTriangle, RefreshCw, Download, Truck, Wrench, CircleDot, CalendarX, Siren, Inbox, Info } from "lucide-react";
+import { Bandeau, ChiffreBandeau } from "../habillage";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
@@ -19,7 +20,7 @@ const ATTRIBUTION = {
   confirme: ["Confirmé", "bg-red-100 text-red-800"], a_confirmer: ["À confirmer", "bg-amber-100 text-amber-900"],
   a_attribuer: ["À attribuer", "bg-slate-100 text-slate-600"], non_determine: ["Non déterminé", "bg-slate-100 text-slate-600"],
 };
-const Etiquette = ({ classe, children }) => <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${classe}`}>{children}</span>;
+const Etiquette = ({ classe, children }) => <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${classe}`}>{children}</span>;
 async function lancer(onToast, type, data, message) {
   try { const r = await commandeRH(type, data); if (message) onToast("✅ " + message); return r || true; }
   catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
@@ -30,7 +31,7 @@ export function TracabiliteSalarie({ matricule, onToast }) {
   const [p, setP] = useState(undefined);
   useEffect(() => onSnapshot(doc(db, "rh_parcours", matricule), (s) => setP(s.exists() ? s.data() : null), () => setP(null)), [matricule]);
   if (p === undefined) return null;
-  if (!p) return <Carte titre="Traçabilité (conduite, incidents, absences)"><p className="text-sm text-slate-500">Pas encore calculée pour ce salarié (calcul toutes les 6 heures, ou « Recalculer » sur le Tableau).</p></Carte>;
+  if (!p) return <Carte titre="Traçabilité (conduite, incidents, absences)"><p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">Pas encore calculée pour ce salarié (calcul toutes les 6 heures, ou « Recalculer » sur le Tableau).</p></Carte>;
   return <VueTracabilite p={p} matricule={matricule} onToast={onToast} />;
 }
 export function VueTracabilite({ p, matricule }) {
@@ -56,36 +57,39 @@ export function VueTracabilite({ p, matricule }) {
         <Select value={tr} onChange={(e) => { setT(e.target.value); setCamion(""); }} className={`${classeChamp} mb-2`} aria-label="Trimestre">
           {trimestres.map((x) => <option key={x} value={x}>{x.replace("-", " · ")} (du {jourFr(q && x === tr ? q.du : p.trimestres[x].du)} au {jourFr(p.trimestres[x].au)})</option>)}
         </Select>
-        <div className="grid grid-cols-4 gap-1.5 text-center">
-          {[["Camions", q.compteurs.camions], ["Pannes", q.compteurs.pannes], ["Pneus", q.compteurs.pneus], ["Absences", q.compteurs.absences]].map(([l, n]) => (
-            <div key={l} className="rounded-lg bg-slate-50 border border-slate-200 py-1.5"><div className="text-lg font-black">{n}</div><div className="text-[10px] font-bold text-slate-500 uppercase">{l}</div></div>
-          ))}
-        </div>
+        <Bandeau className="!p-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <ChiffreBandeau libelle="Camions" valeur={q.compteurs.camions} />
+            <ChiffreBandeau libelle="Pannes" valeur={q.compteurs.pannes} alerte={q.signaux.some((s) => s.indicateur === "pannes")} />
+            <ChiffreBandeau libelle="Pneus" valeur={q.compteurs.pneus} alerte={q.signaux.some((s) => s.indicateur === "pneus")} />
+            <ChiffreBandeau libelle="Absences" valeur={q.compteurs.absences} alerte={q.signaux.some((s) => s.indicateur === "absences")} />
+          </div>
+        </Bandeau>
         {q.signaux.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mt-2">
-            {q.signaux.map((s) => <Etiquette key={s.indicateur} classe="bg-red-600 text-white">🔴 {s.texte}</Etiquette>)}
+            {q.signaux.map((s) => <Etiquette key={s.indicateur} classe="bg-red-600 text-white inline-flex items-center gap-1"><Siren className="w-3 h-3" /> {s.texte}</Etiquette>)}
           </div>
         )}
-        <p className="text-[11px] text-slate-500 mt-2">Un signal rouge signifie « dossier à examiner », jamais une sanction. Courriers et demandes d'explication : lot RH3.</p>
+        <p className="text-[11px] text-slate-500 mt-2 flex items-start gap-1"><Info className="w-3.5 h-3.5 shrink-0 text-ls-blue-500" />Un signal rouge signifie « dossier à examiner », jamais une sanction. Courriers et demandes d'explication : lot RH3.</p>
       </Carte>
 
       <Carte titre="Parcours véhicules">
-        <div className="text-xs text-slate-600 mb-1">{camions.length} véhicule(s) distinct(s) · {new Set(sessions.filter((s) => s.statut === "valide").map((s) => s.date)).size} jour(s) de conduite attestés{p.sessions.length ? ` · dernier : ${[...p.sessions].sort((a, b) => b.debut - a.debut)[0].immatAffichee}` : ""}</div>
+        <div className="text-xs text-slate-600 mb-2 rounded-xl bg-ls-blue-50/60 border border-ls-blue-100 px-2.5 py-1.5 flex items-center gap-1.5"><Truck className="w-4 h-4 text-ls-blue-600 shrink-0" /><span>{camions.length} véhicule(s) distinct(s) · {new Set(sessions.filter((s) => s.statut === "valide").map((s) => s.date)).size} jour(s) de conduite attestés{p.sessions.length ? ` · dernier : ${[...p.sessions].sort((a, b) => b.debut - a.debut)[0].immatAffichee}` : ""}</span></div>
         <div className="flex gap-2 mb-1">
           <Select value={camion} onChange={(e) => setCamion(e.target.value)} className={classeChamp} aria-label="Camion">
             <option value="">Tous les véhicules</option>{camions.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
-          <button onClick={exporter} disabled={!sessions.length} className="px-3 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-40" title="Export CSV"><Download className="w-4 h-4" /></button>
+          <button onClick={exporter} disabled={!sessions.length} className="px-3 rounded-xl bg-white border-2 border-slate-200 text-ls-blue-700 disabled:opacity-40" title="Export CSV"><Download className="w-4 h-4" /></button>
         </div>
         {sessions.map((s, i) => (
           <div key={i} className="py-1.5 border-b border-slate-100 last:border-0 text-xs flex items-center gap-2">
-            <span className="w-20 shrink-0 text-slate-500">{jourFr(s.date)}</span>
-            <b className="w-24 shrink-0">{s.immatAffichee}</b>
+            <span className="w-20 shrink-0 text-slate-500 tabular-nums">{jourFr(s.date)}</span>
+            <b className="w-24 shrink-0 font-mono">{s.immatAffichee}</b>
             <span className="flex-1 truncate">{s.trajet || s.site || ""}{s.mission ? ` · ${s.mission}` : ""}</span>
             <Etiquette classe={s.statut === "valide" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}>{s.source === "convoi" ? "Convoi" : "Pointage ?"}</Etiquette>
           </div>
         ))}
-        {!sessions.length && <p className="text-sm text-slate-500">Aucune conduite sur ce trimestre.</p>}
+        {!sessions.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Truck className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucune conduite sur ce trimestre.</p>}
         {sessions.some((s) => s.source === "pointage") && <p className="text-[11px] text-slate-500 mt-1">« Pointage ? » : véhicule déclaré au Pointage, à confirmer (pas encore prouvé par un convoi).</p>}
         {p.anomalies?.filter((a) => dans(a.date)).map((a) => (
           <div key={a.date} className="mt-1 text-xs text-amber-800 flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> {jourFr(a.date)} : {a.situation === "manquant" ? "aucun pointage" : `« ${a.situation} » au Pointage`} mais conduite prouvée par un convoi (à vérifier).</div>
@@ -96,13 +100,14 @@ export function VueTracabilite({ p, matricule }) {
         const l = incidents.filter((i) => i.type === type);
         return (
           <Carte key={type} titre={type === "panne" ? `Pannes pendant ses périodes de conduite (${l.length})` : `Incidents pneumatiques (${l.length})`}>
+            <div className="flex items-center gap-1.5 mb-1"><span className={`w-7 h-7 rounded-lg flex items-center justify-center text-white ${type === "panne" ? "bg-red-500" : "bg-slate-700"}`}>{type === "panne" ? <Wrench className="w-4 h-4" /> : <CircleDot className="w-4 h-4" />}</span><span className="text-[11px] text-slate-500">{type === "panne" ? "Pannes survenues pendant qu'il conduisait" : "Incidents de pneus attribués"}</span></div>
             {l.map((i) => {
               const [lib, cls] = ATTRIBUTION[i.attribution.statut] || [i.attribution.statut, "bg-slate-100"];
               return (
                 <div key={i.id} className="py-1.5 border-b border-slate-100 last:border-0 text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="w-20 shrink-0 text-slate-500">{dateMs(i.at)}</span>
-                    <b className="w-24 shrink-0">{i.immatAffichee}</b>
+                    <span className="w-20 shrink-0 text-slate-500 tabular-nums">{dateMs(i.at)}</span>
+                    <b className="w-24 shrink-0 font-mono">{i.immatAffichee}</b>
                     <span className="flex-1 truncate">{type === "pneu" ? `${TYPES_INCIDENT_PNEU[i.nature] || ""} · ${i.position}` : i.description || "Panne"}</span>
                     <Etiquette classe={cls}>{lib}</Etiquette>
                   </div>
@@ -111,7 +116,7 @@ export function VueTracabilite({ p, matricule }) {
                 </div>
               );
             })}
-            {!l.length && <p className="text-sm text-slate-500">Aucun.</p>}
+            {!l.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucun.</p>}
           </Carte>
         );
       })}
@@ -122,8 +127,8 @@ export function VueTracabilite({ p, matricule }) {
           {(p.pneumatiques || []).filter((x) => dans(x.date)).map((x) => (
             <div key={`${x.id}-${x.role}`} className="py-1.5 border-b border-slate-100 last:border-0 text-xs">
               <div className="flex items-center gap-2">
-                <span className="w-20 shrink-0 text-slate-500">{String(x.date).split("-").reverse().join("/")}</span>
-                <b className="w-24 shrink-0">{x.immat}</b>
+                <span className="w-20 shrink-0 text-slate-500 tabular-nums">{String(x.date).split("-").reverse().join("/")}</span>
+                <b className="w-24 shrink-0 font-mono">{x.immat}</b>
                 <span className="flex-1 truncate">{x.type}{x.position ? ` · ${x.position}` : ""}{x.serie ? ` · n° ${x.serie}` : ""}</span>
                 <Etiquette classe={x.role === "chauffeur" ? "bg-amber-100 text-amber-900" : "bg-blue-100 text-blue-800"}>{x.role === "chauffeur" ? "Chauffeur" : "Maintenancier"}</Etiquette>
               </div>
@@ -139,8 +144,8 @@ export function VueTracabilite({ p, matricule }) {
           {(p.interventions || []).filter((x) => dans(new Date(x.at).toISOString().slice(0, 10))).map((x) => (
             <div key={`${x.id}-${x.nom}`} className="py-1.5 border-b border-slate-100 last:border-0 text-xs">
               <div className="flex items-center gap-2">
-                <span className="w-20 shrink-0 text-slate-500">{dateMs(x.at)}</span>
-                <b className="w-24 shrink-0">{x.immat}</b>
+                <span className="w-20 shrink-0 text-slate-500 tabular-nums">{dateMs(x.at)}</span>
+                <b className="w-24 shrink-0 font-mono">{x.immat}</b>
                 <span className="flex-1 truncate">{x.ot || ""} · {x.description || (x.type === "panne" ? "Panne" : "Réparation")}</span>
                 <Etiquette classe={x.statut === "termine" ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800"}>{x.etat}</Etiquette>
               </div>
@@ -158,7 +163,7 @@ export function VueTracabilite({ p, matricule }) {
             <Etiquette classe={e.justifie ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}>{e.justifie ? "Justifiée" : "Non justifiée"}</Etiquette>
           </div>
         ))}
-        {!episodes.length && <p className="text-sm text-slate-500">Aucun épisode d'absence sur ce trimestre.</p>}
+        {!episodes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><CalendarX className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucun épisode d'absence sur ce trimestre.</p>}
       </Carte>
     </>
   );
@@ -176,17 +181,17 @@ export function SignauxRouges({ onOuvrir, onToast }) {
     <Carte titre={`Signaux rouges trimestriels (${actifs.length})`}>
       <p className="text-xs text-slate-500 mb-1">Dossiers à examiner : plus de 3 pannes ou plus de 3 épisodes d'absence dans le trimestre, ou un incident de pneu. Revue humaine, jamais de sanction automatique.</p>
       {actifs.map((x) => (
-        <div key={x.id} className="py-2 border-b border-slate-100 last:border-0 text-sm flex items-start gap-2">
-          <button onClick={() => onOuvrir(x.matricule)} className="flex-1 min-w-0 text-left">
+        <div key={x.id} className="p-2.5 my-1.5 rounded-xl border border-slate-200 border-l-[5px] border-l-red-500 bg-white text-sm flex items-start gap-2 flex-wrap">
+          <button onClick={() => onOuvrir(x.matricule)} className="flex-1 min-w-[12rem] text-left">
             <div className="font-bold truncate">{x.nom} <span className="text-slate-500 font-normal">· {x.matricule}</span></div>
-            <div className="text-xs"><b className="text-red-700">🔴 {x.texte}</b> · {INDICATEURS[x.indicateur]?.nom} · {x.trimestre}{x.acquittements ? " · pris en charge" : ""}</div>
+            <div className="text-xs"><b className="text-red-700 inline-flex items-center gap-1"><Siren className="w-3.5 h-3.5" />{x.texte}</b> · {INDICATEURS[x.indicateur]?.nom} · {x.trimestre}{x.acquittements ? " · pris en charge" : ""}</div>
           </button>
-          <button onClick={() => lancer(onToast, "traiterSignalRH", { id: x.id }, "Pris en charge")} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold whitespace-nowrap">Prendre en charge</button>
-          <button onClick={() => setCloture(x)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Clore</button>
+          <button onClick={() => lancer(onToast, "traiterSignalRH", { id: x.id }, "Pris en charge")} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-bold whitespace-nowrap shadow-sm">Prendre en charge</button>
+          <button onClick={() => setCloture(x)} className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-bold">Clore</button>
         </div>
       ))}
-      {!actifs.length && <p className="text-sm text-slate-500">Aucun signal rouge.</p>}
-      <button disabled={envoi} onClick={recalculer} className="mt-2 text-xs font-bold text-ls-blue-700 flex items-center gap-1 disabled:opacity-50"><RefreshCw className={`w-3.5 h-3.5 ${envoi ? "animate-spin" : ""}`} /> Recalculer maintenant</button>
+      {!actifs.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Siren className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucun signal rouge.</p>}
+      <button disabled={envoi} onClick={recalculer} className="mt-2 px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs font-bold text-ls-blue-700 inline-flex items-center gap-1 disabled:opacity-50"><RefreshCw className={`w-3.5 h-3.5 ${envoi ? "animate-spin" : ""}`} /> Recalculer maintenant</button>
       {cloture && <FenetreCloture signal={cloture} onToast={onToast} onClose={() => setCloture(null)} />}
     </Carte>
   );
@@ -202,12 +207,12 @@ export function PointagesARegulariser({ onOuvrir, onToast }) {
     <Carte titre={`Pointages à régulariser (${liste.total})`}>
       <p className="text-xs text-slate-500 mb-1">Journée non renseignée au Pointage : ce n'est pas une absence. Si la personne était absente, saisissez l'absence ou le congé (la ligne disparaît au prochain calcul). Sinon, classez la journée.</p>
       {liste.lignes.map((l) => (
-        <div key={l.id} className="py-2 border-b border-slate-100 last:border-0 text-sm flex items-start gap-2">
+        <div key={l.id} className="p-2.5 my-1.5 rounded-xl border border-slate-200 border-l-[5px] border-l-amber-400 bg-white text-sm flex items-start gap-2">
           <button disabled={!l.matricule} onClick={() => onOuvrir(l.matricule)} className="flex-1 min-w-0 text-left">
             <div className="font-bold truncate">{l.nom}{l.matricule ? <span className="text-slate-500 font-normal"> · {l.matricule}</span> : ""}</div>
             <div className="text-xs text-slate-600">{jourFr(l.date)}{l.conduite ? <b className="text-amber-800"> · conduite prouvée par un convoi</b> : ""}</div>
           </button>
-          <button onClick={() => setClasse(l)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Classer</button>
+          <button onClick={() => setClasse(l)} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-bold shadow-sm">Classer</button>
         </div>
       ))}
       {classe && <FenetreClassement ligne={classe} onToast={onToast} onClose={() => setClasse(null)} />}
@@ -222,7 +227,7 @@ function FenetreClassement({ ligne, onToast, onClose }) {
       <p className="text-xs text-slate-600 mb-2">Journée du {jourFr(ligne.date)}. Le Pointage n'est pas modifié.</p>
       <Champ label="Ce qui a été constaté" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={note.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "classerPointageRH", { id: ligne.id, note }, "Journée classée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Classer"}</button>
+        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Classer"}</button>
     </Fenetre>
   );
 }
@@ -234,7 +239,7 @@ function FenetreCloture({ signal, onToast, onClose }) {
       <p className="text-xs text-slate-600 mb-2">{signal.texte} ({signal.trimestre}). Le signal reste dans l'historique.</p>
       <Champ label="Décision ou action réalisée" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={note.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "traiterSignalRH", { id: signal.id, clore: true, note }, "Signal clos")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Clore"}</button>
+        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Clore"}</button>
     </Fenetre>
   );
 }

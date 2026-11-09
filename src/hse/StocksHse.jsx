@@ -6,7 +6,8 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
-import { Loader2, Download, PackagePlus, PackageMinus, Undo2, ArrowLeftRight, AlertTriangle } from "lucide-react";
+import { Loader2, Download, PackagePlus, PackageMinus, Undo2, ArrowLeftRight, AlertTriangle, HardHat, BedDouble, Warehouse, History, Users, LayoutDashboard, Info } from "lucide-react";
+import { Bandeau, ChiffreBandeau } from "../habillage";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { appeler, suivreUtilisateurs, suivreSitesAjoutes } from "../session";
@@ -61,7 +62,7 @@ function useEnvoi(onToast) {
 }
 
 const BoutonValider = ({ occupe, children, onClick, disabled }) => (
-  <button onClick={onClick} disabled={occupe || disabled} className="w-full py-3 rounded-xl bg-ls-orange-500 text-white font-black text-sm disabled:opacity-50 flex items-center justify-center gap-2">
+  <button onClick={onClick} disabled={occupe || disabled} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm disabled:opacity-50 flex items-center justify-center gap-2">
     {occupe && <Loader2 className="w-4 h-4 animate-spin" />} {children}
   </button>
 );
@@ -103,7 +104,7 @@ function FormEntree({ rubrique, stocks, sites, onToast }) {
   };
   return (
     <Carte titre={`Entrée en stock — ${RUBRIQUES[rubrique].court}`}>
-      <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+      <label className="flex items-center gap-2 text-sm font-bold text-slate-700 rounded-xl border-2 border-slate-200 px-3 py-2">
         <input type="checkbox" checked={f.initial} onChange={(e) => set("initial", e.target.checked)} className="w-4 h-4" />
         Stock initial (inventaire de départ, sans facture)
       </label>
@@ -128,7 +129,7 @@ function FormEntree({ rubrique, stocks, sites, onToast }) {
         <Champ label="Quantité reçue" requis><input type="number" min="1" inputMode="numeric" value={f.quantite} onChange={(e) => set("quantite", e.target.value)} className={classeChamp} /></Champ>
         <Champ label="Prix d'achat unitaire (F)" requis><input type="number" min="0" inputMode="numeric" value={f.prixUnitaire} onChange={(e) => set("prixUnitaire", e.target.value)} className={classeChamp} /></Champ>
       </div>
-      <p className="text-sm">Montant total : <b>{fcfa(montant)}</b></p>
+      <p className="text-sm rounded-xl bg-ls-blue-50 border border-ls-blue-100 px-3 py-2 flex justify-between"><span>Montant total</span><b className="text-ls-blue-800">{fcfa(montant)}</b></p>
       <div className="grid sm:grid-cols-2 gap-3">
         <Champ label="Fournisseur" requis={!f.initial}><input value={f.fournisseur} onChange={(e) => set("fournisseur", e.target.value)} className={classeChamp} /></Champ>
         <Champ label="Référence facture ou bon d'achat" requis={!f.initial}><input value={f.facture} onChange={(e) => set("facture", e.target.value)} className={classeChamp} /></Champ>
@@ -203,7 +204,7 @@ function FormSortie({ rubrique, stocks, mouvements, sites, personnes, session, o
       )}
       <Champ label="Observations"><textarea value={f.observations} onChange={(e) => set("observations", e.target.value)} rows={2} className={classeChamp} /></Champ>
       <p className="text-xs text-slate-600">Agent qui remet le matériel : <b>{session.nom}</b></p>
-      <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+      <label className="flex items-center gap-2 text-sm font-bold text-slate-700 rounded-xl border-2 border-slate-200 px-3 py-2">
         <input type="checkbox" checked={f.reception} onChange={(e) => set("reception", e.target.checked)} className="w-4 h-4" />
         Le bénéficiaire confirme la réception
       </label>
@@ -310,12 +311,12 @@ function EtatStock({ rubrique, stocks, mouvements, sites, gere, onToast }) {
       {aConfirmer.length > 0 && (
         <Carte titre={`Retours à confirmer (${aConfirmer.length})`}>
           {aConfirmer.map((r) => (
-            <div key={r.id} className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm space-y-2">
+            <div key={r.id} className="rounded-2xl border border-sky-200 border-l-[5px] border-l-sky-500 bg-sky-50 p-3 text-sm space-y-2">
               <div><b>{libelleArticle(r)}</b> × {r.quantite} · rendu par {r.beneficiaire?.nom} le {jour(r.date)} à {r.site}{r.observations ? ` · ${r.observations}` : ""}</div>
               {gere && (
                 <div className="flex gap-2">
-                  <button disabled={occupe} onClick={() => envoyer("deciderRetourHse", { id: r.id, decision: "reintegre" }, "Matériel réintégré au stock.")} className="flex-1 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">Réutilisable : réintégrer</button>
-                  <button disabled={occupe} onClick={() => envoyer("deciderRetourHse", { id: r.id, decision: "rebut" }, "Matériel mis au rebut.")} className="flex-1 py-2 rounded-lg bg-slate-200 text-slate-800 text-xs font-bold">Mettre au rebut</button>
+                  <button disabled={occupe} onClick={() => envoyer("deciderRetourHse", { id: r.id, decision: "reintegre" }, "Matériel réintégré au stock.")} className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-xs font-bold shadow-sm">Réutilisable : réintégrer</button>
+                  <button disabled={occupe} onClick={() => envoyer("deciderRetourHse", { id: r.id, decision: "rebut" }, "Matériel mis au rebut.")} className="flex-1 py-2.5 rounded-xl bg-white border-2 border-slate-200 text-slate-800 text-xs font-bold">Mettre au rebut</button>
                 </div>
               )}
             </div>
@@ -325,9 +326,11 @@ function EtatStock({ rubrique, stocks, mouvements, sites, gere, onToast }) {
       <Carte titre={`État du stock — ${RUBRIQUES[rubrique].court}`}>
         <div className="flex gap-2 items-end">
           <div className="flex-1"><SelectSite value={site} onChange={setSite} sites={sites} vide="Tous les sites" /></div>
-          <button onClick={exporter} className="px-3 py-2.5 rounded-lg border-2 border-slate-200 text-sm font-bold text-ls-blue-700 flex items-center gap-1"><Download className="w-4 h-4" /> Excel</button>
+          <button onClick={exporter} className="px-3 py-2.5 rounded-xl border-2 border-slate-200 bg-white shadow-sm text-sm font-bold text-ls-blue-700 flex items-center gap-1"><Download className="w-4 h-4" /> Excel</button>
         </div>
-        <p className="text-sm">Valeur du stock restant : <b>{fcfa(total)}</b></p>
+        <div className="rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white px-3 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+          <span className="text-[11px] font-bold uppercase text-white/80">Valeur du stock restant</span><b className="text-lg whitespace-nowrap">{fcfa(total)}</b>
+        </div>
         <Tableau lignes={liste} cle={(s) => s.id} vide="Aucun article en stock : enregistrez une entrée ou le stock initial." largeurMin={760}
           onLigne={gere ? (s) => setSeuil({ id: s.id, libelle: `${libelleArticle(s)} · ${s.site}`, valeur: String(s.seuil ?? 2) }) : undefined}
           colonnes={[
@@ -335,7 +338,7 @@ function EtatStock({ rubrique, stocks, mouvements, sites, gere, onToast }) {
             { titre: "Initial", classe: "text-right", rendu: (s) => s.initial || 0 },
             { titre: "Entrées", classe: "text-right", rendu: (s) => (s.entrees || 0) + (s.transfertsEntrants || 0) + (s.retours || 0) },
             { titre: "Sorties", classe: "text-right", rendu: (s) => (s.sorties || 0) + (s.transfertsSortants || 0) },
-            { titre: "Restant", classe: "text-right", rendu: (s) => <b>{s.quantite || 0}</b> },
+            { titre: "Restant", classe: "text-right", rendu: (s) => <span className={`inline-block min-w-[2rem] text-center rounded-full font-black px-2 ${stockFaible(s) ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>{s.quantite || 0}</span> },
             { titre: "Prix moyen", classe: "text-right", rendu: (s) => fcfa(pmp(s)) },
             { titre: "Valeur", classe: "text-right", rendu: (s) => <b>{fcfa(s.valeur)}</b> },
             { titre: "Alerte", rendu: (s) => (stockFaible(s) ? <Pastille classe="bg-red-100 text-red-700">Stock faible (≤ {s.seuil ?? 2})</Pastille> : <span className="text-[11px] text-slate-400">seuil {s.seuil ?? 2}</span>) },
@@ -360,8 +363,8 @@ function DetailMouvement({ m, gere, onClose, onToast }) {
   const ligne = (l, v) => (v || v === 0 ? <div className="flex justify-between gap-3 text-sm"><span className="text-slate-500">{l}</span><span className="text-right font-bold">{v}</span></div> : null);
   return (
     <Fenetre titre={SORTES[m.sorte]} onClose={onClose}>
-      {m.annule && <p className="text-xs rounded-lg bg-red-50 border border-red-200 text-red-800 p-2">Corrigé le {heure(m.annule.at)} par {m.annule.par?.nom} : {m.annule.motif}</p>}
-      <div className="space-y-1">
+      {m.annule && <p className="text-xs rounded-xl bg-red-50 border border-red-200 text-red-800 p-2">Corrigé le {heure(m.annule.at)} par {m.annule.par?.nom} : {m.annule.motif}</p>}
+      <div className="space-y-1 rounded-2xl border border-slate-200 bg-white p-3">
         {ligne("Date", jour(m.date))}
         {ligne("Article", libelleArticle(m))}
         {ligne("Rubrique", RUBRIQUES[m.rubrique]?.court)}
@@ -421,7 +424,7 @@ function Historique({ rubrique, mouvements, sites, personnes, gere, onToast }) {
         <div className="col-span-2"><SelectPersonne value={f.beneficiaire} onChange={(v) => set("beneficiaire", v)} personnes={personnes} vide="Tous les salariés" /></div>
         <input value={f.texte} onChange={(e) => set("texte", e.target.value)} placeholder="Rechercher (article, fournisseur, facture, agent…)" className={`${classeChamp} col-span-2`} />
       </div>
-      <button onClick={() => telechargerCsv(`mouvements-hse-${rubrique}-${aujourdhui()}.csv`, lignesExport(liste))} className="w-full py-2.5 rounded-lg border-2 border-slate-200 text-sm font-bold text-ls-blue-700 flex items-center justify-center gap-1">
+      <button onClick={() => telechargerCsv(`mouvements-hse-${rubrique}-${aujourdhui()}.csv`, lignesExport(liste))} className="w-full py-2.5 rounded-xl border-2 border-slate-200 bg-white shadow-sm text-sm font-bold text-ls-blue-700 flex items-center justify-center gap-1">
         <Download className="w-4 h-4" /> Exporter en Excel
       </button>
       <Tableau lignes={liste} cle={(x) => x.id} vide="Aucun mouvement." largeurMin={680} onLigne={(x) => setOuvert(x.id)}
@@ -451,11 +454,16 @@ function DotationsSalarie({ mouvements, personnes }) {
       <p className="text-[11px] text-slate-500">● : salarié ayant déjà reçu une dotation.</p>
       {fiche && (
         <>
-          <div className="text-sm"><b>{p?.nom}</b>{p?.poste ? ` · ${p.poste}` : ""}{fiche.dotations[0]?.beneficiaire?.matricule ? ` · matricule ${fiche.dotations[0].beneficiaire.matricule}` : ""}</div>
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-xl bg-slate-50 p-2">Valeur reçue<div className="font-black">{fcfa(fiche.valeurTotale)}</div></div>
-            <div className="rounded-xl bg-slate-50 p-2">Valeur détenue<div className="font-black">{fcfa(fiche.valeurDetenue)}</div></div>
-          </div>
+          <Bandeau className="!p-3">
+            <div className="flex items-center gap-3">
+              <span className="w-11 h-11 rounded-full bg-white/15 border border-white/20 text-sm font-black flex items-center justify-center shrink-0">{String(p?.nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase()}</span>
+              <div className="min-w-0"><div className="font-black leading-tight break-words">{p?.nom}</div><div className="text-xs text-white/80">{[p?.poste, fiche.dotations[0]?.beneficiaire?.matricule ? `matricule ${fiche.dotations[0].beneficiaire.matricule}` : ""].filter(Boolean).join(" · ")}</div></div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <ChiffreBandeau libelle="Valeur reçue" valeur={fcfa(fiche.valeurTotale)} />
+              <ChiffreBandeau libelle="Valeur détenue" valeur={fcfa(fiche.valeurDetenue)} accent />
+            </div>
+          </Bandeau>
           <Tableau lignes={fiche.dotations} cle={(d) => d.id} vide="Aucune dotation pour ce salarié." largeurMin={560}
             colonnes={[
               { titre: "Matériel", rendu: (d) => <><b>{libelleArticle(d)}</b><div className="text-[11px] text-slate-500">{jour(d.date)} · {d.site}{d.motif ? ` · ${MOTIFS_SORTIE[d.motif]}` : ""}</div></> },
@@ -464,7 +472,7 @@ function DotationsSalarie({ mouvements, personnes }) {
               { titre: "Situation", rendu: (d) => <Pastille classe={d.situation.startsWith("En dotation") ? "bg-sky-100 text-sky-800" : d.situation === "Restitué" ? "bg-slate-100 text-slate-600" : "bg-emerald-100 text-emerald-800"}>{d.situation}</Pastille> },
             ]} />
           {fiche.retours.length > 0 && (
-            <div className="text-xs text-slate-600 space-y-0.5">
+            <div className="text-xs text-slate-600 space-y-0.5 rounded-xl bg-slate-50 border border-slate-200 p-2.5">
               <b>Retours :</b>
               {fiche.retours.map((r) => <div key={r.id}>{jour(r.date)} · {libelleArticle(r)} × {r.quantite} · {ETATS_RETOUR[r.etat]} · {DECISION[r.decision]}</div>)}
             </div>
@@ -480,7 +488,7 @@ function TableauDeBordHse({ stocks, mouvements, sites }) {
   const [f, setF] = useState({ du: debutMois(), au: aujourdhui(), site: "", rubrique: "" });
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const t = tableauDeBord(stocks, mouvements, f);
-  const tuile = (l, v, s) => <div className="rounded-xl bg-slate-50 border border-slate-200 p-3"><div className="text-[11px] text-slate-500">{l}</div><div className="font-black text-ls-blue-700">{v}</div>{s && <div className="text-[11px] text-slate-500">{s}</div>}</div>;
+  const tuile = (l, v, s, accent) => <ChiffreBandeau libelle={l} valeur={v} sous={s} accent={accent} />;
   const exporter = () => telechargerCsv(`tableau-de-bord-hse-${f.du}-${f.au}.csv`, [
     ["Bénéficiaire", "Matricule", "Fonction", "Dotations", "Quantité", "Valeur (F)"],
     ...t.beneficiaires.map((b) => [b.nom, b.matricule || "", b.poste || "", b.nombre, b.quantite, b.valeur]),
@@ -497,16 +505,18 @@ function TableauDeBordHse({ stocks, mouvements, sites }) {
             {Object.entries(RUBRIQUES).map(([k, r]) => <option key={k} value={k}>{r.court}</option>)}
           </Select>
         </div>
+      </Carte>
+      <Bandeau>
         <div className="grid grid-cols-2 gap-2">
-          {tuile("Valeur du stock restant", fcfa(t.valeurStock), `${t.quantiteStock} unité(s)`)}
+          {tuile("Valeur du stock restant", fcfa(t.valeurStock), `${t.quantiteStock} unité(s)`, true)}
           {tuile("Entrées de la période", fcfa(t.entrees.valeur), `${t.entrees.quantite} unité(s) · ${t.entrees.nombre} entrée(s)`)}
           {tuile("Matériel distribué", fcfa(t.sorties.valeur), `${t.sorties.quantite} unité(s) · ${t.sorties.nombre} sortie(s)`)}
           {tuile("Bénéficiaires", t.beneficiaires.length, `${t.alertes.length} alerte(s) de stock`)}
         </div>
-      </Carte>
+      </Bandeau>
       {t.alertes.length > 0 && (
         <Carte titre={`Alertes de réapprovisionnement (${t.alertes.length})`}>
-          {t.alertes.map((s) => <div key={s.id} className="flex items-center gap-2 text-sm"><AlertTriangle className="w-4 h-4 text-red-600 shrink-0" /> {libelleArticle(s)} · {s.site} : <b>{s.quantite || 0}</b> restant(s) (seuil {s.seuil ?? 2})</div>)}
+          {t.alertes.map((s) => <div key={s.id} className="flex items-center gap-2 text-sm rounded-xl border border-red-200 border-l-[5px] border-l-red-500 bg-red-50/50 px-2.5 py-2 my-1"><AlertTriangle className="w-4 h-4 text-red-600 shrink-0" /> {libelleArticle(s)} · {s.site} : <b>{s.quantite || 0}</b> restant(s) (seuil {s.seuil ?? 2})</div>)}
         </Carte>
       )}
       <Carte titre="Stocks et valeurs par matériel">
@@ -519,7 +529,7 @@ function TableauDeBordHse({ stocks, mouvements, sites }) {
           ]} />
       </Carte>
       <Carte titre={`Bénéficiaires de la période (${t.beneficiaires.length})`}>
-        <button onClick={exporter} className="w-full py-2.5 rounded-lg border-2 border-slate-200 text-sm font-bold text-ls-blue-700 flex items-center justify-center gap-1"><Download className="w-4 h-4" /> Exporter en Excel</button>
+        <button onClick={exporter} className="w-full py-2.5 rounded-xl border-2 border-slate-200 bg-white shadow-sm text-sm font-bold text-ls-blue-700 flex items-center justify-center gap-1"><Download className="w-4 h-4" /> Exporter en Excel</button>
         <Tableau lignes={t.beneficiaires} cle={(b) => b.cle} vide="Aucune sortie sur la période." largeurMin={440}
           colonnes={[
             { titre: "Bénéficiaire", rendu: (b) => <><b>{b.nom}</b><div className="text-[11px] text-slate-500">{b.poste}</div></> },
@@ -529,7 +539,7 @@ function TableauDeBordHse({ stocks, mouvements, sites }) {
       </Carte>
       {t.repetees.length > 0 && (
         <Carte titre={`Dotations répétées (${t.repetees.length})`}>
-          {t.repetees.map((g, i) => <div key={i} className="text-sm"><b>{g.beneficiaire.nom}</b> · {g.designation} : {g.nombre} fois ({g.dates.map(jour).join(", ")}) · {fcfa(g.valeur)}</div>)}
+          {t.repetees.map((g, i) => <div key={i} className="text-sm rounded-xl border border-amber-200 border-l-[5px] border-l-amber-400 bg-amber-50/50 px-2.5 py-2 my-1"><b>{g.beneficiaire.nom}</b> · {g.designation} : {g.nombre} fois ({g.dates.map(jour).join(", ")}) · {fcfa(g.valeur)}</div>)}
         </Carte>
       )}
     </div>
@@ -542,6 +552,7 @@ const ONGLETS = [
   ["historique", "Historique"], ["salaries", "Salariés"], ["bord", "Tableau de bord"],
 ];
 const ECRITURE = ["entree", "sortie", "retour", "transfert"];
+const ICONES_ONGLETS = { etat: Warehouse, entree: PackagePlus, sortie: PackageMinus, retour: Undo2, transfert: ArrowLeftRight, historique: History, salaries: Users, bord: LayoutDashboard };
 
 export default function StocksHse({ session, gere, onToast }) {
   const d = useDonneesHse();
@@ -556,18 +567,19 @@ export default function StocksHse({ session, gere, onToast }) {
       {onglet !== "salaries" && onglet !== "bord" && (
         <div className="grid grid-cols-2 gap-2">
           {Object.entries(RUBRIQUES).map(([k, r]) => (
-            <button key={k} onClick={() => setRubrique(k)} className={`py-2.5 px-2 rounded-xl text-sm font-black border-2 ${rubrique === k ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white text-ls-blue-700 border-slate-200"}`}>
-              {k === "epi" ? "A · " : "B · "}{r.libelle}
+            <button key={k} onClick={() => setRubrique(k)} className={`py-2.5 px-2 rounded-2xl text-sm font-black border-2 flex items-center gap-2 text-left shadow-sm ${rubrique === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white border-ls-blue-700" : "bg-white text-ls-blue-700 border-slate-200"}`}>
+              <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${rubrique === k ? "bg-white/15" : "bg-ls-blue-50"}`}>{k === "epi" ? <HardHat className="w-4 h-4" /> : <BedDouble className="w-4 h-4" />}</span>
+              <span className="leading-tight">{k === "epi" ? "A · " : "B · "}{r.libelle}</span>
             </button>
           ))}
         </div>
       )}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {onglets.map(([k, l]) => (
-          <button key={k} onClick={() => setOnglet(k)} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${onglet === k ? "bg-ls-orange-500 text-white" : "bg-white border border-slate-200 text-slate-700"}`}>{l}</button>
+          <button key={k} onClick={() => setOnglet(k)} className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1 shadow-sm ${onglet === k ? "bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white" : "bg-white border border-slate-200 text-slate-700"}`}>{React.createElement(ICONES_ONGLETS[k], { className: "w-3.5 h-3.5" })}{l}</button>
         ))}
       </div>
-      {!gere && <p className="text-[11px] text-slate-500">Consultation (service financier, Direction) : les mouvements sont enregistrés par le service HSE et les RH ; chaque sortie vous est notifiée.</p>}
+      {!gere && <p className="text-[11px] text-slate-500 rounded-xl bg-ls-blue-50/60 border border-ls-blue-100 px-3 py-2 flex items-start gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 text-ls-blue-500" />Consultation (service financier, Direction) : les mouvements sont enregistrés par le service HSE et les RH ; chaque sortie vous est notifiée.</p>}
       {onglet === "etat" && <EtatStock {...commun} />}
       {onglet === "entree" && gere && <FormEntree key={rubrique} {...commun} />}
       {onglet === "sortie" && gere && <FormSortie key={rubrique} {...commun} />}

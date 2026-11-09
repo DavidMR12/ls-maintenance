@@ -4,8 +4,8 @@
 // Dépenses = demandes de la Caisse (en attente, validées, payées). Logique : functions/shared/financier/depenses.js.
 // =============================================================
 import React, { useEffect, useState } from "react";
-import { Loader2, AlertTriangle, ChevronLeft, Eye, PieChart } from "lucide-react";
-import { EnTetePage } from "../habillage";
+import { Loader2, AlertTriangle, ChevronLeft, Eye, PieChart, Wrench, Truck, Tags, FileText } from "lucide-react";
+import { EnTetePage, Bandeau } from "../habillage";
 import { Carte, Fenetre, classeChamp, BoutonPdf, EtiquetteEtat, Visionneuse } from "../caisse/ui";
 import { nouveauDocument } from "../caisse/pdf";
 import { suivreDemandesParPlage } from "../caisse/caisse-service";
@@ -42,7 +42,7 @@ function ChoixPeriode({ p }) {
     <Carte titre="Période">
       <div className="grid grid-cols-3 gap-1.5 mb-2">
         {Object.entries(PERIODES_DEPENSES).map(([k, x]) => (
-          <button key={k} onClick={() => p.setType(k)} className={`py-1.5 rounded-lg text-xs font-bold ${p.type === k ? "bg-ls-blue-700 text-white" : "bg-slate-100 text-slate-700"}`}>{x.nom}</button>
+          <button key={k} onClick={() => p.setType(k)} className={`py-2 rounded-full text-xs font-bold border-2 ${p.type === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white shadow-sm" : "bg-white border-slate-200 text-slate-700"}`}>{x.nom}</button>
         ))}
       </div>
       {p.type === "mois"
@@ -59,12 +59,12 @@ function ListeDepenses({ titre, demandes, onClose }) {
   return (
     <Fenetre titre={titre} onClose={onClose}>
       {demandes.map((d) => (
-        <button key={d.id} onClick={() => setFiche(d)} className="w-full text-left py-2 border-b border-slate-100 last:border-0 text-sm">
+        <button key={d.id} onClick={() => setFiche(d)} className="w-full text-left py-2 px-2.5 my-1 rounded-xl border border-slate-200 border-l-4 border-l-ls-blue-500 bg-white text-sm hover:bg-slate-50">
           <div className="font-bold text-slate-900">{libelleDepense(d)}</div>
           <div className="text-xs text-slate-500 flex items-center gap-2">{d.num} · {jourFr(dateDepense(d))} · {d.objet || d.benef || ""} <EtiquetteEtat d={d} complet={false} /></div>
         </button>
       ))}
-      {!demandes.length && <p className="text-sm text-slate-500">Aucune dépense.</p>}
+      {!demandes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">Aucune dépense.</p>}
       {fiche && <FicheDepense d={fiche} onClose={() => setFiche(null)} />}
     </Fenetre>
   );
@@ -84,19 +84,19 @@ function FicheDepense({ d, onClose }) {
   return (
     <Fenetre titre={`Demande ${d.num || ""}`} onClose={onClose}>
       <div className="mb-2"><EtiquetteEtat d={d} /></div>
-      <div className="text-sm divide-y divide-slate-100 mb-3">
+      <div className="text-sm divide-y divide-slate-100 mb-3 rounded-2xl border border-slate-200 px-3 bg-white">
         {[["Libellé", libelleDepense(d)], ["Date", jourFr(dateDepense(d))], ["Objet", d.objet], ["Site", d.site], ["Bénéficiaire", d.benef], ["Fournisseur", d.fournisseur],
           ["Demandeur", d.demandeur?.nom], ["Mode", d.paiement?.mode || d.mode]].filter(([, x]) => x).map(([l, x]) => (
           <div key={l} className="flex justify-between gap-3 py-1"><span className="text-slate-500">{l}</span><b className="text-right">{x}</b></div>
         ))}
       </div>
       {d.lignes?.length > 0 && (
-        <div className="mb-3"><div className="text-xs font-bold text-slate-500 uppercase mb-1">Lignes</div>
+        <div className="mb-3 rounded-2xl bg-slate-50 border border-slate-200 p-2.5"><div className="text-xs font-black text-ls-blue-700 uppercase mb-1">Lignes</div>
           {d.lignes.map((l, i) => <div key={i} className="text-xs flex justify-between gap-2 py-0.5"><span>{l.lib}{l.engin ? ` · ${l.engin}` : ""}</span><b>{formatF(l.mt)}</b></div>)}</div>
       )}
-      <div className="text-xs font-bold text-slate-500 uppercase mb-1">Proformas et justificatifs</div>
+      <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700 uppercase mb-1.5"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Proformas et justificatifs</div>
       {pieces.map((p, i) => (
-        <button key={i} onClick={() => (p.pdf ? window.open(p.url, "_blank", "noopener") : setZoom(p.url))} className="text-sm text-ls-blue-700 font-bold flex items-center gap-1"><Eye className="w-4 h-4" /> {p.label}</button>
+        <button key={i} onClick={() => (p.pdf ? window.open(p.url, "_blank", "noopener") : setZoom(p.url))} className="mb-1.5 mr-1.5 inline-flex px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs text-ls-blue-700 font-bold items-center gap-1"><Eye className="w-4 h-4" /> {p.label}</button>
       ))}
       {!pieces.length && <p className="text-xs text-slate-500">Aucun justificatif joint pour l'instant.</p>}
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
@@ -151,7 +151,7 @@ export function TableauDepenses({ u, cfg, onToast }) {
           </button>
         ))}
       </div>
-      <p className="text-xs text-slate-500">Seuil par service : {formatF(seuil)} ({PERIODES_DEPENSES[p.type].nom.toLowerCase()}). Dépenses en attente, validées ou payées ; les demandes refusées ou annulées ne comptent pas.</p>
+      <p className="text-xs text-slate-500 rounded-2xl bg-ls-blue-50/60 border border-ls-blue-100 px-3 py-2">Seuil par service : {formatF(seuil)} ({PERIODES_DEPENSES[p.type].nom.toLowerCase()}). Dépenses en attente, validées ou payées ; les demandes refusées ou annulées ne comptent pas.</p>
       <div className="flex justify-end"><BoutonPdf onExporter={exporter} onToast={onToast} /></div>
       {liste && <ListeDepenses {...liste} onClose={() => setListe(null)} />}
     </div>
@@ -171,22 +171,24 @@ export function DepensesMaintenance({ onBack }) {
   const s = tableauDepenses(p.demandes, { du: p.du, au: p.au, seuil }).services.find((x) => x.service === "Maintenance");
   const { parEngin, parNature } = detailMaintenance(s.demandes);
   const Ligne = ({ x }) => (
-    <button onClick={() => setListe({ titre: `${x.cle} — ${formatF(x.total)}`, demandes: x.demandes })} className="w-full text-left py-1.5 border-b border-slate-100 last:border-0 flex justify-between gap-2 text-sm">
-      <span className="truncate">{x.cle} <span className="text-xs text-slate-500">({x.demandes.length})</span></span><b className="whitespace-nowrap">{formatF(x.total)}</b>
+    <button onClick={() => setListe({ titre: `${x.cle} — ${formatF(x.total)}`, demandes: x.demandes })} className="w-full text-left py-2 border-b border-slate-100 last:border-0 text-sm hover:bg-slate-50 rounded-lg px-1">
+      <span className="flex justify-between gap-2"><span className="truncate">{x.cle} <span className="text-[11px] font-bold rounded-full bg-slate-100 text-slate-600 px-1.5">{x.demandes.length}</span></span><b className="whitespace-nowrap">{formatF(x.total)}</b></span>
+      <span className="block h-1.5 rounded-full bg-slate-100 overflow-hidden mt-1"><span className="block h-full rounded-full bg-ls-orange-500" style={{ width: `${s.total ? Math.max(3, Math.round((x.total / s.total) * 100)) : 0}%` }} /></span>
     </button>
   );
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
-      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Synthèse</button>
-      <h2 className="text-xl font-black text-ls-blue-700">Dépenses de maintenance</h2>
+      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Synthèse</button>
+      <EnTetePage Icone={Wrench} titre="Dépenses de maintenance" sousTitre="Demandes de la Caisse du service Maintenance" />
       <ChoixPeriode p={p} />
-      <button onClick={() => setListe({ titre: `Maintenance — ${formatF(s.total)}`, demandes: s.demandes })} className={`w-full rounded-xl p-3 text-left ${s.alerte ? "bg-red-600 text-white" : "bg-ls-blue-700 text-white"}`}>
-        <div className="text-[11px] font-bold uppercase opacity-80">Total maintenance — {s.nb} dépense(s)</div>
-        <div className="text-2xl font-black">{formatF(s.total)}</div>
-        <div className="text-[11px] opacity-90">Seuil {formatF(seuil)}{s.alerte ? ` · ${PERIODES_DEPENSES[p.type].alerte}` : ""}</div>
+      <button onClick={() => setListe({ titre: `Maintenance — ${formatF(s.total)}`, demandes: s.demandes })} className={`w-full rounded-3xl p-4 text-left text-white shadow-lg space-y-2 ${s.alerte ? "bg-gradient-to-br from-red-600 to-red-500" : "bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500"}`}>
+        <div className="text-[11px] font-bold uppercase text-white/75">Total maintenance — {s.nb} dépense(s)</div>
+        <div className="text-3xl font-black leading-tight whitespace-nowrap">{formatF(s.total)}</div>
+        <div className="h-2 rounded-full bg-white/20 overflow-hidden"><div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, seuil ? (s.total / seuil) * 100 : 0)}%` }} /></div>
+        <div className="text-[11px] text-white/85 flex items-center gap-1">{s.alerte && <AlertTriangle className="w-3.5 h-3.5" />}Seuil {formatF(seuil)}{s.alerte ? ` · ${PERIODES_DEPENSES[p.type].alerte}` : ""}</div>
       </button>
-      <Carte titre="Par camion / engin">{parEngin.length ? parEngin.map((x) => <Ligne key={x.cle} x={x} />) : <p className="text-sm text-slate-500">Aucune dépense.</p>}</Carte>
-      <Carte titre="Par nature de dépense">{parNature.length ? parNature.map((x) => <Ligne key={x.cle} x={x} />) : <p className="text-sm text-slate-500">Aucune dépense.</p>}</Carte>
+      <Carte titre="Par camion / engin">{parEngin.length ? parEngin.map((x) => <Ligne key={x.cle} x={x} />) : <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Truck className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucune dépense.</p>}</Carte>
+      <Carte titre="Par nature de dépense">{parNature.length ? parNature.map((x) => <Ligne key={x.cle} x={x} />) : <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Tags className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucune dépense.</p>}</Carte>
       {liste && <ListeDepenses {...liste} onClose={() => setListe(null)} />}
     </div>
   );
