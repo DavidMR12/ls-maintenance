@@ -12,7 +12,9 @@ import { suivreConfigRH } from "../rh/rh-service";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search,
+  Truck, HardHat, Clock, Shuffle, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save,
 } from "lucide-react";
+import { Bandeau, ChiffreBandeau } from "../habillage";
 import MesActivites from "./MesActivites";
 import Rations from "./Rations";
 import RemiseRations from "./RemiseRations";
@@ -183,6 +185,21 @@ const PAGES_POINTAGE = {
   rations: { Icone: Coins, titre: "Rations", sousTitre: "Droits du jour, lots à payer et remise sur site" },
   reglages: { Icone: Settings, titre: "Réglages du pointage", sousTitre: "Mise en service, heures et personnes attendues" },
 };
+// Habillage du 09/11/2026 : icône et couleur de chaque situation (apparence seulement)
+const LOOK_SITUATION = {
+  en_fonction_camion: [Truck, "bg-ls-blue-600"], sans_camion: [HardHat, "bg-sky-500"], demi_journee: [Clock, "bg-indigo-500"], mixte: [Shuffle, "bg-violet-500"],
+  repos: [Coffee, "bg-teal-500"], malade: [Thermometer, "bg-rose-500"], conge: [Palmtree, "bg-emerald-500"], mission: [Plane, "bg-amber-500"], autre: [HelpCircle, "bg-slate-500"],
+};
+/** Étape numérotée d'un formulaire */
+const Etape = ({ n, titre, fait, children }) => (
+  <div className="space-y-2">
+    <div className="flex items-center gap-2">
+      <span className={`w-6 h-6 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 ${fait ? "bg-emerald-600 text-white" : "bg-ls-blue-700 text-white"}`}>{fait ? <Check className="w-3.5 h-3.5" /> : n}</span>
+      <span className="text-sm font-black text-slate-800">{titre}</span>
+    </div>
+    {children}
+  </div>
+);
 function AssisteHorsLigne({ session, participants, sites, onToast }) {
   const [cle, setCle] = useState("");
   const m = participants.find((x) => x.cle === cle);
@@ -487,7 +504,8 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
 
   return (
     <Carte titre={assiste ? `Pointer pour ${nomPersonne}` : "Déclarer ma situation"}>
-      <Champ label="Site où vous êtes aujourd’hui" requis>
+      <Etape n={1} titre="Site où vous êtes aujourd’hui" fait={!!v.site}>
+      <div className="space-y-1">
         <Select value={v.site} onChange={(e) => set("site", e.target.value)} className={`${classeChamp} ${v.site ? "" : "!border-red-400 !bg-red-50"}`}>
           <option value="">Choisir le site…</option>
           {sites.map((x) => <option key={x}>{x}</option>)}
@@ -496,15 +514,28 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
         {siteAffecte && v.site && v.site !== siteAffecte && (
           <span className="block text-xs font-bold text-amber-800">Différent de votre affectation : l'écart sera signalé à votre responsable.</span>
         )}
-      </Champ>
-      <div className="grid grid-cols-2 gap-2">
-        {SITUATIONS.map((x) => (
-          <button key={x.k} type="button" onClick={() => set("situation", x.k)}
-            className={`min-h-[52px] px-2 py-2 rounded-xl border-2 text-sm font-bold text-left ${v.situation === x.k ? "border-ls-orange-500 bg-ls-orange-50 text-ls-orange-800" : "border-slate-200 bg-white text-slate-700"}`}>
-            {x.libelle}
-          </button>
-        ))}
       </div>
+      </Etape>
+      <Etape n={2} titre="Situation du jour" fait={!!v.situation}>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        {SITUATIONS.map((x) => {
+          const [I, fond] = LOOK_SITUATION[x.k] || [HelpCircle, "bg-slate-500"];
+          const pris = v.situation === x.k;
+          return (
+            <button key={x.k} type="button" onClick={() => set("situation", x.k)} aria-pressed={pris}
+              className={`relative min-h-[64px] p-2.5 rounded-2xl border-2 text-left flex items-start gap-2.5 transition-all ${pris ? "border-ls-orange-500 bg-ls-orange-50 shadow-md" : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"}`}>
+              <span className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm ${fond}`}><I className="w-[18px] h-[18px]" /></span>
+              <span className="min-w-0 pr-3">
+                <span className={`block text-sm font-black leading-tight ${pris ? "text-ls-orange-800" : "text-slate-800"}`}>{x.court}</span>
+                {x.libelle !== x.court && <span className="block text-[11px] leading-snug text-slate-500 mt-0.5">{x.libelle}</span>}
+              </span>
+              {pris && <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-ls-orange-500 text-white flex items-center justify-center"><Check className="w-3 h-3" /></span>}
+            </button>
+          );
+        })}
+      </div>
+      </Etape>
+      {s && <div className="flex items-center gap-2 pt-1"><span className="w-6 h-6 rounded-full bg-ls-blue-700 text-white text-[11px] font-black flex items-center justify-center">3</span><span className="text-sm font-black text-slate-800">Détails</span></div>}
 
       {s?.vehicule && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -551,12 +582,12 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
           <input value={v.motifAssistance} onChange={(e) => set("motifAssistance", e.target.value)} placeholder="ex. Pas de téléphone, téléphone en panne" className={classeChamp} />
         </Champ>
       )}
-      <p className="text-xs text-slate-500 flex items-center gap-1">
-        <MapPin className="w-3.5 h-3.5" /> {gps === undefined ? "Position en cours…" : gps ? `Position enregistrée (± ${Math.round(gps.precision || 0)} m)` : "Position non disponible (facultative)"}
+      <p className={`text-xs flex items-center gap-1.5 rounded-xl px-3 py-2 ${gps ? "bg-emerald-50 text-emerald-800" : "bg-slate-50 text-slate-500"}`}>
+        <MapPin className="w-3.5 h-3.5 shrink-0" /> {gps === undefined ? "Position en cours…" : gps ? `Position enregistrée (± ${Math.round(gps.precision || 0)} m)` : "Position non disponible (facultative)"}
       </p>
       {s && erreurs.length > 0 && <p className="text-xs font-bold text-red-700">{erreurs[0]}</p>}
       <button onClick={envoyer} disabled={!s || erreurs.length > 0 || !!envoi}
-        className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
+        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:opacity-40 disabled:shadow-none">
         {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} {envoi || "Enregistrer"}
       </button>
     </Carte>
@@ -803,6 +834,7 @@ function FenetreRetour({ j, onClose, onRetourner }) {
 }
 
 // ---------------------------------------------------------------- Réglages (Direction)
+const initialesNom = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
 function Reglages({ config, participants, attendus, onToast }) {
   const [sitesAjoutes, setSitesAjoutes] = useState([]);
   const [utilisateurs, setUtilisateurs] = useState([]);
@@ -823,68 +855,103 @@ function Reglages({ config, participants, attendus, onToast }) {
 
   return (
     <div className="space-y-4">
-      <div className={`rounded-xl border-2 p-3 text-sm ${c.actif && participants.length ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
-        <b>État enregistré :</b> {config.actif ? `en service${config.enServiceDepuis ? ` depuis le ${config.enServiceDepuis.split("-").reverse().join("/")}` : ""}` : "arrêté"} · {attendus} personne(s) attendue(s){config.sitesPilotes.length ? ` à ${config.sitesPilotes.join(", ")}` : ""} · {config.superviseurs.length} responsable(s).
-        {" "}La validation des pointages se fait dans l’onglet <b>Équipe du jour</b> (en bas de l’écran).
-      </div>
-      <Carte titre="Pointage : mise en service et horaires">
-        <label className={`flex items-center gap-3 rounded-xl border-2 p-3 font-bold ${c.actif ? "border-emerald-400 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-700"}`}>
-          <input type="checkbox" checked={c.actif} onChange={(e) => setC({ ...c, actif: e.target.checked })} className="w-5 h-5" />
-          {c.actif ? "Pointage en service : rappels envoyés aux personnes attendues" : "Pointage arrêté : aucun rappel, aucun accès pour le personnel"}
+      {/* Habillage du 09/11/2026 : état en bandeau, réglages en cartes (mêmes champs, même enregistrement) */}
+      <Bandeau>
+        <div className="flex items-center gap-3">
+          <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${config.actif ? "bg-emerald-400 text-emerald-950" : "bg-white/15"}`}><Power className="w-5 h-5" /></span>
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">État enregistré</div>
+            <div className="text-xl font-black leading-tight">{config.actif ? "Pointage en service" : "Pointage arrêté"}</div>
+            {config.actif && config.enServiceDepuis && <div className="text-xs text-white/80">depuis le {config.enServiceDepuis.split("-").reverse().join("/")}</div>}
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="Attendus" valeur={attendus} sous={config.sitesPilotes.length ? config.sitesPilotes.join(", ") : "tous sites"} />
+          <ChiffreBandeau libelle="Responsables" valeur={config.superviseurs.length} alerte={!config.superviseurs.length} />
+          <ChiffreBandeau libelle="Suivi RH" valeur={(config.rhUids || []).length} />
+        </div>
+        <p className="text-[11px] text-white/80">La validation des pointages se fait dans l’onglet <b className="text-white">Équipe du jour</b>.</p>
+      </Bandeau>
+
+      <Carte titre="Mise en service">
+        <label className={`flex items-center gap-3 rounded-2xl border-2 p-3 cursor-pointer transition-colors ${c.actif ? "border-emerald-400 bg-emerald-50" : "border-slate-200 bg-white"}`}>
+          <input type="checkbox" checked={c.actif} onChange={(e) => setC({ ...c, actif: e.target.checked })} className="sr-only peer" />
+          <span aria-hidden className={`relative w-12 h-7 rounded-full shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ls-blue-400 ${c.actif ? "bg-emerald-500" : "bg-slate-300"}`}>
+            <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${c.actif ? "left-6" : "left-1"}`} />
+          </span>
+          <span className={`text-sm font-bold ${c.actif ? "text-emerald-800" : "text-slate-700"}`}>
+            {c.actif ? "Pointage en service : rappels envoyés aux personnes attendues" : "Pointage arrêté : aucun rappel, aucun accès pour le personnel"}
+          </span>
         </label>
-        <p className="text-sm rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-700">
+        <p className="text-sm rounded-xl bg-ls-blue-50 border border-ls-blue-100 px-3 py-2 text-ls-blue-900">
           <b>Sites en service : tous.</b> Sont attendues les personnes inscrites au planning par la RH, quel que soit leur site.
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          <Champ label="Pointage du matin"><input type="time" value={c.heure} onChange={(e) => setC({ ...c, heure: e.target.value })} className={classeChamp} /></Champ>
-          <Champ label="Fin des rappels du matin"><input type="time" value={c.fin} onChange={(e) => setC({ ...c, fin: e.target.value })} className={classeChamp} /></Champ>
-          <Champ label="Pointage du soir"><input type="time" value={c.heureSoir} onChange={(e) => setC({ ...c, heureSoir: e.target.value })} className={classeChamp} /></Champ>
-          <Champ label="Fin des rappels du soir"><input type="time" value={c.finSoir} onChange={(e) => setC({ ...c, finSoir: e.target.value })} className={classeChamp} /></Champ>
+      </Carte>
+
+      <Carte titre="Horaires et rappels">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {[["matin", Sun, "Matin", "bg-amber-50 border-amber-200", "text-amber-600", "heure", "fin", "Pointage", "Fin des rappels"], ["soir", Moon, "Soir", "bg-indigo-50 border-indigo-200", "text-indigo-600", "heureSoir", "finSoir", "Pointage", "Fin des rappels"]].map(([k, I, titre, fond, teinte, h, f, lh, lf]) => (
+            <div key={k} className={`rounded-2xl border p-3 space-y-2 ${fond}`}>
+              <div className="flex items-center gap-2 text-sm font-black text-slate-800"><I className={`w-5 h-5 ${teinte}`} />{titre}</div>
+              <div className="grid grid-cols-2 gap-2">
+                <Champ label={lh}><input type="time" value={c[h]} onChange={(e) => setC({ ...c, [h]: e.target.value })} className={classeChamp} aria-label={k === "matin" ? "Pointage du matin" : "Pointage du soir"} /></Champ>
+                <Champ label={lf}><input type="time" value={c[f]} onChange={(e) => setC({ ...c, [f]: e.target.value })} className={classeChamp} aria-label={k === "matin" ? "Fin des rappels du matin" : "Fin des rappels du soir"} /></Champ>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {cadenceRappels(c, k === "soir" ? "soir" : undefined).map((m) => <span key={m} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700"><Bell className="w-3 h-3" />{heureDe(m)}</span>)}
+              </div>
+            </div>
+          ))}
         </div>
-        <p className="text-xs text-slate-500">
-          Matin : {cadenceRappels(c).map(heureDe).join(", ")}. Soir : {cadenceRappels(c, "soir").map(heureDe).join(", ")}.
-          Alerte aux responsables après le 2e rappel ; à la fin, « non renseignée » (jamais une absence).
-        </p>
-        <div>
-          <div className="text-xs font-bold text-slate-600 mb-1">Responsables de tous les sites (confirment, pointent pour ceux sans téléphone, reçoivent les alertes)</div>
-          <div className="flex gap-2">
+        <p className="text-xs text-slate-500">Alerte aux responsables après le 2e rappel ; à la fin, « non renseignée » (jamais une absence).</p>
+      </Carte>
+
+      <Carte titre="Responsables de tous les sites">
+        <p className="text-xs text-slate-500 -mt-1">Ils confirment les pointages, pointent pour ceux sans téléphone et reçoivent les alertes.</p>
+        <div className="flex gap-2">
+          <div className="flex-1 min-w-0">
             <Select value="" onChange={(e) => { const u = utilisateurs.find((x) => x.uid === e.target.value); if (u) setC({ ...c, superviseurs: [...c.superviseurs, { uid: u.uid, nom: u.nom }] }); }} className={classeChamp}>
               <option value="">Ajouter un responsable…</option>
               {utilisateurs.filter((u) => u.actif !== false && !c.superviseurs.some((s) => s.uid === u.uid)).map((u) => <option key={u.uid} value={u.uid}>{u.nom}{u.poste ? ` — ${u.poste}` : ""}</option>)}
             </Select>
-            <button type="button" onClick={() => setC({ ...c, superviseurs: [...c.superviseurs, ...utilisateurs
-              .filter((u) => u.actif !== false && /SUPERVISEUR/i.test(u.poste || "") && !c.superviseurs.some((s) => s.uid === u.uid))
-              .map((u) => ({ uid: u.uid, nom: u.nom }))] })}
-              className="shrink-0 px-3 rounded-lg bg-ls-blue-50 text-ls-blue-700 text-xs font-bold">Tous les superviseurs</button>
           </div>
-          <div className="flex flex-wrap gap-1.5 mt-1.5">
-            {c.superviseurs.map((s) => (
-              <span key={s.uid} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-ls-orange-50 text-ls-orange-800 text-xs font-bold">
-                {s.nom}<button onClick={() => setC({ ...c, superviseurs: c.superviseurs.filter((x) => x.uid !== s.uid) })} className="p-0.5"><X className="w-3 h-3" /></button>
-              </span>
-            ))}
-            {!c.superviseurs.length && <span className="text-xs text-red-700 font-bold">Aucun responsable : personne ne pourra confirmer ni pointer pour les autres.</span>}
-          </div>
+          <button type="button" onClick={() => setC({ ...c, superviseurs: [...c.superviseurs, ...utilisateurs
+            .filter((u) => u.actif !== false && /SUPERVISEUR/i.test(u.poste || "") && !c.superviseurs.some((s) => s.uid === u.uid))
+            .map((u) => ({ uid: u.uid, nom: u.nom }))] })}
+            className="shrink-0 px-3 rounded-xl bg-ls-blue-50 hover:bg-ls-blue-100 text-ls-blue-700 text-xs font-bold flex items-center gap-1"><UserPlus className="w-4 h-4" /><span className="hidden sm:inline">Tous les</span> superviseurs</button>
         </div>
-        <div>
-          <div className="text-xs font-bold text-slate-600 mb-1">RH : point des situations non renseignées en fin de journée</div>
-          <Select value="" onChange={(e) => e.target.value && setC({ ...c, rhUids: basculer(c.rhUids, e.target.value) })} className={classeChamp}>
-            <option value="">Ajouter une personne…</option>
-            {utilisateurs.filter((u) => u.actif !== false && !c.rhUids.includes(u.uid)).map((u) => <option key={u.uid} value={u.uid}>{u.nom}</option>)}
-          </Select>
-          <div className="flex flex-wrap gap-1.5 mt-1.5">
-            {c.rhUids.map((uid) => (
-              <span key={uid} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-ls-blue-50 text-ls-blue-800 text-xs font-bold">
-                {utilisateurs.find((u) => u.uid === uid)?.nom || uid}
-                <button onClick={() => setC({ ...c, rhUids: basculer(c.rhUids, uid) })} className="p-0.5"><X className="w-3 h-3" /></button>
-              </span>
-            ))}
-          </div>
+        <div className="flex flex-wrap gap-1.5">
+          {c.superviseurs.map((s) => (
+            <span key={s.uid} className="inline-flex items-center gap-1.5 pl-1 pr-1 py-1 rounded-full bg-ls-orange-50 border border-ls-orange-200 text-ls-orange-900 text-xs font-bold">
+              <span className="w-6 h-6 rounded-full bg-ls-orange-500 text-white text-[10px] font-black flex items-center justify-center">{initialesNom(s.nom)}</span>
+              {s.nom}<button onClick={() => setC({ ...c, superviseurs: c.superviseurs.filter((x) => x.uid !== s.uid) })} className="w-5 h-5 rounded-full hover:bg-ls-orange-200 flex items-center justify-center" aria-label={`Retirer ${s.nom}`}><X className="w-3 h-3" /></button>
+            </span>
+          ))}
+          {!c.superviseurs.length && <span className="w-full rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 font-bold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" />Aucun responsable : personne ne pourra confirmer ni pointer pour les autres.</span>}
         </div>
-        <button onClick={enregistrerConfig} disabled={enCours} className="w-full py-2.5 rounded-lg bg-emerald-600 text-white font-bold text-sm disabled:opacity-50">
-          {enCours ? "Enregistrement…" : "Enregistrer les réglages"}
-        </button>
       </Carte>
+
+      <Carte titre="RH : situations non renseignées">
+        <p className="text-xs text-slate-500 -mt-1">Ces personnes reçoivent le point des situations non renseignées en fin de journée.</p>
+        <Select value="" onChange={(e) => e.target.value && setC({ ...c, rhUids: basculer(c.rhUids, e.target.value) })} className={classeChamp}>
+          <option value="">Ajouter une personne…</option>
+          {utilisateurs.filter((u) => u.actif !== false && !c.rhUids.includes(u.uid)).map((u) => <option key={u.uid} value={u.uid}>{u.nom}</option>)}
+        </Select>
+        <div className="flex flex-wrap gap-1.5">
+          {c.rhUids.map((uid) => { const nom = utilisateurs.find((u) => u.uid === uid)?.nom || uid; return (
+            <span key={uid} className="inline-flex items-center gap-1.5 pl-1 pr-1 py-1 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-900 text-xs font-bold">
+              <span className="w-6 h-6 rounded-full bg-ls-blue-600 text-white text-[10px] font-black flex items-center justify-center">{initialesNom(nom)}</span>
+              {nom}<button onClick={() => setC({ ...c, rhUids: basculer(c.rhUids, uid) })} className="w-5 h-5 rounded-full hover:bg-ls-blue-200 flex items-center justify-center" aria-label={`Retirer ${nom}`}><X className="w-3 h-3" /></button>
+            </span>
+          ); })}
+        </div>
+      </Carte>
+
+      <div className="sticky bottom-20 z-20">
+        <button onClick={enregistrerConfig} disabled={enCours} className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 disabled:opacity-50">
+          {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {enCours ? "Enregistrement…" : "Enregistrer les réglages"}
+        </button>
+      </div>
 
       <Carte titre="Personnes attendues au pointage (tous sites)">
         <p className="text-xs text-slate-500">Les chauffeurs ne sont pas fixes sur un site : chacun indique chaque matin le site où il se trouve.</p>
@@ -934,18 +1001,23 @@ function EditeurEquipe({ participants, utilisateurs, personnel, onToast }) {
           </div>
         )}
         {recherche.trim() && <p className="text-xs text-slate-600 mb-1">{trouves.length ? `${trouves.length} personne(s) trouvée(s) sur ${membres.length}` : `Personne de la liste ne correspond à « ${recherche.trim()} ».`}</p>}
-        <ul className="divide-y divide-slate-100 max-h-64 overflow-y-auto border-2 border-slate-100 rounded-lg">
+        <ul className="divide-y divide-slate-100 max-h-72 overflow-y-auto border border-slate-200 rounded-2xl bg-white">
           {trouves.map((m) => (
-            <li key={m.nom} className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm">
-              <span className="min-w-0 truncate">{m.nom} <span className="text-xs text-slate-500">{m.fonction}{m.uid ? " · compte" : " · sans compte"}</span></span>
-              <button onClick={() => setMembres((l) => l.filter((x) => x.nom !== m.nom))} className="p-1 text-slate-500"><X className="w-4 h-4" /></button>
+            <li key={m.nom} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50">
+              <span className="w-8 h-8 rounded-full bg-ls-blue-50 text-ls-blue-800 text-[11px] font-black flex items-center justify-center shrink-0">{initialesNom(m.nom)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-slate-900">{m.nom}</span>
+                <span className="block truncate text-xs text-slate-500">{m.fonction || "—"}</span>
+              </span>
+              <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${m.uid ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{m.uid ? "compte" : "sans compte"}</span>
+              <button onClick={() => setMembres((l) => l.filter((x) => x.nom !== m.nom))} className="w-7 h-7 rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center shrink-0" aria-label={`Retirer ${m.nom}`}><X className="w-4 h-4" /></button>
             </li>
           ))}
           {!membres.length && <li className="px-2 py-2 text-xs text-slate-500">Personne pour l’instant.</li>}
         </ul>
         <div className="flex flex-wrap gap-1.5 mt-2">
           {categories.map((cat) => (
-            <button key={cat} type="button" onClick={() => ajouterCategorie(cat)} className="px-2 py-1 rounded-md bg-ls-blue-50 text-ls-blue-700 text-[11px] font-bold">
+            <button key={cat} type="button" onClick={() => ajouterCategorie(cat)} className="px-2.5 py-1 rounded-full bg-ls-blue-50 hover:bg-ls-blue-100 border border-ls-blue-100 text-ls-blue-700 text-[11px] font-bold">
               + {cat.toLowerCase()} ({personnel.filter((p) => p.categorie === cat).length})
             </button>
           ))}

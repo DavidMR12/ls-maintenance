@@ -8,7 +8,7 @@ import { droitDuJour } from "../../functions/shared/planning/grille.js";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText } from "lucide-react";
+import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText, Wallet, ShieldCheck, Send } from "lucide-react";
 import {
   CONSTANTES, ROLE_COURT, executantsPossibles, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
@@ -27,6 +27,23 @@ import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } 
 import { IconeType, Champ, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
 import { justificatifsExiges, TEXTE_TOLERANCE } from "../../functions/shared/justificatifs.js";
 import { corrigerChamps } from "../correction.js";
+import { EnTetePage } from "../habillage";
+
+// Habillage du 09/11/2026 : section numérotée (apparence seulement, même contenu que l'ancienne Carte)
+function Section({ n, titre, sous, children }) {
+  return (
+    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <header className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-ls-blue-50 to-white border-b border-slate-100">
+        <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white text-sm font-black flex items-center justify-center shadow-sm shrink-0">{n}</span>
+        <div className="min-w-0">
+          <h3 className="text-sm font-black text-slate-900 leading-tight">{titre}</h3>
+          {sous && <p className="text-[11px] text-slate-500 leading-snug">{sous}</p>}
+        </div>
+      </header>
+      <div className="p-4 space-y-3">{children}</div>
+    </section>
+  );
+}
 
 const CLE_BROUILLON = "caisse-draft";
 const lireBrouillon = (cle = CLE_BROUILLON) => { try { return JSON.parse(localStorage.getItem(cle) || "null"); } catch { return null; } };
@@ -286,8 +303,20 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
 
   return (
     <div className="space-y-4">
-      <button onClick={onAnnuler} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> {modif ? "Retour à la demande" : libelleRetour}</button>
-      <h2 className="text-xl font-black text-ls-blue-700">{modif ? `Modifier la demande ${modif.num}` : "Nouvelle demande de paiement"}</h2>
+      <button onClick={onAnnuler} className="inline-flex items-center gap-1 pl-1.5 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700 hover:bg-ls-blue-50"><ChevronLeft className="w-4 h-4" /> {modif ? "Retour à la demande" : libelleRetour}</button>
+      <EnTetePage Icone={Wallet} titre={modif ? `Modifier la demande ${modif.num}` : "Nouvelle demande de paiement"}
+        sousTitre="Remplissez les étapes dans l’ordre ; les contrôles se font en direct." />
+      <div className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-4 shadow-lg flex items-center gap-3">
+        <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><IconeType nom={t.icon} className="w-6 h-6" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">{t.nom || "Nature à choisir"}</div>
+          <div className="text-2xl font-black leading-tight whitespace-nowrap">{formatF(v.total)}</div>
+          <div className="text-[11px] text-white/80 truncate">{(f.sites || []).join(", ") || "Site à choisir"} · {f.mode}</div>
+        </div>
+        <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-black whitespace-nowrap ${ctl.bloquant ? "bg-red-500 text-white" : "bg-emerald-400 text-emerald-950"}`}>
+          {ctl.bloquant ? `${ctl.checks.filter((c) => c.s === "ko").length} à corriger` : "Prête"}
+        </span>
+      </div>
       {modif?.infos?.attente && (
         <div className="rounded-xl border-2 border-purple-300 bg-purple-50 p-3 text-sm text-purple-900 space-y-2">
           <div><b>{[...modif.infos.echanges].reverse().find((x) => x.sorte === "question")?.by?.nom}</b> demande : {[...modif.infos.echanges].reverse().find((x) => x.sorte === "question")?.texte}</div>
@@ -303,12 +332,15 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </div>
       )}
 
-      <Carte titre="1 · Nature de la dépense">
+      <Section n={1} titre="Nature de la dépense" sous="Type, service, site, fournisseur et objet">
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
           {config.types.map((ty) => (
             <button key={ty.k} type="button" onClick={() => choisirType(ty.k)}
-              className={`flex flex-col items-center gap-1 p-2 rounded-xl border-2 text-[11px] font-bold text-center leading-tight min-h-[64px] ${f.type === ty.k ? "border-ls-orange-500 bg-ls-orange-50 text-ls-orange-800" : "border-slate-200 text-slate-600"}`}>
-              <IconeType nom={ty.icon} /> {ty.nom}
+              aria-pressed={f.type === ty.k}
+              className={`relative flex flex-col items-center gap-1.5 p-2 rounded-2xl border-2 text-[11px] font-bold text-center leading-tight min-h-[76px] transition-all ${f.type === ty.k ? "border-ls-orange-500 bg-ls-orange-50 text-ls-orange-800 shadow-md" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:shadow-sm"}`}>
+              <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${f.type === ty.k ? "bg-ls-orange-500 text-white" : "bg-ls-blue-50 text-ls-blue-700"}`}><IconeType nom={ty.icon} /></span>
+              {ty.nom}
+              {f.type === ty.k && <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-ls-orange-500 text-white flex items-center justify-center"><Check className="w-2.5 h-2.5" /></span>}
             </button>
           ))}
         </div>
@@ -367,9 +399,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             <input value={f.objet} onChange={(e) => set("objet", e.target.value)} placeholder="ex. Ration chauffeurs convoi Tongon du 05/10" className={classeChamp} />
           </Champ>
         </div>
-      </Carte>
+      </Section>
 
-      <Carte titre="2 · Détail des montants">
+      <Section n={2} titre="Détail des montants" sous="Une ligne par dépense, puis le mode de paiement">
         {pieces && (
           <>
             <div className="rounded-lg bg-ls-blue-50 border border-ls-blue-200 p-2.5 text-xs text-ls-blue-900">
@@ -453,7 +485,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             )))}
         </div>
         <button type="button" onClick={() => set("lignes", [...f.lignes, ligneVide(f.type, config, f.lignes[f.lignes.length - 1]?.date || f.date)])}
-          className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
+          className="w-full flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl border-2 border-dashed border-ls-blue-200 bg-ls-blue-50/50 hover:bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
         </>)}
 
         <Champ label="Mode de paiement">
@@ -461,14 +493,18 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             {config.modes.map((m) => <option key={m}>{m}</option>)}
           </Select>
         </Champ>
-        <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm bg-slate-50 rounded-lg p-3">
-          <span className="text-slate-600">Montant</span><span className="text-right font-bold">{formatF(v.montant)}</span>
-          {estMobileMoney(f.mode) && <><span className="text-slate-600">Frais de transfert ({config.fraisPct} %)</span><span className="text-right font-bold">{formatF(v.frais)}</span></>}
-          <span className="font-black text-ls-blue-700">Total à décaisser</span><span className="text-right font-black text-lg text-ls-blue-700">{formatF(v.total)}</span>
+        <div className="rounded-2xl border border-ls-blue-100 overflow-hidden text-sm">
+          <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 px-4 py-3 bg-slate-50">
+            <span className="text-slate-600">Montant</span><span className="text-right font-bold">{formatF(v.montant)}</span>
+            {estMobileMoney(f.mode) && <><span className="text-slate-600">Frais de transfert ({config.fraisPct} %)</span><span className="text-right font-bold">{formatF(v.frais)}</span></>}
+          </div>
+          <div className="flex items-center justify-between gap-3 px-4 py-3 bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white">
+            <span className="font-black">Total à décaisser</span><span className="font-black text-xl whitespace-nowrap">{formatF(v.total)}</span>
+          </div>
         </div>
-      </Carte>
+      </Section>
 
-      <Carte titre="3 · Qui reçoit, qui paie, qui demande">
+      <Section n={3} titre="Qui reçoit, qui paie, qui demande">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {f.type === "ration" && !enginsParLigne({ type: f.type, service: f.service }) && (
             <Champ label="Bénéficiaires des rations" className="sm:col-span-2">
@@ -508,7 +544,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               placeholder="Précisions utiles pour la validation (devis comparés, urgence, référence facture…)" className={classeChamp} />
           </Champ>
         </div>
-      </Carte>
+      </Section>
 
       {horsCouloir && (
         <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-900 font-bold">⛔ {demandeHorsModuleHse(utilisateur.roles, v) ? MESSAGE_HSE_PAR_LE_MODULE : MESSAGE_ACHAT_PAR_LA_MAINTENANCE}</div>
@@ -523,8 +559,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         <CarteProformas f={f} setF={setF} total={v.total} online={online} onToast={onToast} onZoom={setZoom} />
       )}
 
-      <Carte titre="4 · Photos justificatives">
-        <p className="text-xs text-slate-500">Devis, facture pro forma, bon de livraison, capture d’écran… Les photos sont réduites automatiquement.</p>
+      <Section n={4} titre="Photos justificatives" sous="Devis, facture pro forma, bon de livraison, capture d’écran… Les photos sont réduites automatiquement.">
         <div className="grid grid-cols-3 gap-2">
           {anciennesPhotos.map((p) => (
             <button key={p.id} type="button" onClick={() => setZoom(p.url)} className="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
@@ -560,22 +595,23 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             </div>
           </div>
         )}
-      </Carte>
+      </Section>
 
-      <Carte titre="5 · Circuit de validation prévu">
-        <p className="text-xs text-slate-600">
+      <Section n={5} titre="Circuit de validation et envoi">
+        <p className="text-xs text-slate-600 rounded-xl bg-slate-50 px-3 py-2">
           <b>{palier.nom}</b> — {palier.max == null ? `au-delà de ${formatF(plafondPrecedent(palier, config.seuils))}` : `jusqu’à ${formatF(palier.max)}`} · poste : {t.poste}
         </p>
-        <ol className="space-y-2">
+        <ol className="relative pl-1">
           {ctl.circuit.etapes.map((e, i) => (
-            <li key={i} className="flex gap-2 items-start">
-              <span className="w-6 h-6 rounded-full bg-ls-blue-100 text-ls-blue-700 text-xs font-black flex items-center justify-center shrink-0">{i + 1}</span>
-              <div><div className="text-sm font-bold">{e.label}</div><div className="text-xs text-slate-500">{nomsDesRoles(e, utilisateurs)}</div></div>
+            <li key={i} className="relative flex gap-3 items-start pb-3">
+              <span aria-hidden className="absolute left-[13px] top-7 bottom-0 w-0.5 bg-ls-blue-100" />
+              <span className="relative w-7 h-7 rounded-full bg-ls-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0 ring-4 ring-ls-blue-50"><ShieldCheck className="w-3.5 h-3.5" /></span>
+              <div className="min-w-0 pt-0.5"><div className="text-sm font-bold text-slate-900">{i + 1}. {e.label}</div><div className="text-xs text-slate-500">{nomsDesRoles(e, utilisateurs)}</div></div>
             </li>
           ))}
-          <li className="flex gap-2 items-start">
-            <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-black flex items-center justify-center shrink-0">{ctl.circuit.etapes.length + 1}</span>
-            <div><div className="text-sm font-bold">Paiement par {v.executantNom || "l’exécutant"}</div><div className="text-xs text-slate-500">puis photo du reçu</div></div>
+          <li className="relative flex gap-3 items-start">
+            <span className="relative w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 ring-4 ring-emerald-50"><Wallet className="w-3.5 h-3.5" /></span>
+            <div className="min-w-0 pt-0.5"><div className="text-sm font-bold text-slate-900">{ctl.circuit.etapes.length + 1}. Paiement par {v.executantNom || "l’exécutant"}</div><div className="text-xs text-slate-500">puis photo du reçu</div></div>
           </li>
         </ol>
 
@@ -591,12 +627,21 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           </div>
         )}
 
-        <h3 className="text-xs font-black uppercase tracking-wide text-ls-blue-700 pt-2">Contrôles avant envoi</h3>
-        <ul className="space-y-1">
+        <div className="flex items-center justify-between gap-2 pt-2">
+          <h3 className="text-xs font-black uppercase tracking-wide text-ls-blue-700">Contrôles avant envoi</h3>
+          <span className="flex gap-1 text-[10.5px] font-black">
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">{ctl.checks.filter((c) => c.s === "ok").length} ✓</span>
+            {ctl.checks.some((c) => c.s !== "ok" && c.s !== "ko") && <span className="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700">{ctl.checks.filter((c) => c.s !== "ok" && c.s !== "ko").length} !</span>}
+            {ctl.checks.some((c) => c.s === "ko") && <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700">{ctl.checks.filter((c) => c.s === "ko").length} ✕</span>}
+          </span>
+        </div>
+        <ul className="rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
           {ctl.checks.map((c, i) => (
-            <li key={i} className={`flex gap-2 items-start text-sm ${c.s === "ok" ? "text-emerald-700" : c.s === "ko" ? "text-red-700 font-bold" : "text-orange-700"}`}>
-              {c.s === "ok" ? <Check className="w-4 h-4 mt-0.5 shrink-0" /> : c.s === "ko" ? <X className="w-4 h-4 mt-0.5 shrink-0" /> : <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />}
-              <span>{c.m}</span>
+            <li key={i} className={`flex gap-2.5 items-start text-sm px-3 py-2 ${c.s === "ok" ? "text-emerald-800" : c.s === "ko" ? "text-red-800 font-bold bg-red-50/60" : "text-orange-800 bg-orange-50/50"}`}>
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-px ${c.s === "ok" ? "bg-emerald-100" : c.s === "ko" ? "bg-red-100" : "bg-orange-100"}`}>
+                {c.s === "ok" ? <Check className="w-3 h-3" /> : c.s === "ko" ? <X className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+              </span>
+              <span className="min-w-0">{c.m}</span>
             </li>
           ))}
         </ul>
@@ -620,18 +665,18 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               </div>
             ))}
           <button onClick={envoyer} disabled={nonInscrits.length > 0 || (pointage && (!presences.pret || absents.length > 0)) || ctl.bloquant || horsCouloir || (retard.length > 0 && justificatifsExiges()) || !!envoi || !online}
-            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">
-            {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
+            className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:opacity-40 disabled:shadow-none">
+            {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
             {modif ? "Renvoyer la demande" : "Envoyer la demande"}
           </button>
           {!modif && (
-            <button onClick={effacer} disabled={!!envoi} className="px-4 py-3 rounded-lg border-2 border-slate-300 text-slate-700 font-bold" aria-label="Effacer le formulaire">
+            <button onClick={effacer} disabled={!!envoi} className="px-4 py-3 rounded-xl border-2 border-slate-200 bg-white text-slate-500 hover:text-red-600 hover:border-red-200 font-bold" aria-label="Effacer le formulaire">
               <Trash2 className="w-5 h-5" />
             </button>
           )}
         </div>
         {envoi && <p className="text-xs text-slate-600">{envoi}</p>}
-      </Carte>
+      </Section>
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
     </div>
   );
@@ -1319,7 +1364,7 @@ function EditeurTrajets({ groupe, personnes, onChange }) {
 function BoutonPhoto({ icone: I, label, onClick }) {
   return (
     <button type="button" onClick={onClick}
-      className="aspect-square rounded-lg border-2 border-dashed border-slate-300 text-slate-500 flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-center p-1">
+      className="aspect-square rounded-2xl border-2 border-dashed border-ls-blue-200 bg-ls-blue-50/40 hover:bg-ls-blue-50 text-ls-blue-700 flex flex-col items-center justify-center gap-1.5 text-[11px] font-bold text-center p-1">
       <I className="w-6 h-6" /> {label}
     </button>
   );
