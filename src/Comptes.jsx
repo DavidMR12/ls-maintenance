@@ -7,12 +7,19 @@
 // DG : mot de passe personnel.
 // =====================================================================
 import Select from "./Select";
-import React, { useEffect, useState } from "react";
-import { Users, Loader2, Plus, KeyRound, Check } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Users, Loader2, Plus, KeyRound, ShieldCheck } from "lucide-react";
 import {
   appeler, messageErreur, suivreUtilisateurs, suivreEtatMotDePasseCaisse, LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
 } from "./session";
 import comptesInitiaux from "../functions/shared/comptes-initiaux.json";
+import FicheDroits from "./FicheDroits";
+import { DROITS, ROLES_MAINTENANCE, ROLES_CAISSE, droitsDe, resumeDroits } from "../functions/shared/droits.js";
+import { suivreConfigOps } from "./operations/operations-service";
+import { suivreConfigPointage } from "./pointage/pointage-service";
+import { suivreConfigRH } from "./rh/rh-service";
+import { suivreSitesAjoutes } from "./session";
+import { tousLesSites } from "../functions/shared/sites.js";
 
 const champ = "w-full px-2 py-2 rounded-lg border-2 border-slate-200 bg-white text-sm font-medium";
 
@@ -75,158 +82,27 @@ function SelectRole({ value, onChange, libelles, vide }) {
   );
 }
 
-function LigneCompte(props) {
-  const { u, moi, direction = true } = props;
-  // RAF : lecture seule sur les comptes de Direction et sur son propre compte
-  if (!direction && (u.roleCaisse === "DG" || u.uid === moi)) {
-    return (
-      <div className="bg-white rounded-xl p-3 border-2 border-slate-200">
-        <div className="font-bold text-slate-900">{u.nom}{u.uid === moi ? <span className="text-xs text-emerald-700"> (vous)</span> : null}</div>
-        <div className="text-xs text-slate-500">{[LIBELLES_ROLE_MAINTENANCE[u.roleMaintenance], LIBELLES_ROLE_CAISSE[u.roleCaisse], u.actif === false ? "désactivé" : ""].filter(Boolean).join(" · ")}</div>
-        <p className="text-[11px] text-slate-400 mt-1">Géré par la Direction générale.</p>
-      </div>
-    );
-  }
-  return <LigneCompteEdition {...props} />;
-}
-
-function LigneCompteEdition({ u, moi, onErreur, onInfo, direction = true }) {
-  const [m, setM] = useState(u.roleMaintenance);
-  const [c, setC] = useState(u.roleCaisse);
-  const [actif, setActif] = useState(u.actif !== false);
-  const [enCours, setEnCours] = useState(false);
-  const [mdp, setMdp] = useState(null);
-  useEffect(() => { setM(u.roleMaintenance); setC(u.roleCaisse); setActif(u.actif !== false); }, [u]);
-  const mdpValide = mdp && mdp.length >= 8 && /[A-Za-z]/.test(mdp) && /\d/.test(mdp);
-  const reinitialiser = async () => {
-    if (!confirm(`Réinitialiser le mot de passe de ${u.nom} ? L'ancien ne fonctionnera plus : la personne en choisira un nouveau en touchant son nom.`)) return;
-    setEnCours(true);
-    try {
-      await appeler("reinitialiserMotDePasse", { uid: u.uid });
-      onInfo(`${u.nom} choisira un nouveau mot de passe à sa prochaine connexion.`);
-    } catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
-  };
-  const definirMdp = async () => {
-    if (!mdpValide) return;
-    setEnCours(true);
-    try {
-      await appeler("definirMotDePasseCompte", { uid: u.uid, motDePasse: mdp });
-      onInfo(`Mot de passe personnel de ${u.nom} enregistré. Remettez-le-lui en privé ; il pourra le changer depuis son menu.`);
-      setMdp(null);
-    } catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
-  };
-  const modifie = m !== u.roleMaintenance || c !== u.roleCaisse || actif !== (u.actif !== false);
-  // Caisse (cahier SAF, point 11) : habilitation à payer et code individuel
-  const habiliter = async (payeur) => {
-    setEnCours(true);
-    try { await appeler("habiliterPayeur", { uid: u.uid, payeur }); onInfo(`${u.nom} : ${payeur ? "habilité(e) à payer" : "consultation seulement"}.`); }
-    catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
-  };
-  const reinitialiserCode = async () => {
-    if (!confirm(`Réinitialiser le code personnel de ${u.nom} ? Il en choisira un nouveau à la prochaine ouverture (Caisse, RH ou Pointage).`)) return;
-    setEnCours(true);
-    try { await appeler("reinitialiserCodeCaisse", { uid: u.uid }); onInfo(`Code personnel de ${u.nom} réinitialisé.`); }
-    catch (e) { onErreur(messageErreur(e)); } finally { setEnCours(false); }
-  };
-
-  const enregistrer = async () => {
-    setEnCours(true);
-    try { await appeler("modifierCompte", { uid: u.uid, roleMaintenance: m, roleCaisse: c, actif }); }
-    catch (e) { onErreur(messageErreur(e)); }
-    finally { setEnCours(false); }
-  };
-
+/** Ligne de la liste : qui, état, résumé des droits ; la fiche s'ouvre au toucher (09/11/2026) */
+function LigneCompte({ u, moi, droits, onOuvrir }) {
+  const resume = resumeDroits(u, droits);
   return (
-    <div className={`bg-white rounded-xl p-3 border-2 ${actif ? "border-slate-200" : "border-slate-200 opacity-60"}`}>
+    <button onClick={onOuvrir} className={`w-full text-left bg-white rounded-xl p-3 border-2 border-slate-200 hover:border-ls-blue-300 ${u.actif === false ? "opacity-60" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-bold text-slate-900">
             {u.nom}{u.uid === moi ? <span className="text-xs text-emerald-700"> (vous)</span> : null}
+            {u.actif === false && <span className="ml-1.5 text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">DÉSACTIVÉ</span>}
             <span className={`ml-1.5 text-[10px] font-black px-1.5 py-0.5 rounded ${BADGES_MDP[sorte(u)][1]}`}>{BADGES_MDP[sorte(u)][0]}</span>
           </div>
           <div className="text-xs text-slate-500">{[u.poste, u.categorie, u.site].filter(Boolean).join(" · ")}</div>
         </div>
-        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600 shrink-0">
-          <input type="checkbox" checked={actif} onChange={(e) => setActif(e.target.checked)} className="w-4 h-4" disabled={u.uid === moi} />
-          Actif
-        </label>
+        <span className="shrink-0 text-xs font-bold text-ls-blue-700 flex items-center gap-1"><ShieldCheck className="w-4 h-4" /> Droits</span>
       </div>
-      <div className="grid grid-cols-2 gap-2 mt-2">
-        <SelectRole value={m} onChange={setM} libelles={LIBELLES_ROLE_MAINTENANCE} vide="Maintenance : aucun" />
-        <SelectRole value={c} onChange={setC} libelles={rolesCaisseDe(direction)} vide="Caisse : aucun" />
+      <div className="flex flex-wrap gap-1 mt-2">
+        {resume.length ? resume.map((r) => <span key={r} className="text-[11px] px-1.5 py-0.5 rounded bg-ls-blue-50 text-ls-blue-800 font-medium">{r}</span>)
+          : <span className="text-[11px] text-slate-400">Aucun droit</span>}
       </div>
-      {direction && (u.roleCaisse === "CAISSE" || u.roleCaisse === "RAF") && (
-        <div className="mt-2 rounded-lg bg-slate-50 p-2 space-y-1.5">
-          <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
-            <input type="checkbox" checked={u.payeur === true} disabled={enCours} onChange={(e) => habiliter(e.target.checked)} className="w-4 h-4" />
-            Habilité(e) à payer et approvisionner (avec code de caisse)
-          </label>
-          {u.payeur === true && (
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className={u.codeCaisse ? "text-emerald-700 font-bold" : "text-orange-700 font-bold"}>
-                {u.codeCaisse ? "Code de caisse choisi" : "Code de caisse pas encore choisi"}
-              </span>
-              {u.codeCaisse && (
-                <button onClick={reinitialiserCode} disabled={enCours} className="px-2 py-1 rounded-md bg-white border border-slate-300 font-bold text-slate-700">
-                  Réinitialiser le code
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-      {direction && !(u.roleCaisse === "CAISSE" || u.roleCaisse === "RAF") && (u.codeCaisse || modulesSensibles(u).length > 0) && (
-        <div className="mt-2 rounded-lg bg-slate-50 p-2 flex items-center justify-between gap-2 text-xs">
-          <span className="text-slate-700">
-            {modulesSensibles(u).length > 0 && <b>Accès {modulesSensibles(u).map((x) => (x === "rh" ? "RH" : "Pointage (responsable)")).join(" et ")} · </b>}
-            <span className={u.codeCaisse ? "text-emerald-700 font-bold" : "text-orange-700 font-bold"}>{u.codeCaisse ? "Code personnel choisi" : "Code personnel pas encore choisi"}</span>
-          </span>
-          {u.codeCaisse && (
-            <button onClick={reinitialiserCode} disabled={enCours} className="px-2 py-1 rounded-md bg-white border border-slate-300 font-bold text-slate-700">
-              Réinitialiser le code
-            </button>
-          )}
-        </div>
-      )}
-      {modifie && sorte({ ...u, roleCaisse: c }) !== sorte(u) && (
-        <p className="text-xs text-ls-blue-800 mt-2">
-          {sorte({ ...u, roleCaisse: c }) === "aucun" ? "Sans rôle Caisse : cette personne se connectera sans mot de passe."
-            : "Avec un rôle Caisse : cette personne aura besoin d’un mot de passe personnel (bouton ci-dessous)."}
-        </p>
-      )}
-      {u.uid !== moi && sorte(u) === "personnel" && u.roleCaisse !== "DG" && mdp === null && (
-        <button onClick={reinitialiser} disabled={enCours}
-          className="w-full mt-2 py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center gap-1.5">
-          <KeyRound className="w-4 h-4" /> Réinitialiser le mot de passe (oubli)
-        </button>
-      )}
-      {u.activeLe?.toDate && <p className="text-[11px] text-emerald-700 mt-1">Mot de passe choisi par la personne le {u.activeLe.toDate().toLocaleDateString("fr-FR")}</p>}
-      {u.uid !== moi && (mdp === null ? (
-        <button onClick={() => setMdp("")} disabled={enCours}
-          className={`w-full mt-2 py-2 rounded-lg font-bold text-sm flex items-center justify-center gap-1.5 ${
-            "bg-slate-50 text-slate-500"}`}>
-          <KeyRound className="w-4 h-4" /> {sorte(u) === "personnel" ? "Donner un mot de passe provisoire" : "Donner un mot de passe provisoire (facultatif)"}
-        </button>
-      ) : (
-        <div className="mt-2 space-y-1.5">
-          <input type="text" autoComplete="off" value={mdp} onChange={(e) => setMdp(e.target.value)} placeholder="Mot de passe personnel" className={champ} />
-          <p className={`text-xs ${mdp && !mdpValide ? "text-red-600 font-bold" : "text-slate-500"}`}>8 caractères minimum, avec des lettres et des chiffres. À remettre en privé.</p>
-          <div className="flex gap-2">
-            <button onClick={() => setMdp(null)} className="flex-1 py-2 rounded-lg bg-white border-2 border-slate-200 font-bold text-sm">Annuler</button>
-            <button onClick={definirMdp} disabled={!mdpValide || enCours}
-              className="flex-[2] py-2 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5">
-              {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Enregistrer
-            </button>
-          </div>
-        </div>
-      ))}
-      {modifie && (
-        <button onClick={enregistrer} disabled={enCours}
-          className="w-full mt-2 py-2 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-1.5">
-          {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Enregistrer
-        </button>
-      )}
-    </div>
+    </button>
   );
 }
 
@@ -271,8 +147,20 @@ export default function Comptes({ session }) {
   const [ajout, setAjout] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [recherche, setRecherche] = useState("");
+  const [filtre, setFiltre] = useState("");
+  const [ouvert, setOuvert] = useState(null);
+  const [ops, setOps] = useState(null);
+  const [pointage, setPointage] = useState(null);
+  const [rh, setRh] = useState(null);
+  const [sitesAjoutes, setSitesAjoutes] = useState([]);
 
   useEffect(() => suivreUtilisateurs(setUtilisateurs), []);
+  useEffect(() => suivreConfigOps(setOps), []);
+  useEffect(() => suivreConfigPointage(setPointage), []);
+  useEffect(() => suivreConfigRH(setRh), []);
+  useEffect(() => suivreSitesAjoutes(setSitesAjoutes), []);
+  const configs = useMemo(() => ({ ops: ops || {}, pointage: pointage || {}, rh: rh || {} }), [ops, pointage, rh]);
+  const droitsParUid = useMemo(() => new Map((utilisateurs || []).map((u) => [u.uid, droitsDe(u.uid, configs)])), [utilisateurs, configs]);
 
   const direction = session?.roleCaisse === "DG" || !!session?.support;
   if (!direction && session?.roleCaisse !== "RAF") {
@@ -282,7 +170,19 @@ export default function Comptes({ session }) {
   const existants = new Set((utilisateurs || []).map((u) => u.nom));
   const restants = comptesInitiaux.comptes.filter((c) => !existants.has(c.nom.toUpperCase()));
   const sansMdp = (utilisateurs || []).filter((u) => u.actif !== false && sorte(u) === "a_definir");
-  const visibles = (utilisateurs || []).filter((u) => !recherche || u.nom === recherche);
+  // Filtre par droit (09/11/2026) : « m:responsable », « c:RAF », un droit de module, désactivés, sans mot de passe
+  const correspond = (u) => {
+    if (!filtre) return true;
+    const [t, v] = filtre.split(":");
+    if (t === "m") return u.roleMaintenance === v;
+    if (t === "c") return u.roleCaisse === v;
+    if (t === "d") return !!droitsParUid.get(u.uid)?.[v];
+    if (t === "inactif") return u.actif === false;
+    if (t === "mdp") return u.actif !== false && sorte(u) === "a_definir";
+    return true;
+  };
+  const visibles = (utilisateurs || []).filter((u) => (!recherche || u.nom === recherche) && correspond(u)).sort((a, b) => a.nom.localeCompare(b.nom));
+  const fiche = ouvert && (utilisateurs || []).find((u) => u.uid === ouvert);
 
   const creerListe = async () => {
     if (!confirm(`Créer ${restants.length} compte(s) de la liste validée ?`)) return;
@@ -303,7 +203,10 @@ export default function Comptes({ session }) {
       {info && <p className="text-sm font-bold text-emerald-800 bg-emerald-50 rounded-lg p-3">{info}</p>}
 
       {direction && <FinMotDePasseCommun restants={sansMdp.length} onInfo={setInfo} onErreur={setErreur} />}
-      {!direction && <p className="text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-600 p-3">Vous créez et modifiez les comptes du personnel. Les comptes de la Direction, l’habilitation à payer et les codes personnels restent gérés par la Direction générale.</p>}
+      <p className="text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-600 p-3">
+        Touchez une personne pour ouvrir sa <b>fiche des droits</b> : tous ses accès (Maintenance, Caisse, Opérations, HSE, Pointage, RH), expliqués, à cocher ou décocher puis enregistrer en une fois. Chaque changement est gardé dans son historique.
+        {!direction && " Les comptes de la Direction, le rôle Direction, l’habilitation à payer et les codes personnels restent gérés par la Direction générale."}
+      </p>
 
       {sansMdp.length > 0 && (
         <p className="text-sm rounded-xl bg-orange-50 border-2 border-orange-200 text-orange-900 p-3">
@@ -339,16 +242,30 @@ export default function Comptes({ session }) {
         <option value="">Tous les comptes</option>
         {[...(utilisateurs || [])].sort((a, b) => a.nom.localeCompare(b.nom)).map((u) => <option key={u.uid} value={u.nom}>{u.nom}</option>)}
       </Select>
+      <Select value={filtre} onChange={(e) => setFiltre(e.target.value)} aria-label="Filtrer par droit" className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-white">
+        <option value="">Tous les droits</option>
+        <option value="mdp">Mot de passe pas encore choisi</option>
+        <option value="inactif">Comptes désactivés</option>
+        {Object.entries(ROLES_MAINTENANCE).map(([k, r]) => <option key={`m${k}`} value={`m:${k}`}>Maintenance : {r.nom}</option>)}
+        {Object.entries(ROLES_CAISSE).map(([k, r]) => <option key={`c${k}`} value={`c:${k}`}>Caisse : {r.nom}</option>)}
+        {DROITS.map((d) => <option key={d.id} value={`d:${d.id}`}>{d.module} : {d.nom}</option>)}
+      </Select>
 
       {utilisateurs === null ? (
         <Loader2 className="w-6 h-6 animate-spin text-ls-orange-500 mx-auto" />
       ) : (
         <div className="space-y-2">
-          <div className="text-xs text-slate-500 font-mono uppercase">{utilisateurs.length} compte(s)</div>
+          <div className="text-xs text-slate-500 font-mono uppercase">{visibles.length} / {utilisateurs.length} compte(s)</div>
           {visibles.map((u) => (
-            <LigneCompte key={u.uid} u={u} moi={session.uid} onErreur={setErreur} onInfo={setInfo} direction={direction} />
+            <LigneCompte key={u.uid} u={u} moi={session.uid} droits={droitsParUid.get(u.uid) || {}} onOuvrir={() => { setInfo(""); setErreur(""); setOuvert(u.uid); }} />
           ))}
+          {!visibles.length && <p className="text-sm text-slate-500">Aucun compte ne correspond.</p>}
         </div>
+      )}
+
+      {fiche && ops && pointage && rh && (
+        <FicheDroits key={fiche.uid} u={fiche} session={session} configs={configs} sites={tousLesSites(sitesAjoutes)} sorte={sorte}
+          onClose={() => setOuvert(null)} onInfo={(m) => { setInfo(m); setErreur(""); }} onErreur={setErreur} />
       )}
 
       <p className="text-xs text-slate-500 italic text-center">

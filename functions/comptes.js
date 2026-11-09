@@ -63,7 +63,11 @@ import { COMMANDES_CODE } from "./code-personnel.js";
 import { COMMANDES_RH_SIGNALEMENTS } from "./rh-signalements.js";
 import { COMMANDES_NOTIFICATIONS } from "./journal-notifications.js";
 import { COMMANDES_HSE_STOCKS } from "./hse-stocks.js";
-import { motDePasseAleatoire, sorteMotDePasse, appliquerMotDePasse } from "./mot-de-passe.js";
+import { motDePasseAleatoire, sorteMotDePasse, appliquerMotDePasse, exigerMotDePasse } from "./mot-de-passe.js";
+import { droitsDe, appliquerDroits, differences, refusRAF } from "./shared/droits.js";
+import { fusionnerConfigOps } from "./shared/operations/index.js";
+import { fusionnerConfigPointage } from "./shared/pointage/index.js";
+import { fusionnerConfigRH } from "./shared/rh/index.js";
 
 const REGION = "europe-west1";
 const DOMAINE = "comptes.lslogistic-transport.com";
@@ -381,9 +385,62 @@ async function migrerProfilsCaisse(request) {
   return { ok: true };
 }
 
+/**
+ * Fiche des droits d'un employé (demande de David du 09/11/2026) : rôles du compte et droits des modules (Opérations,
+ * Maintenance, HSE, Pointage, RH) enregistrés en une fois, chacun là où le module le lit. Direction et support : tout ;
+ * RAF : tout sauf le rôle Direction, les comptes de la Direction, le support et son propre compte. Historique :
+ * droits_journal (qui, quand, quoi, motif).
+ */
+export async function enregistrerDroits(request) {
+  const { direction } = exigerGestionComptes(request);
+  const { uid, compte = null, droits = {}, motif = "" } = request.data || {};
+  if (!uid || typeof uid !== "string") throw new HttpsError("invalid-argument", "Compte manquant.");
+  if (estSupport(uid)) throw new HttpsError("permission-denied", "Le compte support se gère par le support.");
+  const s = await db().doc(`utilisateurs/${uid}`).get();
+  if (!s.exists) throw new HttpsError("not-found", "Compte introuvable.");
+  const cible = { uid, ...s.data() };
+  if (!direction) {
+    const r = refusRAF({ cible, moi: request.auth.uid, roleCaisse: compte?.roleCaisse });
+    if (r) throw new HttpsError("permission-denied", r);
+  }
+  const refs = { ops: db().doc("ops_config/config"), pointage: db().doc("pointage_config/config"), rh: db().doc("rh_config/config") };
+  const lire = async (get) => Object.fromEntries(await Promise.all(Object.entries(refs).map(async ([k, r]) => [k, (await get(r)).data() || {}])));
+  const avant = {
+    compte: { actif: cible.actif !== false, roleMaintenance: cible.roleMaintenance || null, roleCaisse: cible.roleCaisse || null },
+    droits: droitsDe(uid, await lire((r) => r.get())),
+  };
+  const voulu = { droits: droits && typeof droits === "object" ? droits : {},
+    ...(compte ? { compte: { actif: compte.actif !== false, roleMaintenance: compte.roleMaintenance || null, roleCaisse: compte.roleCaisse || null } } : {}) };
+  const lignes = differences(avant, voulu);
+  if (!lignes.length) return { ok: true, changements: [] };
+  // 1. Compte : mêmes contrôles et mêmes effets que modifierCompte (mot de passe, droits de connexion)
+  if (voulu.compte && JSON.stringify(voulu.compte) !== JSON.stringify(avant.compte)) {
+    await modifierCompte({ auth: request.auth, data: { uid, ...voulu.compte } });
+  }
+  // 2. Droits des modules : une transaction sur les trois réglages, seules les listes de cette personne changent
+  const par = { uid: request.auth.uid, nom: request.auth.nom || request.auth.token?.name || "" };
+  const fusion = { ops: fusionnerConfigOps, pointage: fusionnerConfigPointage, rh: fusionnerConfigRH };
+  const ecrits = await db().runTransaction(async (tx) => {
+    const cur = await lire((r) => tx.get(r));
+    const r = appliquerDroits(cur, { uid, nom: cible.nom }, voulu.droits);
+    const sortie = {};
+    for (const src of r.changes) {
+      sortie[src] = fusion[src](r.configs[src]);
+      tx.set(refs[src], { ...sortie[src], majLe: FieldValue.serverTimestamp(), majPar: par }, { merge: true });
+    }
+    return sortie;
+  });
+  // 3. Pointage (responsables) et RH (habilités) : mot de passe personnel obligatoire, comme dans leurs Réglages
+  if (ecrits.pointage) await exigerMotDePasse("pointage", ecrits.pointage.superviseurUids);
+  if (ecrits.rh) await exigerMotDePasse("rh", ecrits.rh.habiliteUids);
+  if (ecrits.ops) await db().collection("ops_journal").add({ at: Date.now(), par, action: `Rôles Opérations de ${cible.nom} modifiés (fiche des droits)` });
+  await db().collection("droits_journal").add({ uid, nom: cible.nom || "", at: Date.now(), par, changements: lignes, motif: String(motif || "").replace(/\s+/g, " ").trim().slice(0, 300) });
+  return { ok: true, changements: lignes };
+}
+
 const COMMANDES = {
   initialiserComptes, migrerProfilsCaisse, connexionSansMotDePasse, definirPremierMotDePasse, reinitialiserMotDePasse, supprimerMotDePasseCommun, definirMotDePasseCompte, creerComptesInitiaux, creerCompte,
-  modifierCompte, activerSupport, changerRoleTest,
+  modifierCompte, enregistrerDroits, activerSupport, changerRoleTest,
   ...COMMANDES_CAISSE,
   ...COMMANDES_POINTAGE,
   ...COMMANDES_ACTIVITES,
