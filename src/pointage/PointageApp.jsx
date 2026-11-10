@@ -23,6 +23,7 @@ import { metierDe, peutValiderActivites, peutAssisterActivites } from "../../fun
 import { FenetrePanne } from "../maintenance/DeclarerPanne";
 import FicheActivite from "../FicheActivite";
 import { ficheJourPointage } from "../fiches";
+import { habillagePointage } from "./HabillagePointage";
 import Logo from "../Logo";
 import { EnTetePage, BarreBas } from "../habillage";
 import VerrouModule from "../VerrouModule";
@@ -295,7 +296,7 @@ function MaJournee({ session, config, sites, onToast }) {
       <button onClick={() => setPanne(true)} className="w-full py-3 rounded-xl border-2 border-red-300 bg-red-50 text-red-800 font-bold text-sm flex items-center justify-center gap-2">
         <AlertTriangle className="w-5 h-5" /> Déclarer une panne / un problème
       </button>
-      {ficheJour && <FicheActivite fiche={ficheJourPointage({ ...ficheJour, nom: session.nom })} auteur={session.nom} onClose={() => setFicheJour(null)} />}
+      {ficheJour && <FicheActivite fiche={ficheJourPointage({ ...ficheJour, nom: session.nom })} habillage={habillagePointage({ ...ficheJour, nom: session.nom })} auteur={session.nom} onClose={() => setFicheJour(null)} />}
       {panne && <FenetrePanne vehicule={jour?.details?.vehicule || ""} site={jour?.site || ""} chauffeurDefaut={session?.nom || ""} onToast={onToast} onClose={() => setPanne(false)} />}
       {finVeille && (
         <Carte titre={`Fin de service du ${dateFr(finVeille.date)} (service de nuit)`}>
