@@ -26,6 +26,11 @@ export function suivreLignes(mois, callback) {
     (err) => { console.error("Planning (grille) :", err); callback([]); });
 }
 export const commandePlanning = (type, data) => appeler(type, data);
+/** RH3 — mises à pied et licenciements validés par la Direction (lisibles par le service RH, la comptabilité et la Direction ;
+ *  pour les autres comptes, la lecture est refusée et la liste reste vide, sans message) */
+export function suivreSanctionsPlanning(callback) {
+  return onSnapshot(collection(db, "planning_sanctions"), (s) => callback(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => callback([]));
+}
 /** Camions et engins proposés sur une case du planning : le registre du parc, sans les motos ni les attelages */
 export const FLOTTE_PLANNING = ENGINS.filter((e) => !["MOTOS", "ATTELAGES"].includes(e.famille))
   .map((e) => ({ immat: e.id, type: e.famille === "CHANTIER" ? "engin" : e.famille === "VL" ? "" : "camion" }));

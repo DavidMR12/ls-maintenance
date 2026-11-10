@@ -22,6 +22,7 @@ import { personnesOps, fusionnerConfigOps } from "./shared/operations/index.js";
 import { fusionnerConfigRH } from "./shared/rh/index.js";
 import { gereDossiers, cleNom } from "./shared/rh/dossiers.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
+import { nettoyerSanction, controlerSanction, peutDeciderSanction, sanctionPlanning, libelleSanction, TYPES_SANCTION } from "./shared/rh/sanctions.js";
 
 const db = () => getFirestore();
 class ErreurSignalement extends Error {
@@ -189,4 +190,84 @@ async function suivreCourrierRH(request) {
   return { ok: true };
 }
 
-export const COMMANDES_RH_SIGNALEMENTS = { emettreSignalementRH, traiterSignalementRH, enregistrerCourrierRH, suivreCourrierRH };
+// ---------------------------------------------------------------- RH3 : sanctions (décision de David du 10/11/2026)
+// rh_sanctions/{id}  { type blame | mise_a_pied | licenciement, personne, motif, faits, debut, fin, courrierId, signalementId,
+//                      document, statut proposee | validee | refusee | annulee, par, at, decision { at, par, texte }, histo }
+// planning_sanctions/{id}  copie minimale (nom, sanction, dates ; ni motif ni faits) d'une mise à pied ou d'un licenciement
+//                          validé : le planning colore ces jours en rouge et rappelle la sanction.
+async function comptesDirection() {
+  const s = await db().collection("utilisateurs").where("roleCaisse", "==", "DG").get();
+  return s.docs.filter((d) => d.data().actif !== false).map((d) => d.id);
+}
+
+/** La RH propose une sanction ; elle part à la Direction pour validation */
+async function proposerSanctionRH(request) {
+  const { u } = await gestionnaire(request);
+  const v = nettoyerSanction(request.data || {});
+  const erreur = controlerSanction(v, { aujourdhui: aujourdhui() });
+  if (erreur) refus(erreur);
+  const personne = await personneDe(v.cle);
+  const document = fichiers(request.data?.document ? [request.data.document] : [], 1)[0] || null;
+  if (v.courrierId && !(await db().doc(`rh_courriers/${v.courrierId}`).get()).exists) refus("Courrier lié introuvable.", "not-found");
+  if (v.signalementId && !(await db().doc(`rh_signalements/${v.signalementId}`).get()).exists) refus("Signalement lié introuvable.", "not-found");
+  const ref = db().collection("rh_sanctions").doc();
+  const now = Date.now();
+  await ref.set({ ...v, cle: personne.cle, personne, document, statut: "proposee", par: signature(u), at: now, decision: null,
+    histo: [{ at: now, par: signature(u), action: "Proposée à la Direction", texte: libelleSanction(v) }] });
+  await prevenir((await comptesDirection()).filter((x) => x !== u.uid), {
+    titre: `${TYPES_SANCTION[v.type].icone} Sanction à valider`, corps: `${TYPES_SANCTION[v.type].libelle} proposée par ${u.nom}. Ouvrez le module RH.`, tag: `rh-sanction-${ref.id}`,
+  }).catch((e) => console.error("Notification sanction :", e));
+  return { ok: true, id: ref.id };
+}
+
+/** La Direction valide (la sanction est mise en exécution) ou refuse (motif obligatoire) */
+async function deciderSanctionRH(request) {
+  const { u, config } = await gestionnaire(request);
+  const v = request.data || {};
+  const decision = ["valider", "refuser"].includes(v.decision) ? v.decision : "";
+  if (!decision) refus("Décision inconnue.", "invalid-argument");
+  const note = texte(v.texte, 2000);
+  if (decision === "refuser" && note.length < 4) refus("Indiquer le motif du refus.");
+  const ref = db().doc(`rh_sanctions/${texte(v.id, 60)}`);
+  let s;
+  await db().runTransaction(async (tx) => {
+    const d = await tx.get(ref);
+    if (!d.exists) refus("Sanction introuvable.", "not-found");
+    s = d.data();
+    if (s.statut !== "proposee") refus("Cette sanction a déjà été traitée.");
+    if (!peutDeciderSanction(u, s)) refus(u.roleCaisse === "DG" && !u.support ? "La sanction doit être validée par un autre membre de la Direction que son auteur." : "Seule la Direction valide une sanction.", "permission-denied");
+    const now = Date.now();
+    const statut = decision === "valider" ? "validee" : "refusee";
+    s = { ...s, statut, decision: { at: now, par: signature(u), texte: note } };
+    tx.update(ref, { statut, decision: s.decision, histo: FieldValue.arrayUnion({ at: now, par: signature(u), action: decision === "valider" ? "Validée par la Direction : mise en exécution" : "Refusée par la Direction", texte: note }) });
+    const p = sanctionPlanning(s);
+    if (p) tx.set(db().doc(`planning_sanctions/${ref.id}`), p);
+  });
+  await prevenir((await destinatairesRH(config)).filter((x) => x !== u.uid), {
+    titre: decision === "valider" ? "✅ Sanction validée" : "❌ Sanction refusée",
+    corps: `${TYPES_SANCTION[s.type]?.libelle} — décision de ${u.nom}. Ouvrez le module RH.`, tag: `rh-sanction-${ref.id}`,
+  }).catch((e) => console.error("Notification sanction :", e));
+  return { ok: true };
+}
+
+/** Annulation motivée : la RH tant que la Direction n'a pas décidé, la Direction seule ensuite */
+async function annulerSanctionRH(request) {
+  const { u } = await gestionnaire(request);
+  const v = request.data || {};
+  const note = texte(v.texte, 2000);
+  if (note.length < 4) refus("Indiquer le motif de l'annulation.");
+  const ref = db().doc(`rh_sanctions/${texte(v.id, 60)}`);
+  await db().runTransaction(async (tx) => {
+    const d = await tx.get(ref);
+    if (!d.exists) refus("Sanction introuvable.", "not-found");
+    const s = d.data();
+    if (!["proposee", "validee"].includes(s.statut)) refus("Cette sanction ne peut plus être annulée.");
+    if (s.statut === "validee" && !peutDeciderSanction(u)) refus("Une sanction validée ne peut être annulée que par la Direction.", "permission-denied");
+    const now = Date.now();
+    tx.update(ref, { statut: "annulee", annulation: { at: now, par: signature(u), texte: note }, histo: FieldValue.arrayUnion({ at: now, par: signature(u), action: "Annulée", texte: note }) });
+    tx.delete(db().doc(`planning_sanctions/${ref.id}`));
+  });
+  return { ok: true };
+}
+
+export const COMMANDES_RH_SIGNALEMENTS = { emettreSignalementRH, traiterSignalementRH, enregistrerCourrierRH, suivreCourrierRH, proposerSanctionRH, deciderSanctionRH, annulerSanctionRH };

@@ -12,6 +12,7 @@ import { Champ, Fenetre, classeChamp, telechargerCsv } from "../caisse/ui";
 import { CODES_GRILLE, EFFACER, MAX_JOURS_AFFILEE, estTravail, nettoyerSaisie, controlerSaisie } from "../../functions/shared/planning/grille.js";
 import { JOURS_COURTS, SANS_SITE, abregeSite, dateLongue, enginsEnDouble, jourSemaine, libelleCategorie, lignesGrille, plusLongueSerie, reposDu, siteDeCase, bilanPersonne } from "../../functions/shared/planning/tableau.js";
 import { commandePlanning } from "./planning-service";
+import { sanctionLe } from "../../functions/shared/rh/sanctions.js";
 
 const OR = "#C99A1A";
 export const couleurCode = (c) => ({ background: CODES_GRILLE[c]?.fond, color: CODES_GRILLE[c]?.encre });
@@ -52,7 +53,7 @@ function Legende() {
   );
 }
 
-export default function GrilleMois({ affichees, plan, jours, semaineAffichee, site = "", gere, onCase, onFiche, onSaisie, onReprise, onPartage, toutes, nomFichier, q }) {
+export default function GrilleMois({ affichees, plan, jours, semaineAffichee, site = "", gere, onCase, onFiche, onSaisie, onReprise, onPartage, toutes, nomFichier, q, sanctions = [] }) {
   const aujourdhui = new Date().toISOString().slice(0, 10);
   const doubles = useMemo(() => enginsEnDouble(plan, toutes, jours), [plan, toutes, jours]);
   const groupes = useMemo(() => {
@@ -67,12 +68,16 @@ export default function GrilleMois({ affichees, plan, jours, semaineAffichee, si
     const cases = plan.get(e.cle) || {};
     const b = bilanPersonne(cases, jours); const serie = plusLongueSerie(cases, jours);
     totalTravail += b.travail; totalRepos += b.repos;
+    // RH3 : sanction validée par la Direction sur la période affichée (rappel sous le nom, jours en rouge)
+    const sanctionsJour = jours.map((j) => sanctionLe(sanctions, e.nom, j));
+    const rappel = sanctionsJour.find(Boolean);
     return (
       <tr key={e.cle}>
         <td className="sticky left-0 z-[1] w-[150px] min-w-[150px] max-w-[150px] border-b border-r border-slate-200 bg-white p-0">
           <button onClick={() => onFiche(e.cle)} className="block w-full min-h-[34px] px-2 py-1 text-left">
             <b className="block truncate text-xs">{e.nom}</b>
             <span className="block truncate text-[10.5px] text-slate-500">
+              {rappel && <em className="font-black not-italic text-red-700">⛔ {rappel.type === "mise_a_pied" ? "Mise à pied" : "Licencié(e)"} · </em>}
               {serie > MAX_JOURS_AFFILEE ? <em className="font-black not-italic text-red-700">⛔ {serie} j d'affilée · </em> : reposDu(cases, jours) ? <em className="font-black not-italic text-orange-700">22 j : repos dû · </em> : null}
               {e.fonction}{e.site && !site ? ` · ${abregeSite(e.site)}` : ""}
             </span>
@@ -84,12 +89,13 @@ export default function GrilleMois({ affichees, plan, jours, semaineAffichee, si
           if (!code) pied.vides[i]++;
           else if (!ailleurs) { if (estTravail(x.c)) pied.travail[i]++; else if (x.c === "AB") pied.absents[i]++; else pied.conges[i]++; }
           const contour = doubles.has(`${e.cle}|${j}`) ? "inset 0 0 0 3px #C8322B" : j === aujourdhui ? `inset 0 0 0 2px ${OR}` : undefined;
-          const titre = code ? `${dateLongue(j)} — ${code.libelle}${s ? ` · ${s}` : ""}${x.e ? ` · ${x.e}` : ""}${x.n ? ` · ${x.n}` : ""}${x.src === "pointage" ? ` · prévu par la RH : ${x.prevu ? CODES_GRILLE[x.prevu.c]?.libelle || x.prevu.c : "rien"}` : ""}` : `${dateLongue(j)} — non planifié`;
+          const sanction = sanctionsJour[i];
+          const titre = (sanction ? `⛔ ${sanction.libelle} (validée par la Direction) — ` : "") + (code ? `${dateLongue(j)} — ${code.libelle}${s ? ` · ${s}` : ""}${x.e ? ` · ${x.e}` : ""}${x.n ? ` · ${x.n}` : ""}${x.src === "pointage" ? ` · prévu par la RH : ${x.prevu ? CODES_GRILLE[x.prevu.c]?.libelle || x.prevu.c : "rien"}` : ""}` : `${dateLongue(j)} — non planifié`);
           return (
             <td key={j} className="border-b border-slate-200 p-0">
-              <button title={titre} onClick={() => onCase(e, j)} style={{ ...(code ? couleurCode(x.c) : {}), opacity: ailleurs ? 0.38 : 1, boxShadow: contour }}
-                className={`flex h-[34px] w-full flex-col items-center justify-center border-l border-slate-200 text-xs font-black leading-none ${jours.length > 7 ? "min-w-[30px]" : "min-w-[36px]"} ${code ? "" : "text-slate-300"}`}>
-                <span>{x?.c || "·"}{x?.src === "pointage" && <sup className="ml-px text-[8px]">{x.prevu && x.prevu.c !== x.c ? "≠" : "✓"}</sup>}</span>{code && s && (s !== e.site || ailleurs) && <small className="text-[8.5px] font-bold">{abregeSite(s)}</small>}
+              <button title={titre} onClick={() => onCase(e, j)} style={{ ...(code ? couleurCode(x.c) : {}), ...(sanction ? { background: "#C00000", color: "#FFFFFF" } : {}), opacity: ailleurs ? 0.38 : 1, boxShadow: contour }}
+                className={`flex h-[34px] w-full flex-col items-center justify-center border-l border-slate-200 text-xs font-black leading-none ${jours.length > 7 ? "min-w-[30px]" : "min-w-[36px]"} ${code || sanction ? "" : "text-slate-300"}`}>
+                <span>{x?.c || (sanction ? (sanction.type === "mise_a_pied" ? "MP" : "LIC") : "·")}{x?.src === "pointage" && <sup className="ml-px text-[8px]">{x.prevu && x.prevu.c !== x.c ? "≠" : "✓"}</sup>}</span>{code && s && (s !== e.site || ailleurs) && <small className="text-[8.5px] font-bold">{abregeSite(s)}</small>}
               </button>
             </td>
           );
@@ -265,9 +271,15 @@ export function FenetreReprise({ cles, lundi, onToast, onClose }) {
 }
 
 /** Détail d'une case en consultation */
-export function FenetreCase({ e, jour, x, onClose }) {
+export function FenetreCase({ e, jour, x, onClose, sanction }) {
   return (
     <Fenetre titre={`${e.nom} — ${dateLongue(jour)}`} onClose={onClose}>
+      {sanction && (
+        <div className="mb-2 rounded-xl border-2 border-red-600 bg-red-50 p-2 text-sm text-red-800">
+          <div className="font-black">⛔ {sanction.libelle}</div>
+          <div className="text-xs">Sanction validée par la Direction. {sanction.type === "mise_a_pied" ? "La personne ne doit pas travailler ce jour-là." : "La personne ne fait plus partie du personnel."}</div>
+        </div>
+      )}
       {x ? (
         <div className="space-y-1 text-sm">
           <div className="flex items-center gap-1.5 font-bold rounded-xl bg-slate-50 border border-slate-200 p-2"><BadgeCode c={x.c} />{CODES_GRILLE[x.c]?.libelle}</div>

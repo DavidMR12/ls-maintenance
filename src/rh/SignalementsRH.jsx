@@ -8,7 +8,7 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, Loader2, Paperclip, Plus, Flag, Mail } from "lucide-react";
+import { ChevronLeft, Loader2, Paperclip, Plus, Flag, Mail, Gavel } from "lucide-react";
 import { EnTeteFiche, GrilleInfos, HistoriqueFiche, TitreSection } from "../vuesFiche";
 import Select from "../Select";
 import Tableau, { Pastille } from "../Tableau";
@@ -19,7 +19,11 @@ import {
   nettoyerSignalement, controlerSignalement, compteursCourriers, totauxParPopulation, peutSignalerRH,
 } from "../../functions/shared/rh/signalements.js";
 import { estChauffeur } from "../../functions/shared/operations/index.js";
-import { envoyerPieceRH, suivreMesSignalements, suivreMesCourriers, suivreSignalementsRH, suivreCourriersRH } from "./rh-service";
+import {
+  TYPES_SANCTION, STATUTS_SANCTION, LIBELLES_EXECUTION, nettoyerSanction, controlerSanction, libelleSanction, joursSanction,
+  peutDeciderSanction, executionSanction, compteursSanctions,
+} from "../../functions/shared/rh/sanctions.js";
+import { envoyerPieceRH, suivreMesSignalements, suivreMesCourriers, suivreSignalementsRH, suivreCourriersRH, suivreSanctionsRH } from "./rh-service";
 
 export { peutSignalerRH };
 const auj = () => new Date().toISOString().slice(0, 10);
@@ -139,31 +143,41 @@ export function EmettreSignalementRH({ u, contextes, personnes, siteDefaut = "",
 }
 
 // ================================================================ Module RH : reçus, courriers, compteurs
-export function SignalementsRH({ personnes, onToast }) {
+export function SignalementsRH({ personnes, onToast, session }) {
   const [onglet, setOnglet] = useVuePersistante("rh-signalements", "recus");
   const [sigs, setSigs] = useState(null);
   const [cous, setCous] = useState(null);
   useEffect(() => suivreSignalementsRH(setSigs), []);
   useEffect(() => suivreCourriersRH(setCous), []);
+  // RH3 — sanctions (10/11/2026)
+  const [sans, setSans] = useState(null);
+  useEffect(() => suivreSanctionsRH(setSans), []);
+  const [ficheSanction, setFicheSanction] = useState(null);
+  const [nouvelleSanction, setNouvelleSanction] = useState(null); // { courrier? }
   const [fiche, setFiche] = useState(null); // { col, x }
   const [nouveau, setNouveau] = useState(null); // { sorte, signalement? }
-  if (sigs === null || cous === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (sigs === null || cous === null || sans === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const ouverts = sigs.filter((s) => s.statut !== "clos").length;
+  const aDecider = sans.filter((s) => s.statut === "proposee").length;
   const attendues = cous.filter((c) => !c.annule && c.sorte === "explication" && c.statut === "emise").length;
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-black text-ls-blue-700">Signalements et courriers</h2>
-      <div className="grid grid-cols-3 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
-        {[["recus", `Reçus${ouverts ? ` (${ouverts})` : ""}`], ["courriers", `Courriers${attendues ? ` (${attendues})` : ""}`], ["compteurs", "Par personne"]].map(([k, l]) => (
+      <h2 className="text-xl font-black text-ls-blue-700">Signalements, courriers et sanctions</h2>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-2xl sm:rounded-full">
+        {[["recus", `Reçus${ouverts ? ` (${ouverts})` : ""}`], ["courriers", `Courriers${attendues ? ` (${attendues})` : ""}`], ["sanctions", `Sanctions${aDecider ? ` (${aDecider})` : ""}`], ["compteurs", "Par personne"]].map(([k, l]) => (
           <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-full font-bold text-xs sm:text-sm transition ${onglet === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>{l}</button>
         ))}
       </div>
       {onglet === "recus" && <Recus sigs={sigs} onFiche={(x) => setFiche({ col: "sig", x })} />}
       {onglet === "courriers" && <Courriers cous={cous} onFiche={(x) => setFiche({ col: "cou", x })} onNouveau={(sorte) => setNouveau({ sorte })} />}
-      {onglet === "compteurs" && <Compteurs cous={cous} />}
+      {onglet === "sanctions" && <Sanctions sans={sans} session={session} onFiche={(x) => setFicheSanction(x.id)} onNouvelle={() => setNouvelleSanction({})} />}
+      {onglet === "compteurs" && <Compteurs cous={cous} sans={sans} />}
+      {ficheSanction && sans.find((x) => x.id === ficheSanction) && <FicheSanction s={sans.find((x) => x.id === ficheSanction)} session={session} cous={cous} onToast={onToast} onClose={() => setFicheSanction(null)} />}
+      {nouvelleSanction && <NouvelleSanction {...nouvelleSanction} personnes={personnes} cous={cous} onToast={onToast} onClose={() => setNouvelleSanction(null)} />}
       {fiche?.col === "sig" && <FicheSignalement s={sigs.find((x) => x.id === fiche.x.id) || fiche.x} cous={cous} onToast={onToast} onClose={() => setFiche(null)}
         onCourrier={(sorte, s) => { setFiche(null); setNouveau({ sorte, signalement: s }); }} />}
-      {fiche?.col === "cou" && <FicheCourrier c={cous.find((x) => x.id === fiche.x.id) || fiche.x} onToast={onToast} onClose={() => setFiche(null)} />}
+      {fiche?.col === "cou" && <FicheCourrier c={cous.find((x) => x.id === fiche.x.id) || fiche.x} onToast={onToast} onClose={() => setFiche(null)}
+        onSanction={(c) => { setFiche(null); setNouvelleSanction({ courrier: c }); }} />}
       {nouveau && <NouveauCourrier {...nouveau} personnes={personnes} onToast={onToast} onClose={() => setNouveau(null)} />}
     </div>
   );
@@ -227,11 +241,18 @@ function Courriers({ cous, onFiche, onNouveau }) {
   );
 }
 
-function Compteurs({ cous }) {
+function Compteurs({ cous, sans = [] }) {
   const [annee, setAnnee] = useState(String(new Date().getFullYear()));
   const [pop, setPop] = useState("");
   const annees = [...new Set([String(new Date().getFullYear()), ...cous.map((c) => String(c.date || "").slice(0, 4)).filter(Boolean)])].sort().reverse();
-  const lignes = useMemo(() => compteursCourriers(cous, { annee }), [cous, annee]);
+  const lignes = useMemo(() => {
+    const l = compteursCourriers(cous, { annee }).map((x) => ({ ...x, sanctions: null }));
+    for (const s of compteursSanctions(sans, { annee })) {
+      const x = l.find((y) => y.cle === s.cle || y.nom === s.nom);
+      if (x) x.sanctions = s; else l.push({ cle: s.cle, nom: s.nom, poste: "", population: "", avertissement: 0, explication: 0, dernier: "", sanctions: s });
+    }
+    return l;
+  }, [cous, sans, annee]);
   const totaux = totauxParPopulation(lignes);
   return (
     <>
@@ -253,6 +274,7 @@ function Compteurs({ cous }) {
         { titre: "Population", rendu: (x) => POPULATIONS[x.population] },
         { titre: "Avertissements", classe: "text-right", rendu: (x) => <b className={x.avertissement ? "text-red-700" : ""}>{x.avertissement}</b> },
         { titre: "Explications", classe: "text-right", rendu: (x) => x.explication },
+        { titre: "Sanctions", rendu: (x) => (x.sanctions ? <span className="text-xs font-bold text-red-700">{[x.sanctions.blame && `${x.sanctions.blame} blâme(s)`, x.sanctions.mise_a_pied && `${x.sanctions.mise_a_pied} mise(s) à pied (${x.sanctions.joursMiseAPied} j)`, x.sanctions.licenciement && "Licenciement"].filter(Boolean).join(" · ")}</span> : "—") },
         { titre: "Dernier", rendu: (x) => jour(x.dernier) },
       ]} />
     </>
@@ -306,7 +328,7 @@ function FicheSignalement({ s, cous, onToast, onClose, onCourrier }) {
   );
 }
 
-function FicheCourrier({ c, onToast, onClose }) {
+function FicheCourrier({ c, onToast, onClose, onSanction }) {
   const [note, setNote] = useState("");
   const [doc, setDoc] = useState([]);
   const [envoi, setEnvoi] = useState(false);
@@ -336,6 +358,7 @@ function FicheCourrier({ c, onToast, onClose }) {
           {c.statut !== "close" && <button disabled={envoi} onClick={() => agir("classer", "Courrier classé")} className="py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold shadow-sm font-bold text-xs">Classer</button>}
           <button disabled={envoi || note.trim().length < 4} onClick={() => agir("annuler", "Courrier annulé")} className="py-2.5 rounded-full bg-slate-100 disabled:opacity-50 text-red-700 font-bold text-xs">Annuler (motif)</button>
         </div>
+        {onSanction && <button onClick={() => onSanction(c)} className="w-full py-2.5 rounded-lg border-2 border-red-700 text-red-700 font-bold text-xs flex items-center justify-center gap-1.5"><Gavel className="w-4 h-4" /> Proposer une sanction à la Direction</button>}
       </>)}
     </Fenetre>
   );
@@ -363,6 +386,133 @@ function NouveauCourrier({ sorte: sorteInit, signalement, personnes, onToast, on
       <PiecesJointes pieces={doc} setPieces={setDoc} max={1} onToast={onToast} libelle="Courrier signé (photo ou PDF, facultatif)" />
       <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); if (await commande(onToast, "enregistrerCourrierRH", { ...f, signalementId: signalement?.id || null, document: doc[0] || null }, "Courrier enregistré")) onClose(); else setEnvoi(false); }}
         className="w-full py-3 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+    </Fenetre>
+  );
+}
+
+// ================================================================ RH3 — sanctions (décision de David du 10/11/2026)
+// La RH propose, la Direction valide ou refuse ; une fois validée, la sanction est en exécution et le planning
+// colore en rouge les jours de mise à pied (et les jours qui suivent un licenciement).
+const COULEUR_SANCTION = { proposee: "#F59E0B", validee: "#C00000", refusee: "#7F7F7F", annulee: "#7F7F7F" };
+const etatSanctionAffiche = (s) => {
+  const e = executionSanction(s, auj());
+  return e ? `${STATUTS_SANCTION.validee.libelle.split(" — ")[0]} · ${LIBELLES_EXECUTION[e]}` : STATUTS_SANCTION[s.statut]?.libelle || s.statut;
+};
+
+function Sanctions({ sans, session, onFiche, onNouvelle }) {
+  const [statut, setStatut] = useState("");
+  const [q, setQ] = useState("");
+  const direction = peutDeciderSanction(session);
+  const aDecider = sans.filter((s) => s.statut === "proposee" && peutDeciderSanction(session, s));
+  const l = sans.filter((s) => (!statut || s.statut === statut) && (!q || s.personne?.nom === q));
+  const colonnes = [
+    { titre: "Proposée le", rendu: (x) => quand(x.at) },
+    { titre: "Sanction", rendu: (x) => <><b>{TYPES_SANCTION[x.type]?.icone} {TYPES_SANCTION[x.type]?.libelle}</b><div className="text-[11px] text-slate-500">{libelleSanction(x).replace(`${TYPES_SANCTION[x.type]?.libelle} `, "")}</div></> },
+    { titre: "Personne", rendu: (x) => <><b>{x.personne?.nom}</b><div className="text-[11px] text-slate-500">{x.personne?.poste}</div></> },
+    { titre: "Motif", rendu: (x) => x.motif },
+    { titre: "Proposée par", rendu: (x) => x.par?.nom },
+    { titre: "État", rendu: (x) => <Pastille classe={STATUTS_SANCTION[x.statut]?.couleur}>{etatSanctionAffiche(x)}</Pastille> },
+  ];
+  return (
+    <>
+      <button onClick={onNouvelle} className="w-full py-2.5 rounded-full bg-gradient-to-r from-red-700 to-red-500 text-white font-black shadow-md text-sm flex items-center justify-center gap-1.5"><Gavel className="w-4 h-4" /> Proposer une sanction</button>
+      <p className="text-[11px] text-slate-500">La RH propose ; la Direction valide ou refuse. Après validation, la sanction est en exécution et le planning signale en rouge les jours de mise à pied.</p>
+      {direction && aDecider.length > 0 && (
+        <Carte titre={`À valider par vous (${aDecider.length})`}>
+          <Tableau lignes={aDecider} onLigne={onFiche} colonnes={colonnes} />
+        </Carte>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <Select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp} aria-label="État"><option value="">Tous les états</option>{Object.entries(STATUTS_SANCTION).map(([k, s]) => <option key={k} value={k}>{s.libelle}</option>)}</Select>
+        <Select value={q} onChange={(e) => setQ(e.target.value)} className={classeChamp} recherche aria-label="Personne">
+          <option value="">Toutes les personnes</option>
+          {[...new Set(sans.map((x) => x.personne?.nom).filter(Boolean))].sort().map((n) => <option key={n}>{n}</option>)}
+        </Select>
+      </div>
+      <Tableau lignes={l} vide="Aucune sanction." onLigne={onFiche} classeLigne={(s) => (["refusee", "annulee"].includes(s.statut) ? "opacity-50" : "")} colonnes={colonnes} />
+    </>
+  );
+}
+
+function FicheSanction({ s, session, cous, onToast, onClose }) {
+  const [note, setNote] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const agir = async (type, data, message) => { setEnvoi(true); if (await commande(onToast, type, { id: s.id, texte: note, ...data }, message)) setNote(""); setEnvoi(false); };
+  const decide = s.statut === "proposee" && peutDeciderSanction(session, s);
+  const auteurDG = s.statut === "proposee" && peutDeciderSanction(session) && !decide;
+  const annulable = s.statut === "proposee" || (s.statut === "validee" && peutDeciderSanction(session));
+  const courrier = s.courrierId ? cous.find((c) => c.id === s.courrierId) : null;
+  return (
+    <Fenetre titre={`${TYPES_SANCTION[s.type]?.icone} ${TYPES_SANCTION[s.type]?.libelle} — ${s.personne?.nom}`} onClose={onClose}>
+      <div className="space-y-3 mb-3">
+        <EnTeteFiche Icone={Gavel} surTitre={TYPES_SANCTION[s.type]?.libelle} numero={libelleSanction(s).replace(`${TYPES_SANCTION[s.type]?.libelle} `, "")} mono={false} couleur={COULEUR_SANCTION[s.statut]}
+          etiquette={<Pastille classe={STATUTS_SANCTION[s.statut]?.couleur}>{etatSanctionAffiche(s)}</Pastille>} titre={s.personne?.nom}
+          meta={[s.personne?.poste, s.personne?.matricule, POPULATIONS[s.personne?.population]]}>
+          <div className="text-sm"><span className="text-slate-500">Motif : </span><b>{s.motif}</b></div>
+          {s.faits && <p className="text-sm whitespace-pre-wrap rounded-xl bg-slate-50 border-l-4 border-red-300 px-3 py-2 text-slate-800">{s.faits}</p>}
+          <Pieces liste={s.document ? [s.document] : []} />
+        </EnTeteFiche>
+        <GrilleInfos items={[
+          ["Sanction", libelleSanction(s)],
+          ["Proposée par", `${s.par?.nom || "—"} le ${quand(s.at)}`],
+          s.decision && ["Décision de la Direction", `${s.decision.par?.nom} le ${quand(s.decision.at)}${s.decision.texte ? ` — ${s.decision.texte}` : ""}`],
+          courrier && ["Courrier lié", `${SORTES_COURRIER[courrier.sorte]?.libelle} du ${jour(courrier.date)} — ${courrier.objet}`],
+          s.statut === "validee" && s.type !== "blame" && ["Planning", s.type === "mise_a_pied" ? "Jours de mise à pied signalés en rouge" : "Jours à partir de la date d'effet signalés en rouge"],
+        ].filter(Boolean)} />
+        {(s.histo || []).length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-3"><TitreSection compteur={s.histo.length}>Suivi</TitreSection>
+            <HistoriqueFiche lignes={s.histo.slice().reverse().map((h) => ({ quand: quand(h.at), titre: h.action, par: h.par?.nom, note: h.texte }))} /></div>
+        )}
+      </div>
+      {s.statut === "proposee" && !decide && (
+        <p className="text-xs font-bold text-amber-800 rounded-xl bg-amber-50 border border-amber-200 p-2">{auteurDG ? "Vous avez proposé cette sanction : un autre membre de la Direction doit la valider." : "En attente de la décision de la Direction."}</p>
+      )}
+      {(decide || annulable) && <Champ label={decide ? "Note / motif du refus" : "Motif de l'annulation"}><textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>}
+      {decide && (
+        <div className="grid grid-cols-2 gap-2">
+          <button disabled={envoi} onClick={() => agir("deciderSanctionRH", { decision: "valider" }, "Sanction validée : en exécution")} className="py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold shadow-sm text-sm">Valider</button>
+          <button disabled={envoi || note.trim().length < 4} onClick={() => agir("deciderSanctionRH", { decision: "refuser" }, "Sanction refusée")} className="py-2.5 rounded-full bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">Refuser (motif)</button>
+        </div>
+      )}
+      {annulable && <button disabled={envoi || note.trim().length < 4} onClick={() => agir("annulerSanctionRH", {}, "Sanction annulée")} className="w-full py-2.5 rounded-full bg-slate-100 disabled:opacity-50 text-red-700 font-bold text-xs">Annuler la sanction (motif)</button>}
+    </Fenetre>
+  );
+}
+
+function NouvelleSanction({ courrier, personnes, cous, onToast, onClose }) {
+  const [f, setF] = useState({ type: "", cle: courrier?.personne?.cle || "", motif: courrier?.objet || "", faits: "", debut: "", fin: "", courrierId: courrier?.id || "" });
+  const [doc, setDoc] = useState([]);
+  const [envoi, setEnvoi] = useState(false);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const erreur = controlerSanction(nettoyerSanction(f), { aujourdhui: auj() });
+  const courriersPersonne = cous.filter((c) => !c.annule && c.personne?.cle === f.cle);
+  const n = joursSanction(nettoyerSanction(f));
+  return (
+    <Fenetre titre="Proposer une sanction" onClose={onClose}>
+      <div className="grid grid-cols-3 gap-1.5">
+        {Object.entries(TYPES_SANCTION).map(([k, t]) => <button key={k} type="button" onClick={() => set("type", k)} className={`py-2 rounded-full text-xs font-bold border-2 transition ${f.type === k ? "bg-gradient-to-r from-red-700 to-red-500 text-white border-red-600 shadow" : "bg-white border-slate-200"}`}>{t.icone} {t.libelle}</button>)}
+      </div>
+      <p className="text-[11px] text-slate-500">L'avertissement reste une lettre (onglet Courriers).</p>
+      <Champ label="Personne" requis><ChoixPersonne personnes={personnes} value={f.cle} onChange={(v) => set("cle", v)} /></Champ>
+      <div className="grid grid-cols-2 gap-2">
+        <Champ label={f.type === "mise_a_pied" ? "Premier jour" : "Date d'effet"} requis><input type="date" value={f.debut} onChange={(e) => set("debut", e.target.value)} className={classeChamp} /></Champ>
+        {f.type === "mise_a_pied" && <Champ label="Dernier jour" requis><input type="date" value={f.fin} min={f.debut || undefined} onChange={(e) => set("fin", e.target.value)} className={classeChamp} /></Champ>}
+      </div>
+      {n > 0 && <p className="text-xs font-bold text-red-700">{n} jour(s) de mise à pied, signalés en rouge dans le planning après validation.</p>}
+      <Champ label="Motif" requis><input value={f.motif} onChange={(e) => set("motif", e.target.value)} className={classeChamp} /></Champ>
+      <Champ label="Faits reprochés"><textarea rows={4} value={f.faits} onChange={(e) => set("faits", e.target.value)} className={classeChamp} /></Champ>
+      {courriersPersonne.length > 0 && (
+        <Champ label="Courrier lié (facultatif)">
+          <Select value={f.courrierId} onChange={(e) => set("courrierId", e.target.value)} className={classeChamp}>
+            <option value="">Aucun</option>
+            {courriersPersonne.map((c) => <option key={c.id} value={c.id}>{SORTES_COURRIER[c.sorte]?.libelle} du {jour(c.date)} — {c.objet}</option>)}
+          </Select>
+        </Champ>
+      )}
+      <PiecesJointes pieces={doc} setPieces={setDoc} max={1} onToast={onToast} libelle="Document (facultatif)" />
+      {erreur && (f.type || f.cle) && <p className="text-xs font-bold text-amber-800">{erreur}</p>}
+      <button disabled={!!erreur || envoi} onClick={async () => { setEnvoi(true); if (await commande(onToast, "proposerSanctionRH", { ...f, document: doc[0] || null }, "Sanction envoyée à la Direction")) onClose(); else setEnvoi(false); }}
+        className="w-full py-3 rounded-full bg-gradient-to-r from-red-700 to-red-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Envoyer à la Direction pour validation"}</button>
     </Fenetre>
   );
 }

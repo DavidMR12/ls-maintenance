@@ -102,6 +102,7 @@ export const commandeRH = (type, data) => appeler(type, data);
 // ---------------------------------------------------------------- Signalements et courriers (formation du 19/10/2026, point 18)
 /** Tout (gestionnaires RH, module déverrouillé) */
 export const suivreSignalementsRH = (callback) => suivreListe(query(collection(db, "rh_signalements"), orderBy("at", "desc"), limit(300)), "Signalements RH", callback);
+export const suivreSanctionsRH = (callback) => suivreListe(query(collection(db, "rh_sanctions"), orderBy("at", "desc"), limit(500)), "Sanctions RH", callback);
 export const suivreCourriersRH = (callback) => suivreListe(query(collection(db, "rh_courriers"), orderBy("at", "desc"), limit(500)), "Courriers RH", callback);
 /** Ce que la personne a émis (Opérations, Maintenance) */
 export const suivreMesSignalements = (uid, callback) => suivreListe(query(collection(db, "rh_signalements"), where("par.uid", "==", uid)), "Mes signalements", callback);

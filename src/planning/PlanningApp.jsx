@@ -25,7 +25,8 @@ import {
 } from "../../functions/shared/planning/index.js";
 import { ajouterJours, casesParPersonne, joursDuMois } from "../../functions/shared/planning/grille.js";
 import { SANS_SITE, abregeSite, dateCourte, dateLongue, lundiDe, personnesDuPlanning, semaine, textePlanningPersonne, textePlanningSite } from "../../functions/shared/planning/tableau.js";
-import { usePlanning, commandePlanning, suivreLignes, FLOTTE_PLANNING } from "./planning-service";
+import { usePlanning, commandePlanning, suivreLignes, suivreSanctionsPlanning, FLOTTE_PLANNING } from "./planning-service";
+import { sanctionLe } from "../../functions/shared/rh/sanctions.js";
 import GrilleMois, { ChoixPersonne, FenetreCase, FenetreReprise, FenetreSaisie, Filtres } from "./GrilleMois";
 import TableauBordPlanning, { FicheCamion, FicheChauffeur, Tuile, FenetreListeTuile } from "./TableauBordPlanning";
 import { ChoixMonNom, EffectifSites, FenetrePartage, FichePersonne, PresenceRepos } from "./FichePersonne";
@@ -69,6 +70,9 @@ export default function PlanningApp({ session, onMenu, onToast }) {
   const [personnel, setPersonnel] = useState(null);
   const [comptes, setComptes] = useState([]);
   useEffect(() => suivrePersonnel(setPersonnel), []);
+  // RH3 : mises à pied et licenciements validés (vide pour les comptes sans accès RH)
+  const [sanctions, setSanctions] = useState([]);
+  useEffect(() => suivreSanctionsPlanning(setSanctions), []);
   useEffect(() => suivreUtilisateurs(setComptes), []);
   const listePersonnel = useMemo(() => personnesOps(personnel?.personnel || [], comptes || []), [personnel, comptes]);
   const u = { uid: session.uid, nom: session.nom, c: session.roleCaisse, support: session.support };
@@ -173,13 +177,13 @@ export default function PlanningApp({ session, onMenu, onToast }) {
           {v.onglet === "bord" && <TableauBordPlanning plan={plan} personnes={personnes} jour={v.jour} sites={sites} flotte={FLOTTE_PLANNING} onChauffeur={setChauffeur} onCamion={setCamion} onPersonne={ouvrirFiche} onSite={ouvrirSite} />}
           {v.onglet === "general" && <>
             <Filtres v={v} maj={maj} personnes={personnes} personnel={listePersonnel} sites={sites} />
-            <GrilleMois affichees={affichees} toutes={personnes} plan={plan} jours={jours} semaineAffichee={!auMois} gere={gere} q={v.q} nomFichier={`planning_${auMois ? v.mois : jours[0]}.csv`}
+            <GrilleMois affichees={affichees} toutes={personnes} plan={plan} jours={jours} semaineAffichee={!auMois} gere={gere} q={v.q} sanctions={sanctions} nomFichier={`planning_${auMois ? v.mois : jours[0]}.csv`}
               onCase={ouvrirCase} onFiche={ouvrirFiche} onSaisie={() => setSaisie({ cles: affichees.map((e) => e.cle), du: jours[0], au: jours[jours.length - 1] })} onReprise={() => setReprise({ cles: affichees.map((e) => e.cle), lundi: jours[0] })} />
           </>}
           {v.onglet === "site" && <>
             <EffectifSites plan={plan} personnes={personnes} jour={jourSite} sites={sites} site={siteOuvert} onSite={(s) => maj({ siteChoisi: s })} />
             <Filtres v={v} maj={maj} personnes={personnes} personnel={listePersonnel} sites={sites} avecSite={false} />
-            <GrilleMois affichees={affichees} toutes={personnes} plan={plan} jours={jours} semaineAffichee={!auMois} site={siteOuvert} gere={gere} q={v.q} nomFichier={`planning_${abregeSite(siteOuvert)}_${auMois ? v.mois : jours[0]}.csv`}
+            <GrilleMois affichees={affichees} toutes={personnes} plan={plan} jours={jours} semaineAffichee={!auMois} site={siteOuvert} gere={gere} q={v.q} sanctions={sanctions} nomFichier={`planning_${abregeSite(siteOuvert)}_${auMois ? v.mois : jours[0]}.csv`}
               onCase={ouvrirCase} onFiche={ouvrirFiche} onSaisie={() => setSaisie({ cles: affichees.map((e) => e.cle), du: jours[0], au: jours[jours.length - 1], site: siteOuvert === SANS_SITE ? "" : siteOuvert })} onReprise={() => setReprise({ cles: affichees.map((e) => e.cle), lundi: jours[0] })}
               onPartage={() => setPartage({ texte: textePlanningSite(plan, affichees, siteOuvert, jours, periode), tel: "" })} />
           </>}
@@ -204,7 +208,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
       <BarreBas items={ONGLETS.map(([k]) => ({ id: k, Icone: PAGES_PLANNING[k][0], libelle: PAGES_PLANNING[k][1], actif: v.onglet === k || (v.onglet === "fiche" && v.retour === k), onClick: () => maj({ onglet: k }) }))} />
       {saisie && <FenetreSaisie depart={saisie} rangees={affichees} sites={sites} flotte={FLOTTE_PLANNING} onToast={onToast} onClose={() => setSaisie(null)} />}
       {reprise && <FenetreReprise cles={reprise.cles} lundi={reprise.lundi} onToast={onToast} onClose={() => setReprise(null)} />}
-      {detail && <FenetreCase e={detail.e} jour={detail.jour} x={detail.x} onClose={() => setDetail(null)} />}
+      {detail && <FenetreCase e={detail.e} jour={detail.jour} x={detail.x} sanction={sanctionLe(sanctions, detail.e.nom, detail.jour)} onClose={() => setDetail(null)} />}
       {partage && <FenetrePartage texte={partage.texte} tel={partage.tel} onToast={onToast} onClose={() => setPartage(null)} />}
       {parCle.get(chauffeur) && <FicheChauffeur e={parCle.get(chauffeur)} plan={plan} personnes={personnes} jour={v.jour} flotte={FLOTTE_PLANNING} libelleMois={titreMois} onCamion={(c) => { setChauffeur(""); setCamion(c); }} onPlanning={() => ouvrirFiche(chauffeur)} onClose={() => setChauffeur("")} />}
       {camion && <FicheCamion immat={camion} plan={plan} personnes={personnes} jour={v.jour} flotte={FLOTTE_PLANNING} libelleMois={titreMois} onChauffeur={(c) => { setCamion(""); setChauffeur(c); }} onClose={() => setCamion("")} />}

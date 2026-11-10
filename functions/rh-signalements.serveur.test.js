@@ -134,3 +134,40 @@ describe("Point 18 — signalements et courriers RH", () => {
     expect(base.get(`rh_courriers/${c.id}`).data.annule).toBe(true);
   });
 });
+
+describe("RH3 — sanctions (décision de David du 10/11/2026)", () => {
+  const v = { cle: "P_YAO_PAUL", type: "mise_a_pied", motif: "Abandon de poste", faits: "Parti du site sans autorisation.", debut: auj, fin: auj };
+  it("la RH propose ; la Direction (autre que l'auteur) valide : en exécution et visible au planning", async () => {
+    ecrire("utilisateurs/dg", { nom: "SOULAMA", roleCaisse: "DG" });
+    ecrire("utilisateurs/dg2", { nom: "SOULAMA 2", roleCaisse: "DG" });
+    ecrire("push_tokens/dg", { uid: "dg", token: "jeton-dg" });
+    ecrire("deverrouillages/oumou", { rh: { toMillis: () => Date.now() + 60000 } });
+    await expect(C.proposerSanctionRH(req("supT", v))).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.proposerSanctionRH(req("oumou", { ...v, motif: "" }))).rejects.toThrow(/motif/);
+    const { id } = await C.proposerSanctionRH(req("oumou", v));
+    const s = base.get(`rh_sanctions/${id}`).data;
+    expect(s).toMatchObject({ statut: "proposee", type: "mise_a_pied", personne: { nom: "YAO PAUL" }, par: { uid: "oumou" } });
+    expect(envoyes.at(-1).tokens).toEqual(["jeton-dg"]);
+    expect(base.has(`planning_sanctions/${id}`)).toBe(false);
+    await expect(C.deciderSanctionRH(req("raf", { id, decision: "valider" }, "RAF"))).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.deciderSanctionRH(req("sup", { id, decision: "valider" }, "DG"))).resolves.toBeTruthy();
+    expect(base.get(`rh_sanctions/${id}`).data.statut).toBe("validee");
+    expect(base.get(`planning_sanctions/${id}`).data).toMatchObject({ cle: "YAO PAUL", type: "mise_a_pied", debut: auj, fin: auj });
+    expect(JSON.stringify(base.get(`planning_sanctions/${id}`).data)).not.toMatch(/Abandon/);
+    await expect(C.deciderSanctionRH(req("dg", { id, decision: "refuser", texte: "Trop tard" }, "DG"))).rejects.toThrow(/déjà/);
+    await expect(C.annulerSanctionRH(req("oumou", { id, texte: "Erreur de personne" }))).rejects.toMatchObject({ code: "permission-denied" });
+    await C.annulerSanctionRH(req("dg", { id, texte: "Erreur de personne" }, "DG"));
+    expect(base.get(`rh_sanctions/${id}`).data.statut).toBe("annulee");
+    expect(base.has(`planning_sanctions/${id}`)).toBe(false);
+  });
+  it("le DG auteur ne valide pas sa propre proposition ; refus motivé ; le support ne décide pas", async () => {
+    const { id } = await C.proposerSanctionRH(req("dg", v, "DG"));
+    await expect(C.deciderSanctionRH(req("dg", { id, decision: "valider" }, "DG"))).rejects.toThrow(/autre membre/);
+    const support = { auth: { uid: "t", nom: "SUPPORT", token: { actif: true, t: true, c: "DG" } }, data: { id, decision: "valider" } };
+    await expect(C.deciderSanctionRH(support)).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(C.deciderSanctionRH(req("dg2", { id, decision: "refuser" }, "DG"))).rejects.toThrow(/motif/);
+    await C.deciderSanctionRH(req("dg2", { id, decision: "refuser", texte: "Faits non établis" }, "DG"));
+    expect(base.get(`rh_sanctions/${id}`).data).toMatchObject({ statut: "refusee", decision: { texte: "Faits non établis" } });
+    expect(base.has(`planning_sanctions/${id}`)).toBe(false);
+  });
+});

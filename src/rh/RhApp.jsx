@@ -153,7 +153,7 @@ export default function RhApp({ session, onMenu, onToast }) {
           ? <FicheAgent {...ctx} cle={ficheAgent} onRetour={() => setFicheAgent(null)} />
           : <ListeAgents {...ctx} />)}
         {vue === "param" && <Parametres {...ctx} />}
-        {vue === "signalements" && <SignalementsRH personnes={personnesSignalement} onToast={onToast} />}
+        {vue === "signalements" && <SignalementsRH personnes={personnesSignalement} onToast={onToast} session={session} />}
         {vue === "paiements" && <PaiementsRH session={session} onToast={onToast} />}
         </>)}
       </main>

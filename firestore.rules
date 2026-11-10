@@ -292,6 +292,9 @@ service cloud.firestore {
       allow read: if (accesRH() && deverrouille('rh')) || (compteActif() && resource.data.par.uid == request.auth.uid);
       allow write: if false;
     }
+    // RH3 — sanctions (10/11/2026) : écrites seulement par les fonctions
+    match /rh_sanctions/{id} { allow read: if accesRH() && deverrouille('rh'); allow write: if false; }
+    match /planning_sanctions/{id} { allow read: if accesRH(); allow write: if false; }
     match /rh_courriers/{id} {
       allow read: if (accesRH() && deverrouille('rh')) || (compteActif() && resource.data.par.uid == request.auth.uid);
       allow write: if false;
