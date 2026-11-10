@@ -153,6 +153,21 @@ export function controlerLignes(v, autres, { ok, ko, warn }) {
   }
 }
 
+// Frais de route : chauffeurs seulement (David, 10/11/2026 : « appliqués lorsqu'un camion se déplace d'un site à un autre
+// ou vient à Abidjan pour entretien général »). Chauffeur = poste « chauffeur » ou catégorie « conduite poids lourds »
+// de la liste du personnel ; les opérateurs d'engins (conduite d'engins) n'en ont pas.
+export const estChauffeurRoute = (p) => /CHAUFF/i.test(String(p?.poste || "")) || /POIDS LOURDS/i.test(String(p?.categorie || ""));
+const cleNomRoute = (n) => norm(n).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
+/** Noms des lignes de frais de route qui ne sont pas des chauffeurs de la liste du personnel */
+export function nonChauffeursRoute(v, personnel = []) {
+  if (sorteLignes(v) !== "route") return [];
+  const chauffeurs = new Set((personnel || []).filter(estChauffeurRoute).map((p) => cleNomRoute(p.nom)));
+  const vus = new Set();
+  return (v.lignes || []).map((l) => texte(l?.benef, 80)).filter((n) => n && !chauffeurs.has(cleNomRoute(n)) && !vus.has(cleNomRoute(n)) && vus.add(cleNomRoute(n)));
+}
+export const texteNonChauffeursRoute = (noms) =>
+  `Frais de route réservés aux chauffeurs (déplacement d'un camion d'un site à un autre ou vers Abidjan pour entretien) : ${noms.join(", ")} ${noms.length > 1 ? "ne sont pas chauffeurs" : "n'est pas chauffeur"} dans la liste du personnel.`;
+
 /** Numéro Wave à 10 chiffres sur chaque ligne (rations, frais de route) */
 function controlerWaves(lignes, { ok, ko }) {
   const sans = lignes.map((l, i) => (waveValide(l.wave) ? null : `${i + 1}${texte(l.benef) ? ` (${texte(l.benef)})` : ""}`)).filter(Boolean);

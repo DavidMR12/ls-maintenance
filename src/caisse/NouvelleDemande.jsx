@@ -16,7 +16,7 @@ import {
   peutEtreGroupe, groupeParTrajet, waveValide, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney, modesPermis, modeImpose,
   listeCamions, nettoyerCamions, listeSites, nettoyerSites,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
-  sorteLignes, enginsParLigne, nettoyerLigne, derniersWaves, cleWave, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
+  sorteLignes, enginsParLigne, nettoyerLigne, derniersWaves, cleWave, estChauffeurRoute, nonChauffeursRoute, texteNonChauffeursRoute, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
   achatsRepetes, texteRepetition,
   personnesTransport, chauffeurExige, chauffeurPropose, estServiceHse, postesHse, demandeHorsModuleHse, MESSAGE_HSE_PAR_LE_MODULE,
   justificatifsEnRetard, texteRetardJustificatif,
@@ -216,7 +216,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const indexPres = useMemo(() => indexPresences(presences.jours), [presences.jours]);
   const engagesPres = useMemo(() => new Set(presences.engages), [presences.engages]);
   const route = f.type === "route";
-  const presents = (date) => presentsLe(personnes, indexPres, date, f.sites || [], engagesPres, route);
+  // Frais de route : chauffeurs seulement (David, 10/11/2026)
+  const presents = (date) => presentsLe(route ? personnes.filter(estChauffeurRoute) : personnes, indexPres, date, f.sites || [], engagesPres, route);
+  const nonChauffeurs = route ? nonChauffeursRoute(v, tousLesNoms) : [];
   const absents = pointage && presences.pret ? refusPresence(v, indexPres, engagesPres) : [];
   const ctl = controlerDemande(v, {
     config, photos: [...photos, ...anciennesPhotos], autres: toutes.filter((d) => d.id !== modif?.id),
@@ -452,6 +454,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           )}
           {sorte === "route" && (
             <div className="rounded-2xl border border-amber-200 border-l-[5px] border-l-amber-500 bg-amber-50 p-2.5 text-xs text-amber-900 space-y-1">
+              <p><b>Chauffeurs seulement</b> : frais d’un camion qui se déplace d’un site à un autre, ou qui vient à Abidjan pour l’entretien général.</p>
               <p><b>Une ligne par trajet</b> : chaque trajet a ses péages et ses corridors, le montant change d’un trajet à l’autre. <b>Date</b> = le jour du trajet.</p>
               <p><b className="text-red-700">Tous les champs sont obligatoires</b> : date, chauffeur, immatriculation, trajet (ex. Tongon → Abidjan), numéro Wave et montant.</p>
             </div>
@@ -677,6 +680,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               <b>Pas de droit à la nourriture selon le planning</b> : {listeRefusNourriture(nonInscrits)}. Voir la chargée RH.
             </div>
           )}
+          {nonChauffeurs.length > 0 && <div className="rounded-xl border-2 p-3 text-sm mb-2 border-red-300 bg-red-50 text-red-800">{texteNonChauffeursRoute(nonChauffeurs)}</div>}
           {pointage && (presences.erreur
             ? <div className="rounded-xl border-2 p-3 text-sm mb-2 border-amber-300 bg-amber-50 text-amber-900">Vérification du pointage impossible ({presences.erreur}). Réessayez avec du réseau.</div>
             : absents.length > 0 && (
@@ -685,7 +689,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
                 <button type="button" onClick={() => setRelecture((n) => n + 1)} className="block mt-1 underline font-bold">Revérifier le pointage</button>
               </div>
             ))}
-          <button onClick={envoyer} disabled={nonInscrits.length > 0 || (pointage && (!presences.pret || absents.length > 0)) || ctl.bloquant || horsCouloir || retard.length > 0 || !!envoi || !online}
+          <button onClick={envoyer} disabled={nonInscrits.length > 0 || nonChauffeurs.length > 0 || (pointage && (!presences.pret || absents.length > 0)) || ctl.bloquant || horsCouloir || retard.length > 0 || !!envoi || !online}
             className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:opacity-40 disabled:shadow-none">
             {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
             {modif ? "Renvoyer la demande" : "Envoyer la demande"}

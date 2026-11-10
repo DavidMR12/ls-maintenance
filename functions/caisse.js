@@ -32,6 +32,7 @@ import { bloquerSiSanction } from "./sanctions-blocage.js";
 import { personnesSousSanction } from "./shared/rh/sanctions.js";
 import { refusNourriture, moisDesNourritures, texteRefusNourriture } from "./shared/planning/grille.js";
 import { datesAPointer, indexPresences, refusPresence, texteRefusPresence, clePresence } from "./shared/rations/presence.js";
+import { nonChauffeursRoute, texteNonChauffeursRoute } from "./shared/caisse/lignes.js";
 
 const db = () => getFirestore();
 
@@ -479,6 +480,12 @@ async function completerMouvements(request) {
 async function controlerPlanningNourriture(v) {
   // Sanction validée (mise à pied, licenciement) : ni ration, ni plat, ni transport, ni frais de route (David, 10/11/2026)
   await bloquerSiSanction(personnesSousSanction(v));
+  // Frais de route : chauffeurs de la liste du personnel seulement (David, 10/11/2026)
+  if (v?.type === "route") {
+    const s = await db().doc("caisse_config/personnel").get();
+    const non = nonChauffeursRoute(v, s.exists && Array.isArray(s.data().personnel) ? s.data().personnel : []);
+    if (non.length) throw new ErreurCaisse("failed-precondition", texteNonChauffeursRoute(non));
+  }
   const p = await planningSiBlocage();
   const refus = p ? refusNourriture(v, p.index, await casesDesMois(moisDesNourritures(v))) : [];
   if (refus.length) throw new ErreurCaisse("failed-precondition", texteRefusNourriture(refus));

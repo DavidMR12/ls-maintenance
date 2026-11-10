@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sorteLignes, nettoyerLigne, enginsParLigne, controlerLignes, chauffeursDemande } from "./lignes.js";
+import { sorteLignes, nettoyerLigne, enginsParLigne, controlerLignes, chauffeursDemande, estChauffeurRoute, nonChauffeursRoute, texteNonChauffeursRoute } from "./lignes.js";
 import { modePermis, TYPES_WAVE_SEUL } from "./montants.js";
 import { refusPresence, presentsLe, indexPresences, datesAPointer, texteRefusPresence, explicationPresence } from "../rations/presence.js";
 
@@ -50,5 +50,25 @@ describe("frais de route : pointage confirmé le jour du trajet", () => {
     expect(refusPresence(d, indexPresences([j({ situation: "malade" })]))[0].libelle).toBe("malade au pointage");
     expect(refusPresence({ ...d, lignes: [{ ...d.lignes[0], date: "" }] }, new Map())[0].libelle).toBe("date à indiquer");
     expect(texteRefusPresence(refusPresence(d, new Map()), "route")).toMatch(/^Frais de route impossibles sans pointage confirmé : COULIBALY TEHINAN le 09\/11\/2026/);
+  });
+});
+
+describe("frais de route : chauffeurs seulement (David, 10/11/2026)", () => {
+  const personnel = [
+    { nom: "COULIBALY TEHINAN", categorie: "CONDUITE POIDS LOURDS", poste: "CHAUFFEUR POIDS LOURD" },
+    { nom: "SORO DOKATCHENA", categorie: "CONDUITE POIDS LOURDS", poste: "APPRENTI CHAUFFEUR PORTE-CHAR" },
+    { nom: "KONE ADAMA", categorie: "CONDUITE D'ENGINS", poste: "OPERATEUR DE PELLE" },
+    { nom: "YAO PAUL", categorie: "ADMINISTRATION", poste: "COMPTABLE" },
+  ];
+  it("qui est chauffeur", () => {
+    expect(personnel.map(estChauffeurRoute)).toEqual([true, true, false, false]);
+    expect(estChauffeurRoute({ categorie: "DIRECTION DE SITE", poste: "CHEF CHAUFFEUR" })).toBe(true);
+  });
+  it("lignes refusées pour un non-chauffeur ou un nom hors liste", () => {
+    const v = (noms) => ({ type: "route", lignes: noms.map((benef) => ({ ...ligne, benef })) });
+    expect(nonChauffeursRoute(v(["Tehinan Coulibaly", "SORO DOKATCHENA"]), personnel)).toEqual([]);
+    expect(nonChauffeursRoute(v(["KONE ADAMA", "YAO PAUL", "INCONNU X", "KONE ADAMA"]), personnel)).toEqual(["KONE ADAMA", "YAO PAUL", "INCONNU X"]);
+    expect(nonChauffeursRoute({ type: "ration", lignes: [{ benef: "YAO PAUL" }] }, personnel)).toEqual([]);
+    expect(texteNonChauffeursRoute(["YAO PAUL"])).toMatch(/^Frais de route réservés aux chauffeurs .* YAO PAUL n'est pas chauffeur/);
   });
 });
