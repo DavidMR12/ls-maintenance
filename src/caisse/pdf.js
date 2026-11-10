@@ -113,7 +113,7 @@ export async function exporterFicheDemande(d, { config, auteur, autres = [] }) {
     body: [
       ["Nature", `${d.typeNom || ty.nom} · ${d.service} · poste : ${d.poste || ty.poste || ""}`],
       ["Site(s)", d.site], ["Date", formatDate(d.date)], ["Demande formulée par", d.demandeur?.nom || ""],
-      ["Bénéficiaire des fonds", d.benef], ["Mode de paiement", d.mode || ""], ["Numéro Wave", d.wave || ""],
+      ["Bénéficiaire des fonds", d.benef], ["Mode de paiement", d.mode || ""], ["Numéro Wave", d.wave || ((d.lignes || []).some((l) => l.wave) ? "sur chaque ligne" : "")],
       ["Exécutant du paiement", d.executantNom || ""], ["Fournisseur / prestataire", d.fournisseur || ""], chauffeursDemande(d).length && [chauffeursDemande(d).length > 1 ? "Chauffeurs concernés" : (d.chauffeur ? (/^hse/i.test(d.service || "") ? "Chauffeur concerné" : "Chauffeur présent sur le camion") : "Chauffeur concerné"), chauffeursDemande(d).join(", ")], d.posteHse && ["Poste de dépense HSE", d.posteHse],
       camions.length && ["Camion(s) / engin(s)", camions.join(", ")], d.modele && ["Véhicule", d.modele], d.cause && ["Cause", d.cause],
       d.beneficiaires?.length && ["Bénéficiaires des rations", d.beneficiaires.join(", ")],
@@ -131,7 +131,7 @@ export async function exporterFicheDemande(d, { config, auteur, autres = [] }) {
     head: [["Libellé", ...(avecEngins ? ["Immatriculation"] : []), "Montant"]],
     columnStyles: { [avecEngins ? 2 : 1]: { halign: "right", cellWidth: 35 }, ...(avecEngins ? { 1: { cellWidth: 38 } } : {}) },
     body: [
-      ...(d.lignes || []).map((l) => [l.lib + (l.nature && !l.lib.includes(l.nature) ? ` · ${l.nature}` : ""), ...(avecEngins ? [enginDeLigne(l)] : []), formatF(l.mt)]),
+      ...(d.lignes || []).map((l) => [l.lib + (l.nature && !l.lib.includes(l.nature) ? ` · ${l.nature}` : "") + (l.wave ? ` · Wave ${l.wave}` : ""), ...(avecEngins ? [enginDeLigne(l)] : []), formatF(l.mt)]),
       ...(d.frais > 0 ? [["Frais de transfert", ...vide, formatF(d.frais)]] : []),
       [{ content: "Total à décaisser", styles: { fontStyle: "bold" } }, ...vide, { content: formatF(d.total), styles: { fontStyle: "bold" } }],
     ],

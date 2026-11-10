@@ -187,9 +187,14 @@ describe("Contrôles à la saisie", () => {
     expect(ko(ctl({ date: "" }))).toContain("Date manquante");
   });
   it("mobile money : numéro à 10 chiffres, ou 13 chiffres commençant par 225", () => {
-    expect(ctl({ mode: "Mobile money (Wave)", wave: "07 00 00 00 0" }).bloquant).toBe(true);
-    expect(ctl({ mode: "Mobile money (Wave)", wave: "07 00 00 00 00" }).bloquant).toBe(false);
-    expect(ctl({ mode: "Mobile money (Wave)", wave: "+225 07 00 00 00 00" }).bloquant).toBe(false);
+    // Rations : numéro sur chaque ligne (comptabilité, 10/11/2026) ; autres demandes : numéro de la demande
+    const ration = (wave) => ({ mode: "Mobile money (Wave)", lignes: [{ ...form().lignes[0], wave }] });
+    expect(ctl(ration("07 00 00 00 0")).bloquant).toBe(true);
+    expect(ctl(ration("07 00 00 00 00")).bloquant).toBe(false);
+    expect(ctl(ration("+225 07 00 00 00 00")).bloquant).toBe(false);
+    const carburant = (wave) => ({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }], mode: "Mobile money (Wave)", wave });
+    expect(ctl(carburant("07 00 00 00 0")).bloquant).toBe(true);
+    expect(ctl(carburant("07 00 00 00 00")).bloquant).toBe(false);
   });
   it("carburant : facture à joindre après le paiement (plus bloquant, formation du 19/10/2026) ; palier 3 : photo obligatoire", () => {
     expect(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [] }).bloquant).toBe(false);
@@ -256,7 +261,7 @@ describe("Transitions", () => {
     SUP, config, { now: NOW, num: "LS-2610-002" });
 
   it("création : recalcule les totaux côté serveur et refuse un formulaire incomplet", () => {
-    const d = creerDemande({ ...form({ mode: "Wave", wave: "0700000000" }), montant: 1, total: 1 }, SUP, config, { now: NOW, num: "n", photos: [PHOTO] });
+    const d = creerDemande({ ...form({ mode: "Wave", lignes: [{ ...form().lignes[0], wave: "0700000000" }] }), montant: 1, total: 1 }, SUP, config, { now: NOW, num: "n", photos: [PHOTO] });
     expect(d.total).toBe(5050);
     expect(d.histo[0].action).toBe("Demande créée");
     expect(() => creerDemande(form({ site: "" }), SUP, config, { now: NOW, num: "n", photos: [PHOTO] })).toThrow(ErreurMetier);

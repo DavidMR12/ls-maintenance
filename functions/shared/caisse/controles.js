@@ -205,7 +205,7 @@ export function controlerDemande(v, ctx) {
   }
   // Fournisseur obligatoire pour toute demande (décision de la Direction, octobre 2026)
   String(v.fournisseur || "").trim().length >= 2 ? ok(`Fournisseur : ${v.fournisseur}`) : ko("Indiquer le fournisseur / prestataire (obligatoire)");
-  if (estMobileMoney(v.mode) && !groupe) {
+  if (estMobileMoney(v.mode) && !groupe && sorteLignes(v) !== "ration") {
     waveValide(v.wave)
       ? ok(`Numéro mobile money : ${v.wave}`)
       : ko("Numéro Wave à 10 chiffres obligatoire pour un paiement mobile money");

@@ -16,7 +16,7 @@ import {
   peutEtreGroupe, groupeParTrajet, waveValide, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
   listeCamions, nettoyerCamions, listeSites, nettoyerSites,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
-  sorteLignes, enginsParLigne, nettoyerLigne, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
+  sorteLignes, enginsParLigne, nettoyerLigne, derniersWaves, cleWave, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
   achatsRepetes, texteRepetition,
   personnesTransport, chauffeurExige, chauffeurPropose, estServiceHse, postesHse, demandeHorsModuleHse, MESSAGE_HSE_PAR_LE_MODULE,
   justificatifsEnRetard, texteRetardJustificatif,
@@ -73,7 +73,7 @@ function formulaireDe(d, config, executants) {
   return {
     type: d.type, service: d.service, sites: listeSites(d), date: d.date, objet: d.objet, camions: listeCamions(d),
     lignes: (d.lignes || []).map((l) => {
-      if (!pieces) return { lib: l.lib, mt: String(l.mt), date: l.date || "", benef: l.benef || "", engin: l.engin || "", nature: l.nature || "", chauffeur: l.chauffeur || "" };
+      if (!pieces) return { lib: l.lib, mt: String(l.mt), date: l.date || "", benef: l.benef || "", poste: l.poste || "", engin: l.engin || "", nature: l.nature || "", chauffeur: l.chauffeur || "", wave: l.wave || "" };
       const p = l.piece || {};
       const fam = config.catalogue.find((c) => c.fam === p.fam);
       const dansListe = fam && fam.pieces.includes(p.nom);
@@ -112,7 +112,7 @@ function valeurs(f, config, executants) {
     type: f.type, service: f.service, sites: nettoyerSites(f.sites), site: nettoyerSites(f.sites).join(", "), date: f.date, objet: f.objet.trim(),
     camions, camion: camions.join(", "),
     lignes, montant, frais, total, mode: f.mode, benef: groupe ? libelleGroupe(groupe) : f.benef.trim(),
-    wave: groupe ? "" : f.wave.replace(/[^\d+]/g, ""), groupe,
+    wave: groupe || sorte === "ration" ? "" : f.wave.replace(/[^\d+]/g, ""), groupe,
     beneficiaires: f.type === "ration" ? (parLigne ? chauffeursDesLignes(lignes) : f.beneficiaires || []) : [],
     executant, executantNom, demandeurNom: f.demandeurNom.trim(), obs: f.obs.trim(),
     modele: pieces ? f.modele.trim() : "", fournisseur: f.fournisseur.trim(), cause: pieces ? f.cause : "", devis: pieces ? f.devis : "",
@@ -244,6 +244,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     return { ...x, modele: e && !x.modele ? e.marque : x.modele, lignes: x.lignes.map((y, j) => (j === i ? { ...y, piece: { ...y.piece, ...champs } } : y)) };
   });
   const sorte = sorteLignes({ type: f.type, service: f.service });
+  const waves = useMemo(() => derniersWaves(toutes), [toutes]);
   const retirerLigne = (i) => setF((x) => ({ ...x, lignes: x.lignes.length > 1 ? x.lignes.filter((_, j) => j !== i) : [ligneVide(x.type, config)] }));
 
   const ajouterPhotos = async (files) => {
@@ -457,7 +458,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           {f.lignes.map((l, i) => (pieces
             ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />
             : sorte === "ration" || sorte === "admin" ? (
-              <LignePersonne key={i} l={l} sorte={sorte} personnes={pointage ? presents(l.date) : personnes} config={config} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
+              <LignePersonne key={i} l={l} sorte={sorte} personnes={pointage ? presents(l.date) : personnes} config={config} mobile={estMobileMoney(f.mode)} waves={waves} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
             ) : sorte === "maintenance" ? (
               <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_12rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Vidange moteur)" className={`${classeSaisie} min-w-0`} />
@@ -519,9 +520,13 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             <ChoixUnique valeur={f.benef} options={optionsPersonnes} vide="Choisir la personne" libelleAutre="Autre personne (nom et prénom)"
               onChange={(n) => set("benef", n)} />
           </Champ>
+          {sorte === "ration" ? (
+            <p className="text-xs text-slate-500 self-end">Numéro Wave : sur chaque ligne de ration (personne qui reçoit le transfert).</p>
+          ) : (
           <Champ label="Numéro Wave / mobile money">
             <input type="tel" inputMode="numeric" value={f.wave} onChange={(e) => set("wave", e.target.value)} placeholder="07 00 00 00 00" className={classeChamp} />
           </Champ>
+          )}
           </>)}
           <Champ label="Exécutant du paiement" requis>
             <Select value={f.executant} onChange={(e) => set("executant", e.target.value)} className={classeChamp}>
@@ -798,11 +803,11 @@ function SelectPersonne({ valeur, personnes, onChange, vide, className = "" }) {
  * Ligne de ration (demande du SAF du 14/10/2026, v2) : date, puis 1. nom, 2. poste, 3. immatriculation, 4. montant,
  * avec des listes à recherche (choix obligatoire dans la liste). Transport administratif : date, bénéficiaire, nature, montant.
  */
-function LignePersonne({ l, sorte, personnes, config, onChange, onRetirer }) {
+function LignePersonne({ l, sorte, personnes, config, mobile, waves, onChange, onRetirer }) {
   // Champs obligatoires : libellé avec astérisque rouge, cadre rouge tant qu'ils sont vides
   const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
   const ration = sorte === "ration";
-  if (ration) return <LigneRation l={l} personnes={personnes} config={config} onChange={onChange} onRetirer={onRetirer} manque={manque} />;
+  if (ration) return <LigneRation l={l} personnes={personnes} config={config} mobile={mobile} waves={waves} onChange={onChange} onRetirer={onRetirer} manque={manque} />;
   return (
     <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 grid grid-cols-2 sm:grid-cols-[9rem_1fr_11rem_7rem_auto] gap-2 items-end">
       <Champ label="Date" requis>
@@ -842,7 +847,7 @@ function posteDeLaPersonne(p, postes) {
 }
 const AUTRE_POSTE = "Autre (à préciser)";
 
-function LigneRation({ l, personnes, config, onChange, onRetirer, manque }) {
+function LigneRation({ l, personnes, config, mobile, waves, onChange, onRetirer, manque }) {
   const postes = postesRation(config);
   // « Autre » : le poste exact est saisi ; `poste` garde le texte final
   const [autre, setAutre] = useState(() => !!l.poste && !postes.includes(l.poste));
@@ -853,7 +858,9 @@ function LigneRation({ l, personnes, config, onChange, onRetirer, manque }) {
   const optionsEngins = useMemo(() => [...OPTIONS_RATION, ...OPTIONS_ENGINS], []);
   const choisirNom = (benef) => {
     const p = personnes.find((x) => x.nom === benef);
-    onChange({ benef, ...(!l.poste && p ? { poste: posteDeLaPersonne(p, postes) } : {}) });
+    // Numéro Wave : dernier numéro connu de la personne, proposé (modifiable)
+    const connu = waves?.get(cleWave(benef));
+    onChange({ benef, ...(!l.poste && p ? { poste: posteDeLaPersonne(p, postes) } : {}), ...(connu && benef !== l.benef ? { wave: connu } : {}) });
     if (!l.poste && p && posteDeLaPersonne(p, postes)) setAutre(false);
   };
   const choisirPoste = (v) => {
@@ -863,8 +870,9 @@ function LigneRation({ l, personnes, config, onChange, onRetirer, manque }) {
   return (
     // Deux lignes pour que tout reste lisible : date et nom, puis poste, immatriculation et montant
     <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 space-y-2">
-      <div className="grid grid-cols-[9rem_1fr_auto] gap-2 items-end">
-        <Champ label="Date" requis>
+      {/* Téléphone : nom sur toute la largeur (jamais coupé), date en dessous ; ordinateur : date, nom */}
+      <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[9rem_1fr_auto] gap-2 items-end">
+        <Champ label="Date" requis className="col-span-2 sm:col-span-1 order-last sm:order-none">
           <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
         </Champ>
         <Champ label="1. Nom" requis>
@@ -872,7 +880,7 @@ function LigneRation({ l, personnes, config, onChange, onRetirer, manque }) {
         </Champ>
         <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white self-end"><X className="w-4 h-4" /></button>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_8rem] gap-2 items-start">
+      <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_8rem_10rem] gap-2 items-start">
         <Champ label="2. Poste" requis>
           <ListeRecherche valeur={autre ? AUTRE_POSTE : l.poste || ""} options={optionsPostes} onChange={choisirPoste} placeholder="Tapez le poste…"
             toutSiVide className={autre ? "" : manque(l.poste)} />
@@ -882,9 +890,13 @@ function LigneRation({ l, personnes, config, onChange, onRetirer, manque }) {
         <Champ label="3. Immatriculation" requis>
           <ListeRecherche valeur={l.engin || ""} options={optionsEngins} onChange={(engin) => onChange({ engin })} placeholder="Tapez la plaque…" className={manque(l.engin)} />
         </Champ>
-        <Champ label="4. Montant (F)" requis className="col-span-2 sm:col-span-1">
+        <Champ label="4. Montant (F)" requis>
           <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
             className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
+        </Champ>
+        <Champ label="5. N° Wave" requis={mobile}>
+          <input type="tel" inputMode="numeric" value={l.wave || ""} onChange={(e) => onChange({ wave: e.target.value })} placeholder="07 07 12 34 56"
+            className={`${classeSaisie} w-full ${mobile && !waveValide(l.wave) ? "!border-red-400 !bg-red-50" : ""}`} />
         </Champ>
       </div>
     </div>

@@ -8,6 +8,30 @@
 // Demande du SAF du 14/10/2026 (v2) : ration = nom, poste (Superviseur, Maintenancier, Chauffeur, Autre à préciser ;
 // liste complétée par l'administrateur : `config.postesRation`), immatriculation, montant — tous obligatoires.
 import { formatDate, norm } from "./outils.js";
+import { waveValide } from "./groupe.js";
+import { estMobileMoney } from "./montants.js";
+
+// Demande de la comptabilité du 10/11/2026 : chaque ligne de ration porte le numéro Wave de la personne qui
+// reçoit le transfert ; obligatoire (10 chiffres) quand la demande est payée en mobile money.
+const chiffresWave = (w) => String(w || "").replace(/\D/g, "").slice(0, 13);
+
+/** Dernier numéro Wave connu par personne (clé = nom normalisé), tiré des lignes de ration et des paiements groupés */
+export function derniersWaves(demandes) {
+  const vus = new Map();
+  const ajouter = (nom, wave, at) => {
+    const k = norm(nom).toUpperCase().trim();
+    if (!k || !waveValide(wave)) return;
+    const deja = vus.get(k);
+    if (!deja || at >= deja.at) vus.set(k, { wave: chiffresWave(wave), at });
+  };
+  (demandes || []).forEach((d) => {
+    const at = Number(d?.createdAt) || 0;
+    (d?.lignes || []).forEach((l) => l?.wave && ajouter(l.benef, l.wave, at));
+    (d?.groupe || []).forEach((p) => p?.wave && ajouter(p.nom, p.wave, at));
+  });
+  return new Map([...vus].map(([k, v]) => [k, v.wave]));
+}
+export const cleWave = (nom) => norm(nom).toUpperCase().trim();
 
 /** Cas sans camion des rations (mêmes valeurs que CAS_SANS_CAMION de controles.js) */
 const SANS_CAMION = ["PAS DE CAMION", "MALADE"];
@@ -45,7 +69,8 @@ export function nettoyerLigne(l, sorte) {
     const benef = texte(l.benef, 80);
     const engin = texte(l.engin, 40).toUpperCase();
     const poste = texte(l.poste, 60);
-    return { lib: [date && formatDate(date), benef, poste].filter(Boolean).join(" · ") || "Ration", mt, date, benef, poste, engin };
+    const wave = chiffresWave(l.wave);
+    return { lib: [date && formatDate(date), benef, poste].filter(Boolean).join(" · ") || "Ration", mt, date, benef, poste, engin, ...(wave ? { wave } : {}) };
   }
   if (sorte === "admin") {
     const date = dateIso(l.date);
@@ -90,6 +115,11 @@ export function controlerLignes(v, autres, { ok, ko, warn }) {
       }
     });
     if (bon && lignes.length) ok(`${lignes.length} ration(s) : nom, poste et camion sur chaque ligne`);
+    if (estMobileMoney(v.mode)) {
+      const sans = lignes.map((l, i) => (waveValide(l.wave) ? null : `${i + 1}${texte(l.benef) ? ` (${texte(l.benef)})` : ""}`)).filter(Boolean);
+      if (sans.length) ko(`Numéro Wave à 10 chiffres obligatoire sur chaque ligne (ligne${sans.length > 1 ? "s" : ""} ${sans.join(", ")})`);
+      else if (lignes.length) ok("Numéro Wave sur chaque ligne");
+    }
     doublonsRations(v, autres).forEach(warn);
     return;
   }

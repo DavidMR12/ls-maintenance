@@ -73,7 +73,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
   ];
   const chauffeurs = chauffeursDemande(d);
   const info = [
-    ["Bénéficiaire", d.benef], ["Numéro Wave", d.wave || "—"], ["Exécutant du paiement", d.executantNom || "—"], ["Mode", d.mode || "—"],
+    ["Bénéficiaire", d.benef], ["Numéro Wave", d.wave || ((d.lignes || []).some((l) => l.wave) ? "sur chaque ligne" : "—")], ["Exécutant du paiement", d.executantNom || "—"], ["Mode", d.mode || "—"],
     ["Demande formulée par", d.demandeur?.nom || "—"], ["Service · poste", `${d.service} · ${d.poste || t.poste}`],
     ["Camion(s) / engin(s)", listeCamions(d).length ? listeCamions(d).map((c) => (getEngin(c) ? `${c} (${getEngin(c).marque})` : c)).join(", ") : "—"], ["Palier", d.palier || ""],
     ["Fournisseur / prestataire", d.fournisseur || "— manquant"],
@@ -266,6 +266,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
                 <td className="py-2 px-2 rounded-l-lg">
                   {l.piece ? <LibellePiece l={l} /> : l.lib}{l.nature && !l.lib.includes(l.nature) ? ` · ${l.nature}` : ""}
                   {l.chauffeur && <span className="block text-xs text-slate-500">Chauffeur : <b className="text-slate-700">{l.chauffeur}</b></span>}
+                  {l.wave && <span className="block text-xs text-slate-500">N° Wave : <b className="font-mono text-slate-700">{l.wave}</b></span>}
                 </td>
                 {avecEngins && <td className="py-2 pr-2 font-mono text-xs whitespace-nowrap align-top">{enginDeLigne(l) || "—"}</td>}
                 <td className="py-2 px-2 text-right whitespace-nowrap align-top font-semibold rounded-r-lg">{formatF(l.mt)}</td>
