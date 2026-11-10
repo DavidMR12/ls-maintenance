@@ -263,6 +263,51 @@ function ChampsPieces({ pieces, setPieces, onToast }) {
 }
 
 // Habillage de la saisie (v295, demande de David du 10/11/2026) : bandeau avec le montant, champs rangés par blocs
+// Liste modifiable en étiquettes (v296, demande de David du 10/11/2026) : remplace la zone de texte « un par ligne ».
+// La valeur reste le texte « un élément par ligne » : rien ne change à l'enregistrement.
+const sansAccents = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function EditeurListe({ valeur, onChange, Icone, teinte, placeholder, vide }) {
+  const elements = valeur.split("\n").map((x) => x.trim()).filter(Boolean);
+  const [saisie, setSaisie] = useState("");
+  const [filtre, setFiltre] = useState("");
+  const existe = saisie.trim() && elements.some((x) => sansAccents(x) === sansAccents(saisie));
+  const ajouter = () => { const t = saisie.trim(); if (!t || existe) return; onChange([...elements, t].join("\n")); setSaisie(""); };
+  const retirer = (i) => onChange(elements.filter((_, j) => j !== i).join("\n"));
+  const recherche = elements.length > 12;
+  const affiches = elements.map((x, i) => [x, i]).filter(([x]) => !filtre || sansAccents(x).includes(sansAccents(filtre)));
+  return (
+    <div className="space-y-2.5">
+      {recherche && (
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder={`Rechercher parmi ${elements.length}…`} className={`${classeChamp} pl-9`} />
+        </div>
+      )}
+      {elements.length === 0 ? (
+        <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">{vide}</p>
+      ) : (
+        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 ${recherche ? "max-h-72 overflow-y-auto pr-1" : ""}`}>
+          {affiches.map(([x, i]) => (
+            <div key={i} className="group flex items-center gap-2 rounded-xl border border-slate-200 bg-white pl-1.5 pr-1 py-1.5 shadow-sm hover:border-slate-300">
+              <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-3.5 h-3.5" /></span>
+              <span className="flex-1 min-w-0 text-sm font-bold text-slate-800 break-words">{x}</span>
+              <button type="button" onClick={() => retirer(i)} aria-label={`Retirer ${x}`} title="Retirer"
+                className="shrink-0 p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button>
+            </div>
+          ))}
+          {affiches.length === 0 && <p className="sm:col-span-2 text-center text-xs text-slate-400 py-2">Aucun résultat</p>}
+        </div>
+      )}
+      <div className="flex gap-2">
+        <input value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ajouter(); } }}
+          placeholder={placeholder} className={`${classeChamp} flex-1 min-w-0`} />
+        <button type="button" onClick={ajouter} disabled={!saisie.trim() || existe}
+          className="shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white text-sm font-bold"><Plus className="w-4 h-4" /> Ajouter</button>
+      </div>
+      {existe && <p className="text-[11px] font-bold text-amber-700">Déjà dans la liste.</p>}
+    </div>
+  );
+}
 function BlocSaisie({ Icone, teinte, titre, children }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
@@ -710,8 +755,8 @@ function Parametres({ u, cfg, onToast, onRetour }) {
           className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ls-blue-200 py-2.5 text-sm font-bold text-ls-blue-700 hover:bg-ls-blue-50"><Plus className="w-4 h-4" /> Ajouter une banque</button>
       </Carte>
       <Carte titre={`Clients (${clients.split("\n").filter((x) => x.trim()).length})`} Icone={Users} classe={TEINTE.sarcelle}>
-        <p className="text-xs text-slate-500">Un client par ligne. Un client saisi dans un chèque est ajouté automatiquement.</p>
-        <textarea value={clients} onChange={(e) => setClients(e.target.value)} rows={6} className={classeChamp} />
+        <p className="text-xs text-slate-500">Un client saisi dans un chèque est ajouté automatiquement. Touchez la croix pour retirer un client.</p>
+        <EditeurListe valeur={clients} onChange={setClients} Icone={Building2} teinte="sarcelle" placeholder="Nom d'un nouveau client" vide="Aucun client pour l'instant." />
       </Carte>
       <Carte titre="Relevés bancaires mensuels" Icone={CalendarClock} classe={TEINTE.ambre}>
         <p className="text-xs text-slate-500">Le relevé de chaque mois doit être joint avant ce jour du mois suivant ; sinon la Direction et la comptabilité sont prévenues (rappel chaque semaine).</p>
@@ -735,8 +780,8 @@ function Parametres({ u, cfg, onToast, onRetour }) {
         </div>
       </Carte>
       <Carte titre={`Types d'impôts et de taxes (${impots.split("\n").filter((x) => x.trim()).length})`} Icone={Receipt} classe={TEINTE.violet}>
-        <p className="text-xs text-slate-500">Un type par ligne : ils sont proposés dans la saisie d'un paiement d'impôt.</p>
-        <textarea value={impots} onChange={(e) => setImpots(e.target.value)} rows={6} className={classeChamp} />
+        <p className="text-xs text-slate-500">Ces types sont proposés dans la saisie d'un paiement d'impôt. Touchez la croix pour en retirer un.</p>
+        <EditeurListe valeur={impots} onChange={setImpots} Icone={Receipt} teinte="violet" placeholder="Nouveau type (ex. Taxe d'apprentissage)" vide="Aucun type d'impôt : ajoutez-en au moins un." />
       </Carte>
       <button disabled={envoi || banques.some((b) => !b.nom.trim())} onClick={enregistrer}
         className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm shadow-md disabled:shadow-none flex items-center justify-center gap-2">
