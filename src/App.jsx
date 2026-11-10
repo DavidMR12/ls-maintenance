@@ -75,7 +75,7 @@ import {
   TrendingUp, TrendingDown, ArrowLeft, Layers,
   CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell, LogOut, KeyRound, Users, Wallet, LayoutGrid,
   CircleDot, ArrowLeftRight, Lightbulb, Sparkles, Flag, UserCheck, Activity,
-  Store, Hash, CalendarClock, Banknote, ShieldAlert, Recycle, Repeat, ChevronDown,
+  Store, Hash, CalendarClock, Banknote, ShieldAlert, Recycle, Repeat, ChevronDown, Stethoscope,
 } from "lucide-react";
 import { BarreEtapes, PointsEtape, Recapitulatif, TEINTES_ETAPES, DEGRADES_ETAPES } from "./EtapesSaisie";
 import {
@@ -1237,7 +1237,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 281 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 282 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2061,12 +2061,16 @@ function OpenTaskCard({ entry, onClose, dim }) {
           }`}>
             <Timer className="w-3 h-3" /> Ouvert depuis {fmtDuration(elapsed)}
           </span>
-          {entry.maintenancier && (
-            <span className="text-xs text-slate-500">
-              · {entry.maintenancier.split(" (")[0]}
-            </span>
+          {entry.ot_priorite === "Urgente" && (
+            <span className="text-[11px] flex items-center gap-1 font-black rounded-full px-2 py-0.5 bg-red-600 text-white"><Flag className="w-3 h-3" /> Urgente</span>
           )}
         </div>
+        <div className="flex items-center gap-x-2.5 gap-y-0.5 mt-1 flex-wrap text-[11px] text-slate-500">
+          {entry.site && <span className="flex items-center gap-1"><MapPin className="w-3 h-3 text-rose-500" />{entry.site}</span>}
+          {(entry.ticket_numero || entry.ot_numero) && <span className="flex items-center gap-1 font-mono font-bold text-slate-600"><Hash className="w-3 h-3 text-indigo-500" />{entry.ticket_numero || entry.ot_numero}</span>}
+          {entry.maintenancier && <span className="flex items-center gap-1"><User className="w-3 h-3 text-slate-400" />{entry.maintenancier.split(" (")[0]}</span>}
+        </div>
+        {entry.description && <p className="text-xs text-slate-600 mt-1 line-clamp-1">{entry.description}</p>}
       </div>
       {autorise ? (
         <div className="shrink-0 flex flex-col gap-1">
@@ -2263,11 +2267,16 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-600 mt-1">
-                Ouverte le {fmtDate(entry.ts)} par {entry.maintenancier?.split(" (")[0]}
+              <div className="flex items-center gap-x-2.5 gap-y-0.5 mt-1 flex-wrap text-[11px] text-slate-500">
+                {entry.site && <span className="flex items-center gap-1"><MapPin className="w-3 h-3 text-rose-500" />{entry.site}</span>}
+                {(entry.ticket_numero || entry.ot_numero) && <span className="flex items-center gap-1 font-mono font-bold text-slate-600"><Hash className="w-3 h-3 text-indigo-500" />{entry.ticket_numero || entry.ot_numero}</span>}
+                {entry.ot_priorite && <span className={`flex items-center gap-1 font-bold ${entry.ot_priorite === "Urgente" ? "text-red-600" : ""}`}><Flag className="w-3 h-3" />{entry.ot_priorite}</span>}
+              </div>
+              <p className="text-xs text-slate-600 mt-1 flex items-center gap-1">
+                <Calendar className="w-3 h-3 text-sky-600 shrink-0" /> Ouverte le {fmtDate(entry.ts)} par {entry.maintenancier?.split(" (")[0]}
               </p>
               {entry.description && (
-                <p className="text-sm text-slate-700 mt-2 italic">"{entry.description}"</p>
+                <p className="text-sm text-slate-700 mt-2 rounded-xl bg-white border-l-[3px] border-violet-300 px-2.5 py-1.5">{entry.description}</p>
               )}
             </div>
           </div>
@@ -2276,29 +2285,27 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
         {/* Form */}
         <div className="p-4 space-y-4">
           <div>
-            <SectionLabel>1. Date et heure de fermeture</SectionLabel>
+            <SectionLabel icone={CalendarClock} teinte="vert">Date et heure de fermeture</SectionLabel>
             <input type="datetime-local" value={closedAt}
               onChange={(e) => setClosedAt(e.target.value)}
               max={nowLocal}
               className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
             {previewDuration !== null && (
-              <div className={`mt-2 px-3 py-2.5 rounded-xl flex items-center gap-2 ${
+              <div className={`mt-2 px-3 py-2.5 rounded-xl flex items-center gap-3 ${
                 previewDuration < 0
                   ? "bg-red-50 text-red-800 border border-red-200"
-                  : "bg-ls-blue-50 text-ls-blue-800 border border-ls-blue-200"
+                  : "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm"
               }`}>
-                <Timer className="w-4 h-4" />
-                <span className="font-bold text-sm">
-                  {previewDuration < 0
-                    ? "Date invalide (avant l'ouverture)"
-                    : `Durée totale : ${fmtDuration(previewDuration)}`}
-                </span>
+                <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${previewDuration < 0 ? "bg-red-100" : "bg-white/20"}`}><Timer className="w-5 h-5" /></span>
+                {previewDuration < 0
+                  ? <span className="font-bold text-sm">Date invalide (avant l'ouverture)</span>
+                  : <span className="min-w-0"><span className="block text-[11px] text-white/80">Durée totale de l'intervention</span><span className="block font-black text-lg leading-tight">{fmtDuration(previewDuration)}</span></span>}
               </div>
             )}
           </div>
 
           <div>
-            <SectionLabel>2. Note de résolution <span className="text-slate-400 font-normal">(facultatif)</span></SectionLabel>
+            <SectionLabel icone={FileText} teinte="violet">Note de résolution <span className="text-slate-400 font-normal">(facultatif)</span></SectionLabel>
             <textarea value={resolutionNote}
               onChange={(e) => setResolutionNote(e.target.value)}
               placeholder="Comment la panne a-t-elle été résolue ? Pièces remplacées, action menée…"
@@ -2306,10 +2313,14 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
               className="w-full px-3 py-2 rounded-xl border-2 border-slate-200 bg-white resize-none" />
           </div>
 
-          <SignaturePad value={signature} onChange={setSignature} label="Signature de l'intervenant" nom={String(me || "").split(" (")[0]} />
+          <div>
+            <SignaturePad value={signature} onChange={setSignature} label="Signature de l'intervenant" nom={String(me || "").split(" (")[0]} />
+            {!signature && <p className="mt-1 text-xs text-red-600 font-medium">Signez pour pouvoir fermer la tâche.</p>}
+          </div>
 
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
-            <strong>Info :</strong> En fermant la tâche, vous validez qu'elle est terminée et le temps écoulé sera enregistré comme durée d'intervention.
+          <div className="rounded-xl bg-white border border-slate-200 border-l-4 border-l-amber-500 p-3 text-xs text-slate-700 flex gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>En fermant la tâche, vous validez qu'elle est terminée ; le temps écoulé est enregistré comme durée d'intervention.</span>
           </div>
         </div>
 
@@ -2403,7 +2414,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
             )}
             {(entry.ot_numero || entry.ticket_numero || entry.km != null || entry.heures != null) && (
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {entry.ticket_numero && <span className="text-xs font-bold px-2 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200">🎫 {entry.ticket_numero}</span>}
+                {entry.ticket_numero && <span className="text-xs font-bold px-2 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 flex items-center gap-1 font-mono"><Hash className="w-3 h-3" />{entry.ticket_numero}</span>}
                 {entry.ot_numero && (
                   onOpenOt ? (
                     <button onClick={() => onOpenOt(entry)}
@@ -2416,19 +2427,19 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
                   )
                 )}
                 {entry.km != null && (
-                  <span className="text-xs font-mono font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700">{fmtNum(entry.km)} km</span>
+                  <span className="text-xs font-mono font-bold px-2 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1"><Gauge className="w-3 h-3" />{fmtNum(entry.km)} km</span>
                 )}
                 {entry.heures != null && (
-                  <span className="text-xs font-mono font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700">{fmtNum(entry.heures)} h</span>
+                  <span className="text-xs font-mono font-bold px-2 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1"><Gauge className="w-3 h-3" />{fmtNum(entry.heures)} h</span>
                 )}
               </div>
             )}
             {entry.description && (
-              <div className="text-sm text-slate-700 mt-1.5 line-clamp-2 rounded-xl bg-slate-50 px-2.5 py-1.5">{entry.description}</div>
+              <div className="text-sm text-slate-700 mt-1.5 line-clamp-2 rounded-xl bg-slate-50 border-l-[3px] border-violet-300 px-2.5 py-1.5">{entry.description}</div>
             )}
             {entry.resolution_note && (
-              <div className="text-sm text-emerald-800 mt-1.5 line-clamp-2 rounded-xl bg-emerald-50 border border-emerald-100 px-2.5 py-1.5">
-                ✓ {entry.resolution_note}
+              <div className="text-sm text-emerald-800 mt-1.5 line-clamp-2 rounded-xl bg-emerald-50 border-l-[3px] border-emerald-400 px-2.5 py-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 inline -mt-0.5 mr-1" />{entry.resolution_note}
               </div>
             )}
             {Array.isArray(entry.checklist) && entry.checklist.length > 0 && (
@@ -2445,17 +2456,17 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
             )}
             {statutPhotos(entry) && statutPhotos(entry) !== "complet" && (
               <div className={`mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full ${statutPhotos(entry) === "rouge" ? "bg-red-600 text-white" : statutPhotos(entry) === "regularise" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-300"}`}>
-                📷 {LIBELLES_PHOTO[statutPhotos(entry)]}
+                <Camera className="w-3.5 h-3.5" /> {LIBELLES_PHOTO[statutPhotos(entry)]}
               </div>
             )}
             {entry.type === "panne" && entry.statut !== "termine" && !entry.doublon_de && !intervenantsDe(entry).length && (
-              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-red-50 text-red-800 border border-red-200">🛠️ Affectation Maintenance en attente</div>
+              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-red-50 text-red-800 border border-red-200"><Wrench className="w-3.5 h-3.5" /> Affectation Maintenance en attente</div>
             )}
             {entry.doublon_de && (
               <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Rattachée à la panne déjà ouverte</div>
             )}
             {entry.type === "panne" && !diagnosticComplet(entry) && (
-              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">🩺 Diagnostic à compléter</div>
+              <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200"><Stethoscope className="w-3.5 h-3.5" /> Diagnostic à compléter</div>
             )}
             {onFiche && ["panne", "accident", "incident_pneu"].includes(entry.type) && (
               <button onClick={() => onFiche(entry)} className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-ls-blue-700 text-white">{entry.type === "panne" ? "Fiche panne" : "Fiche"} &amp; photos</button>
@@ -2479,29 +2490,29 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
               <div className="mt-2 flex flex-wrap gap-2">
                 {entry.fournisseur && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium bg-yellow-50 text-yellow-800 border border-yellow-300 px-2 py-1 rounded-full">
-                    🏭 {entry.fournisseur}
+                    <Store className="w-3 h-3" /> {entry.fournisseur}
                   </span>
                 )}
                 {entry.date_prevue && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium bg-yellow-50 text-yellow-800 border border-yellow-300 px-2 py-1 rounded-full">
-                    📅 Prévu : {entry.date_prevue.split("-").reverse().join("/")}
+                    <CalendarClock className="w-3 h-3" /> Prévu : {entry.date_prevue.split("-").reverse().join("/")}
                   </span>
                 )}
               </div>
             )}
             <div className="flex items-center gap-x-3 gap-y-1 mt-2.5 pt-2 border-t border-slate-100 text-xs text-slate-500 flex-wrap">
               <span className="flex items-center gap-1">
-                <Calendar className="w-3 h-3" />
+                <Calendar className="w-3 h-3 text-sky-600" />
                 {compact ? fmtDateShort(entry.ts) : fmtDate(entry.ts)}
               </span>
               {entry.site && (
-                <span className="flex items-center gap-1">
-                  <MapPin className="w-3 h-3" />{entry.site}
+                <span className="flex items-center gap-1 font-medium text-slate-600">
+                  <MapPin className="w-3 h-3 text-rose-500" />{entry.site}{entry.lieu ? ` · ${entry.lieu}` : ""}
                 </span>
               )}
               {entry.maintenancier && (
                 <span className="flex items-center gap-1">
-                  <User className="w-3 h-3" />{entry.maintenancier.split(" (")[0]}
+                  <User className="w-3 h-3 text-slate-400" />{entry.maintenancier.split(" (")[0]}
                 </span>
               )}
               {entry.duration_ms && (
@@ -2516,7 +2527,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
               )}
               {entry.montant && (
                 <span className="flex items-center gap-1 font-bold text-purple-700">
-                  {fmtFCFA(entry.montant)}
+                  <Banknote className="w-3 h-3" />{fmtFCFA(entry.montant)}
                 </span>
               )}
               {entry.photoURL && (
@@ -4130,10 +4141,18 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
     await onUpdate({ ...ot, ot_depenses: depenses.filter((_, j) => j !== i) });
   };
 
-  const Field = ({ label, children }) => (
-    <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 min-w-0">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
-      <div className="text-sm font-bold text-slate-900 break-words">{children || "—"}</div>
+  const Field = ({ label, Icone, teinte = "bleu", children }) => (
+    <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 min-w-0 flex gap-2">
+      {Icone && <span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${TEINTES_ETAPES[teinte]}`}><Icone className="w-3.5 h-3.5" /></span>}
+      <div className="min-w-0">
+        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
+        <div className="text-sm font-bold text-slate-900 break-words">{children || "—"}</div>
+      </div>
+    </div>
+  );
+  const Titre = ({ Icone, teinte, children }) => (
+    <div className="font-black text-sm text-ls-blue-700 uppercase mb-2 flex items-center gap-2">
+      <span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${TEINTES_ETAPES[teinte]}`}><Icone className="w-3.5 h-3.5" /></span>{children}
     </div>
   );
 
@@ -4173,20 +4192,20 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 
           {/* Identification */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <Field label="Véhicule">{enginId(ot.camion)}{truck ? <span className="block text-xs font-medium text-slate-500">{truck.marque}</span> : null}</Field>
-            <Field label="Site">{ot.site}</Field>
-            <Field label="Type">{type?.label}</Field>
-            <Field label="Kilométrage">{ot.km != null ? `${fmtNum(ot.km)} km` : null}</Field>
-            <Field label="Heures moteur">{ot.heures != null ? `${fmtNum(ot.heures)} h` : null}</Field>
-            <Field label="Nature / priorité">
-              {[ot.ot_nature, ot.ot_priorite].filter(Boolean).join(" · ")}
+            <Field label="Véhicule" Icone={TruckIcon} teinte="bleu">{enginId(ot.camion)}{truck ? <span className="block text-xs font-medium text-slate-500">{truck.marque}</span> : null}</Field>
+            <Field label="Site" Icone={MapPin} teinte="rose">{ot.site}</Field>
+            <Field label="Type" Icone={type?.icon || Wrench} teinte="orange">{type?.label}</Field>
+            <Field label="Kilométrage" Icone={Gauge} teinte="ambre">{ot.km != null ? `${fmtNum(ot.km)} km` : null}</Field>
+            <Field label="Heures moteur" Icone={Timer} teinte="ambre">{ot.heures != null ? `${fmtNum(ot.heures)} h` : null}</Field>
+            <Field label="Nature / priorité" Icone={Flag} teinte={ot.ot_priorite === "Urgente" ? "rose" : "indigo"}>
+              {ot.ot_nature}{ot.ot_nature && ot.ot_priorite ? " · " : ""}{ot.ot_priorite && <span className={ot.ot_priorite === "Urgente" ? "text-red-600" : ""}>{ot.ot_priorite}</span>}
             </Field>
-            <Field label="Demandé par">{ot.maintenancier?.split(" (")[0]}</Field>
-            <Field label="Intervenants">
+            <Field label="Demandé par" Icone={User} teinte="ardoise">{ot.maintenancier?.split(" (")[0]}</Field>
+            <Field label="Intervenants" Icone={Users} teinte="bleu">
               {Array.isArray(ot.ot_intervenants) && ot.ot_intervenants.length
                 ? ot.ot_intervenants.map((m) => m.split(" (")[0]).join(", ") : null}
             </Field>
-            <Field label="Statut">
+            <Field label="Statut" Icone={Activity} teinte={ot.statut === "termine" ? "vert" : "indigo"}>
               {STATUSES.find((s) => s.id === ot.statut)?.label}
               {ot.closed_at ? <span className="block text-xs font-medium text-slate-500">
                 Fermé le {fmtDate(ot.closed_at)}{ot.duration_ms ? ` · ${fmtDuration(ot.duration_ms)}` : ""}
@@ -4198,7 +4217,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
           {ot.type === "panne" && (
             <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="font-black text-sm text-ls-blue-700 uppercase">Suivi du ticket</div>
+                <div className="font-black text-sm text-ls-blue-700 uppercase flex items-center gap-2"><span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center ${TEINTES_ETAPES.indigo}`}><Activity className="w-3.5 h-3.5" /></span>Suivi du ticket</div>
                 {etatTicket(ot) && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md text-white" style={{ background: etatTicket(ot).couleur }}>{etatTicket(ot).nom}</span>}
               </div>
               <ol className="text-xs">
@@ -4219,7 +4238,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
               )}
               {ot.statut !== "termine" && (
                 <div className="no-print space-y-2">
-                  <SectionLabel>Maintenanciers affectés à l'OT</SectionLabel>
+                  <SectionLabel icone={Users} teinte="bleu">Maintenanciers affectés à l'OT</SectionLabel>
                   <IntervenantsPicker value={affectes ?? (Array.isArray(ot.ot_intervenants) ? ot.ot_intervenants : [])} onChange={setAffectes} />
                   {affectes !== null && (
                     <button disabled={saving} onClick={async () => { setSaving(true); const ok = await onUpdate({ ...ot, ot_intervenants: affectes, affecte_par: me }); setSaving(false); if (ok) setAffectes(null); }}
@@ -4233,12 +4252,12 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 
           {/* Travaux */}
           <div className="grid sm:grid-cols-2 gap-3">
-            <div className="rounded-xl border-2 border-slate-200 p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Travaux demandés / constat</div>
+            <div className="rounded-xl border-2 border-slate-200 border-l-4 border-l-violet-400 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-violet-700 mb-1 flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Travaux demandés / constat</div>
               <div className="text-sm text-slate-800 whitespace-pre-wrap">{ot.description || "—"}</div>
             </div>
-            <div className="rounded-xl border-2 border-slate-200 p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Travaux réalisés</div>
+            <div className="rounded-xl border-2 border-slate-200 border-l-4 border-l-emerald-400 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 mb-1 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Travaux réalisés</div>
               <div className="text-sm text-slate-800 whitespace-pre-wrap">
                 {ot.resolution_note || (ot.type === "vidange" && Array.isArray(ot.checklist)
                   ? VIDANGE_CHECKLIST.flatMap((g) => g.items).filter((i) => ot.checklist.includes(i.id)).map((i) => i.label).join(", ")
@@ -4249,7 +4268,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 
           {/* Pièces */}
           <div>
-            <div className="font-black text-sm text-ls-blue-700 uppercase mb-2 flex items-center gap-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />Pièces utilisées</div>
+            <Titre Icone={Package} teinte="orange">Pièces utilisées</Titre>
             {pieces.length === 0 ? (
               <p className="text-sm text-slate-500 italic">
                 Aucune pièce rattachée. Enregistrez une « Pièce changée » en choisissant cet ordre de travail.
@@ -4277,7 +4296,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 
           {/* Dépenses */}
           <div>
-            <div className="font-black text-sm text-ls-blue-700 uppercase mb-2 flex items-center gap-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />Dépenses</div>
+            <Titre Icone={Wallet} teinte="violet">Dépenses</Titre>
             {depenses.length === 0 ? (
               <p className="text-sm text-slate-500 italic">Aucune dépense enregistrée.</p>
             ) : (
@@ -4312,9 +4331,9 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
 
           {/* Totaux */}
           <div className="rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white p-3 grid grid-cols-3 gap-2 text-center shadow-md">
-            <div><div className="text-[11px] opacity-80">Pièces</div><div className="font-black">{fmtFCFA(totalPieces)}</div></div>
-            <div><div className="text-[11px] opacity-80">Dépenses</div><div className="font-black">{fmtFCFA(totalDepenses)}</div></div>
-            <div><div className="text-[11px] opacity-80">Coût total</div><div className="font-black text-ls-orange-300">{fmtFCFA(totalPieces + totalDepenses)}</div></div>
+            <div><div className="text-[11px] opacity-80 flex items-center justify-center gap-1"><Package className="w-3 h-3" />Pièces</div><div className="font-black">{fmtFCFA(totalPieces)}</div></div>
+            <div><div className="text-[11px] opacity-80 flex items-center justify-center gap-1"><Wallet className="w-3 h-3" />Dépenses</div><div className="font-black">{fmtFCFA(totalDepenses)}</div></div>
+            <div><div className="text-[11px] opacity-80 flex items-center justify-center gap-1"><Banknote className="w-3 h-3" />Coût total</div><div className="font-black text-ls-orange-300">{fmtFCFA(totalPieces + totalDepenses)}</div></div>
           </div>
 
           {/* Signatures (utile à l'impression) */}
