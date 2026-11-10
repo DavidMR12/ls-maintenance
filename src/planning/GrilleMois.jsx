@@ -16,6 +16,24 @@ import { sanctionLe } from "../../functions/shared/rh/sanctions.js";
 
 const OR = "#C99A1A";
 export const couleurCode = (c) => ({ background: CODES_GRILLE[c]?.fond, color: CODES_GRILLE[c]?.encre });
+
+/** Case planifiée ou pointée (demande de David du 10/11/2026 : différence nette, aussi sur téléphone).
+ *  Pointée et confirmée = couleur pleine ; écart avec le prévu de la RH = contour rouge ;
+ *  planifiée par la RH (pas encore pointée) = couleur atténuée, bordure en pointillés. */
+export const ROUGE_ECART = "#C8322B";
+export const estEcart = (x) => x?.src === "pointage" && !!x.prevu && x.prevu.c !== x.c;
+export function styleCase(x) {
+  const c = CODES_GRILLE[x?.c];
+  if (!c) return {};
+  if (x.src === "pointage") return { ...couleurCode(x.c), ...(estEcart(x) ? { outline: `2.5px solid ${ROUGE_ECART}`, outlineOffset: "-2.5px", boxShadow: "inset 0 0 0 4px #fff" } : {}) };
+  const fort = c.encre.toLowerCase() === "#fff" ? c.fond : c.encre;
+  return { background: `${c.fond}38`, color: fort, outline: `1.5px dashed ${fort}`, outlineOffset: "-3px" };
+}
+const Exemple = ({ x, children }) => (
+  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-0.5 pl-0.5 pr-2.5 text-xs font-bold">
+    <i className="inline-grid h-6 min-w-[26px] place-items-center rounded-md text-[11px] font-black not-italic" style={styleCase(x)}>{x.c}{x.src === "pointage" ? <sup className="ml-px text-[8px]">{estEcart(x) ? "≠" : "✓"}</sup> : null}</i>{children}
+  </span>
+);
 export const BadgeCode = ({ c, petit }) => <i className={`inline-grid place-items-center rounded-md font-black not-italic ${petit ? "h-5 min-w-[22px] text-[10px]" : "h-6 min-w-[26px] text-[11px]"}`} style={couleurCode(c)}>{c}</i>;
 
 /** Filtre sur une personne : tout le personnel, pour que la recherche réponde même si elle n'est pas encore inscrite */
@@ -47,8 +65,13 @@ function Legende() {
     <details className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
       <summary className="cursor-pointer flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-ls-blue-700"><Info className="w-4 h-4 text-ls-orange-500" />Légende des codes</summary>
       <div className="mt-2 flex flex-wrap gap-1.5">{Object.entries(CODES_GRILLE).map(([k, c]) => <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-0.5 pl-0.5 pr-2.5 text-xs font-bold"><BadgeCode c={k} />{c.libelle}</span>)}</div>
-      <p className="mt-2 text-xs text-slate-600"><b>Jours passés</b> : ce que le superviseur a pointé et confirmé (<b>J✓</b> ; <b>J≠</b> = différent de ce que la RH avait prévu). <b>Jours à venir</b> : ce que la RH a planifié.</p>
-      <p className="mt-2 text-xs text-slate-500">Sous le code : le site quand la personne n'est pas sur son site d'affectation. Case cerclée de rouge : même engin attribué deux fois le même jour. ⛔ : plus de {MAX_JOURS_AFFILEE} jours de travail d'affilée.</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <Exemple x={{ c: "J" }}>Planifié par la RH (pas encore pointé)</Exemple>
+        <Exemple x={{ c: "J", src: "pointage", prevu: { c: "J" } }}>Pointé et confirmé</Exemple>
+        <Exemple x={{ c: "MA", src: "pointage", prevu: { c: "J" } }}>Pointé, différent du prévu</Exemple>
+      </div>
+      <p className="mt-2 text-xs text-slate-600"><b>Couleur atténuée et pointillés</b> : ce que la RH a planifié. <b>Couleur pleine</b> : ce que le superviseur a pointé et confirmé (✓). <b>Contour rouge</b> et ≠ : le pointage diffère de ce que la RH avait prévu.</p>
+      <p className="mt-2 text-xs text-slate-500">Sous le code : le site quand la personne n'est pas sur son site d'affectation. Case cerclée de rouge sans ≠ : même engin attribué deux fois le même jour. ⛔ : plus de {MAX_JOURS_AFFILEE} jours de travail d'affilée.</p>
     </details>
   );
 }
@@ -93,7 +116,7 @@ export default function GrilleMois({ affichees, plan, jours, semaineAffichee, si
           const titre = (sanction ? `⛔ ${sanction.libelle} (validée par la Direction) — ` : "") + (code ? `${dateLongue(j)} — ${code.libelle}${s ? ` · ${s}` : ""}${x.e ? ` · ${x.e}` : ""}${x.n ? ` · ${x.n}` : ""}${x.src === "pointage" ? ` · prévu par la RH : ${x.prevu ? CODES_GRILLE[x.prevu.c]?.libelle || x.prevu.c : "rien"}` : ""}` : `${dateLongue(j)} — non planifié`);
           return (
             <td key={j} className="border-b border-slate-200 p-0">
-              <button title={titre} onClick={() => onCase(e, j)} style={{ ...(code ? couleurCode(x.c) : {}), ...(sanction ? { background: "#C00000", color: "#FFFFFF" } : {}), opacity: ailleurs ? 0.38 : 1, boxShadow: contour }}
+              <button title={titre} onClick={() => onCase(e, j)} style={{ ...(code ? styleCase(x) : {}), ...(sanction ? { background: "#C00000", color: "#FFFFFF" } : {}), opacity: ailleurs ? 0.38 : 1, boxShadow: contour || (code ? styleCase(x).boxShadow : undefined) }}
                 className={`flex h-[34px] w-full flex-col items-center justify-center border-l border-slate-200 text-xs font-black leading-none ${jours.length > 7 ? "min-w-[30px]" : "min-w-[36px]"} ${code || sanction ? "" : "text-slate-300"}`}>
                 <span>{x?.c || (sanction ? (sanction.type === "mise_a_pied" ? "MP" : "LIC") : "·")}{x?.src === "pointage" && <sup className="ml-px text-[8px]">{x.prevu && x.prevu.c !== x.c ? "≠" : "✓"}</sup>}</span>{code && s && (s !== e.site || ailleurs) && <small className="text-[8.5px] font-bold">{abregeSite(s)}</small>}
               </button>
