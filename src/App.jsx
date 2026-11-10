@@ -74,8 +74,9 @@ import {
   Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck, Pencil,
   TrendingUp, TrendingDown, ArrowLeft, Layers,
   CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell, LogOut, KeyRound, Users, Wallet, LayoutGrid,
-  CircleDot, ArrowLeftRight, Lightbulb,
+  CircleDot, ArrowLeftRight, Lightbulb, Sparkles, Flag, UserCheck, Activity,
 } from "lucide-react";
+import { BarreEtapes, PointsEtape, Recapitulatif, TEINTES_ETAPES, DEGRADES_ETAPES } from "./EtapesSaisie";
 import {
   subscribeEntries,
   saveEntry as saveEntryFS,
@@ -442,6 +443,14 @@ const PRESTATIONS_JOUR = [
 const TYPES_DEPANNAGE = ["Mécanique", "Électricité", "Soudure", "Pneumatique", "Hydraulique", "Carrosserie", "Autre"];
 // Saisie groupée (point 13) : plusieurs engins en une saisie, une fiche par engin
 const TYPES_GROUPABLES = ["maintenance_journaliere", "lavage", "reparation"];
+// Saisie en étapes (demande de David du 10/11/2026) : d'abord les trois saisies les plus fréquentes, les autres restent sur une page
+const TYPES_EN_ETAPES = ["panne", "reparation", "maintenance_journaliere"];
+const ETAPES_SAISIE = [
+  { n: 1, titre: "Type", sous: "Que s’est-il passé ?", Icone: LayoutGrid, teinte: "bleu" },
+  { n: 2, titre: "Engin", sous: "Engin et lieu", Icone: TruckIcon, teinte: "orange" },
+  { n: 3, titre: "Détails", sous: "Travaux, check-list", Icone: ListChecks, teinte: "violet" },
+  { n: 4, titre: "Envoi", sous: "Photo, récapitulatif", Icone: Save, teinte: "vert" },
+];
 
 // Check-list de la vidange (huiles + filtres + vérifications)
 const VIDANGE_CHECKLIST = [
@@ -1222,7 +1231,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 278 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 279 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2159,10 +2168,10 @@ function ModifierTacheModal({ entry, me, onSave, onCancel }) {
         </div>
         {estOt && (<>
           <div className="grid grid-cols-2 gap-2">
-            <div><SectionLabel>Nature</SectionLabel><Select value={f.ot_nature} onChange={(e) => set("ot_nature", e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white"><option value="">—</option>{OT_NATURES.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
-            <div><SectionLabel>Priorité</SectionLabel><Select value={f.ot_priorite} onChange={(e) => set("ot_priorite", e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white"><option value="">—</option>{OT_PRIORITES.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
+            <div><SectionLabel icone={Layers} teinte="violet">Nature</SectionLabel><Select value={f.ot_nature} onChange={(e) => set("ot_nature", e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white"><option value="">—</option>{OT_NATURES.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
+            <div><SectionLabel icone={Flag} teinte="rose">Priorité</SectionLabel><Select value={f.ot_priorite} onChange={(e) => set("ot_priorite", e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white"><option value="">—</option>{OT_PRIORITES.map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
           </div>
-          <div><SectionLabel>Intervenants</SectionLabel><IntervenantsPicker value={f.ot_intervenants} onChange={(v) => set("ot_intervenants", v)} /></div>
+          <div><SectionLabel icone={Users} teinte="bleu">Intervenants</SectionLabel><IntervenantsPicker value={f.ot_intervenants} onChange={(v) => set("ot_intervenants", v)} /></div>
         </>)}
         {Array.isArray(entry.modifications) && entry.modifications.length > 0 && (
           <div className="text-[11px] text-slate-500">Déjà modifiée : {entry.modifications.map((m) => `${fmtDate(m.at)} par ${String(m.par || "").split(" (")[0]} (${(m.champs || []).join(", ")})`).join(" ; ")}</div>
@@ -2681,6 +2690,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   const [camionsGroupe, setCamionsGroupe] = useState([]);
   const [dateEffet, setDateEffet] = useState("");
   const [dateExpiration, setDateExpiration] = useState("");
+  // Étapes (panne, réparation, journalière) : « Suivant » ne bloque jamais, une étape quittée affiche ses points manquants
+  const [etape, setEtape] = useState(1);
+  const [vus, setVus] = useState(() => new Set());
 
   const isDaily = type === "maintenance_journaliere";
   const isVidange = type === "vidange";
@@ -2794,6 +2806,45 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
     && (isAttente ? (finalPiece && fournisseur.trim().length > 0 && datePrevue && camion) : true)
     && !saving;
 
+  const enEtapes = TYPES_EN_ETAPES.includes(type);
+  const vis = (n) => !enEtapes || etape === n;
+  const koEtapes = { 1: [], 2: [], 3: [], 4: [] };
+  if (enEtapes) {
+    if ((type === "panne" || isDaily) && !aEngin) koEtapes[2].push(enGroupe ? "Ajouter au moins deux engins" : "Choisir l’engin");
+    if (type === "panne" && !chauffeurPneu.trim()) koEtapes[2].push("Choisir le chauffeur présent sur le camion");
+    if (needsPiece && !finalPiece) koEtapes[3].push("Choisir la pièce");
+    if (isDaily && !checklist.length) koEtapes[3].push("Cocher au moins un point de la check-list");
+    if (isDaily && !appoints.every((a) => a.liquide)) koEtapes[3].push("Choisir le liquide de chaque appoint");
+    if (isDaily && !description.trim()) koEtapes[3].push("Décrire ce que vous avez fait");
+  }
+  const allerA = (n) => {
+    setVus((x) => new Set([...x, etape]));
+    setEtape(n);
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch { /* ancien navigateur */ }
+  };
+  const nomCourt = (x) => String(x || "").split(" (")[0];
+  const recapSaisie = !enEtapes ? [] : [
+    { e: 1, Icone: typeObj?.icon || LayoutGrid, teinte: "bleu", lib: "Type", val: typeObj?.label },
+    { e: 2, Icone: TruckIcon, teinte: "bleu", lib: enGroupe ? "Engins" : "Engin", val: enGroupe ? camionsGroupe.join(", ") : camion, manque: (type === "panne" || isDaily) && !aEngin },
+    { e: 2, Icone: MapPin, teinte: "rose", lib: "Site", val: site === "Hors site" && lieuHorsSite.trim() ? `Hors site · ${lieuHorsSite.trim()}` : site },
+    ...(showCounters ? [{ e: 2, Icone: Gauge, teinte: "ambre", lib: "Compteur", val: [km && `${km} km`, heures && `${heures} h`].filter(Boolean).join(" · ") }] : []),
+    ...(type === "panne" ? [{ e: 2, Icone: UserCheck, teinte: "sarcelle", lib: "Chauffeur présent", val: chauffeurPneu.trim(), manque: !chauffeurPneu.trim() }] : []),
+    ...(isOt ? [
+      { e: 3, Icone: Wrench, teinte: "orange", lib: "Type de dépannage", val: typesDepannage.join(", ") },
+      { e: 3, Icone: Flag, teinte: otPriorite === "Urgente" ? "rose" : "indigo", lib: "Nature · priorité", val: `${otNature} · ${otPriorite}` },
+      { e: 3, Icone: Users, teinte: "bleu", lib: "Intervenants", val: (intervenants || []).map(nomCourt).join(", ") },
+    ] : []),
+    ...(isDaily ? [
+      { e: 3, Icone: Sparkles, teinte: "sarcelle", lib: "Prestations du jour", val: prestationsJour.map((id) => PRESTATIONS_JOUR.find((x) => x.id === id)?.label || id).join(", ") },
+      { e: 3, Icone: ListChecks, teinte: "vert", lib: "Check-list", val: checklist.length ? `${checklist.length} / ${allChecklistItems.length} points cochés` : "", manque: !checklist.length },
+      { e: 3, Icone: Droplet, teinte: "ambre", lib: "Appoints", val: appoints.filter((a) => a.liquide).map((a) => `${a.liquide}${a.litres ? ` ${a.litres} L` : ""}`).join(", ") },
+    ] : []),
+    ...(needsPiece ? [{ e: 3, Icone: Package, teinte: "orange", lib: "Pièce", val: finalPiece ? `${finalPiece} × ${quantite}` : "", manque: !finalPiece }] : []),
+    { e: 3, Icone: FileText, teinte: "violet", lib: isDaily ? "Ce que vous avez fait" : "Description", val: description.trim(), manque: isDaily && !description.trim() },
+    { e: 3, Icone: Activity, teinte: "indigo", lib: "Statut", val: STATUSES.find((x) => x.id === statut)?.label },
+    { e: 4, Icone: Camera, teinte: "ciel", lib: "Photo", val: photoFile ? "1 photo jointe" : "Aucune" },
+  ];
+
   const handlePhoto = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -2897,7 +2948,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
         </div>
         {typeObj && (() => { const Icon = typeObj.icon; return <span className={`shrink-0 inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full text-white text-xs font-black ${typeObj.bg}`}><Icon className="w-3.5 h-3.5" />{typeObj.label}</span>; })()}
       </div>
+      {enEtapes && <BarreEtapes etapes={ETAPES_SAISIE} etape={etape} ko={koEtapes} vus={vus} onAller={allerA} />}
       {/* Type */}
+      {vis(1) && (
       <section>
         <SectionLabel>1. Type de tâche</SectionLabel>
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Type de tâche">
@@ -2927,12 +2980,14 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           </div>
         )}
       </section>
+      )}
 
       {type && (
         <>
           {/* Camion */}
+          {vis(2) && (
           <section>
-            <SectionLabel>
+            <SectionLabel icone={TruckIcon} teinte="bleu">
               2. Immatriculation {type === "piece_recue" || type === "rebut" ? "(optionnel)" : ""}
             </SectionLabel>
             {groupable && (
@@ -2970,10 +3025,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </p>
             )}
           </section>
+          )}
 
           {/* Site */}
+          {vis(2) && (
           <section>
-            <SectionLabel>
+            <SectionLabel icone={MapPin} teinte="rose">
               {isRecue ? <>3. Magasin (site) qui reçoit la pièce <span className="text-red-600">*</span></> : "3. Site"}
             </SectionLabel>
             <Select value={site} onChange={(e) => setSite(e.target.value)}
@@ -2986,11 +3043,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             {site === "Hors site" && <input value={lieuHorsSite} onChange={(e) => setLieuHorsSite(e.target.value)} placeholder="Lieu (ville, axe) — ex. entre Abidjan et Bouaké"
               className="mt-2 w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-white text-sm" />}
           </section>
+          )}
 
           {/* Compteurs : kilométrage + heures moteur */}
-          {showCounters && (
+          {showCounters && vis(2) && (
             <section>
-              <SectionLabel>
+              <SectionLabel icone={Gauge} teinte="ambre">
                 Compteurs {counterRequired
                   ? <span className="text-red-600">*</span>
                   : <span className="text-slate-400 normal-case font-normal">(optionnel)</span>}
@@ -3041,7 +3099,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <p className="text-xs text-rose-900 italic">En cas de danger ou de blessure : protéger les personnes d'abord (procédure HSE). Les photos peuvent être ajoutées plus tard ; aucun diagnostic médical ici.</p>
             </section>
           )}
-          {(isLavage || isDaily) && (
+          {(isLavage || isDaily) && vis(3) && (
             <section className="rounded-xl border-2 border-sky-200 bg-sky-50 p-3 space-y-2">
               {isLavage && <input value={lavageType} onChange={(e) => setLavageType(e.target.value)} placeholder="Type de lavage (complet, châssis, cabine…)" className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />}
               <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={indisponible} onChange={(e) => setIndisponible(e.target.checked)} /> Le matériel est indisponible pendant {isLavage ? "le lavage" : "l'entretien"}</label>
@@ -3169,11 +3227,11 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {/* Piece */}
-          {needsPiece && (
+          {needsPiece && vis(3) && (
             <section>
               {!pickFromStock && (
                 <>
-                  <SectionLabel>
+                  <SectionLabel icone={Package} teinte="orange">
                     {isAttente ? <>4. Pièce attendue <span className="text-red-600">*</span></>
                       : type === "piece_changee" ? "5. Pièce" : "4. Pièce"}
                   </SectionLabel>
@@ -3258,18 +3316,18 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
 
-          {type === "panne" && (
+          {type === "panne" && vis(2) && (
             <section>
-              <SectionLabel>Chauffeur présent sur le camion <span className="text-red-600">*</span></SectionLabel>
+              <SectionLabel icone={UserCheck} teinte="sarcelle">Chauffeur présent sur le camion <span className="text-red-600">*</span></SectionLabel>
               <ChoixChauffeur value={chauffeurPneu} onChange={setChauffeurPneu} chauffeurs={chauffeurs}
                 className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!chauffeurPneu.trim() ? "border-red-300" : "border-slate-200"}`} />
               {!chauffeurPneu.trim() && <p className="text-xs text-red-700 mt-1">Obligatoire : la panne ne peut pas être déclarée sans le chauffeur.</p>}
             </section>
           )}
           {/* Ordre de travail : nature, priorité, intervenants, dépenses */}
-          {(type === "panne" || type === "reparation") && (
+          {(type === "panne" || type === "reparation") && vis(3) && (
             <section>
-              <SectionLabel>Type de dépannage <span className="text-slate-400 normal-case font-normal">(plusieurs possibles)</span></SectionLabel>
+              <SectionLabel icone={Wrench} teinte="orange">Type de dépannage <span className="text-slate-400 normal-case font-normal">(plusieurs possibles)</span></SectionLabel>
               <div className="flex flex-wrap gap-1.5">
                 {TYPES_DEPANNAGE.map((t) => (
                   <button key={t} type="button" onClick={() => setTypesDepannage((l) => (l.includes(t) ? l.filter((x) => x !== t) : [...l, t]))}
@@ -3278,7 +3336,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
             </section>
           )}
-          {isOt && (
+          {isOt && vis(3) && (
             <section className="rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs font-bold uppercase text-ls-blue-800 tracking-wider flex items-center gap-1.5">
@@ -3290,14 +3348,14 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <SectionLabel>Nature</SectionLabel>
+                  <SectionLabel icone={Layers} teinte="violet">Nature</SectionLabel>
                   <Select value={otNature} onChange={(e) => setOtNature(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
                     {OT_NATURES.map((n) => <option key={n} value={n}>{n}</option>)}
                   </Select>
                 </div>
                 <div>
-                  <SectionLabel>Priorité</SectionLabel>
+                  <SectionLabel icone={Flag} teinte="rose">Priorité</SectionLabel>
                   <Select value={otPriorite} onChange={(e) => setOtPriorite(e.target.value)}
                     className={`w-full px-3 py-2.5 rounded-lg border-2 bg-white font-medium ${
                       otPriorite === "Urgente" ? "border-red-400 text-red-700" : "border-slate-200"
@@ -3307,7 +3365,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 </div>
               </div>
               <div>
-                <SectionLabel>Intervenants</SectionLabel>
+                <SectionLabel icone={Users} teinte="bleu">Intervenants</SectionLabel>
                 <IntervenantsPicker value={intervenants} onChange={setIntervenants} />
               </div>
               <p className="text-xs text-slate-500">Dépenses : une demande d'achat liée à ce ticket (Maintenance &gt; Demandes d'achat, « Ticket lié »).</p>
@@ -3409,9 +3467,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
 
-          {needsDuree && (
+          {needsDuree && vis(3) && (
             <section>
-              <SectionLabel>Durée estimée (minutes, optionnel)</SectionLabel>
+              <SectionLabel icone={Timer} teinte="ciel">Durée estimée (minutes, optionnel)</SectionLabel>
               <p className="text-xs text-slate-500 mb-2 italic">
                 Le temps réel sera mesuré à la fermeture de la tâche.
               </p>
@@ -3435,8 +3493,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           {pneuCommePiece && (
             <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-800 font-bold">🛞 {MESSAGE_PNEU}</div>
           )}
+          {vis(4) && (
           <section>
-            <SectionLabel>Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : type === "releve_compteur" ? "du tableau de bord (recommandé)" : isDocAdmin ? "du justificatif (recommandé)" : estAchat ? "de la facture / du reçu (exigée pour la validation)" : "(optionnel)"}</SectionLabel>
+            <SectionLabel icone={Camera} teinte="ciel">Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : type === "releve_compteur" ? "du tableau de bord (recommandé)" : isDocAdmin ? "du justificatif (recommandé)" : estAchat ? "de la facture / du reçu (exigée pour la validation)" : "(optionnel)"}</SectionLabel>
             <label className="flex flex-col items-center justify-center w-full px-4 py-6 rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-slate-400 cursor-pointer">
               {photoPreview ? (
                 <div className="relative w-full">
@@ -3461,10 +3520,17 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 className="hidden" onChange={handlePhoto} />
             </label>
           </section>
-
-          {isDaily && (
+          )}
+          {enEtapes && etape === 4 && (
             <section>
-              <SectionLabel>Prestations du jour <span className="text-slate-400 normal-case font-normal">(cochent la check-list)</span></SectionLabel>
+              <SectionLabel icone={ClipboardCheck} teinte="vert">Récapitulatif <span className="text-slate-400 normal-case font-normal">(touchez une ligne pour la modifier)</span></SectionLabel>
+              <Recapitulatif lignes={recapSaisie} onAller={allerA} />
+            </section>
+          )}
+
+          {isDaily && vis(3) && (
+            <section>
+              <SectionLabel icone={Sparkles} teinte="sarcelle">Prestations du jour <span className="text-slate-400 normal-case font-normal">(cochent la check-list)</span></SectionLabel>
               <div className="grid grid-cols-2 gap-1.5">
                 {PRESTATIONS_JOUR.map((p) => (
                   <button key={p.id} type="button" onClick={() => basculerPrestation(p)}
@@ -3473,12 +3539,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
             </section>
           )}
-          {isDaily && <SectionAppoint appoints={appoints} onChange={setAppoints} />}
+          {isDaily && vis(3) && <SectionAppoint appoints={appoints} onChange={setAppoints} />}
 
-          {hasChecklist && (
+          {hasChecklist && vis(3) && (
             <section>
               <div className="flex items-center justify-between mb-2">
-                <SectionLabel>
+                <SectionLabel icone={ListChecks} teinte="vert">
                   {isDaily ? "Check-list de contrôle" : "Check-list de vidange"} <span className="text-red-600">*</span>
                 </SectionLabel>
                 <div className={`text-xs font-bold px-2 py-1 rounded-lg border ${
@@ -3542,8 +3608,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
 
+          {vis(3) && (
           <section>
-            <SectionLabel>
+            <SectionLabel icone={FileText} teinte="violet">
               {isDaily
                 ? <>Détail de ce que vous avez fait <span className="text-red-600">*</span></>
                 : isVidange
@@ -3586,9 +3653,11 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
             )}
           </section>
+          )}
 
+          {vis(3) && (
           <section>
-            <SectionLabel>Statut initial</SectionLabel>
+            <SectionLabel icone={Activity} teinte="indigo">Statut initial</SectionLabel>
             <div className="grid grid-cols-3 gap-2">
               {STATUSES.map((s) => {
                 const Icon = s.icon;
@@ -3615,6 +3684,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </p>
             )}
           </section>
+          )}
         </>
       )}
 
@@ -3624,28 +3694,44 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
         </section>
       )}
 
+      {enEtapes && <PointsEtape points={koEtapes[etape]} visible={vus.has(etape)} />}
       <div className="sticky bottom-20 z-20 pt-2 flex gap-2 bg-slate-50/90 backdrop-blur -mx-4 px-4 py-2 border-t border-slate-200/70">
+        {enEtapes && etape > 1 ? (
+          <button onClick={() => allerA(etape - 1)}
+            className="flex-1 px-4 py-3.5 rounded-2xl bg-white border-2 border-slate-200 hover:bg-slate-50 font-bold text-slate-700 flex items-center justify-center gap-1">
+            <ArrowLeft className="w-4 h-4" /> Retour
+          </button>
+        ) : (
         <button onClick={onCancel}
           className="flex-1 px-4 py-3.5 rounded-2xl bg-white border-2 border-slate-200 hover:bg-slate-50 font-bold text-slate-700">
           Annuler
         </button>
+        )}
+        {enEtapes && etape < ETAPES_SAISIE.length ? (
+          <button onClick={() => allerA(etape + 1)}
+            className={`flex-[2] px-4 py-3.5 rounded-2xl bg-gradient-to-r ${DEGRADES_ETAPES[ETAPES_SAISIE[etape].teinte]} text-white font-black shadow-lg flex items-center justify-center gap-2`}>
+            Suivant : {ETAPES_SAISIE[etape].titre} <ChevronRight className="w-5 h-5" />
+          </button>
+        ) : (
         <button onClick={handleSubmit} disabled={!canSubmit}
           className="flex-[2] px-4 py-3.5 rounded-2xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black uppercase tracking-wide shadow-lg flex items-center justify-center gap-2">
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           {saving ? "Enregistrement…" : "Enregistrer"}
         </button>
+        )}
       </div>
     </div>
   );
 }
 
 // Habillage du 09/11/2026 : « 2. Immatriculation » → pastille numérotée ; sinon petit trait orange (apparence seulement)
-function SectionLabel({ children }) {
+function SectionLabel({ children, icone: Icone, teinte = "bleu" }) {
   const kids = React.Children.toArray(children);
   const m = typeof kids[0] === "string" ? kids[0].match(/^(\d+)\.\s*/) : null;
   return (
     <label className="flex items-center gap-2 text-[13px] font-black text-slate-800 mb-2 px-0.5">
-      {m ? <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white text-[11px] font-black flex items-center justify-center shrink-0 shadow-sm">{m[1]}</span>
+      {Icone ? <span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${TEINTES_ETAPES[teinte] || TEINTES_ETAPES.bleu}`}><Icone className="w-3.5 h-3.5" /></span>
+        : m ? <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white text-[11px] font-black flex items-center justify-center shrink-0 shadow-sm">{m[1]}</span>
         : <span aria-hidden className="w-1 h-3.5 rounded-full bg-ls-orange-500 shrink-0" />}
       <span className="min-w-0">{m ? [kids[0].slice(m[0].length), ...kids.slice(1)] : kids}</span>
     </label>
