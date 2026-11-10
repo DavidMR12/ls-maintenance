@@ -18,6 +18,9 @@ import { etatLot, peutReceptionnerLot, ORIGINES_LOT, QUALITES_LOT, MAX_LOT } fro
 import { HORS_SITE } from "../../functions/shared/operations/index.js";
 import { commandeMnt } from "./maintenance-service";
 import Tableau, { Pastille } from "../Tableau";
+import FicheActivite from "../FicheActivite";
+import { ficheLot } from "../caisse/Pneus";
+import { habillageLotPneus } from "./HabillagePneus";
 import { ENGINS, getEngin, enginId } from "../data/parc";
 import { pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../../functions/shared/maintenance/schema-pneus.js";
 
@@ -126,6 +129,7 @@ export function OngletPneumatiques({ session, cfgOps, sites, pneus, site, onToas
   const lots = useLotsPneus();
   const [reception, setReception] = useState(false);
   const [completer, setCompleter] = useState(null);
+  const [lotOuvert, setLotOuvert] = useState(null); // fiche du lot (v300)
   const liste = useMemo(() => Object.values(pneus || {}), [pneus]);
   const duSite = (s) => !site || s === site;
   const parSite = useMemo(() => {
@@ -163,7 +167,7 @@ export function OngletPneumatiques({ session, cfgOps, sites, pneus, site, onToas
       )}
       <Carte titre={`Lots à compléter (${aCompleter.length})`}>
         {lots === null ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : (
-          <Tableau lignes={aCompleter} cle={(l) => l.num} vide="Tous les pneus reçus ont leur numéro de série." largeurMin={640}
+          <Tableau lignes={aCompleter} cle={(l) => l.num} vide="Tous les pneus reçus ont leur numéro de série." largeurMin={640} onLigne={setLotOuvert}
             colonnes={[
               { titre: "Lot", rendu: (l) => <b className="whitespace-nowrap">{l.num}</b> },
               { titre: "Site", rendu: (l) => l.site },
@@ -174,7 +178,7 @@ export function OngletPneumatiques({ session, cfgOps, sites, pneus, site, onToas
                   <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-emerald-500" style={{ width: `${Math.round((e.identifies / Math.max(1, e.recus)) * 100)}%` }} /></div>
                   <div className="text-[11px] text-slate-600 mt-0.5 whitespace-nowrap">{e.identifies} / {e.recus} · <b className="text-red-700">reste {e.reste}</b></div>
                 </div>); } },
-              { titre: "", rendu: (l) => (peutReceptionnerLot(session, cfgOps, l.site) ? <button onClick={() => setCompleter(l)} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-bold whitespace-nowrap shadow-sm">Saisir les n°</button> : null) },
+              { titre: "", rendu: (l) => (peutReceptionnerLot(session, cfgOps, l.site) ? <button onClick={(ev) => { ev.stopPropagation(); setCompleter(l); }} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-bold whitespace-nowrap shadow-sm">Saisir les n°</button> : null) },
             ]} />
         )}
       </Carte>
@@ -189,7 +193,7 @@ export function OngletPneumatiques({ session, cfgOps, sites, pneus, site, onToas
       </Carte>
       {recents.length > 0 && (
         <Carte titre="Derniers lots complets">
-          <Tableau lignes={recents} cle={(l) => l.num} largeurMin={520}
+          <Tableau lignes={recents} cle={(l) => l.num} largeurMin={520} onLigne={setLotOuvert}
             colonnes={[
               { titre: "Lot", rendu: (l) => <b className="whitespace-nowrap">{l.num}</b> },
               { titre: "Site", rendu: (l) => l.site },
@@ -202,6 +206,7 @@ export function OngletPneumatiques({ session, cfgOps, sites, pneus, site, onToas
       )}
       <PneusEnAttente pneus={liste} registre={pneus} site={site} onToast={onToast} />
       {reception && <FenetreReception session={session} cfgOps={cfgOps} sites={sites} siteDefaut={site} pneus={pneus} onToast={onToast} onClose={() => setReception(false)} />}
+      {lotOuvert && <FicheActivite fiche={ficheLot(lotOuvert)} habillage={habillageLotPneus(lotOuvert)} onClose={() => setLotOuvert(null)} />}
       {completer && <FenetreSeries lot={completer} pneus={pneus} onToast={onToast} onClose={() => setCompleter(null)} />}
     </div>
   );

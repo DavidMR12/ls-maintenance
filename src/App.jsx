@@ -46,6 +46,7 @@ import Tableau, { Pastille } from "./Tableau";
 import { plusieursSeries, extraireSeries, MESSAGE_UNE_SERIE } from "../functions/shared/caisse/pneus.js";
 import { CarteJournee, ControleSites } from "./maintenance/JourneeSites";
 import FicheActivite from "./FicheActivite";
+import { habillageMouvementPneu } from "./maintenance/HabillagePneus";
 import { habillageSaisie } from "./maintenance/HabillageSaisie";
 import SyntheseNotifications, { estDirectionNotif } from "./SyntheseNotifications";
 import AlerteChargement from "./AlerteChargement";
@@ -1238,7 +1239,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 299 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 300 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -5191,7 +5192,7 @@ function PneusJournalTab({ journalPneus }) {
               {l.photoURL && <a href={l.photoURL} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="ml-1 font-bold text-ls-blue-700">📷</a>}</span>
           ) },
         ]} />
-      {ouverte && <FicheActivite fiche={fichePneu(ouverte)} onClose={() => setOuverte(null)} />}
+      {ouverte && <FicheActivite fiche={fichePneu(ouverte)} habillage={habillageMouvementPneu(ouverte)} onClose={() => setOuverte(null)} />}
     </div>
   );
 }

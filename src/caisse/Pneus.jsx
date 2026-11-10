@@ -7,6 +7,7 @@ import Select from "../Select";
 import { useLotsPneus } from "../maintenance/PneusStock";
 import Tableau, { Pastille } from "../Tableau";
 import FicheActivite from "../FicheActivite";
+import { habillageLotPneus } from "../maintenance/HabillagePneus";
 import { etatLot, ORIGINES_LOT } from "../../functions/shared/maintenance/lots-pneus.js";
 import { EnTetePage } from "../habillage";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -311,13 +312,13 @@ function LotsRecus({ onRetour }) {
         )}
 
       </Carte>
-      {ouvert && <FicheActivite fiche={ficheLot(ouvert)} onClose={() => setOuvert(null)} />}
+      {ouvert && <FicheActivite fiche={ficheLot(ouvert)} habillage={habillageLotPneus(ouvert)} onClose={() => setOuvert(null)} />}
     </div>
   );
 }
 
 /** Fiche d'un lot de pneus reçu : quantités, numéros de série, fournisseur */
-function ficheLot(x) {
+export function ficheLot(x) {
   const e = etatLot(x);
   const at = x.createdAt || x.at;
   return {
