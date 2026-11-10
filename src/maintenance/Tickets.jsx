@@ -7,6 +7,11 @@
 // =============================================================
 import React, { useState } from "react";
 import { ChevronLeft, Search, Download, Ticket, Info, Inbox } from "lucide-react";
+import {
+  Hash, ClipboardList, Tag, MapPin, Truck, CalendarClock, User, Layers, MessageSquare, Activity, Clock, Banknote, Package, Sigma, Hourglass,
+  ListChecks, ShoppingCart, Wrench, AlertTriangle, CircleDot, ShieldAlert, Flag,
+} from "lucide-react";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
 import { PanneauFiche, BoutonEnTete, CarteFiche, GrilleInfos, TableauFiche } from "../vuesFiche";
 import Select from "../Select";
@@ -72,6 +77,23 @@ export function SelecteurTicket({ entries = [], sites = [], immat = "", onChoisi
 }
 
 // ---------------------------------------------------------------- Fiche ticket (§12)
+// Habillage de la fiche ouverte (v287, demande de David du 10/11/2026) : icônes de couleur ; le PDF reste celui des sections
+const D = (Icone, teinte) => ({ Icone, classe: TEINTE[teinte] });
+const ICONES_TYPE_TICKET = { panne: [AlertTriangle, "#C00000"], incident_pneu: [CircleDot, "#ED7D31"], accident: [ShieldAlert, "#7F1D1D"], evenement: [Flag, "#2F75B5"] };
+const DECO_SECTIONS = {
+  "Événement": D(Info, "bleu"), "Suivi du ticket": D(ListChecks, "indigo"), "Coûts": D(Banknote, "vert"),
+  "Demandes d'achat liées": D(ShoppingCart, "violet"), "Interventions rattachées": D(Wrench, "sarcelle"),
+};
+const decoSection = (t) => DECO_SECTIONS[t] || (t.startsWith("Pièces") ? D(Package, "orange") : {});
+const DECO_LIGNES = {
+  "N° de ticket": D(Hash, "bleu"), "N° d'OT": D(ClipboardList, "indigo"), "Type": D(Tag, "violet"), "Site": D(MapPin, "sarcelle"), "Matériel": D(Truck, "bleu"),
+  "Date et heure": D(CalendarClock, "ciel"), "Déclaré par": D(User, "ardoise"), "Module d'origine": D(Layers, "indigo"), "Description": D(MessageSquare, "ardoise"),
+  "État": D(Activity, "vert"), "Immobilisation": D(Clock, "rose"),
+  "Achats payés": D(Banknote, "vert"), "Sorties du stock": D(Package, "orange"), "Total imputé au ticket": D(Sigma, "bleu"), "Engagé (demandes en cours)": D(Hourglass, "ambre"),
+};
+// Informations déjà dans l'en-tête de la fiche : pas répétées dans « Événement »
+const DANS_EN_TETE = new Set(["N° de ticket", "Type", "Site", "Matériel", "Date et heure", "État", "Immobilisation"]);
+
 export function FicheTicket({ ticket, entries = [], demandes = [], session, onClose, onOuvrirDemande }) {
   const r = resumeTicket(ticket);
   const c = piecesEtCoutsTicket(ticket, demandes, entries);
@@ -93,17 +115,65 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
   return (
     <Panneau titre={`${r.numero} — ${r.immat}`} sousTitre={r.typeNom} onClose={onClose}
       actions={<BoutonEnTete onClick={() => exporterFiche({ titre: `Ticket ${r.numero}`, sousTitre: r.texte, rubrique: "TICKET", sections, nomFichier: r.numero, auteur: session?.nom })}><Download className="w-4 h-4" /> PDF</BoutonEnTete>}>
-      <section className="rounded-3xl bg-white border border-slate-200 border-t-[6px] shadow-sm p-4 space-y-3" style={{ borderTopColor: r.statut?.couleur || "#999" }}>
-        <div className="flex items-center gap-2 flex-wrap"><PastilleTicket statut={r.statut} />{duree != null && <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">Immobilisation {Math.floor(duree / 24)} j {duree % 24} h</span>}</div>
-        <p className="text-sm text-slate-700">{r.texte}</p>
-        <div className="grid grid-cols-3 gap-2">
-          {[["Achats payés", c.achats, "bg-slate-50 border-slate-200 text-slate-900"], ["Sorties du stock", c.sorties, "bg-slate-50 border-slate-200 text-slate-900"], ["Total", c.total, "bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white shadow-md"]].map(([l, v, cl]) => <div key={l} className={`rounded-2xl border p-2.5 ${cl}`}><div className="text-[10.5px] font-bold uppercase tracking-wide opacity-75">{l}</div><div className="font-black text-base leading-tight">{formatF(v)}</div></div>)}
-        </div>
-      </section>
-      {sections.map((s) => s.lignes ? (
-        <CarteFiche key={s.titre} titre={s.titre}><GrilleInfos items={s.lignes.filter(([, v]) => v)} /></CarteFiche>
+      {(() => {
+        const [IconeType, couleurType] = ICONES_TYPE_TICKET[ticket.type] || ICONES_TYPE_TICKET.evenement;
+        const puce = "inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 px-2 py-1 text-[11px] font-semibold";
+        return (
+          <section className="rounded-3xl bg-white border border-slate-200 border-t-[6px] shadow-sm p-4 space-y-3" style={{ borderTopColor: r.statut?.couleur || "#999" }}>
+            <div className="flex items-start gap-3">
+              <span aria-hidden className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0" style={{ background: `${couleurType}1A`, color: couleurType }}><IconeType className="w-6 h-6" /></span>
+              <div className="flex-1 min-w-0">
+                <div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{r.typeNom}</div>
+                <div className="font-mono font-black text-lg text-slate-900 leading-tight break-all">{r.numero}</div>
+                <div className="mt-1 flex items-center gap-2 flex-wrap"><PastilleTicket statut={r.statut} /></div>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {r.immat && <span className={puce}><Truck className="w-3.5 h-3.5 text-ls-blue-600" />{r.immat}</span>}
+              {r.site && <span className={puce}><MapPin className="w-3.5 h-3.5 text-teal-600" />{r.site}</span>}
+              {r.at && <span className={puce}><CalendarClock className="w-3.5 h-3.5 text-sky-600" />{dh(r.at)}</span>}
+              {duree != null && <span className="inline-flex items-center gap-1 rounded-lg bg-red-50 border border-red-200 text-red-800 px-2 py-1 text-[11px] font-bold"><Clock className="w-3.5 h-3.5" />Immobilisation {Math.floor(duree / 24)} j {duree % 24} h{ticket.statut === "termine" ? "" : " (en cours)"}</span>}
+            </div>
+            {ticket.description && (
+              <div className="flex gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-sm text-slate-800">
+                <MessageSquare className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" /><span className="min-w-0 break-words">{ticket.description}</span>
+              </div>
+            )}
+            <div className="grid grid-cols-3 gap-2">
+              {[["Achats payés", c.achats, "bg-emerald-50 border-emerald-100 text-emerald-900", Banknote], ["Sorties du stock", c.sorties, "bg-ls-orange-50 border-ls-orange-100 text-ls-orange-800", Package], ["Total", c.total, "bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white shadow-md", Sigma]].map(([l, v, cl, Ic]) => (
+                <div key={l} className={`rounded-2xl border p-2.5 ${cl}`}>
+                  <div className="flex items-start gap-1 text-[10px] font-bold uppercase tracking-wide leading-tight opacity-80"><Ic className="w-3.5 h-3.5 shrink-0" /><span className="min-w-0">{l}</span></div>
+                  <div className="font-black text-base leading-tight">{formatF(v)}</div>
+                </div>
+              ))}
+            </div>
+            {c.engage > 0 && <div className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-2 py-1 text-[11px] font-bold"><Hourglass className="w-3.5 h-3.5" />Engagé (demandes en cours) : {formatF(c.engage)}</div>}
+          </section>
+        );
+      })()}
+      {sections.map((s) => s.titre === "Suivi du ticket" ? (
+        <CarteFiche key={s.titre} titre={s.titre} compteur={chrono.length || null} {...decoSection(s.titre)}>
+          {chrono.length ? (
+            <ol className="relative ml-1">
+              {chrono.map((x, k) => (
+                <li key={k} className="relative pl-6 pb-3 last:pb-0">
+                  {k < chrono.length - 1 && <span aria-hidden className="absolute left-[7px] top-4 bottom-0 w-0.5 bg-indigo-100" />}
+                  <span aria-hidden className={`absolute left-0 top-1 w-4 h-4 rounded-full border-2 ${k === chrono.length - 1 ? "bg-indigo-600 border-indigo-600" : "bg-white border-indigo-400"}`} />
+                  <div className="text-sm font-bold text-slate-900">{ETAPES_CYCLE[x.etape] || x.etape}</div>
+                  <div className="text-[11px] text-slate-500">{dh(x.at)}{x.par?.nom ? ` · ${x.par.nom}` : ""}</div>
+                  {x.note && <div className="mt-0.5 text-xs text-slate-700 rounded-lg bg-slate-50 px-2 py-1">{x.note}</div>}
+                </li>
+              ))}
+            </ol>
+          ) : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Rien pour l'instant.</p>}
+        </CarteFiche>
+      ) : s.lignes ? (
+        (() => {
+          const l = s.lignes.filter(([k, v]) => v && !(s.titre === "Événement" && DANS_EN_TETE.has(k)) && !(s.titre === "Événement" && k === "Description"));
+          return l.length ? <CarteFiche key={s.titre} titre={s.titre} {...decoSection(s.titre)}><GrilleInfos items={l.map(([k, v]) => [k, v, DECO_LIGNES[k]])} /></CarteFiche> : null;
+        })()
       ) : (
-        <CarteFiche key={s.titre} titre={s.titre} compteur={s.tableau.body.length || null}>
+        <CarteFiche key={s.titre} titre={s.titre} compteur={s.tableau.body.length || null} {...decoSection(s.titre)}>
           {s.tableau.body.length ? <TableauFiche head={s.tableau.head} body={s.tableau.body}
             cellule={(x, i, j) => (j === 0 && s.titre.startsWith("Demandes") && onOuvrirDemande ? <button onClick={() => onOuvrirDemande(x)} className="font-mono font-bold text-ls-blue-700 underline">{x}</button> : x === "" || x == null ? "—" : x)} />
             : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Rien pour l'instant.</p>}
