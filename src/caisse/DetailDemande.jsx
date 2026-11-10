@@ -2,7 +2,9 @@
 import Select from "../Select";
 import Tableau from "../Tableau";
 import React, { useEffect, useState } from "react";
-import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare, Wallet, MapPin, CalendarDays, Truck, AlertTriangle, Repeat, ExternalLink, Inbox, Paperclip } from "lucide-react";
+import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare, Wallet, MapPin, CalendarDays, Truck, AlertTriangle, Repeat, ExternalLink, Inbox, Paperclip,
+  User, UserCheck, Smartphone, Layers, Store, Flag, ShieldAlert, ListChecks, ClipboardList, Camera, History, Users } from "lucide-react";
+import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { EnTeteFiche, EtapeFrise, Frise, GrilleInfos, HistoriqueFiche } from "../vuesFiche";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
@@ -74,14 +76,17 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     ...(d.recu?.photoArticles ? [{ ...d.recu.photoArticles, label: "Articles achetés" }] : []),
   ];
   const chauffeurs = chauffeursDemande(d);
+  // Icône de couleur devant chaque information (v284, demande de David du 10/11/2026)
+  const I = (Icone, teinte) => ({ Icone, classe: TEINTES_ETAPES[teinte] });
   const info = [
-    ["Bénéficiaire", d.benef], ["Numéro Wave", d.wave || ((d.lignes || []).some((l) => l.wave) ? "sur chaque ligne" : "—")], ["Exécutant du paiement", d.executantNom || "—"], ["Mode", d.mode || "—"],
-    ["Demande formulée par", d.demandeur?.nom || "—"], ["Service · poste", `${d.service} · ${d.poste || t.poste}`],
-    ["Camion(s) / engin(s)", listeCamions(d).length ? listeCamions(d).map((c) => (getEngin(c) ? `${c} (${getEngin(c).marque})` : c)).join(", ") : "—"], ["Palier", d.palier || ""],
-    ["Fournisseur / prestataire", d.fournisseur || "— manquant"],
-    chauffeurs.length > 0 && [chauffeurs.length > 1 ? "Chauffeurs concernés" : (d.chauffeur ? (/^hse/i.test(d.service || "") ? "Chauffeur concerné" : "Chauffeur présent sur le camion") : "Chauffeur concerné"), chauffeurs.join(", ")],
-    d.posteHse && ["Poste de dépense HSE", d.posteHse],
-    d.modele && ["Véhicule", d.modele], d.cause && ["Cause", d.cause], d.devis && ["Devis comparés", d.devis],
+    ["Bénéficiaire", d.benef, I(User, "sarcelle")], ["Numéro Wave", d.wave || ((d.lignes || []).some((l) => l.wave) ? "sur chaque ligne" : "—"), I(Smartphone, "ciel")],
+    ["Exécutant du paiement", d.executantNom || "—", I(UserCheck, "vert")], ["Mode", d.mode || "—", I(Wallet, "violet")],
+    ["Demande formulée par", d.demandeur?.nom || "—", I(User, "ardoise")], ["Service · poste", `${d.service} · ${d.poste || t.poste}`, I(Layers, "indigo")],
+    ["Camion(s) / engin(s)", listeCamions(d).length ? listeCamions(d).map((c) => (getEngin(c) ? `${c} (${getEngin(c).marque})` : c)).join(", ") : "—", I(Truck, "bleu")], ["Palier", d.palier || "", I(Flag, "ambre")],
+    ["Fournisseur / prestataire", d.fournisseur || "— manquant", I(Store, d.fournisseur ? "orange" : "rose")],
+    chauffeurs.length > 0 && [chauffeurs.length > 1 ? "Chauffeurs concernés" : (d.chauffeur ? (/^hse/i.test(d.service || "") ? "Chauffeur concerné" : "Chauffeur présent sur le camion") : "Chauffeur concerné"), chauffeurs.join(", "), I(UserCheck, "sarcelle")],
+    d.posteHse && ["Poste de dépense HSE", d.posteHse, I(ShieldAlert, "rose")],
+    d.modele && ["Véhicule", d.modele, I(Truck, "bleu")], d.cause && ["Cause", d.cause, I(AlertTriangle, "rose")], d.devis && ["Devis comparés", d.devis, I(FileText, "violet")],
   ].filter(Boolean);
 
   return (
@@ -214,7 +219,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         </div>
       )}
 
-      <Carte titre="Circuit">
+      <Carte titre="Circuit" Icone={ListChecks} classe={TEINTES_ETAPES.bleu}>
         <Frise>
           {(d.circuit || []).map((s, i) => {
             const etat = s.fait ? "fait" : d.statut === "attente" && i === d.etape ? "encours" : d.statut === "refuse" && i === d.etape ? "refuse" : "";
@@ -238,7 +243,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       </Carte>
 
       {d.proformas?.length > 0 && (
-        <Carte titre={`Proformas (${d.proformas.length})`}>
+        <Carte titre={`Proformas (${d.proformas.length})`} Icone={FileText} classe={TEINTES_ETAPES.violet}>
           <ul className="space-y-2">
             {d.proformas.map((p, i) => (
               <li key={p.id || i}>
@@ -260,7 +265,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         </Carte>
       )}
 
-      <Carte titre={`Détail (${(d.lignes || []).length} ligne${(d.lignes || []).length > 1 ? "s" : ""})`}>
+      <Carte titre={`Détail (${(d.lignes || []).length} ligne${(d.lignes || []).length > 1 ? "s" : ""})`} Icone={Receipt} classe={TEINTES_ETAPES.orange}>
         {/* Tableau commun (v276) : en-tête, lignes alternées, défilement sur téléphone */}
         <Tableau lignes={d.lignes || []} cle={(l, i) => i} vide="Aucune ligne." largeurMin={avecEngins ? 420 : 300}
           colonnes={[
@@ -279,7 +284,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       </Carte>
 
       {d.groupe?.length > 0 && (
-        <Carte titre={d.groupe.some((p) => p.lib) ? `Détail du transport (${d.groupe.length} ligne${d.groupe.length > 1 ? "s" : ""})` : `Paiement groupé (${d.groupe.length} personnes)`}>
+        <Carte titre={d.groupe.some((p) => p.lib) ? `Détail du transport (${d.groupe.length} ligne${d.groupe.length > 1 ? "s" : ""})` : `Paiement groupé (${d.groupe.length} personnes)`} Icone={d.groupe.some((p) => p.lib) ? Truck : Users} classe={TEINTES_ETAPES.sarcelle}>
           <Tableau lignes={d.groupe} cle={(p, i) => i} largeurMin={d.groupe.some((p) => p.lib) ? 460 : 320}
             colonnes={[
               ...(d.groupe.some((x) => x.lib) ? [{ titre: "Libellé", rendu: (p) => p.lib || "—" }] : []),
@@ -290,7 +295,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         </Carte>
       )}
 
-      <Carte titre="Informations">
+      <Carte titre="Informations" Icone={ClipboardList} classe={TEINTES_ETAPES.bleu}>
         <GrilleInfos items={info} />
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 empty:hidden">
           {d.beneficiaires?.length > 0 && (
@@ -305,7 +310,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         </dl>
       </Carte>
 
-      <Carte titre={`Photos (${toutesPhotos.length})`}>
+      <Carte titre={`Photos (${toutesPhotos.length})`} Icone={Camera} classe={TEINTES_ETAPES.ciel}>
         {toutesPhotos.length ? (
           <div className="grid grid-cols-3 gap-2">
             {toutesPhotos.map((p, i) => (
@@ -318,7 +323,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         ) : <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-xs text-slate-500"><Inbox className="w-6 h-6 mx-auto text-slate-300 mb-1" />Aucune photo.</p>}
       </Carte>
 
-      <Carte titre="Historique">
+      <Carte titre="Historique" Icone={History} classe={TEINTES_ETAPES.ardoise}>
         <HistoriqueFiche lignes={[...(d.histo || [])].reverse().map((h) => ({ quand: formatDateHeure(h.at), titre: h.action, par: h.by?.nom || "—", note: h.note }))} />
       </Carte>
 

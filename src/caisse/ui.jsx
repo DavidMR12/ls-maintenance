@@ -94,10 +94,13 @@ export function Champ({ label, requis, children, className = "" }) {
   );
 }
 
-export function Carte({ titre, children, className = "" }) {
+/** Carte de section ; `Icone` + `classe` (facultatifs, v284) : icône de couleur devant le titre */
+export function Carte({ titre, children, className = "", Icone, classe = "" }) {
   return (
     <section className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3 ${className}`}>
-      {titre && <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />{titre}</h3>}
+      {titre && <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700">
+        {Icone ? <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${classe}`}><Icone className="w-4 h-4" /></span>
+          : <span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />}{titre}</h3>}
       {children}
     </section>
   );
