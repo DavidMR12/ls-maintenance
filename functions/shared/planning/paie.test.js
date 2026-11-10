@@ -36,3 +36,21 @@ describe("synthèse de paie arrêtée le 24", () => {
     expect(csv[1]).toBe("ALPHA;Chauffeur;Tongon;2;0;-1;1;0;0;0;0;0");
   });
 });
+
+describe("synthèse arrêtée la veille de la paie ; « du 20 au 20 » dès décembre 2026 (David, 10/11/2026)", async () => {
+  const { periodePaie, joursPaie, prevusApresArret: prevus, peutArreter: peut } = await import("./paie.js");
+  it("périodes, jour de paie, arrêt la veille", () => {
+    expect(periodePaie("2026-11")).toEqual({ debut: "2026-11-01", fin: "2026-11-30", paie: "2026-11-25", arret: "2026-11-24" });
+    expect(periodePaie("2026-12")).toEqual({ debut: "2026-12-01", fin: "2026-12-19", paie: "2026-12-20", arret: "2026-12-19" });
+    expect(periodePaie("2027-01")).toEqual({ debut: "2026-12-20", fin: "2027-01-19", paie: "2027-01-20", arret: "2027-01-19" });
+    expect(joursPaie("2027-01")).toHaveLength(31);
+    expect(peut("2027-01", "2027-01-18")).toMatch(/veille de la paie, à partir du 19\/01\/2027/);
+    expect(peut("2027-01", "2027-01-19")).toBeNull();
+  });
+  it("à partir de décembre, plus aucun jour prévu après l'arrêt ; jours de la période comptés sur deux mois", () => {
+    expect(prevus({}, "2026-12")).toEqual({});
+    const cases = { A: { "2026-12-20": J("J"), "2026-12-31": J("J"), "2027-01-19": J("J"), "2027-01-20": J("J") } };
+    const l = lignesSynthese([{ cle: "A", nom: "ALPHA" }], (k) => cases[k] || {}, "2027-01", null);
+    expect(l[0]).toMatchObject({ aPayer: 3, presencePrevue: 0 });
+  });
+});

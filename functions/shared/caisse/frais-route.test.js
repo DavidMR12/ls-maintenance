@@ -72,3 +72,11 @@ describe("frais de route : chauffeurs seulement (David, 10/11/2026)", () => {
     expect(texteNonChauffeursRoute(["YAO PAUL"])).toMatch(/^Frais de route réservés aux chauffeurs .* YAO PAUL n'est pas chauffeur/);
   });
 });
+
+describe("prestation de service : immatriculation facultative (David, 10/11/2026)", () => {
+  it("pas d'immatriculation exigée pour une prestation, toujours exigée pour les autres demandes de la Maintenance", () => {
+    const l = [nettoyerLigne({ lib: "Main-d'oeuvre soudure", mt: 15000 }, "maintenance")];
+    expect(controle({ type: "prestation", service: "Maintenance", lignes: l }).ko).toEqual([]);
+    expect(controle({ type: "carburant", service: "Maintenance", lignes: l }).ko[0]).toMatch(/Immatriculation obligatoire/);
+  });
+});

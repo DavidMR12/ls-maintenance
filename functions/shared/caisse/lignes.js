@@ -147,7 +147,8 @@ export function controlerLignes(v, autres, { ok, ko, warn }) {
     });
     return;
   }
-  if (sorte === "pieces" || sorte === "maintenance") {
+  // Prestation de service : immatriculation facultative (David, 10/11/2026)
+  if ((sorte === "pieces" || sorte === "maintenance") && v.type !== "prestation") {
     const sans = lignes.map((l, i) => (enginDeLigne(l) ? null : i + 1)).filter(Boolean);
     if (sans.length) ko(`Immatriculation obligatoire sur chaque ligne (ligne${sans.length > 1 ? "s" : ""} ${sans.join(", ")})`);
   }

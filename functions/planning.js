@@ -6,7 +6,7 @@
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { lignesSynthese, peutArreter, moisPrecedent, arretPaie } from "./shared/planning/paie.js";
+import { lignesSynthese, peutArreter, moisPrecedent, arretPaie, periodePaie } from "./shared/planning/paie.js";
 import { lireSanctions } from "./sanctions-blocage.js";
 import { sanctionLe } from "./shared/rh/sanctions.js";
 import { journeeReprise, appliquerPointage, inscriptionDepuisPointage, ficheDe, JOURS_REPRISE } from "./shared/planning/depuis-pointage.js";
@@ -298,12 +298,12 @@ async function arreterSynthesePaie(request) {
     .map((p) => ({ cle: clePlanning(p.nom), nom: p.nom, poste: POSTES_PLANNING[p.poste] || p.poste || "", site: p.site || "" }));
   // Personnes retirées mais présentes dans la grille du mois : gardées (jours travaillés à payer)
   const connues = new Set(personnes.map((p) => p.cle));
-  const lignesMois = (await db().collection("planning_lignes").where("mois", "==", mois).get()).docs.map((d) => d.data());
+  const lignesMois = (await db().collection("planning_lignes").where("mois", "in", [prec, mois]).get()).docs.map((d) => d.data());
   for (const l of lignesMois) if (!connues.has(l.cle)) { connues.add(l.cle); personnes.push({ cle: l.cle, nom: l.nom, poste: "", site: "" }); }
   const lignes = lignesSynthese(personnes, (cle) => cases.get(cle) || {}, mois, precedente.exists ? precedente.data() : null);
   const now = Date.now();
   await ref.set({
-    mois, arreteLe: aujourdhui, jourArret: arretPaie(mois), at: now, par: signature(u), lignes, precedenteArretee: precedente.exists,
+    mois, arreteLe: aujourdhui, jourArret: arretPaie(mois), periode: periodePaie(mois), at: now, par: signature(u), lignes, precedenteArretee: precedente.exists,
     histo: [...(deja.exists ? deja.data().histo || [] : []), { at: now, par: signature(u), action: deja.exists ? "Nouvel arrêt" : "Synthèse arrêtée", note: motif, personnes: lignes.length }],
   });
   return { ok: true, personnes: lignes.length };

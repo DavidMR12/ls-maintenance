@@ -472,7 +472,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               }} />
           )}
           {sorte === "admin" && <p className="text-xs text-slate-500">Une ligne par personne : date, bénéficiaire, transport ou ration, montant.</p>}
-          {sorte === "maintenance" && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le camion ou l’engin concerné (ou « Équipement sans immatriculation » : Karcher, groupe électrogène…), puis le montant.</p>}
+          {sorte === "maintenance" && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le camion ou l’engin concerné{f.type === "prestation" ? " (facultatif pour une prestation de service)" : " (ou « Équipement sans immatriculation » : Karcher, groupe électrogène…)"}, puis le montant.</p>}
           {carburant && <p className="text-xs text-slate-500">Sur chaque ligne : le libellé, le chauffeur qui reçoit le carburant (s’il s’agit d’un chauffeur), puis le montant.</p>}
           {f.lignes.map((l, i) => (pieces
             ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />

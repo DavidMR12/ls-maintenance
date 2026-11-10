@@ -9,7 +9,7 @@ it("service Maintenance : un équipement sans immatriculation est accepté, une 
   controlerLignes(v, [], { ok: () => {}, ko: (m) => ko.push(m), warn: () => {} });
   expect(v.lignes[0].engin).toBe("SANS IMMATRICULATION");
   expect(ko).toEqual([]);
-  controlerLignes({ ...v, lignes: [{ lib: "Dépannage", mt: 1 }] }, [], { ok: () => {}, ko: (m) => ko.push(m), warn: () => {} });
+  controlerLignes({ ...v, type: "lavage", lignes: [{ lib: "Dépannage", mt: 1 }] }, [], { ok: () => {}, ko: (m) => ko.push(m), warn: () => {} });
   expect(ko[0]).toMatch(/Immatriculation obligatoire/);
 });
 

@@ -13,7 +13,7 @@ import { BadgeCode, couleurCode } from "./GrilleMois";
 import { Tuile, FenetreListeTuile } from "./TableauBordPlanning";
 import { commandePlanning, suivreSynthesePaie } from "./planning-service";
 import { messageErreur } from "../session";
-import { peutArreter, arretPaie, csvSynthesePaie } from "../../functions/shared/planning/paie.js";
+import { peutArreter, periodePaie, csvSynthesePaie } from "../../functions/shared/planning/paie.js";
 
 const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
 const OR = "#C99A1A"; const ROUGE = "#C8322B";
@@ -129,7 +129,7 @@ export function EffectifSites({ plan, personnes, jour, sites, site, onSite }) {
 }
 
 /** Jours de présence et de repos du mois (base de la paie) */
-/** Synthèse de paie arrêtée le 24 (option B, 10/11/2026) : bandeau, arrêt, export du fichier arrêté */
+/** Synthèse de paie arrêtée la veille de la paie (option B, 10/11/2026) : bandeau, arrêt, export du fichier arrêté */
 function SynthesePaie({ mois, gere, onExporter, onToast }) {
   const [syn, setSyn] = useState(null);
   const [motif, setMotif] = useState("");
@@ -138,7 +138,9 @@ function SynthesePaie({ mois, gere, onExporter, onToast }) {
   const aujourdhui = new Date().toISOString().slice(0, 10);
   const refus = peutArreter(mois, aujourdhui);
   const jj = (d) => d.split("-").reverse().join("/");
-  const fin = joursDuMois(mois).at(-1);
+  const per = periodePaie(mois);
+  const lendemain = new Date(Date.parse(`${per.arret}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+  const apres = per.fin > per.arret ? ` Les jours du ${jj(lendemain)} au ${jj(per.fin)} y sont comptés d'après le planning prévu ; l'écart est repris sur la paie du mois suivant.` : "";
   const arreter = async () => {
     setEnvoi(true);
     try { const r = await commandePlanning("arreterSynthesePaie", { mois, motif }); onToast?.(`✅ Synthèse arrêtée (${r.personnes} personnes)`); setMotif(""); }
@@ -151,10 +153,10 @@ function SynthesePaie({ mois, gere, onExporter, onToast }) {
     <div className={`rounded-2xl border p-3 text-sm space-y-2 ${syn ? "border-emerald-300 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
       <div className="font-black text-slate-800">Synthèse de paie — {mois.split("-").reverse().join("/")}</div>
       {syn ? (
-        <p>Arrêtée le <b>{jj(syn.arreteLe)}</b> par <b>{syn.par?.nom}</b> ({syn.lignes.length} personnes). Les jours du {jj(arretPaie(mois)).slice(0, 5)} au {jj(fin)} y sont comptés d'après le planning prévu ; l'écart sera repris sur la paie du mois suivant.
+        <p>Période du <b>{jj(per.debut)}</b> au <b>{jj(per.fin)}</b>, arrêtée le <b>{jj(syn.arreteLe)}</b> par <b>{syn.par?.nom}</b> ({syn.lignes.length} personnes).{apres}
           {syn.precedenteArretee ? ` Écarts du mois précédent repris : ${ecarts.length} personne(s).` : " Pas de synthèse arrêtée le mois précédent : aucun écart repris."}</p>
       ) : (
-        <p>Les salaires se paient à partir du 25 : la RAF ou la RH arrête la synthèse <b>le {jj(arretPaie(mois))}</b>. Les jours du 25 à la fin du mois seront comptés d'après le planning prévu.</p>
+        <p>Période de paie du <b>{jj(per.debut)}</b> au <b>{jj(per.fin)}</b>, paie le {jj(per.paie)} : la RAF ou la RH arrête la synthèse la veille, <b>le {jj(per.arret)}</b>.{apres}</p>
       )}
       <div className="flex flex-wrap gap-2">
         {syn && <button onClick={() => onExporter(csvSynthesePaie(syn.lignes), `synthese-paie-${mois}.csv`)} className="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-600 text-white font-black text-xs flex items-center gap-1.5 shadow"><Download className="w-4 h-4" /> Exporter la synthèse arrêtée (CSV)</button>}
