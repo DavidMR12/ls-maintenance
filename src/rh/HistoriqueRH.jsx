@@ -4,7 +4,8 @@
 // Lu par le serveur dans le Pointage, la Caisse et la Maintenance (historiqueSalarieRH) : aucune double saisie.
 // =============================================================
 import React, { useMemo, useState } from "react";
-import { Download, RefreshCw } from "lucide-react";
+import { Download, RefreshCw, ScrollText } from "lucide-react";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Tableau, { Pastille } from "../Tableau";
 import FicheActivite from "../FicheActivite";
 import Select from "../Select";
@@ -84,14 +85,14 @@ export function HistoriqueSalarie({ matricule, nom, onToast }) {
 
   if (!h) {
     return (
-      <Carte titre="Historique complet (pointages, sommes reçues, dépenses)">
+      <Carte titre="Historique complet (pointages, sommes reçues, dépenses)" Icone={ScrollText} classe={TEINTE.violet}>
         <p className="text-xs text-slate-600 mb-2">Repris automatiquement du Pointage, de la Caisse et de la Maintenance, sur les 12 derniers mois. La consultation est inscrite au journal d'audit.</p>
         <button onClick={charger} disabled={charge} className="w-full py-2.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{charge ? "Chargement…" : "Afficher l'historique"}</button>
       </Carte>
     );
   }
   return (
-    <Carte titre="Historique complet">
+    <Carte titre="Historique complet" Icone={ScrollText} classe={TEINTE.violet}>
       <div className="flex gap-2 mb-3">
         <Select value={mois} onChange={(e) => setMois(e.target.value)} className={classeChamp} aria-label="Mois">
           <option value="">Les 12 derniers mois (depuis le {jourFr(h.depuis)})</option>

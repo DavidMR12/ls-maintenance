@@ -7,6 +7,10 @@
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, Search, FileText, Eye, Check, X, Upload, History, Archive, ChevronLeft, AlertTriangle, User, Download } from "lucide-react";
+import {
+  FileSignature, ClipboardCheck, FolderOpen, GraduationCap, ShieldCheck, Briefcase, Phone, CalendarCheck, Hourglass, CircleCheck, CircleAlert, Users,
+} from "lucide-react";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, telechargerCsv } from "../caisse/ui";
@@ -27,6 +31,10 @@ import { lireXlsx, lireCsv } from "./lireXlsx";
 
 const pad = (n) => String(n).padStart(2, "0");
 const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+// Habillage de la fiche ouverte (v291, demande de David du 10/11/2026) : icônes de couleur par rubrique et par état
+const ICONES_RUBRIQUE = { identite: [User, "bleu"], qualifications: [GraduationCap, "violet"], contrat: [Briefcase, "orange"], permis: [ShieldCheck, "sarcelle"], autres: [FolderOpen, "ardoise"] };
+const BORD_ETAT = { a_verifier: "border-l-amber-400", valide: "border-l-emerald-500", rejete: "border-l-slate-300", expire: "border-l-red-500", remplace: "border-l-slate-200", archive: "border-l-slate-200" };
+const PUCE_ETAT = { a_verifier: "bg-amber-100 text-amber-700", valide: "bg-emerald-100 text-emerald-700", rejete: "bg-slate-200 text-slate-600", expire: "bg-red-100 text-red-700", remplace: "bg-slate-100 text-slate-500", archive: "bg-slate-100 text-slate-500" };
 const COULEUR_ETAT = {
   a_verifier: "bg-amber-100 text-amber-900", valide: "bg-emerald-100 text-emerald-800", rejete: "bg-slate-200 text-slate-700",
   expire: "bg-red-600 text-white", remplace: "bg-slate-100 text-slate-500", archive: "bg-slate-100 text-slate-500",
@@ -209,18 +217,25 @@ function BlocContrat({ s, onToast }) {
   const etat = etatContrat(k, jour);
   const j = joursAvantFin(k, jour);
   return (
-    <Carte titre="Contrat de travail">
+    <Carte titre="Contrat de travail" Icone={FileSignature} classe={TEINTE.violet}>
       {k ? (
-        <div className="text-sm space-y-1">
-          <div className="flex flex-wrap items-center gap-2"><b>{TYPES_CONTRAT[k.type] || "Type non précisé"}</b><Etiquette classe={ETATS_CONTRAT[etat].couleur}>{ETATS_CONTRAT[etat].libelle}</Etiquette></div>
-          <div>Début : <b>{jourFr(k.debut)}</b>{k.fin ? <> · Fin : <b>{jourFr(k.fin)}</b>{j != null && j >= 0 ? ` (dans ${j} jour${j > 1 ? "s" : ""})` : j != null ? ` (échu depuis ${-j} jour${-j > 1 ? "s" : ""})` : ""}</> : ""}</div>
-          {k.fonction && <div className="text-slate-600">Fonction au contrat : {k.fonction}</div>}
-          {s.telephone && <div className="text-slate-600">Contact : {s.telephone}</div>}
-          {k.observation && <div className="text-amber-800 text-xs">⚠ {k.observation}</div>}
+        <div className="text-sm space-y-2">
+          <div className="flex flex-wrap items-center gap-2"><span className="px-2.5 py-1 rounded-lg bg-violet-600 text-white text-xs font-black">{TYPES_CONTRAT[k.type] || "Type non précisé"}</span><Etiquette classe={ETATS_CONTRAT[etat].couleur}>{ETATS_CONTRAT[etat].libelle}</Etiquette></div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 flex gap-2"><span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE.vert}`}><CalendarCheck className="w-4 h-4" /></span>
+              <div className="min-w-0"><div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Début</div><div className="font-bold text-slate-900">{jourFr(k.debut)}</div></div></div>
+            <div className={`rounded-xl border px-3 py-2 flex gap-2 ${j != null && j < 0 ? "bg-red-50 border-red-200" : j != null && j <= 30 ? "bg-amber-50 border-amber-200" : "bg-slate-50 border-slate-100"}`}>
+              <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${j != null && j < 0 ? TEINTE.rose : TEINTE.ambre}`}><Hourglass className="w-4 h-4" /></span>
+              <div className="min-w-0"><div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Fin</div><div className="font-bold text-slate-900">{k.fin ? jourFr(k.fin) : "Sans fin"}</div>
+                {k.fin && j != null && <div className={`text-[11px] font-bold ${j < 0 ? "text-red-700" : j <= 30 ? "text-amber-800" : "text-slate-500"}`}>{j >= 0 ? `dans ${j} jour${j > 1 ? "s" : ""}` : `échu depuis ${-j} jour${-j > 1 ? "s" : ""}`}</div>}</div></div>
+            {k.fonction && <div className="col-span-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 flex gap-2"><span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE.indigo}`}><Briefcase className="w-4 h-4" /></span>
+              <div className="min-w-0"><div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Fonction au contrat</div><div className="font-bold text-slate-900 break-words">{k.fonction}</div></div></div>}
+          </div>
+          {k.observation && <div className="flex gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900"><AlertTriangle className="w-4 h-4 shrink-0" /><span className="min-w-0">{k.observation}</span></div>}
           <div className="text-[11px] text-slate-500">La Direction et les RH sont prévenus 5 jours avant la fin du contrat.</div>
         </div>
-      ) : s.communautaire ? <p className="text-sm text-teal-800"><b>Chauffeur communautaire</b> : recruté au village de l'exploitation, sans contrat de travail.</p>
-        : <p className="text-sm text-slate-500">Contrat non renseigné.</p>}
+      ) : s.communautaire ? <p className="flex gap-2 rounded-xl bg-teal-50 border border-teal-200 px-3 py-2 text-sm text-teal-900"><Users className="w-4 h-4 shrink-0 mt-0.5" /><span><b>Chauffeur communautaire</b> : recruté au village de l'exploitation, sans contrat de travail.</span></p>
+        : <p className="rounded-xl border-2 border-dashed border-slate-200 px-3 py-2 text-sm text-slate-500">Contrat non renseigné.</p>}
       <button onClick={() => setModif(true)} className="mt-2 px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">{k ? "Modifier le contrat" : "Renseigner le contrat"}</button>
       {modif && <FenetreContrat s={s} onToast={onToast} onClose={() => setModif(false)} />}
     </Carte>
@@ -389,9 +404,9 @@ function LignePiece({ p, referentiel, gestion, onToast, onNouvelleVersion, versi
   const [voirVersions, setVoirVersions] = useState(false);
   const [numero, setNumero] = useState("");
   return (
-    <div className="py-2 border-b border-slate-100 last:border-0 text-sm space-y-1">
+    <div className={`rounded-xl border border-slate-200 border-l-4 ${BORD_ETAT[etat] || "border-l-slate-200"} bg-white p-2.5 text-sm space-y-1.5`}>
       <div className="flex items-start gap-2">
-        <FileText className="w-4 h-4 mt-0.5 text-slate-400 shrink-0" />
+        <span aria-hidden className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${PUCE_ETAT[etat] || "bg-slate-100 text-slate-500"}`}>{etat === "valide" ? <CircleCheck className="w-4 h-4" /> : etat === "expire" ? <CircleAlert className="w-4 h-4" /> : <FileText className="w-4 h-4" />}</span>
         <div className="flex-1 min-w-0">
           <div className="font-bold text-slate-900">{p.titre || p.libelleType} {p.version > 1 && <span className="text-xs text-slate-500">v{p.version}</span>}</div>
           <div className="text-xs text-slate-600">
@@ -404,7 +419,7 @@ function LignePiece({ p, referentiel, gestion, onToast, onNouvelleVersion, versi
         </div>
         <Etiquette classe={COULEUR_ETAT[etat] || "bg-slate-100"}>{STATUTS_PIECE[etat] || etat}</Etiquette>
       </div>
-      <div className="flex flex-wrap gap-1.5 pl-6">
+      <div className="flex flex-wrap gap-1.5 pl-10">
         <button onClick={() => ouvrir(onToast, p.id)} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm text-xs font-bold flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Ouvrir</button>
         {gestion && p.statut === "a_verifier" && <>
           <button onClick={() => lancer(onToast, "verifierPieceRH", { id: p.id, decision: "valide" }, "Pièce validée")} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm text-xs font-bold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Valider</button>
@@ -414,7 +429,7 @@ function LignePiece({ p, referentiel, gestion, onToast, onNouvelleVersion, versi
         {gestion && enVigueur(p) && <button onClick={() => setDecision("archive")} className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><Archive className="w-3.5 h-3.5" /> Archiver</button>}
         {versions.length > 0 && <button onClick={() => setVoirVersions(!voirVersions)} className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><History className="w-3.5 h-3.5" /> {versions.length} version(s) précédente(s)</button>}
       </div>
-      {voirVersions && <div className="pl-6 border-l-2 border-slate-200 ml-2">{versions.map((x) => <LignePiece key={x.id} p={x} referentiel={referentiel} gestion={false} onToast={onToast} />)}</div>}
+      {voirVersions && <div className="pl-3 border-l-2 border-slate-200 ml-4 space-y-1.5">{versions.map((x) => <LignePiece key={x.id} p={x} referentiel={referentiel} gestion={false} onToast={onToast} />)}</div>}
       {decision && <FenetreMotifRH titre={decision === "archive" ? "Archiver la pièce" : "Rejeter la pièce"} onClose={() => setDecision(null)}
         onValider={(motif) => lancer(onToast, decision === "archive" ? "archiverPieceRH" : "verifierPieceRH", { id: p.id, decision: "rejete", motif }, decision === "archive" ? "Pièce archivée" : "Pièce rejetée")} />}
     </div>
@@ -493,7 +508,7 @@ function PiecesParRubrique({ siennes, referentiel, gestion, onToast, onNouvelleV
     const ps = actuelles.filter((p) => p.rubrique === r).sort((a, b) => (enVigueur(b) - enVigueur(a)) || (b.depot?.at || 0) - (a.depot?.at || 0));
     if (!ps.length) return null;
     return (
-      <Carte key={r} titre={titre}>
+      <Carte key={r} titre={`${titre} (${ps.length})`} Icone={(ICONES_RUBRIQUE[r] || ICONES_RUBRIQUE.autres)[0]} classe={TEINTE[(ICONES_RUBRIQUE[r] || ICONES_RUBRIQUE.autres)[1]]}>
         {ps.map((p) => <LignePiece key={p.id} p={p} referentiel={referentiel} gestion={gestion} onToast={onToast} onNouvelleVersion={onNouvelleVersion} versions={versionsDe(p)} />)}
       </Carte>
     );
@@ -517,16 +532,23 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
       <EnTeteFiche Icone={User} surTitre={`${GROUPES_RH[s.groupe] || s.groupe || "Salarié"}${s.statut === "sorti" ? " · SORTI(E)" : ""}`} numero={s.matricule}
         montant={`${c.ok} / ${c.obligatoires}`} montantLibelle="Pièces" couleur={s.statut === "sorti" ? "#7F7F7F" : c.complet ? "#00B050" : c.manquantes.length || c.expirees.length ? "#DC2626" : "#ED7D31"}
         titre={s.nom} meta={[s.poste || "Poste non renseigné", s.dateEntree && `Entré(e) le ${formatJour(s.dateEntree)}`, `Compte : ${compte ? compte.nom : s.uid ? "rattaché" : "aucun"}`]}>
+        <div className="flex flex-wrap gap-1.5">
+          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold ${ETATS_CONTRAT[etatContrat(s.contrat || null, jour)]?.couleur || "bg-slate-100 text-slate-600"}`}><FileSignature className="w-3.5 h-3.5" />{s.communautaire && !s.contrat ? "Communautaire" : ETATS_CONTRAT[etatContrat(s.contrat || null, jour)]?.libelle}</span>
+          {s.telephone && <a href={`tel:${s.telephone}`} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 text-teal-800 text-xs font-bold"><Phone className="w-3.5 h-3.5" />{s.telephone}</a>}
+        </div>
         <button onClick={() => setModif(true)} className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm hover:bg-slate-50 text-slate-700 text-xs font-bold">Modifier la fiche</button>
       </EnTeteFiche>
       <BlocContrat s={s} onToast={onToast} />
-      <Carte titre={`Pièces obligatoires : ${c.ok} / ${c.obligatoires}`}>
-        <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${c.complet ? "bg-emerald-500" : "bg-ls-orange-500"}`} style={{ width: `${c.obligatoires ? Math.min(100, (c.ok / c.obligatoires) * 100) : 100}%` }} /></div>
-        {c.complet ? <p className="text-sm text-emerald-700 font-bold">Dossier complet.</p> : (
+      <Carte titre={`Pièces obligatoires : ${c.ok} / ${c.obligatoires}`} Icone={ClipboardCheck} classe={c.complet ? TEINTE.vert : TEINTE.orange}>
+        <div className="flex items-center gap-3">
+          <div className="flex-1 h-3 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full bg-gradient-to-r ${c.complet ? "from-emerald-500 to-emerald-400" : "from-ls-orange-600 to-ls-orange-400"}`} style={{ width: `${c.obligatoires ? Math.min(100, (c.ok / c.obligatoires) * 100) : 100}%` }} /></div>
+          <span className={`text-sm font-black tabular-nums ${c.complet ? "text-emerald-700" : "text-ls-orange-700"}`}>{c.obligatoires ? Math.round(Math.min(100, (c.ok / c.obligatoires) * 100)) : 100} %</span>
+        </div>
+        {c.complet ? <p className="flex items-center gap-1.5 text-sm text-emerald-700 font-bold"><CircleCheck className="w-4 h-4" />Dossier complet.</p> : (
           <div className="text-sm space-y-1.5">
-            {c.manquantes.length > 0 && <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2"><b className="text-red-700">Manquantes :</b> {c.manquantes.map((t) => t.libelle).join(", ")}</div>}
-            {c.aVerifier.length > 0 && <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2"><b className="text-amber-700">À vérifier :</b> {c.aVerifier.map((t) => t.libelle).join(", ")}</div>}
-            {c.expirees.length > 0 && <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2"><b className="text-red-700">Expirées :</b> {c.expirees.map((t) => t.libelle).join(", ")}</div>}
+            {c.manquantes.length > 0 && <div className="flex gap-2 rounded-xl bg-red-50 border border-red-200 border-l-4 border-l-red-500 px-3 py-2"><CircleAlert className="w-4 h-4 text-red-600 shrink-0 mt-0.5" /><span className="min-w-0"><b className="text-red-700">Manquantes ({c.manquantes.length}) :</b> {c.manquantes.map((t) => t.libelle).join(", ")}</span></div>}
+            {c.aVerifier.length > 0 && <div className="flex gap-2 rounded-xl bg-amber-50 border border-amber-200 border-l-4 border-l-amber-400 px-3 py-2"><Hourglass className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" /><span className="min-w-0"><b className="text-amber-700">À vérifier ({c.aVerifier.length}) :</b> {c.aVerifier.map((t) => t.libelle).join(", ")}</span></div>}
+            {c.expirees.length > 0 && <div className="flex gap-2 rounded-xl bg-red-50 border border-red-200 border-l-4 border-l-red-500 px-3 py-2"><AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" /><span className="min-w-0"><b className="text-red-700">Expirées ({c.expirees.length}) :</b> {c.expirees.map((t) => t.libelle).join(", ")}</span></div>}
           </div>
         )}
         <button onClick={() => setDepot({})} className="mt-2 w-full py-2.5 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Ajouter une pièce</button>
@@ -534,7 +556,7 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
       <PiecesParRubrique siennes={siennes} referentiel={referentiel} gestion onToast={onToast} onNouvelleVersion={(p) => setDepot(p)} />
       <HistoriqueSalarie key={s.matricule} matricule={s.matricule} nom={s.nom} onToast={onToast} />
       <TracabiliteSalarie matricule={s.matricule} onToast={onToast} />
-      <Carte titre="Historique de la fiche">
+      <Carte titre="Historique de la fiche" Icone={History} classe={TEINTE.ardoise}>
         <HistoriqueFiche lignes={(s.histo || []).slice().reverse().map((h) => ({ quand: formatDateHeure(h.at), titre: h.action, par: h.par?.nom,
           note: [h.champs ? h.champs.map((k) => `${k} : ${h.avant?.[k] || "—"} → ${h.apres?.[k] || "—"}`).join(" ; ") : "", h.motif].filter(Boolean).join(" · ") }))} />
         {journal === null ? <button onClick={() => setJournal([])} className="mt-2 text-xs font-bold text-ls-blue-700">Afficher le journal d'audit (consultations, dépôts…)</button> : (

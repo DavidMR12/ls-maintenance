@@ -5,7 +5,8 @@
 // =============================================================
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, RefreshCw, Download, Truck, Wrench, CircleDot, CalendarX, Siren, Inbox, Info } from "lucide-react";
+import { AlertTriangle, RefreshCw, Download, Truck, Wrench, CircleDot, CalendarX, Siren, Inbox, Info, Route, CalendarRange } from "lucide-react";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { Bandeau, ChiffreBandeau } from "../habillage";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
@@ -31,7 +32,7 @@ export function TracabiliteSalarie({ matricule, onToast }) {
   const [p, setP] = useState(undefined);
   useEffect(() => onSnapshot(doc(db, "rh_parcours", matricule), (s) => setP(s.exists() ? s.data() : null), () => setP(null)), [matricule]);
   if (p === undefined) return null;
-  if (!p) return <Carte titre="Traçabilité (conduite, incidents, absences)"><p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">Pas encore calculée pour ce salarié (calcul toutes les 6 heures, ou « Recalculer » sur le Tableau).</p></Carte>;
+  if (!p) return <Carte titre="Traçabilité (conduite, incidents, absences)" Icone={Route} classe={TEINTE.indigo}><p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">Pas encore calculée pour ce salarié (calcul toutes les 6 heures, ou « Recalculer » sur le Tableau).</p></Carte>;
   return <VueTracabilite p={p} matricule={matricule} onToast={onToast} />;
 }
 export function VueTracabilite({ p, matricule }) {
@@ -53,7 +54,7 @@ export function VueTracabilite({ p, matricule }) {
   };
   return (
     <>
-      <Carte titre="Vue trimestre">
+      <Carte titre="Vue trimestre" Icone={CalendarRange} classe={TEINTE.indigo}>
         <Select value={tr} onChange={(e) => { setT(e.target.value); setCamion(""); }} className={`${classeChamp} mb-2`} aria-label="Trimestre">
           {trimestres.map((x) => <option key={x} value={x}>{x.replace("-", " · ")} (du {jourFr(q && x === tr ? q.du : p.trimestres[x].du)} au {jourFr(p.trimestres[x].au)})</option>)}
         </Select>
@@ -73,7 +74,7 @@ export function VueTracabilite({ p, matricule }) {
         <p className="text-[11px] text-slate-500 mt-2 flex items-start gap-1"><Info className="w-3.5 h-3.5 shrink-0 text-ls-blue-500" />Un signal rouge signifie « dossier à examiner », jamais une sanction. Courriers et demandes d'explication : lot RH3.</p>
       </Carte>
 
-      <Carte titre="Parcours véhicules">
+      <Carte titre="Parcours véhicules" Icone={Truck} classe={TEINTE.bleu}>
         <div className="text-xs text-slate-600 mb-2 rounded-xl bg-ls-blue-50/60 border border-ls-blue-100 px-2.5 py-1.5 flex items-center gap-1.5"><Truck className="w-4 h-4 text-ls-blue-600 shrink-0" /><span>{camions.length} véhicule(s) distinct(s) · {new Set(sessions.filter((s) => s.statut === "valide").map((s) => s.date)).size} jour(s) de conduite attestés{p.sessions.length ? ` · dernier : ${[...p.sessions].sort((a, b) => b.debut - a.debut)[0].immatAffichee}` : ""}</span></div>
         <div className="flex gap-2 mb-1">
           <Select value={camion} onChange={(e) => setCamion(e.target.value)} className={classeChamp} aria-label="Camion">
@@ -122,7 +123,7 @@ export function VueTracabilite({ p, matricule }) {
       })}
 
       {(p.pneumatiques || []).length > 0 && (
-        <Carte titre={`Interventions pneumatiques (${(p.pneumatiques || []).filter((x) => dans(x.date)).length})`}>
+        <Carte Icone={CircleDot} classe={TEINTE.orange} titre={`Interventions pneumatiques (${(p.pneumatiques || []).filter((x) => dans(x.date)).length})`}>
           <p className="text-[11px] text-slate-500 mb-1">Déclaration pneumatique (formation du 19/10/2026) : chaque changement, pose, réparation ou permutation est lié au maintenancier et attribué au chauffeur concerné. Liste pour information : seul un « Incident pneu » compte dans les signaux.</p>
           {(p.pneumatiques || []).filter((x) => dans(x.date)).map((x) => (
             <div key={`${x.id}-${x.role}`} className="py-1.5 border-b border-slate-100 last:border-0 text-xs">
@@ -139,7 +140,7 @@ export function VueTracabilite({ p, matricule }) {
       )}
 
       {(p.interventions || []).length > 0 && (
-        <Carte titre={`Pannes prises en charge (maintenancier) (${(p.interventions || []).filter((x) => dans(new Date(x.at).toISOString().slice(0, 10))).length})`}>
+        <Carte Icone={Wrench} classe={TEINTE.sarcelle} titre={`Pannes prises en charge (maintenancier) (${(p.interventions || []).filter((x) => dans(new Date(x.at).toISOString().slice(0, 10))).length})`}>
           <p className="text-[11px] text-slate-500 mb-1">Trace des ordres de travail où la personne a été affectée. Ce n'est ni une sanction ni une présomption de responsabilité.</p>
           {(p.interventions || []).filter((x) => dans(new Date(x.at).toISOString().slice(0, 10))).map((x) => (
             <div key={`${x.id}-${x.nom}`} className="py-1.5 border-b border-slate-100 last:border-0 text-xs">
@@ -155,7 +156,7 @@ export function VueTracabilite({ p, matricule }) {
         </Carte>
       )}
 
-      <Carte titre={`Épisodes d'absence (${episodes.length})`}>
+      <Carte titre={`Épisodes d'absence (${episodes.length})`} Icone={CalendarX} classe={TEINTE.rose}>
         {episodes.map((e) => (
           <div key={e.id} className="py-1.5 border-b border-slate-100 last:border-0 text-xs flex items-center gap-2">
             <span className="flex-1">{e.debut === e.fin ? jourFr(e.debut) : `Du ${jourFr(e.debut)} au ${jourFr(e.fin)}`} · {e.jours} jour(s)</span>
