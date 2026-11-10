@@ -61,3 +61,21 @@ describe("Débâcheurs attendus d'office (10/11/2026, Tongon)", () => {
     expect(estChauffeur(r[0].fonction, "")).toBe(false);
   });
 });
+
+describe("Maintenanciers de terrain attendus d'office (10/11/2026, Tongon)", () => {
+  it("catégorie MAINTENANCE : mécaniciens, pneumaticiens, aides attendus ; encadrement et coursier non", () => {
+    const personnel = [
+      { nom: "DIANDA DAOUDA", poste: "MECANICIEN", categorie: "MAINTENANCE" },
+      { nom: "COULIBALY YAYA", poste: "AIDE-PNEUMATICIEN", categorie: "MAINTENANCE" },
+      { nom: "OUATTARA ALASSANE", poste: "AIDE MAINTENANCIER", categorie: "MAINTENANCE" },
+      { nom: "ANOMAN ASSEMIEN BORIS DIDIER", poste: "RESPONSABLE MAINTENANCE ET PARC", categorie: "MAINTENANCE" },
+      { nom: "BOUANDZI ISAAC LOIC KEVANE", poste: "ASSISTANT MAINTENANCE ET PARC", categorie: "MAINTENANCE" },
+      { nom: "GNINION BONNAILLET AIMEE STEPHANIE", poste: "SUPERVISEUR MAINTENANCE", categorie: "MAINTENANCE" },
+      { nom: "TRAORE NAMORY", poste: "COURSIER MAINTENANCIER", categorie: "MAINTENANCE" },
+    ];
+    const r = avecChauffeursDuPersonnel([], personnel);
+    expect(r.map((m) => m.nom)).toEqual(["DIANDA DAOUDA", "COULIBALY YAYA", "OUATTARA ALASSANE"]);
+    expect(r[0]).toMatchObject({ uid: null, fonction: "MECANICIEN" });
+    expect(estChauffeur(r[0].fonction, "")).toBe(false);
+  });
+});

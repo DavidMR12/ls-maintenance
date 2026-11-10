@@ -193,9 +193,18 @@ export const CATEGORIES_POINTAGE = ["CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"
  */
 export const CATEGORIES_POINTAGE_AUTRES = ["MANUTENTION"];
 const POSTE_DEBACHEUR = /B[AÂ]CH/i;
+/**
+ * Maintenanciers de terrain (signalement de Tongon du 10/11/2026 : 11 maintenanciers absents du pointage, donc sans ration) :
+ * catégorie MAINTENANCE attendue d'office (mécaniciens, pneumaticiens, graisseurs, aides…), sauf l'encadrement
+ * (responsable, assistant, superviseur) et le coursier, qui ne font pas de journée sur site.
+ */
+export const CATEGORIES_POINTAGE_MAINTENANCE = ["MAINTENANCE"];
+const POSTE_ENCADREMENT = /RESPONSABLE|ASSISTANT|SUPERVISEUR|COURSIER/i;
 export const attenduDOffice = (p) => {
   const cat = String(p?.categorie || "").toUpperCase();
-  return CATEGORIES_POINTAGE.includes(cat) || CATEGORIES_POINTAGE_AUTRES.includes(cat) || POSTE_DEBACHEUR.test(String(p?.poste || ""));
+  const poste = String(p?.poste || "");
+  return CATEGORIES_POINTAGE.includes(cat) || CATEGORIES_POINTAGE_AUTRES.includes(cat) || POSTE_DEBACHEUR.test(poste)
+    || (CATEGORIES_POINTAGE_MAINTENANCE.includes(cat) && !POSTE_ENCADREMENT.test(poste));
 };
 /** Mêmes mots dans n'importe quel ordre (« KONATE OUMAR » = « OUMAR KONATE ») */
 export const cleMotsPointage = (nom) => String(nom || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
