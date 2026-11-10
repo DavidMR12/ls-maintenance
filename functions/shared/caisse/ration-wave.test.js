@@ -14,13 +14,14 @@ describe("rations : numéro Wave par ligne", () => {
     expect(nettoyerLigne(ligne("SORO DOKATCHENA", "07 07 12 34 56"), "ration")).toMatchObject({ wave: "0707123456" });
     expect(nettoyerLigne(ligne("SORO DOKATCHENA"), "ration")).not.toHaveProperty("wave");
   });
-  it("obligatoire sur chaque ligne en mobile money, avec le nom de la personne", () => {
+  it("obligatoire sur chaque ligne, avec le nom de la personne", () => {
     const ko = controler({ type: "ration", mode: "Mobile money (Wave)", lignes: [ligne("A B", "0707123456"), ligne("CISSE MOUSSA")] }).filter((c) => c.s === "ko");
     expect(ko.map((c) => c.m)).toEqual(["Numéro Wave à 10 chiffres obligatoire sur chaque ligne (ligne 2 (CISSE MOUSSA))"]);
     expect(controler({ type: "ration", mode: "Mobile money (Wave)", lignes: [ligne("A B", "0707123456")] }).some((c) => c.s === "ko")).toBe(false);
   });
-  it("facultatif en espèces", () => {
-    expect(controler({ type: "ration", mode: "Espèces", lignes: [ligne("CISSE MOUSSA")] }).some((c) => c.s === "ko")).toBe(false);
+  it("obligatoire aussi en espèces (David, 10/11/2026)", () => {
+    expect(controler({ type: "ration", mode: "Espèces", lignes: [ligne("CISSE MOUSSA")] }).some((c) => c.s === "ko")).toBe(true);
+    expect(controler({ type: "ration", mode: "Espèces", lignes: [ligne("CISSE MOUSSA", "0707123456")] }).some((c) => c.s === "ko")).toBe(false);
   });
   it("dernier numéro connu par personne (rations et paiements groupés), le plus récent l'emporte", () => {
     const m = derniersWaves([

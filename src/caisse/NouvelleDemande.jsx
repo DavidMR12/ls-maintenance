@@ -458,7 +458,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           {f.lignes.map((l, i) => (pieces
             ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />
             : sorte === "ration" || sorte === "admin" ? (
-              <LignePersonne key={i} l={l} sorte={sorte} personnes={pointage ? presents(l.date) : personnes} config={config} mobile={estMobileMoney(f.mode)} waves={waves} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
+              <LignePersonne key={i} l={l} sorte={sorte} personnes={pointage ? presents(l.date) : personnes} config={config} waves={waves} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
             ) : sorte === "maintenance" ? (
               <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_12rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Vidange moteur)" className={`${classeSaisie} min-w-0`} />
@@ -803,11 +803,11 @@ function SelectPersonne({ valeur, personnes, onChange, vide, className = "" }) {
  * Ligne de ration (demande du SAF du 14/10/2026, v2) : date, puis 1. nom, 2. poste, 3. immatriculation, 4. montant,
  * avec des listes à recherche (choix obligatoire dans la liste). Transport administratif : date, bénéficiaire, nature, montant.
  */
-function LignePersonne({ l, sorte, personnes, config, mobile, waves, onChange, onRetirer }) {
+function LignePersonne({ l, sorte, personnes, config, waves, onChange, onRetirer }) {
   // Champs obligatoires : libellé avec astérisque rouge, cadre rouge tant qu'ils sont vides
   const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
   const ration = sorte === "ration";
-  if (ration) return <LigneRation l={l} personnes={personnes} config={config} mobile={mobile} waves={waves} onChange={onChange} onRetirer={onRetirer} manque={manque} />;
+  if (ration) return <LigneRation l={l} personnes={personnes} config={config} waves={waves} onChange={onChange} onRetirer={onRetirer} manque={manque} />;
   return (
     <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 grid grid-cols-2 sm:grid-cols-[9rem_1fr_11rem_7rem_auto] gap-2 items-end">
       <Champ label="Date" requis>
@@ -847,7 +847,7 @@ function posteDeLaPersonne(p, postes) {
 }
 const AUTRE_POSTE = "Autre (à préciser)";
 
-function LigneRation({ l, personnes, config, mobile, waves, onChange, onRetirer, manque }) {
+function LigneRation({ l, personnes, config, waves, onChange, onRetirer, manque }) {
   const postes = postesRation(config);
   // « Autre » : le poste exact est saisi ; `poste` garde le texte final
   const [autre, setAutre] = useState(() => !!l.poste && !postes.includes(l.poste));
@@ -894,9 +894,9 @@ function LigneRation({ l, personnes, config, mobile, waves, onChange, onRetirer,
           <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
             className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>
-        <Champ label="5. N° Wave" requis={mobile}>
+        <Champ label="5. N° Wave" requis>
           <input type="tel" inputMode="numeric" value={l.wave || ""} onChange={(e) => onChange({ wave: e.target.value })} placeholder="07 07 12 34 56"
-            className={`${classeSaisie} w-full ${mobile && !waveValide(l.wave) ? "!border-red-400 !bg-red-50" : ""}`} />
+            className={`${classeSaisie} w-full ${waveValide(l.wave) ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>
       </div>
     </div>
