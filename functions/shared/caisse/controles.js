@@ -2,7 +2,7 @@
 // Repris à l'identique du prototype (caisse-ls-original.html, checksFor).
 import { CONSTANTES } from "./config-defaut.js";
 import { circuitPour, plafondPrecedent } from "./circuit.js";
-import { estMobileMoney } from "./montants.js";
+import { estMobileMoney, modePermis, MESSAGE_RATION_WAVE } from "./montants.js";
 import { waveValide, groupeParTrajet } from "./groupe.js";
 import { achatsDePieces } from "./historique.js";
 import { norm, formatF, formatDate, aujourdhui, decalerJours } from "./outils.js";
@@ -205,6 +205,7 @@ export function controlerDemande(v, ctx) {
   }
   // Fournisseur obligatoire pour toute demande (décision de la Direction, octobre 2026)
   String(v.fournisseur || "").trim().length >= 2 ? ok(`Fournisseur : ${v.fournisseur}`) : ko("Indiquer le fournisseur / prestataire (obligatoire)");
+  if (!modePermis(v.type, v.mode)) ko(MESSAGE_RATION_WAVE);
   if (estMobileMoney(v.mode) && !groupe && sorteLignes(v) !== "ration") {
     waveValide(v.wave)
       ? ok(`Numéro mobile money : ${v.wave}`)

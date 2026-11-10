@@ -15,7 +15,7 @@
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { calculerRations, demandeDuLot, actionsException, avancerException, MAX_LIGNES_LOT, baremesDe, ajouterBareme, annulerBareme } from "./shared/rations/index.js";
-import { fusionnerConfig, avecEtat, estMobileMoney, cleCompteur, formaterNumero } from "./shared/caisse/index.js";
+import { fusionnerConfig, avecEtat, estMobileMoney, cleCompteur, formaterNumero, modesPermis, MESSAGE_RATION_WAVE } from "./shared/caisse/index.js";
 import { fusionnerConfigPointage, estResponsableNomme, horloge } from "./shared/pointage/index.js";
 import { indexPlanning, clePlanning } from "./shared/planning/index.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
@@ -87,7 +87,7 @@ async function apercuRations(request) {
   const { r, baremes } = await calcul(request.data || {});
   const avecActions = (l) => ({ ...l, actions: l.exceptionPossible ? actionsException(l.exception, droits) : [] });
   const config = fusionnerConfig((await db().doc("caisse_config/config").get()).data());
-  return { ...r, aConfirmer: r.aConfirmer.map(avecActions), sansDroit: r.sansDroit.map(avecActions), droits: r.droits.map(avecActions), modes: config.modes, peutEnvoyer: droits.preparer, baremes };
+  return { ...r, aConfirmer: r.aConfirmer.map(avecActions), sansDroit: r.sansDroit.map(avecActions), droits: r.droits.map(avecActions), modes: modesPermis("ration", config.modes), peutEnvoyer: droits.preparer, baremes };
 }
 
 /** Exception « sans camion » : la RH justifie, les Opérations transmettent, la Direction décide */
@@ -122,6 +122,7 @@ async function soumettreLotRations(request) {
   const config = fusionnerConfig((await db().doc("caisse_config/config").get()).data());
   const mode = String(v.mode || "");
   if (!config.modes.includes(mode)) refus("Choisissez le mode de paiement.", "invalid-argument");
+  if (!modesPermis("ration", config.modes).includes(mode)) refus(MESSAGE_RATION_WAVE, "invalid-argument");
   const wave = String(v.wave || "").replace(/\s/g, "");
   if (estMobileMoney(mode) && !/^0\d{9}$/.test(wave)) refus("Indiquez le numéro Wave du superviseur (10 chiffres).", "invalid-argument");
   const now = Date.now();

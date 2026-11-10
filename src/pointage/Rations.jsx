@@ -118,8 +118,8 @@ export default function Rations({ session, sites, sitesPilotes, onToast }) {
           {r.peutEnvoyer && r.droits.length > 0 && (
             <Carte titre="Envoyer en Caisse">
               <Champ label="Mode de paiement" requis>
-                <Select value={mode} onChange={(e) => setMode(e.target.value)} className={classeChamp}>
-                  <option value="">Choisir…</option>
+                {/* Rations : Wave seulement (décision de David du 10/11/2026) */}
+                <Select value={mode || r.modes[0] || ""} onChange={(e) => setMode(e.target.value)} className={classeChamp}>
                   {r.modes.map((m) => <option key={m}>{m}</option>)}
                 </Select>
               </Champ>

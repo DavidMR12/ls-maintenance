@@ -6,6 +6,23 @@ const MOBILE_MONEY = /mobile|wave|orange|mtn|moov/i;
 /** Le mode de paiement est-il du mobile money (frais de transfert, numéro obligatoire) ? */
 export const estMobileMoney = (mode) => MOBILE_MONEY.test(String(mode || ""));
 
+// Rations : paiement par Wave seulement (décision de David du 10/11/2026 : toutes les rations se paient par Wave)
+export const TYPES_WAVE_SEUL = ["ration"];
+export const MESSAGE_RATION_WAVE = "Les rations se paient uniquement par Wave (mobile money).";
+/** Modes de paiement proposés pour une nature de demande */
+export function modesPermis(type, modes = []) {
+  if (!TYPES_WAVE_SEUL.includes(type)) return modes;
+  const m = (modes || []).filter(estMobileMoney);
+  return m.length ? m : modes;
+}
+/** Mode retenu : celui choisi s'il est permis, sinon le premier mode permis */
+export function modeImpose(type, mode, modes = []) {
+  const p = modesPermis(type, modes);
+  return p.includes(mode) ? mode : p[0] || mode;
+}
+/** Le mode est-il permis pour cette nature de demande ? */
+export const modePermis = (type, mode) => !TYPES_WAVE_SEUL.includes(type) || estMobileMoney(mode);
+
 /** Ligne « pièce » : libellé descriptif et montant = arrondi(quantité × prix unitaire) */
 export function lignePiece(piece) {
   const p = {

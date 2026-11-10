@@ -25,7 +25,7 @@ const { COMMANDES_RATIONS: C } = await import("./rations.js");
 
 const req = (uid, c, data, nom = uid.toUpperCase()) => ({ auth: { uid, nom, token: { actif: true, c } }, data });
 const jour = (cle, plus = {}) => ({ date: "2026-11-03", cle, nom: cle.toUpperCase(), site: "Tongon", etat: "validee", situation: "repos", fonction: "CHAUFFEUR", ...plus });
-const periode = { site: "Tongon", du: "2026-11-03", au: "2026-11-03", mode: "Espèces" };
+const periode = { site: "Tongon", du: "2026-11-03", au: "2026-11-03", mode: "Mobile money (Wave)", wave: "0707000000" };
 
 beforeEach(() => {
   base.clear();
@@ -44,7 +44,7 @@ describe("lot de rations", () => {
     expect(docsDe("demandes")).toHaveLength(0);
     const r = await C.soumettreLotRations(req("sup", "SUP", periode));
     expect(r).toMatchObject({ total: 7500, lignes: 2 });
-    expect(base.get(`demandes/${r.id}`)).toMatchObject({ type: "ration", benef: "SUP", total: 7500, statut: "attente", etat: "attente" });
+    expect(base.get(`demandes/${r.id}`)).toMatchObject({ type: "ration", benef: "SUP", total: 7575, statut: "attente", etat: "attente" });
     expect(docsDe("rations_droits")).toHaveLength(2);
     await expect(C.soumettreLotRations(req("sup", "SUP", periode))).rejects.toThrow(/Aucun droit/);
   });

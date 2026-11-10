@@ -31,7 +31,8 @@ const AUTRE = user("autre", ["SUP"]);
 const form = (o = {}) => ({
   type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05",
   objet: "Ration chauffeurs convoi Tongon", camion: "", lignes: [{ date: "2026-10-05", benef: "Koné Ali", poste: "Chauffeur", engin: "1791LR01", mt: 5000, wave: "0707000000" }],
-  mode: "Espèces", benef: "Koné Ali", wave: "", executant: "m1", executantNom: "Caissier",
+  // Rations : Wave seulement (10/11/2026) ; les autres natures restent en espèces
+  mode: (o.type || "ration") === "ration" ? "Mobile money (Wave)" : "Espèces", benef: "Koné Ali", wave: "", executant: "m1", executantNom: "Caissier",
   demandeurNom: "Nom sup", obs: "", fournisseur: "Maquis du site", chauffeur: "KONE ALI",
   // Proforma (prise en compte seulement pour le service Maintenance)
   proformas: [{ url: "https://firebasestorage.googleapis.com/pf", fournisseur: "RIMCO", montant: 100000, retenue: true }], ...o,
@@ -210,7 +211,7 @@ describe("Contrôles à la saisie", () => {
     expect(warn(ctl({ lignes: [{ date: "2026-10-05", benef: "Koné Ali", poste: "Chauffeur", engin: "1791LR01", mt: 15000, wave: "0707000000" }] })).some((m) => m.startsWith("Ration supérieure"))).toBe(true);
   });
   it("doublon possible : même bénéficiaire et total à ±3 jours (hors annulées / refusées)", () => {
-    const autre = { num: "LS-2610-009", benef: "KONÉ ali", total: 5000, date: "2026-10-03", statut: "valide" };
+    const autre = { num: "LS-2610-009", benef: "KONÉ ali", total: 5050, date: "2026-10-03", statut: "valide" };
     expect(warn(ctl({}, { autres: [autre] })).some((m) => m.startsWith("Doublon possible : LS-2610-009"))).toBe(true);
     expect(warn(ctl({}, { autres: [{ ...autre, statut: "annule" }] })).some((m) => m.startsWith("Doublon"))).toBe(false);
     expect(warn(ctl({}, { autres: [{ ...autre, date: "2026-09-20" }] })).some((m) => m.startsWith("Doublon"))).toBe(false);
@@ -287,7 +288,7 @@ describe("Transitions", () => {
   it("paiement, puis reçu de paiement (caisse) et pièce justificative (demandeur), photos obligatoires", () => {
     let d = { ...nouvelle(), statut: "valide" };
     expect(() => joindreRecuPaiement(d, CAISSE, config, { now: NOW, photo: { id: "p" } })).toThrow();
-    d = payer(d, CAISSE, config, { now: NOW, mode: "Espèces", ref: "C-12" });
+    d = payer(d, CAISSE, config, { now: NOW, mode: "Mobile money (Wave)", ref: "C-12" });
     expect(d.paiement.ref).toBe("C-12");
     expect(() => joindreRecuPaiement(d, CAISSE, config, { now: NOW, photo: null })).toThrow(/photo/);
     expect(() => joindreJustificatif(d, CAISSE, config, { now: NOW, nature: "facture", photo: { id: "f" } })).toThrow(/justificative/);
@@ -371,7 +372,7 @@ describe("bénéficiaires des rations", () => {
   });
   it("avertit (sans bloquer) quand aucun bénéficiaire n'est choisi pour une ration", () => {
     const base = { type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05", objet: "Ration convoi Tongon",
-      lignes: [{ date: "2026-10-05", benef: "Koné Ali", poste: "Chauffeur", engin: "1791LR01", mt: 5000, wave: "0707000000" }], montant: 5000, frais: 0, total: 5000, mode: "Espèces", benef: "Koné Ali", fournisseur: "Maquis",
+      lignes: [{ date: "2026-10-05", benef: "Koné Ali", poste: "Chauffeur", engin: "1791LR01", mt: 5000, wave: "0707000000" }], montant: 5000, frais: 0, total: 5000, mode: "Mobile money (Wave)", benef: "Koné Ali", fournisseur: "Maquis",
       executant: "c1", executantNom: "Caisse", demandeurNom: "Sup" };
     const sans = controlerDemande(base, { config, photos: [{ label: "x" }], aujourdhui: "2026-10-06" });
     expect(sans.checks).toContainEqual({ s: "warn", m: "Préciser qui bénéficie des rations" });
@@ -381,7 +382,7 @@ describe("bénéficiaires des rations", () => {
   it("enregistre les bénéficiaires à la création d'une demande de ration", () => {
     const v = { type: "ration", service: "Opération", site: "TONGON", date: "2026-10-05", objet: "Ration convoi Tongon",
       lignes: [{ date: "2026-10-05", benef: "Koné Ali", poste: "Chauffeur", engin: "1791LR01", mt: 5000, wave: "0707000000" }, { date: "2026-10-05", benef: "Traoré Moussa", poste: "Chauffeur", engin: "1745KE01", mt: 5000, wave: "0707000000" }],
-      mode: "Espèces", benef: "Koné Ali", fournisseur: "Maquis", executant: "c1", executantNom: "Caisse", demandeurNom: "Sup" };
+      mode: "Mobile money (Wave)", benef: "Koné Ali", fournisseur: "Maquis", executant: "c1", executantNom: "Caisse", demandeurNom: "Sup" };
     const d = creerDemande(v, SUP, config, { now: NOW, num: "LS-2610-001", photos: [PHOTO] });
     expect(d.beneficiaires).toEqual(["Koné Ali", "Traoré Moussa"]); // chauffeurs des lignes
     expect(d.camions).toEqual(["1791LR01", "1745KE01"]);
@@ -679,7 +680,7 @@ describe("statuts, couleurs et justificatifs (cahier SAF, points 1, 2, 13)", () 
     let d = { ...nouvelle(), statut: "valide" };
     expect(etatDe(d)).toBe("a_payer");
     expect(libelleEtat(d)).toBe("Validée – à payer");
-    d = payer(d, CAISSE, config, { now: NOW, mode: "Espèces" });
+    d = payer(d, CAISSE, config, { now: NOW, mode: "Mobile money (Wave)" });
     expect(etatDe(d)).toBe("paye_attente");
     expect(justificatifsManquants(d)).toEqual(["reçu de paiement", "pièce justificative"]);
     d = joindreRecuPaiement(d, CAISSE, config, { now: NOW, photo: PHOTO });

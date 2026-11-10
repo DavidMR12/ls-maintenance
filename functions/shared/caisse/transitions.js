@@ -4,7 +4,7 @@
 //
 // utilisateur = { uid, nom, roles: [...] } ; horodatage `now` en millisecondes.
 import { circuitPour, sansAutoValidationHse } from "./circuit.js";
-import { calculerTotaux } from "./montants.js";
+import { calculerTotaux, modePermis, MESSAGE_RATION_WAVE } from "./montants.js";
 import { controlerDemande, typeDe, listeCamions, nettoyerCamions, listeSites, nettoyerSites, achatsRepetes, JOURS_REPETITION, chauffeurPropose, estServiceHse, nettoyerChauffeurs } from "./controles.js";
 import { moisDe } from "./outils.js";
 import { peutEtreGroupe, nettoyerGroupe, lignesDuGroupe, libelleGroupe } from "./groupe.js";
@@ -144,6 +144,7 @@ export function refuserPaiement(d, u, config, { now, motif }) {
 
 export function payer(d, u, config, { now, mode, ref = "", photo = null }) {
   if (!peutPayer(d, u)) refus("Vous ne pouvez pas enregistrer le paiement de cette demande.");
+  if (!modePermis(d.type, mode || d.mode)) refus(MESSAGE_RATION_WAVE);
   const c = copie(d);
   // Demande déjà payée en partie : le paiement solde le reste, enregistré comme dernier acompte
   if (acomptesDe(d).length) {
@@ -164,6 +165,7 @@ export function payer(d, u, config, { now, mode, ref = "", photo = null }) {
  */
 export function payerAcompte(d, u, config, { now, montant, mode, date = "", ref = "", photo = null }) {
   if (!peutPayer(d, u)) refus("Vous ne pouvez pas enregistrer de paiement sur cette demande.");
+  if (!modePermis(d.type, mode || d.mode)) refus(MESSAGE_RATION_WAVE);
   const m = Math.round(Number(montant) || 0);
   const erreur = controlerAcompte(d, m);
   if (erreur) refus(erreur);

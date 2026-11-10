@@ -13,7 +13,7 @@ import {
   CONSTANTES, ROLE_COURT, executantsPossibles, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
   controlerDemande, achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE, plafondPrecedent, peutModifier, CAS_SANS_CAMION, POUR_STOCK, estPourStock, SANS_IMMAT,
-  peutEtreGroupe, groupeParTrajet, waveValide, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney,
+  peutEtreGroupe, groupeParTrajet, waveValide, nettoyerGroupe, lignesDuGroupe, libelleGroupe, lireSaisieRapide, estMobileMoney, modesPermis, modeImpose,
   listeCamions, nettoyerCamions, listeSites, nettoyerSites,
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   sorteLignes, enginsParLigne, nettoyerLigne, derniersWaves, cleWave, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
@@ -106,14 +106,15 @@ function valeurs(f, config, executants) {
   // Rations, pièces, maintenance : camions (et chauffeurs des rations) déduits des lignes
   const parLigne = enginsParLigne({ type: f.type, service: f.service }) && !groupe;
   const camions = parLigne ? camionsDesLignes(lignes) : nettoyerCamions(f.camions);
-  const { montant, frais, total } = calculerTotaux(lignes, f.mode, config.fraisPct);
+  const mode = modeImpose(f.type, f.mode, config.modes);
+  const { montant, frais, total } = calculerTotaux(lignes, mode, config.fraisPct);
   let executant = f.executant;
   let executantNom = "";
   if (executant === "__autre") { executant = f.executantAutre.trim(); executantNom = executant; } else executantNom = executants.find((u) => u.uid === executant)?.nom || "";
   return {
     type: f.type, service: f.service, sites: nettoyerSites(f.sites), site: nettoyerSites(f.sites).join(", "), date: f.date, objet: f.objet.trim(),
     camions, camion: camions.join(", "),
-    lignes, montant, frais, total, mode: f.mode, benef: groupe ? libelleGroupe(groupe) : f.benef.trim(),
+    lignes, montant, frais, total, mode, benef: groupe ? libelleGroupe(groupe) : f.benef.trim(),
     wave: groupe || sorte === "ration" ? "" : f.wave.replace(/[^\d+]/g, ""), groupe,
     beneficiaires: f.type === "ration" ? (parLigne ? chauffeursDesLignes(lignes) : f.beneficiaires || []) : [],
     executant, executantNom, demandeurNom: f.demandeurNom.trim(), obs: f.obs.trim(),
@@ -238,6 +239,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     return {
       ...x, type: k, camions, fournisseur, groupeActif: peutEtreGroupe(k) && x.groupeActif,
       service: serviceImpose || nt.service || x.service, lignes: memeForme ? x.lignes : [ligneVide(k, config)],
+      mode: modeImpose(k, x.mode, config.modes),
     };
   });
   const majLigne = (i, l) => setF((x) => ({ ...x, lignes: x.lignes.map((y, j) => (j === i ? l : y)) }));
@@ -313,7 +315,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         <div className="min-w-0 flex-1">
           <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">{t.nom || "Nature à choisir"}</div>
           <ValeurAjustee className="text-2xl font-black leading-tight">{formatF(v.total)}</ValeurAjustee>
-          <div className="text-[11px] text-white/80 truncate">{(f.sites || []).join(", ") || "Site à choisir"} · {f.mode}</div>
+          <div className="text-[11px] text-white/80 truncate">{(f.sites || []).join(", ") || "Site à choisir"} · {v.mode}</div>
         </div>
         <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-black whitespace-nowrap ${ctl.bloquant ? "bg-red-500 text-white" : "bg-emerald-400 text-emerald-950"}`}>
           {ctl.bloquant ? `${ctl.checks.filter((c) => c.s === "ko").length} à corriger` : "Prête"}
@@ -496,9 +498,10 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </>)}
 
         <Champ label="Mode de paiement">
-          <Select value={f.mode} onChange={(e) => set("mode", e.target.value)} className={classeChamp}>
-            {config.modes.map((m) => <option key={m}>{m}</option>)}
+          <Select value={modeImpose(f.type, f.mode, config.modes)} onChange={(e) => set("mode", e.target.value)} className={classeChamp}>
+            {modesPermis(f.type, config.modes).map((m) => <option key={m}>{m}</option>)}
           </Select>
+          {f.type === "ration" && <span className="block text-[11px] text-slate-500 mt-1">Les rations se paient uniquement par Wave.</span>}
         </Champ>
         <div className="rounded-2xl border border-ls-blue-100 overflow-hidden text-sm">
           <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 px-4 py-3 bg-slate-50">

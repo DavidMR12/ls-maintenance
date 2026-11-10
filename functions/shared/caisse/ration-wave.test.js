@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nettoyerLigne, controlerLignes, derniersWaves, cleWave } from "./index.js";
+import { nettoyerLigne, controlerLignes, derniersWaves, cleWave, modesPermis, modeImpose, modePermis, payer } from "./index.js";
 
 // Demande de la comptabilité du 10/11/2026 : numéro Wave de la personne qui reçoit le transfert, sur chaque ligne de ration
 const ligne = (benef, wave) => ({ date: "2026-11-10", benef, poste: "Chauffeur", engin: "AB-1234-CI", mt: 5000, ...(wave ? { wave } : {}) });
@@ -22,6 +22,17 @@ describe("rations : numéro Wave par ligne", () => {
   it("obligatoire aussi en espèces (David, 10/11/2026)", () => {
     expect(controler({ type: "ration", mode: "Espèces", lignes: [ligne("CISSE MOUSSA")] }).some((c) => c.s === "ko")).toBe(true);
     expect(controler({ type: "ration", mode: "Espèces", lignes: [ligne("CISSE MOUSSA", "0707123456")] }).some((c) => c.s === "ko")).toBe(false);
+  });
+  it("rations : Wave seulement (David, 10/11/2026), à la demande comme au paiement", () => {
+    const modes = ["Mobile money (Wave)", "Espèces", "Virement bancaire", "Chèque"];
+    expect(modesPermis("ration", modes)).toEqual(["Mobile money (Wave)"]);
+    expect(modesPermis("carburant", modes)).toEqual(modes);
+    expect(modeImpose("ration", "Espèces", modes)).toBe("Mobile money (Wave)");
+    expect(modeImpose("carburant", "Espèces", modes)).toBe("Espèces");
+    expect(modePermis("ration", "Espèces")).toBe(false);
+    expect(modePermis("ration", "Mobile money (Wave)")).toBe(true);
+    const d = { id: "x", type: "ration", statut: "valide", total: 5000, mode: "Espèces", histo: [], circuit: [], demandeur: { uid: "sup" } };
+    expect(() => payer(d, { uid: "c", nom: "C", roles: ["CAISSE"], payeur: true }, {}, { now: 1, mode: "Espèces" })).toThrow(/Wave/);
   });
   it("dernier numéro connu par personne (rations et paiements groupés), le plus récent l'emporte", () => {
     const m = derniersWaves([

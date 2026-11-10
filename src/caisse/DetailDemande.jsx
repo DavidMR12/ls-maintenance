@@ -10,6 +10,7 @@ import {
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   annulationParDemandeur, codeCaisseValide, texteRepetition, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
   acomptesDe, montantPaye, resteAPayer, recusDe, montantSaisi, controlerAcompte, chauffeursDemande,
+  modesPermis, modeImpose,
 } from "../../functions/shared/caisse/index.js";
 import { ChampCode } from "./CodeCaisse";
 import { messageErreur } from "../session";
@@ -361,7 +362,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   const [code, setCode] = useState("");
   // Annulation par la RAF ou la Direction : motif obligatoire (point 9)
   const motifAnnulation = action === "annuler" && !annulationParDemandeur(d, utilisateur);
-  const [mode, setMode] = useState(d.mode);
+  const [mode, setMode] = useState(modeImpose(d.type, d.mode, config.modes));
   const [ref, setRef] = useState("");
   const [photo, setPhoto] = useState(null);
   const [photoArticles, setPhotoArticles] = useState(null);
@@ -477,7 +478,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       {action === "payer" && (
         <>
           <Champ label="Mode">
-            <Select value={mode} onChange={(ev) => setMode(ev.target.value)} className={classeChamp}>{config.modes.map((m) => <option key={m}>{m}</option>)}</Select>
+            <Select value={mode} onChange={(ev) => setMode(ev.target.value)} className={classeChamp}>{modesPermis(d.type, config.modes).map((m) => <option key={m}>{m}</option>)}</Select>
           </Champ>
           <Champ label="Référence / n° de transaction"><input value={ref} onChange={(ev) => setRef(ev.target.value)} placeholder="ex. Wave TXN… ou n° chèque" className={classeChamp} /></Champ>
           {fichierPhoto("Reçu de paiement ou preuve de transfert (Wave, banque) — sinon à joindre plus tard", false)}
@@ -494,7 +495,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
             <Champ label="Montant payé (F)" requis><input inputMode="numeric" value={montantAcompte ? new Intl.NumberFormat("fr-FR").format(montantSaisi(montantAcompte)) : ""} onChange={(ev) => setMontantAcompte(ev.target.value)} className={classeChamp} /></Champ>
           </div>
           {montantAcompte && controlerAcompte(d, montantSaisi(montantAcompte)) && <p className="text-xs font-bold text-red-700">{controlerAcompte(d, montantSaisi(montantAcompte))}</p>}
-          <Champ label="Mode"><Select value={mode} onChange={(ev) => setMode(ev.target.value)} className={classeChamp}>{config.modes.map((m) => <option key={m}>{m}</option>)}</Select></Champ>
+          <Champ label="Mode"><Select value={mode} onChange={(ev) => setMode(ev.target.value)} className={classeChamp}>{modesPermis(d.type, config.modes).map((m) => <option key={m}>{m}</option>)}</Select></Champ>
           <Champ label="Référence / n° de transaction"><input value={ref} onChange={(ev) => setRef(ev.target.value)} placeholder="ex. Wave TXN…" className={classeChamp} /></Champ>
           <Champ label="Reçu de cet acompte (photo ou PDF, facultatif)"><input type="file" accept="image/*,application/pdf" onChange={(ev) => setFichiersRecus(ev.target.files?.[0] ? [ev.target.files[0]] : [])} className="block w-full text-sm" /></Champ>
           {utilisateur?.codeCaisse
