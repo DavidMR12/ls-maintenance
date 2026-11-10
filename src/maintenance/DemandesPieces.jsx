@@ -13,6 +13,8 @@ import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, Pa
 import { EnTeteFiche, EtapeFrise, Frise, HistoriqueFiche, TitreSection } from "../vuesFiche";
 import { EnTetePage, Bandeau } from "../habillage";
 import { BookOpen, Info, Hammer } from "lucide-react";
+import { Ticket, Hash, Store, Package, ListChecks, History, Wallet, Smartphone, AlertTriangle } from "lucide-react";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
@@ -596,7 +598,14 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
           meta={[<span key="s" className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" />{d.site}</span>, ORIGINES[d.origine], NATURES[d.nature],
             <span key="p" className="inline-flex items-center gap-1"><User className="w-3 h-3" />{d.demandeur?.nom}{d.soumiseLe ? ` · ${formatDateHeure(d.soumiseLe)}` : ""}</span>]}>
           {d.motif && <p className="text-sm text-slate-800 rounded-xl bg-slate-50 px-3 py-2">{d.motif}</p>}
-          <div className="text-xs text-slate-700">{d.modePaiement || d.wave || d.beneficiaire ? `Règlement : ${[d.modePaiement || "mode à préciser", d.beneficiaire, d.wave && `Wave ${d.wave}`].filter(Boolean).join(" · ")}` : ""}{estPrestation(d) ? " · clôturée au paiement" : ""}</div>
+          {(d.modePaiement || d.wave || d.beneficiaire || estPrestation(d)) && (
+            <div className="flex flex-wrap gap-1.5 text-xs">
+              {(d.modePaiement || d.wave || d.beneficiaire) && <span className="inline-flex items-center gap-1 rounded-lg bg-violet-50 border border-violet-100 text-violet-800 px-2 py-1 font-semibold"><Wallet className="w-3.5 h-3.5" />{d.modePaiement || "Mode à préciser"}</span>}
+              {d.beneficiaire && <span className="inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-100 text-teal-800 px-2 py-1 font-semibold"><User className="w-3.5 h-3.5" />{d.beneficiaire}</span>}
+              {d.wave && <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-100 text-sky-800 px-2 py-1 font-semibold"><Smartphone className="w-3.5 h-3.5" />Wave {d.wave}</span>}
+              {estPrestation(d) && <span className="inline-flex items-center rounded-lg bg-slate-100 text-slate-600 px-2 py-1">clôturée au paiement</span>}
+            </div>
+          )}
           <button onClick={() => exporterFiche({ ...ficheDemandeAchat(d), auteur: session.nom })} className="px-3 py-2 rounded-full bg-white border border-slate-200 text-ls-blue-700 text-xs font-black inline-flex items-center gap-1.5 shadow-sm"><Download className="w-4 h-4" /> Rapport PDF</button>
         </EnTeteFiche>
       </div>
@@ -623,12 +632,15 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
             : <div className="text-xs text-red-800">À faire par le demandeur, M. Boris, un responsable Maintenance ou la Direction.</div>}
         </div>
       )}
-      <div className="rounded-2xl border border-ls-blue-100 bg-ls-blue-50/60 p-3 mb-2 text-xs space-y-1">
-        {d.ticket?.id || d.lien ? <button onClick={() => ticketEntree && setTicketVu(true)} className="text-left"><b>🎫 Ticket lié :</b> <span className="font-mono text-ls-blue-700 underline">{d.ticket?.numero || ticketEntree?.ot_numero || d.lien}</span>{ticketEntree ? ` — ${resumeTicket(ticketEntree).texte}` : ""}</button>
+      <div className="rounded-2xl border border-slate-200 border-l-4 border-l-ls-blue-500 bg-white shadow-sm p-3 mb-2 text-xs flex gap-2.5">
+        <span aria-hidden className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${TEINTE.bleu}`}><Ticket className="w-4 h-4" /></span>
+        <div className="flex-1 min-w-0 space-y-1">
+        {d.ticket?.id || d.lien ? <button onClick={() => ticketEntree && setTicketVu(true)} className="text-left"><b>Ticket lié :</b> <span className="font-mono text-ls-blue-700 underline">{d.ticket?.numero || ticketEntree?.ot_numero || d.lien}</span>{ticketEntree ? ` — ${resumeTicket(ticketEntree).texte}` : ""}</button>
           : <div><b>Sans ticket :</b> {d.motifSansTicket ? `${MOTIFS_SANS_TICKET[d.motifSansTicket.code]}${d.motifSansTicket.precision ? ` (${d.motifSansTicket.precision})` : ""}` : "—"}{ticketExige(d) ? <span className="text-red-700 font-bold"> · ticket exigé avant l'accord final</span> : null}</div>}
         {d.justificationDivergence && <div className="text-amber-800">Écart justifié : {d.justificationDivergence}</div>}
         {(d.liaisons || []).map((x, k) => <div key={k} className="text-slate-500">{formatDateHeure(x.at)} · {x.par?.nom} : {x.avant} → {x.apres}{x.motif ? ` (${x.motif})` : ""}</div>)}
         {peutLier && !(ticketExige(d) && !(d.ticket?.id || d.lien)) && <button onClick={() => setLien(true)} className="mt-1 px-3 py-1 rounded-full bg-white border border-ls-blue-200 text-ls-blue-700 font-bold">Corriger le lien</button>}
+        </div>
       </div>
       {ecarts.length > 0 && (
         <div className="rounded-2xl border border-amber-200 border-l-[5px] border-l-amber-500 bg-amber-50 p-3 mb-2 text-xs text-amber-900 space-y-1">
@@ -637,7 +649,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
         </div>
       )}
       {(d.alertes || []).length > 0 && (
-        <details className="rounded-2xl border border-slate-200 bg-white shadow-sm p-3 mb-2 text-xs"><summary className="font-bold cursor-pointer text-slate-700">⚠️ Alertes de la demande ({d.alertes.length}) : décision et justification</summary>
+        <details className="rounded-2xl border border-slate-200 bg-white shadow-sm p-3 mb-2 text-xs"><summary className="font-bold cursor-pointer text-slate-700 inline-flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 text-amber-600" />Alertes de la demande ({d.alertes.length}) : décision et justification</summary>
           {d.alertes.map((a, k) => <div key={k} className="py-0.5 border-b border-slate-100 last:border-0"><b>{a.message}</b> → {a.decision}{a.justification ? ` · « ${a.justification} »` : ""} <span className="text-slate-500">({a.par?.nom}, v{a.version})</span></div>)}
         </details>
       )}
@@ -654,13 +666,18 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
           {d.motifReachat && <div><b>Motif du réachat :</b> {d.motifReachat}</div>}
         </div>
       )}
-      <div className="mt-3"><TitreSection compteur={d.lignes.length}>Pièces</TitreSection></div>
+      <div className="mt-3"><TitreSection compteur={d.lignes.length} Icone={Package} classe={TEINTE.orange}>Pièces</TitreSection></div>
       <div className="space-y-2">
       {d.lignes.map((l, i) => (
-        <div key={i} className="rounded-2xl border border-slate-200 bg-white shadow-sm p-2.5 text-xs flex gap-2.5">
+        <div key={i} className="rounded-2xl border border-slate-200 border-l-4 border-l-ls-orange-400 bg-white shadow-sm p-2.5 text-xs flex gap-2.5">
           {l.photos?.[0] ? <a href={l.photos[0].url} target="_blank" rel="noreferrer" className="shrink-0"><img src={l.photos[0].url} alt="" className="w-12 h-12 object-cover rounded-xl ring-1 ring-slate-200" /></a>
             : <span className="w-12 h-12 rounded-xl bg-ls-blue-50 text-ls-blue-600 flex items-center justify-center shrink-0"><Wrench className="w-5 h-5" /></span>}
-          <div className="flex-1"><b>{l.qte} {l.unite} × {l.designation}</b>{l.ref ? ` (${l.ref})` : ""} · {l.fournisseur}
+          <div className="flex-1 min-w-0"><div className="text-[13px] font-black text-slate-900 leading-snug">{l.designation}</div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              <span className="inline-flex items-center gap-1 rounded-md bg-ls-orange-50 text-ls-orange-800 px-1.5 py-0.5 font-bold"><Package className="w-3 h-3" />{l.qte} {l.unite}</span>
+              {l.ref && <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 text-indigo-800 px-1.5 py-0.5 font-mono"><Hash className="w-3 h-3" />{l.ref}</span>}
+              {l.fournisseur && <span className="inline-flex items-center gap-1 rounded-md bg-teal-50 text-teal-800 px-1.5 py-0.5 font-semibold"><Store className="w-3 h-3" />{l.fournisseur}</span>}
+            </div>
             {l.articleId && (() => {
               const a = articles.find((x) => x.id === l.articleId);
               const c = a && materiel ? compatibiliteEtendue(a, materiel, articles) : null;
@@ -690,7 +707,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
             })()}{l.motifMalgreStock ? <div className="text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}<div className="mt-1 flex flex-wrap gap-1">{(() => { const q = quantitesLigne(l, d); return [["Demandé", q.demandee, "bg-slate-100 text-slate-700"], ["Commandé", q.commandee, "bg-ls-blue-50 text-ls-blue-800"], ["Reçu", q.recue, "bg-emerald-50 text-emerald-800"], ["Refusé", q.refusee, "bg-red-50 text-red-700"], ["Réservé", q.reservee, "bg-amber-50 text-amber-800"], ["Posé", q.posee, "bg-violet-50 text-violet-800"], ["Abandonné", q.abandonnee, "bg-slate-100 text-slate-500"]]
                 .filter(([lib, n]) => n || ["Demandé", "Reçu", "Posé"].includes(lib)).map(([lib, n, c]) => <span key={lib} className={`text-[10.5px] font-bold rounded-full px-2 py-0.5 ${c}`}>{lib} {n}</span>); })()}</div>
             {(l.montages || []).map((m, k) => (
-              <div key={k} className="mt-1 text-[11px] text-slate-600 rounded-xl bg-slate-50 border border-slate-100 px-2 py-1">🔧 {m.datePose || ""} · {m.immat || d.immat} · {m.qte} posé(s) par {m.technicien}{m.compteur != null ? ` · ${m.compteur} ${m.unite || "km"}` : ""}{m.serie ? ` · n° ${m.serie}` : ""}
+              <div key={k} className="mt-1 text-[11px] text-slate-600 rounded-xl bg-slate-50 border border-slate-100 px-2 py-1"><Wrench className="w-3 h-3 inline -mt-0.5 mr-1 text-ls-blue-600" />{m.datePose || ""} · {m.immat || d.immat} · {m.qte} posé(s) par {m.technicien}{m.compteur != null ? ` · ${m.compteur} ${m.unite || "km"}` : ""}{m.serie ? ` · n° ${m.serie}` : ""}
                 {m.garantieMois ? ` · garantie jusqu'au ${new Date(finGarantie(m)).toISOString().slice(0, 10)}` : ""}{m.resultat ? ` · essai ${RESULTATS_TEST[m.resultat]}` : ""}{m.deposee?.etat ? ` · déposée : ${ETATS_DEPOSEE[m.deposee.etat]}` : ""}
                 {m.defaillance ? <b className="text-red-700"> · défaillance le {m.defaillance.date} : {m.defaillance.description}</b> : <button onClick={() => setDefaillance({ ligne: i, montage: k })} className="ml-1 underline text-red-700">défaillance ?</button>}
               </div>
@@ -700,9 +717,10 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       ))}
       </div>
       <div className="mt-2 flex justify-between items-center rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white px-3 py-3 font-black shadow-md"><span>Total</span><span className="text-base">{formatF(totalDemande(d))}</span></div>
-      {(d.devis || []).length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{d.devis.map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs text-ls-blue-700 font-bold inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> {p.nom || "Devis"}</a>)}</div>}
+      {(d.devis || []).length > 0 && <div className="mt-3"><TitreSection compteur={d.devis.length} Icone={FileText} classe={TEINTE.violet}>Devis / proformas</TitreSection></div>}
+      {(d.devis || []).length > 0 && <div className="flex flex-wrap gap-1.5">{d.devis.map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs text-ls-blue-700 font-bold inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> {p.nom || "Devis"}</a>)}</div>}
       <div className="mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm p-3">
-        <TitreSection>Validations (version {d.version || 1})</TitreSection>
+        <TitreSection Icone={ListChecks} classe={TEINTE.bleu}>Validations (version {d.version || 1})</TitreSection>
         <Frise>
           {ETAPES.filter((e) => etapesDe(d).includes(e.niveau)).map((e) => {
             const v = valables.find((x) => x.etape === e.niveau);
@@ -729,9 +747,9 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
         {d.demandeur?.uid === moi && d.statut === "brouillon" && <button onClick={() => setAction("annuler")} className="px-4 py-2 rounded-full bg-white border border-red-200 text-red-700 text-xs font-bold">Annuler</button>}
       </div>
       {d.paiement && <BlocJustificatif d={d} moi={moi} session={session} onToast={onToast} />}
-      {d.receptions?.length > 0 && <div className="mt-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-3"><TitreSection compteur={d.receptions.length}>Réceptions</TitreSection>{d.receptions.map((r, k) => <div key={k} className="text-xs flex gap-2 py-1 border-t border-slate-100 first:border-0"><PackageCheck className="w-4 h-4 text-emerald-600 shrink-0" /><span>{formatDateHeure(r.at)} · BL {r.bl} · {r.par?.nom}{r.anomalies?.length ? ` · ⚠ ${r.anomalies.map((a) => `${a.quantite} non conforme(s) : ${a.motif}`).join(", ")}` : ""}</span></div>)}</div>}
+      {d.receptions?.length > 0 && <div className="mt-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-3"><TitreSection compteur={d.receptions.length} Icone={PackageCheck} classe={TEINTE.vert}>Réceptions</TitreSection>{d.receptions.map((r, k) => <div key={k} className="text-xs flex gap-2 py-1 border-t border-slate-100 first:border-0"><PackageCheck className="w-4 h-4 text-emerald-600 shrink-0" /><span>{formatDateHeure(r.at)} · BL {r.bl} · {r.par?.nom}{r.anomalies?.length ? ` · ⚠ ${r.anomalies.map((a) => `${a.quantite} non conforme(s) : ${a.motif}`).join(", ")}` : ""}</span></div>)}</div>}
       <div className="mt-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-3">
-        <TitreSection>Historique</TitreSection>
+        <TitreSection Icone={History} classe={TEINTE.ardoise}>Historique</TitreSection>
         <HistoriqueFiche lignes={(d.histo || []).slice().reverse().map((h) => ({ quand: formatDateHeure(h.at), titre: h.action, par: h.par?.nom, note: h.note }))} />
       </div>
       {action && <FenetreAction d={d} action={action} onToast={onToast} onClose={() => setAction(null)} />}
