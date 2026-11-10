@@ -880,7 +880,7 @@ function LigneRation({ l, personnes, config, waves, onChange, onRetirer, manque 
         </Champ>
         <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white self-end"><X className="w-4 h-4" /></button>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_8rem_10rem] gap-2 items-start">
+      <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_10rem_8rem] gap-2 items-start">
         <Champ label="2. Poste" requis>
           <ListeRecherche valeur={autre ? AUTRE_POSTE : l.poste || ""} options={optionsPostes} onChange={choisirPoste} placeholder="Tapez le poste…"
             toutSiVide className={autre ? "" : manque(l.poste)} />
@@ -890,13 +890,13 @@ function LigneRation({ l, personnes, config, waves, onChange, onRetirer, manque 
         <Champ label="3. Immatriculation" requis>
           <ListeRecherche valeur={l.engin || ""} options={optionsEngins} onChange={(engin) => onChange({ engin })} placeholder="Tapez la plaque…" className={manque(l.engin)} />
         </Champ>
-        <Champ label="4. Montant (F)" requis>
-          <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
-            className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
-        </Champ>
-        <Champ label="5. N° Wave" requis>
+        <Champ label="4. N° Wave" requis>
           <input type="tel" inputMode="numeric" value={l.wave || ""} onChange={(e) => onChange({ wave: e.target.value })} placeholder="07 07 12 34 56"
             className={`${classeSaisie} w-full ${waveValide(l.wave) ? "" : "!border-red-400 !bg-red-50"}`} />
+        </Champ>
+        <Champ label="5. Montant (F)" requis>
+          <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
+            className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>
       </div>
     </div>
