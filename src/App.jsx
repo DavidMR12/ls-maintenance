@@ -75,7 +75,7 @@ import {
   TrendingUp, TrendingDown, ArrowLeft, Layers,
   CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell, LogOut, KeyRound, Users, Wallet, LayoutGrid,
   CircleDot, ArrowLeftRight, Lightbulb, Sparkles, Flag, UserCheck, Activity,
-  Store, Hash, CalendarClock, Banknote, ShieldAlert, Recycle, Repeat,
+  Store, Hash, CalendarClock, Banknote, ShieldAlert, Recycle, Repeat, ChevronDown,
 } from "lucide-react";
 import { BarreEtapes, PointsEtape, Recapitulatif, TEINTES_ETAPES, DEGRADES_ETAPES } from "./EtapesSaisie";
 import {
@@ -445,6 +445,12 @@ const TYPES_DEPANNAGE = ["Mécanique", "Électricité", "Soudure", "Pneumatique"
 // Saisie groupée (point 13) : plusieurs engins en une saisie, une fiche par engin
 const TYPES_GROUPABLES = ["maintenance_journaliere", "lavage", "reparation"];
 // Saisie en étapes (demandes de David du 10/11/2026) : panne, réparation, journalière (v279), puis tous les types (v280)
+// Étape 1 : types rangés par famille (v281) ; un type visible absent d'ici tombe dans le dernier groupe
+const GROUPES_TYPES = [
+  { titre: "Interventions", Icone: Wrench, teinte: "bleu", ids: ["panne", "reparation", "maintenance_journaliere", "vidange", "lavage"] },
+  { titre: "Incidents", Icone: ShieldAlert, teinte: "rose", ids: ["accident", "incident_pneu"] },
+  { titre: "Stock et administratif", Icone: Boxes, teinte: "orange", ids: ["piece_changee", "piece_recue", "rebut", "attente_piece", "releve_compteur", "document_admin"] },
+];
 const ETAPES_SAISIE = [
   { n: 1, titre: "Type", sous: "Que s’est-il passé ?", Icone: LayoutGrid, teinte: "bleu" },
   { n: 2, titre: "Engin", sous: "Engin et lieu", Icone: TruckIcon, teinte: "orange" },
@@ -1231,7 +1237,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 280 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 281 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2702,8 +2708,26 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   const allChecklistItems = activeChecklistDef ? activeChecklistDef.flatMap((g) => g.items.map((i) => i.id)) : [];
   const checklistColor = isDaily ? "teal" : "amber";
 
-  const toggleCheck = (id) => {
-    setChecklist((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+  // Groupes de la check-list dépliés (v281) : le premier au départ, le suivant s'ouvre quand un groupe est complet
+  const [ouverts, setOuverts] = useState([]);
+  useEffect(() => { setOuverts(activeChecklistDef ? [activeChecklistDef[0].group] : []); }, [type]);
+  const basculerGroupe = (nom) => setOuverts((o) => (o.includes(nom) ? o.filter((x) => x !== nom) : [...o, nom]));
+  const apresCoche = (group, apres) => {
+    if (!group.items.every((i) => apres.includes(i.id))) return;
+    const suivant = activeChecklistDef.find((g) => g.group !== group.group && !g.items.every((i) => apres.includes(i.id)));
+    setOuverts((o) => [...o.filter((x) => x !== group.group), ...(suivant && !o.includes(suivant.group) ? [suivant.group] : [])]);
+  };
+  const toggleCheck = (id, group) => {
+    const apres = checklist.includes(id) ? checklist.filter((x) => x !== id) : [...checklist, id];
+    setChecklist(apres);
+    if (group) apresCoche(group, apres);
+  };
+  const cocherGroupe = (group) => {
+    const ids = group.items.map((i) => i.id);
+    const complet = ids.every((x) => checklist.includes(x));
+    const apres = complet ? checklist.filter((x) => !ids.includes(x)) : [...new Set([...checklist, ...ids])];
+    setChecklist(apres);
+    if (!complet) apresCoche(group, apres);
   };
   const checkAll = () => setChecklist(allChecklistItems);
   const uncheckAll = () => setChecklist([]);
@@ -3012,17 +3036,34 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
       {vis(1) && (
       <section>
         <SectionLabel icone={LayoutGrid} teinte="bleu">Type de tâche</SectionLabel>
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Type de tâche">
-          {EVENT_TYPES.filter((t) => !t.cache).map((t) => {
-            const Icon = t.icon; const pris = type === t.id;
+        <div className="space-y-3" role="radiogroup" aria-label="Type de tâche">
+          {GROUPES_TYPES.map((g, gi) => {
+            const visibles = EVENT_TYPES.filter((t) => !t.cache);
+            const liste = visibles.filter((t) => g.ids.includes(t.id)
+              || (gi === GROUPES_TYPES.length - 1 && !GROUPES_TYPES.some((x) => x.ids.includes(t.id))));
+            if (!liste.length) return null;
             return (
-              <button key={t.id} type="button" role="radio" aria-checked={pris} onClick={() => setType(t.id)}
-                className={`relative flex flex-col items-center justify-center gap-1.5 p-2 min-h-[78px] rounded-2xl border-2 text-[11px] font-bold text-center leading-tight transition-all ${
-                  pris ? `${t.border} bg-gradient-to-br ${t.bgGradient} ${t.text} shadow-md` : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:shadow-sm"}`}>
-                <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${pris ? "bg-white/20" : `${t.bg} text-white`}`}><Icon className="w-5 h-5" strokeWidth={2.4} /></span>
-                {t.label}
-                {pris && <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-white text-slate-900 flex items-center justify-center"><Check className="w-2.5 h-2.5" /></span>}
-              </button>
+              <div key={g.titre}>
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span aria-hidden className={`w-5 h-5 rounded-md flex items-center justify-center ${TEINTES_ETAPES[g.teinte]}`}><g.Icone className="w-3 h-3" /></span>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">{g.titre}</span>
+                  <span aria-hidden className="flex-1 h-px bg-slate-100" />
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  {liste.map((t) => {
+                    const Icon = t.icon; const pris = type === t.id;
+                    return (
+                      <button key={t.id} type="button" role="radio" aria-checked={pris} onClick={() => setType(t.id)}
+                        className={`relative flex flex-col items-center justify-center gap-1.5 p-2 min-h-[78px] rounded-2xl border-2 text-[11px] font-bold text-center leading-tight transition-all ${
+                          pris ? `${t.border} bg-gradient-to-br ${t.bgGradient} ${t.text} shadow-md` : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:shadow-sm"}`}>
+                        <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${pris ? "bg-white/20" : `${t.bg} text-white`}`}><Icon className="w-5 h-5" strokeWidth={2.4} /></span>
+                        {t.label}
+                        {pris && <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-white text-slate-900 flex items-center justify-center"><Check className="w-2.5 h-2.5" /></span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </div>
@@ -3127,7 +3168,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
 
           {/* Accident / incident (V5 §9) */}
           {isAccident && vis(3) && (
-            <section className="rounded-xl border-2 border-rose-200 bg-rose-50 p-3 space-y-3">
+            <section className="!border-l-4 !border-l-rose-500 space-y-3">
               <div>
                 <SectionLabel icone={ShieldAlert} teinte="rose">Nature <span className="text-red-600">*</span></SectionLabel>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -3159,7 +3200,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
           {(isLavage || isDaily) && vis(3) && (
-            <section className="rounded-xl border-2 border-sky-200 bg-sky-50 p-3 space-y-2">
+            <section className="!border-l-4 !border-l-sky-500 space-y-2">
               {isLavage && <input value={lavageType} onChange={(e) => setLavageType(e.target.value)} placeholder="Type de lavage (complet, châssis, cabine…)" className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />}
               <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={indisponible} onChange={(e) => setIndisponible(e.target.checked)} /> Le matériel est indisponible pendant {isLavage ? "le lavage" : "l'entretien"}</label>
               <p className="text-xs text-sky-900">Sinon le matériel reste opérationnel (événement parallèle). La fin se déclare dans le Tableau de bord (« Changer l'état »).</p>
@@ -3168,7 +3209,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
 
           {/* Incident pneu */}
           {isIncidentPneu && vis(3) && (
-            <section className="rounded-xl border-2 border-rose-200 bg-rose-50 p-3 space-y-3">
+            <section className="!border-l-4 !border-l-rose-500 space-y-3">
               <div>
                 <SectionLabel icone={AlertCircle} teinte="rose">Type d'incident <span className="text-red-600">*</span></SectionLabel>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -3178,7 +3219,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <SectionLabel icone={CircleDot} teinte="ardoise">Position du pneu <span className="text-red-600">*</span></SectionLabel>
                   <input value={positionPneu} onChange={(e) => setPositionPneu(e.target.value)} placeholder="Ex. E1G, R2DE…"
@@ -3206,7 +3247,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                   </Select>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <SectionLabel icone={UserCheck} teinte="sarcelle">Chauffeur concerné <span className="text-red-600">*</span></SectionLabel>
                   <ChoixChauffeur value={chauffeurPneu} onChange={setChauffeurPneu} chauffeurs={chauffeurs}
@@ -3227,7 +3268,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
 
           {/* Document administratif */}
           {isDocAdmin && vis(3) && (
-            <section className="rounded-xl border-2 border-indigo-200 bg-indigo-50 p-3 space-y-3">
+            <section className="!border-l-4 !border-l-indigo-500 space-y-3">
               <div>
                 <SectionLabel icone={FileText} teinte="indigo">Document</SectionLabel>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -3241,7 +3282,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <SectionLabel icone={Calendar} teinte="ciel">Date d'effet</SectionLabel>
                   <input type="date" value={dateEffet} onChange={(e) => setDateEffet(e.target.value)}
@@ -3269,7 +3310,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
 
           {/* Pièce changée : toujours prise du stock (avenant V94 : « achetée directement » passe par une demande d'achat) */}
           {type === "piece_changee" && vis(3) && (
-            <section className="rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 text-xs text-ls-blue-900">
+            <section className="!border-l-4 !border-l-ls-blue-500 text-xs text-ls-blue-900">
               <b>Pièce prise du stock.</b> Une pièce à acheter passe par une demande d'achat (Maintenance &gt; Demandes d'achat) :
               elle entre en stock à sa réception, puis se monte ici.
             </section>
@@ -3327,8 +3368,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
 
           {/* Entrée en stock : emplacement + prix */}
           {isRecue && vis(3) && (
-            <section className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3 space-y-3">
-              <div className="text-xs font-bold uppercase text-emerald-800 tracking-wider">Entrée en stock</div>
+            <section className="!border-l-4 !border-l-emerald-500 space-y-3">
+              <SectionLabel icone={Store} teinte="vert">Entrée en stock</SectionLabel>
               <div>
                 <SectionLabel icone={Store} teinte="vert">Localisation de la pièce <span className="text-slate-400 normal-case font-normal">(dans le magasin, optionnel)</span></SectionLabel>
                 <EmplacementInput value={emplacement} onChange={setEmplacement} stock={stock} site={site} onSite={setSite} />
@@ -3395,16 +3436,14 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
           {isOt && vis(3) && (
-            <section className="rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 space-y-3">
+            <section className="!border-l-4 !border-l-ls-blue-500 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-bold uppercase text-ls-blue-800 tracking-wider flex items-center gap-1.5">
-                  <ClipboardCheck className="w-4 h-4" /> Ordre de travail
-                </div>
+                <SectionLabel icone={ClipboardCheck} teinte="bleu">Ordre de travail</SectionLabel>
                 <span className="text-xs font-mono font-bold text-ls-blue-700 bg-white px-2 py-1 rounded-lg border border-ls-blue-200">
                   N° {nextOtNumber(entries)}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <SectionLabel icone={Layers} teinte="violet">Nature</SectionLabel>
                   <Select value={otNature} onChange={(e) => setOtNature(e.target.value)}
@@ -3431,10 +3470,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {isAttente && vis(3) && (
-            <section className="rounded-xl border-2 border-yellow-300 bg-yellow-50 p-3 space-y-3">
-              <div className="text-xs font-bold uppercase text-yellow-800 tracking-wider">
-                Suivi de la commande
-              </div>
+            <section className="!border-l-4 !border-l-amber-500 space-y-3">
+              <SectionLabel icone={PackageX} teinte="ambre">Suivi de la commande</SectionLabel>
               <div>
                 <SectionLabel icone={Store} teinte="ambre">Fournisseur <span className="text-red-600">*</span></SectionLabel>
                 <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
@@ -3481,7 +3518,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {estAchat && repetitions.length > 0 && vis(3) && (
-            <section className="rounded-xl border-2 border-orange-300 bg-orange-50 p-3 space-y-2">
+            <section className="!border-l-4 !border-l-orange-500 !bg-orange-50 !border-orange-200 space-y-2">
               <div className="text-sm font-bold text-orange-900">
                 {finalPiece} déjà acheté(e) pour {enginId(camion)} dans les {JOURS_REPETITION_ACHAT} derniers jours ({repetitions.length} fois : {repetitions.map((e) => fmtDateShort(e.ts)).join(", ")})
               </div>
@@ -3494,9 +3531,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {estAchat && vis(3) && (
-            <section className="rounded-xl border-2 border-purple-200 bg-purple-50 p-3 space-y-3">
-              <div className="text-xs font-bold uppercase text-purple-800 tracking-wider">Paiement</div>
-              <div className="grid grid-cols-2 gap-2">
+            <section className="!border-l-4 !border-l-violet-500 space-y-3">
+              <SectionLabel icone={Wallet} teinte="violet">Paiement</SectionLabel>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <SectionLabel icone={Wallet} teinte="violet">Mode</SectionLabel>
                   <Select value={modePaiement} onChange={(e) => setModePaiement(e.target.value)}
@@ -3624,20 +3661,30 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 </button>
               </div>
               <div className="space-y-3">
-                {activeChecklistDef.map((group) => (
-                  <div key={group.group} className="border-2 border-slate-200 rounded-xl overflow-hidden">
-                    <div className={`px-3 py-2 border-b border-slate-200 bg-gradient-to-r ${
-                      isDaily ? "from-teal-50 to-slate-50" : "from-amber-50 to-slate-50"
-                    }`}>
-                      <div className={`text-xs font-bold uppercase tracking-wider ${
-                        isDaily ? "text-teal-800" : "text-amber-800"
-                      }`}>{group.group}</div>
+                {activeChecklistDef.map((group) => {
+                  const faits = group.items.filter((i) => checklist.includes(i.id)).length;
+                  const complet = faits === group.items.length;
+                  const ouvert = ouverts.includes(group.group);
+                  return (
+                  <div key={group.group} className={`border-2 rounded-xl overflow-hidden ${complet ? "border-emerald-300" : "border-slate-200"}`}>
+                    <div className={`flex items-stretch ${complet ? "bg-emerald-50" : `bg-gradient-to-r ${isDaily ? "from-teal-50 to-slate-50" : "from-amber-50 to-slate-50"}`}`}>
+                      <button type="button" onClick={() => basculerGroupe(group.group)} aria-expanded={ouvert}
+                        className="flex-1 min-w-0 flex items-center gap-2 px-3 py-2.5 text-left">
+                        <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${complet ? "bg-emerald-500 text-white" : "bg-white border border-slate-200 text-slate-400"}`}>
+                          {complet ? <Check className="w-4 h-4" strokeWidth={3} /> : <ChevronDown className={`w-4 h-4 transition-transform ${ouvert ? "" : "-rotate-90"}`} />}
+                        </span>
+                        <span className={`flex-1 min-w-0 text-xs font-black uppercase tracking-wider ${complet ? "text-emerald-800" : isDaily ? "text-teal-800" : "text-amber-800"}`}>{group.group}</span>
+                        <span className={`shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full ${complet ? "bg-emerald-500 text-white" : faits ? "bg-white text-slate-700 border border-slate-200" : "bg-white text-slate-400 border border-slate-200"}`}>{faits}/{group.items.length}</span>
+                      </button>
+                      <button type="button" onClick={() => cocherGroupe(group)}
+                        className="shrink-0 px-3 text-[11px] font-bold text-slate-600 border-l border-slate-200 hover:bg-white/70">{complet ? "Aucun" : "Tout"}</button>
                     </div>
-                    <div className="divide-y divide-slate-100">
+                    {ouvert && (
+                    <div className="divide-y divide-slate-100 border-t border-slate-200">
                       {group.items.map((item) => {
                         const isChecked = checklist.includes(item.id);
                         return (
-                          <button key={item.id} type="button" onClick={() => toggleCheck(item.id)}
+                          <button key={item.id} type="button" onClick={() => toggleCheck(item.id, group)}
                             className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors ${
                               isChecked ? "bg-emerald-50" : "bg-white hover:bg-slate-50"
                             }`}>
@@ -3655,8 +3702,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                         );
                       })}
                     </div>
+                    )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
               {checklist.length === 0 && (
                 <div className="mt-2 text-xs text-red-600 font-medium px-1">
@@ -3878,8 +3927,8 @@ function MoneyInput({ value, onChange, placeholder = "0", className = "" }) {
 function SectionAppoint({ appoints, onChange }) {
   const maj = (i, champs) => onChange(appoints.map((a, j) => (j === i ? { ...a, ...champs } : a)));
   return (
-    <section className="rounded-xl border-2 border-amber-200 bg-amber-50 p-3 space-y-2">
-      <div className="flex items-center gap-2 text-xs font-bold uppercase text-amber-900 tracking-wider"><Droplet className="w-4 h-4" /> Appoint <span className="normal-case font-normal">(si vous avez rajouté un liquide)</span></div>
+    <section className="!border-l-4 !border-l-amber-500 space-y-2">
+      <SectionLabel icone={Droplet} teinte="ambre">Appoint <span className="text-slate-400 normal-case font-normal">(si vous avez rajouté un liquide)</span></SectionLabel>
       {appoints.map((a, i) => (
         <div key={i} className="grid grid-cols-[1fr_7rem_auto] gap-2 items-center">
           <Select value={a.liquide} onChange={(e) => maj(i, { liquide: e.target.value })}
