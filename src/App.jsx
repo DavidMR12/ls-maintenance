@@ -75,6 +75,7 @@ import {
   TrendingUp, TrendingDown, ArrowLeft, Layers,
   CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell, LogOut, KeyRound, Users, Wallet, LayoutGrid,
   CircleDot, ArrowLeftRight, Lightbulb, Sparkles, Flag, UserCheck, Activity,
+  Store, Hash, CalendarClock, Banknote, ShieldAlert, Recycle, Repeat,
 } from "lucide-react";
 import { BarreEtapes, PointsEtape, Recapitulatif, TEINTES_ETAPES, DEGRADES_ETAPES } from "./EtapesSaisie";
 import {
@@ -443,13 +444,12 @@ const PRESTATIONS_JOUR = [
 const TYPES_DEPANNAGE = ["Mécanique", "Électricité", "Soudure", "Pneumatique", "Hydraulique", "Carrosserie", "Autre"];
 // Saisie groupée (point 13) : plusieurs engins en une saisie, une fiche par engin
 const TYPES_GROUPABLES = ["maintenance_journaliere", "lavage", "reparation"];
-// Saisie en étapes (demande de David du 10/11/2026) : d'abord les trois saisies les plus fréquentes, les autres restent sur une page
-const TYPES_EN_ETAPES = ["panne", "reparation", "maintenance_journaliere"];
+// Saisie en étapes (demandes de David du 10/11/2026) : panne, réparation, journalière (v279), puis tous les types (v280)
 const ETAPES_SAISIE = [
   { n: 1, titre: "Type", sous: "Que s’est-il passé ?", Icone: LayoutGrid, teinte: "bleu" },
   { n: 2, titre: "Engin", sous: "Engin et lieu", Icone: TruckIcon, teinte: "orange" },
-  { n: 3, titre: "Détails", sous: "Travaux, check-list", Icone: ListChecks, teinte: "violet" },
-  { n: 4, titre: "Envoi", sous: "Photo, récapitulatif", Icone: Save, teinte: "vert" },
+  { n: 3, titre: "Détails", sous: "Ce qui a été fait", Icone: ListChecks, teinte: "violet" },
+  { n: 4, titre: "Envoi", sous: "Photo, signature, récapitulatif", Icone: Save, teinte: "vert" },
 ];
 
 // Check-list de la vidange (huiles + filtres + vérifications)
@@ -1231,7 +1231,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 279 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 280 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2691,7 +2691,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   const [dateEffet, setDateEffet] = useState("");
   const [dateExpiration, setDateExpiration] = useState("");
   // Étapes (panne, réparation, journalière) : « Suivant » ne bloque jamais, une étape quittée affiche ses points manquants
-  const [etape, setEtape] = useState(1);
+  const [etape, setEtape] = useState(preset?.type ? 2 : 1);
   const [vus, setVus] = useState(() => new Set());
 
   const isDaily = type === "maintenance_journaliere";
@@ -2806,43 +2806,102 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
     && (isAttente ? (finalPiece && fournisseur.trim().length > 0 && datePrevue && camion) : true)
     && !saving;
 
-  const enEtapes = TYPES_EN_ETAPES.includes(type);
-  const vis = (n) => !enEtapes || etape === n;
+  const enEtapes = true;
+  const vis = (n) => etape === n;
+  const enginExige = type === "panne" || isDaily || isLavage || isVidange || isReleve || isDocAdmin || isIncidentPneu || isAccident || isAttente;
+  const enginManque = (enginExige && !aEngin) || (type === "achat" && !camion && !achatGeneral);
+  const siteManque = (isRecue || type === "achat") && !site;
+  const compteurManque = counterRequired && !km && !heures;
+  const descManque = (hasChecklist || isRebut || isIncidentPneu || isAccident) && !description.trim();
   const koEtapes = { 1: [], 2: [], 3: [], 4: [] };
-  if (enEtapes) {
-    if ((type === "panne" || isDaily) && !aEngin) koEtapes[2].push(enGroupe ? "Ajouter au moins deux engins" : "Choisir l’engin");
-    if (type === "panne" && !chauffeurPneu.trim()) koEtapes[2].push("Choisir le chauffeur présent sur le camion");
-    if (needsPiece && !finalPiece) koEtapes[3].push("Choisir la pièce");
-    if (isDaily && !checklist.length) koEtapes[3].push("Cocher au moins un point de la check-list");
-    if (isDaily && !appoints.every((a) => a.liquide)) koEtapes[3].push("Choisir le liquide de chaque appoint");
-    if (isDaily && !description.trim()) koEtapes[3].push("Décrire ce que vous avez fait");
-  }
+  if (!type) koEtapes[1].push("Choisir le type de tâche");
+  if (enginManque) koEtapes[2].push(enGroupe ? "Ajouter au moins deux engins" : type === "achat" ? "Choisir l’engin ou cocher « achat général »" : "Choisir l’engin");
+  if (siteManque) koEtapes[2].push(isRecue ? "Choisir le magasin (site) qui reçoit la pièce" : "Choisir le site");
+  if (compteurManque) koEtapes[2].push("Saisir le kilométrage ou les heures moteur");
+  if (type === "panne" && !chauffeurPneu.trim()) koEtapes[2].push("Choisir le chauffeur présent sur le camion");
+  if (isAccident && !accidentType) koEtapes[3].push("Choisir la nature de l’accident");
+  if (isAccident && !accidentGravite) koEtapes[3].push("Choisir la gravité");
+  if (isIncidentPneu && !incidentType) koEtapes[3].push("Choisir le type d’incident");
+  if (isIncidentPneu && !positionPneu.trim()) koEtapes[3].push("Indiquer la position du pneu");
+  if (isIncidentPneu && !chauffeurPneu.trim()) koEtapes[3].push("Choisir le chauffeur concerné");
+  if (isIncidentPneu && !intervenantPneu) koEtapes[3].push("Choisir le maintenancier intervenant");
+  if (isDocAdmin && !dateExpiration) koEtapes[3].push("Saisir la date d’expiration");
+  if (pickFromStock && !stockItem) koEtapes[3].push("Choisir l’article du stock");
+  else if (needsPiece && !finalPiece) koEtapes[3].push(isAttente ? "Choisir la pièce attendue" : "Choisir la pièce");
+  if (qteTooHigh) koEtapes[3].push(`Quantité supérieure au stock disponible (${stockDispo})`);
+  if (pneuCommePiece) koEtapes[3].push("Un pneu se saisit dans Pneumatiques, pas comme une pièce");
+  if (isAttente && !fournisseur.trim()) koEtapes[3].push("Indiquer le fournisseur");
+  if (isAttente && !datePrevue) koEtapes[3].push("Indiquer la date prévue de réception");
+  if (needsMontant && !montant) koEtapes[3].push("Saisir le montant");
+  if (estAchat && !isAttente && !fournisseur.trim()) koEtapes[3].push("Indiquer le fournisseur");
+  if (repetitions.length && motifRepetition.trim().length < 4) koEtapes[3].push("Donner le motif de ce nouvel achat");
+  if (hasChecklist && !checklist.length) koEtapes[3].push("Cocher au moins un point de la check-list");
+  if (isDaily && !appoints.every((a) => a.liquide)) koEtapes[3].push("Choisir le liquide de chaque appoint");
+  if (descManque) koEtapes[3].push(isRebut ? "Donner le motif de la mise au rebut" : isDaily ? "Décrire ce que vous avez fait"
+    : isVidange ? "Détailler la vidange (huile, quantité, prochain entretien)" : "Décrire les circonstances");
+  if (TYPES_SIGNES.includes(type) && !signature) koEtapes[4].push("Signer le mouvement de stock");
   const allerA = (n) => {
+    if (!type && n > 1) return;
     setVus((x) => new Set([...x, etape]));
     setEtape(n);
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch { /* ancien navigateur */ }
   };
   const nomCourt = (x) => String(x || "").split(" (")[0];
-  const recapSaisie = !enEtapes ? [] : [
+  const ouiNon = (v) => (v ? "Oui" : "Non");
+  const recapSaisie = !type ? [] : [
     { e: 1, Icone: typeObj?.icon || LayoutGrid, teinte: "bleu", lib: "Type", val: typeObj?.label },
-    { e: 2, Icone: TruckIcon, teinte: "bleu", lib: enGroupe ? "Engins" : "Engin", val: enGroupe ? camionsGroupe.join(", ") : camion, manque: (type === "panne" || isDaily) && !aEngin },
-    { e: 2, Icone: MapPin, teinte: "rose", lib: "Site", val: site === "Hors site" && lieuHorsSite.trim() ? `Hors site · ${lieuHorsSite.trim()}` : site },
-    ...(showCounters ? [{ e: 2, Icone: Gauge, teinte: "ambre", lib: "Compteur", val: [km && `${km} km`, heures && `${heures} h`].filter(Boolean).join(" · ") }] : []),
+    { e: 2, Icone: TruckIcon, teinte: "bleu", lib: enGroupe ? "Engins" : "Engin", val: enGroupe ? camionsGroupe.join(", ") : camion || (type === "achat" && achatGeneral ? "Achat général (atelier)" : ""), manque: enginManque },
+    { e: 2, Icone: isRecue ? Store : MapPin, teinte: "rose", lib: isRecue ? "Magasin" : "Site", val: site === "Hors site" && lieuHorsSite.trim() ? `Hors site · ${lieuHorsSite.trim()}` : site, manque: siteManque },
+    ...(showCounters ? [{ e: 2, Icone: Gauge, teinte: "ambre", lib: "Compteur", val: [km && `${km} km`, heures && `${heures} h`].filter(Boolean).join(" · "), manque: compteurManque }] : []),
     ...(type === "panne" ? [{ e: 2, Icone: UserCheck, teinte: "sarcelle", lib: "Chauffeur présent", val: chauffeurPneu.trim(), manque: !chauffeurPneu.trim() }] : []),
+    ...(isAccident ? [
+      { e: 3, Icone: ShieldAlert, teinte: "rose", lib: "Nature", val: TYPES_ACCIDENT[accidentType], manque: !accidentType },
+      { e: 3, Icone: Flag, teinte: "rose", lib: "Gravité", val: GRAVITES[accidentGravite], manque: !accidentGravite },
+      { e: 3, Icone: AlertTriangle, teinte: "ambre", lib: "Matériel immobilisé", val: accidentImmobilise ? (accidentEtat === "arret" ? "Oui · arrêt complet" : "Oui · en panne") : "Non" },
+      { e: 3, Icone: ShieldCheck, teinte: "vert", lib: "Déclaration HSE", val: ouiNon(accidentHse) },
+    ] : []),
+    ...(isIncidentPneu ? [
+      { e: 3, Icone: AlertCircle, teinte: "rose", lib: "Type d’incident", val: TYPES_INCIDENT_PNEU[incidentType], manque: !incidentType },
+      { e: 3, Icone: CircleDot, teinte: "ardoise", lib: "Position · n° de série", val: [positionPneu.trim(), seriePneu.trim()].filter(Boolean).join(" · "), manque: !positionPneu.trim() },
+      { e: 3, Icone: UserCheck, teinte: "sarcelle", lib: "Chauffeur concerné", val: chauffeurPneu.trim(), manque: !chauffeurPneu.trim() },
+      { e: 3, Icone: Wrench, teinte: "orange", lib: "Maintenancier intervenant", val: nomCourt(intervenantPneu), manque: !intervenantPneu },
+    ] : []),
+    ...(isDocAdmin ? [
+      { e: 3, Icone: FileText, teinte: "indigo", lib: "Document", val: DOC_ADMIN_TYPES.find((d) => d.id === docType)?.label },
+      { e: 3, Icone: CalendarClock, teinte: "rose", lib: "Expiration", val: dateExpiration ? fmtJour(dateExpiration) : "", manque: !dateExpiration },
+    ] : []),
+    ...(isLavage && lavageType.trim() ? [{ e: 3, Icone: Droplet, teinte: "ciel", lib: "Type de lavage", val: lavageType.trim() }] : []),
+    ...(isLavage || isDaily ? [{ e: 3, Icone: AlertTriangle, teinte: "ambre", lib: "Matériel indisponible", val: ouiNon(indisponible) }] : []),
     ...(isOt ? [
-      { e: 3, Icone: Wrench, teinte: "orange", lib: "Type de dépannage", val: typesDepannage.join(", ") },
+      ...(type === "panne" || type === "reparation" ? [{ e: 3, Icone: Wrench, teinte: "orange", lib: "Type de dépannage", val: typesDepannage.join(", ") }] : []),
       { e: 3, Icone: Flag, teinte: otPriorite === "Urgente" ? "rose" : "indigo", lib: "Nature · priorité", val: `${otNature} · ${otPriorite}` },
       { e: 3, Icone: Users, teinte: "bleu", lib: "Intervenants", val: (intervenants || []).map(nomCourt).join(", ") },
     ] : []),
     ...(isDaily ? [
       { e: 3, Icone: Sparkles, teinte: "sarcelle", lib: "Prestations du jour", val: prestationsJour.map((id) => PRESTATIONS_JOUR.find((x) => x.id === id)?.label || id).join(", ") },
-      { e: 3, Icone: ListChecks, teinte: "vert", lib: "Check-list", val: checklist.length ? `${checklist.length} / ${allChecklistItems.length} points cochés` : "", manque: !checklist.length },
       { e: 3, Icone: Droplet, teinte: "ambre", lib: "Appoints", val: appoints.filter((a) => a.liquide).map((a) => `${a.liquide}${a.litres ? ` ${a.litres} L` : ""}`).join(", ") },
     ] : []),
-    ...(needsPiece ? [{ e: 3, Icone: Package, teinte: "orange", lib: "Pièce", val: finalPiece ? `${finalPiece} × ${quantite}` : "", manque: !finalPiece }] : []),
-    { e: 3, Icone: FileText, teinte: "violet", lib: isDaily ? "Ce que vous avez fait" : "Description", val: description.trim(), manque: isDaily && !description.trim() },
+    ...(hasChecklist ? [{ e: 3, Icone: ListChecks, teinte: "vert", lib: "Check-list", val: checklist.length ? `${checklist.length} / ${allChecklistItems.length} points cochés` : "", manque: !checklist.length }] : []),
+    ...(needsPiece ? [{ e: 3, Icone: pickFromStock ? Boxes : Package, teinte: "orange", lib: pickFromStock ? "Article du stock" : isAttente ? "Pièce attendue" : "Pièce", val: finalPiece ? `${finalPiece} × ${quantite}` : "", manque: !finalPiece || qteTooHigh || pneuCommePiece }] : []),
+    ...(isRecue ? [{ e: 3, Icone: Store, teinte: "vert", lib: "Localisation dans le magasin", val: emplacement.trim() }] : []),
+    ...(type === "piece_changee" ? [
+      { e: 3, Icone: Recycle, teinte: "ardoise", lib: "Ancienne pièce", val: ancienne === "rebut" ? "Mise au rebut" : ancienne === "conservee" ? "Conservée (réparable)" : "" },
+      { e: 3, Icone: ClipboardCheck, teinte: "bleu", lib: "Ordre de travail", val: otLink },
+    ] : []),
+    ...(isAttente ? [
+      { e: 3, Icone: Store, teinte: "ambre", lib: "Fournisseur", val: fournisseur.trim(), manque: !fournisseur.trim() },
+      { e: 3, Icone: CalendarClock, teinte: "ambre", lib: "Réception prévue", val: datePrevue ? fmtJour(datePrevue) : "", manque: !datePrevue },
+    ] : []),
+    ...(needsMontant ? [
+      { e: 3, Icone: Banknote, teinte: "violet", lib: "Montant total", val: montant ? fmtFCFA(toNum(montant)) : "", manque: !montant },
+      { e: 3, Icone: Store, teinte: "violet", lib: "Fournisseur", val: fournisseur.trim(), manque: !fournisseur.trim() },
+    ] : []),
+    ...(repetitions.length ? [{ e: 3, Icone: Repeat, teinte: "orange", lib: "Motif du nouvel achat", val: motifRepetition.trim(), manque: motifRepetition.trim().length < 4 }] : []),
+    ...(needsDuree && duree ? [{ e: 3, Icone: Timer, teinte: "ciel", lib: "Durée estimée", val: fmtDuration(Number(duree), true) }] : []),
+    { e: 3, Icone: FileText, teinte: "violet", lib: isDaily ? "Ce que vous avez fait" : isRebut ? "Motif de la mise au rebut" : "Description", val: description.trim(), manque: descManque },
     { e: 3, Icone: Activity, teinte: "indigo", lib: "Statut", val: STATUSES.find((x) => x.id === statut)?.label },
     { e: 4, Icone: Camera, teinte: "ciel", lib: "Photo", val: photoFile ? "1 photo jointe" : "Aucune" },
+    ...(TYPES_SIGNES.includes(type) ? [{ e: 4, Icone: Pencil, teinte: "ardoise", lib: "Signature", val: signature ? "Signée" : "", manque: !signature }] : []),
   ];
 
   const handlePhoto = (e) => {
@@ -2952,7 +3011,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
       {/* Type */}
       {vis(1) && (
       <section>
-        <SectionLabel>1. Type de tâche</SectionLabel>
+        <SectionLabel icone={LayoutGrid} teinte="bleu">Type de tâche</SectionLabel>
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Type de tâche">
           {EVENT_TYPES.filter((t) => !t.cache).map((t) => {
             const Icon = t.icon; const pris = type === t.id;
@@ -2988,7 +3047,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           {vis(2) && (
           <section>
             <SectionLabel icone={TruckIcon} teinte="bleu">
-              2. Immatriculation {type === "piece_recue" || type === "rebut" ? "(optionnel)" : ""}
+              Immatriculation {type === "piece_recue" || type === "rebut" ? "(optionnel)" : ""}
             </SectionLabel>
             {groupable && (
               <label className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-700">
@@ -3030,8 +3089,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           {/* Site */}
           {vis(2) && (
           <section>
-            <SectionLabel icone={MapPin} teinte="rose">
-              {isRecue ? <>3. Magasin (site) qui reçoit la pièce <span className="text-red-600">*</span></> : "3. Site"}
+            <SectionLabel icone={isRecue ? Store : MapPin} teinte="rose">
+              {isRecue ? <>Magasin (site) qui reçoit la pièce <span className="text-red-600">*</span></> : "Site"}
             </SectionLabel>
             <Select value={site} onChange={(e) => setSite(e.target.value)}
               className={`w-full px-4 py-4 rounded-xl border-2 bg-white font-medium ${
@@ -3067,10 +3126,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {/* Accident / incident (V5 §9) */}
-          {isAccident && (
+          {isAccident && vis(3) && (
             <section className="rounded-xl border-2 border-rose-200 bg-rose-50 p-3 space-y-3">
               <div>
-                <SectionLabel>Nature <span className="text-red-600">*</span></SectionLabel>
+                <SectionLabel icone={ShieldAlert} teinte="rose">Nature <span className="text-red-600">*</span></SectionLabel>
                 <div className="grid grid-cols-3 gap-1.5">
                   {Object.entries(TYPES_ACCIDENT).map(([k, l]) => (
                     <button key={k} type="button" onClick={() => setAccidentType(k)}
@@ -3079,7 +3138,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 </div>
               </div>
               <div>
-                <SectionLabel>Gravité <span className="text-red-600">*</span></SectionLabel>
+                <SectionLabel icone={Flag} teinte="rose">Gravité <span className="text-red-600">*</span></SectionLabel>
                 <div className="grid grid-cols-4 gap-1.5">
                   {Object.entries(GRAVITES).map(([k, l]) => (
                     <button key={k} type="button" onClick={() => setAccidentGravite(k)}
@@ -3108,10 +3167,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {/* Incident pneu */}
-          {isIncidentPneu && (
+          {isIncidentPneu && vis(3) && (
             <section className="rounded-xl border-2 border-rose-200 bg-rose-50 p-3 space-y-3">
               <div>
-                <SectionLabel>Type d'incident <span className="text-red-600">*</span></SectionLabel>
+                <SectionLabel icone={AlertCircle} teinte="rose">Type d'incident <span className="text-red-600">*</span></SectionLabel>
                 <div className="grid grid-cols-3 gap-1.5">
                   {Object.entries(TYPES_INCIDENT_PNEU).map(([k, l]) => (
                     <button key={k} type="button" onClick={() => setIncidentType(k)}
@@ -3121,26 +3180,26 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <SectionLabel>Position du pneu <span className="text-red-600">*</span></SectionLabel>
+                  <SectionLabel icone={CircleDot} teinte="ardoise">Position du pneu <span className="text-red-600">*</span></SectionLabel>
                   <input value={positionPneu} onChange={(e) => setPositionPneu(e.target.value)} placeholder="Ex. E1G, R2DE…"
                     className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!positionPneu.trim() ? "border-red-300" : "border-slate-200"}`} />
                 </div>
                 <div>
-                  <SectionLabel>N° de série (si connu)</SectionLabel>
+                  <SectionLabel icone={Hash} teinte="ardoise">N° de série (si connu)</SectionLabel>
                   <input value={seriePneu} onChange={(e) => setSeriePneu(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
                 </div>
                 <div>
-                  <SectionLabel>Date et heure de l'incident</SectionLabel>
+                  <SectionLabel icone={CalendarClock} teinte="ciel">Date et heure de l'incident</SectionLabel>
                   <input type="datetime-local" value={dateIncident} onChange={(e) => setDateIncident(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
                 </div>
                 <div>
-                  <SectionLabel>Coût (FCFA)</SectionLabel>
+                  <SectionLabel icone={Banknote} teinte="vert">Coût (FCFA)</SectionLabel>
                   <input value={coutIncident} inputMode="numeric" onChange={(e) => setCoutIncident(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
                 </div>
               </div>
               {pannesEngin.length > 0 && (
                 <div>
-                  <SectionLabel>Panne causée par cet incident (facultatif)</SectionLabel>
+                  <SectionLabel icone={AlertTriangle} teinte="rose">Panne causée par cet incident (facultatif)</SectionLabel>
                   <Select value={panneLiee} onChange={(e) => setPanneLiee(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
                     <option value="">Aucune</option>
                     {pannesEngin.map((p) => <option key={p.id} value={p.id}>{fmtJour(String(p.ts).slice(0, 10))} — {p.description || "Panne"}</option>)}
@@ -3149,12 +3208,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               )}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <SectionLabel>Chauffeur concerné <span className="text-red-600">*</span></SectionLabel>
+                  <SectionLabel icone={UserCheck} teinte="sarcelle">Chauffeur concerné <span className="text-red-600">*</span></SectionLabel>
                   <ChoixChauffeur value={chauffeurPneu} onChange={setChauffeurPneu} chauffeurs={chauffeurs}
                     className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!chauffeurPneu.trim() ? "border-red-300" : "border-slate-200"}`} />
                 </div>
                 <div>
-                  <SectionLabel>Maintenancier intervenant <span className="text-red-600">*</span></SectionLabel>
+                  <SectionLabel icone={Wrench} teinte="orange">Maintenancier intervenant <span className="text-red-600">*</span></SectionLabel>
                   <Select value={intervenantPneu} onChange={(e) => setIntervenantPneu(e.target.value)}
                     className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!intervenantPneu ? "border-red-300" : "border-slate-200"}`}>
                     <option value="">—</option>
@@ -3167,10 +3226,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {/* Document administratif */}
-          {isDocAdmin && (
+          {isDocAdmin && vis(3) && (
             <section className="rounded-xl border-2 border-indigo-200 bg-indigo-50 p-3 space-y-3">
               <div>
-                <SectionLabel>Document</SectionLabel>
+                <SectionLabel icone={FileText} teinte="indigo">Document</SectionLabel>
                 <div className="grid grid-cols-3 gap-1.5">
                   {DOC_ADMIN_TYPES.map((d) => (
                     <button key={d.id} type="button" onClick={() => setDocType(d.id)}
@@ -3184,12 +3243,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <SectionLabel>Date d'effet</SectionLabel>
+                  <SectionLabel icone={Calendar} teinte="ciel">Date d'effet</SectionLabel>
                   <input type="date" value={dateEffet} onChange={(e) => setDateEffet(e.target.value)}
                     className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
                 </div>
                 <div>
-                  <SectionLabel>Expiration <span className="text-red-600">*</span></SectionLabel>
+                  <SectionLabel icone={CalendarClock} teinte="rose">Expiration <span className="text-red-600">*</span></SectionLabel>
                   <input type="date" value={dateExpiration} onChange={(e) => setDateExpiration(e.target.value)}
                     className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!dateExpiration ? "border-red-300" : "border-slate-200"}`} />
                 </div>
@@ -3209,18 +3268,18 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {/* Pièce changée : toujours prise du stock (avenant V94 : « achetée directement » passe par une demande d'achat) */}
-          {type === "piece_changee" && (
+          {type === "piece_changee" && vis(3) && (
             <section className="rounded-xl border-2 border-ls-blue-200 bg-ls-blue-50 p-3 text-xs text-ls-blue-900">
-              <b>4. Pièce prise du stock.</b> Une pièce à acheter passe par une demande d'achat (Maintenance &gt; Demandes d'achat) :
+              <b>Pièce prise du stock.</b> Une pièce à acheter passe par une demande d'achat (Maintenance &gt; Demandes d'achat) :
               elle entre en stock à sa réception, puis se monte ici.
             </section>
           )}
 
           {/* Choix de l'article dans le stock (tous magasins) */}
-          {pickFromStock && (
+          {pickFromStock && vis(3) && (
             <section>
-              <SectionLabel>
-                {isRebut ? "4." : "5."} Article du stock <span className="text-red-600">*</span>
+              <SectionLabel icone={Boxes} teinte="orange">
+                Article du stock <span className="text-red-600">*</span>
               </SectionLabel>
               <StockPicker stock={stock} value={stockId} onChange={setStockId} preferSite={site} />
             </section>
@@ -3232,8 +3291,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               {!pickFromStock && (
                 <>
                   <SectionLabel icone={Package} teinte="orange">
-                    {isAttente ? <>4. Pièce attendue <span className="text-red-600">*</span></>
-                      : type === "piece_changee" ? "5. Pièce" : "4. Pièce"}
+                    {isAttente ? <>Pièce attendue <span className="text-red-600">*</span></> : "Pièce"}
                   </SectionLabel>
                   <Select value={piece} onChange={(e) => setPiece(e.target.value)}
                     className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
@@ -3268,11 +3326,11 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {/* Entrée en stock : emplacement + prix */}
-          {isRecue && (
+          {isRecue && vis(3) && (
             <section className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3 space-y-3">
               <div className="text-xs font-bold uppercase text-emerald-800 tracking-wider">Entrée en stock</div>
               <div>
-                <SectionLabel>Localisation de la pièce <span className="text-slate-400 normal-case font-normal">(dans le magasin, optionnel)</span></SectionLabel>
+                <SectionLabel icone={Store} teinte="vert">Localisation de la pièce <span className="text-slate-400 normal-case font-normal">(dans le magasin, optionnel)</span></SectionLabel>
                 <EmplacementInput value={emplacement} onChange={setEmplacement} stock={stock} site={site} onSite={setSite} />
               </div>
               <p className="text-xs text-emerald-900">
@@ -3283,10 +3341,10 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           )}
 
           {/* Pièce changée : devenir de l'ancienne pièce + rattachement à un OT */}
-          {type === "piece_changee" && (
+          {type === "piece_changee" && vis(3) && (
             <section className="space-y-3">
               <div>
-                <SectionLabel>Ancienne pièce démontée <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
+                <SectionLabel icone={Recycle} teinte="ardoise">Ancienne pièce démontée <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
                 <div className="grid grid-cols-2 gap-2">
                   {[["rebut", "Mise au rebut"], ["conservee", "Conservée (réparable)"]].map(([id, label]) => (
                     <button key={id} type="button" onClick={() => setAncienne(ancienne === id ? "" : id)}
@@ -3299,7 +3357,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 </div>
               </div>
               <div>
-                <SectionLabel>Ordre de travail <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
+                <SectionLabel icone={ClipboardCheck} teinte="bleu">Ordre de travail <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
                 <Select value={otLink} onChange={(e) => setOtLink(e.target.value)}
                   className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
                   <option value="">— Aucun —</option>
@@ -3372,13 +3430,13 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
 
-          {isAttente && (
+          {isAttente && vis(3) && (
             <section className="rounded-xl border-2 border-yellow-300 bg-yellow-50 p-3 space-y-3">
               <div className="text-xs font-bold uppercase text-yellow-800 tracking-wider">
                 Suivi de la commande
               </div>
               <div>
-                <SectionLabel>Fournisseur <span className="text-red-600">*</span></SectionLabel>
+                <SectionLabel icone={Store} teinte="ambre">Fournisseur <span className="text-red-600">*</span></SectionLabel>
                 <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
                   placeholder="Ex : SOCIDA, ORYX, fournisseur Abidjan…"
                   className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
@@ -3386,7 +3444,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                   }`} />
               </div>
               <div>
-                <SectionLabel>Date prévue de réception <span className="text-red-600">*</span></SectionLabel>
+                <SectionLabel icone={CalendarClock} teinte="ambre">Date prévue de réception <span className="text-red-600">*</span></SectionLabel>
                 <input type="date" value={datePrevue} onChange={(e) => setDatePrevue(e.target.value)}
                   className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
                     !datePrevue ? "border-red-300" : "border-slate-200"
@@ -3398,9 +3456,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
 
-          {needsMontant && (
+          {needsMontant && vis(3) && (
             <section>
-              <SectionLabel>5. Montant total (FCFA)</SectionLabel>
+              <SectionLabel icone={Banknote} teinte="violet">Montant total (FCFA)</SectionLabel>
               <div className="relative">
                 <input type="text" inputMode="numeric"
                   value={montant ? new Intl.NumberFormat("fr-FR").format(Number(String(montant).replace(/\D/g, ""))) : ""}
@@ -3422,12 +3480,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
 
-          {estAchat && repetitions.length > 0 && (
+          {estAchat && repetitions.length > 0 && vis(3) && (
             <section className="rounded-xl border-2 border-orange-300 bg-orange-50 p-3 space-y-2">
               <div className="text-sm font-bold text-orange-900">
                 {finalPiece} déjà acheté(e) pour {enginId(camion)} dans les {JOURS_REPETITION_ACHAT} derniers jours ({repetitions.length} fois : {repetitions.map((e) => fmtDateShort(e.ts)).join(", ")})
               </div>
-              <SectionLabel>Motif de ce nouvel achat <span className="text-red-600">*</span></SectionLabel>
+              <SectionLabel icone={Repeat} teinte="orange">Motif de ce nouvel achat <span className="text-red-600">*</span></SectionLabel>
               <textarea rows={2} value={motifRepetition} onChange={(e) => setMotifRepetition(e.target.value)}
                 placeholder="ex. Pièce défectueuse, casse sur le chantier…"
                 className={`w-full px-3 py-2.5 rounded-lg border-2 bg-white ${motifRepetition.trim().length >= 4 ? "border-slate-200" : "border-red-300"}`} />
@@ -3435,12 +3493,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
 
-          {estAchat && (
+          {estAchat && vis(3) && (
             <section className="rounded-xl border-2 border-purple-200 bg-purple-50 p-3 space-y-3">
               <div className="text-xs font-bold uppercase text-purple-800 tracking-wider">Paiement</div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <SectionLabel>Mode</SectionLabel>
+                  <SectionLabel icone={Wallet} teinte="violet">Mode</SectionLabel>
                   <Select value={modePaiement} onChange={(e) => setModePaiement(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
                     <option value="">—</option>
@@ -3448,7 +3506,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                   </Select>
                 </div>
                 <div>
-                  <SectionLabel>Payé par</SectionLabel>
+                  <SectionLabel icone={User} teinte="violet">Payé par</SectionLabel>
                   <Select value={payePar} onChange={(e) => setPayePar(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
                     <option value="">—</option>
@@ -3490,7 +3548,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             </section>
           )}
 
-          {pneuCommePiece && (
+          {pneuCommePiece && vis(3) && (
             <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-800 font-bold">🛞 {MESSAGE_PNEU}</div>
           )}
           {vis(4) && (
@@ -3688,7 +3746,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
         </>
       )}
 
-      {TYPES_SIGNES.includes(type) && (
+      {TYPES_SIGNES.includes(type) && vis(4) && (
         <section className="pt-2">
           <SignaturePad value={signature} onChange={setSignature} label="Signature (mouvement de stock)" nom={String(me || "").split(" (")[0]} />
         </section>
@@ -3708,9 +3766,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
         </button>
         )}
         {enEtapes && etape < ETAPES_SAISIE.length ? (
-          <button onClick={() => allerA(etape + 1)}
-            className={`flex-[2] px-4 py-3.5 rounded-2xl bg-gradient-to-r ${DEGRADES_ETAPES[ETAPES_SAISIE[etape].teinte]} text-white font-black shadow-lg flex items-center justify-center gap-2`}>
-            Suivant : {ETAPES_SAISIE[etape].titre} <ChevronRight className="w-5 h-5" />
+          <button onClick={() => allerA(etape + 1)} disabled={!type}
+            className={`flex-[2] px-4 py-3.5 rounded-2xl bg-gradient-to-r ${DEGRADES_ETAPES[ETAPES_SAISIE[etape].teinte]} disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black shadow-lg flex items-center justify-center gap-2`}>
+            {type ? <>Suivant : {ETAPES_SAISIE[etape].titre} <ChevronRight className="w-5 h-5" /></> : "Choisissez le type"}
           </button>
         ) : (
         <button onClick={handleSubmit} disabled={!canSubmit}
