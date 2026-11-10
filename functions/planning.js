@@ -6,6 +6,7 @@
 // =============================================================
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { lignesSynthese, peutArreter, moisPrecedent, arretPaie } from "./shared/planning/paie.js";
 import { journeeReprise, appliquerPointage, inscriptionDepuisPointage, ficheDe, JOURS_REPRISE } from "./shared/planning/depuis-pointage.js";
 import {
   nettoyerInscription, controlerInscription, clePlanning, estGestionnairePlanning, peutReglerPlanning, fusionnerConfigPlanning,
@@ -267,4 +268,39 @@ export async function reprendrePointageDansPlanning(maintenant = Date.now()) {
 export const planningDepuisPointage = onSchedule({ schedule: "*/30 * * * *", timeZone: "Africa/Abidjan", region: "europe-west1", timeoutSeconds: 300 },
   () => reprendrePointageDansPlanning());
 
-export const COMMANDES_PLANNING = { inscrirePlanning, inscrirePlanningGroupe, modifierPlanning, retirerPlanning, enregistrerConfigPlanning, saisirPlanning, reprendreSemainePlanning };
+/**
+ * Synthèse mensuelle de paie (option B, 10/11/2026) : arrêtée à partir du 24 par la RAF ou la RH (gestionnaires du planning) ;
+ * planning_syntheses/{AAAA-MM} { mois, arreteLe, at, par, lignes, histo } ; les jours du 25 à la fin du mois sont gardés tels
+ * que prévus (`prevus`) pour calculer l'écart repris sur la paie du mois suivant. Un nouvel arrêt (motif) remplace le précédent.
+ */
+async function arreterSynthesePaie(request) {
+  const u = await gestionnaire(request);
+  const mois = /^\d{4}-\d{2}$/.test(String(request.data?.mois || "")) ? request.data.mois : "";
+  if (!mois) refus("Mois inconnu.", "invalid-argument");
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const err = peutArreter(mois, aujourdhui);
+  if (err) refus(err);
+  const ref = db().doc(`planning_syntheses/${mois}`);
+  const deja = await ref.get();
+  const motif = texte(request.data?.motif);
+  if (deja.exists && motif.length < 4) refus("Synthèse déjà arrêtée : indiquer le motif du nouvel arrêt.");
+  const prec = moisPrecedent(mois);
+  const [fiches, cases, precedente] = await Promise.all([
+    db().collection("planning").get(), casesDesMois([prec, mois]), db().doc(`planning_syntheses/${prec}`).get(),
+  ]);
+  const personnes = fiches.docs.map((d) => d.data()).filter((p) => p.nom && !p.retire)
+    .map((p) => ({ cle: clePlanning(p.nom), nom: p.nom, poste: POSTES_PLANNING[p.poste] || p.poste || "", site: p.site || "" }));
+  // Personnes retirées mais présentes dans la grille du mois : gardées (jours travaillés à payer)
+  const connues = new Set(personnes.map((p) => p.cle));
+  const lignesMois = (await db().collection("planning_lignes").where("mois", "==", mois).get()).docs.map((d) => d.data());
+  for (const l of lignesMois) if (!connues.has(l.cle)) { connues.add(l.cle); personnes.push({ cle: l.cle, nom: l.nom, poste: "", site: "" }); }
+  const lignes = lignesSynthese(personnes, (cle) => cases.get(cle) || {}, mois, precedente.exists ? precedente.data() : null);
+  const now = Date.now();
+  await ref.set({
+    mois, arreteLe: aujourdhui, jourArret: arretPaie(mois), at: now, par: signature(u), lignes, precedenteArretee: precedente.exists,
+    histo: [...(deja.exists ? deja.data().histo || [] : []), { at: now, par: signature(u), action: deja.exists ? "Nouvel arrêt" : "Synthèse arrêtée", note: motif, personnes: lignes.length }],
+  });
+  return { ok: true, personnes: lignes.length };
+}
+
+export const COMMANDES_PLANNING = { inscrirePlanning, inscrirePlanningGroupe, modifierPlanning, retirerPlanning, enregistrerConfigPlanning, saisirPlanning, reprendreSemainePlanning, arreterSynthesePaie };

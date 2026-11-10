@@ -283,6 +283,7 @@ service cloud.firestore {
     match /planning_config/{id} { allow read: if compteActif(); allow write: if false; }
     match /planning_lignes/{id} { allow read: if compteActif(); allow write: if false; }
     match /planning_journal/{id} { allow read: if compteActif(); allow write: if false; }
+    match /planning_syntheses/{id} { allow read: if compteActif(); allow write: if false; }
     match /suppressions/{id} { allow read: if compteActif() && (request.auth.token.get('c', '') == 'DG' || request.auth.token.get('t', false) == true); allow write: if false; }
     match /mnt_mouvements/{id} { allow read: if compteActif(); allow write: if false; }
     match /mnt_alertes_reachat/{id} { allow read: if compteActif(); allow write: if false; }

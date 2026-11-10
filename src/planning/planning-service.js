@@ -26,6 +26,10 @@ export function suivreLignes(mois, callback) {
     (err) => { console.error("Planning (grille) :", err); callback([]); });
 }
 export const commandePlanning = (type, data) => appeler(type, data);
+/** Synthèse de paie arrêtée d'un mois (option B, 10/11/2026) */
+export function suivreSynthesePaie(mois, callback) {
+  return onSnapshot(doc(db, "planning_syntheses", mois), (s) => callback(s.exists() ? s.data() : false), () => callback(false));
+}
 /** RH3 — mises à pied et licenciements validés par la Direction (lisibles par le service RH, la comptabilité et la Direction ;
  *  pour les autres comptes, la lecture est refusée et la liste reste vide, sans message) */
 export function suivreSanctionsPlanning(callback) {

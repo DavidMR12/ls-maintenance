@@ -161,3 +161,23 @@ describe("Planning (serveur)", () => {
     expect([...p.index.keys()]).toEqual(["FOFANA HAROUNA"]);
   });
 });
+
+describe("Synthèse de paie arrêtée le 24 (option B, 10/11/2026)", () => {
+  beforeEach(async () => { base.clear(); await P.COMMANDES_PLANNING.inscrirePlanning(req(YTE[0], ins(), YTE[1])); });
+  it("arrêt par la RH à partir du 24, jours 25 → 30 gardés comme prévus, nouvel arrêt motivé", async () => {
+    await P.COMMANDES_PLANNING.saisirPlanning(req(YTE[0], { cles: ["FOFANA HAROUNA"], du: "2026-11-01", au: "2026-11-20", code: "J" }, YTE[1]));
+    const arreter = (o = {}, r = YTE) => P.COMMANDES_PLANNING.arreterSynthesePaie(req(r[0], { mois: "2026-11", ...o }, r[1]));
+    vi.setSystemTime(new Date("2026-11-23T10:00:00Z"));
+    await expect(arreter()).rejects.toThrow(/à partir du 24\/11\/2026/);
+    vi.setSystemTime(new Date("2026-11-24T10:00:00Z"));
+    await expect(arreter({}, ["dg", { nom: "SOULAMA LEONIE", c: "DG" }])).rejects.toThrow(/gestionnaires du planning/);
+    expect(await arreter()).toEqual({ ok: true, personnes: 1 });
+    const s = base.get("planning_syntheses/2026-11").data;
+    expect(s).toMatchObject({ mois: "2026-11", arreteLe: "2026-11-24", par: { uid: "yte" } });
+    expect(s.lignes[0]).toMatchObject({ nom: "FOFANA HAROUNA", aPayer: 20, ecartPrecedent: 0 });
+    expect(Object.keys(s.lignes[0].prevus)).toHaveLength(6);
+    await expect(arreter()).rejects.toThrow(/motif/);
+    await arreter({ motif: "Correction de la grille" });
+    vi.useRealTimers();
+  });
+});

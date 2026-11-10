@@ -189,10 +189,10 @@ export default function PlanningApp({ session, onMenu, onToast }) {
           </>}
           {v.onglet === "presence" && <>
             <Filtres v={v} maj={maj} personnes={personnes} personnel={listePersonnel} sites={sites} />
-            <PresenceRepos rangees={affichees} plan={plan} mois={v.mois} q={v.q} onFiche={ouvrirFiche} onExporter={(csv) => {
+            <PresenceRepos rangees={affichees} plan={plan} mois={v.mois} q={v.q} gere={gere} onToast={onToast} onFiche={ouvrirFiche} onExporter={(csv, nom) => {
               const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
               const a = document.createElement("a");
-              a.href = url; a.download = `presence-${v.mois}.csv`; a.click();
+              a.href = url; a.download = nom || `presence-${v.mois}.csv`; a.click();
               URL.revokeObjectURL(url);
             }} />
           </>}
