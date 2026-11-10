@@ -46,6 +46,7 @@ import Tableau, { Pastille } from "./Tableau";
 import { plusieursSeries, extraireSeries, MESSAGE_UNE_SERIE } from "../functions/shared/caisse/pneus.js";
 import { CarteJournee, ControleSites } from "./maintenance/JourneeSites";
 import FicheActivite from "./FicheActivite";
+import { habillageSaisie } from "./maintenance/HabillageSaisie";
 import SyntheseNotifications, { estDirectionNotif } from "./SyntheseNotifications";
 import AlerteChargement from "./AlerteChargement";
 import { ficheEntree } from "./fiches";
@@ -1237,7 +1238,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 282 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 283 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1514,6 +1515,7 @@ export default function App() {
       </TachesContexte.Provider>
       {ficheId && entries.find((x) => x.id === ficheId) && (
         <FicheActivite auteur={me ? String(me).split(" (")[0] : ""} onClose={() => setFicheId(null)}
+          habillage={(() => { const e = entries.find((x) => x.id === ficheId); return habillageSaisie({ e, typeObj: EVENT_TYPES.find((t) => t.id === e.type), statut: STATUSES.find((s) => s.id === e.statut), etat: etatTicket(e) }); })()}
           fiche={ficheEntree(entries.find((x) => x.id === ficheId), { types: EVENT_TYPES, statuts: STATUSES, checklists: { maintenance_journaliere: DAILY_CHECKLIST, vidange: VIDANGE_CHECKLIST } })} />
       )}
       {editTarget && (

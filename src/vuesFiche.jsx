@@ -62,18 +62,22 @@ export function EtapeFrise({ n, etat, titre, qui, detail }) {
 }
 export const Frise = ({ children }) => <ol className="pt-1">{children}</ol>;
 
-/** Informations « libellé : valeur » en petites tuiles ; une valeur longue prend toute la largeur */
+/** Informations « libellé : valeur » en petites tuiles ; une valeur longue prend toute la largeur ;
+ *  3e élément facultatif { Icone, classe } : icône de couleur devant l'information */
 export function GrilleInfos({ items = [] }) {
   const l = items.filter(([, v]) => v != null && v !== "" && v !== false);
   if (!l.length) return null;
   return (
     <dl className="grid grid-cols-2 gap-2">
-      {l.map(([k, v]) => {
+      {l.map(([k, v, deco]) => {
         const long = typeof v === "string" ? v.length > 34 : false;
         return (
-          <div key={k} className={`min-w-0 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 ${long ? "col-span-2" : ""}`}>
-            <dt className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{k}</dt>
-            <dd className="text-sm font-semibold text-slate-900 break-words whitespace-pre-wrap">{v}</dd>
+          <div key={k} className={`min-w-0 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 ${long ? "col-span-2" : ""} ${deco?.Icone ? "flex gap-2.5" : ""}`}>
+            {deco?.Icone && <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${deco.classe || ""}`}><deco.Icone className="w-4 h-4" /></span>}
+            <div className="min-w-0">
+              <dt className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{k}</dt>
+              <dd className="text-sm font-semibold text-slate-900 break-words whitespace-pre-wrap">{v}</dd>
+            </div>
           </div>
         );
       })}
@@ -98,10 +102,11 @@ export function HistoriqueFiche({ lignes = [] }) {
   );
 }
 
-/** Titre de section d'une fiche (trait orange, compteur) */
-export const TitreSection = ({ children, compteur }) => (
+/** Titre de section d'une fiche (trait orange, ou icône de couleur si `Icone` est donnée ; compteur) */
+export const TitreSection = ({ children, compteur, Icone, classe = "" }) => (
   <h4 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700 mb-2">
-    <span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />
+    {Icone ? <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${classe}`}><Icone className="w-4 h-4" /></span>
+      : <span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />}
     <span className="flex-1">{children}</span>
     {compteur != null && <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]">{compteur}</span>}
   </h4>
@@ -134,9 +139,9 @@ export const BoutonEnTete = ({ children, ...p }) => (
 );
 
 /** Section d'une fiche (carte blanche, titre au trait orange) */
-export const CarteFiche = ({ titre, compteur, children }) => (
+export const CarteFiche = ({ titre, compteur, children, Icone, classe }) => (
   <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5">
-    {titre && <TitreSection compteur={compteur}>{titre}</TitreSection>}
+    {titre && <TitreSection compteur={compteur} Icone={Icone} classe={classe}>{titre}</TitreSection>}
     {children}
   </section>
 );
