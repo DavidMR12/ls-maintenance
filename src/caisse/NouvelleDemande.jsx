@@ -872,7 +872,7 @@ function LigneRation({ l, personnes, config, waves, onChange, onRetirer, manque 
     <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 space-y-2">
       {/* Téléphone : nom sur toute la largeur (jamais coupé), date en dessous ; ordinateur : date, nom */}
       <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[9rem_1fr_auto] gap-2 items-end">
-        <Champ label="Date" requis className="col-span-2 sm:col-span-1 order-last sm:order-none">
+        <Champ label="Date de la ration" requis className="col-span-2 sm:col-span-1 order-last sm:order-none">
           <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
         </Champ>
         <Champ label="1. Nom" requis>
