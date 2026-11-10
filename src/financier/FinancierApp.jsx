@@ -9,6 +9,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, PieChart, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft } from "lucide-react";
 import {
   CalendarCheck, CalendarClock, Hash, Building2, FileText, ArrowDownToLine, CheckCircle2, Ban, XCircle, Tag, Layers, Wallet, Pencil, History, Check,
+  Banknote, Save, Upload, Bell, X,
 } from "lucide-react";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
@@ -235,20 +236,43 @@ function SelectBanque({ value, onChange, cfg }) {
 function ChampsPieces({ pieces, setPieces, onToast }) {
   const [envoi, setEnvoi] = useState(false);
   return (
-    <Champ label="Pièces jointes (scan, décharge, quittance…)">
-      {pieces.map((p, i) => <div key={p.path} className="text-xs flex items-center gap-2"><Paperclip className="w-3.5 h-3.5" /> {p.nom} <button type="button" onClick={() => setPieces(pieces.filter((_, j) => j !== i))} className="text-red-600 font-bold">retirer</button></div>)}
-      <input type="file" accept="application/pdf,image/jpeg,image/png" multiple disabled={envoi} className="text-sm mt-1" onChange={async (e) => {
-        const fichiers = [...(e.target.files || [])]; e.target.value = "";
-        setEnvoi(true);
-        try { const l = []; for (const f of fichiers) l.push(await envoyerPieceFin(f)); setPieces([...pieces, ...l]); }
-        catch (err) { onToast("❌ " + messageErreur(err), "err"); }
-        setEnvoi(false);
-      }} />
-      {envoi && <div className="text-xs text-slate-500">Envoi…</div>}
-    </Champ>
+    <div className="space-y-1.5">
+      <div className="text-xs font-bold text-slate-600">Pièces jointes (scan, décharge, quittance…)</div>
+      {pieces.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {pieces.map((p, i) => (
+            <span key={p.path} className="inline-flex items-center gap-1.5 max-w-full rounded-lg bg-ls-blue-50 border border-ls-blue-100 text-ls-blue-800 text-xs font-bold pl-2 pr-1 py-1">
+              <Paperclip className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{p.nom}</span>
+              <button type="button" aria-label={`Retirer ${p.nom}`} onClick={() => setPieces(pieces.filter((_, j) => j !== i))} className="p-0.5 rounded hover:bg-red-100 text-red-600"><X className="w-3.5 h-3.5" /></button>
+            </span>
+          ))}
+        </div>
+      )}
+      <label className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-3 text-sm font-bold cursor-pointer ${envoi ? "border-slate-200 text-slate-400" : "border-ls-blue-200 text-ls-blue-700 hover:bg-ls-blue-50"}`}>
+        {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}{envoi ? "Envoi…" : "Ajouter un fichier (PDF, JPG ou PNG)"}
+        <input type="file" accept="application/pdf,image/jpeg,image/png" multiple disabled={envoi} className="sr-only" onChange={async (e) => {
+          const fichiers = [...(e.target.files || [])]; e.target.value = "";
+          setEnvoi(true);
+          try { const l = []; for (const f of fichiers) l.push(await envoyerPieceFin(f)); setPieces([...pieces, ...l]); }
+          catch (err) { onToast("❌ " + messageErreur(err), "err"); }
+          setEnvoi(false);
+        }} />
+      </label>
+    </div>
   );
 }
 
+// Habillage de la saisie (v295, demande de David du 10/11/2026) : bandeau avec le montant, champs rangés par blocs
+function BlocSaisie({ Icone, teinte, titre, children }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
+      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700">
+        <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-4 h-4" /></span>{titre}
+      </div>
+      {children}
+    </div>
+  );
+}
 function FenetreOperation({ u, categorie, cfg, ops, onClose, onToast, initial }) {
   const auj = aujourdhui();
   const defaut = categorie === "client" ? { dateReception: auj } : categorie === "fournisseur" ? { dateEmission: auj, mode: "cheque" } : { datePaiement: auj, mode: "virement" };
@@ -273,50 +297,95 @@ function FenetreOperation({ u, categorie, cfg, ops, onClose, onToast, initial })
     } else setEnvoi(false);
   };
   const entree = (champ, label, { requis, ...props } = {}) => <Champ label={label} requis={requis}><input value={v[champ] ?? ""} onChange={(e) => maj({ [champ]: e.target.value })} className={classeChamp} {...props} /></Champ>;
+  const IconeCat = ICONES[categorie] || Receipt;
+  const montantSaisi = Number(String(v.montant ?? "").replace(/[\s\u00a0]/g, "").replace(",", ".")) || 0;
+  const banqueChoisie = banqueDe(cfg, v.banque);
   return (
     <Fenetre titre={`${initial ? "Modifier" : "Nouveau"} — ${CATEGORIES[categorie].titre.toLowerCase()}`} onClose={onClose}>
-      {categorie === "client" && (<>
-        {entree("dateReception", "Date de réception", { type: "date", requis: true })}
-        <Champ label="Client" requis><ChoixTiers valeur={v.client || ""} options={clients} onChange={(x) => maj({ client: x })} placeholder="Rechercher ou saisir un client" /></Champ>
-        <div className="grid grid-cols-2 gap-2">{entree("numero", "N° du chèque", { requis: true })}{entree("banqueEmettrice", "Banque émettrice")}</div>
-        {entree("facture", "Facture concernée")}
-        {!initial && <div className="grid grid-cols-2 gap-2">{entree("dateDepot", "Date de dépôt (si déjà déposé)", { type: "date" })}
-          {v.dateDepot && <Champ label="Banque de dépôt" requis><SelectBanque value={v.banque} onChange={(x) => maj({ banque: x })} cfg={cfg} /></Champ>}</div>}
-      </>)}
-      {categorie === "fournisseur" && (<>
-        {entree("dateEmission", "Date d'émission", { type: "date", requis: true })}
-        <Champ label="Fournisseur" requis><ChoixTiers valeur={v.fournisseur || ""} options={fournisseurs} onChange={(x) => maj({ fournisseur: x })} placeholder="Rechercher ou saisir un fournisseur" /></Champ>
-        <div className="grid grid-cols-2 gap-2">{entree("numero", v.mode === "virement" ? "Référence du virement" : "N° du chèque", { requis: v.mode !== "virement" && !initial?.origine })}
-          <Champ label="Banque (tirée)" requis><SelectBanque value={v.banque} onChange={(x) => maj({ banque: x })} cfg={cfg} /></Champ></div>
-        {entree("objet", "Objet / facture réglée")}
-      </>)}
-      {(categorie === "cnps" || categorie === "impot") && (<>
-        <div className="grid grid-cols-2 gap-2">{entree("datePaiement", "Date de paiement", { type: "date", requis: true })}{entree("periode", "Période concernée", { requis: true, placeholder: "septembre 2026" })}</div>
-        <Champ label={categorie === "cnps" ? "Nature" : "Type d'impôt / taxe"} requis>
-          <Select value={v.nature || ""} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>
-            <option value="">Choisir…</option>{(categorie === "cnps" ? NATURES_CNPS : cfg.typesImpot).map((n) => <option key={n} value={n}>{n}</option>)}
-          </Select>
-        </Champ>
-        <div className="grid grid-cols-2 gap-2">
-          <Champ label="Mode de paiement" requis>
-            <Select value={v.mode || ""} onChange={(e) => maj({ mode: e.target.value })} className={classeChamp} disabled={initial?.mode === "especes"}>
-              <option value="">Choisir…</option>{Object.entries(MODES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </Select>
-          </Champ>
-          {modeBancaire(v.mode) ? <Champ label="Banque" requis><SelectBanque value={v.banque} onChange={(x) => maj({ banque: x })} cfg={cfg} /></Champ> : <div />}
+      <div className="space-y-3">
+        <div className="rounded-2xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white px-4 py-3 flex items-center gap-3 shadow-md">
+          <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><IconeCat className="w-5 h-5" /></span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">{initial ? "Modification" : "Nouvel enregistrement"} · {CATEGORIES[categorie].nom}</div>
+            <div className="font-black leading-tight truncate">{tiersOp(op) || (categorie === "client" ? "Client à choisir" : categorie === "fournisseur" ? "Fournisseur à choisir" : "Nature à choisir")}</div>
+            {(v.numero || banqueChoisie) && <div className="text-[11px] text-white/80 truncate">{[v.numero && `N° ${v.numero}`, banqueChoisie?.nom].filter(Boolean).join(" · ")}</div>}
+          </div>
+          <div className="text-right shrink-0">
+            <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">Montant</div>
+            <ValeurAjustee className="text-xl font-black leading-tight">{formatF(montantSaisi)}</ValeurAjustee>
+          </div>
         </div>
-        {v.mode === "especes" && <p className="text-xs text-amber-800 mb-2">Payé en espèces : le montant sera retiré du solde de la caisse en espèces.</p>}
-        {entree("reference", "Référence (chèque, virement, quittance)")}
-      </>)}
-      {entree("montant", "Montant (FCFA)", { inputMode: "numeric", requis: true, disabled: initial?.mode === "especes" })}
-      {!initial && <ChampsPieces pieces={pieces} setPieces={setPieces} onToast={onToast} />}
-      {initial && <Champ label="Motif de la modification" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
-      {doublons.length > 0 && (
-        <div className="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs p-2 mb-2 flex gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0" />
-          Même numéro de chèque déjà saisi pour cette banque ({doublons.map((d) => `${jourFr(dateOp(d))}, ${formatF(d.montant)}`).join(" ; ")}). Vérifiez avant d'enregistrer (non bloquant).</div>
-      )}
-      {err && <p className="text-xs text-red-700 mb-2">{err}</p>}
-      <button disabled={!!err || envoi} onClick={valider} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        {categorie === "client" && (<>
+          <BlocSaisie Icone={Users} teinte="sarcelle" titre="Client">
+            <Champ label="Client" requis><ChoixTiers valeur={v.client || ""} options={clients} onChange={(x) => maj({ client: x })} placeholder="Rechercher ou saisir un client" /></Champ>
+            {entree("facture", "Facture concernée")}
+          </BlocSaisie>
+          <BlocSaisie Icone={FileText} teinte="indigo" titre="Le chèque">
+            {entree("dateReception", "Date de réception", { type: "date", requis: true })}
+            <div className="grid grid-cols-2 gap-2">{entree("numero", "N° du chèque", { requis: true })}{entree("banqueEmettrice", "Banque émettrice")}</div>
+          </BlocSaisie>
+          {!initial && (
+            <BlocSaisie Icone={ArrowDownToLine} teinte="ambre" titre="Dépôt en banque (si déjà fait)">
+              <div className="grid grid-cols-2 gap-2">{entree("dateDepot", "Date de dépôt", { type: "date" })}
+                {v.dateDepot ? <Champ label="Banque de dépôt" requis><SelectBanque value={v.banque} onChange={(x) => maj({ banque: x })} cfg={cfg} /></Champ> : <div />}</div>
+              {!v.dateDepot && <p className="text-[11px] text-slate-500">Laissez vide si le chèque n'est pas encore déposé : il restera « Reçu ».</p>}
+            </BlocSaisie>
+          )}
+        </>)}
+        {categorie === "fournisseur" && (<>
+          <BlocSaisie Icone={Truck} teinte="orange" titre="Fournisseur">
+            <Champ label="Fournisseur" requis><ChoixTiers valeur={v.fournisseur || ""} options={fournisseurs} onChange={(x) => maj({ fournisseur: x })} placeholder="Rechercher ou saisir un fournisseur" /></Champ>
+            {entree("objet", "Objet / facture réglée")}
+          </BlocSaisie>
+          <BlocSaisie Icone={FileText} teinte="indigo" titre={v.mode === "virement" ? "Le virement" : "Le chèque"}>
+            {entree("dateEmission", "Date d'émission", { type: "date", requis: true })}
+            <div className="grid grid-cols-2 gap-2">{entree("numero", v.mode === "virement" ? "Référence du virement" : "N° du chèque", { requis: v.mode !== "virement" && !initial?.origine })}
+              <Champ label="Banque (tirée)" requis><SelectBanque value={v.banque} onChange={(x) => maj({ banque: x })} cfg={cfg} /></Champ></div>
+          </BlocSaisie>
+        </>)}
+        {(categorie === "cnps" || categorie === "impot") && (<>
+          <BlocSaisie Icone={categorie === "cnps" ? Landmark : Receipt} teinte={categorie === "cnps" ? "indigo" : "violet"} titre={categorie === "cnps" ? "Paiement CNPS" : "Impôt ou taxe"}>
+            <Champ label={categorie === "cnps" ? "Nature" : "Type d'impôt / taxe"} requis>
+              <Select value={v.nature || ""} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>
+                <option value="">Choisir…</option>{(categorie === "cnps" ? NATURES_CNPS : cfg.typesImpot).map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+            </Champ>
+            <div className="grid grid-cols-2 gap-2">{entree("datePaiement", "Date de paiement", { type: "date", requis: true })}{entree("periode", "Période concernée", { requis: true, placeholder: "septembre 2026" })}</div>
+          </BlocSaisie>
+          <BlocSaisie Icone={Wallet} teinte="violet" titre="Mode de paiement">
+            <div className="grid grid-cols-2 gap-2">
+              <Champ label="Mode de paiement" requis>
+                <Select value={v.mode || ""} onChange={(e) => maj({ mode: e.target.value })} className={classeChamp} disabled={initial?.mode === "especes"}>
+                  <option value="">Choisir…</option>{Object.entries(MODES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </Select>
+              </Champ>
+              {modeBancaire(v.mode) ? <Champ label="Banque" requis><SelectBanque value={v.banque} onChange={(x) => maj({ banque: x })} cfg={cfg} /></Champ> : <div />}
+            </div>
+            {v.mode === "especes" && <p className="flex gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 text-xs text-amber-900"><Banknote className="w-4 h-4 shrink-0" />Payé en espèces : le montant sera retiré du solde de la caisse en espèces.</p>}
+            {entree("reference", "Référence (chèque, virement, quittance)")}
+          </BlocSaisie>
+        </>)}
+        <BlocSaisie Icone={Banknote} teinte="vert" titre="Montant">
+          <Champ label="Montant (FCFA)" requis>
+            <div className="relative">
+              <input value={v.montant ?? ""} onChange={(e) => maj({ montant: e.target.value })} inputMode="numeric" disabled={initial?.mode === "especes"} placeholder="0"
+                className={`${classeChamp} pr-10 text-lg font-black tabular-nums`} />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400">F</span>
+            </div>
+          </Champ>
+          {montantSaisi > 0 && <p className="text-[11px] text-slate-500">Soit <b className="text-slate-800">{formatF(montantSaisi)}</b></p>}
+        </BlocSaisie>
+        {!initial && <BlocSaisie Icone={Paperclip} teinte="ciel" titre="Pièces jointes"><ChampsPieces pieces={pieces} setPieces={setPieces} onToast={onToast} /></BlocSaisie>}
+        {initial && <BlocSaisie Icone={Pencil} teinte="ardoise" titre="Motif de la modification"><Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ></BlocSaisie>}
+        {doublons.length > 0 && (
+          <div className="rounded-xl bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 text-amber-900 text-xs px-3 py-2 flex gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>Même numéro de chèque déjà saisi pour cette banque ({doublons.map((d) => `${jourFr(dateOp(d))}, ${formatF(d.montant)}`).join(" ; ")}). Vérifiez avant d'enregistrer (non bloquant).</span></div>
+        )}
+        {err && <p className="flex gap-1.5 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-bold text-red-700"><AlertTriangle className="w-4 h-4 shrink-0" />{err}</p>}
+        <button disabled={!!err || envoi} onClick={valider} className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm shadow-md disabled:shadow-none flex items-center justify-center gap-2">
+          {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer"}
+        </button>
+      </div>
     </Fenetre>
   );
 }
@@ -605,58 +674,90 @@ function Parametres({ u, cfg, onToast, onRetour }) {
     <div className="space-y-3">
       <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Banque</button>
       <EnTetePage Icone={Settings} titre="Paramètres du Financier" sousTitre="Banques, soldes de départ, clients, impôts, seuils et relevés" />
-      <Carte titre="Banques">
-        {banques.map((b, i) => (
-          <div key={b.id || i} className="py-2 border-b border-slate-100 last:border-0 space-y-1.5">
-            <div className="grid grid-cols-2 gap-2">
-              <input value={b.nom} placeholder="Nom de la banque" onChange={(e) => setBanques(banques.map((x, j) => (j === i ? { ...x, nom: e.target.value } : x)))} className={classeChamp} />
-              <input value={b.compte || ""} placeholder="N° de compte" onChange={(e) => setBanques(banques.map((x, j) => (j === i ? { ...x, compte: e.target.value } : x)))} className={classeChamp} />
-            </div>
-            <div className="grid grid-cols-2 gap-2 items-center">
-              <input value={b.entreprise || ""} placeholder="Entreprise titulaire" onChange={(e) => setBanques(banques.map((x, j) => (j === i ? { ...x, entreprise: e.target.value } : x)))} className={classeChamp} />
-              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={b.actif !== false} onChange={(e) => setBanques(banques.map((x, j) => (j === i ? { ...x, actif: e.target.checked } : x)))} /> Active</label>
-            </div>
-            {b.id && cfg.banques.some((x) => x.id === b.id) && (
-              <div className="text-xs text-slate-600 flex items-center justify-between">
-                <span>Solde de départ : {b.soldeDepart != null ? `${formatF(b.soldeDepart)} au ${jourFr(b.dateDepart)}` : "non défini"}</span>
-                <button onClick={() => setSolde({ banque: b.id, nom: b.nom, montant: b.soldeDepart ?? "", date: b.dateDepart || aujourdhui(), motif: "", existe: b.soldeDepart != null })} className="font-bold text-ls-blue-700">Définir</button>
+      {/* Habillage (v295, demande de David du 10/11/2026) : cartes avec icône, une carte par banque, mêmes réglages */}
+      <Carte titre={`Banques (${banques.length})`} Icone={Landmark} classe={TEINTE.bleu}>
+        {banques.map((b, i) => {
+          const maj = (champs) => setBanques(banques.map((x, j) => (j === i ? { ...x, ...champs } : x)));
+          const active = b.actif !== false;
+          const enregistree = b.id && cfg.banques.some((x) => x.id === b.id);
+          return (
+            <div key={b.id || i} className={`rounded-2xl border border-slate-200 border-l-4 ${active ? "border-l-ls-blue-500" : "border-l-slate-300 bg-slate-50"} p-3 space-y-2`}>
+              <div className="flex items-center gap-2">
+                <span aria-hidden className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${active ? TEINTE.bleu : "bg-slate-200 text-slate-500"}`}><Building2 className="w-4 h-4" /></span>
+                <input value={b.nom} placeholder="Nom de la banque" aria-label="Nom de la banque" onChange={(e) => maj({ nom: e.target.value })} className={`${classeChamp} flex-1 min-w-0 font-bold`} />
+                <button type="button" onClick={() => maj({ actif: !active })} aria-pressed={active}
+                  className={`shrink-0 px-2.5 py-1.5 rounded-full text-xs font-black ${active ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}`}>{active ? "Active" : "Inactive"}</button>
               </div>
-            )}
-          </div>
-        ))}
-        <button onClick={() => setBanques([...banques, { id: "", nom: "", compte: "", entreprise: "LS LOGISTIC & TRANSPORT", actif: true }])} className="mt-2 text-xs font-bold text-ls-blue-700">+ Ajouter une banque</button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <Champ label="N° de compte"><input value={b.compte || ""} placeholder="N° de compte" onChange={(e) => maj({ compte: e.target.value })} className={`${classeChamp} font-mono`} /></Champ>
+                <Champ label="Entreprise titulaire"><input value={b.entreprise || ""} placeholder="Entreprise titulaire" onChange={(e) => maj({ entreprise: e.target.value })} className={classeChamp} /></Champ>
+              </div>
+              {enregistree ? (
+                <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${b.soldeDepart != null ? "bg-emerald-50 border-emerald-200" : "bg-amber-50 border-amber-200"}`}>
+                  <Banknote className={`w-4 h-4 shrink-0 ${b.soldeDepart != null ? "text-emerald-700" : "text-amber-700"}`} />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Solde de départ</div>
+                    <div className={`text-sm font-black ${b.soldeDepart != null ? "text-slate-900" : "text-amber-800"}`}>{b.soldeDepart != null ? `${formatF(b.soldeDepart)} au ${jourFr(b.dateDepart)}` : "Non défini"}</div>
+                  </div>
+                  <button onClick={() => setSolde({ banque: b.id, nom: b.nom, montant: b.soldeDepart ?? "", date: b.dateDepart || aujourdhui(), motif: "", existe: b.soldeDepart != null })}
+                    className="shrink-0 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-ls-blue-700 text-xs font-bold shadow-sm">{b.soldeDepart != null ? "Modifier" : "Définir"}</button>
+                </div>
+              ) : <p className="text-[11px] text-slate-500">Enregistrez les paramètres pour pouvoir définir le solde de départ de cette banque.</p>}
+            </div>
+          );
+        })}
+        <button onClick={() => setBanques([...banques, { id: "", nom: "", compte: "", entreprise: "LS LOGISTIC & TRANSPORT", actif: true }])}
+          className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ls-blue-200 py-2.5 text-sm font-bold text-ls-blue-700 hover:bg-ls-blue-50"><Plus className="w-4 h-4" /> Ajouter une banque</button>
       </Carte>
-      <Carte titre="Clients">
-        <p className="text-xs text-slate-500 mb-1">Un client par ligne. Un client saisi dans un chèque est ajouté automatiquement.</p>
+      <Carte titre={`Clients (${clients.split("\n").filter((x) => x.trim()).length})`} Icone={Users} classe={TEINTE.sarcelle}>
+        <p className="text-xs text-slate-500">Un client par ligne. Un client saisi dans un chèque est ajouté automatiquement.</p>
         <textarea value={clients} onChange={(e) => setClients(e.target.value)} rows={6} className={classeChamp} />
       </Carte>
-      <Carte titre="Relevés bancaires mensuels">
-        <p className="text-xs text-slate-500 mb-1">Le relevé de chaque mois doit être joint avant ce jour du mois suivant ; sinon la Direction et la comptabilité sont prévenues (rappel chaque semaine).</p>
-        <Champ label="Jour limite du mois suivant (1 à 28)"><input value={delai} inputMode="numeric" onChange={(e) => setDelai(e.target.value.replace(/\D/g, "").slice(0, 2))} className={classeChamp} /></Champ>
+      <Carte titre="Relevés bancaires mensuels" Icone={CalendarClock} classe={TEINTE.ambre}>
+        <p className="text-xs text-slate-500">Le relevé de chaque mois doit être joint avant ce jour du mois suivant ; sinon la Direction et la comptabilité sont prévenues (rappel chaque semaine).</p>
+        <div className="flex items-end gap-3">
+          <Champ label="Jour limite du mois suivant (1 à 28)" className="flex-1"><input value={delai} inputMode="numeric" onChange={(e) => setDelai(e.target.value.replace(/\D/g, "").slice(0, 2))} className={`${classeChamp} text-lg font-black`} /></Champ>
+          {Number(delai) >= 1 && Number(delai) <= 28 && <span className="mb-2 shrink-0 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs font-bold text-amber-900">Avant le {delai} du mois suivant</span>}
+        </div>
       </Carte>
-      <Carte titre="Seuils d'alerte des dépenses (par service)">
-        <p className="text-xs text-slate-500 mb-1">Un service passe en rouge et la comptabilité et la Direction sont prévenues quand ses dépenses atteignent le seuil.</p>
-        <div className="grid grid-cols-3 gap-2">
+      <Carte titre="Seuils d'alerte des dépenses (par service)" Icone={Bell} classe={TEINTE.rose}>
+        <p className="text-xs text-slate-500">Un service passe en rouge et la comptabilité et la Direction sont prévenues quand ses dépenses atteignent le seuil.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {Object.entries(PERIODES_DEPENSES).map(([k, x]) => (
-            <Champ key={k} label={x.nom}><input value={seuils[k]} inputMode="numeric" onChange={(e) => setSeuils({ ...seuils, [k]: e.target.value.replace(/\D/g, "") })} className={classeChamp} /></Champ>
+            <div key={k} className="rounded-xl bg-slate-50 border border-slate-100 p-2.5">
+              <Champ label={x.nom}>
+                <div className="relative"><input value={seuils[k]} inputMode="numeric" onChange={(e) => setSeuils({ ...seuils, [k]: e.target.value.replace(/\D/g, "") })} className={`${classeChamp} pr-8 font-bold tabular-nums`} />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">F</span></div>
+              </Champ>
+              <div className="mt-1 text-[11px] font-bold text-rose-700">{formatF(Number(seuils[k]) || 0)}</div>
+            </div>
           ))}
         </div>
       </Carte>
-      <Carte titre="Types d'impôts et de taxes">
+      <Carte titre={`Types d'impôts et de taxes (${impots.split("\n").filter((x) => x.trim()).length})`} Icone={Receipt} classe={TEINTE.violet}>
+        <p className="text-xs text-slate-500">Un type par ligne : ils sont proposés dans la saisie d'un paiement d'impôt.</p>
         <textarea value={impots} onChange={(e) => setImpots(e.target.value)} rows={6} className={classeChamp} />
       </Carte>
-      <button disabled={envoi || banques.some((b) => !b.nom.trim())} onClick={enregistrer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer les paramètres"}</button>
+      <button disabled={envoi || banques.some((b) => !b.nom.trim())} onClick={enregistrer}
+        className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm shadow-md disabled:shadow-none flex items-center justify-center gap-2">
+        {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer les paramètres"}
+      </button>
+      {banques.some((b) => !b.nom.trim()) && <p className="text-xs font-bold text-red-700 text-center">Chaque banque doit avoir un nom.</p>}
       {solde && (
         <Fenetre titre={`Solde de départ — ${solde.nom}`} onClose={() => setSolde(null)}>
-          <p className="text-xs text-slate-600 mb-2">Montant réellement disponible sur le compte à cette date (relevé bancaire). Les opérations antérieures n'entrent plus dans le calcul.</p>
-          <div className="grid grid-cols-2 gap-2">
-            <Champ label="Montant (FCFA)" requis><input value={solde.montant} inputMode="numeric" onChange={(e) => setSolde({ ...solde, montant: e.target.value })} className={classeChamp} /></Champ>
-            <Champ label="À la date du" requis><input type="date" value={solde.date} onChange={(e) => setSolde({ ...solde, date: e.target.value })} className={classeChamp} /></Champ>
+          <div className="space-y-3">
+            <div className="flex gap-2 rounded-xl bg-ls-blue-50 border border-ls-blue-100 px-3 py-2 text-xs text-ls-blue-900"><Landmark className="w-4 h-4 shrink-0" />
+              <span>Montant réellement disponible sur le compte à cette date (relevé bancaire). Les opérations antérieures n'entrent plus dans le calcul.</span></div>
+            <div className="grid grid-cols-2 gap-2">
+              <Champ label="Montant (FCFA)" requis><input value={solde.montant} inputMode="numeric" onChange={(e) => setSolde({ ...solde, montant: e.target.value })} className={`${classeChamp} font-black tabular-nums`} /></Champ>
+              <Champ label="À la date du" requis><input type="date" value={solde.date} onChange={(e) => setSolde({ ...solde, date: e.target.value })} className={classeChamp} /></Champ>
+            </div>
+            {solde.montant !== "" && <p className="text-[11px] text-slate-500">Soit <b className="text-slate-800">{formatF(Number(String(solde.montant).replace(/\s/g, "")) || 0)}</b></p>}
+            {solde.existe && <Champ label="Motif du changement" requis><input value={solde.motif} onChange={(e) => setSolde({ ...solde, motif: e.target.value })} className={classeChamp} /></Champ>}
+            <button disabled={envoi || solde.montant === "" || (solde.existe && solde.motif.trim().length < 4)}
+              onClick={async () => { setEnvoi(true); if (await lancer(onToast, "definirSoldeBanque", { ...solde, montant: Number(String(solde.montant).replace(/\s/g, "")) }, "Solde de départ enregistré")) setSolde(null); setEnvoi(false); }}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm flex items-center justify-center gap-2"><Save className="w-4 h-4" /> Enregistrer</button>
           </div>
-          {solde.existe && <Champ label="Motif du changement" requis><input value={solde.motif} onChange={(e) => setSolde({ ...solde, motif: e.target.value })} className={classeChamp} /></Champ>}
-          <button disabled={envoi || solde.montant === "" || (solde.existe && solde.motif.trim().length < 4)}
-            onClick={async () => { setEnvoi(true); if (await lancer(onToast, "definirSoldeBanque", { ...solde, montant: Number(String(solde.montant).replace(/\s/g, "")) }, "Solde de départ enregistré")) setSolde(null); setEnvoi(false); }}
-            className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
         </Fenetre>
       )}
     </div>

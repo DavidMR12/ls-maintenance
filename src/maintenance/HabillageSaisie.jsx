@@ -10,6 +10,7 @@ import {
   Activity, Banknote, Calendar, CalendarClock, Camera, CheckCircle2, CircleDot, ClipboardCheck, ClipboardList, Droplet, FileText,
   Flag, Gauge, Hash, Layers, ListChecks, MapPin, Package, Pencil, ShieldAlert, Sparkles, Stethoscope, Store, Timer, Truck,
   User, UserCheck, Users, Wallet, Wrench, AlertTriangle,
+  ArrowDownToLine, ArrowUpFromLine, Trash2, Boxes, ArrowRight, Hourglass, XCircle, Receipt,
 } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { dateLisible } from "../fiches";
@@ -130,8 +131,101 @@ export function EnTeteSaisie({ e, typeObj, statut, etat }) {
   );
 }
 
+// ---------------------------------------------------------------- Mouvement de stock (v295, demande de David du 10/11/2026)
+const SORTES_STOCK = {
+  piece_recue: { libelle: "Entrée en stock", Icone: ArrowDownToLine, degrade: "from-emerald-700 to-emerald-500", signe: "+" },
+  piece_changee: { libelle: "Sortie de stock (pièce montée)", Icone: ArrowUpFromLine, degrade: "from-ls-orange-600 to-ls-orange-400", signe: "−" },
+  rebut: { libelle: "Mise au rebut", Icone: Trash2, degrade: "from-slate-700 to-slate-500", signe: "−" },
+  ajustement_stock: { libelle: "Ajustement d'inventaire", Icone: Boxes, degrade: "from-indigo-700 to-indigo-500", signe: "" },
+};
+export const estMouvementStock = (e) => !!SORTES_STOCK[e?.type];
+// Repris dans l'en-tête du mouvement : pas répétés dans les rubriques
+const MASQUES_STOCK = new Set(["Pièce", "Quantité", "Localisation de la pièce", "Provenance", "Validation de la sortie", "Prix unitaire", "Fournisseur", "Magasin",
+  "Quantite avant", "Quantite apres", "ValidatedBy", "ValidatedAt", "Unite"]);
+const nombreSigne = (n) => { const v = Number(n) || 0; return `${v > 0 ? "+" : v < 0 ? "−" : ""}${nombre(Math.abs(v))}`; };
+const VALIDATIONS_STOCK = {
+  validee: { Icone: CheckCircle2, texte: "Sortie validée", cls: "bg-emerald-50 border-emerald-200 border-l-emerald-500 text-emerald-900" },
+  rejetee: { Icone: XCircle, texte: "Sortie refusée : le stock n'a pas bougé", cls: "bg-red-50 border-red-200 border-l-red-500 text-red-900" },
+  en_attente: { Icone: Hourglass, texte: "Sortie en attente de validation : le stock n'a pas encore bougé", cls: "bg-amber-50 border-amber-200 border-l-amber-500 text-amber-900" },
+};
+
+/** En-tête de la fiche ouverte d'un mouvement de stock : sens, pièce, quantité, magasin, valeur, validation */
+export function EnTeteMouvementStock({ e }) {
+  const s = SORTES_STOCK[e.type];
+  const qte = Number(e.quantite) || 0;
+  const pu = Number(e.prix_unitaire) || 0;
+  const valeur = Number(e.montant) || (pu && qte ? Math.abs(qte) * pu : 0);
+  const ajust = e.type === "ajustement_stock";
+  const sortie = e.type === "piece_changee" || e.type === "rebut";
+  const VAL = sortie && e.provenance !== "achat_direct" ? VALIDATIONS_STOCK[e.validation || "en_attente"] : null;
+  const magasin = e.stock_site || e.site;
+  return (
+    <section className="rounded-3xl overflow-hidden shadow-lg bg-white border border-slate-200">
+      <div className={`bg-gradient-to-br ${s.degrade} text-white px-4 py-4`}>
+        <div className="flex items-center gap-3">
+          <span className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner"><s.Icone className="w-6 h-6" strokeWidth={2.4} /></span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-black uppercase tracking-wider text-white/80">{s.libelle}</div>
+            <div className="font-black text-lg leading-tight break-words">{e.piece || "Pièce non précisée"}</div>
+          </div>
+          <div className="text-right shrink-0">
+            <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">Quantité</div>
+            <div className="text-2xl font-black leading-none tabular-nums">{ajust ? nombreSigne(qte) : `${s.signe}${nombre(Math.abs(qte))}`}</div>
+            {e.unite && <div className="text-[11px] text-white/80">{e.unite}</div>}
+          </div>
+        </div>
+      </div>
+      <div className="p-4 space-y-3">
+        <div className="flex flex-wrap gap-1.5">
+          {magasin && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 text-rose-800 text-xs font-bold"><MapPin className="w-3 h-3" />Magasin : {magasin}</span>}
+          {e.emplacement && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold"><Store className="w-3 h-3" />{e.emplacement}</span>}
+          {e.camion && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-800 font-mono text-xs font-bold"><Truck className="w-3 h-3" />{e.camion}</span>}
+          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50 text-sky-800 text-xs font-bold"><Calendar className="w-3 h-3" />{dateLisible(e.ts)}</span>
+          {e.maintenancier && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><User className="w-3 h-3" />{nom(e.maintenancier)}</span>}
+          {e.provenance && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-orange-50 text-orange-800 text-xs font-bold"><Package className="w-3 h-3" />{e.provenance === "achat_direct" ? "Achetée directement (hors stock)" : e.provenance === "stock" ? "Prise du stock" : e.provenance}</span>}
+        </div>
+        {ajust && (e.quantite_avant != null || e.quantite_apres != null) && (
+          <div className="flex items-center justify-center gap-3 rounded-2xl bg-indigo-50 border border-indigo-100 px-3 py-3">
+            <div className="text-center"><div className="text-[10.5px] font-bold uppercase tracking-wide text-indigo-700">Avant</div><div className="text-xl font-black tabular-nums text-slate-900">{nombre(e.quantite_avant)}</div></div>
+            <ArrowRight className="w-5 h-5 text-indigo-400 shrink-0" />
+            <div className="text-center"><div className="text-[10.5px] font-bold uppercase tracking-wide text-indigo-700">Après comptage</div><div className="text-xl font-black tabular-nums text-indigo-800">{nombre(e.quantite_apres)}</div></div>
+          </div>
+        )}
+        {(pu > 0 || valeur > 0 || e.fournisseur) && (
+          <div className="grid grid-cols-2 gap-2">
+            {pu > 0 && <Chiffre Icone={Banknote} teinte="violet" libelle="Prix unitaire" valeur={`${nombre(pu)} F`} />}
+            {valeur > 0 && <Chiffre Icone={Receipt} teinte="vert" libelle="Valeur du mouvement" valeur={`${nombre(valeur)} F`} />}
+            {e.fournisseur && <div className="col-span-2"><Chiffre Icone={Store} teinte="sarcelle" libelle="Fournisseur" valeur={e.fournisseur} /></div>}
+          </div>
+        )}
+        {VAL && (
+          <div className={`flex gap-2 rounded-2xl border border-l-4 px-3 py-2.5 text-sm ${VAL.cls}`}>
+            <VAL.Icone className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="min-w-0"><b>{VAL.texte}</b>{e.validatedBy ? <span className="block text-xs opacity-80">{nom(e.validatedBy)}{e.validatedAt ? ` · ${dateLisible(e.validatedAt)}` : ""}</span> : null}</span>
+          </div>
+        )}
+        {e.description && (
+          <div className="rounded-2xl bg-violet-50/60 border border-violet-100 border-l-4 border-l-violet-400 px-3 py-2.5">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide text-violet-700"><FileText className="w-3.5 h-3.5" />{ajust ? "Motif de l'ajustement" : "Description"}</div>
+            <p className="mt-1 text-sm text-slate-800 whitespace-pre-wrap break-words">{e.description}</p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** Habillage à passer à FicheActivite pour une saisie de la Maintenance */
 export function habillageSaisie({ e, typeObj, statut, etat }) {
+  if (estMouvementStock(e)) {
+    return {
+      enTete: <EnTeteMouvementStock e={e} />,
+      masquer: (section, libelle) => (section === "Informations" ? MASQUES.has(libelle) : section === "Compteurs" || section === "Description"
+        || ((section === "Pièce et stock" || section === "Autres informations") && MASQUES_STOCK.has(libelle))),
+      section: (titre) => SECTIONS[titre] || (String(titre).startsWith("Signature") ? D(Pencil, "ardoise") : null),
+      ligne: (libelle) => LIGNES[libelle] || null,
+    };
+  }
   return {
     enTete: <EnTeteSaisie e={e} typeObj={typeObj} statut={statut} etat={etat} />,
     masquer: (section, libelle) => (section === "Informations" ? MASQUES.has(libelle) : section === "Compteurs" || section === "Description"
