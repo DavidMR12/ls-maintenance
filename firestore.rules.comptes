@@ -90,7 +90,7 @@ service cloud.firestore {
     match /demandes/{id} {
       allow read: if (membreCaisse() && roleC() in ['DG', 'RAF', 'CAISSE', 'TECH', 'OPS'])
         || (membreCaisse() && resource.data.demandeur.uid == request.auth.uid)
-        || (membreCaisse() && roleC() == 'N1' && resource.data.type in ['ration', 'transport', 'route'])
+        || (membreCaisse() && roleC() == 'N1' && resource.data.type in ['ration', 'transport', 'route', 'prestation'])
         || (membreCaisse() && resource.data.get('service', '') == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []))
         || (membreCaisse() && resource.data.get('service', '') == 'HSE' && get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data.get('nom', '') == 'ANKRA KOMET YVES EMMANUEL');
       allow write: if false;
@@ -119,7 +119,7 @@ service cloud.firestore {
     match /caisse_mouvements/{id} {
       allow read: if voitSolde()
         || (request.auth != null && request.auth.token.get('actif', false) == true && request.auth.token.get('c', '') == 'N1'
-            && resource.data.demande.type in ['ration', 'transport', 'route']);
+            && resource.data.demande.type in ['ration', 'transport', 'route', 'prestation']);
       allow write: if false;
     }
     match /caisse_config/{doc} {

@@ -9,7 +9,7 @@ const a = (u, role) => Array.isArray(u?.roles) && u.roles.includes(role);
 // Les responsables technique et opérations (profils Maintenance) gardent leur accès.
 export const ROLES_VOIENT_TOUT = ["DG", "RAF", "CAISSE", "TECH", "OPS"];
 /** Types suivis par le valideur N1 */
-export const TYPES_N1 = ["ration", "transport", "route"]; // frais de route ajoutés le 26/10/2026
+export const TYPES_N1 = ["ration", "transport", "route", "prestation"]; // frais de route ajoutés le 26/10/2026, prestations le 10/11/2026
 
 /** Rôles d'une étape. Une étape « N1 » créée avant le rôle N1 (rôle OPS + nom) accepte aussi le rôle N1. */
 export const rolesEtape = (e) => {
