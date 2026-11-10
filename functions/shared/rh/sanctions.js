@@ -105,3 +105,36 @@ export function compteursSanctions(liste, { annee } = {}) {
   }
   return [...m.values()];
 }
+
+// ---------------------------------------------------------------- Blocage (décision de David du 10/11/2026)
+// « Il faut bloquer toute opération en cas de sanction d'un chauffeur » : pendant une mise à pied validée (et à partir de
+// la date d'effet d'un licenciement), aucune opération au nom de la personne : pointage, rations et frais de route,
+// convois et journées de production, jours de travail au planning. Le blâme ne bloque rien.
+/** entrees : [{ nom, date }] → personnes bloquées [{ nom, date, libelle }] (une ligne par personne) */
+export function bloquesParSanction(liste, entrees) {
+  const r = new Map();
+  for (const e of entrees || []) {
+    if (!e?.nom || !e?.date) continue;
+    const s = sanctionLe(liste, e.nom, e.date);
+    const k = clePlanning(e.nom);
+    if (s && !r.has(k)) r.set(k, { nom: e.nom, date: e.date, libelle: s.libelle });
+  }
+  return [...r.values()];
+}
+export function texteBlocageSanction(bloques) {
+  return `Opération bloquée : sanction validée par la Direction — ${bloques.map((b) => `${b.nom} (${b.libelle})`).join(" ; ")}.`;
+}
+
+/** Personnes et dates d'une demande de la Caisse concernées par le blocage : rations, plats, transport du personnel, frais de route */
+export const TYPES_BLOQUES_PAR_SANCTION = ["ration", "repas", "transport", "transport_admin", "route"];
+export function personnesSousSanction(v) {
+  if (!TYPES_BLOQUES_PAR_SANCTION.includes(v?.type)) return [];
+  const jour = (t) => (typeof t === "number" ? new Date(t).toISOString().slice(0, 10) : String(t || "").slice(0, 10));
+  const date = jour(v.date) || new Date().toISOString().slice(0, 10);
+  return [
+    ...(v.lignes || []).filter((l) => l?.benef).map((l) => ({ nom: l.benef, date: jour(l.date) || date })),
+    ...(v.lignes || []).filter((l) => l?.chauffeur).map((l) => ({ nom: l.chauffeur, date: jour(l.date) || date })),
+    ...(v.groupe || []).filter((g) => g?.nom).map((g) => ({ nom: g.nom, date })),
+    ...(v.beneficiaires || []).filter(Boolean).map((nom) => ({ nom, date })),
+  ];
+}

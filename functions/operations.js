@@ -30,6 +30,7 @@ import {
   serieService, SEUIL_CAMION, panneDepasse, cleAlerte,
 } from "./shared/operations/index.js";
 import { tousLesSites } from "./shared/sites.js";
+import { bloquerSiSanction } from "./sanctions-blocage.js";
 
 const db = () => getFirestore();
 
@@ -321,6 +322,7 @@ async function enregistrerJourneeProduction(request) {
   if (Date.now() - Date.parse(`${date}T00:00:00Z`) > 2 * 86400000 && !(u.support || u.roleCaisse === "DG")) refus("Journée de plus de 48 h : seule la Direction peut l'enregistrer.", "permission-denied");
   const vehicules = lignesConvoi(v.vehicules, await lirePersonnes());
   if (!vehicules.length) refus("Ajouter au moins un camion en production.");
+  await bloquerChauffeurs(vehicules, date);
   const vus = new Set();
   for (const l of vehicules) {
     if (!l.immat) refus("Immatriculation obligatoire pour chaque camion.");
@@ -471,6 +473,9 @@ async function lireEtats(cle) {
   }));
 }
 
+/** Sanction validée (David, 10/11/2026) : aucun chauffeur ni suppléant mis à pied ou licencié sur un convoi / une journée */
+const bloquerChauffeurs = (lignes, date) => bloquerSiSanction(lignes.flatMap((l) => [l.chauffeurNom, l.suppleantNom].filter(Boolean).map((nom) => ({ nom, date }))));
+
 /** Lignes du convoi : chauffeurs et suppléants pris dans la liste du personnel */
 function lignesConvoi(vehicules, personnes) {
   return (Array.isArray(vehicules) ? vehicules : []).slice(0, 30).map((x) => {
@@ -493,6 +498,7 @@ async function creerConvoi(request) {
   };
   const erreur = controlerConvoi(c, { contextes: await lireContextes() });
   if (erreur) refus(erreur);
+  await bloquerChauffeurs(c.vehicules, c.date);
   // Formation du 19/10/2026 (point 5) : le convoi ne s'applique qu'aux sites à convoi (Tongon) ; ailleurs, journée de travail
   if (c.contexte !== HORS_SITE && !estSiteConvoi(cfg, c.contexte)) refus(`${c.contexte} fonctionne à la journée : utilisez « Camion journalier » (le convoi est réservé à ${(cfg.sitesConvoi || []).join(", ") || "Tongon"}).`);
   if (!peutConvoyer(u, cfg, c.contexte)) refus(`Vous n'êtes pas habilité(e) à saisir pour ${c.contexte}.`, "permission-denied");
@@ -528,6 +534,7 @@ async function modifierConvoi(request) {
     lieu: texte(v.lieu ?? avant.lieu, 120), vehicules: v.vehicules ? lignesConvoi(v.vehicules, await lirePersonnes()) : avant.vehicules };
   const erreur = controlerConvoi(c, { contextes: await lireContextes() });
   if (erreur) refus(erreur);
+  await bloquerChauffeurs(c.vehicules, c.date);
   await ref.update({ mission: c.mission, depart: c.depart, destination: c.destination, lieu: c.lieu, vehicules: c.vehicules, aCompleter: [],
     histo: FieldValue.arrayUnion({ at: Date.now(), par: signature(u), action: "Modifié", note: texte(v.motif) }) });
   return { ok: true };
@@ -553,6 +560,7 @@ async function departConvoi(request) {
   const erreurHeure = controlerHeureReelle(at);
   if (erreurHeure) refus(erreurHeure);
   const t = Date.parse(at);
+  await bloquerChauffeurs(convoi.vehicules || [], String(at).slice(0, 10));
   // Compléments saisis au départ (kilométrage, BL, tonnage, état, contrôle HSE)
   const complements = new Map((Array.isArray(v.vehicules) ? v.vehicules : []).map((x) => [cleVehiculeOps(x.immat), nettoyerLigneConvoi(x)]));
   const lignes = convoi.vehicules.map((l) => {

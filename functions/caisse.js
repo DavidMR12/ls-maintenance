@@ -28,6 +28,8 @@ import {
   achatMaintenanceHorsCouloir, MESSAGE_ACHAT_PAR_LA_MAINTENANCE, demandeHorsModuleHse, MESSAGE_HSE_PAR_LE_MODULE,
 } from "./shared/caisse/index.js";
 import { planningSiBlocage, casesDesMois } from "./planning.js";
+import { bloquerSiSanction } from "./sanctions-blocage.js";
+import { personnesSousSanction } from "./shared/rh/sanctions.js";
 import { refusNourriture, moisDesNourritures, texteRefusNourriture } from "./shared/planning/grille.js";
 import { datesAPointer, indexPresences, refusPresence, texteRefusPresence, clePresence } from "./shared/rations/presence.js";
 
@@ -475,6 +477,8 @@ async function completerMouvements(request) {
 
 // Planning (SAF, 29/10/2026) : pas de droit à la nourriture sans inscription, ni un jour non travaillé au calendrier (blocage actif)
 async function controlerPlanningNourriture(v) {
+  // Sanction validée (mise à pied, licenciement) : ni ration, ni plat, ni transport, ni frais de route (David, 10/11/2026)
+  await bloquerSiSanction(personnesSousSanction(v));
   const p = await planningSiBlocage();
   const refus = p ? refusNourriture(v, p.index, await casesDesMois(moisDesNourritures(v))) : [];
   if (refus.length) throw new ErreurCaisse("failed-precondition", texteRefusNourriture(refus));

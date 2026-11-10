@@ -62,3 +62,27 @@ describe("sanctions : décision et planning", () => {
     expect(c).toEqual([{ cle: "P1", nom: "A", blame: 1, mise_a_pied: 1, licenciement: 0, joursMiseAPied: 3 }]);
   });
 });
+
+describe("blocage des opérations pendant une sanction (David, 10/11/2026)", async () => {
+  const { bloquesParSanction, texteBlocageSanction, personnesSousSanction } = await import("./sanctions.js");
+  const { calculerRations } = await import("../rations/index.js");
+  const mp = { cle: "COULIBALY TEHINAN", nom: "COULIBALY TEHINAN", type: "mise_a_pied", libelle: "Mise à pied du 12/11/2026 au 14/11/2026 (3 jours)", debut: "2026-11-12", fin: "2026-11-14" };
+  it("personnes bloquées à la date, message", () => {
+    const b = bloquesParSanction([mp], [{ nom: "Coulibaly Tehinan", date: "2026-11-13" }, { nom: "COULIBALY TEHINAN", date: "2026-11-14" }, { nom: "SORO DOKATCHENA", date: "2026-11-13" }, { nom: "COULIBALY TEHINAN", date: "2026-11-15" }]);
+    expect(b).toHaveLength(1);
+    expect(texteBlocageSanction(b)).toMatch(/^Opération bloquée : sanction validée par la Direction — Coulibaly Tehinan \(Mise à pied/);
+    expect(bloquesParSanction([mp], [{ nom: "COULIBALY TEHINAN", date: "2026-11-15" }])).toEqual([]);
+  });
+  it("demandes de la Caisse concernées : rations, transport, frais de route ; pas les salaires", () => {
+    expect(personnesSousSanction({ type: "ration", lignes: [{ benef: "A", date: "2026-11-13" }] })).toEqual([{ nom: "A", date: "2026-11-13" }]);
+    expect(personnesSousSanction({ type: "transport", date: Date.parse("2026-11-13T08:00:00Z"), groupe: [{ nom: "B" }] })).toEqual([{ nom: "B", date: "2026-11-13" }]);
+    expect(personnesSousSanction({ type: "route", date: "2026-11-13", lignes: [{ benef: "C" }] })).toEqual([{ nom: "C", date: "2026-11-13" }]);
+    expect(personnesSousSanction({ type: "salaire", groupe: [{ nom: "A" }] })).toEqual([]);
+  });
+  it("rations du Pointage : aucun droit un jour de sanction", () => {
+    const j = { id: "x", site: "Tongon", date: "2026-11-13", cle: "k", nom: "COULIBALY TEHINAN", fonction: "DEBACHEUR", situation: "en_fonction", etat: "validee" };
+    const r = calculerRations([j], { site: "Tongon", du: "2026-11-13", au: "2026-11-13", sanctionDe: (n, d) => bloquesParSanction([mp], [{ nom: n, date: d }])[0] || null });
+    expect(r.droits).toHaveLength(0);
+    expect(r.sansDroit[0]).toMatchObject({ montant: 0, raison: expect.stringMatching(/^Sanction : Mise à pied/) });
+  });
+});

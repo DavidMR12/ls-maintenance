@@ -72,13 +72,15 @@ export function droitJour(j, { chauffeur = false, baremes = BAREMES } = {}) {
 const enginDe = (j) => j.details?.vehicule || (j.situation === "malade" ? "Malade" : "Pas de camion");
 
 /** Calcul d'un site sur une période ; `posteDe(nom)` : poste du planning ; `engages` : clés date_cle déjà dans un lot actif ; `corriges` : clé → montant */
-export function calculerRations(jours, { site, du, au, posteDe = () => "", engages = new Set(), baremes = BAREMES, corriges = new Map() }) {
+export function calculerRations(jours, { site, du, au, posteDe = () => "", engages = new Set(), baremes = BAREMES, corriges = new Map(), sanctionDe = () => null }) {
   const r = { droits: [], aConfirmer: [], sansDroit: [], dejaEngages: [], total: 0 };
   for (const j of jours) {
     if (j.site !== site || j.date < du || j.date > au) continue;
     const poste = posteDe(j.nom);
     const chauffeur = estChauffeur(j.fonction, poste);
-    const brut = droitJour(j, { chauffeur, baremes });
+    // Sanction validée par la Direction ce jour-là : aucun droit (David, 10/11/2026)
+    const sanction = sanctionDe(j.nom, j.date);
+    const brut = sanction ? { sorte: "sans_droit", montant: 0, raison: `Sanction : ${sanction.libelle}` } : droitJour(j, { chauffeur, baremes });
     // Journée corrigée après paiement puis revenue au calcul : le montant décidé par la Finance prime sur le pointage
     const corrige = brut.sorte === "droit" ? corriges.get(`${j.date}_${j.cle}`) : undefined;
     const d = corrige === undefined ? brut : { ...brut, montant: corrige, raison: `${brut.raison} (montant corrigé)`, corrige: true };

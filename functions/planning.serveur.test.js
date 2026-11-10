@@ -181,3 +181,14 @@ describe("Synthèse de paie arrêtée le 24 (option B, 10/11/2026)", () => {
     vi.useRealTimers();
   });
 });
+
+describe("Sanction validée : pas de jour de travail au planning (David, 10/11/2026)", () => {
+  beforeEach(async () => { base.clear(); await P.COMMANDES_PLANNING.inscrirePlanning(req(YTE[0], ins(), YTE[1])); });
+  it("mise à pied : travail refusé ces jours-là, repos accepté", async () => {
+    base.set("planning_sanctions/s1", { data: { cle: "FOFANA HAROUNA", nom: "FOFANA HAROUNA", type: "mise_a_pied", libelle: "Mise à pied du 12/11/2026 au 14/11/2026 (3 jours)", debut: "2026-11-12", fin: "2026-11-14" }, v: 1 });
+    const saisir = (o) => P.COMMANDES_PLANNING.saisirPlanning(req(YTE[0], { cles: ["FOFANA HAROUNA"], code: "J", ...o }, YTE[1]));
+    await expect(saisir({ du: "2026-11-10", au: "2026-11-13" })).rejects.toThrow(/Direction\) — pas de jour de travail le 12\/11\/2026/);
+    await saisir({ du: "2026-11-10", au: "2026-11-11" });
+    await saisir({ du: "2026-11-12", au: "2026-11-14", code: "R" });
+  });
+});

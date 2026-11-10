@@ -25,6 +25,8 @@ import { dateDeclaration } from "./shared/pointage/attente.js";
 import { proposerAjustement, deciderAjustement, lotDuComplement, reglerRemboursement, abandonnerRemboursement } from "./shared/rations/ajustements.js";
 import { journaliser } from "./journal-notifications.js";
 import { COMPTES, montantPaye, resteAPayer } from "./shared/caisse/index.js";
+import { lireSanctions } from "./sanctions-blocage.js";
+import { sanctionLe } from "./shared/rh/sanctions.js";
 
 const db = () => getFirestore();
 class ErreurRation extends Error {
@@ -76,7 +78,9 @@ async function calcul(v) {
   const index = indexPlanning((await db().collection("planning").get()).docs.map((d) => d.data()));
   const posteDe = (nom) => index.get(clePlanning(nom))?.poste || "";
   const baremes = baremesDe((await refBaremes().get()).data());
-  return { site, du, au, baremes, r: calculerRations(jours, { site, du, au, posteDe, baremes, ...(await etatDroits(du, au)) }) };
+  const sanctions = await lireSanctions();
+  const sanctionDe = (nom, date) => sanctionLe(sanctions, nom, date);
+  return { site, du, au, baremes, r: calculerRations(jours, { site, du, au, posteDe, baremes, sanctionDe, ...(await etatDroits(du, au)) }) };
 }
 
 /** Calcul proposé, sans rien écrire */

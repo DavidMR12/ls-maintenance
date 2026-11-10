@@ -40,6 +40,8 @@ import { clePersonneOps, rapprochementPointage } from "./shared/operations/index
 import { exigerDeverrouillage } from "./code-personnel.js";
 import { exigerMotDePasse } from "./mot-de-passe.js";
 import { planningSiBlocage, casesDesMois } from "./planning.js";
+import { bloquerSiSanction, lireSanctions } from "./sanctions-blocage.js";
+import { sanctionLe } from "./shared/rh/sanctions.js";
 import { inscrit, MESSAGE_NON_INSCRIT } from "./shared/planning/index.js";
 import { droitDuJour } from "./shared/planning/grille.js";
 
@@ -126,6 +128,8 @@ async function declarerSituation(request) {
   if (tropAncienne) refus("Déclaration trop ancienne : à régulariser avec les RH.");
   const membre = moi || participants.find((m) => m.cle === cle);
   if (!membre) refus("Cette personne n'est pas dans la liste des personnes attendues au pointage.");
+  // Sanction validée (mise à pied, licenciement) : aucun pointage ce jour-là (David, 10/11/2026)
+  await bloquerSiSanction([{ nom: membre.nom, date }]);
   // Décision de David du 08/11/2026 : le planning ne bloque plus le pointage (personne non planifiée ou en repos : pointable) ;
   // l'écart avec une case du planning reste signalé dans la journée (ecartPlanning)
   const ajouts = (await db().doc("config/sites").get()).data()?.ajouts || [];
@@ -451,7 +455,8 @@ export async function tournerRappels(maintenant = Date.now()) {
   const enConge = await personnesEnConge(participants, date);
   const planning = await planningSiBlocage();
   const cases = planning ? await casesDesMois([date.slice(0, 7)]) : null;
-  const dispense = (m) => enConge.has(m.cle) || (planning && !droitDuJour(planning.index, cases, m.nom, date, { situation: true }).ok);
+  const sanctions = await lireSanctions();
+  const dispense = (m) => enConge.has(m.cle) || !!sanctionLe(sanctions, m.nom, date) || (planning && !droitDuJour(planning.index, cases, m.nom, date, { situation: true }).ok);
   let envois = 0;
   for (const moment of moments) {
     const soirMoment = moment === "soir";

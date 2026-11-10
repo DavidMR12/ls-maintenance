@@ -7,6 +7,8 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { lignesSynthese, peutArreter, moisPrecedent, arretPaie } from "./shared/planning/paie.js";
+import { lireSanctions } from "./sanctions-blocage.js";
+import { sanctionLe } from "./shared/rh/sanctions.js";
 import { journeeReprise, appliquerPointage, inscriptionDepuisPointage, ficheDe, JOURS_REPRISE } from "./shared/planning/depuis-pointage.js";
 import {
   nettoyerInscription, controlerInscription, clePlanning, estGestionnairePlanning, peutReglerPlanning, fusionnerConfigPlanning,
@@ -14,7 +16,7 @@ import {
 } from "./shared/planning/index.js";
 import {
   nettoyerSaisie, controlerSaisie, casesDeSaisie, appliquerCases, depassement, placerReposObligatoires, moisAutour, joursDesLignes, lignesParMois, ajouterJours, MAX_PERSONNES_SAISIE,
-  CODES_GRILLE, EFFACER, casesParPersonne, casesReprise,
+  CODES_GRILLE, EFFACER, casesParPersonne, casesReprise, estTravail,
 } from "./shared/planning/grille.js";
 
 const db = () => getFirestore();
@@ -159,7 +161,7 @@ async function saisirPlanning(request) {
   const err = controlerSaisie(s);
   if (err) refus(err, "invalid-argument");
   const cases = casesDeSaisie(s);
-  return ecrireCases(u, s, () => cases, { du: s.du, au: s.au, code: s.code, site: s.site, rotation: s.rotation, action: s.code === EFFACER ? "Jours effacés" : CODES_GRILLE[s.code].libelle });
+  return ecrireCases(u, s, () => cases, await lireSanctions(), { du: s.du, au: s.au, code: s.code, site: s.site, rotation: s.rotation, action: s.code === EFFACER ? "Jours effacés" : CODES_GRILLE[s.code].libelle });
 }
 
 /** Reprise de la semaine précédente : les jours déjà saisis ne changent pas, la règle des 22 jours s'applique */
@@ -171,11 +173,11 @@ async function reprendreSemainePlanning(request) {
   const s = nettoyerSaisie({ ...request.data, du: lundi, au, code: "J", ecraser: false });
   if (!s.cles.length) refus("Choisir au moins une personne.", "invalid-argument");
   if (s.cles.length > MAX_PERSONNES_SAISIE) refus(`${MAX_PERSONNES_SAISIE} personnes au maximum par saisie.`, "invalid-argument");
-  return ecrireCases(u, s, (avant) => casesReprise(avant, lundi), { du: lundi, au, code: "REPRISE", site: "", rotation: null, action: "Semaine précédente reprise" });
+  return ecrireCases(u, s, (avant) => casesReprise(avant, lundi), await lireSanctions(), { du: lundi, au, code: "REPRISE", site: "", rotation: null, action: "Semaine précédente reprise" });
 }
 
 /** Écriture commune : `casesDe(avant)` donne les cases de chaque personne d'après ce qu'elle a déjà */
-function ecrireCases(u, s, casesDe, journal) {
+function ecrireCases(u, s, casesDe, sanctions, journal) {
   const mois = moisAutour(s.du, s.au);
   const now = Date.now();
   return db().runTransaction(async (tx) => {
@@ -191,6 +193,10 @@ function ecrireCases(u, s, casesDe, journal) {
       const cases = casesDe(avant).map((x) => ({ date: x.date, case: x.case && { ...x.case, par: u.nom, at: now } }));
       if (cases.length) reprises += cases.length;
       let { jours, ecrits } = appliquerCases(avant, cases, { ecraser: s.ecraser });
+      // Sanction validée (David, 10/11/2026) : pas de jour de travail pendant une mise à pied ou après un licenciement
+      const nom = fiches[i].data().nom;
+      const sanctionne = ecrits.find((d) => estTravail(jours[d]?.c) && sanctionLe(sanctions, nom, d));
+      if (sanctionne) refus(`${nom} : ${sanctionLe(sanctions, nom, sanctionne).libelle} (sanction validée par la Direction) — pas de jour de travail le ${sanctionne.split("-").reverse().join("/")}.`);
       const jourDeTrop = depassement(jours, ecrits);
       if (jourDeTrop) {
         if (!s.placerRepos) { refuses.push({ nom: fiches[i].data().nom, date: jourDeTrop }); return; }
