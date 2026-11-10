@@ -8,7 +8,9 @@ import { droitDuJour } from "../../functions/shared/planning/grille.js";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText, Wallet, ShieldCheck, Send } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText, Wallet, ShieldCheck, Send,
+  Layers, ListChecks, Building2, HardHat, MapPin, CalendarDays, Truck, UserCheck, Store, Car, ClipboardList, CreditCard, Smartphone, Banknote, Receipt, Landmark,
+  HandCoins, UserRound, MessageSquareText, RotateCcw, Briefcase, Coins, Route, Pencil } from "lucide-react";
 import {
   CONSTANTES, ROLE_COURT, executantsPossibles, PHOTO_ANCIENNE_PIECE,
   aujourdhui, formatF, norm, typeDe, estTypePieces, exigencesFamille, lignePiece, calculerTotaux,
@@ -24,16 +26,32 @@ import {
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
-import { IconeType, Champ, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
+import { IconeType, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
 import { corrigerChamps } from "../correction.js";
 import { EnTetePage, ValeurAjustee } from "../habillage";
 
-// Habillage du 09/11/2026 : section numérotée (apparence seulement, même contenu que l'ancienne Carte)
-function Section({ n, titre, sous, children }) {
+// Habillage du 09/11/2026, en étapes le 10/11/2026 (demande de David : « les couleurs et les icônes qui vont avec chaque champ,
+// chaque mention ou même ligne ») : apparence seulement, mêmes champs, mêmes contrôles, même brouillon.
+const TEINTES = {
+  bleu: "bg-ls-blue-100 text-ls-blue-700", orange: "bg-ls-orange-100 text-ls-orange-700", vert: "bg-emerald-100 text-emerald-700",
+  violet: "bg-violet-100 text-violet-700", ambre: "bg-amber-100 text-amber-700", rose: "bg-rose-100 text-rose-700",
+  ciel: "bg-sky-100 text-sky-700", indigo: "bg-indigo-100 text-indigo-700", sarcelle: "bg-teal-100 text-teal-700", ardoise: "bg-slate-200 text-slate-700",
+};
+const DEGRADES = {
+  bleu: "from-ls-blue-700 to-ls-blue-500", orange: "from-ls-orange-600 to-ls-orange-400", vert: "from-emerald-600 to-emerald-400",
+  violet: "from-violet-600 to-violet-400", ciel: "from-sky-600 to-sky-400",
+};
+const FONDS = { bleu: "from-ls-blue-50", orange: "from-ls-orange-50", vert: "from-emerald-50", violet: "from-violet-50", ciel: "from-sky-50" };
+const ANNEAUX = { bleu: "ring-ls-blue-100", orange: "ring-ls-orange-100", vert: "ring-emerald-100", violet: "ring-violet-100" };
+const TEXTES = { bleu: "text-ls-blue-700", orange: "text-ls-orange-700", vert: "text-emerald-700", violet: "text-violet-700" };
+const PALETTE_TYPES = ["bg-ls-blue-50 text-ls-blue-700", "bg-ls-orange-50 text-ls-orange-700", "bg-emerald-50 text-emerald-700", "bg-violet-50 text-violet-700",
+  "bg-amber-50 text-amber-700", "bg-rose-50 text-rose-700", "bg-sky-50 text-sky-700", "bg-teal-50 text-teal-700", "bg-indigo-50 text-indigo-700"];
+
+function Section({ n, Icone, teinte = "bleu", titre, sous, children }) {
   return (
     <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <header className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-ls-blue-50 to-white border-b border-slate-100">
-        <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white text-sm font-black flex items-center justify-center shadow-sm shrink-0">{n}</span>
+      <header className={`flex items-center gap-3 px-4 py-3 bg-gradient-to-r ${FONDS[teinte] || FONDS.bleu} to-white border-b border-slate-100`}>
+        <span className={`w-8 h-8 rounded-xl bg-gradient-to-br ${DEGRADES[teinte] || DEGRADES.bleu} text-white text-sm font-black flex items-center justify-center shadow-sm shrink-0`}>{Icone ? <Icone className="w-4 h-4" /> : n}</span>
         <div className="min-w-0">
           <h3 className="text-sm font-black text-slate-900 leading-tight">{titre}</h3>
           {sous && <p className="text-[11px] text-slate-500 leading-snug">{sous}</p>}
@@ -43,6 +61,169 @@ function Section({ n, titre, sous, children }) {
     </section>
   );
 }
+
+/** Champ avec son icône de couleur ; `manque` (texte) : cadre rouge et message sous le champ ; `bloc` : pas de <label> (groupe de boutons) */
+function Champ({ label, requis, children, className = "", icone: Icone, teinte = "bleu", manque, bloc }) {
+  const Balise = bloc ? "div" : "label";
+  return (
+    <Balise className={`block text-xs font-bold text-slate-600 space-y-1 ${className}`}>
+      <span className="flex items-center gap-1.5 min-w-0">
+        {Icone && <span aria-hidden className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${TEINTES[teinte] || TEINTES.bleu}`}><Icone className="w-3 h-3" /></span>}
+        <span className="min-w-0">{label}{requis && <span className="text-red-600"> *</span>}</span>
+      </span>
+      {manque ? <div className="rounded-xl ring-2 ring-red-400 ring-offset-2">{children}</div> : children}
+      {manque && <span className="flex items-start gap-1 text-[11px] font-bold text-red-600"><AlertTriangle className="w-3 h-3 mt-px shrink-0" />{typeof manque === "string" ? manque : "À remplir"}</span>}
+    </Balise>
+  );
+}
+
+const iconeMode = (m) => (/wave|mobile/i.test(m) ? Smartphone : /esp/i.test(m) ? Banknote : /ch[eè]que/i.test(m) ? Receipt : /virement|banque/i.test(m) ? Landmark : CreditCard);
+const dateFr = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? d.split("-").reverse().join("/") : d || "");
+
+const ETAPES = [
+  { n: 1, titre: "Nature", sous: "Type, service, site", Icone: Layers, teinte: "bleu" },
+  { n: 2, titre: "Lignes", sous: "Détail des montants", Icone: ListChecks, teinte: "orange" },
+  { n: 3, titre: "Paiement", sous: "Qui reçoit, qui paie", Icone: Wallet, teinte: "vert" },
+  { n: 4, titre: "Envoi", sous: "Récapitulatif", Icone: Send, teinte: "violet" },
+];
+
+/** Étape où se corrige un contrôle bloquant (messages de controlerDemande) */
+function etapeDuControle(m) {
+  if (/motif de ce nouvel achat/i.test(m)) return 4;
+  if (/site concerné|objet \/ le motif|Date manquante|poste de dépense HSE|chauffeur (présent|concerné)/i.test(m)) return 1;
+  if (/fournisseur|Bénéficiaire nommé|personne autorisée|exécutant|formule la demande|Photo du devis|se paient uniquement|pour un paiement mobile money|proforma/i.test(m)) return 3;
+  return 2;
+}
+
+function Etapes({ etape, ko, vus, onAller }) {
+  const pct = ((etape - 1) / (ETAPES.length - 1)) * 75;
+  return (
+    <nav aria-label="Étapes de la demande" className="bg-white rounded-2xl border border-slate-200 shadow-sm px-2 pt-3 pb-2">
+      <div className="relative">
+        <div aria-hidden className="absolute left-[12.5%] right-[12.5%] top-5 h-1 rounded-full bg-slate-100" />
+        <div aria-hidden className="absolute left-[12.5%] top-5 h-1 rounded-full bg-gradient-to-r from-ls-blue-600 via-ls-orange-500 to-violet-500 transition-all duration-300" style={{ width: `${pct}%` }} />
+        <ol className="relative grid grid-cols-4">
+          {ETAPES.map((e) => {
+            const actif = e.n === etape;
+            // Envoi : vert seulement quand toute la demande est prête
+            const nb = e.n === 4 ? Object.values(ko).flat().length : (ko[e.n] || []).length;
+            const fait = vus.has(e.n) || e.n < etape;
+            const etat = actif ? "actif" : fait && nb ? "erreur" : fait ? "ok" : "attente";
+            return (
+              <li key={e.n} className="flex justify-center min-w-0">
+                <button type="button" onClick={() => onAller(e.n)} aria-current={actif ? "step" : undefined} className="flex flex-col items-center gap-1 w-full min-w-0">
+                  <span className={`relative w-10 h-10 rounded-2xl flex items-center justify-center shadow-sm transition-all ${actif ? `bg-gradient-to-br ${DEGRADES[e.teinte]} text-white ring-4 ${ANNEAUX[e.teinte]} scale-110`
+                    : etat === "erreur" ? "bg-red-50 text-red-600 border-2 border-red-300" : etat === "ok" ? "bg-emerald-50 text-emerald-600 border-2 border-emerald-300" : "bg-white text-slate-400 border-2 border-slate-200"}`}>
+                    <e.Icone className="w-[18px] h-[18px]" />
+                    {!actif && etat === "ok" && <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-white"><Check className="w-2.5 h-2.5" /></span>}
+                    {!actif && etat === "erreur" && <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">{nb}</span>}
+                  </span>
+                  <span className={`text-[11px] font-black leading-tight ${actif ? TEXTES[e.teinte] : etat === "erreur" ? "text-red-600" : "text-slate-500"}`}>{e.n}. {e.titre}</span>
+                  <span className="hidden sm:block text-[10px] text-slate-400 leading-tight">{e.sous}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </nav>
+  );
+}
+
+/** Bas d'étape : points à compléter (sans bloquer), Retour / Suivant */
+function NavEtapes({ etape, ko, vus, onAller }) {
+  const suivante = ETAPES[etape];
+  const precedente = ETAPES[etape - 2];
+  const points = ko[etape] || [];
+  return (
+    <div className="space-y-2">
+      {vus.has(etape) && points.length > 0 && (
+        <div className="rounded-2xl border-2 border-red-200 border-l-[6px] border-l-red-500 bg-red-50 p-3 text-xs text-red-800">
+          <b className="flex items-center gap-1.5 text-sm"><AlertTriangle className="w-4 h-4 shrink-0" /> {points.length} point{points.length > 1 ? "s" : ""} à compléter dans cette étape</b>
+          <ul className="mt-1.5 space-y-1">{points.map((m, i) => <li key={i} className="flex gap-1.5"><X className="w-3.5 h-3.5 mt-px shrink-0" />{m}</li>)}</ul>
+          <p className="mt-1.5 text-red-700/80">Vous pouvez continuer et revenir plus tard : l’envoi reste bloqué tant qu’un point est en rouge.</p>
+        </div>
+      )}
+      <div className="flex gap-2">
+        {precedente && (
+          <button type="button" onClick={() => onAller(etape - 1)} className="flex items-center justify-center gap-1 px-4 py-3.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-50">
+            <ChevronLeft className="w-5 h-5" /> Retour
+          </button>
+        )}
+        {suivante && (
+          <button type="button" onClick={() => onAller(etape + 1)} className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r ${DEGRADES[suivante.teinte]} text-white font-black shadow-md`}>
+            Suivant : {suivante.titre} <ChevronRight className="w-5 h-5" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Récapitulatif de l'étape 4 : chaque ligne renvoie à l'étape où elle se modifie */
+function Recapitulatif({ v, t, sorte, nbPhotos, config, onAller }) {
+  const nbLignes = v.groupe ? v.groupe.length : v.lignes.length;
+  const lignes = [
+    { e: 1, Icone: Layers, teinte: "bleu", lib: "Nature", val: t.nom },
+    { e: 1, Icone: Building2, teinte: "indigo", lib: "Service", val: v.service },
+    { e: 1, Icone: MapPin, teinte: "rose", lib: "Site(s)", val: v.site },
+    { e: 1, Icone: CalendarDays, teinte: "ciel", lib: "Date", val: dateFr(v.date) },
+    { e: 1, Icone: FileText, teinte: "violet", lib: "Objet", val: v.objet },
+    { e: 2, Icone: ListChecks, teinte: "orange", lib: sorte === "ration" ? "Personnes" : sorte === "route" ? "Trajets" : "Lignes", val: nbLignes ? `${nbLignes} ligne${nbLignes > 1 ? "s" : ""} · ${formatF(v.montant)}` : "" },
+    { e: 3, Icone: Store, teinte: "orange", lib: "Fournisseur / prestataire", val: v.fournisseur },
+    { e: 3, Icone: iconeMode(v.mode), teinte: "vert", lib: "Mode de paiement", val: v.mode },
+    { e: 3, Icone: HandCoins, teinte: "vert", lib: "Bénéficiaire", val: v.benef },
+    { e: 3, Icone: Wallet, teinte: "sarcelle", lib: "Exécutant du paiement", val: v.executantNom },
+    { e: 3, Icone: UserRound, teinte: "indigo", lib: "Demande formulée par", val: v.demandeurNom },
+    { e: 3, Icone: Camera, teinte: "ciel", lib: "Photos justificatives", val: nbPhotos ? `${nbPhotos} photo${nbPhotos > 1 ? "s" : ""}` : "Aucune" },
+  ];
+  return (
+    <Section Icone={ClipboardList} teinte="violet" titre="Récapitulatif" sous="Touchez une ligne pour la modifier">
+      <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 overflow-hidden">
+        {lignes.map((x, i) => (
+          <li key={i}>
+            <button type="button" onClick={() => onAller(x.e)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50">
+              <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${TEINTES[x.teinte]}`}><x.Icone className="w-4 h-4" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{x.lib}</span>
+                <span className="block text-sm font-bold text-slate-900 break-words">{x.val || <span className="text-slate-400 font-medium">—</span>}</span>
+              </span>
+              <Pencil className="w-4 h-4 text-slate-300 shrink-0" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="rounded-2xl border border-ls-blue-100 overflow-hidden text-sm">
+        <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 px-4 py-3 bg-slate-50">
+          <span className="text-slate-600">Montant</span><span className="text-right font-bold">{formatF(v.montant)}</span>
+          {estMobileMoney(v.mode) && <><span className="text-slate-600">Frais de transfert ({config.fraisPct} %)</span><span className="text-right font-bold">{formatF(v.frais)}</span></>}
+        </div>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-gradient-to-r from-violet-700 to-violet-500 text-white">
+          <span className="font-black flex items-center gap-2"><Coins className="w-5 h-5" /> Total à décaisser</span><span className="font-black text-xl whitespace-nowrap">{formatF(v.total)}</span>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+/** En-tête d'une ligne (ration, trajet, personne) : numéro, nom, état de la ligne, montant, suppression */
+function EnteteLigne({ n, titre, sous, montant, complet, onRetirer }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black text-white shrink-0 shadow-sm bg-gradient-to-br ${complet ? "from-emerald-600 to-emerald-400" : "from-ls-orange-600 to-ls-orange-400"}`}>{n}</span>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-black text-slate-900 leading-tight break-words">{titre}</div>
+        <div className={`text-[11px] font-bold flex flex-wrap items-center gap-x-1 ${complet ? "text-emerald-700" : "text-red-600"}`}>
+          {complet ? <><Check className="w-3 h-3" /> Ligne complète</> : <><AlertTriangle className="w-3 h-3" /> Champs en rouge à remplir</>}
+          {sous && <span className="text-slate-500 font-medium">· {sous}</span>}
+        </div>
+      </div>
+      <span className="shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-black whitespace-nowrap">{formatF(Number(montant) || 0)}</span>
+      <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0"><Trash2 className="w-4 h-4" /></button>
+    </div>
+  );
+}
+const classeCarteLigne = (complet) => `rounded-2xl border-2 bg-white p-3 space-y-2.5 border-l-[6px] shadow-sm ${complet ? "border-emerald-200 border-l-emerald-500" : "border-red-200 border-l-red-400"}`;
 
 const CLE_BROUILLON = "caisse-draft";
 const lireBrouillon = (cle = CLE_BROUILLON) => { try { return JSON.parse(localStorage.getItem(cle) || "null"); } catch { return null; } };
@@ -266,6 +447,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const choisirPhoto = (label, entree) => { libellePhoto.current = label; entree.current?.click(); };
   // Ancienne pièce / plaque : choix entre l'appareil photo et la galerie (demande d'un collaborateur du 18/10/2026)
   const [choixSource, setChoixSource] = useState(null);
+  // Étapes (10/11/2026) : « Suivant » ne bloque jamais ; une étape quittée affiche ses champs manquants en rouge
+  const [etape, setEtape] = useState(1);
+  const [vus, setVus] = useState(() => new Set(modif ? [1, 2, 3] : []));
 
   const effacer = () => {
     if (!window.confirm("Effacer le formulaire ?")) return;
@@ -308,11 +492,20 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
     }
   };
 
+  const koParEtape = { 1: [], 2: [], 3: [], 4: [] };
+  ctl.checks.filter((c) => c.s === "ko").forEach((c) => koParEtape[etapeDuControle(c.m)].push(c.m));
+  const manque = (n, re) => (vus.has(n) ? (koParEtape[n] || []).find((m) => re.test(m)) || "" : "");
+  const allerA = (n) => {
+    setVus((x) => new Set([...x, etape]));
+    setEtape(n);
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch { /* ancien navigateur */ }
+  };
+
   return (
     <div className="space-y-4">
       <button onClick={onAnnuler} className="inline-flex items-center gap-1 pl-1.5 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700 hover:bg-ls-blue-50"><ChevronLeft className="w-4 h-4" /> {modif ? "Retour à la demande" : libelleRetour}</button>
       <EnTetePage Icone={Wallet} titre={modif ? `Modifier la demande ${modif.num}` : "Nouvelle demande de paiement"}
-        sousTitre="Remplissez les étapes dans l’ordre ; les contrôles se font en direct." />
+        sousTitre="Quatre étapes : nature, lignes, paiement, envoi. Les contrôles se font en direct." />
       <div className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-4 shadow-lg flex items-center gap-3">
         <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><IconeType nom={t.icon} className="w-6 h-6" /></span>
         <div className="min-w-0 flex-1">
@@ -324,6 +517,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           {ctl.bloquant ? `${ctl.checks.filter((c) => c.s === "ko").length} à corriger` : "Prête"}
         </span>
       </div>
+      <Etapes etape={etape} ko={koParEtape} vus={vus} onAller={allerA} />
       {modif?.infos?.attente && (
         <div className="rounded-xl border-2 border-purple-300 bg-purple-50 p-3 text-sm text-purple-900 space-y-2">
           <div><b>{[...modif.infos.echanges].reverse().find((x) => x.sorte === "question")?.by?.nom}</b> demande : {[...modif.infos.echanges].reverse().find((x) => x.sorte === "question")?.texte}</div>
@@ -339,38 +533,39 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </div>
       )}
 
-      <Section n={1} titre="Nature de la dépense" sous="Type, service, site, fournisseur et objet">
+      {etape === 1 && (
+      <Section Icone={Layers} teinte="bleu" titre="Nature de la dépense" sous="Type, service, site, date et objet">
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-          {config.types.map((ty) => (
+          {config.types.map((ty, i) => (
             <button key={ty.k} type="button" onClick={() => choisirType(ty.k)}
               aria-pressed={f.type === ty.k}
               className={`relative flex flex-col items-center gap-1.5 p-2 rounded-2xl border-2 text-[11px] font-bold text-center leading-tight min-h-[76px] transition-all ${f.type === ty.k ? "border-ls-orange-500 bg-ls-orange-50 text-ls-orange-800 shadow-md" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:shadow-sm"}`}>
-              <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${f.type === ty.k ? "bg-ls-orange-500 text-white" : "bg-ls-blue-50 text-ls-blue-700"}`}><IconeType nom={ty.icon} /></span>
+              <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${f.type === ty.k ? "bg-ls-orange-500 text-white" : PALETTE_TYPES[i % PALETTE_TYPES.length]}`}><IconeType nom={ty.icon} /></span>
               {ty.nom}
               {f.type === ty.k && <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-ls-orange-500 text-white flex items-center justify-center"><Check className="w-2.5 h-2.5" /></span>}
             </button>
           ))}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Champ label="Service" requis>
+          <Champ label="Service" requis icone={Building2} teinte="indigo">
             {serviceImpose ? <div className={`${classeChamp} bg-slate-50 font-bold text-slate-700`}>{libelleService || serviceImpose}</div> : (
             <Select value={f.service} onChange={(e) => set("service", e.target.value)} className={classeChamp}>
               {config.services.map((s) => <option key={s.nom}>{s.nom}</option>)}
             </Select>)}
           </Champ>
           {estServiceHse(f) && (
-            <Champ label="Poste de dépense HSE" requis>
+            <Champ label="Poste de dépense HSE" requis icone={HardHat} teinte="ambre">
               <Select value={f.posteHse || ""} onChange={(e) => set("posteHse", e.target.value)} className={`${classeChamp} ${!f.posteHse ? "!border-red-300" : ""}`} recherche>
                 <option value="">— Choisir le poste —</option>
                 {[...new Set([...postesHse(config), ...(f.posteHse ? [f.posteHse] : [])])].map((p) => <option key={p} value={p}>{p}</option>)}
               </Select>
             </Champ>
           )}
-          <Champ label="Site(s)" requis>
+          <Champ label="Site(s)" requis icone={MapPin} teinte="rose" manque={manque(1, /site concerné/)}>
             <ChoixSites valeurs={f.sites || []} sites={config.sites} onChange={(l) => set("sites", l)} />
           </Champ>
-          <Champ label={f.type === "ration" ? "Date de la demande" : "Date"} requis><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
-          {!enginsParLigne({ type: f.type, service: f.service }) && <Champ label="Camion(s) / engin(s)">
+          <Champ label={f.type === "ration" ? "Date de la demande" : "Date"} requis icone={CalendarDays} teinte="ciel" manque={manque(1, /Date manquante/)}><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
+          {!enginsParLigne({ type: f.type, service: f.service }) && <Champ label="Camion(s) / engin(s)" icone={Truck} teinte="bleu">
             <ChoixEngins valeurs={f.camions || []}
               cas={f.type === "ration" ? OPTIONS_RATION : pieces ? OPTIONS_PIECES : []}
               onChange={(liste) => setF((x) => {
@@ -380,7 +575,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               })} />
           </Champ>}
           {chauffeurPropose(f) && (
-            <Champ label={`${estServiceHse(f) ? "Chauffeur(s) concerné(s)" : "Chauffeur(s) présent(s) sur le(s) camion(s)"}${chauffeurExige(f) ? "" : " (facultatif)"} — un ou plusieurs`} requis={chauffeurExige(f)} className="sm:col-span-2">
+            <Champ label={`${estServiceHse(f) ? "Chauffeur(s) concerné(s)" : "Chauffeur(s) présent(s) sur le(s) camion(s)"}${chauffeurExige(f) ? "" : " (facultatif)"} — un ou plusieurs`} requis={chauffeurExige(f)} className="sm:col-span-2" icone={UserCheck} teinte="sarcelle" manque={manque(1, /chauffeur (présent|concerné)/i)}>
               <ListeCoches options={[...new Set([...(f.chauffeurs || []), ...chauffeurs.map((p) => p.nom)].filter(Boolean))].map((n) => ({ valeur: n, libelle: n }))}
                 valeurs={f.chauffeurs || []} onChange={(noms) => setF((x) => ({ ...x, chauffeurs: noms, chauffeur: noms.join(", ") }))}
                 vide={chauffeurExige(f) ? "Rechercher et cocher le(s) chauffeur(s)…" : "Aucun chauffeur (rechercher et cocher…)"}
@@ -397,35 +592,32 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               )}
             </Champ>
           )}
-          <Champ label="Fournisseur / prestataire" requis className="sm:col-span-2">
-            <input value={f.fournisseur} onChange={(e) => set("fournisseur", e.target.value)} list="caisse-fournisseurs"
-              placeholder="ex. RIMCO-SETACI, station Total Korhogo, maquis du site…" className={classeChamp} />
-            <datalist id="caisse-fournisseurs">{fournisseursConnus.map((n) => <option key={n} value={n} />)}</datalist>
-          </Champ>
-          <Champ label="Objet / motif" requis className="sm:col-span-2">
+          <Champ label="Objet / motif" requis className="sm:col-span-2" icone={FileText} teinte="violet" manque={manque(1, /objet/)}>
             <input value={f.objet} onChange={(e) => set("objet", e.target.value)} placeholder="ex. Ration chauffeurs convoi Tongon du 05/10" className={classeChamp} />
           </Champ>
         </div>
       </Section>
+      )}
 
-      <Section n={2} titre="Détail des montants" sous="Une ligne par dépense, puis le mode de paiement">
+      {etape === 2 && (
+      <Section Icone={ListChecks} teinte="orange" titre={sorte === "ration" ? "Personnes et rations" : sorte === "route" ? "Trajets" : "Détail des montants"} sous="Une ligne par dépense ; chaque ligne passe au vert quand elle est complète">
         {pieces && (
           <>
             <div className="rounded-lg bg-ls-blue-50 border border-ls-blue-200 p-2.5 text-xs text-ls-blue-900">
               Décrivez chaque pièce précisément : famille, pièce exacte, référence gravée, position, qualité. Joignez la photo de l’ancienne pièce ou de sa plaque.
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Champ label="Marque et modèle du véhicule" requis={!(f.camions || []).some(estPourStock)}>
+              <Champ label="Marque et modèle du véhicule" requis={!(f.camions || []).some(estPourStock)} icone={Car} teinte="bleu">
                 <input value={f.modele} onChange={(e) => set("modele", e.target.value)} list="caisse-modeles" placeholder="ex. HOWO A7 420" className={classeChamp} />
                 <datalist id="caisse-modeles">{(config.modeles || []).map((m) => <option key={m} value={m} />)}</datalist>
               </Champ>
-              <Champ label="Cause du remplacement" requis>
+              <Champ label="Cause du remplacement" requis icone={Wrench} teinte="ambre">
                 <Select value={f.cause} onChange={(e) => set("cause", e.target.value)} className={classeChamp}>
                   <option value="">— choisir —</option>
                   {CONSTANTES.causesRemplacement.map((c) => <option key={c}>{c}</option>)}
                 </Select>
               </Champ>
-              <Champ label="Devis comparés">
+              <Champ label="Devis comparés" icone={ClipboardList} teinte="ardoise">
                 <Select value={f.devis} onChange={(e) => set("devis", e.target.value)} className={classeChamp}>
                   {["1", "2", "3 ou plus"].map((c) => <option key={c}>{c}</option>)}
                 </Select>
@@ -477,9 +669,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           {f.lignes.map((l, i) => (pieces
             ? <LignePiece key={i} l={l} config={config} onChange={(c) => majPiece(i, c)} onRetirer={() => retirerLigne(i)} />
             : sorte === "ration" || sorte === "admin" ? (
-              <LignePersonne key={i} l={l} sorte={sorte} personnes={pointage ? presents(l.date) : personnes} config={config} waves={waves} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
+              <LignePersonne key={i} n={i + 1} l={l} sorte={sorte} personnes={pointage ? presents(l.date) : personnes} config={config} waves={waves} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
             ) : sorte === "route" ? (
-              <LigneRoute key={i} l={l} personnes={presents(l.date)} waves={waves} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
+              <LigneRoute key={i} n={i + 1} l={l} personnes={presents(l.date)} waves={waves} onChange={(c) => majLigne(i, { ...l, ...c })} onRetirer={() => retirerLigne(i)} />
             ) : sorte === "maintenance" ? (
               <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_12rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Vidange moteur)" className={`${classeSaisie} min-w-0`} />
@@ -506,14 +698,40 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             )))}
         </div>
         <button type="button" onClick={() => set("lignes", [...f.lignes, ligneVide(f.type, config, f.lignes[f.lignes.length - 1]?.date || (f.type === "ration" || f.type === "route" ? "" : f.date))])}
-          className="w-full flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl border-2 border-dashed border-ls-blue-200 bg-ls-blue-50/50 hover:bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
+          className="w-full flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl border-2 border-dashed border-ls-blue-200 bg-ls-blue-50/50 hover:bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> {sorte === "ration" ? "Ajouter une personne" : sorte === "route" ? "Ajouter un trajet" : "Ajouter une ligne"}</button>
         </>)}
+        <div className="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 bg-gradient-to-r from-ls-orange-600 to-ls-orange-400 text-white">
+          <span className="font-black flex items-center gap-2"><Coins className="w-5 h-5" /> Montant des lignes</span><span className="font-black text-lg whitespace-nowrap">{formatF(v.montant)}</span>
+        </div>
+        {nonInscrits.length > 0 && <div className="rounded-xl border-2 p-3 text-sm border-red-300 bg-red-50 text-red-900"><b>Pas de droit à la nourriture selon le planning</b> : {listeRefusNourriture(nonInscrits)}.</div>}
+        {pointage && presences.pret && absents.length > 0 && <div className="rounded-xl border-2 p-3 text-sm border-red-300 bg-red-50 text-red-900"><b>Pas de pointage confirmé</b> : {listeRefusPresence(absents)}.</div>}
+      </Section>
+      )}
 
-        <Champ label="Mode de paiement">
-          <Select value={modeImpose(f.type, f.mode, config.modes)} onChange={(e) => set("mode", e.target.value)} className={classeChamp}>
-            {modesPermis(f.type, config.modes).map((m) => <option key={m}>{m}</option>)}
-          </Select>
-          {f.type === "ration" && <span className="block text-[11px] text-slate-500 mt-1">Les rations se paient uniquement par Wave.</span>}
+      {etape === 3 && (
+      <Section Icone={Wallet} teinte="vert" titre="Paiement" sous="Fournisseur, mode de paiement, qui reçoit, qui paie, qui demande">
+        <Champ label="Fournisseur / prestataire" requis icone={Store} teinte="orange" manque={manque(3, /fournisseur/)}>
+          <input value={f.fournisseur} onChange={(e) => set("fournisseur", e.target.value)} list="caisse-fournisseurs"
+            placeholder="ex. RIMCO-SETACI, station Total Korhogo, maquis du site…" className={classeChamp} />
+          <datalist id="caisse-fournisseurs">{fournisseursConnus.map((n) => <option key={n} value={n} />)}</datalist>
+        </Champ>
+
+        <Champ label="Mode de paiement" bloc icone={CreditCard} teinte="vert" manque={manque(3, /se paient uniquement|pour un paiement mobile money/)}>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {modesPermis(f.type, config.modes).map((m) => {
+              const actif = modeImpose(f.type, f.mode, config.modes) === m;
+              const I = iconeMode(m);
+              return (
+                <button key={m} type="button" onClick={() => set("mode", m)} aria-pressed={actif}
+                  className={`relative flex flex-col items-center justify-center gap-1.5 min-h-[72px] p-2 rounded-xl border-2 text-[11px] font-bold text-center leading-tight transition-all ${actif ? "border-emerald-500 bg-emerald-50 text-emerald-800 shadow-md" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>
+                  <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${actif ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"}`}><I className="w-4 h-4" /></span>
+                  {m}
+                  {actif && <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center"><Check className="w-2.5 h-2.5" /></span>}
+                </button>
+              );
+            })}
+          </div>
+          {(f.type === "ration" || f.type === "route") && <span className="block text-[11px] text-slate-500 mt-1">Les rations et les frais de route se paient uniquement par Wave.</span>}
         </Champ>
         <div className="rounded-2xl border border-ls-blue-100 overflow-hidden text-sm">
           <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 px-4 py-3 bg-slate-50">
@@ -521,15 +739,12 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             {estMobileMoney(f.mode) && <><span className="text-slate-600">Frais de transfert ({config.fraisPct} %)</span><span className="text-right font-bold">{formatF(v.frais)}</span></>}
           </div>
           <div className="flex items-center justify-between gap-3 px-4 py-3 bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white">
-            <span className="font-black">Total à décaisser</span><span className="font-black text-xl whitespace-nowrap">{formatF(v.total)}</span>
+            <span className="font-black flex items-center gap-2"><Coins className="w-5 h-5" /> Total à décaisser</span><span className="font-black text-xl whitespace-nowrap">{formatF(v.total)}</span>
           </div>
         </div>
-      </Section>
-
-      <Section n={3} titre="Qui reçoit, qui paie, qui demande">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {f.type === "ration" && !enginsParLigne({ type: f.type, service: f.service }) && (
-            <Champ label="Bénéficiaires des rations" className="sm:col-span-2">
+            <Champ label="Bénéficiaires des rations" className="sm:col-span-2" icone={Users} teinte="sarcelle">
               <ChoixBeneficiaires choisis={f.beneficiaires || []} personnes={pointage ? presents(f.date) : personnes} onChange={(l) => set("beneficiaires", l)} />
             </Champ>
           )}
@@ -538,19 +753,19 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               Bénéficiaires : les <b>{(v.groupe || []).length}</b> personne(s) du paiement groupé (partie 2), avec leur numéro.
             </p>
           ) : (<>
-          <Champ label="Bénéficiaire (personne qui reçoit les fonds)" requis>
+          <Champ label="Bénéficiaire (personne qui reçoit les fonds)" requis icone={HandCoins} teinte="vert" manque={manque(3, /personne autorisée/)}>
             <ChoixUnique valeur={f.benef} options={optionsPersonnes} vide="Choisir la personne" libelleAutre="Autre personne (nom et prénom)"
               onChange={(n) => set("benef", n)} />
           </Champ>
           {sorte === "ration" || sorte === "route" ? (
             <p className="text-xs text-slate-500 self-end">Numéro Wave : sur chaque ligne {sorte === "route" ? "de trajet (chauffeur" : "de ration (personne"} qui reçoit le transfert).</p>
           ) : (
-          <Champ label="Numéro Wave / mobile money">
+          <Champ label="Numéro Wave / mobile money" icone={Smartphone} teinte="ciel" manque={manque(3, /pour un paiement mobile money/)}>
             <input type="tel" inputMode="numeric" value={f.wave} onChange={(e) => set("wave", e.target.value)} placeholder="07 00 00 00 00" className={classeChamp} />
           </Champ>
           )}
           </>)}
-          <Champ label="Exécutant du paiement" requis>
+          <Champ label="Exécutant du paiement" requis icone={Wallet} teinte="sarcelle" manque={manque(3, /exécutant/)}>
             <Select value={f.executant} onChange={(e) => set("executant", e.target.value)} className={classeChamp}>
               <option value="">— choisir —</option>
               {executants.map((u) => <option key={u.uid} value={u.uid}>{u.nom} — {ROLE_COURT[u.roleCaisse]}</option>)}
@@ -558,23 +773,25 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             </Select>
           </Champ>
           {f.executant === "__autre" && (
-            <Champ label="Préciser l’exécutant" requis>
+            <Champ label="Préciser l’exécutant" requis icone={Pencil} teinte="sarcelle">
               <input value={f.executantAutre} onChange={(e) => set("executantAutre", e.target.value)} className={classeChamp} />
             </Champ>
           )}
-          <Champ label="Demande formulée par" requis>
+          <Champ label="Demande formulée par" requis icone={UserRound} teinte="indigo" manque={manque(3, /formule la demande/)}>
             <input value={f.demandeurNom} onChange={(e) => set("demandeurNom", e.target.value)} className={classeChamp} />
           </Champ>
-          <Champ label="Observations" className="sm:col-span-2">
+          <Champ label="Observations" className="sm:col-span-2" icone={MessageSquareText} teinte="ardoise">
             <textarea value={f.obs} onChange={(e) => set("obs", e.target.value)} rows={2}
               placeholder="Précisions utiles pour la validation (devis comparés, urgence, référence facture…)" className={classeChamp} />
           </Champ>
         </div>
       </Section>
+      )}
 
       {horsCouloir && (
         <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-900 font-bold">⛔ {demandeHorsModuleHse(utilisateur.roles, v) ? MESSAGE_HSE_PAR_LE_MODULE : MESSAGE_ACHAT_PAR_LA_MAINTENANCE}</div>
       )}
+      {etape === 3 && (<>
       {estDemandeMaintenance(v) && !horsCouloir && (
         <div className="rounded-xl border-2 border-purple-200 bg-purple-50 p-3 text-sm text-purple-950">
           <b>Achats déjà saisis dans le module Maintenance :</b> ils arrivent tout seuls dans la Caisse (étiquette « Saisie Maintenance »).
@@ -585,7 +802,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         <CarteProformas f={f} setF={setF} total={v.total} online={online} onToast={onToast} onZoom={setZoom} />
       )}
 
-      <Section n={4} titre="Photos justificatives" sous="Devis, facture pro forma, bon de livraison, capture d’écran… Les photos sont réduites automatiquement.">
+      <Section Icone={Camera} teinte="ciel" titre="Photos justificatives" sous="Devis, facture pro forma, bon de livraison, capture d’écran… Les photos sont réduites automatiquement.">
         <div className="grid grid-cols-3 gap-2">
           {anciennesPhotos.map((p) => (
             <button key={p.id} type="button" onClick={() => setZoom(p.url)} className="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
@@ -622,8 +839,11 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           </div>
         )}
       </Section>
+      </>)}
 
-      <Section n={5} titre="Circuit de validation et envoi">
+      {etape === 4 && (<>
+      <Recapitulatif v={v} t={t} sorte={sorte} nbPhotos={photos.length + anciennesPhotos.length} config={config} onAller={allerA} />
+      <Section Icone={ShieldCheck} teinte="violet" titre="Circuit de validation et envoi" sous="Qui validera, contrôles avant envoi">
         <p className="text-xs text-slate-600 rounded-xl bg-slate-50 px-3 py-2">
           <b>{palier.nom}</b> — {palier.max == null ? `au-delà de ${formatF(plafondPrecedent(palier, config.seuils))}` : `jusqu’à ${formatF(palier.max)}`} · poste : {t.poste}
         </p>
@@ -645,7 +865,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           <div className="rounded-xl border-2 border-orange-300 bg-orange-50 p-3 space-y-2">
             <b className="text-sm text-orange-900">Pièce déjà achetée pour le même engin dans les 90 derniers jours</b>
             {repetes.map((r, i) => <div key={i} className="text-xs text-orange-900">• {texteRepetition(r)}</div>)}
-            <Champ label="Motif de ce nouvel achat" requis>
+            <Champ label="Motif de ce nouvel achat" requis icone={RotateCcw} teinte="orange">
               <textarea rows={2} value={f.motifRepetition || ""} onChange={(e) => set("motifRepetition", e.target.value)}
                 placeholder="ex. Pièce défectueuse sous garantie, casse sur le chantier…" className={classeChamp} />
             </Champ>
@@ -702,6 +922,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         </div>
         {envoi && <p className="text-xs text-slate-600">{envoi}</p>}
       </Section>
+      </>)}
+      <NavEtapes etape={etape} ko={koParEtape} vus={vus} onAller={allerA} />
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
     </div>
   );
@@ -826,17 +1048,20 @@ function SelectPersonne({ valeur, personnes, onChange, vide, className = "" }) {
  * Ligne de ration (demande du SAF du 14/10/2026, v2) : date, puis 1. nom, 2. poste, 3. immatriculation, 4. montant,
  * avec des listes à recherche (choix obligatoire dans la liste). Transport administratif : date, bénéficiaire, nature, montant.
  */
-function LignePersonne({ l, sorte, personnes, config, waves, onChange, onRetirer }) {
+function LignePersonne({ n, l, sorte, personnes, config, waves, onChange, onRetirer }) {
   // Champs obligatoires : libellé avec astérisque rouge, cadre rouge tant qu'ils sont vides
   const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
   const ration = sorte === "ration";
-  if (ration) return <LigneRation l={l} personnes={personnes} config={config} waves={waves} onChange={onChange} onRetirer={onRetirer} manque={manque} />;
+  if (ration) return <LigneRation n={n} l={l} personnes={personnes} config={config} waves={waves} onChange={onChange} onRetirer={onRetirer} manque={manque} />;
   return (
-    <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 grid grid-cols-2 sm:grid-cols-[9rem_1fr_11rem_7rem_auto] gap-2 items-end">
-      <Champ label="Date" requis>
+    <div className={classeCarteLigne(!!(l.date && l.benef && l.nature && Number(l.mt) > 0))}>
+    <EnteteLigne n={n} titre={l.benef || "Bénéficiaire à choisir"} sous={[dateFr(l.date), l.nature].filter(Boolean).join(" · ")} montant={l.mt}
+      complet={!!(l.date && l.benef && l.nature && Number(l.mt) > 0)} onRetirer={onRetirer} />
+    <div className="grid grid-cols-2 sm:grid-cols-[9rem_1fr_11rem_7rem] gap-2 items-end">
+      <Champ label="Date" requis icone={CalendarDays} teinte="ciel">
         <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
       </Champ>
-      <Champ label={ration ? "Chauffeur" : "Bénéficiaire"} requis className="col-span-2 sm:col-span-1 order-first sm:order-none">
+      <Champ label={ration ? "Chauffeur" : "Bénéficiaire"} requis className="col-span-2 sm:col-span-1 order-first sm:order-none" icone={UserRound} teinte="indigo">
         <SelectPersonne valeur={l.benef || ""} personnes={personnes} vide={ration ? "Choisir le chauffeur" : "Choisir le bénéficiaire"}
           className={manque(l.benef)} onChange={(benef) => onChange({ benef })} />
       </Champ>
@@ -845,18 +1070,18 @@ function LignePersonne({ l, sorte, personnes, config, waves, onChange, onRetirer
           <SelectEngin valeur={l.engin || ""} cas={OPTIONS_RATION} className={manque(l.engin)} onChange={(engin) => onChange({ engin })} />
         </Champ>
       ) : (
-        <Champ label="Nature" requis>
+        <Champ label="Nature" requis icone={Layers} teinte="violet">
           <Select value={l.nature || ""} onChange={(e) => onChange({ nature: e.target.value })} className={`${classeSaisie} w-full ${l.nature ? "" : "text-slate-400"} ${manque(l.nature)}`}>
             <option value="">Transport ou ration</option>
             {NATURES_ADMIN.map((n) => <option key={n}>{n}</option>)}
           </Select>
         </Champ>
       )}
-      <Champ label="Montant (F)" requis>
+      <Champ label="Montant (F)" requis icone={Coins} teinte="vert">
         <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
           className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
       </Champ>
-      <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white justify-self-end self-end"><X className="w-4 h-4" /></button>
+    </div>
     </div>
   );
 }
@@ -865,7 +1090,7 @@ function LignePersonne({ l, sorte, personnes, config, waves, onChange, onRetirer
  * Ligne de frais de route (David, 10/11/2026 : « comme les rations ; chaque trajet a ses péages et ses corridors ») :
  * date du trajet, chauffeur pointé et confirmé ce jour-là, immatriculation, trajet, numéro Wave, montant ; tout obligatoire.
  */
-function LigneRoute({ l, personnes, waves, onChange, onRetirer }) {
+function LigneRoute({ n, l, personnes, waves, onChange, onRetirer }) {
   const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
   const optionsNoms = useMemo(() => personnes.map((p) => ({ valeur: p.nom, libelle: p.nom, detail: [p.poste, p.site].filter(Boolean).join(" · ") })), [personnes]);
   const optionsEngins = useMemo(() => [...OPTIONS_ENGINS], []);
@@ -873,31 +1098,32 @@ function LigneRoute({ l, personnes, waves, onChange, onRetirer }) {
     const connu = waves?.get(cleWave(benef));
     onChange({ benef, ...(connu && benef !== l.benef ? { wave: connu } : {}) });
   };
+  const completRoute = !!(l.date && l.benef && String(l.trajet || "").trim().length >= 3 && l.engin && waveValide(l.wave) && Number(l.mt) > 0);
   return (
-    <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 space-y-2">
-      <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[9rem_1fr_auto] gap-2 items-end">
-        <Champ label="Date du trajet" requis className="col-span-2 sm:col-span-1">
+    <div className={classeCarteLigne(completRoute)}>
+      <EnteteLigne n={n} titre={l.benef || "Chauffeur à choisir"} sous={[dateFr(l.date), l.trajet].filter(Boolean).join(" · ")} montant={l.mt} complet={completRoute} onRetirer={onRetirer} />
+      <div className="grid grid-cols-1 sm:grid-cols-[9rem_1fr] gap-2 items-end">
+        <Champ label="Date du trajet" requis icone={CalendarDays} teinte="ciel">
           <input type="date" max={aujourdhui()} value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
         </Champ>
-        <Champ label="1. Chauffeur" requis>
+        <Champ label="1. Chauffeur" requis icone={UserRound} teinte="indigo">
           <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder={l.date ? "Tapez le nom…" : "Choisissez d’abord la date"} toutSiVide className={manque(l.benef)} />
         </Champ>
-        <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white self-end"><X className="w-4 h-4" /></button>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-start">
         {/* Téléphone : trajet et immatriculation sur toute la largeur (jamais coupés), puis Wave et montant côte à côte */}
-        <Champ label="2. Trajet" requis className="col-span-2 sm:col-span-1">
+        <Champ label="2. Trajet" requis className="col-span-2 sm:col-span-1" icone={Route} teinte="rose">
           <input value={l.trajet || ""} onChange={(e) => onChange({ trajet: e.target.value })} placeholder="Tongon → Abidjan"
             className={`${classeSaisie} w-full ${String(l.trajet || "").trim().length >= 3 ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>
-        <Champ label="3. Immatriculation" requis className="col-span-2 sm:col-span-1">
+        <Champ label="3. Immatriculation" requis className="col-span-2 sm:col-span-1" icone={Truck} teinte="bleu">
           <ListeRecherche valeur={l.engin || ""} options={optionsEngins} onChange={(engin) => onChange({ engin })} placeholder="Tapez la plaque…" className={manque(l.engin)} />
         </Champ>
-        <Champ label="4. N° Wave" requis>
+        <Champ label="4. N° Wave" requis icone={Smartphone} teinte="sarcelle">
           <input type="tel" inputMode="numeric" value={l.wave || ""} onChange={(e) => onChange({ wave: e.target.value })} placeholder="07 07 12 34 56"
             className={`${classeSaisie} w-full ${waveValide(l.wave) ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>
-        <Champ label="5. Montant (F)" requis>
+        <Champ label="5. Montant (F)" requis icone={Coins} teinte="vert">
           <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
             className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>
@@ -915,7 +1141,7 @@ function posteDeLaPersonne(p, postes) {
 }
 const AUTRE_POSTE = "Autre (à préciser)";
 
-function LigneRation({ l, personnes, config, waves, onChange, onRetirer, manque }) {
+function LigneRation({ n, l, personnes, config, waves, onChange, onRetirer, manque }) {
   const postes = postesRation(config);
   // « Autre » : le poste exact est saisi ; `poste` garde le texte final
   const [autre, setAutre] = useState(() => !!l.poste && !postes.includes(l.poste));
@@ -935,34 +1161,35 @@ function LigneRation({ l, personnes, config, waves, onChange, onRetirer, manque 
     if (v === AUTRE_POSTE) { setAutre(true); onChange({ poste: "" }); return; }
     setAutre(false); onChange({ poste: v });
   };
+  const completRation = !!(l.date && l.benef && String(l.poste || "").trim() && l.engin && waveValide(l.wave) && Number(l.mt) > 0);
   return (
-    // Deux lignes pour que tout reste lisible : date et nom, puis poste, immatriculation et montant
-    <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 space-y-2">
+    // En-tête (numéro, nom, état, montant), puis date et nom, puis poste, immatriculation, Wave et montant
+    <div className={classeCarteLigne(completRation)}>
+      <EnteteLigne n={n} titre={l.benef || "Personne à choisir"} sous={[dateFr(l.date), l.poste].filter(Boolean).join(" · ")} montant={l.mt} complet={completRation} onRetirer={onRetirer} />
       {/* Téléphone : date de la ration puis nom, chacun sur toute la largeur (jamais coupé) ; ordinateur : date, nom */}
-      <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[9rem_1fr_auto] gap-2 items-end">
-        <Champ label="Date de la ration" requis className="col-span-2 sm:col-span-1">
+      <div className="grid grid-cols-1 sm:grid-cols-[9rem_1fr] gap-2 items-end">
+        <Champ label="Date de la ration" requis icone={CalendarDays} teinte="ciel">
           <input type="date" max={aujourdhui()} value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
         </Champ>
-        <Champ label="1. Nom" requis>
+        <Champ label="1. Nom" requis icone={UserRound} teinte="indigo">
           <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder={l.date ? "Tapez le nom ou le site…" : "Choisissez d’abord la date"} toutSiVide={optionsNoms.some((o) => o.ici)} className={manque(l.benef)} />
         </Champ>
-        <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white self-end"><X className="w-4 h-4" /></button>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_10rem_8rem] gap-2 items-start">
-        <Champ label="2. Poste" requis>
+        <Champ label="2. Poste" requis icone={Briefcase} teinte="ambre">
           <ListeRecherche valeur={autre ? AUTRE_POSTE : l.poste || ""} options={optionsPostes} onChange={choisirPoste} placeholder="Tapez le poste…"
             toutSiVide className={autre ? "" : manque(l.poste)} />
           {autre && <input value={l.poste || ""} onChange={(e) => onChange({ poste: e.target.value })} placeholder="Poste exact"
             className={`${classeSaisie} w-full mt-1 ${manque(l.poste)}`} />}
         </Champ>
-        <Champ label="3. Immatriculation" requis>
+        <Champ label="3. Immatriculation" requis icone={Truck} teinte="bleu">
           <ListeRecherche valeur={l.engin || ""} options={optionsEngins} onChange={(engin) => onChange({ engin })} placeholder="Tapez la plaque…" className={manque(l.engin)} />
         </Champ>
-        <Champ label="4. N° Wave" requis>
+        <Champ label="4. N° Wave" requis icone={Smartphone} teinte="sarcelle">
           <input type="tel" inputMode="numeric" value={l.wave || ""} onChange={(e) => onChange({ wave: e.target.value })} placeholder="07 07 12 34 56"
             className={`${classeSaisie} w-full ${waveValide(l.wave) ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>
-        <Champ label="5. Montant (F)" requis>
+        <Champ label="5. Montant (F)" requis icone={Coins} teinte="vert">
           <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => onChange({ mt: e.target.value })} placeholder="0"
             className={`${classeSaisie} w-full ${Number(l.mt) > 0 ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>
