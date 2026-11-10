@@ -7,8 +7,9 @@ const MOBILE_MONEY = /mobile|wave|orange|mtn|moov/i;
 export const estMobileMoney = (mode) => MOBILE_MONEY.test(String(mode || ""));
 
 // Rations : paiement par Wave seulement (décision de David du 10/11/2026 : toutes les rations se paient par Wave)
-export const TYPES_WAVE_SEUL = ["ration"];
-export const MESSAGE_RATION_WAVE = "Les rations se paient uniquement par Wave (mobile money).";
+// Frais de route : comme les rations (David, 10/11/2026)
+export const TYPES_WAVE_SEUL = ["ration", "route"];
+export const MESSAGE_RATION_WAVE = "Les rations et les frais de route se paient uniquement par Wave (mobile money).";
 /** Modes de paiement proposés pour une nature de demande */
 export function modesPermis(type, modes = []) {
   if (!TYPES_WAVE_SEUL.includes(type)) return modes;

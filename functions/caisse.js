@@ -487,7 +487,7 @@ async function controlerPlanningNourriture(v) {
   if (!dates.length && !refusPresence(v).length) return;
   const { jours, engages } = await presencesDuPointage(dates);
   const absents = refusPresence(v, indexPresences(jours), new Set(engages));
-  if (absents.length) throw new ErreurCaisse("failed-precondition", texteRefusPresence(absents));
+  if (absents.length) throw new ErreurCaisse("failed-precondition", texteRefusPresence(absents, v.type));
 }
 
 /**

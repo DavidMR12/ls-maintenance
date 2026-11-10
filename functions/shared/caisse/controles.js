@@ -188,7 +188,7 @@ export function controlerDemande(v, ctx) {
   (v.objet || "").length >= 8 ? ok("Objet clair") : ko("Décrire l’objet / le motif (8 caractères minimum)");
   lignes.length && v.montant > 0 ? ok(`${lignes.length} ligne(s) · total ${formatF(v.total)}`) : ko("Saisir au moins une ligne avec un montant");
   // Rations et transport administratif : libellé fabriqué à partir de la date, du nom et de la nature
-  if (!["ration", "admin"].includes(sorteLignes(v)) && lignes.some((l) => l.mt > 0 && !l.lib)) ko("Chaque montant doit avoir un libellé");
+  if (!["ration", "route", "admin"].includes(sorteLignes(v)) && lignes.some((l) => l.mt > 0 && !l.lib)) ko("Chaque montant doit avoir un libellé");
   const trajets = groupeParTrajet(v.type);
   if (trajets && !groupe) ko("Transport du personnel : au moins une ligne (libellé, chauffeur, numéro Wave, montant)");
   if (groupe) {
@@ -206,7 +206,7 @@ export function controlerDemande(v, ctx) {
   // Fournisseur obligatoire pour toute demande (décision de la Direction, octobre 2026)
   String(v.fournisseur || "").trim().length >= 2 ? ok(`Fournisseur : ${v.fournisseur}`) : ko("Indiquer le fournisseur / prestataire (obligatoire)");
   if (!modePermis(v.type, v.mode)) ko(MESSAGE_RATION_WAVE);
-  if (estMobileMoney(v.mode) && !groupe && sorteLignes(v) !== "ration") {
+  if (estMobileMoney(v.mode) && !groupe && !["ration", "route"].includes(sorteLignes(v))) {
     waveValide(v.wave)
       ? ok(`Numéro mobile money : ${v.wave}`)
       : ko("Numéro Wave à 10 chiffres obligatoire pour un paiement mobile money");

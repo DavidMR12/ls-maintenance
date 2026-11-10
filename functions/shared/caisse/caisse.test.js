@@ -181,7 +181,7 @@ describe("Contrôles à la saisie", () => {
     expect(ko(ctl({ site: "" }))).toContain("Choisir le site concerné");
     expect(ctl({ objet: "court" }).bloquant).toBe(true);
     expect(ctl({ lignes: [] }).bloquant).toBe(true);
-    expect(ko(ctl({ type: "route", lignes: [{ lib: "", mt: 500 }] }))).toContain("Chaque montant doit avoir un libellé");
+    expect(ko(ctl({ type: "carburant", lignes: [{ lib: "", mt: 500 }] }))).toContain("Chaque montant doit avoir un libellé");
     expect(ctl({ benef: "Al" }).bloquant).toBe(true);
     expect(ko(ctl({ executant: "" }))).toContain("Désigner l’exécutant du paiement");
     expect(ctl({ demandeurNom: "" }).bloquant).toBe(true);
@@ -201,13 +201,13 @@ describe("Contrôles à la saisie", () => {
     expect(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [] }).bloquant).toBe(false);
     expect(warn(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [] }))).toContain("Facture ou reçu à joindre après le paiement (pièce justificative)");
     expect(ctl({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
-    expect(ctl({ type: "route", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [] }).bloquant).toBe(true);
-    expect(ctl({ type: "route", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
+    expect(ctl({ type: "carburant", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [] }).bloquant).toBe(true);
+    expect(ctl({ type: "carburant", lignes: [{ lib: "Gros achat", mt: 400000 }] }, { photos: [{ label: "Justificatif" }] }).bloquant).toBe(false);
   });
   it("avertissements : date future, pas de photo, immatriculation, ration > 10 000 F", () => {
     expect(warn(ctl({ date: "2026-12-01" }))).toContain("Date dans le futur : vérifiez");
     expect(warn(ctl({ type: "route" }, { photos: [] }))).toContain("Aucune photo jointe — recommandé pour la caisse");
-    expect(warn(ctl({ type: "route" }))).toContain("Immatriculation du camion recommandée pour ce type de dépense");
+    expect(warn(ctl({ type: "carburant" }))).toContain("Immatriculation du camion recommandée pour ce type de dépense");
     expect(warn(ctl({ lignes: [{ date: "2026-10-05", benef: "Koné Ali", poste: "Chauffeur", engin: "1791LR01", mt: 15000, wave: "0707000000" }] })).some((m) => m.startsWith("Ration supérieure"))).toBe(true);
   });
   it("doublon possible : même bénéficiaire et total à ±3 jours (hors annulées / refusées)", () => {

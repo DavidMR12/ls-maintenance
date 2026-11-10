@@ -42,9 +42,11 @@ export const postesRation = (config) => (Array.isArray(config?.postesRation) && 
 export const NATURES_ADMIN = ["Transport", "Ration"];
 const PIECES = ["pieces", "pneu"];
 
-/** Forme des lignes : ration | admin | pieces | maintenance (libellé + immatriculation) | simple */
+/** Forme des lignes : ration | route | admin | pieces | maintenance (libellé + immatriculation) | simple */
 export function sorteLignes(v) {
   if (v?.type === "ration") return "ration";
+  // Frais de route (David, 10/11/2026) : gérés comme les rations, une ligne par trajet (péages et corridors propres à chaque trajet)
+  if (v?.type === "route") return "route";
   if (v?.type === TYPE_TRANSPORT_ADMIN) return "admin";
   if (PIECES.includes(v?.type)) return "pieces";
   if (v?.service === "Maintenance") return "maintenance";
@@ -52,7 +54,7 @@ export function sorteLignes(v) {
 }
 
 /** Les camions de la demande se déduisent-ils des lignes ? */
-export const enginsParLigne = (v) => ["ration", "pieces", "maintenance"].includes(sorteLignes(v));
+export const enginsParLigne = (v) => ["ration", "route", "pieces", "maintenance"].includes(sorteLignes(v));
 
 /** Immatriculation d'une ligne (pièce ou ligne simple) */
 export const enginDeLigne = (l) => String(l?.engin || l?.piece?.engin || "").trim();
@@ -70,6 +72,14 @@ export function nettoyerLigne(l, sorte) {
     const poste = texte(l.poste, 60);
     const wave = chiffresWave(l.wave);
     return { lib: [date && formatDate(date), benef, poste].filter(Boolean).join(" · ") || "Ration", mt, date, benef, poste, engin, ...(wave ? { wave } : {}) };
+  }
+  if (sorte === "route") {
+    const date = dateIso(l.date);
+    const benef = texte(l.benef, 80);
+    const engin = texte(l.engin, 40).toUpperCase();
+    const trajet = texte(l.trajet, 120);
+    const wave = chiffresWave(l.wave);
+    return { lib: [date && formatDate(date), trajet, benef].filter(Boolean).join(" · ") || "Frais de route", mt, date, benef, engin, trajet, ...(wave ? { wave } : {}) };
   }
   if (sorte === "admin") {
     const date = dateIso(l.date);
@@ -114,12 +124,19 @@ export function controlerLignes(v, autres, { ok, ko, warn }) {
       }
     });
     if (bon && lignes.length) ok(`${lignes.length} ration(s) : nom, poste et camion sur chaque ligne`);
-    {
-      const sans = lignes.map((l, i) => (waveValide(l.wave) ? null : `${i + 1}${texte(l.benef) ? ` (${texte(l.benef)})` : ""}`)).filter(Boolean);
-      if (sans.length) ko(`Numéro Wave à 10 chiffres obligatoire sur chaque ligne (ligne${sans.length > 1 ? "s" : ""} ${sans.join(", ")})`);
-      else if (lignes.length) ok("Numéro Wave sur chaque ligne");
-    }
+    controlerWaves(lignes, { ok, ko });
     doublonsRations(v, autres).forEach(warn);
+    return;
+  }
+  if (sorte === "route") {
+    let bon = true;
+    lignes.forEach((l, i) => {
+      if (!dateIso(l.date) || !texte(l.benef) || !enginDeLigne(l) || texte(l.trajet).length < 3 || !(l.mt > 0)) {
+        ko(`Ligne ${i + 1} : date, chauffeur, immatriculation, trajet et montant obligatoires`); bon = false;
+      }
+    });
+    if (bon && lignes.length) ok(`${lignes.length} trajet(s) : chauffeur, camion et trajet sur chaque ligne`);
+    controlerWaves(lignes, { ok, ko });
     return;
   }
   if (sorte === "admin") {
@@ -134,6 +151,13 @@ export function controlerLignes(v, autres, { ok, ko, warn }) {
     const sans = lignes.map((l, i) => (enginDeLigne(l) ? null : i + 1)).filter(Boolean);
     if (sans.length) ko(`Immatriculation obligatoire sur chaque ligne (ligne${sans.length > 1 ? "s" : ""} ${sans.join(", ")})`);
   }
+}
+
+/** Numéro Wave à 10 chiffres sur chaque ligne (rations, frais de route) */
+function controlerWaves(lignes, { ok, ko }) {
+  const sans = lignes.map((l, i) => (waveValide(l.wave) ? null : `${i + 1}${texte(l.benef) ? ` (${texte(l.benef)})` : ""}`)).filter(Boolean);
+  if (sans.length) ko(`Numéro Wave à 10 chiffres obligatoire sur chaque ligne (ligne${sans.length > 1 ? "s" : ""} ${sans.join(", ")})`);
+  else if (lignes.length) ok("Numéro Wave sur chaque ligne");
 }
 
 /**
@@ -185,6 +209,7 @@ export function chauffeursDemande(d) {
   if (d?.type === "ration") {
     (d?.lignes || []).filter((l) => !texte(l?.poste) || /CHAUFF|CONDUC/i.test(l.poste)).forEach((l) => ajouter(l?.benef));
   }
+  if (d?.type === "route") (d?.lignes || []).forEach((l) => ajouter(l?.benef));
   if ((d?.groupe || []).some((p) => p?.lib)) (d.groupe || []).forEach((p) => ajouter(p?.nom));
   return noms;
 }
