@@ -1,5 +1,6 @@
 // Détail d'une demande : statut, actions permises, circuit, lignes, informations, photos, historique.
 import Select from "../Select";
+import Tableau from "../Tableau";
 import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare, Wallet, MapPin, CalendarDays, Truck, AlertTriangle, Repeat, ExternalLink, Inbox, Paperclip } from "lucide-react";
 import { EnTeteFiche, EtapeFrise, Frise, GrilleInfos, HistoriqueFiche } from "../vuesFiche";
@@ -260,44 +261,32 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       )}
 
       <Carte titre={`Détail (${(d.lignes || []).length} ligne${(d.lignes || []).length > 1 ? "s" : ""})`}>
-        <table className="w-full text-sm border-separate border-spacing-0">
-          <tbody>
-            {(d.lignes || []).map((l, i) => (
-              <tr key={i} className="odd:bg-slate-50">
-                <td className="py-2 px-2 rounded-l-lg">
-                  {l.piece ? <LibellePiece l={l} /> : l.lib}{l.nature && !l.lib.includes(l.nature) ? ` · ${l.nature}` : ""}
-                  {l.chauffeur && <span className="block text-xs text-slate-500">Chauffeur : <b className="text-slate-700">{l.chauffeur}</b></span>}
-                  {l.wave && <span className="block text-xs text-slate-500">N° Wave : <b className="font-mono text-slate-700">{l.wave}</b></span>}
-                </td>
-                {avecEngins && <td className="py-2 pr-2 font-mono text-xs whitespace-nowrap align-top">{enginDeLigne(l) || "—"}</td>}
-                <td className="py-2 px-2 text-right whitespace-nowrap align-top font-semibold rounded-r-lg">{formatF(l.mt)}</td>
-              </tr>
-            ))}
-            {d.frais > 0 && <tr className="text-slate-500"><td className="py-2 px-2" colSpan={avecEngins ? 2 : 1}>Frais de transfert</td><td className="py-2 px-2 text-right whitespace-nowrap">{formatF(d.frais)}</td></tr>}
-            <tr><td colSpan={avecEngins ? 3 : 2} className="pt-2">
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black px-3 py-3 shadow-md"><span>Total à décaisser</span><span className="text-base whitespace-nowrap">{formatF(d.total)}</span></div>
-            </td></tr>
-          </tbody>
-        </table>
+        {/* Tableau commun (v276) : en-tête, lignes alternées, défilement sur téléphone */}
+        <Tableau lignes={d.lignes || []} cle={(l, i) => i} vide="Aucune ligne." largeurMin={avecEngins ? 420 : 300}
+          colonnes={[
+            { titre: "Libellé", rendu: (l) => (
+              <>
+                {l.piece ? <LibellePiece l={l} /> : l.lib}{l.nature && !String(l.lib || "").includes(l.nature) ? ` · ${l.nature}` : ""}
+                {l.chauffeur && <span className="block text-xs text-slate-500">Chauffeur : <b className="text-slate-700">{l.chauffeur}</b></span>}
+                {l.wave && <span className="block text-xs text-slate-500">N° Wave : <b className="font-mono text-slate-700">{l.wave}</b></span>}
+              </>
+            ) },
+            ...(avecEngins ? [{ titre: "Immatriculation", rendu: (l) => <span className="font-mono text-xs whitespace-nowrap">{enginDeLigne(l) || "—"}</span> }] : []),
+            { titre: "Montant", classe: "text-right", rendu: (l) => <span className="whitespace-nowrap font-semibold">{formatF(l.mt)}</span> },
+          ]} />
+        {d.frais > 0 && <div className="flex items-center justify-between gap-2 px-2.5 text-sm text-slate-500"><span>Frais de transfert</span><span className="whitespace-nowrap">{formatF(d.frais)}</span></div>}
+        <div className="flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black px-3 py-3 shadow-md"><span>Total à décaisser</span><span className="text-base whitespace-nowrap">{formatF(d.total)}</span></div>
       </Carte>
 
       {d.groupe?.length > 0 && (
         <Carte titre={d.groupe.some((p) => p.lib) ? `Détail du transport (${d.groupe.length} ligne${d.groupe.length > 1 ? "s" : ""})` : `Paiement groupé (${d.groupe.length} personnes)`}>
-          <table className="w-full text-sm">
-            {d.groupe.some((p) => p.lib) && (
-              <thead><tr className="text-left text-[10.5px] uppercase tracking-wide text-ls-blue-800 bg-ls-blue-50"><th className="py-1.5 px-2 rounded-l-lg">Libellé</th><th className="py-1.5 pr-2">Chauffeur</th><th className="py-1.5 pr-2">N° Wave</th><th className="py-1.5 px-2 text-right rounded-r-lg">Montant</th></tr></thead>
-            )}
-            <tbody>
-              {d.groupe.map((p, i) => (
-                <tr key={i} className="border-b border-slate-100 last:border-0 odd:bg-slate-50/60">
-                  {d.groupe.some((x) => x.lib) && <td className="py-1.5 px-2">{p.lib || "—"}</td>}
-                  <td className="py-1.5 pr-2 font-medium">{p.nom}</td>
-                  <td className="py-1.5 pr-2 font-mono text-xs text-slate-600 whitespace-nowrap">{p.wave || "—"}</td>
-                  <td className="py-1.5 px-2 text-right whitespace-nowrap font-bold">{formatF(p.montant)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Tableau lignes={d.groupe} cle={(p, i) => i} largeurMin={d.groupe.some((p) => p.lib) ? 460 : 320}
+            colonnes={[
+              ...(d.groupe.some((x) => x.lib) ? [{ titre: "Libellé", rendu: (p) => p.lib || "—" }] : []),
+              { titre: d.groupe.some((x) => x.lib) ? "Chauffeur" : "Personne", rendu: (p) => <span className="font-medium">{p.nom}</span> },
+              { titre: "N° Wave", rendu: (p) => <span className="font-mono text-xs text-slate-600 whitespace-nowrap">{p.wave || "—"}</span> },
+              { titre: "Montant", classe: "text-right", rendu: (p) => <b className="whitespace-nowrap">{formatF(p.montant)}</b> },
+            ]} />
         </Carte>
       )}
 

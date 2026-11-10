@@ -1222,7 +1222,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 275 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 276 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -4943,6 +4943,7 @@ function PneusStockTab({ pneus, openSheet, admin, lots }) {
 function PneusJournalTab({ journalPneus }) {
   const [immat, setImmat] = useState("");
   const [search, setSearch] = useState("");
+  const [ouverte, setOuverte] = useState(null); // fiche d'une opération (règle v105 : toute activité ouvre sa fiche)
   const lignes = journalPneus.filter((l) => {
     if (immat && enginId(l.immat) !== immat) return false;
     const q = search.trim().toLowerCase();
@@ -4962,7 +4963,7 @@ function PneusJournalTab({ journalPneus }) {
           <Download className="w-3.5 h-3.5" /> Export CSV
         </button>
       </div>
-      <Tableau lignes={lignes} vide="Aucune opération enregistrée." largeurMin={900} hauteurMax="70vh"
+      <Tableau lignes={lignes} vide="Aucune opération enregistrée." largeurMin={900} hauteurMax="70vh" onLigne={setOuverte}
         colonnes={[
           { titre: "Date", rendu: (l) => <span className="whitespace-nowrap">{l.date ? l.date.split("-").reverse().join("/") : ""} {l.heure}</span> },
           { titre: "Opération", rendu: (l) => <span className="font-bold text-slate-900">{l.type}</span> },
@@ -4973,11 +4974,30 @@ function PneusJournalTab({ journalPneus }) {
           { titre: "Site", rendu: (l) => l.site || "—" },
           { titre: "Intervenants · observations", rendu: (l) => (
             <span className="text-xs text-slate-600">{[l.pneumaticien && l.pneumaticien.split(" (")[0], l.chauffeur && `chauffeur ${l.chauffeur}`, l.superviseur && `sup. ${l.superviseur.split(" (")[0]}`, l.bon && `bon ${l.bon}`, l.obs].filter(Boolean).join(" · ") || "—"}
-              {l.photoURL && <a href={l.photoURL} target="_blank" rel="noreferrer" className="ml-1 font-bold text-ls-blue-700">📷</a>}</span>
+              {l.photoURL && <a href={l.photoURL} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="ml-1 font-bold text-ls-blue-700">📷</a>}</span>
           ) },
         ]} />
+      {ouverte && <FicheActivite fiche={fichePneu(ouverte)} onClose={() => setOuverte(null)} />}
     </div>
   );
+}
+
+/** Fiche d'une opération du registre des pneus */
+function fichePneu(l) {
+  const d = l.date ? l.date.split("-").reverse().join("/") : "";
+  return {
+    titre: `Pneu — ${l.type || "opération"}`, sousTitre: [d, l.heure, l.immat ? enginId(l.immat) : "Stock"].filter(Boolean).join(" · "),
+    rubrique: "OPÉRATION PNEU", nomFichier: `pneu-${l.date || ""}-${l.seriePose || l.serieRetire || ""}`,
+    sections: [
+      { titre: "Opération", lignes: [["Opération", l.type], ["Date", `${d} ${l.heure || ""}`.trim()], ["Engin", l.immat ? enginId(l.immat) : "Stock"],
+        ["Position", l.position ? `${l.position}${l.positionDest ? ` → ${l.positionDest}` : ""}` : ""], ["Kilométrage", l.km != null ? fmtNum(l.km) : ""], ["Site", l.site], ["N° de bon", l.bon]] },
+      { titre: "Pneus", lignes: [["Pneu posé / concerné", l.seriePose ? `${l.seriePose}${l.etatPose ? ` (${l.etatPose})` : ""}` : ""], ["Pneu retiré", l.serieRetire],
+        ["Motif", l.motif], ["Sculpture du retiré", l.sculptRetire], ["Destination", l.destination]] },
+      { titre: "Intervenants", lignes: [["Pneumaticien", l.pneumaticien ? l.pneumaticien.split(" (")[0] : ""], ["Chauffeur", l.chauffeur], ["Superviseur", l.superviseur ? l.superviseur.split(" (")[0] : ""], ["Origine", l.origine]] },
+      { titre: "Observations", liste: l.obs ? [l.obs] : [] },
+    ],
+    photos: l.photoURL ? [{ url: l.photoURL, libelle: "Photo" }] : [],
+  };
 }
 
 /** Feuille d'action (monte du bas) : un formulaire par type d'opération */

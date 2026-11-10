@@ -8,6 +8,7 @@ import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, CircleCheck, Plus, Settings, MapPinned, CalendarCheck, Clock, Wrench, SlidersHorizontal, Inbox } from "lucide-react";
 import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
+import Tableau from "../Tableau";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
@@ -139,26 +140,18 @@ export function ControleSites({ session, sites, entries, onBack, onToast }) {
         <Select value={filtre.criticite} onChange={(e) => setFiltre({ ...filtre, criticite: e.target.value })} className={classeChamp} aria-label="Criticité"><option value="">Toutes criticités</option>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       </div>
       </div>
-      <div className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-x-auto">
-        <table className="w-full text-[12.5px] min-w-[720px] tabular-nums">
-          <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500 bg-slate-50">{["Site", "Statut", "Dernière saisie", "Pannes", "OT ouverts", "Pièces en attente", "Pneus sans n°", "RAS / attendus"].map((h) => <th key={h} className="px-2 py-1.5">{h}</th>)}</tr></thead>
-          <tbody>
-            {lignes.sort((a, b) => ["aucune", "ras", "activite"].indexOf(a.statut) - ["aucune", "ras", "activite"].indexOf(b.statut) || a.site.localeCompare(b.site)).map((l) => (
-              <tr key={l.site} className="border-t border-slate-100 even:bg-slate-50/50">
-                <td className={`px-2 py-2 font-bold border-l-[5px] ${BORD[l.statut]}`}>{l.site}</td>
-                <td className="px-2"><span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap ${COULEURS[l.statut]}`}>{LIBELLES_STATUT[l.statut]}{l.statut === "activite" ? ` · ${l.actions}` : ""}</span>{l.alerte ? <span className="ml-1 text-[10px] text-red-700 font-bold">alerte envoyée</span> : null}</td>
-                <td className="px-2 whitespace-nowrap">{quand(l.derniereSaisie)}</td>
-                <td className={`px-2 ${l.pannes ? "text-red-700 font-bold" : ""}`}>{l.pannes}</td>
-                <td className="px-2">{l.ot}</td>
-                <td className="px-2">{l.pieces}</td>
-                <td className={`px-2 ${l.sansSerie ? "text-red-700 font-bold" : ""}`}>{l.sansSerie}</td>
-                <td className="px-2 text-xs text-slate-600">{l.ras.length ? l.ras.map((r) => `${r.nom.split(" (")[0]} ${heure(r.at)}`).join(", ") : "—"}{l.attendus.length ? ` · attendus : ${l.attendus.join(", ")}` : ""}</td>
-              </tr>
-            ))}
-            {!lignes.length && <tr><td colSpan={8} className="px-2 py-3 text-slate-500">Aucun site contrôlé (parc à initialiser, personnel à affecter dans les Opérations).</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <Tableau lignes={[...lignes].sort((a, b) => ["aucune", "ras", "activite"].indexOf(a.statut) - ["aucune", "ras", "activite"].indexOf(b.statut) || a.site.localeCompare(b.site))}
+        cle={(l) => l.site} largeurMin={720} vide="Aucun site contrôlé (parc à initialiser, personnel à affecter dans les Opérations)."
+        colonnes={[
+          { titre: "Site", rendu: (l) => <span className={`block font-bold border-l-[5px] pl-2 -ml-2.5 ${BORD[l.statut]}`}>{l.site}</span> },
+          { titre: "Statut", rendu: (l) => <><span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap ${COULEURS[l.statut]}`}>{LIBELLES_STATUT[l.statut]}{l.statut === "activite" ? ` · ${l.actions}` : ""}</span>{l.alerte ? <span className="ml-1 text-[10px] text-red-700 font-bold">alerte envoyée</span> : null}</> },
+          { titre: "Dernière saisie", rendu: (l) => <span className="whitespace-nowrap">{quand(l.derniereSaisie)}</span> },
+          { titre: "Pannes", classe: "text-right", rendu: (l) => <span className={l.pannes ? "text-red-700 font-bold" : ""}>{l.pannes}</span> },
+          { titre: "OT ouverts", classe: "text-right", rendu: (l) => l.ot },
+          { titre: "Pièces en attente", classe: "text-right", rendu: (l) => l.pieces },
+          { titre: "Pneus sans n°", classe: "text-right", rendu: (l) => <span className={l.sansSerie ? "text-red-700 font-bold" : ""}>{l.sansSerie}</span> },
+          { titre: "RAS / attendus", rendu: (l) => <span className="text-xs text-slate-600">{l.ras.length ? l.ras.map((r) => `${r.nom.split(" (")[0]} ${heure(r.at)}`).join(", ") : "—"}{l.attendus.length ? ` · attendus : ${l.attendus.join(", ")}` : ""}</span> },
+        ]} />
       <div className="grid md:grid-cols-2 gap-3">
         <Carte titre={`Journal du ${date.split("-").reverse().join("/")} (${duJour.length})`}>
           {duJour.slice(0, 80).map((a, i) => <div key={i} className="text-xs py-1.5 border-b border-slate-100 last:border-0"><span className="inline-block px-1.5 py-0.5 rounded-md bg-ls-blue-50 text-ls-blue-800 font-bold tabular-nums mr-1">{heure(a.at)}</span><b>{a.site}</b> · {NATURES[a.nature] || a.nature}{a.materiel ? ` · ${a.materiel}` : ""}{a.par?.nom ? ` · ${a.par.nom.split(" (")[0]}` : ""}{a.note ? ` · ${a.note}` : ""}</div>)}

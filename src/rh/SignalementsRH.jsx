@@ -12,6 +12,7 @@ import { ChevronLeft, Loader2, Paperclip, Plus, Flag, Mail, Gavel } from "lucide
 import { EnTeteFiche, GrilleInfos, HistoriqueFiche, TitreSection } from "../vuesFiche";
 import Select from "../Select";
 import Tableau, { Pastille } from "../Tableau";
+import FicheActivite from "../FicheActivite";
 import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { appeler, messageErreur } from "../session";
 import {
@@ -96,6 +97,7 @@ export function EmettreSignalementRH({ u, contextes, personnes, siteDefaut = "",
     setEnvoi(false);
   };
   const mes = [...(mesSig || []), ...(mesCou || [])].sort((a, b) => b.at - a.at);
+  const [vu, setVu] = useState(null);
   return (
     <div className="space-y-4">
       {onRetour && <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>}
@@ -129,7 +131,7 @@ export function EmettreSignalementRH({ u, contextes, personnes, siteDefaut = "",
       </Carte>
       <Carte titre={`Mes envois (${mes.length})`}>
         {mesSig === null || mesCou === null ? <Loader2 className="w-5 h-5 animate-spin text-ls-blue-700" /> : (
-          <Tableau largeurMin={480} lignes={mes} vide="Rien envoyé pour le moment." colonnes={[
+          <Tableau largeurMin={480} lignes={mes} vide="Rien envoyé pour le moment." onLigne={setVu} colonnes={[
             { titre: "Date", rendu: (x) => jour(x.date) },
             { titre: "Type", rendu: (x) => libelleSorte(x) },
             { titre: "Personne", rendu: (x) => <b>{x.personne?.nom}</b> },
@@ -138,6 +140,18 @@ export function EmettreSignalementRH({ u, contextes, personnes, siteDefaut = "",
           ]} />
         )}
       </Carte>
+      {vu && <FicheActivite onClose={() => setVu(null)} fiche={{
+        titre: `${libelleSorte(vu)} — ${vu.personne?.nom || ""}`, sousTitre: `${jour(vu.date)} · ${vu.site || ""} · ${statutDe(vu).libelle}`, rubrique: "ENVOI AU SERVICE RH", nomFichier: `envoi-rh-${vu.id}`,
+        sections: [
+          { titre: "Envoi", lignes: [["Type", libelleSorte(vu)], ["Date des faits", jour(vu.date)], ["Site", vu.site], ["Motif", vu.motif === "Autre" ? vu.precision : vu.motif], ["Objet", vu.objet],
+            ["Envoyé le", vu.at ? new Date(vu.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : ""], ["Suite RH", statutDe(vu).libelle]] },
+          { titre: "Personne concernée", lignes: [["Nom", vu.personne?.nom], ["Poste", vu.personne?.poste], ["Matricule", vu.personne?.matricule]] },
+          { titre: "Faits", liste: [vu.description, vu.texte].filter(Boolean) },
+          { titre: "Pièces jointes", liste: (vu.photos || []).map((p, i) => p.nom || `Pièce ${i + 1}`) },
+          { titre: "Suivi du service RH", tableau: { head: ["Date", "Action", "Par", "Note"], body: [...(vu.traitements || []), ...(vu.suivi || [])].map((t) => [t.at ? new Date(t.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "", t.action, t.par?.nom, t.texte || ""]) } },
+        ],
+        photos: (vu.photos || []).filter((p) => p.url && !p.pdf).map((p) => ({ url: p.url, libelle: p.nom || "" })),
+      }} />}
     </div>
   );
 }

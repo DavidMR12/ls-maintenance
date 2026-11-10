@@ -7,6 +7,7 @@
 import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import TableauCommun from "../Tableau";
 import {
   User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText, FolderOpen, Flag, Wallet,
   ChevronRight, Search, Plus, HeartPulse, Stethoscope, ClipboardCheck,
@@ -679,21 +680,14 @@ function FicheAgent({ cle, agents, absences, lignes, config, u, onToast, onRetou
   const { mois, annees } = totauxAgent(siennes);
   const types = Object.keys(TYPES_ABSENCE);
   const anneeEnCours = aujourdhui().slice(0, 4);
-  const Tableau = ({ table, libelle }) => (
-    <div className="overflow-x-auto -mx-1">
-      <table className="w-full text-xs">
-        <thead><tr className="text-left text-ls-blue-800 bg-ls-blue-50"><th className="px-1 pr-2 py-1.5 rounded-l-lg">Période</th>{types.map((k) => <th key={k} className="pr-2 font-bold" title={TYPES_ABSENCE[k]}><span className="flex items-center gap-1 whitespace-nowrap"><span className={`w-2 h-2 rounded-full ${BARRES_TYPE[k]}`} />{COURT_TYPE[k]}</span></th>)}<th className="rounded-r-lg">Total</th></tr></thead>
-        <tbody>
-          {Object.keys(table).sort().reverse().map((k) => (
-            <tr key={k} className="border-t border-slate-100 even:bg-slate-50/70">
-              <td className="px-1 pr-2 py-1.5 font-bold whitespace-nowrap">{libelle(k)}</td>
-              {types.map((t) => <td key={t} className="pr-2">{String(table[k][t] || 0).replace(".", ",")}</td>)}
-              <td className="font-black">{String(table[k].total).replace(".", ",")}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+  // Tableau commun (v276) : totaux d'absences par période
+  const Totaux = ({ table, libelle }) => (
+    <TableauCommun lignes={Object.keys(table).sort().reverse()} cle={(k) => k} largeurMin={360}
+      colonnes={[
+        { titre: "Période", rendu: (k) => <b className="whitespace-nowrap">{libelle(k)}</b> },
+        ...types.map((t) => ({ titre: <span className="flex items-center gap-1 whitespace-nowrap" title={TYPES_ABSENCE[t]}><span className={`w-2 h-2 rounded-full ${BARRES_TYPE[t]}`} />{COURT_TYPE[t]}</span>, classe: "text-right", rendu: (k) => String(table[k][t] || 0).replace(".", ",") })),
+        { titre: "Total", classe: "text-right", rendu: (k) => <b>{String(table[k].total).replace(".", ",")}</b> },
+      ]} />
   );
   return (
     <div className="space-y-4">
@@ -712,8 +706,8 @@ function FicheAgent({ cle, agents, absences, lignes, config, u, onToast, onRetou
         </div>
       </EnTeteFiche>
       {alerte && <BandeauAlerte alerte={alerte} />}
-      <Carte titre="Totaux par année (jours)">{Object.keys(annees).length ? <Tableau table={annees} libelle={(k) => k} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
-      <Carte titre="Totaux par mois (jours)">{Object.keys(mois).length ? <Tableau table={mois} libelle={libelleMoisRH} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
+      <Carte titre="Totaux par année (jours)">{Object.keys(annees).length ? <Totaux table={annees} libelle={(k) => k} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
+      <Carte titre="Totaux par mois (jours)">{Object.keys(mois).length ? <Totaux table={mois} libelle={libelleMoisRH} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
       <Carte titre={`Historique (${siennes.length})`}>
         {siennes.map((l) => <LigneAbsence key={l.id} l={l} />)}
         <BoutonPdf onToast={onToast} onExporter={() => exporterFicheAgent(agent, siennes, { alerte, auteur: u.nom })} />

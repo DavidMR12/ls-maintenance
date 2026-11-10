@@ -11,6 +11,9 @@ import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import Select from "../Select";
 import Tableau from "../Tableau";
+import FicheActivite from "../FicheActivite";
+import { ficheDemandeAchat } from "../fiches";
+import { FicheTicket } from "./Tickets";
 import { messageErreur } from "../session";
 import { Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { formatF } from "../../functions/shared/caisse/outils.js";
@@ -22,6 +25,31 @@ import { commandeMnt } from "./maintenance-service";
 
 const J = 86400000;
 const jour = (ms) => (ms ? new Date(ms).toISOString().slice(0, 10) : "");
+const jourFiche = (ms) => (ms ? new Date(ms).toLocaleDateString("fr-FR") : "");
+/** Fiche d'une alerte du 3e achat */
+function ficheAlerte(a) {
+  return {
+    titre: `Achat répété — ${a.designation}`, sousTitre: `${a.rang}e achat · ${[a.immat, a.site].filter(Boolean).join(" · ")}`, rubrique: "ALERTE 3E ACHAT", nomFichier: `alerte-achat-${a.id}`,
+    sections: [
+      { titre: "Alerte", lignes: [["Date", jourFiche(a.at)], ["Pièce", a.designation], ["Référence", a.ref], ["Rang", `${a.rang}e achat`], ["Matériel", a.immat], ["Site", a.site],
+        ["Prise en charge", a.traitee ? `${a.decision} — ${a.traiteePar?.nom || ""} le ${jourFiche(a.traiteeLe)}` : "À traiter par la Direction"]] },
+      { titre: "Les achats", tableau: { head: ["Date", "Matériel", "Quantité", "Prix unitaire", "Fournisseur", "N°"], body: (a.achats || []).map((x) => [jourFiche(x.at), x.immat || "", x.quantite, formatF(x.pu), x.fournisseur || "", x.num]) } },
+    ],
+  };
+}
+/** Fiche d'un changement précoce */
+function fichePrecoce(x) {
+  return {
+    titre: `Changement précoce — ${x.designation}`, sousTitre: `${x.immat} · pose du ${jourFiche(x.at)}`, rubrique: "CHANGEMENT PRÉCOCE", nomFichier: `precoce-${x.demande}-${x.ligne}`,
+    sections: [
+      { titre: "Pose", lignes: [["Pièce", x.designation], ["Matériel", x.immat], ["Posée le", jourFiche(x.at)], ["Demande", x.demande], ["Sous garantie", x.sousGarantie ? "Oui" : "Non"]] },
+      { titre: "Constat", lignes: x.defaillanceSeule
+        ? [["Défaillance le", x.defaillance?.date], ["Description", x.defaillance?.description], ["Retour fournisseur", x.defaillance?.retour ? "Oui" : ""], ["Réclamation", x.defaillance?.reclamation]]
+        : [["Reposée après", `${x.jours} jour(s)`], ["Pose précédente", x.precedente?.datePose || jourFiche(x.precedente?.at)], ["Demande précédente", x.precedente?.demande]] },
+    ],
+  };
+}
+
 export function useConfigAchats() {
   const [c, setC] = useState(() => fusionnerConfigAchats(null));
   useEffect(() => onSnapshot(doc(db, "mnt_config", "achats"), (s) => setC(fusionnerConfigAchats(s.data())), () => {}), []);
@@ -44,6 +72,7 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
   const [traiter, setTraiter] = useState(null);
   const [reglages, setReglages] = useState(false);
   const [reclasser, setReclasser] = useState(null);
+  const [vue, setVue] = useState(null); // fiche ouverte : { fiche } ou { ticket }
   const direction = session?.support || session?.roleCaisse === "DG";
   if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const now = Date.now();
@@ -90,19 +119,19 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
 
       <Bloc titre={`Achats d'entretien rattachés à un ticket de panne — à vérifier (${aReclasser.length})`}>
         <p className="text-[11px] text-slate-500">Origine « Entretien / Préventif », ou pièces d'entretien (vidange, filtres, huile, graissage…) sur un ticket de panne. Un achat reclassé en entretien sort du coût des pannes ; rien n'est reclassé automatiquement.</p>
-        <Tableau lignes={aReclasser.slice(0, 100)} cle={(d) => d.id} vide="Aucun achat d'entretien rattaché à une panne." largeurMin={680}
+        <Tableau lignes={aReclasser.slice(0, 100)} cle={(d) => d.id} vide="Aucun achat d'entretien rattaché à une panne." largeurMin={680} onLigne={(d) => setVue({ fiche: ficheDemandeAchat(d) })}
           colonnes={[
             { titre: "Demande", rendu: (d) => <><b className="font-mono text-xs">{d.num || d.id}</b><div className="text-[11px] text-slate-500">{jour(d.soumiseLe || d.creeLe)}</div></> },
             { titre: "Matériel / site", rendu: (d) => [d.immat, d.site].filter(Boolean).join(" · ") },
             { titre: "Pièces", rendu: (d) => <span className="text-xs">{(d.lignes || []).map((l) => l.designation).filter(Boolean).slice(0, 3).join(", ")}{d.motif ? ` — ${d.motif}` : ""}</span> },
             { titre: "Lien actuel", rendu: (d) => <span className="text-xs">{d.ticket?.numero ? `Ticket ${d.ticket.numero}` : "Ticket"} · {ORIGINES[d.origine] || "origine ?"}{categorieAchat(d) === "entretien" ? " (déjà compté en entretien)" : ""}</span> },
             { titre: "Montant", classe: "text-right", rendu: (d) => formatF(totalDemande(d)) },
-            { titre: "", rendu: (d) => <button onClick={() => setReclasser(d)} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold whitespace-nowrap shadow-sm">Reclasser en entretien</button> },
+            { titre: "", rendu: (d) => <button onClick={(e) => { e.stopPropagation(); setReclasser(d); }} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold whitespace-nowrap shadow-sm">Reclasser en entretien</button> },
           ]} />
       </Bloc>
 
       <Bloc titre={`Achats répétés — alertes du 3e achat (${aTraiter.length} à traiter)`}>
-        <Tableau lignes={alertes.filter((a) => !site || a.site === site).sort((a, b) => (a.traitee ? 1 : 0) - (b.traitee ? 1 : 0) || b.at - a.at).slice(0, 100)} cle={(a) => a.id} vide="Aucune alerte de 3e achat." largeurMin={680}
+        <Tableau lignes={alertes.filter((a) => !site || a.site === site).sort((a, b) => (a.traitee ? 1 : 0) - (b.traitee ? 1 : 0) || b.at - a.at).slice(0, 100)} cle={(a) => a.id} vide="Aucune alerte de 3e achat." largeurMin={680} onLigne={(a) => setVue({ fiche: ficheAlerte(a) })}
           colonnes={[
             { titre: "Date", rendu: (a) => jour(a.at) },
             { titre: "Pièce", rendu: (a) => <b>{a.designation}{a.ref ? ` (${a.ref})` : ""}</b> },
@@ -110,12 +139,12 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
             { titre: "Matériel / site", rendu: (a) => [a.immat, a.site].filter(Boolean).join(" · ") },
             { titre: "Les achats", rendu: (a) => <span className="text-xs">{(a.achats || []).slice(0, 3).map((x) => `${jour(x.at)} ${x.immat || ""} ${x.quantite} × ${formatF(x.pu)} ${x.fournisseur || ""} (${x.num})`).join(" ; ")}</span> },
             { titre: "Décision", rendu: (a) => (a.traitee ? <span className="text-xs text-emerald-800 rounded-full bg-emerald-50 px-2 py-0.5">{a.decision} — {a.traiteePar?.nom}</span>
-              : direction ? <button onClick={() => setTraiter(a)} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-bold whitespace-nowrap shadow-sm">Prendre en charge</button> : <span className="text-xs text-amber-800 rounded-full bg-amber-50 px-2 py-0.5">À traiter</span>) },
+              : direction ? <button onClick={(e) => { e.stopPropagation(); setTraiter(a); }} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-bold whitespace-nowrap shadow-sm">Prendre en charge</button> : <span className="text-xs text-amber-800 rounded-full bg-amber-50 px-2 py-0.5">À traiter</span>) },
           ]} />
       </Bloc>
 
       <Bloc titre="Changements précoces (même pièce reposée sur le même matériel, défaillances)">
-        <Tableau lignes={precoces} cle={(x, i) => `${x.demande}-${x.ligne}-${x.montage}-${i}`} vide="Aucun changement précoce sur la période." largeurMin={640}
+        <Tableau lignes={precoces} cle={(x, i) => `${x.demande}-${x.ligne}-${x.montage}-${i}`} vide="Aucun changement précoce sur la période." largeurMin={640} onLigne={(x) => setVue({ fiche: fichePrecoce(x) })}
           colonnes={[
             { titre: "Pose", rendu: (x) => jour(x.at) },
             { titre: "Matériel", rendu: (x) => <span className="font-mono text-xs">{x.immat}</span> },
@@ -126,7 +155,7 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
       </Bloc>
 
       <Bloc titre="Immobilisations associées (tickets de la période)">
-        <Tableau lignes={tickets.sort((a, b) => (dureeTicketHeures(b.t) || 0) - (dureeTicketHeures(a.t) || 0)).slice(0, 50)} cle={({ t }) => t.id} vide="Aucun ticket sur la période." largeurMin={600}
+        <Tableau lignes={tickets.sort((a, b) => (dureeTicketHeures(b.t) || 0) - (dureeTicketHeures(a.t) || 0)).slice(0, 50)} cle={({ t }) => t.id} vide="Aucun ticket sur la période." largeurMin={600} onLigne={({ t }) => setVue({ ticket: t })}
           colonnes={[
             { titre: "Ticket", rendu: ({ r }) => <b className="font-mono text-xs">{r.numero}</b> },
             { titre: "Matériel", rendu: ({ r }) => r.immat },
@@ -151,10 +180,12 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
 
       <Bloc titre={`Autres alertes non traitées (${ecarts.length + incompletes.length})`}>
         <Tableau lignes={[...ecarts.map(({ d, x }) => ({ cle: `${d.id}-${x.reception}-${x.anomalie}`, demande: d.id, type: "Écart de réception", detail: `${x.quantite} × ${d.lignes[x.ligne]?.designation} : ${x.motif}` })),
-          ...incompletes.map((d) => ({ cle: `${d.id}-inc`, demande: d.id, type: "Urgence incomplète", detail: d.justificationIncomplet }))]} cle={(x) => x.cle} vide="Rien en attente." largeurMin={480}
+          ...incompletes.map((d) => ({ cle: `${d.id}-inc`, demande: d.id, type: "Urgence incomplète", detail: d.justificationIncomplet }))]} cle={(x) => x.cle} vide="Rien en attente." largeurMin={480} onLigne={(x) => { const d = ds.find((y) => y.id === x.demande); if (d) setVue({ fiche: ficheDemandeAchat(d) }); }}
           colonnes={[{ titre: "Demande", rendu: (x) => <span className="font-mono text-xs">{x.demande}</span> }, { titre: "Alerte", rendu: (x) => x.type }, { titre: "Détail", rendu: (x) => <span className="text-xs">{x.detail}</span> }]} />
       </Bloc>
 
+      {vue?.fiche && <FicheActivite fiche={vue.fiche} auteur={session?.nom} onClose={() => setVue(null)} />}
+      {vue?.ticket && <FicheTicket ticket={vue.ticket} entries={entries} demandes={demandes} session={session} onClose={() => setVue(null)} />}
       {traiter && <FenetreDecision alerte={traiter} onToast={onToast} onClose={() => setTraiter(null)} />}
       {reclasser && <FenetreReclasser d={reclasser} onToast={onToast} onClose={() => setReclasser(null)} />}
       {reglages && <FenetreReglages cfg={cfg} onToast={onToast} onClose={() => setReglages(false)} />}

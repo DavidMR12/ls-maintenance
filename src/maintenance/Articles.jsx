@@ -14,6 +14,7 @@ import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import Select from "../Select";
 import Tableau from "../Tableau";
+import { TableauFiche } from "../vuesFiche";
 import { messageErreur } from "../session";
 import { Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
 import { compresserImage, envoyerPhotoCaisse } from "../caisse/caisse-service";
@@ -275,10 +276,8 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
       ) : (
         <Bloc key={s.titre} titre={s.titre}>
           {s.tableau.body.length ? (
-            <div className="rounded-2xl border border-slate-200 overflow-x-auto bg-white shadow-sm">
-              <table className="w-full text-[12px]"><thead><tr className="bg-slate-50 text-left">{s.tableau.head.map((h) => <th key={h} className="px-2 py-1.5 text-[10px] uppercase text-slate-600 whitespace-nowrap">{h}</th>)}</tr></thead>
-                <tbody>{s.tableau.body.map((r, i) => <tr key={i} className={i % 2 ? "bg-slate-50/70" : ""}>{r.map((c, j) => <td key={j} className="px-2 py-1.5 border-t border-slate-100 align-top">{typeof c === "number" && s.titre === "Achats" && j === 4 ? formatF(c) : c || "—"}</td>)}</tr>)}</tbody></table>
-            </div>
+            <TableauFiche head={s.tableau.head} body={s.tableau.body} classe="text-[12px] bg-white"
+              cellule={(c, i, j) => (typeof c === "number" && s.titre === "Achats" && j === 4 ? formatF(c) : c || "—")} />
           ) : <p className="text-xs text-slate-400 rounded-xl border-2 border-dashed border-slate-200 p-2 text-center">—</p>}
         </Bloc>
       ))}

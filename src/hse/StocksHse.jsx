@@ -20,6 +20,7 @@ import {
 } from "../../functions/shared/hse/stocks.js";
 import { Carte, Champ, Fenetre, classeChamp, telechargerCsv } from "../caisse/ui";
 import Tableau, { Pastille } from "../Tableau";
+import FicheActivite from "../FicheActivite";
 import Select from "../Select";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -445,6 +446,7 @@ function Historique({ rubrique, mouvements, sites, personnes, gere, onToast }) {
 // ---------------------------------------------------------------- Dotations par salarié
 function DotationsSalarie({ mouvements, personnes }) {
   const [cle, setCle] = useState("");
+  const [ouverte, setOuverte] = useState(null);
   const avecDotations = useMemo(() => new Set(mouvementsValides(mouvements).filter((m) => m.sorte === "sortie").map((m) => m.beneficiaire?.cle)), [mouvements]);
   const fiche = cle ? ficheSalarie(mouvements, cle) : null;
   const p = personnes.find((x) => x.cle === cle) || fiche?.dotations[0]?.beneficiaire;
@@ -464,7 +466,7 @@ function DotationsSalarie({ mouvements, personnes }) {
               <ChiffreBandeau libelle="Valeur détenue" valeur={fcfa(fiche.valeurDetenue)} accent />
             </div>
           </Bandeau>
-          <Tableau lignes={fiche.dotations} cle={(d) => d.id} vide="Aucune dotation pour ce salarié." largeurMin={560}
+          <Tableau lignes={fiche.dotations} cle={(d) => d.id} vide="Aucune dotation pour ce salarié." largeurMin={560} onLigne={setOuverte}
             colonnes={[
               { titre: "Matériel", rendu: (d) => <><b>{libelleArticle(d)}</b><div className="text-[11px] text-slate-500">{jour(d.date)} · {d.site}{d.motif ? ` · ${MOTIFS_SORTIE[d.motif]}` : ""}</div></> },
               { titre: "Quantité", classe: "text-right", rendu: (d) => d.quantite },
@@ -477,6 +479,16 @@ function DotationsSalarie({ mouvements, personnes }) {
               {fiche.retours.map((r) => <div key={r.id}>{jour(r.date)} · {libelleArticle(r)} × {r.quantite} · {ETATS_RETOUR[r.etat]} · {DECISION[r.decision]}</div>)}
             </div>
           )}
+          {ouverte && <FicheActivite onClose={() => setOuverte(null)} fiche={{
+            titre: `Dotation — ${libelleArticle(ouverte)}`, sousTitre: `${p?.nom || ""} · ${jour(ouverte.date)}`, rubrique: "DOTATION HSE", nomFichier: `dotation-${ouverte.id}`,
+            sections: [
+              { titre: "Dotation", lignes: [["Matériel", libelleArticle(ouverte)], ["Date", jour(ouverte.date)], ["Site", ouverte.site], ["Motif", MOTIFS_SORTIE[ouverte.motif] || ouverte.motif],
+                ["Quantité", ouverte.quantite], ["Valeur", fcfa(ouverte.montant)], ["Situation", ouverte.situation], ["Remis par", ouverte.par?.nom]] },
+              { titre: "Bénéficiaire", lignes: [["Nom", ouverte.beneficiaire?.nom || p?.nom], ["Poste", ouverte.beneficiaire?.poste || p?.poste], ["Matricule", ouverte.beneficiaire?.matricule]] },
+              { titre: "Retours de ce matériel", tableau: { head: ["Date", "Quantité", "État", "Décision"], body: fiche.retours.filter((r) => libelleArticle(r) === libelleArticle(ouverte)).map((r) => [jour(r.date), r.quantite, ETATS_RETOUR[r.etat], DECISION[r.decision]]) } },
+              { titre: "Observations", liste: ouverte.observation ? [ouverte.observation] : [] },
+            ],
+          }} />}
         </>
       )}
     </Carte>

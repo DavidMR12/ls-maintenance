@@ -6,6 +6,7 @@
 import Select from "../Select";
 import { useLotsPneus } from "../maintenance/PneusStock";
 import Tableau, { Pastille } from "../Tableau";
+import FicheActivite from "../FicheActivite";
 import { etatLot, ORIGINES_LOT } from "../../functions/shared/maintenance/lots-pneus.js";
 import { EnTetePage } from "../habillage";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -289,13 +290,14 @@ function FichePneu({ p, depot, onRetour }) {
 function LotsRecus({ onRetour }) {
   const lots = useLotsPneus();
   const l = (lots || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const [ouvert, setOuvert] = useState(null);
   return (
     <div className="space-y-3">
       <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Pneus</button>
       <EnTetePage Icone={Package} titre="Lots de pneus reçus" sousTitre="Consultation : quantités, numéros de série, fournisseurs" />
       <Carte titre={`${l.length} lot(s)`}>
         {lots === null ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : (
-          <Tableau lignes={l} cle={(x) => x.num} vide="Aucun lot." largeurMin={760}
+          <Tableau lignes={l} cle={(x) => x.num} vide="Aucun lot." largeurMin={760} onLigne={setOuvert}
             colonnes={[
               { titre: "Lot", rendu: (x) => <b className="whitespace-nowrap">{x.num}</b> },
               { titre: "Site", rendu: (x) => x.site || x.lieu || "—" },
@@ -309,6 +311,25 @@ function LotsRecus({ onRetour }) {
         )}
 
       </Carte>
+      {ouvert && <FicheActivite fiche={ficheLot(ouvert)} onClose={() => setOuvert(null)} />}
     </div>
   );
+}
+
+/** Fiche d'un lot de pneus reçu : quantités, numéros de série, fournisseur */
+function ficheLot(x) {
+  const e = etatLot(x);
+  const at = x.createdAt || x.at;
+  return {
+    titre: `Lot ${x.num}`, sousTitre: [x.site || x.lieu, `${x.qte} pneu(s)`, e.reste ? `${e.reste} n° à compléter` : "Complet"].filter(Boolean).join(" · "),
+    rubrique: "LOT DE PNEUS", nomFichier: `lot-${x.num}`,
+    sections: [
+      { titre: "Lot", lignes: [["N° de lot", x.num], ["Reçu le", at ? new Date(at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : ""], ["Site", x.site || x.lieu],
+        ["Pneus", [x.dim, x.marque].filter(Boolean).join(" ")], ["Quantité", x.qte], ["Origine", `${ORIGINES_LOT[x.origine] || "Caisse"}${x.pdr ? ` ${x.pdr}` : ""}`],
+        ["Reçu par", x.par?.nom || x.by?.nom]] },
+      { titre: "Achat", lignes: [["Fournisseur", x.fournisseur], ["N° de facture / BL", x.fact], ["Prix unitaire", x.pu ? formatF(x.pu) : ""], ["Montant", x.pu ? formatF(x.pu * x.qte) : ""]] },
+      { titre: "Numéros de série", tableau: { head: ["N°", "Numéro de série"], body: (x.series || []).map((s, i) => [String(i + 1), typeof s === "string" ? s : s?.serie || ""]) } },
+      { titre: "Suivi", lignes: [["Identifiés", `${x.qte - (e.reste || 0)} / ${x.qte}`], ["Reste à compléter", e.reste ? String(e.reste) : ""]] },
+    ],
+  };
 }
