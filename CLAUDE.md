@@ -553,6 +553,7 @@ Fichiers `Downloads/LS_RH_Planning_dossier.pdf` et `LS_RH_Planning_module` : mod
 **v262 (10/11/2026)** — numéro Wave des lignes de ration **obligatoire quel que soit le mode de paiement** (décision de David du 10/11/2026 ; v261 ne l'exigeait qu'en mobile money) : `controlerLignes` ; champ « 5. N° Wave » toujours marqué obligatoire. Lots de rations du Pointage inchangés (ils ne passent pas par `controlerDemande`).
 **v263 (10/11/2026)** — ligne de ration : **montant en dernière position** (demande de David) : 1. Nom, 2. Poste, 3. Immatriculation, 4. N° Wave, 5. Montant.
 **v264 (10/11/2026)** — ligne de ration : en-tête « Date de la ration » au lieu de « Date » (demande de David).
+**v265 (10/11/2026)** — ration : **date de la ration, pas la date du jour** (demande de la comptabilité) : `ligneVide` ne préremplit plus la date d'une ligne de ration (une nouvelle ligne reprend celle de la précédente), date jamais dans le futur (`max`) ; encadré orange « Date de la ration = le jour où la personne a travaillé sur le site… pas la date d'aujourd'hui » au-dessus des lignes ; date de la demande libellée « Date de la demande » ; sur téléphone, la date revient avant le nom (la liste des noms dépend de la date : « Choisissez d'abord la date »). Décision de David du 10/11/2026 : **pas de ration pour une journée non pointée et confirmée, pas de régularisation après coup** (cas de Tengréla du 07/11).
 
 ## Module Pointage (v62 — étape 1, sans argent)
 

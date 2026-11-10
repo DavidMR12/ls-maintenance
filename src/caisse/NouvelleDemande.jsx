@@ -48,8 +48,10 @@ const CLE_BROUILLON = "caisse-draft";
 const lireBrouillon = (cle = CLE_BROUILLON) => { try { return JSON.parse(localStorage.getItem(cle) || "null"); } catch { return null; } };
 const ecrireBrouillon = (f, cle = CLE_BROUILLON) => { try { if (f) localStorage.setItem(cle, JSON.stringify(f)); else localStorage.removeItem(cle); } catch { /* stockage indisponible */ } };
 
-function ligneVide(k, config, date = aujourdhui()) {
-  if (!estTypePieces(k)) return { lib: "", mt: "", date, benef: "", poste: "", engin: "", nature: "" };
+// Ration : la date de la ligne est celle de la ration (jour travaillé sur le site), jamais préremplie avec la date du jour
+// (demande de la comptabilité du 10/11/2026) ; une nouvelle ligne reprend la date de la ligne précédente.
+function ligneVide(k, config, date) {
+  if (!estTypePieces(k)) return { lib: "", mt: "", date: k === "ration" ? date || "" : date || aujourdhui(), benef: "", poste: "", engin: "", nature: "" };
   const famPneu = config.catalogue.find((c) => norm(c.fam).startsWith("pneu"));
   return {
     lib: "", mt: "",
@@ -362,7 +364,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           <Champ label="Site(s)" requis>
             <ChoixSites valeurs={f.sites || []} sites={config.sites} onChange={(l) => set("sites", l)} />
           </Champ>
-          <Champ label="Date" requis><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
+          <Champ label={f.type === "ration" ? "Date de la demande" : "Date"} requis><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
           {!enginsParLigne({ type: f.type, service: f.service }) && <Champ label="Camion(s) / engin(s)">
             <ChoixEngins valeurs={f.camions || []}
               cas={f.type === "ration" ? OPTIONS_RATION : pieces ? OPTIONS_PIECES : []}
@@ -439,7 +441,12 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             : <EditeurGroupe groupe={f.groupe || []} personnes={pointage ? presents(f.date) : personnes} mobile={estMobileMoney(f.mode)} onChange={(g) => set("groupe", g)} />
         ) : (<>
         <div className="space-y-2">
-          {sorte === "ration" && <p className="text-xs text-slate-500">Une ligne par chauffeur. <b className="text-red-700">Date, chauffeur, immatriculation et montant sont obligatoires</b> : la demande ne part pas tant qu’un champ en rouge est vide.</p>}
+          {sorte === "ration" && (
+            <div className="rounded-2xl border border-amber-200 border-l-[5px] border-l-amber-500 bg-amber-50 p-2.5 text-xs text-amber-900 space-y-1">
+              <p><b>Date de la ration</b> = le jour où la personne a travaillé sur le site et a droit à sa ration, <b>pas la date d’aujourd’hui</b>. Exemple : ration du 07/11 demandée le 10/11 → choisir le 07/11.</p>
+              <p>Une ligne par personne. <b className="text-red-700">Tous les champs sont obligatoires</b> : la demande ne part pas tant qu’un champ en rouge est vide.</p>
+            </div>
+          )}
           {pointage && <p className="text-xs font-bold text-ls-blue-700">Choisissez d’abord la date : seules les personnes pointées et confirmées par leur superviseur ce jour-là{(f.sites || []).length ? `, sur ${f.sites.join(", ")}` : ""}, sont proposées.{!presences.pret && !presences.erreur ? " Vérification du pointage…" : ""}
             {" "}Une personne manque ? Elle n'est proposée que sur le site où elle a été pointée (une demande par site), et seulement après la confirmation du superviseur.
             {" "}<button type="button" onClick={() => setRelecture((n) => n + 1)} className="underline">Revérifier le pointage</button></p>}
@@ -484,7 +491,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               </div>
             )))}
         </div>
-        <button type="button" onClick={() => set("lignes", [...f.lignes, ligneVide(f.type, config, f.lignes[f.lignes.length - 1]?.date || f.date)])}
+        <button type="button" onClick={() => set("lignes", [...f.lignes, ligneVide(f.type, config, f.lignes[f.lignes.length - 1]?.date || (f.type === "ration" ? "" : f.date))])}
           className="w-full flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl border-2 border-dashed border-ls-blue-200 bg-ls-blue-50/50 hover:bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
         </>)}
 
@@ -870,13 +877,13 @@ function LigneRation({ l, personnes, config, waves, onChange, onRetirer, manque 
   return (
     // Deux lignes pour que tout reste lisible : date et nom, puis poste, immatriculation et montant
     <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 space-y-2">
-      {/* Téléphone : nom sur toute la largeur (jamais coupé), date en dessous ; ordinateur : date, nom */}
+      {/* Téléphone : date de la ration puis nom, chacun sur toute la largeur (jamais coupé) ; ordinateur : date, nom */}
       <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[9rem_1fr_auto] gap-2 items-end">
-        <Champ label="Date de la ration" requis className="col-span-2 sm:col-span-1 order-last sm:order-none">
-          <input type="date" value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
+        <Champ label="Date de la ration" requis className="col-span-2 sm:col-span-1">
+          <input type="date" max={aujourdhui()} value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
         </Champ>
         <Champ label="1. Nom" requis>
-          <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder="Tapez le nom ou le site…" toutSiVide={optionsNoms.some((o) => o.ici)} className={manque(l.benef)} />
+          <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder={l.date ? "Tapez le nom ou le site…" : "Choisissez d’abord la date"} toutSiVide={optionsNoms.some((o) => o.ici)} className={manque(l.benef)} />
         </Champ>
         <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-white self-end"><X className="w-4 h-4" /></button>
       </div>
