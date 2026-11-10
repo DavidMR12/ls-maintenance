@@ -7,6 +7,10 @@ import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, PieChart, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft } from "lucide-react";
+import {
+  CalendarCheck, CalendarClock, Hash, Building2, FileText, ArrowDownToLine, CheckCircle2, Ban, XCircle, Tag, Layers, Wallet, Pencil, History, Check,
+} from "lucide-react";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
 import { messageErreur } from "../session";
@@ -319,6 +323,57 @@ function FenetreOperation({ u, categorie, cfg, ops, onClose, onToast, initial })
 
 // ---------------------------------------------------------------- Fiche d'une opération
 const LIBELLES_ACTION = { deposer: "Déposé en banque", encaisser: "Encaissé", rejeter: "Rejeté / impayé", debiter: "Débité", annuler: "Annuler" };
+// Habillage de la fiche ouverte (v294, demande de David du 10/11/2026) : icônes de couleur, parcours de l'opération, encadrés
+const D = (Icone, teinte) => ({ Icone, classe: TEINTE[teinte] });
+const DECO_LIGNES = {
+  "Réception": D(CalendarCheck, "bleu"), "Client": D(Users, "sarcelle"), "N° du chèque": D(Hash, "indigo"), "Banque émettrice": D(Building2, "violet"),
+  "Facture": D(FileText, "ardoise"), "Dépôt": D(ArrowDownToLine, "ambre"), "Encaissement": D(CheckCircle2, "vert"),
+  "Émission": D(CalendarClock, "ambre"), "Fournisseur": D(Truck, "sarcelle"), "Référence du virement": D(Hash, "indigo"), "Mode": D(Wallet, "violet"),
+  "Banque": D(Landmark, "bleu"), "Objet": D(Tag, "ardoise"), "Débit": D(CheckCircle2, "vert"),
+  "Paiement": D(CalendarCheck, "vert"), "Période": D(CalendarClock, "ciel"), "Nature": D(Layers, "indigo"), "Référence": D(Hash, "indigo"),
+};
+const ICONES_ACTION = { deposer: ArrowDownToLine, encaisser: CheckCircle2, rejeter: XCircle, debiter: Check, annuler: Ban };
+/** Étapes de l'opération selon sa catégorie : [{ titre, date, fait, refuse }] */
+function parcoursOperation(op) {
+  const st = op.statut;
+  if (op.categorie === "client") {
+    const rejete = st === "rejete";
+    return [
+      { titre: "Reçu", date: op.dateReception, fait: true },
+      { titre: "Déposé en banque", date: op.dateDepot, fait: !!op.dateDepot || ["depose", "encaisse"].includes(st) },
+      rejete ? { titre: "Rejeté / impayé", date: op.rejet?.date, refuse: true } : { titre: "Encaissé", date: op.dateEncaissement, fait: st === "encaisse" },
+    ];
+  }
+  if (op.categorie === "fournisseur") {
+    return [
+      { titre: op.mode === "virement" ? "Virement émis" : "Chèque émis", date: op.dateEmission, fait: true },
+      { titre: "Débité", date: op.dateDebit, fait: st === "debite" },
+    ];
+  }
+  return [{ titre: "Payé", date: op.datePaiement, fait: st === "paye" || !!op.datePaiement }];
+}
+function ParcoursOperation({ op }) {
+  const etapes = parcoursOperation(op);
+  const annule = op.statut === "annule";
+  const enCours = etapes.findIndex((e) => !e.fait && !e.refuse);
+  return (
+    <ol className="flex items-start">
+      {etapes.map((e, i) => {
+        const couleur = e.refuse ? "bg-red-600 border-red-600 text-white" : e.fait ? "bg-emerald-600 border-emerald-600 text-white" : i === enCours && !annule ? "bg-amber-50 border-amber-400 text-amber-700" : "bg-white border-slate-300 text-slate-400";
+        return (
+          <li key={i} className="flex-1 min-w-0 relative flex flex-col items-center text-center">
+            {i > 0 && <span aria-hidden className={`absolute top-3.5 right-1/2 w-full h-0.5 -z-0 ${e.fait || e.refuse ? "bg-emerald-300" : "bg-slate-200"}`} />}
+            <span className={`relative z-10 w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-black ${couleur}`}>
+              {e.refuse ? <XCircle className="w-4 h-4" /> : e.fait ? <Check className="w-4 h-4" /> : i + 1}
+            </span>
+            <span className={`mt-1 text-[11px] font-bold leading-tight ${e.refuse ? "text-red-700" : e.fait ? "text-slate-900" : "text-slate-500"}`}>{e.titre}</span>
+            <span className="text-[10.5px] text-slate-500">{e.date ? jourFr(e.date) : e.fait || e.refuse ? "" : i === enCours && !annule ? "en attente" : ""}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 export function FicheOperation({ op, u, cfg, ops, onToast, onClose }) {
   const [action, setAction] = useState(null);
   const [modif, setModif] = useState(false);
@@ -342,25 +397,29 @@ export function FicheOperation({ op, u, cfg, ops, onToast, onClose }) {
           meta={[op.origine && `Repris de la Caisse · ${op.origine.num}`, banqueDe(cfg, op.banque)?.nom]}>
           {op.doublons?.length > 0 && <div className="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs px-3 py-2 flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />Même numéro de chèque saisi {op.doublons.length} autre(s) fois pour cette banque.</div>}
           {op.aCompleter?.length > 0 && <div className="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs px-3 py-2 flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /><span>À compléter : <b>{op.aCompleter.join(", ")}</b>.</span></div>}
-          {op.rejet && <div className="rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs px-3 py-2">Rejet : {op.rejet.motif}</div>}
-          {op.annulation && <div className="rounded-xl bg-slate-100 text-slate-700 text-xs px-3 py-2">Annulation : {op.annulation.motif} ({op.annulation.par?.nom})</div>}
+          {op.rejet && <div className="flex gap-2 rounded-xl bg-red-50 border border-red-200 border-l-4 border-l-red-500 text-red-900 text-sm px-3 py-2"><XCircle className="w-4 h-4 shrink-0 mt-0.5" /><span className="min-w-0"><b>Rejet{op.rejet.date ? ` du ${jourFr(op.rejet.date)}` : ""} :</b> {op.rejet.motif}</span></div>}
+          {op.annulation && <div className="flex gap-2 rounded-xl bg-slate-100 border border-slate-200 border-l-4 border-l-slate-500 text-slate-800 text-sm px-3 py-2"><Ban className="w-4 h-4 shrink-0 mt-0.5" /><span className="min-w-0"><b>Annulée</b>{op.annulation.par?.nom ? ` par ${op.annulation.par.nom}` : ""} : {op.annulation.motif}</span></div>}
+          <div className={`rounded-xl bg-slate-50 border border-slate-100 px-2 pt-3 pb-2 ${op.statut === "annule" ? "opacity-60" : ""}`}><ParcoursOperation op={op} /></div>
         </EnTeteFiche>
-        <GrilleInfos items={lignes.filter(([l]) => l !== "Montant")} />
         <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <TitreSection compteur={(op.pieces || []).length + (op.origine?.photo ? 1 : 0)}>Pièces</TitreSection>
+          <TitreSection Icone={FileText} classe={TEINTE.bleu}>Informations</TitreSection>
+          <GrilleInfos items={lignes.filter(([l]) => l !== "Montant").map(([l, v]) => [l, v, DECO_LIGNES[l]])} />
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+          <TitreSection compteur={(op.pieces || []).length + (op.origine?.photo ? 1 : 0)} Icone={Paperclip} classe={TEINTE.ciel}>Pièces</TitreSection>
           <div className="flex flex-wrap gap-2">
             {(op.pieces || []).map((p) => <button key={p.path} onClick={() => ouvrir(p)} className="px-3 py-2 rounded-xl bg-ls-blue-50 hover:bg-ls-blue-100 text-sm text-ls-blue-800 font-bold flex items-center gap-1.5"><Paperclip className="w-4 h-4" /> {p.nom}</button>)}
             {op.origine?.photo && <a href={op.origine.photo} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-ls-blue-50 hover:bg-ls-blue-100 text-sm text-ls-blue-800 font-bold flex items-center gap-1.5"><Eye className="w-4 h-4" /> Preuve de paiement (Caisse)</a>}
-            {!op.pieces?.length && !op.origine?.photo && <p className="text-xs text-slate-500">Aucune pièce.</p>}
+            {!op.pieces?.length && !op.origine?.photo && <p className="w-full rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Aucune pièce.</p>}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {actions.map(([k]) => <button key={k} onClick={() => setAction(k)} className={`py-2.5 rounded-xl text-sm font-black ${k === "annuler" || k === "rejeter" ? "bg-white border border-slate-300 text-slate-700" : "bg-ls-blue-700 text-white shadow-sm"}`}>{LIBELLES_ACTION[k]}</button>)}
+          {actions.map(([k]) => { const Ic = ICONES_ACTION[k] || Check; return <button key={k} onClick={() => setAction(k)} className={`py-2.5 rounded-xl text-sm font-black flex items-center justify-center gap-1.5 ${k === "annuler" ? "bg-white border border-slate-300 text-slate-700" : k === "rejeter" ? "bg-white border-2 border-red-200 text-red-700" : "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm"}`}><Ic className="w-4 h-4" />{LIBELLES_ACTION[k]}</button>; })}
           <button onClick={() => setPiece(true)} className="py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 flex items-center justify-center gap-1.5"><Paperclip className="w-4 h-4" /> Joindre une pièce</button>
-          {peutGererFin(u) && op.statut !== "annule" && <button onClick={() => setModif(true)} className="py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700">Modifier</button>}
+          {peutGererFin(u) && op.statut !== "annule" && <button onClick={() => setModif(true)} className="py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 flex items-center justify-center gap-1.5"><Pencil className="w-4 h-4" /> Modifier</button>}
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <TitreSection>Historique</TitreSection>
+          <TitreSection Icone={History} classe={TEINTE.ardoise}>Historique</TitreSection>
           <HistoriqueFiche lignes={(op.histo || []).slice().reverse().map((h) => ({ quand: formatDateHeure(h.at), titre: h.action, par: h.par?.nom, note: h.note }))} />
         </div>
       </div>
