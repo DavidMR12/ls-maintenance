@@ -1,4 +1,4 @@
-// Blocage des opérations pendant une sanction validée (décision de David du 10/11/2026) — voir shared/rh/sanctions.js
+// Blocage des opérations pendant une sanction validée (décision de David du 10/11/2026, v269) — voir shared/rh/sanctions.js
 import { getFirestore } from "firebase-admin/firestore";
 import { bloquesParSanction, texteBlocageSanction } from "./shared/rh/sanctions.js";
 
