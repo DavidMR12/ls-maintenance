@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { avecChauffeursDuPersonnel, clePersonne } from "./index.js";
+import { estChauffeur } from "../rations/index.js";
 
 describe("Chauffeurs ajoutés au personnel → liste du pointage (04/11/2026)", () => {
   const liste = [{ nom: "KONATE KASSOUM", uid: null, fonction: "CHAUFFEUR POIDS LOURD", cle: "n:konate-kassoum" }];
@@ -44,5 +45,19 @@ describe("Chauffeurs ajoutés au personnel → liste du pointage (04/11/2026)", 
       { nom: "KONATE OUMAR", uid: "u9", fonction: "CHAUFFEUR POIDS LOURD", cle: "u:u9" },
     ], [{ nom: "OUMAR KONATE", categorie: "CONDUITE POIDS LOURDS" }]);
     expect(r.map((m) => m.cle)).toEqual(["u:u9"]);
+  });
+});
+
+describe("Débâcheurs attendus d'office (10/11/2026, Tongon)", () => {
+  it("catégorie MANUTENTION ou poste débâcheur : attendus, fonction = poste (pas « chauffeur » : ration du personnel sans camion)", () => {
+    const personnel = [
+      { nom: "OUATTARA BEH", poste: "DEBACHEUR", categorie: "MANUTENTION" },
+      { nom: "SORO DEKATINAN", poste: "Bâcheur", categorie: "" },
+      { nom: "KONATE LAYAMA", poste: "MENAGERE", categorie: "SERVICES GENERAUX" },
+    ];
+    const r = avecChauffeursDuPersonnel([], personnel);
+    expect(r.map((m) => m.nom)).toEqual(["OUATTARA BEH", "SORO DEKATINAN"]);
+    expect(r[0]).toMatchObject({ uid: null, fonction: "DEBACHEUR", cle: clePersonne({ nom: "OUATTARA BEH" }) });
+    expect(estChauffeur(r[0].fonction, "")).toBe(false);
   });
 });

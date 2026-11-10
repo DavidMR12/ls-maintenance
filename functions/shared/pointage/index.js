@@ -187,6 +187,16 @@ export function participantsDe(docs) {
  * Personnel est attendu tout de suite, sans retoucher les Réglages (même clé que s'il y avait été ajouté à la main).
  */
 export const CATEGORIES_POINTAGE = ["CONDUITE POIDS LOURDS", "CONDUITE D'ENGINS"];
+/**
+ * Débâcheurs (décision de David du 10/11/2026, signalement de Tongon) : attendus d'office comme les chauffeurs, avec droit
+ * à la ration. Reconnus par la catégorie MANUTENTION ou par le poste (« DEBACHEUR », « Bâcheur », « aide chauffeur (bâcheur) »).
+ */
+export const CATEGORIES_POINTAGE_AUTRES = ["MANUTENTION"];
+const POSTE_DEBACHEUR = /B[AÂ]CH/i;
+export const attenduDOffice = (p) => {
+  const cat = String(p?.categorie || "").toUpperCase();
+  return CATEGORIES_POINTAGE.includes(cat) || CATEGORIES_POINTAGE_AUTRES.includes(cat) || POSTE_DEBACHEUR.test(String(p?.poste || ""));
+};
 /** Mêmes mots dans n'importe quel ordre (« KONATE OUMAR » = « OUMAR KONATE ») */
 export const cleMotsPointage = (nom) => String(nom || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
   .replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
@@ -215,7 +225,7 @@ export function avecChauffeursDuPersonnel(participants = [], personnel = []) {
   const retenus = participants.filter((m) => m?.nom && garde.get(cleMotsPointage(m.nom)) === m);
   const vus = new Set(retenus.map((m) => cleMotsPointage(m.nom)));
   const ajouts = pers
-    .filter((p) => CATEGORIES_POINTAGE.includes(String(p.categorie || "").toUpperCase()) && !vus.has(cleMotsPointage(p.nom)) && vus.add(cleMotsPointage(p.nom)))
+    .filter((p) => attenduDOffice(p) && !vus.has(cleMotsPointage(p.nom)) && vus.add(cleMotsPointage(p.nom)))
     .map((p) => ({ nom: String(p.nom).replace(/\s+/g, " ").trim().toUpperCase(), uid: null, fonction: String(p.poste || "").slice(0, 60), cle: clePersonne({ nom: p.nom }) }));
   return [...retenus, ...ajouts];
 }
