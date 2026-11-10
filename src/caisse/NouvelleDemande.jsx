@@ -49,8 +49,8 @@ const PALETTE_TYPES = ["bg-ls-blue-50 text-ls-blue-700", "bg-ls-orange-50 text-l
 
 function Section({ n, Icone, teinte = "bleu", titre, sous, children }) {
   return (
-    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <header className={`flex items-center gap-3 px-4 py-3 bg-gradient-to-r ${FONDS[teinte] || FONDS.bleu} to-white border-b border-slate-100`}>
+    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm">
+      <header className={`flex items-center gap-3 px-4 py-3 rounded-t-2xl bg-gradient-to-r ${FONDS[teinte] || FONDS.bleu} to-white border-b border-slate-100`}>
         <span className={`w-8 h-8 rounded-xl bg-gradient-to-br ${DEGRADES[teinte] || DEGRADES.bleu} text-white text-sm font-black flex items-center justify-center shadow-sm shrink-0`}>{Icone ? <Icone className="w-4 h-4" /> : n}</span>
         <div className="min-w-0">
           <h3 className="text-sm font-black text-slate-900 leading-tight">{titre}</h3>
@@ -1093,7 +1093,6 @@ function LignePersonne({ n, l, sorte, personnes, config, waves, onChange, onReti
 function LigneRoute({ n, l, personnes, waves, onChange, onRetirer }) {
   const manque = (v) => (String(v ?? "").trim() ? "" : "!border-red-400 !bg-red-50");
   const optionsNoms = useMemo(() => personnes.map((p) => ({ valeur: p.nom, libelle: p.nom, detail: [p.poste, p.site].filter(Boolean).join(" · ") })), [personnes]);
-  const optionsEngins = useMemo(() => [...OPTIONS_ENGINS], []);
   const choisirNom = (benef) => {
     const connu = waves?.get(cleWave(benef));
     onChange({ benef, ...(connu && benef !== l.benef ? { wave: connu } : {}) });
@@ -1117,7 +1116,7 @@ function LigneRoute({ n, l, personnes, waves, onChange, onRetirer }) {
             className={`${classeSaisie} w-full ${String(l.trajet || "").trim().length >= 3 ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>
         <Champ label="3. Immatriculation" requis className="col-span-2 sm:col-span-1" icone={Truck} teinte="bleu">
-          <ListeRecherche valeur={l.engin || ""} options={optionsEngins} onChange={(engin) => onChange({ engin })} placeholder="Tapez la plaque…" className={manque(l.engin)} />
+          <SelectEngin valeur={l.engin || ""} onChange={(engin) => onChange({ engin })} className={manque(l.engin)} />
         </Champ>
         <Champ label="4. N° Wave" requis icone={Smartphone} teinte="sarcelle">
           <input type="tel" inputMode="numeric" value={l.wave || ""} onChange={(e) => onChange({ wave: e.target.value })} placeholder="07 07 12 34 56"
@@ -1149,7 +1148,6 @@ function LigneRation({ n, l, personnes, config, waves, onChange, onRetirer, manq
   const optionsNoms = useMemo(() => personnes.map((p) => ({ valeur: p.nom, libelle: `${String(p.groupe || "").startsWith("📍") ? "📍 " : ""}${p.nom}`,
     detail: [p.poste, p.site].filter(Boolean).join(" · "), ici: String(p.groupe || "").startsWith("📍") })), [personnes]);
   const optionsPostes = [...postes, AUTRE_POSTE].map((x) => ({ valeur: x, libelle: x }));
-  const optionsEngins = useMemo(() => [...OPTIONS_RATION, ...OPTIONS_ENGINS], []);
   const choisirNom = (benef) => {
     const p = personnes.find((x) => x.nom === benef);
     // Numéro Wave : dernier numéro connu de la personne, proposé (modifiable)
@@ -1183,7 +1181,7 @@ function LigneRation({ n, l, personnes, config, waves, onChange, onRetirer, manq
             className={`${classeSaisie} w-full mt-1 ${manque(l.poste)}`} />}
         </Champ>
         <Champ label="3. Immatriculation" requis icone={Truck} teinte="bleu">
-          <ListeRecherche valeur={l.engin || ""} options={optionsEngins} onChange={(engin) => onChange({ engin })} placeholder="Tapez la plaque…" className={manque(l.engin)} />
+          <SelectEngin valeur={l.engin || ""} cas={OPTIONS_RATION} onChange={(engin) => onChange({ engin })} className={manque(l.engin)} />
         </Champ>
         <Champ label="4. N° Wave" requis icone={Smartphone} teinte="sarcelle">
           <input type="tel" inputMode="numeric" value={l.wave || ""} onChange={(e) => onChange({ wave: e.target.value })} placeholder="07 07 12 34 56"
