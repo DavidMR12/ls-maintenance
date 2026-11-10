@@ -48,7 +48,7 @@ export async function exporterFiche({ titre, sousTitre, rubrique, sections = [],
 }
 
 /** Fenêtre de la fiche : toutes les sections, photos, signatures, bouton PDF */
-export default function FicheActivite({ fiche, auteur, onClose }) {
+export default function FicheActivite({ fiche, auteur, onClose, pied = null }) {
   const [envoi, setEnvoi] = useState(false);
   if (!fiche) return null;
   const { titre, sousTitre, sections = [], photos = [], signatures = [] } = fiche;
@@ -97,6 +97,7 @@ export default function FicheActivite({ fiche, auteur, onClose }) {
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-2 inline-block"><img src={sg.image} alt="Signature" className="h-16" /><div className="text-[11px] text-slate-500">{sg.nom}{sg.date ? ` · ${sg.date}` : ""}</div></div>
         </CarteFiche>
       ))}
+      {pied}
     </PanneauFiche>
   );
 }

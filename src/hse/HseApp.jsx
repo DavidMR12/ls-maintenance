@@ -10,7 +10,7 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
-import { User, ShieldCheck, Wallet, Package } from "lucide-react";
+import { User, ShieldCheck, Wallet, Package, GraduationCap } from "lucide-react";
 import { EnTetePage, BarreBas } from "../habillage";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
@@ -18,6 +18,7 @@ import Logo from "../Logo";
 import { Carte } from "../caisse/ui";
 import PaiementsRH from "../rh/PaiementsRH";
 import StocksHse from "./StocksHse";
+import FormationsHse from "./FormationsHse";
 import { gereStocksHse, voitStocksHse } from "../../functions/shared/hse/stocks.js";
 import { bornesDepenses, depensesHseParPoste, fusionnerSeuils } from "../../functions/shared/financier/depenses.js";
 import { VALIDEUR_HSE } from "../../functions/shared/caisse/circuit.js";
@@ -104,9 +105,13 @@ export default function HseApp({ session, configRH, onMenu, onToast }) {
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {vue === "stocks" && stocks
           ? <EnTetePage Icone={Package} titre="Stocks et dotations HSE" sousTitre="Équipements en stock et remis au personnel" />
+          : vue === "formations" && stocks
+          ? <EnTetePage Icone={GraduationCap} titre="Formations HSE" sousTitre="Thème, date, site, formateur, participants et résultats" />
           : <EnTetePage Icone={ShieldCheck} titre="Dépenses HSE" sousTitre="Demandes de paiement du service HSE, envoyées à la Caisse" />}
         {accesHse(session, configRH) && stocks && vue === "stocks" ? (
           <StocksHse session={session} gere={gereStocksHse(session, configRH)} onToast={onToast} />
+        ) : accesHse(session, configRH) && stocks && vue === "formations" ? (
+          <FormationsHse session={session} gere={gereStocksHse(session, configRH)} onToast={onToast} />
         ) : !accesHse(session, configRH) ? (
           <Carte titre="Accès"><p className="text-sm text-slate-700">Module réservé au profil HSE, au service RH, à la comptabilité et à la Direction.</p></Carte>
         ) : (
@@ -116,8 +121,9 @@ export default function HseApp({ session, configRH, onMenu, onToast }) {
       </main>
       {accesHse(session, configRH) && stocks && (
         <BarreBas items={[
-          { id: "demandes", Icone: Wallet, libelle: "Demandes de paiement", actif: vue !== "stocks", onClick: () => setVue("demandes") },
+          { id: "demandes", Icone: Wallet, libelle: "Demandes de paiement", actif: vue !== "stocks" && vue !== "formations", onClick: () => setVue("demandes") },
           { id: "stocks", Icone: Package, libelle: "Stocks et dotations", actif: vue === "stocks", onClick: () => setVue("stocks") },
+          { id: "formations", Icone: GraduationCap, libelle: "Formations", actif: vue === "formations", onClick: () => setVue("formations") },
         ]} />
       )}
     </div>

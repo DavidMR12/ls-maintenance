@@ -173,6 +173,13 @@ service cloud.firestore {
           || request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []));
       allow write: if false;
     }
+    // Formations HSE (RH5, 10/11/2026) : mêmes lecteurs que les stocks HSE ; écrites par les fonctions
+    match /hse_formations/{id} {
+      allow read: if request.auth != null && request.auth.token.get('actif', false) == true
+        && (request.auth.token.get('c', '') in ['HSE', 'RAF', 'CAISSE', 'DG'] || request.auth.token.get('t', false) == true
+          || request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []));
+      allow write: if false;
+    }
     // Historique de la fiche des droits (09/11/2026) : Direction, RAF et support ; écrit par les fonctions
     match /droits_journal/{id} {
       allow read: if request.auth != null && request.auth.token.get('actif', false) == true

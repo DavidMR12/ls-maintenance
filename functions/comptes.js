@@ -63,6 +63,7 @@ import { COMMANDES_CODE } from "./code-personnel.js";
 import { COMMANDES_RH_SIGNALEMENTS } from "./rh-signalements.js";
 import { COMMANDES_NOTIFICATIONS } from "./journal-notifications.js";
 import { COMMANDES_HSE_STOCKS } from "./hse-stocks.js";
+import { COMMANDES_HSE_FORMATIONS } from "./hse-formations.js";
 import { motDePasseAleatoire, sorteMotDePasse, appliquerMotDePasse, exigerMotDePasse } from "./mot-de-passe.js";
 import { droitsDe, appliquerDroits, differences, refusRAF } from "./shared/droits.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
@@ -463,6 +464,7 @@ const COMMANDES = {
   ...COMMANDES_RH_SIGNALEMENTS,
   ...COMMANDES_NOTIFICATIONS,
   ...COMMANDES_HSE_STOCKS,
+  ...COMMANDES_HSE_FORMATIONS,
 };
 /** Commandes possibles sans connexion (les règles Firestore appliquent la même liste) */
 const SANS_CONNEXION = ["initialiserComptes", "connexionSansMotDePasse", "definirPremierMotDePasse"];
