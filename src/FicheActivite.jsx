@@ -49,7 +49,8 @@ export async function exporterFiche({ titre, sousTitre, rubrique, sections = [],
 
 /**
  * Fenêtre de la fiche : toutes les sections, photos, signatures, bouton PDF.
- * `habillage` (facultatif, Maintenance : maintenance/HabillageSaisie.jsx) : { enTete, masquer(section, libellé), section(titre), ligne(libellé) }
+ * `habillage` (facultatif, Maintenance : maintenance/HabillageSaisie.jsx ; convois : operations/HabillageConvoi.jsx) :
+ * { enTete, masquer(section, libellé), masquerSection(titre), section(titre), ligne(libellé) }
  * — en-tête illustré, informations déjà dans l'en-tête masquées, icônes de couleur. Le PDF reste complet.
  */
 export default function FicheActivite({ fiche, auteur, onClose, pied = null, habillage = null }) {
@@ -67,6 +68,7 @@ export default function FicheActivite({ fiche, auteur, onClose, pied = null, hab
       </BoutonEnTete>}>
       {H.enTete}
       {sections.map((s, i) => {
+        if (H.masquerSection?.(s.titre)) return null;
         if (s.lignes) {
           const l = s.lignes.filter(([k, v]) => !vide(v) && !H.masquer?.(s.titre, k));
           if (!l.length) return null;

@@ -27,6 +27,7 @@ import { PhotoBL } from "./ExploitationOps";
 import { libelleFacturation } from "../../functions/shared/operations/index.js";
 import FicheActivite from "../FicheActivite";
 import { ficheConvoi, ficheEntree, ficheDemandeAchat } from "../fiches";
+import { habillageConvoi } from "./HabillageConvoi";
 
 const nf = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(Number(n) || 0));
 /** Heure si c'est aujourd'hui, sinon la date (jj/mm) */
@@ -171,7 +172,7 @@ function lignesTransactions({ convois, journal }, { pannes = [], demandesAchat =
   for (const c of convois) {
     if (!duSite(c.contexte) || !["en_route", "arrive"].includes(c.statut)) continue;
     const t = (c.vehicules || []).reduce((x, v) => x + (Number(v.tonnage) || 0), 0);
-    l.push({ id: `c-${c.id}`, fiche: () => ficheConvoi(c), at: c.arriveeAt || c.departAt, I: Route, fond: "bg-emerald-600", titre: `Convoi n°${c.id}`, sous: `Site : ${c.contexte}${t ? ` | ${nf(t)} t` : ""}`,
+    l.push({ id: `c-${c.id}`, fiche: () => ficheConvoi(c), habillage: () => habillageConvoi(c), at: c.arriveeAt || c.departAt, I: Route, fond: "bg-emerald-600", titre: `Convoi n°${c.id}`, sous: `Site : ${c.contexte}${t ? ` | ${nf(t)} t` : ""}`,
       badge: c.statut === "arrive" ? ["Validé", "bg-emerald-50 text-emerald-700 border-emerald-200"] : ["En route", "bg-blue-50 text-blue-700 border-blue-200"] });
   }
   for (const p of pannes) {
@@ -209,7 +210,7 @@ function Transactions({ ctx, donnees, site }) {
       </div>
       <ul className="p-2 space-y-1">
         {l.slice(0, tout ? 40 : 6).map((x) => (
-          <li key={x.id} onClick={x.fiche ? () => setFiche(x.fiche()) : undefined}
+          <li key={x.id} onClick={x.fiche ? () => setFiche({ f: x.fiche(), h: x.habillage?.() || null }) : undefined}
             className={`flex items-center gap-3 px-2 py-2 rounded-xl ${x.fiche ? "cursor-pointer hover:bg-slate-50" : ""}`}>
             <span className={`${x.fond} w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm`}><x.I className="w-5 h-5" /></span>
             <span className="flex-1 min-w-0">
@@ -225,7 +226,7 @@ function Transactions({ ctx, donnees, site }) {
         ))}
         {!l.length && <li className="text-sm text-slate-500 px-2 py-3">Aucune transaction récente.</li>}
       </ul>
-      {fiche && <FicheActivite fiche={fiche} auteur={ctx.u?.nom} onClose={() => setFiche(null)} />}
+      {fiche && <FicheActivite fiche={fiche.f} habillage={fiche.h} auteur={ctx.u?.nom} onClose={() => setFiche(null)} />}
     </div>
   );
 }
@@ -287,7 +288,7 @@ export function BLDocuments({ ctx, filtre, onRetour }) {
         {[["manquants", "BL manquants"], ["production", "Production à saisir"], ["tous", "Tous les BL"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={`py-2 rounded-lg font-bold text-sm ${vue === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>)}
       </div>
       <p className="text-xs text-slate-500">{lignes.length} véhicule(s) · du {du} au {au}</p>
-      {fiche && <FicheActivite fiche={ficheConvoi(fiche)} auteur={ctx.u?.nom} onClose={() => setFiche(null)} />}
+      {fiche && <FicheActivite fiche={ficheConvoi(fiche)} habillage={habillageConvoi(fiche)} auteur={ctx.u?.nom} onClose={() => setFiche(null)} />}
       <Tableau lignes={lignes} cle={({ c, v }) => `${c.id}-${v.cleVehicule}`} vide={vue === "manquants" ? "Aucun BL manquant." : "Aucun véhicule parti sur la période."} largeurMin={640}
         onLigne={({ c }) => setFiche(c)}
         colonnes={[
