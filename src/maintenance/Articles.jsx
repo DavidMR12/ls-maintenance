@@ -14,7 +14,9 @@ import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import Select from "../Select";
 import Tableau from "../Tableau";
-import { TableauFiche } from "../vuesFiche";
+import { TableauFiche, PanneauFiche, BoutonEnTete, CarteFiche } from "../vuesFiche";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
+import { Hash, Tag, History, ShoppingCart, Wrench, ArrowLeftRight, Boxes, ShieldAlert, Factory, Banknote, Truck } from "lucide-react";
 import { messageErreur } from "../session";
 import { Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
 import { compresserImage, envoyerPhotoCaisse } from "../caisse/caisse-service";
@@ -179,6 +181,25 @@ export function Referentiel({ session, cfgOps, stock = [], demandes = [], onBack
 }
 
 // ---------------------------------------------------------------- Fiche article (§12)
+// Habillage de la fiche (v299, demande de David du 10/11/2026) : en-tête avec chiffres clés, cartes à icône, références et stock en étiquettes
+const DA = (Icone, teinte) => ({ Icone, classe: TEINTE[teinte] });
+const DECO_ART = {
+  "Identité": DA(BookOpen, "bleu"), "Références": DA(Hash, "indigo"), "Classification": DA(Tag, "ardoise"), "Stock par site": DA(Boxes, "vert"), "Achats": DA(ShoppingCart, "violet"),
+  "Poses (garantie, défaillances)": DA(Wrench, "sarcelle"), "Transferts entre sites": DA(ArrowLeftRight, "ciel"), "Journal": DA(History, "ardoise"),
+};
+const decoArt = (t) => DECO_ART[t] || (t.startsWith("Caractéristiques") ? DA(SlidersHorizontal, "orange") : {});
+// Repris dans l'en-tête : pas répétés dans « Identité »
+const EN_TETE_ART = new Set(["Code LS", "Désignation", "Désignation détaillée", "Famille", "Sous-système", "Unité", "État", "Marques / modèles"]);
+const COULEURS_REF = { constructeur: "bg-indigo-100 text-indigo-800", ancienne: "bg-slate-200 text-slate-700", fournisseur: "bg-teal-100 text-teal-800", compatible: "bg-amber-100 text-amber-900" };
+function ChiffreArt({ Icone, teinte, libelle, valeur, detail }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-2.5 flex items-start gap-2 min-w-0">
+      <span aria-hidden className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-4 h-4" /></span>
+      <div className="min-w-0"><div className="text-[10px] font-bold uppercase tracking-wide text-slate-500 leading-tight">{libelle}</div>
+        <div className="text-base font-black text-slate-900 leading-tight break-words">{valeur}</div>{detail && <div className="text-[10.5px] text-slate-500 leading-tight">{detail}</div>}</div>
+    </div>
+  );
+}
 export function FicheArticle({ a, articles = [], gabarits, materiels = {}, session, cfgOps, stock = [], demandes = [], onToast, onClose, onModifier, onOuvrir }) {
   const [action, setAction] = useState(null);
   const [compatEdit, setCompatEdit] = useState(null);
@@ -216,9 +237,46 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
     { titre: "Journal", tableau: { head: ["Date", "Action", "Par", "Motif / changements"], body: (a.histo || []).map((h) => [new Date(h.at).toISOString().slice(0, 16).replace("T", " "), h.action, h.par?.nom, [h.motif, ...(h.changements || []).map((c) => `${c.libelle} : ${c.avant || "—"} → ${c.apres || "—"}`)].filter(Boolean).join(" · ")]) } },
   ];
   return (
-    <Panneau titre={`${a.code} — ${a.designation}`} sousTitre={<span className="flex items-center gap-2 flex-wrap"><PastilleArticle a={a} />{a.creePar?.nom && <span>créée par {a.creePar.nom} le {formatDateHeure(a.creeLe)}</span>}</span>} onClose={onClose}
-      actions={<button onClick={() => exporterFiche({ titre: `Fiche article ${a.code}`, sousTitre: a.designation, rubrique: "RÉFÉRENTIEL DES PIÈCES", sections, photos: (a.photos || []).map((p) => ({ url: p.url, libelle: p.libelle })), nomFichier: a.code, auteur: session.nom })}
-        className="px-3 py-2 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold flex items-center gap-1 shadow-sm shrink-0"><Download className="w-4 h-4" /> PDF</button>}>
+    <PanneauFiche titre={`${a.code} — ${a.designation}`} sousTitre={a.creePar?.nom ? `Créée par ${a.creePar.nom} le ${formatDateHeure(a.creeLe)}` : "Référentiel des pièces"} Icone={BookOpen} onClose={onClose} z="z-[55]"
+      actions={<BoutonEnTete onClick={() => exporterFiche({ titre: `Fiche article ${a.code}`, sousTitre: a.designation, rubrique: "RÉFÉRENTIEL DES PIÈCES", sections, photos: (a.photos || []).map((p) => ({ url: p.url, libelle: p.libelle })), nomFichier: a.code, auteur: session.nom })}><Download className="w-4 h-4" /> PDF</BoutonEnTete>}>
+      {(() => {
+        const total = parSite.reduce((n, x) => n + (Number(x.quantite) || 0), 0);
+        const dernier = achats.slice().sort((x, y) => (y.at || 0) - (x.at || 0))[0];
+        const confirmees = compats.filter((e) => STATUTS_COMPAT[e.statut]?.confirmee).length;
+        const critique = a.criticite === "critique";
+        return (
+          <section className="rounded-3xl overflow-hidden shadow-lg bg-white border border-slate-200 border-t-[6px]" style={{ borderTopColor: STATUTS_ARTICLE[a.statut]?.couleur || "#999" }}>
+            <div className="bg-gradient-to-br from-indigo-700 via-ls-blue-700 to-ls-blue-500 text-white px-4 py-4 flex items-center gap-3">
+              <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 shadow-inner"><Package className="w-6 h-6" /></span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-black uppercase tracking-wider text-white/75 truncate">{FAMILLES_PIECES[a.famille] || "Famille à préciser"}{a.sousSysteme ? ` · ${a.sousSysteme}` : ""}</div>
+                <div className="font-mono font-black text-base sm:text-lg leading-tight break-all">{a.code}</div>
+              </div>
+              {critique && <span className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500 text-white text-[11px] font-black"><ShieldAlert className="w-3.5 h-3.5" />Critique</span>}
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-2"><PastilleArticle a={a} /></div>
+              <div>
+                <h2 className="text-lg font-black text-slate-900 leading-snug break-words">{a.designation}</h2>
+                {a.designationDetaillee && <p className="text-sm text-slate-600 break-words">{a.designationDetaillee}</p>}
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+                {refPrincipale(a) && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 font-mono"><Hash className="w-3.5 h-3.5" />{refPrincipale(a)}{(a.references || []).length > 1 ? ` +${a.references.length - 1}` : ""}</span>}
+                {a.unite && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700"><Package className="w-3.5 h-3.5" />{a.unite}</span>}
+                {ORIGINES_ARTICLE[a.origine] && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50 text-sky-800"><Factory className="w-3.5 h-3.5" />{ORIGINES_ARTICLE[a.origine]}</span>}
+                {(a.marques || []).length > 0 && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 text-teal-800"><Truck className="w-3.5 h-3.5" />{a.marques.join(", ")}</span>}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <ChiffreArt Icone={Boxes} teinte="vert" libelle="En stock" valeur={total} detail={parSite.length ? `${parSite.length} site(s)` : "aucun site"} />
+                <ChiffreArt Icone={ShoppingCart} teinte="violet" libelle="Achats" valeur={achats.length} detail={dernier?.fournisseur || ""} />
+                <ChiffreArt Icone={Banknote} teinte="ambre" libelle="Dernier prix" valeur={dernier?.pu ? formatF(Number(dernier.pu)) : "—"} detail={dernier?.at ? new Date(dernier.at).toISOString().slice(0, 10).split("-").reverse().join("/") : ""} />
+                <ChiffreArt Icone={Link2} teinte="bleu" libelle="Compatibilités" valeur={compats.length} detail={`dont ${confirmees} confirmée(s)`} />
+              </div>
+              {(a.photos || []).length > 0 && <div className="flex gap-2 overflow-x-auto pb-1">{a.photos.map((p, i) => <a key={i} href={p.url} target="_blank" rel="noreferrer" className="shrink-0"><img src={p.url} alt={p.libelle || ""} className="w-20 h-20 object-cover rounded-xl ring-1 ring-slate-200 shadow-sm" /></a>)}</div>}
+            </div>
+          </section>
+        );
+      })()}
       {a.statut === "remplacee" && a.remplacant && <button onClick={() => onOuvrir?.(a.remplacant.id)} className="w-full text-left rounded-2xl border-2 border-purple-300 bg-purple-50 p-3 text-sm text-purple-900 shadow-sm"><b>Remplacée par {a.remplacant.code}</b> — ouvrir la fiche à jour</button>}
       {a.statut === "a_valider" && (
         <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 shadow-sm">
@@ -226,14 +284,14 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
           {manques.length > 0 && <ul className="list-disc ml-5 mt-1">{manques.map((m) => <li key={m}>{m}</li>)}</ul>}
         </div>
       )}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5 empty:hidden">
         {(valideur || createur) && onModifier && <button onClick={onModifier} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold inline-flex items-center gap-1 shadow-sm"><Pencil className="w-3.5 h-3.5" />Modifier</button>}
         {valideur && Object.entries(ACTIONS_STATUT).filter(([, x]) => x.de.includes(a.statut)).map(([k, x]) => (
           <button key={k} onClick={() => setAction(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold shadow-sm ${k === "valider" || k === "reactiver" ? "bg-emerald-600 text-white" : "bg-white border border-slate-200 text-slate-800"}`}>{x.libelle}</button>
         ))}
         {valideur && !["remplacee"].includes(a.statut) && <button onClick={() => setAction("fusionner")} className="px-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-slate-800 text-xs font-bold inline-flex items-center gap-1"><GitCompare className="w-3.5 h-3.5" />Fusionner un doublon dans cette fiche</button>}
       </div>
-      <Bloc titre={`Compatibilités (${compats.length})`}>
+      <CarteFiche titre="Compatibilités" compteur={compats.length || null} Icone={Link2} classe={TEINTE.bleu}>
         <div className="space-y-1">
           {compats.map((e) => (
             <div key={e.id} className="rounded-xl border border-slate-200 border-l-4 border-l-ls-blue-500 bg-white px-2.5 py-2 text-xs flex items-start gap-2">
@@ -251,8 +309,8 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
           <div className="w-44"><Select value={test} onChange={(e) => setTest(e.target.value)} className={classeChamp}><option value="">Choisir…</option>{MATERIELS_PARC.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select></div>
           {cTest && <><PastilleCompat c={cTest} /><span className="text-slate-600">{cTest.raison}</span></>}
         </div>
-      </Bloc>
-      <Bloc titre={`Équivalences (${equivs.length})`}>
+      </CarteFiche>
+      <CarteFiche titre="Équivalences" compteur={equivs.length || null} Icone={GitCompare} classe={TEINTE.orange}>
         {equivs.map((q) => (
           <div key={q.articleId} className="rounded-xl border border-slate-200 border-l-4 border-l-ls-orange-500 bg-white px-2.5 py-2 text-xs flex items-start gap-2 mb-1">
             <button onClick={() => onOuvrir?.(q.articleId)} className="flex-1 min-w-0 text-left"><b className="font-mono text-ls-blue-700 underline">{q.code}</b> {q.designation} — {RELATIONS[q.relation]}{q.conditions ? ` : ${q.conditions}` : ""}<div className="text-slate-500">{q.source} · proposée par {q.proposePar?.nom}{q.validePar ? ` · décidée par ${q.validePar.nom}` : ""}{q.motifDecision ? ` (${q.motifDecision})` : ""}</div></button>
@@ -265,22 +323,50 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
         ))}
         {!equivs.length && <p className="text-xs text-slate-500 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center">Aucune équivalence. Une équivalence non validée n'est jamais proposée comme compatible.</p>}
         {creer && <button onClick={() => setEquivEdit(true)} className="mt-1.5 px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs font-bold text-ls-blue-700 inline-flex items-center gap-1"><GitCompare className="w-3.5 h-3.5" /> Proposer une pièce équivalente</button>}
-      </Bloc>
-      {(a.photos || []).length > 0 && <div className="flex flex-wrap gap-2">{a.photos.map((p, i) => <a key={i} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="" className="w-20 h-20 object-cover rounded-xl border-2 border-white shadow-md" /></a>)}</div>}
-      {sections.filter((s) => !["Compatibilités", "Équivalences"].includes(s.titre)).map((s) => s.lignes ? (
-        s.lignes.some(([, v]) => v) && <Bloc key={s.titre} titre={s.titre}>
-          <dl className="rounded-2xl border border-slate-200 divide-y divide-slate-100 text-sm bg-white shadow-sm overflow-hidden">
-            {s.lignes.filter(([, v]) => v).map(([k, v]) => <div key={k} className="grid grid-cols-[minmax(7rem,38%)_1fr] gap-2 px-3 py-2 even:bg-slate-50/60"><dt className="text-slate-500 text-xs font-bold">{k}</dt><dd className="font-medium break-words">{v}</dd></div>)}
-          </dl>
-        </Bloc>
-      ) : (
-        <Bloc key={s.titre} titre={s.titre}>
-          {s.tableau.body.length ? (
-            <TableauFiche head={s.tableau.head} body={s.tableau.body} classe="text-[12px] bg-white"
-              cellule={(c, i, j) => (typeof c === "number" && s.titre === "Achats" && j === 4 ? formatF(c) : c || "—")} />
-          ) : <p className="text-xs text-slate-400 rounded-xl border-2 border-dashed border-slate-200 p-2 text-center">—</p>}
-        </Bloc>
-      ))}
+      </CarteFiche>
+      {sections.filter((s) => !["Compatibilités", "Équivalences"].includes(s.titre)).map((s) => {
+        const deco = decoArt(s.titre);
+        const vide = <p className="text-xs text-slate-400 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center">Rien pour l'instant.</p>;
+        if (s.lignes) {
+          const l = s.lignes.filter(([k, v]) => v && !(s.titre === "Identité" && EN_TETE_ART.has(k)));
+          return l.length ? (
+            <CarteFiche key={s.titre} titre={s.titre} {...deco}>
+              <dl className="rounded-xl border border-slate-100 divide-y divide-slate-100 text-sm overflow-hidden">
+                {l.map(([k, v]) => <div key={k} className="grid grid-cols-[minmax(7rem,38%)_1fr] gap-2 px-3 py-2 even:bg-slate-50/60"><dt className="text-slate-500 text-xs font-bold">{k}</dt><dd className="font-bold text-slate-800 break-words">{v}</dd></div>)}
+              </dl>
+            </CarteFiche>
+          ) : null;
+        }
+        if (s.titre === "Références") return (
+          <CarteFiche key={s.titre} titre={s.titre} compteur={(a.references || []).length || null} {...deco}>
+            {(a.references || []).length ? <div className="space-y-1.5">{a.references.map((x, k) => (
+              <div key={k} className="flex items-center gap-2 flex-wrap rounded-xl border border-slate-200 px-2.5 py-2">
+                <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-black ${COULEURS_REF[x.type] || "bg-slate-100 text-slate-700"}`}>{TYPES_REFERENCE[x.type] || x.type}</span>
+                <span className="font-mono font-black text-sm text-slate-900 break-all">{x.valeur}</span>
+                {(x.marque || x.fournisseur) && <span className="ml-auto text-xs text-slate-500">{[x.marque, x.fournisseur].filter(Boolean).join(" · ")}</span>}
+              </div>
+            ))}</div> : vide}
+          </CarteFiche>
+        );
+        if (s.titre === "Stock par site") return (
+          <CarteFiche key={s.titre} titre={s.titre} compteur={parSite.length || null} {...deco}>
+            {parSite.length ? <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{parSite.map((x) => (
+              <div key={x.site} className={`rounded-xl border px-3 py-2 ${x.quantite > 0 ? "bg-emerald-50 border-emerald-100" : "bg-slate-50 border-slate-100"}`}>
+                <div className="text-[11px] font-bold text-slate-600 truncate">{x.site}</div>
+                <div className={`text-xl font-black leading-tight ${x.quantite > 0 ? "text-emerald-800" : "text-slate-400"}`}>{x.quantite}</div>
+              </div>
+            ))}</div> : <p className="text-xs text-slate-400 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center">Pas en stock.</p>}
+          </CarteFiche>
+        );
+        return (
+          <CarteFiche key={s.titre} titre={s.titre} compteur={s.tableau.body.length || null} {...deco}>
+            {s.tableau.body.length ? (
+              <TableauFiche head={s.tableau.head} body={s.tableau.body} classe="text-[12px] bg-white"
+                cellule={(c, i, j) => (typeof c === "number" && s.titre === "Achats" && j === 4 ? formatF(c) : c || "—")} />
+            ) : vide}
+          </CarteFiche>
+        );
+      })}
       {action && <FenetreStatut a={a} action={action} articles={articles} onToast={onToast} onClose={() => setAction(null)} />}
       {compatEdit && <EditeurCompat a={a} initial={compatEdit} valideur={valideur} materiels={materiels} onToast={onToast} onClose={() => setCompatEdit(null)} />}
       {equivEdit && <FenetreEquivalence a={a} articles={articles} valideur={valideur} onToast={onToast} onClose={() => setEquivEdit(false)} />}
@@ -288,7 +374,7 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
         <p className="text-sm">{libelleCompat(retrait)}</p>
         <RetraitCompat onConfirmer={async (motif) => { if (await lancer(onToast, "archiverCompatibilite", { articleId: a.id, entreeId: retrait.id, motif }, "Compatibilité retirée (gardée dans le journal)")) setRetrait(null); }} />
       </Fenetre>}
-    </Panneau>
+    </PanneauFiche>
   );
 }
 

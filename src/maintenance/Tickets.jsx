@@ -23,7 +23,8 @@ import {
   FENETRE_TICKETS_JOURS,
 } from "../../functions/shared/maintenance/tickets.js";
 import { chronologie, ETAPES_CYCLE } from "../../functions/shared/maintenance/cycle.js";
-import { STATUTS as STATUTS_PDR } from "../../functions/shared/maintenance/pieces.js";
+import { STATUTS as STATUTS_PDR, totalDemande } from "../../functions/shared/maintenance/pieces.js";
+import { Check, Users, ChevronRight } from "lucide-react";
 import { exporterFiche } from "../FicheActivite";
 import { useDemandesPieces } from "./DemandesPieces";
 
@@ -92,7 +93,34 @@ const DECO_LIGNES = {
   "Achats payés": D(Banknote, "vert"), "Sorties du stock": D(Package, "orange"), "Total imputé au ticket": D(Sigma, "bleu"), "Engagé (demandes en cours)": D(Hourglass, "ambre"),
 };
 // Informations déjà dans l'en-tête de la fiche : pas répétées dans « Événement »
-const DANS_EN_TETE = new Set(["N° de ticket", "Type", "Site", "Matériel", "Date et heure", "État", "Immobilisation"]);
+const DANS_EN_TETE = new Set(["N° de ticket", "N° d'OT", "Type", "Site", "Matériel", "Date et heure", "Déclaré par", "Module d'origine", "État", "Immobilisation"]);
+// Habillage v299 (demande de David du 10/11/2026) : bandeau coloré selon le type, parcours du ticket, demandes et interventions en cartes
+const DEGRADES_TYPE = { panne: "from-red-700 to-red-500", incident_pneu: "from-ls-orange-600 to-ls-orange-400", accident: "from-rose-900 to-rose-600", evenement: "from-ls-blue-700 to-ls-blue-500" };
+const ETAPES_COURTES = [["declaration", "Déclaré"], ["affectation", "Affecté"], ["diagnostic", "Diagnostic"], ["attente_pieces", "Pièces"], ["intervention", "Intervention"], ["reparation", "Réparé"], ["controle", "Contrôlé"], ["cloture", "Clôturé"]];
+function ParcoursTicket({ chrono, termine }) {
+  const atteintes = new Set(chrono.map((x) => x.etape));
+  if (termine) atteintes.add("cloture");
+  // « Pièces » n'apparaît que si le ticket est passé par l'attente de pièces
+  const etapes = ETAPES_COURTES.filter(([k]) => k !== "attente_pieces" || atteintes.has(k));
+  const derniere = etapes.reduce((n, [k], i) => (atteintes.has(k) ? i : n), -1);
+  return (
+    <ol className={`grid grid-cols-4 gap-y-3 ${etapes.length === 8 ? "sm:grid-cols-8" : "sm:grid-cols-7"}`}>
+      {etapes.map(([k, lib], i) => {
+        const fait = i <= derniere;
+        const encours = i === derniere + 1 && !termine;
+        return (
+          <li key={k} className="min-w-0 px-0.5 relative flex flex-col items-center text-center">
+            {i > 0 && <span aria-hidden className={`absolute top-3 right-1/2 w-full h-0.5 ${i % 4 === 0 ? "hidden sm:block" : ""} ${fait ? "bg-emerald-300" : "bg-slate-200"}`} />}
+            <span className={`relative z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center text-[10.5px] font-black ${fait ? "bg-emerald-600 border-emerald-600 text-white" : encours ? "bg-amber-50 border-amber-400 text-amber-700" : "bg-white border-slate-300 text-slate-400"}`}>
+              {fait ? <Check className="w-3.5 h-3.5" /> : i + 1}
+            </span>
+            <span className={`mt-1 text-[10px] font-bold leading-tight ${fait ? "text-slate-900" : encours ? "text-amber-800" : "text-slate-400"}`}>{lib}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export function FicheTicket({ ticket, entries = [], demandes = [], session, onClose, onOuvrirDemande }) {
   const r = resumeTicket(ticket);
@@ -116,29 +144,43 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
     <Panneau titre={`${r.numero} — ${r.immat}`} sousTitre={r.typeNom} onClose={onClose}
       actions={<BoutonEnTete onClick={() => exporterFiche({ titre: `Ticket ${r.numero}`, sousTitre: r.texte, rubrique: "TICKET", sections, nomFichier: r.numero, auteur: session?.nom })}><Download className="w-4 h-4" /> PDF</BoutonEnTete>}>
       {(() => {
-        const [IconeType, couleurType] = ICONES_TYPE_TICKET[ticket.type] || ICONES_TYPE_TICKET.evenement;
+        const [IconeType] = ICONES_TYPE_TICKET[ticket.type] || ICONES_TYPE_TICKET.evenement;
         const puce = "inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 px-2 py-1 text-[11px] font-semibold";
         return (
-          <section className="rounded-3xl bg-white border border-slate-200 border-t-[6px] shadow-sm p-4 space-y-3" style={{ borderTopColor: r.statut?.couleur || "#999" }}>
-            <div className="flex items-start gap-3">
-              <span aria-hidden className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0" style={{ background: `${couleurType}1A`, color: couleurType }}><IconeType className="w-6 h-6" /></span>
+          <section className="rounded-3xl overflow-hidden bg-white border border-slate-200 border-t-[6px] shadow-lg" style={{ borderTopColor: r.statut?.couleur || "#999" }}>
+            <div className={`bg-gradient-to-br ${DEGRADES_TYPE[ticket.type] || DEGRADES_TYPE.evenement} text-white px-4 py-4 flex items-center gap-3`}>
+              <span aria-hidden className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner" ><IconeType className="w-6 h-6" /></span>
               <div className="flex-1 min-w-0">
-                <div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{r.typeNom}</div>
-                <div className="font-mono font-black text-lg text-slate-900 leading-tight break-all">{r.numero}</div>
-                <div className="mt-1 flex items-center gap-2 flex-wrap"><PastilleTicket statut={r.statut} /></div>
+                <div className="text-[11px] font-black uppercase tracking-wider text-white/80">{r.typeNom}</div>
+                <div className="font-mono font-black text-base sm:text-lg leading-tight break-all">{r.numero}</div>
+                {ticket.ot_numero && ticket.ot_numero !== r.numero && <div className="text-[11px] text-white/80 font-mono">OT {ticket.ot_numero}</div>}
               </div>
+              {duree != null && (
+                <div className="text-right shrink-0">
+                  <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">Immobilisation</div>
+                  <div className="text-xl font-black leading-tight tabular-nums">{Math.floor(duree / 24)} j {duree % 24} h</div>
+                  {ticket.statut !== "termine" && <div className="text-[10.5px] text-white/80">en cours</div>}
+                </div>
+              )}
             </div>
+            <div className="p-4 space-y-3">
+            <div className="flex items-center gap-2 flex-wrap"><PastilleTicket statut={r.statut} /></div>
             <div className="flex flex-wrap gap-1.5">
-              {r.immat && <span className={puce}><Truck className="w-3.5 h-3.5 text-ls-blue-600" />{r.immat}</span>}
-              {r.site && <span className={puce}><MapPin className="w-3.5 h-3.5 text-teal-600" />{r.site}</span>}
-              {r.at && <span className={puce}><CalendarClock className="w-3.5 h-3.5 text-sky-600" />{dh(r.at)}</span>}
-              {duree != null && <span className="inline-flex items-center gap-1 rounded-lg bg-red-50 border border-red-200 text-red-800 px-2 py-1 text-[11px] font-bold"><Clock className="w-3.5 h-3.5" />Immobilisation {Math.floor(duree / 24)} j {duree % 24} h{ticket.statut === "termine" ? "" : " (en cours)"}</span>}
+              {r.immat && <span className={`${puce} !bg-ls-blue-50 !text-ls-blue-800 font-mono`}><Truck className="w-3.5 h-3.5" />{r.immat}</span>}
+              {r.site && <span className={`${puce} !bg-rose-50 !text-rose-800`}><MapPin className="w-3.5 h-3.5" />{r.site}</span>}
+              {r.at && <span className={`${puce} !bg-sky-50 !text-sky-800`}><CalendarClock className="w-3.5 h-3.5" />{dh(r.at)}</span>}
+              {(ticket.declarant?.nom || ticket.maintenancier) && <span className={puce}><User className="w-3.5 h-3.5" />{ticket.declarant?.nom || String(ticket.maintenancier || "").split(" (")[0]}</span>}
+              {ticket.origine && <span className={`${puce} !bg-indigo-50 !text-indigo-800`}><Layers className="w-3.5 h-3.5" />Déclaré depuis : {ticket.origine}</span>}
+              {ticket.chauffeur_nom && <span className={`${puce} !bg-teal-50 !text-teal-800`}><User className="w-3.5 h-3.5" />Chauffeur : {ticket.chauffeur_nom}</span>}
+              {(ticket.ot_intervenants || []).length > 0 && <span className={`${puce} !bg-emerald-50 !text-emerald-800`}><Users className="w-3.5 h-3.5" />{ticket.ot_intervenants.map((x) => String(x?.nom || x).split(" (")[0]).join(", ")}</span>}
             </div>
             {ticket.description && (
-              <div className="flex gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-sm text-slate-800">
-                <MessageSquare className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" /><span className="min-w-0 break-words">{ticket.description}</span>
+              <div className="rounded-2xl bg-violet-50/60 border border-violet-100 border-l-4 border-l-violet-400 px-3 py-2.5">
+                <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide text-violet-700"><MessageSquare className="w-3.5 h-3.5" />Description</div>
+                <p className="mt-1 text-sm text-slate-800 whitespace-pre-wrap break-words">{ticket.description}</p>
               </div>
             )}
+            <div className="rounded-xl bg-slate-50 border border-slate-100 px-1.5 pt-3 pb-2"><ParcoursTicket chrono={chrono} termine={ticket.statut === "termine"} /></div>
             <div className="grid grid-cols-3 gap-2">
               {[["Achats payés", c.achats, "bg-emerald-50 border-emerald-100 text-emerald-900", Banknote], ["Sorties du stock", c.sorties, "bg-ls-orange-50 border-ls-orange-100 text-ls-orange-800", Package], ["Total", c.total, "bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white shadow-md", Sigma]].map(([l, v, cl, Ic]) => (
                 <div key={l} className={`rounded-2xl border p-2.5 ${cl}`}>
@@ -148,6 +190,7 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
               ))}
             </div>
             {c.engage > 0 && <div className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-2 py-1 text-[11px] font-bold"><Hourglass className="w-3.5 h-3.5" />Engagé (demandes en cours) : {formatF(c.engage)}</div>}
+            </div>
           </section>
         );
       })()}
@@ -166,6 +209,39 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
               ))}
             </ol>
           ) : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Rien pour l'instant.</p>}
+        </CarteFiche>
+      ) : s.titre === "Demandes d'achat liées" ? (
+        <CarteFiche key={s.titre} titre={s.titre} compteur={liees.length || null} {...decoSection(s.titre)}>
+          {liees.length ? <div className="space-y-1.5">{liees.map((d) => {
+            const st = STATUTS_PDR[d.statut];
+            const Contenu = onOuvrirDemande ? "button" : "div";
+            return (
+              <Contenu key={d.id} {...(onOuvrirDemande ? { onClick: () => onOuvrirDemande(d.id), type: "button" } : {})}
+                className="w-full text-left flex items-start gap-2.5 rounded-xl border border-slate-200 border-l-4 bg-white px-2.5 py-2 hover:bg-slate-50" style={{ borderLeftColor: st?.couleur || "#999" }}>
+                <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${TEINTE.violet}`}><ShoppingCart className="w-4 h-4" /></span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap"><b className="font-mono text-sm text-slate-900">{d.id}</b>
+                    <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold text-white" style={{ background: st?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{st?.nom || d.statut}</span></div>
+                  <div className="text-xs text-slate-600 truncate">{(d.lignes || []).map((l) => l.designation).filter(Boolean).join(", ")}</div>
+                  {(d.liaisons || []).length > 0 && <div className="text-[10.5px] text-slate-500">Lien corrigé {d.liaisons.length} fois</div>}
+                </div>
+                <div className="text-right shrink-0"><b className="text-sm text-slate-900 whitespace-nowrap">{formatF(totalDemande(d))}</b>{onOuvrirDemande && <ChevronRight className="w-4 h-4 text-slate-400 ml-auto" />}</div>
+              </Contenu>
+            );
+          })}</div> : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Aucune demande d'achat liée.</p>}
+        </CarteFiche>
+      ) : s.titre === "Interventions rattachées" ? (
+        <CarteFiche key={s.titre} titre={s.titre} compteur={inter.length || null} {...decoSection(s.titre)}>
+          {inter.length ? <div className="space-y-1.5">{inter.map((e) => (
+            <div key={e.id} className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-slate-50/60 px-2.5 py-2">
+              <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${e.type === "piece_changee" ? TEINTE.orange : TEINTE.sarcelle}`}>{e.type === "piece_changee" ? <Package className="w-4 h-4" /> : <Wrench className="w-4 h-4" />}</span>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-bold text-slate-900">{LIBELLES_SAISIE[e.type] || e.type}</div>
+                <div className="text-[11px] text-slate-500">{dh(msDe(e.ts))}{e.maintenancier ? ` · ${String(e.maintenancier).split(" (")[0]}` : ""}</div>
+                {(e.piece || e.description) && <div className="mt-0.5 text-xs text-slate-700 break-words">{e.piece || e.description}</div>}
+              </div>
+            </div>
+          ))}</div> : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Aucune intervention rattachée.</p>}
         </CarteFiche>
       ) : s.lignes ? (
         (() => {
