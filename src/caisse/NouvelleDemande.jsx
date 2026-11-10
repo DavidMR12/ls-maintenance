@@ -676,17 +676,17 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_12rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Vidange moteur)" className={`${classeSaisie} min-w-0`} />
                 <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 sm:order-last"><X className="w-4 h-4" /></button>
-                <SelectEngin valeur={l.engin} cas={OPTIONS_MAINTENANCE} onChange={(engin) => majLigne(i, { ...l, engin })} className="col-span-1" />
+                <div className="col-span-2 sm:col-span-1 min-w-0"><SelectEngin valeur={l.engin} cas={OPTIONS_MAINTENANCE} onChange={(engin) => majLigne(i, { ...l, engin })} /></div>
                 <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
-                  placeholder="Montant" className={`${classeSaisie} min-w-0`} />
+                  placeholder="Montant" className={`${classeSaisie} min-w-0 col-span-2 sm:col-span-1`} />
               </div>
             ) : carburant ? (
               <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_14rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Gasoil convoi Tongon)" className={`${classeSaisie} min-w-0`} />
                 <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 sm:order-last"><X className="w-4 h-4" /></button>
-                <SelectPersonne valeur={l.chauffeur || ""} personnes={chauffeurs} vide="Chauffeur bénéficiaire" onChange={(chauffeur) => majLigne(i, { ...l, chauffeur })} />
+                <div className="col-span-2 sm:col-span-1 min-w-0"><SelectPersonne valeur={l.chauffeur || ""} personnes={chauffeurs} vide="Chauffeur bénéficiaire" onChange={(chauffeur) => majLigne(i, { ...l, chauffeur })} /></div>
                 <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
-                  placeholder="Montant" className={`${classeSaisie} min-w-0`} />
+                  placeholder="Montant" className={`${classeSaisie} min-w-0 col-span-2 sm:col-span-1`} />
               </div>
             ) : (
               <div key={i} className="flex gap-2">
