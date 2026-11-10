@@ -11,7 +11,8 @@ import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2, ScanLine, ShoppingCart, MapPin, User, Download } from "lucide-react";
 import { EnTeteFiche, EtapeFrise, Frise, HistoriqueFiche, TitreSection } from "../vuesFiche";
-import { EnTetePage, Bandeau } from "../habillage";
+import { EnTetePage, Bandeau, ValeurAjustee } from "../habillage";
+import { Send, Save, ClipboardList, Users, Siren, Lock, ArrowRight } from "lucide-react";
 import { BookOpen, Info, Hammer } from "lucide-react";
 import { Ticket, Hash, Store, Package, ListChecks, History, Wallet, Smartphone, AlertTriangle } from "lucide-react";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
@@ -317,7 +318,27 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
       <button onClick={() => onClose(null)} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Demandes d'achat</button>
-      <h2 className="text-xl font-black text-ls-blue-700">{d.id ? `Demande ${d.id}` : "Nouvelle demande d'achat"}</h2>
+      {/* Habillage du formulaire (v297, demande de David du 10/11/2026) : bandeau récapitulatif, blocs à icône, mêmes champs */}
+      <section className="rounded-3xl overflow-hidden shadow-lg bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white">
+        <div className="px-4 pt-4 pb-3 flex items-center gap-3">
+          <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 shadow-inner">{presta ? <Hammer className="w-6 h-6" /> : <ShoppingCart className="w-6 h-6" />}</span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-black uppercase tracking-wider text-white/75">{presta ? "Règlement de prestation" : "Achat de pièces"} · {d.id ? "modification" : "nouvelle demande"}</div>
+            <h2 className="text-lg sm:text-xl font-black leading-tight break-words">{d.id ? `Demande ${d.id}` : "Nouvelle demande d'achat"}</h2>
+          </div>
+          <div className="text-right shrink-0">
+            <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">Total estimé</div>
+            <ValeurAjustee className="text-lg sm:text-xl font-black leading-tight">{formatF(totalDemande(dd))}</ValeurAjustee>
+          </div>
+        </div>
+        <div className="px-4 pb-4 flex flex-wrap gap-1.5 text-xs font-bold">
+          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/15"><Truck className="w-3.5 h-3.5" />{multiMat ? `${immats.length} matériel(s)` : d.immat || "Matériel à choisir"}</span>
+          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/15"><MapPin className="w-3.5 h-3.5" />{d.site || "Site à choisir"}</span>
+          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg ${d.urgence === "critique" ? "bg-red-500 text-white" : d.urgence === "urgente" ? "bg-amber-300 text-amber-950" : "bg-white/15"}`}><Siren className="w-3.5 h-3.5" />{URGENCES[d.urgence] || "Normale"}</span>
+          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/15"><ListChecks className="w-3.5 h-3.5" />{d.lignes.length} ligne{d.lignes.length > 1 ? "s" : ""}</span>
+          {d.immobilise && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500 text-white"><Lock className="w-3.5 h-3.5" />Matériel immobilisé</span>}
+        </div>
+      </section>
       {presta && <div className="grid grid-cols-2 gap-2">
         {Object.entries(TYPES_DEMANDE).map(([k, l]) => (
           <button key={k} type="button" onClick={() => changerType(k)}
@@ -326,8 +347,8 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           </button>
         ))}
       </div>}
-      <Carte titre="Demande">
-        <div className="grid grid-cols-3 gap-2">
+      <Carte titre="Matériel concerné" Icone={Truck} classe={TEINTE.bleu}>
+        <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 border border-slate-100 p-2">
           <Champ label="Type d'engin"><Select value={filtre.famille} onChange={(e) => setFiltre({ famille: e.target.value, constructeur: "", modele: "" })} className={classeChamp}><option value="">Tous</option>{FAMILLES_ENGINS.filter((f) => f.id !== "ATTELAGES").map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</Select></Champ>
           <Champ label="Marque"><Select value={filtre.constructeur} onChange={(e) => setFiltre({ ...filtre, constructeur: e.target.value, modele: "" })} className={classeChamp}><option value="">Toutes</option>{constructeurs.map((x) => <option key={x} value={x}>{x}</option>)}</Select></Champ>
           <Champ label="Modèle"><Select value={filtre.modele} onChange={(e) => setFiltre({ ...filtre, modele: e.target.value })} className={classeChamp}><option value="">Tous</option>{modeles.map((x) => <option key={x} value={x}>{x}</option>)}</Select></Champ>
@@ -367,7 +388,16 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
               onChange={(e) => maj({ immat: e.target.checked ? immatSousTraitant(d.immat) : String(d.immat || "").replace(/^ST /, "") })} className="w-4 h-4" /> Camion d'un sous-traitant (préfixe « ST »)</label>
           </div>
         )}
-        {engin && !multiMat && <p className="text-[11px] text-slate-500 -mt-1 mb-2">{engin.marque} · {engin.famille}{engin.compteur ? ` · compteur ${engin.compteur}` : ""}</p>}
+        {engin && !multiMat && (
+          <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-ls-blue-50 text-ls-blue-800 font-mono"><Truck className="w-3 h-3" />{engin.id}</span>
+            {engin.marque && <span className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700">{engin.marque}</span>}
+            {engin.famille && <span className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700">{engin.famille}</span>}
+            {engin.compteur && <span className="px-2 py-1 rounded-lg bg-sky-50 text-sky-800">Compteur {engin.compteur}</span>}
+          </div>
+        )}
+      </Carte>
+      <Carte titre="Circuit de validation" Icone={ListChecks} classe={TEINTE.indigo}>
         {avecSuperviseur ? (
           <Champ label="Superviseur valideur (niveau 1)" requis>
             <Select value={d.superviseur?.uid || ""} onChange={(e) => { const s = superviseurs.find((x) => x.uid === e.target.value); maj({ superviseur: s ? { uid: s.uid, nom: s.nom } : null }); }} className={classeChamp} disabled={!d.site}>
@@ -376,30 +406,53 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
             </Select>
           </Champ>
         ) : (
-          <p className="text-xs text-slate-600 mb-2 rounded-lg bg-slate-50 border border-slate-200 p-2">Circuit de votre demande : {ETAPES.filter((e) => etapes.includes(e.niveau)).map((e) => e.label).join(" → ")}.</p>
+          <p className="text-xs text-slate-500">Votre demande ne passe pas par un superviseur : elle part directement au circuit ci-dessous.</p>
         )}
+        <ol className="flex flex-wrap items-center gap-1.5">
+          {ETAPES.filter((e) => etapes.includes(e.niveau)).map((e, k) => (
+            <li key={e.niveau} className="flex items-center gap-1.5">
+              {k > 0 && <ArrowRight className="w-3.5 h-3.5 text-indigo-300 shrink-0" />}
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-100 bg-indigo-50/70 px-2 py-1 text-xs font-bold text-indigo-900">
+                <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10.5px] font-black flex items-center justify-center shrink-0">{k + 1}</span>
+                {e.qui === "superviseur" ? (d.superviseur?.nom || "Superviseur à choisir") : e.label}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Carte>
+      <Carte titre="Nature du besoin" Icone={Wrench} classe={TEINTE.orange}>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Origine" requis><Select value={d.origine} onChange={(e) => maj({ origine: e.target.value, ...(ORIGINES_ENTRETIEN.includes(e.target.value) && !d.motifSansTicket ? { motifSansTicket: { code: "preventif", precision: "" } } : {}) })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(ORIGINES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
           {!presta && <Champ label="Nature" requis><Select value={d.nature} onChange={(e) => maj({ nature: e.target.value })} className={classeChamp}>{Object.entries(NATURES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>}
-          <Champ label="Urgence"><Select value={d.urgence} onChange={(e) => maj({ urgence: e.target.value })} className={classeChamp}>{Object.entries(URGENCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
         </div>
+        <Champ label="Urgence">
+          <div className="grid grid-cols-3 gap-1.5">
+            {Object.entries(URGENCES).map(([k, l]) => {
+              const actif = d.urgence === k;
+              const c = k === "critique" ? "border-red-500 bg-red-50 text-red-800" : k === "urgente" ? "border-amber-400 bg-amber-50 text-amber-900" : "border-emerald-500 bg-emerald-50 text-emerald-800";
+              return <button key={k} type="button" onClick={() => maj({ urgence: k })} aria-pressed={actif}
+                className={`min-h-[44px] px-2 py-1.5 rounded-xl border-2 text-xs font-black leading-tight ${actif ? c : "border-slate-200 bg-white text-slate-500"}`}>{l}</button>;
+            })}
+          </div>
+        </Champ>
         {(
           <Champ label="Chauffeur(s) présent(s) sur le(s) camion(s) — un ou plusieurs" requis>
             {chauffeurs.length ? (<>
               <ListeCoches options={[...new Set([...chauffeursChoisis, ...chauffeurs])].map((n) => ({ valeur: n, libelle: n }))} valeurs={chauffeursChoisis} onChange={majChauffeurs}
                 vide="— Choisir le ou les chauffeurs —" unite="chauffeur(s) choisi(s)" rechercheTexte="Rechercher un chauffeur" className={`${classeChamp} ${!chauffeursChoisis.length ? "!border-red-300" : ""}`} />
               {chauffeursChoisis.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{chauffeursChoisis.map((n) => (
-                <span key={n} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">{n}
+                <span key={n} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-teal-50 border border-teal-200 text-xs font-bold text-teal-900"><Users className="w-3 h-3" />{n}
                   <button type="button" onClick={() => majChauffeurs(chauffeursChoisis.filter((x) => x !== n))} aria-label={`Retirer ${n}`}><X className="w-3 h-3" /></button></span>
               ))}</div>}
             </>) : <input value={d.chauffeur || ""} onChange={(e) => maj({ chauffeur: e.target.value.toUpperCase(), chauffeurs: [] })} className={classeChamp} placeholder="Nom du ou des chauffeurs (séparés par des virgules)" />}
           </Champ>
         )}
-        <div className="rounded-xl border-2 border-slate-200 p-2 mb-2 space-y-1.5">
-          <div className="text-xs font-bold text-slate-600">Ticket lié (panne, incident, accident)</div>
+      </Carte>
+      <Carte titre="Ticket lié (panne, incident, accident)" Icone={Ticket} classe={TEINTE.ambre}>
           {ticketVu ? (
-            <div className="flex items-start gap-2 text-sm"><span className="flex-1">🎫 {resumeTicket(ticketEntree || { ...ticketVu, camion: ticketVu.immat, ticket_numero: ticketVu.numero }).texte}</span>
-              <button onClick={() => maj({ ticketId: null, ticket: null, lien: null })} className="text-xs text-slate-500 underline">retirer</button></div>
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50/70 px-3 py-2 text-sm text-slate-800">
+              <Ticket className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" /><span className="flex-1 min-w-0 break-words font-bold">{resumeTicket(ticketEntree || { ...ticketVu, camion: ticketVu.immat, ticket_numero: ticketVu.numero }).texte}</span>
+              <button onClick={() => maj({ ticketId: null, ticket: null, lien: null })} aria-label="Retirer le ticket" className="shrink-0 p-1 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button></div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
               <Select value={d.motifSansTicket?.code || ""} onChange={(e) => maj({ motifSansTicket: e.target.value ? { code: e.target.value, precision: d.motifSansTicket?.precision || "" } : null })} className={classeChamp} recherche={false}>
@@ -408,22 +461,27 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
               {d.motifSansTicket?.code === "autre" ? <input value={d.motifSansTicket.precision || ""} onChange={(e) => maj({ motifSansTicket: { ...d.motifSansTicket, precision: e.target.value } })} className={classeChamp} placeholder="Préciser *" /> : <span />}
             </div>
           )}
-          <button type="button" onClick={() => setChoixTicket(true)} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">{ticketVu ? "Changer de ticket" : "Choisir le ticket"}</button>
+          <button type="button" onClick={() => setChoixTicket(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm"><Ticket className="w-4 h-4" />{ticketVu ? "Changer de ticket" : "Choisir le ticket"}</button>
           {!ticketVu && ticketExige(d) && <p className="text-[11px] text-amber-800">Panne ou accident : le ticket est exigé avant la validation finale de la Direction.</p>}
           {ORIGINES_ENTRETIEN.includes(d.origine) && <p className={`text-[11px] ${ticketVu ? "text-red-700 font-bold" : "text-slate-600"}`}>Entretien : ne pas rattacher à un ticket de panne (sinon l'achat serait compté comme une panne dans les bilans) ; choisir « Sans ticket : entretien préventif ».</p>}
           {divergences.length > 0 && <>
             <p className="text-xs font-bold text-red-800">⚠ {divergences.join(" ; ")}</p>
             <input value={d.justificationDivergence || ""} onChange={(e) => maj({ justificationDivergence: e.target.value })} className={classeChamp} placeholder="Justifier l'écart *" />
           </>}
-        </div>
+      </Carte>
+      <Carte titre="Besoin et livraison" Icone={ClipboardList} classe={TEINTE.violet}>
         {d.urgence !== "normale" && (
-          <div className="rounded-xl border-2 border-red-200 bg-red-50 p-2 mb-2 space-y-1.5 text-sm">
+          <div className="rounded-xl border border-red-200 border-l-4 border-l-red-500 bg-red-50 px-3 py-2 space-y-1.5 text-sm text-red-950">
             <label className="flex items-start gap-2"><input type="checkbox" checked={!!d.incomplet} onChange={(e) => maj({ incomplet: e.target.checked })} className="mt-1" /> <span><b>Urgence terrain :</b> photo ou référence impossible pour l'instant. La demande part quand même ; elle devra être régularisée avant la validation finale de la Direction.</span></label>
             {d.incomplet && <input value={d.justificationIncomplet || ""} onChange={(e) => maj({ justificationIncomplet: e.target.value })} className={classeChamp} placeholder="Pourquoi la photo / la référence manque *" />}
           </div>
         )}
         <Champ label="Besoin, urgence et immobilisation" requis><textarea value={d.motif} onChange={(e) => maj({ motif: e.target.value })} rows={2} className={classeChamp} /></Champ>
-        <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={d.immobilise} onChange={(e) => maj({ immobilise: e.target.checked })} /> Pièce bloquante (matériel immobilisé)</label>
+        <label className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 cursor-pointer ${d.immobilise ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`}>
+          <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${d.immobilise ? "bg-red-600 text-white" : TEINTE.ardoise}`}><Lock className="w-4 h-4" /></span>
+          <span className="flex-1 min-w-0"><span className={`block text-sm font-black ${d.immobilise ? "text-red-800" : "text-slate-800"}`}>Pièce bloquante</span><span className="block text-[11px] text-slate-500">Le matériel est immobilisé tant que la pièce n'est pas là</span></span>
+          <input type="checkbox" checked={d.immobilise} onChange={(e) => maj({ immobilise: e.target.checked })} className="w-5 h-5 accent-red-600 shrink-0" />
+        </label>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Date souhaitée"><input type="date" value={d.dateSouhaitee} onChange={(e) => maj({ dateSouhaitee: e.target.value })} className={classeChamp} /></Champ>
 
@@ -432,7 +490,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           <Champ label="Réceptionnaire"><input value={d.receptionnaire} onChange={(e) => maj({ receptionnaire: e.target.value })} className={classeChamp} /></Champ>
         </div>
       </Carte>
-      <Carte titre="Règlement (transmis à la Caisse)">
+      <Carte titre="Règlement (transmis à la Caisse)" Icone={Wallet} classe={TEINTE.sarcelle}>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Mode de règlement"><Select value={d.modePaiement || ""} onChange={(e) => maj({ modePaiement: e.target.value })} className={classeChamp} recherche={false}><option value="">À préciser par la Caisse</option>{MODES_REGLEMENT.map((m) => <option key={m} value={m}>{m}</option>)}</Select></Champ>
           <Champ label="Bénéficiaire du paiement"><input value={d.beneficiaire || ""} onChange={(e) => maj({ beneficiaire: e.target.value })} className={classeChamp} placeholder={presta ? "Par défaut : le prestataire" : "Par défaut : le fournisseur"} /></Champ>
@@ -440,19 +498,19 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         </div>
       </Carte>
       {presta && d.lignes.map((l, i) => (
-        <Carte key={i} titre={`Prestation ${i + 1}${l.qte && l.pu ? ` · ${formatF(totalLigne(nettoyerLigne(l)))}` : ""}`}>
+        <Carte key={i} titre={`Prestation ${i + 1}${l.qte && l.pu ? ` · ${formatF(totalLigne(nettoyerLigne(l)))}` : ""}`} Icone={Hammer} classe={TEINTE.orange} className="border-l-4 border-l-ls-orange-400">
           <Champ label="Libellé de la prestation / main-d'œuvre" requis><input value={l.designation} onChange={(e) => majLigne(i, { designation: e.target.value })} className={classeChamp} placeholder="ex. Réfection boîte de vitesses, soudure châssis" /></Champ>
           <Champ label="Prestataire" requis><input list="fournisseurs-pdr" value={l.fournisseur} onChange={(e) => majLigne(i, { fournisseur: e.target.value })} className={classeChamp} /></Champ>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2 items-end">
             <Champ label="Quantité" requis><input value={l.qte} inputMode="decimal" onChange={(e) => majLigne(i, { qte: e.target.value })} className={classeChamp} /></Champ>
             <Champ label="Unité"><Select value={l.unite} onChange={(e) => majLigne(i, { unite: e.target.value })} className={classeChamp} recherche={false}>{["forfait", "heure", "jour"].map((u) => <option key={u} value={u}>{u}</option>)}</Select></Champ>
             <Champ label="Montant unitaire" requis><input value={l.pu} inputMode="numeric" onChange={(e) => majLigne(i, { pu: e.target.value })} className={classeChamp} /></Champ>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {(l.photos || []).map((p, k) => <img key={p.id || k} src={p.url} alt="" className="w-14 h-14 object-cover rounded-lg border" />)}
-            <label className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> {photoEnCours === i ? "Envoi…" : "Photo (facultatif)"}
+            <label className="px-3 py-2 rounded-xl border-2 border-dashed border-slate-200 bg-white text-slate-600 text-xs font-bold flex items-center gap-1.5 cursor-pointer"><Camera className="w-4 h-4" /> {photoEnCours === i ? "Envoi…" : "Photo (facultatif)"}
               <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
-            {d.lignes.length > 1 && <button onClick={() => maj({ lignes: d.lignes.filter((_, j) => j !== i) })} className="ml-auto text-red-600"><Trash2 className="w-4 h-4" /></button>}
+            {d.lignes.length > 1 && <button onClick={() => maj({ lignes: d.lignes.filter((_, j) => j !== i) })} aria-label="Retirer cette ligne" className="ml-auto inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-red-600 hover:bg-red-50 text-xs font-bold"><Trash2 className="w-4 h-4" /> Retirer</button>}
           </div>
         </Carte>
       ))}
@@ -465,9 +523,9 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         const dispos = disponibilites(stock, demandes, l);
         const transferts = d.site ? transfertsPossibles(dispos, d.site) : [];
         return (
-          <Carte key={i} titre={`Ligne ${i + 1}${l.qte && l.pu ? ` · ${formatF(totalLigne(nettoyerLigne(l)))}` : ""}`}>
+          <Carte key={i} titre={`Pièce ${i + 1}${l.qte && l.pu ? ` · ${formatF(totalLigne(nettoyerLigne(l)))}` : ""}`} Icone={Package} classe={TEINTE.orange} className="border-l-4 border-l-ls-orange-400">
             <FicheDeLaLigne l={l} articles={articles} materiel={materiel} onConfirmer={valideurArt ? setConfirmer : null} onChoisir={() => setChoix(i)} onRetirer={() => majLigne(i, { articleId: null, articleCode: null, articleStatut: null })} onVoir={(a) => setFicheVue(a.id)} />
-            <button type="button" onClick={() => setScan(i)} className="mb-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1"><ScanLine className="w-4 h-4" /> Scanner l'étiquette QR de la pièce</button>
+            <button type="button" onClick={() => setScan(i)} className="px-3 py-2 rounded-xl bg-ls-blue-50 border border-ls-blue-100 text-ls-blue-800 text-xs font-bold flex items-center gap-1.5"><ScanLine className="w-4 h-4" /> Scanner l'étiquette QR de la pièce</button>
             <div className="grid grid-cols-2 gap-2">
               <Champ label="Système / famille"><Select value={l.famille} onChange={(e) => majLigne(i, { famille: e.target.value, sousSysteme: "" })} className={classeChamp}><option value="">Choisir…</option>{Object.entries(FAMILLES_PIECES).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</Select></Champ>
               <Champ label="Sous-ensemble"><input list={`ss-${i}`} value={l.sousSysteme} onChange={(e) => majLigne(i, { sousSysteme: e.target.value })} className={classeChamp} /><datalist id={`ss-${i}`}>{sousSystemes.map((x) => <option key={x} value={x} />)}</datalist></Champ>
@@ -484,11 +542,11 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
             {peutTransferer && transferts.length > 0 && <div className="flex flex-wrap gap-1.5 mb-2">{transferts.map((x) => (
               <button key={x.site} type="button" onClick={() => setTransfert({ dispo: x, ligne: l })} className="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 text-[11px] font-bold">↪ Faire venir de {x.site} ({x.disponible} dispo.)</button>
             ))}</div>}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 items-end">
               <Champ label="Référence fabricant / compatible" requis={refExigee(l, d)}><input value={l.ref} onChange={(e) => majLigne(i, { ref: e.target.value, ...(l.articleId ? { articleId: null, articleCode: null, articleStatut: null } : {}) })} className={classeChamp} placeholder="Réf. OEM vérifiée" /></Champ>
               <Champ label="Composant / précision"><input value={l.composant} onChange={(e) => majLigne(i, { composant: e.target.value })} className={classeChamp} /></Champ>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2 items-end">
               <Champ label="Quantité" requis><input value={l.qte} inputMode="decimal" onChange={(e) => majLigne(i, { qte: e.target.value })} className={classeChamp} /></Champ>
               <Champ label="Unité"><Select value={l.unite} onChange={(e) => majLigne(i, { unite: e.target.value })} className={classeChamp}>{UNITES.map((u) => <option key={u} value={u}>{u}</option>)}</Select></Champ>
               <Champ label="Prix unitaire estimé"><input value={l.pu} inputMode="numeric" onChange={(e) => majLigne(i, { pu: e.target.value })} className={classeChamp} /></Champ>
@@ -496,17 +554,17 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
             <Champ label="Fournisseur" requis><input list="fournisseurs-pdr" value={l.fournisseur} onChange={(e) => majLigne(i, { fournisseur: e.target.value })} className={classeChamp} /></Champ>
             <div className="flex flex-wrap items-center gap-2">
               {(l.photos || []).map((p, k) => <img key={p.id || k} src={p.url} alt="" className="w-14 h-14 object-cover rounded-lg border" />)}
-              <label className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> {photoEnCours === i ? "Envoi…" : "Photo de la pièce *"}
+              <label className="px-3 py-2 rounded-xl border-2 border-dashed border-ls-orange-300 bg-ls-orange-50 text-ls-orange-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer">{photoEnCours === i ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />} {photoEnCours === i ? "Envoi…" : "Photo de la pièce *"}
                 <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
-              <label className="px-3 py-2 rounded-lg bg-slate-50 text-slate-600 text-xs font-bold flex items-center gap-1 cursor-pointer"><Camera className="w-4 h-4" /> Étiquette / référence
+              <label className="px-3 py-2 rounded-xl border-2 border-dashed border-slate-200 bg-white text-slate-600 text-xs font-bold flex items-center gap-1.5 cursor-pointer"><Camera className="w-4 h-4" /> Étiquette / référence
                 <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(i, e.target.files[0])} /></label>
-              {d.lignes.length > 1 && <button onClick={() => maj({ lignes: d.lignes.filter((_, j) => j !== i) })} className="ml-auto text-red-600"><Trash2 className="w-4 h-4" /></button>}
+              {d.lignes.length > 1 && <button onClick={() => maj({ lignes: d.lignes.filter((_, j) => j !== i) })} aria-label="Retirer cette ligne" className="ml-auto inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-red-600 hover:bg-red-50 text-xs font-bold"><Trash2 className="w-4 h-4" /> Retirer</button>}
             </div>
           </Carte>
         );
       })}
       <datalist id="fournisseurs-pdr">{fournisseurs.map((f) => <option key={f} value={f} />)}</datalist>
-      <button onClick={() => maj({ lignes: [...d.lignes, ligneVide(presta)] })} className="w-full py-2.5 rounded-xl bg-white border-2 border-dashed border-slate-300 text-slate-700 font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Ajouter une ligne</button>
+      <button onClick={() => maj({ lignes: [...d.lignes, ligneVide(presta)] })} className="w-full py-3 rounded-2xl bg-white border-2 border-dashed border-ls-orange-300 text-ls-orange-700 hover:bg-ls-orange-50 font-black text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> {presta ? "Ajouter une prestation" : "Ajouter une pièce"}</button>
       {confirmer && materiel && <EditeurCompat a={confirmer} valideur materiels={fichesTech} initial={{ portee: "modele", modele: materiel.modele, statut: "validee_ls" }} onToast={onToast} onClose={() => setConfirmer(null)} />}
       {choixTicket && <SelecteurTicket entries={entries} sites={sites} immat={d.immat} onClose={() => setChoixTicket(false)} onChoisir={(e) => {
         maj({ ticketId: e.id, motifSansTicket: null, ...(!d.site && e.site ? { site: e.site } : {}), ...(!d.immat && e.camion ? { immat: getEngin(e.camion)?.id || e.camion } : {}), ...(!d.origine ? { origine: origineDuTicket(e) } : {}), ...(!d.chauffeur && e.chauffeur_nom ? { chauffeur: e.chauffeur_nom, chauffeurs: [e.chauffeur_nom] } : {}) });
@@ -527,7 +585,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         setScan(null);
       }} />}
       {posesProches.length > 0 && (
-        <Carte titre="⚠ Pose rapprochée sur ce matériel">
+        <Carte titre="Pose rapprochée sur ce matériel" Icone={AlertTriangle} classe={TEINTE.ambre} className="border-amber-200 bg-amber-50/40">
           {posesProches.map((p, k) => <p key={k} className={`text-xs ${p.sousGarantie ? "text-red-800 font-bold" : "text-amber-900"}`}>{textePoseRapprochee(p)}</p>)}
           <Champ label={posesProches.some((p) => p.sousGarantie) ? "Justification (réclamation garantie étudiée ?)" : "Justification du remplacement"} requis>
             <input value={d.justificationPoseRapprochee || ""} onChange={(e) => maj({ justificationPoseRapprochee: e.target.value })} className={classeChamp} />
@@ -536,29 +594,35 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
       )}
       {transfert && <FenetreTransfert dispo={transfert.dispo} versSite={d.site} demande={d.id} onToast={onToast} onClose={() => setTransfert(null)} />}
       {(rea.length > 0 || reachatServeur) && (
-        <Carte titre={`⚠ Achats précédents${troisiemeAchat(rea) ? " — 3e achat (Direction prévenue)" : ""}`}>
+        <Carte titre={`Achats précédents${troisiemeAchat(rea) ? " — 3e achat (Direction prévenue)" : ""}`} Icone={AlertTriangle} classe={TEINTE.ambre} className="border-amber-200 bg-amber-50/40">
           {rea.map((x, k) => <p key={k} className={`text-xs ${x.recents.length ? "text-red-800 font-bold" : "text-amber-900"}`}>{texteReachat(x)}{x.recents.length ? " · moins de 3 mois" : ""}</p>)}
           {reachatServeur && !rea.length && <p className="text-xs text-red-800 font-bold">Un achat de moins de 3 mois a été trouvé par le serveur (voir le message).</p>}
           {motifReachatRequis && <Champ label="Motif du réachat" requis><input value={d.motifReachat || ""} onChange={(e) => maj({ motifReachat: e.target.value })} className={classeChamp} /></Champ>}
         </Carte>
       )}
-      <Carte titre={`Devis / proformas${devisFourni(d) ? "" : " (obligatoire avant la validation de Mme Tano)"}`}>
-        {(d.devis || []).map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="text-sm text-ls-blue-700 font-bold flex items-center gap-1"><FileText className="w-4 h-4" /> {p.nom || "Devis"}</a>)}
-        <label className="mt-1 inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">+ Joindre un devis (PDF ou photo)<input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterDevis(e.target.files[0])} /></label>
+      <Carte titre={`Devis / proformas${devisFourni(d) ? ` (${(d.devis || []).length})` : " (obligatoire avant la validation de Mme Tano)"}`} Icone={FileText} classe={TEINTE.ciel}>
+        {(d.devis || []).length > 0 && <div className="flex flex-wrap gap-1.5">{(d.devis || []).map((p, k) => (
+          <a key={k} href={p.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 max-w-full rounded-lg bg-sky-50 border border-sky-100 px-2.5 py-1.5 text-xs font-bold text-sky-900"><FileText className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{p.nom || "Devis"}</span></a>
+        ))}</div>}
+        <label className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-sky-200 px-3 py-3 text-sm font-bold text-sky-800 cursor-pointer hover:bg-sky-50"><Plus className="w-4 h-4" /> Joindre un devis (PDF ou photo)<input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterDevis(e.target.files[0])} /></label>
       </Carte>
       {doublons.length > 0 && (
-        <Carte titre="⚠ Pièce déjà demandée pour ce matériel">
+        <Carte titre="Pièce déjà demandée pour ce matériel" Icone={AlertTriangle} classe={TEINTE.ambre} className="border-amber-200 bg-amber-50/40">
           <p className="text-xs text-amber-900 mb-1">{doublons.map((x) => `${x.ligne} (${x.demande}, ${STATUTS[x.statut]?.nom})`).join(" ; ")}</p>
           <Champ label="Justification du doublon" requis><input value={d.justificationDoublon} onChange={(e) => maj({ justificationDoublon: e.target.value })} className={classeChamp} /></Champ>
         </Carte>
       )}
-      <div className="rounded-xl bg-white border-2 border-slate-200 p-3 text-sm flex justify-between"><span>Total estimé</span><b>{formatF(totalDemande(dd))}</b></div>
-      {problemes.length > 0 && <p className="text-xs text-red-700">{problemes[0]}{problemes.length > 1 ? ` (+${problemes.length - 1})` : ""}</p>}
-      <div className="grid grid-cols-2 gap-2">
-        <button disabled={envoi || !d.site || !d.immat} onClick={() => enregistrer(false)} className="py-3 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-50 font-bold text-sm">Enregistrer le brouillon</button>
-        <button disabled={envoi || problemes.length > 0 || (posesProches.length > 0 && String(d.justificationPoseRapprochee || "").trim().length < 4) || (doublons.length > 0 && d.justificationDoublon.trim().length < 4) || (motifReachatRequis && String(d.motifReachat || "").trim().length < 4)} onClick={() => enregistrer(true)} className="py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Soumettre"}</button>
+      <div className="rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-4 py-3 flex items-center gap-3 shadow-md">
+        <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><Wallet className="w-5 h-5" /></span>
+        <div className="flex-1 min-w-0"><div className="text-[11px] font-bold uppercase tracking-wide text-white/80">Total estimé</div><div className="text-xs text-white/80">{d.lignes.length} ligne{d.lignes.length > 1 ? "s" : ""}{d.urgence !== "normale" ? ` · ${URGENCES[d.urgence]}` : ""}</div></div>
+        <ValeurAjustee className="text-xl font-black">{formatF(totalDemande(dd))}</ValeurAjustee>
       </div>
-      <p className="text-[11px] text-slate-500">À la soumission, la même demande (même numéro) apparaît dans la Caisse sans ressaisie et suit le circuit : {ETAPES.filter((e) => etapes.includes(e.niveau)).map((e) => (e.qui === "superviseur" ? "superviseur choisi" : e.label)).join(" → ")}. Aucun achat ni paiement avant l'accord final.{d.wave ? ` Paiement Wave au ${d.wave}.` : ""}</p>
+      {problemes.length > 0 && <p className="flex gap-1.5 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-bold text-red-700"><AlertTriangle className="w-4 h-4 shrink-0" /><span>{problemes[0]}{problemes.length > 1 ? ` (+${problemes.length - 1} autre${problemes.length > 2 ? "s" : ""})` : ""}</span></p>}
+      <div className="grid grid-cols-2 gap-2">
+        <button disabled={envoi || !d.site || !d.immat} onClick={() => enregistrer(false)} className="py-3 rounded-xl bg-white border-2 border-slate-200 text-slate-700 disabled:opacity-50 font-bold text-sm flex items-center justify-center gap-1.5"><Save className="w-4 h-4" /> Brouillon</button>
+        <button disabled={envoi || problemes.length > 0 || (posesProches.length > 0 && String(d.justificationPoseRapprochee || "").trim().length < 4) || (doublons.length > 0 && d.justificationDoublon.trim().length < 4) || (motifReachatRequis && String(d.motifReachat || "").trim().length < 4)} onClick={() => enregistrer(true)} className="py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm shadow-md disabled:shadow-none flex items-center justify-center gap-1.5">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}{envoi ? "Envoi…" : "Soumettre"}</button>
+      </div>
+      <p className="flex gap-1.5 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-[11px] text-slate-600"><Info className="w-3.5 h-3.5 shrink-0 mt-px text-slate-400" /><span>À la soumission, la même demande (même numéro) apparaît dans la Caisse sans ressaisie et suit le circuit : {ETAPES.filter((e) => etapes.includes(e.niveau)).map((e) => (e.qui === "superviseur" ? "superviseur choisi" : e.label)).join(" → ")}. Aucun achat ni paiement avant l'accord final.{d.wave ? ` Paiement Wave au ${d.wave}.` : ""}</span></p>
     </div>
   );
 }
