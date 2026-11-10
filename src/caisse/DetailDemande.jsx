@@ -3,7 +3,8 @@ import Select from "../Select";
 import Tableau from "../Tableau";
 import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare, Wallet, MapPin, CalendarDays, Truck, AlertTriangle, Repeat, ExternalLink, Inbox, Paperclip,
-  User, UserCheck, Smartphone, Layers, Store, Flag, ShieldAlert, ListChecks, ClipboardList, Camera, History, Users } from "lucide-react";
+  User, UserCheck, Smartphone, Layers, Store, Flag, ShieldAlert, ListChecks, ClipboardList, Camera, History, Users,
+  Image as ImageIcone, Utensils, Wrench, XCircle, Ban, Undo2 } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { EnTeteFiche, EtapeFrise, Frise, GrilleInfos, HistoriqueFiche } from "../vuesFiche";
 import {
@@ -20,7 +21,7 @@ import { messageErreur } from "../session";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
 import { iconeArticle } from "../IconeArticle";
 import { getEngin } from "../data/parc";
-import { EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure, BoutonPdf } from "./ui";
+import { IconeType, EtiquetteEtat, couleurEtat, Carte, Champ, Fenetre, Visionneuse, classeChamp, nomsDesRoles, formatDateHeure, BoutonPdf } from "./ui";
 import { exporterFicheDemande } from "./pdf";
 import EncadreRefus from "../EncadreRefus";
 import { EncadreAValider, BoutonDecision } from "../EncadreValidation";
@@ -76,6 +77,10 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     ...(d.recu?.photoArticles ? [{ ...d.recu.photoArticles, label: "Articles achetés" }] : []),
   ];
   const chauffeurs = chauffeursDemande(d);
+  // Habillage de la fiche (v293, demande de David du 10/11/2026) : icône de la nature et avancement (circuit, paiement, reçu, justificatif)
+  const IconeNature = iconeNature(t.icon);
+  const etapesTotal = (d.circuit || []).length + 3;
+  const etapesFaites = (d.circuit || []).filter((s) => s.fait).length + (d.paiement ? 1 : 0) + (aRecuPaiement(d) ? 1 : 0) + (aJustificatif(d) ? 1 : 0);
   // Icône de couleur devant chaque information (v284, demande de David du 10/11/2026)
   const I = (Icone, teinte) => ({ Icone, classe: TEINTES_ETAPES[teinte] });
   const info = [
@@ -96,15 +101,29 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         <div className="rounded-2xl px-4 py-3 text-sm font-black text-white shadow-md flex items-center gap-2" style={{ backgroundColor: COULEUR_ALERTE_MAINTENANCE }}><AlertTriangle className="w-5 h-5 shrink-0" />{TEXTE_ALERTE_MAINTENANCE}</div>
       )}
       {/* En-tête de la fiche (habillage du 09/11/2026) : mêmes informations qu'avant */}
-      <EnTeteFiche Icone={Wallet} surTitre={d.typeNom || t.nom} numero={d.num} montant={formatF(d.total)} montantLibelle="Total" couleur={couleur}
+      <EnTeteFiche Icone={IconeNature} surTitre={d.typeNom || t.nom} numero={d.num} montant={formatF(d.total)} montantLibelle="Total" couleur={couleur}
         etiquette={<EtiquetteEtat d={d} className="text-xs" />} titre={d.objet}
-        meta={[<span key="s" className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" />{d.site}</span>, <span key="d" className="inline-flex items-center gap-1"><CalendarDays className="w-3 h-3" />{formatDate(d.date)}</span>, d.service]}>
+        meta={[<span key="s" className="inline-flex items-center gap-1"><MapPin className="w-3 h-3 text-rose-600" />{d.site}</span>, <span key="d" className="inline-flex items-center gap-1"><CalendarDays className="w-3 h-3 text-sky-600" />{formatDate(d.date)}</span>,
+          d.service && <span key="v" className="inline-flex items-center gap-1"><Layers className="w-3 h-3 text-indigo-600" />{d.service}</span>,
+          d.mode && <span key="m" className="inline-flex items-center gap-1"><Wallet className="w-3 h-3 text-violet-600" />{d.mode}</span>,
+          d.benef && <span key="b" className="inline-flex items-center gap-1"><User className="w-3 h-3 text-teal-600" />{d.benef}</span>]}>
+        {etapesTotal > 0 && d.statut !== "annule" && (
+          <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-600"><span>Avancement de la demande</span><span className="tabular-nums">{etapesFaites} / {etapesTotal} étapes</span></div>
+            <div className="mt-1 h-2 rounded-full bg-white ring-1 ring-slate-200 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.round((etapesFaites / etapesTotal) * 100)}%`, backgroundColor: d.statut === "refuse" ? "#DC2626" : couleur }} /></div>
+          </div>
+        )}
         {chauffeurs.length > 0 && <div className="text-sm flex items-center gap-1.5"><Truck className="w-4 h-4 text-slate-500 shrink-0" />{chauffeurs.length > 1 ? "Chauffeurs" : "Chauffeur"} : <b>{chauffeurs.join(", ")}</b></div>}
         {e && <div className="text-sm flex items-start gap-1.5 rounded-xl bg-ls-orange-50 border border-ls-orange-200 text-ls-orange-900 px-3 py-2"><Clock className="w-4 h-4 mt-0.5 shrink-0" /><span>En attente de : <b>{e.label}</b> — {nomsDesRoles(e, utilisateurs)}</span></div>}
-        {d.statut === "refuse" && d.refus && <div className="text-sm"><b>{paiementRefuse(d) ? "Paiement refusé" : "Motif du refus"} :</b> {d.refus.motif}{paiementRefuse(d) ? " — à corriger puis renvoyer" : ""}</div>}
+        {d.statut === "refuse" && d.refus && (
+          <div className="flex gap-2 rounded-xl bg-red-50 border border-red-200 border-l-4 border-l-red-500 px-3 py-2 text-sm text-red-900">
+            {paiementRefuse(d) ? <Undo2 className="w-4 h-4 shrink-0 mt-0.5" /> : <XCircle className="w-4 h-4 shrink-0 mt-0.5" />}
+            <span className="min-w-0"><b>{paiementRefuse(d) ? "Paiement refusé" : "Motif du refus"} :</b> {d.refus.motif}{paiementRefuse(d) ? " — à corriger puis renvoyer" : ""}{d.refus.by?.nom ? <span className="block text-xs text-red-700/80">{d.refus.by.nom}{d.refus.at ? ` · ${formatDateHeure(d.refus.at)}` : ""}</span> : null}</span>
+          </div>
+        )}
         {d.statut === "attente" && fournisseurManquant(d) && (
-          <div className="text-sm font-bold text-red-700">
-            Fournisseur manquant : validation bloquée. Le demandeur (ou la DG) doit modifier la demande pour l’indiquer.
+          <div className="flex gap-2 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-sm font-bold text-red-700">
+            <Store className="w-4 h-4 shrink-0 mt-0.5" /><span>Fournisseur manquant : validation bloquée. Le demandeur (ou la DG) doit modifier la demande pour l’indiquer.</span>
           </div>
         )}
         {sansRecuEnAttente(d) && (
@@ -117,7 +136,11 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           </div>
         )}
         {d.justificatif?.sansRecu && d.justificatif.validation === "validee" && <div className="text-xs text-emerald-800">Sans reçu validé par {d.justificatif.validePar?.nom} — {d.justificatif.motif}</div>}
-        {d.statut === "annule" && d.annulation && <div className="text-sm">Annulée par {d.annulation.by?.nom}{d.annulation.motif ? ` · ${d.annulation.motif}` : ""}</div>}
+        {d.statut === "annule" && d.annulation && (
+          <div className="flex gap-2 rounded-xl bg-violet-50 border border-violet-200 border-l-4 border-l-violet-600 px-3 py-2 text-sm text-violet-900">
+            <Ban className="w-4 h-4 shrink-0 mt-0.5" /><span className="min-w-0">Annulée par <b>{d.annulation.by?.nom}</b>{d.annulation.motif ? ` : ${d.annulation.motif}` : ""}</span>
+          </div>
+        )}
         {d.statut === "valide" && (acomptesDe(d).length > 0 || recusDe(d).length > 0) && (
           <div className="rounded-2xl border p-3 space-y-2" style={{ borderColor: "#B05CE066", backgroundColor: "#B05CE00F" }}>
             <div className="h-2 rounded-full bg-white overflow-hidden ring-1 ring-purple-100"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style={{ width: `${d.total ? Math.min(100, (montantPaye(d) / d.total) * 100) : 0}%` }} /></div>
@@ -132,13 +155,13 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
                 {acomptesDe(d).map((a, i) => (
                   <div key={a.id || i} className="text-xs bg-white rounded-xl border border-slate-200 border-l-4 border-l-purple-400 px-2.5 py-1.5">
                     <b>{i + 1}. {String(a.date || "").split("-").reverse().join("/")} · {formatF(a.montant)}</b> · {a.mode}{a.ref ? ` · réf. ${a.ref}` : ""} · {a.by?.nom}{a.solde ? " · solde" : ""}
-                    <div className="flex flex-wrap gap-1.5 mt-0.5">{(a.recus || []).length ? a.recus.map((r, k) => <a key={k} href={r.url} target="_blank" rel="noreferrer" className="text-ls-blue-700 font-bold underline">{r.pdf ? "📄" : "🖼"} Reçu {k + 1}</a>) : <span className="text-amber-700 font-bold">Reçu à joindre</span>}</div>
+                    <div className="flex flex-wrap gap-1.5 mt-0.5">{(a.recus || []).length ? a.recus.map((r, k) => <a key={k} href={r.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ls-blue-700 font-bold underline">{r.pdf ? <FileText className="w-3.5 h-3.5" /> : <ImageIcone className="w-3.5 h-3.5" />} Reçu {k + 1}</a>) : <span className="text-amber-700 font-bold">Reçu à joindre</span>}</div>
                   </div>
                 ))}
               </div>
             )}
             {recusDe(d).length > 0 && (
-              <div className="text-xs"><b>Reçus de paiement ({recusDe(d).length}) :</b> {recusDe(d).map((r, k) => <a key={r.id || k} href={r.photo?.url} target="_blank" rel="noreferrer" className="ml-1.5 text-ls-blue-700 font-bold underline">{r.photo?.pdf ? "📄" : "🖼"} {r.photo?.nom || `Reçu ${k + 1}`}</a>)}</div>
+              <div className="text-xs"><b>Reçus de paiement ({recusDe(d).length}) :</b> {recusDe(d).map((r, k) => <a key={r.id || k} href={r.photo?.url} target="_blank" rel="noreferrer" className="ml-1.5 inline-flex items-center gap-1 text-ls-blue-700 font-bold underline">{r.photo?.pdf ? <FileText className="w-3.5 h-3.5" /> : <ImageIcone className="w-3.5 h-3.5" />} {r.photo?.nom || `Reçu ${k + 1}`}</a>)}</div>
             )}
           </div>
         )}
@@ -149,18 +172,18 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
           </div>
         )}
         {estDemandeMaintenance(d) && d.sansProforma && !estRepriseMaintenance(d) && (
-          <div className="text-sm"><b className="text-orange-700">Sans proforma</b>{d.motifSansProforma ? ` — motif : ${d.motifSansProforma}` : ""}</div>
+          <div className="flex gap-2 rounded-xl bg-orange-50 border border-orange-200 px-3 py-2 text-sm text-orange-900"><FileText className="w-4 h-4 shrink-0 mt-0.5" /><span><b>Sans proforma</b>{d.motifSansProforma ? ` — motif : ${d.motifSansProforma}` : ""}</span></div>
         )}
         {manque.length > 0 && (
-          <div className="text-sm font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>
+          <div className="flex gap-2 rounded-xl bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 px-3 py-2 text-sm font-bold text-amber-900"><Paperclip className="w-4 h-4 shrink-0 mt-0.5" /><span>À joindre : {manque.join(" et ")}</span></div>
         )}
       </EnTeteFiche>
 
       {d.infos?.echanges?.length > 0 && <EchangesInfos d={d} onZoom={setZoom} />}
       {estRepriseMaintenance(d) && <OrigineMaintenance o={d.origine} onZoom={setZoom} />}
       {d.origine?.type === "lot_rations" && (
-        <a href="/?module=pointage" className="flex items-start gap-2 rounded-2xl bg-ls-blue-50 border border-ls-blue-200 shadow-sm p-3 text-sm font-bold text-ls-blue-800"><ExternalLink className="w-4 h-4 mt-0.5 shrink-0" />
-          🍽 Lot de rations : le reçu sur site, les émargements et le reliquat se suivent dans Pointage &gt; Rations &gt; Remise sur site.
+        <a href="/?module=pointage" className="flex items-start gap-2 rounded-2xl bg-ls-blue-50 border border-ls-blue-200 shadow-sm p-3 text-sm font-bold text-ls-blue-800"><Utensils className="w-4 h-4 mt-0.5 shrink-0" />
+          Lot de rations : le reçu sur site, les émargements et le reliquat se suivent dans Pointage &gt; Rations &gt; Remise sur site.
         </a>
       )}
       {d.repetition?.achats?.length > 0 && (
@@ -185,8 +208,8 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
         </div>
       )}
       {d.origine?.pdr && d.statut === "attente" && (
-        <a href={`/?module=maintenance&vue=pieces&pdr=${encodeURIComponent(d.origine.pdr)}`} className="flex items-start gap-2 rounded-2xl bg-ls-blue-50 border border-ls-blue-200 shadow-sm p-3 text-sm font-bold text-ls-blue-800"><ExternalLink className="w-4 h-4 mt-0.5 shrink-0" />
-          🔧 Ouvrir la demande d'achat {d.origine.pdr} dans la Maintenance (ticket de la panne, renvoi pour correction…)
+        <a href={`/?module=maintenance&vue=pieces&pdr=${encodeURIComponent(d.origine.pdr)}`} className="flex items-start gap-2 rounded-2xl bg-ls-blue-50 border border-ls-blue-200 shadow-sm p-3 text-sm font-bold text-ls-blue-800"><Wrench className="w-4 h-4 mt-0.5 shrink-0" />
+          Ouvrir la demande d'achat {d.origine.pdr} dans la Maintenance (ticket de la panne, renvoi pour correction…)
         </a>
       )}
       {accordFinalPdrReserve(d, utilisateur) && (
@@ -230,7 +253,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             );
           })}
           <Etape n={(d.circuit || []).length + 1} etat={d.paiement ? "fait" : d.statut === "valide" ? "encours" : ""} titre="Paiement"
-            qui={`${d.executantNom || ""} · ${d.mode || ""}`}
+            qui={[d.executantNom, d.mode].filter(Boolean).join(" · ")}
             detail={d.paiement ? `Payé par ${d.paiement.by?.nom || "—"} · ${formatDateHeure(d.paiement.at)}${d.paiement.ref ? ` · réf. ${d.paiement.ref}` : ""}` : ""} />
           <Etape n={(d.circuit || []).length + 2} etat={aRecuPaiement(d) ? "fait" : d.paiement && d.statut === "valide" ? "encours" : ""}
             titre="Reçu de paiement (caisse)" qui={aRecuPaiement(d) ? "" : "reçu, ou preuve de transfert Wave / bancaire"}
@@ -267,7 +290,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
 
       <Carte titre={`Détail (${(d.lignes || []).length} ligne${(d.lignes || []).length > 1 ? "s" : ""})`} Icone={Receipt} classe={TEINTES_ETAPES.orange}>
         {/* Tableau commun (v276) : en-tête, lignes alternées, défilement sur téléphone */}
-        <Tableau lignes={d.lignes || []} cle={(l, i) => i} vide="Aucune ligne." largeurMin={avecEngins ? 420 : 300}
+        <Tableau lignes={d.lignes || []} cle={(l, i) => i} vide="Aucune ligne." largeurMin={avecEngins ? 300 : 260}
           colonnes={[
             { titre: "Libellé", rendu: (l) => (
               <>
@@ -276,10 +299,15 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
                 {l.wave && <span className="block text-xs text-slate-500">N° Wave : <b className="font-mono text-slate-700">{l.wave}</b></span>}
               </>
             ) },
-            ...(avecEngins ? [{ titre: "Immatriculation", rendu: (l) => <span className="font-mono text-xs whitespace-nowrap">{enginDeLigne(l) || "—"}</span> }] : []),
+            ...(avecEngins ? [{ titre: "Immatriculation", rendu: (l) => (enginDeLigne(l) ? <span className="inline-flex items-center gap-1 rounded-md bg-ls-blue-50 text-ls-blue-800 px-1.5 py-0.5 font-mono text-xs font-bold whitespace-nowrap"><Truck className="w-3 h-3" />{enginDeLigne(l)}</span> : <span className="text-slate-400">—</span>) }] : []),
             { titre: "Montant", classe: "text-right", rendu: (l) => <span className="whitespace-nowrap font-semibold">{formatF(l.mt)}</span> },
           ]} />
-        {d.frais > 0 && <div className="flex items-center justify-between gap-2 px-2.5 text-sm text-slate-500"><span>Frais de transfert</span><span className="whitespace-nowrap">{formatF(d.frais)}</span></div>}
+        {d.frais > 0 && (
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Lignes</div><div className="font-black text-sm whitespace-nowrap">{formatF(Number(d.total || 0) - Number(d.frais || 0))}</div></div>
+            <div className="rounded-xl bg-sky-50 border border-sky-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase tracking-wide text-sky-700">Frais de transfert</div><div className="font-black text-sm whitespace-nowrap text-sky-900">{formatF(d.frais)}</div></div>
+          </div>
+        )}
         <div className="flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black px-3 py-3 shadow-md"><span>Total à décaisser</span><span className="text-base whitespace-nowrap">{formatF(d.total)}</span></div>
       </Carte>
 
@@ -334,6 +362,13 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
     </div>
   );
+}
+
+/** Icône de la nature de la demande dans l'en-tête (composant stable par nom d'icône) */
+const ICONES_NATURE = new Map();
+function iconeNature(nom) {
+  if (!ICONES_NATURE.has(nom)) ICONES_NATURE.set(nom, function IconeNatureDemande(p) { return <IconeType nom={nom} {...p} />; });
+  return ICONES_NATURE.get(nom);
 }
 
 /** Ligne « pièce » : icône de la pièce (pas de photo par ligne) et libellé */
