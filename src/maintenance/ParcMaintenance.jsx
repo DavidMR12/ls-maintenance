@@ -11,9 +11,12 @@ import {
   LayoutDashboard, ClipboardCheck, AlertTriangle, ShieldAlert, CircleDot, Droplets, ShoppingCart, ClipboardList, PackageCheck, Bell, History,
   ChevronLeft, Loader2, Check, X, Plus, Camera, Gauge, FileText, UserX, Truck,
   Clock, MessageSquare, Stethoscope, RefreshCw, BadgeCheck, LogOut, Hourglass, UserCheck, Wrench,
+  Filter, Layers, Building2, Activity, Users, ListChecks, PenLine, History as Releve, CalendarDays, MapPin, Siren,
 } from "lucide-react";
+import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
+import { Champ as ChampI, Banniere, Bloc, ChoixBoutons, CaseConfirmation, initiales } from "../hse/habillageHse";
 import { messageErreur } from "../session";
-import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
+import { Carte, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
 import SignaturePad from "../SignaturePad";
 import { ENGINS } from "../data/parc";
 import {
@@ -41,6 +44,8 @@ async function lancer(onToast, type, data, message, ops = false) {
   try { const r = await (ops ? commandeOps : commandeMnt)(type, data); if (message) onToast("✅ " + message); return r || true; }
   catch (e) { onToast("❌ " + messageErreur(e), "err"); return false; }
 }
+const couleurTaux = (t) => (t >= 80 ? "bg-emerald-500" : t >= 50 ? "bg-amber-400" : "bg-red-500");
+const texteTaux = (t) => (t >= 80 ? "text-emerald-700" : t >= 50 ? "text-amber-700" : "text-red-700");
 const categorieDe = (famille) => (famille === "CHANTIER" ? "engin" : ["VL", "MOTOS"].includes(famille) ? "liaison" : famille === "ATTELAGES" ? "attelage" : "camion");
 export const CATEGORIES_MATERIEL = { camion: "Camions", engin: "Engins", liaison: "Véhicules de liaison" };
 
@@ -159,26 +164,43 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
   return (
     <div className="p-4 space-y-3 max-w-5xl mx-auto">
       <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
-      <h2 className="text-xl font-black text-ls-blue-700">Disponibilité du parc</h2>
-      <div className="grid grid-cols-2 gap-2">
-        <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site">
-          <option value="">Tous les sites</option>{[...sites, HORS_SITE, "Non affecté"].map((s) => <option key={s} value={s}>{s}</option>)}
-        </Select>
-        <Select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={classeChamp} aria-label="Catégorie">
-          <option value="">Tous les matériels</option>{Object.entries(CATEGORIES_MATERIEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </Select>
-      </div>
+      <EnTetePage Icone={LayoutDashboard} titre="Disponibilité du parc" sousTitre="État des matériels par site, pannes et saisies des dernières 24 h" />
+      <Bloc Icone={Filter} titre="Filtres" teinte="ardoise">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <ChampI label="Site">
+            <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site">
+              <option value="">Tous les sites</option>{[...sites, HORS_SITE, "Non affecté"].map((s) => <option key={s} value={s}>{s}</option>)}
+            </Select>
+          </ChampI>
+          <ChampI label="Catégorie de matériel" Icone={Layers} teinte="orange">
+            <Select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={classeChamp} aria-label="Catégorie">
+              <option value="">Tous les matériels</option>{Object.entries(CATEGORIES_MATERIEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </Select>
+          </ChampI>
+        </div>
+      </Bloc>
       {!parc.length ? (
         <Carte titre="Parc à initialiser">
           <p className="text-sm text-slate-600 mb-2">Aucun matériel enregistré. Le parc part du registre des engins, chaque matériel à l'état « à confirmer » ; son site est celui de son affectation dans les Opérations.</p>
           {peutInit && <button disabled={init} onClick={initialiser} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{init ? "Initialisation…" : "Initialiser le parc depuis le registre"}</button>}
         </Carte>
       ) : (
-        <div className="rounded-xl bg-ls-blue-700 text-white p-3 flex items-center justify-between">
-          <div><div className="text-[11px] font-bold uppercase opacity-80">{site || "Tous les sites"}</div><div className="text-2xl font-black">{ops} / {total} opérationnels</div>
-            {(sousTraitants > 0 || (nonDeclares > 0 && !site)) && <div className="text-[11px] opacity-90">{sousTraitants ? `dont ${sousTraitants} sous-traitant(s)` : ""}{sousTraitants && nonDeclares && !site ? " · " : ""}{nonDeclares && !site ? `${nonDeclares} matériel(s) non déclaré(s) sur un site par les Opérations (non comptés)` : ""}</div>}</div>
-          <div className="text-3xl font-black">{total ? String(Math.round((ops / total) * 1000) / 10).replace(".", ",") : 0} %</div>
-        </div>
+        <Bandeau>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-white/80 flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{site || "Tous les sites"}</div>
+              <div className="text-xl font-black leading-tight">{ops} / {total} opérationnels</div>
+            </div>
+            <div className="text-4xl font-black leading-none whitespace-nowrap">{total ? String(Math.round((ops / total) * 1000) / 10).replace(".", ",") : 0} %</div>
+          </div>
+          <div className="h-2.5 rounded-full bg-white/20 overflow-hidden"><div className="h-full rounded-full bg-white" style={{ width: `${total ? (ops / total) * 100 : 0}%` }} /></div>
+          <div className="grid grid-cols-3 gap-2">
+            <ChiffreBandeau libelle="Opérationnels" valeur={ops} />
+            <ChiffreBandeau libelle="Autres états" valeur={total - ops} alerte={total - ops > 0 && ops / (total || 1) < 0.5} />
+            <ChiffreBandeau libelle="Sites" valeur={declares.length} sous={sousTraitants ? `${sousTraitants} sous-traitant(s)` : undefined} />
+          </div>
+          {nonDeclares > 0 && !site && <div className="text-[11px] text-white/85 leading-snug">{nonDeclares} matériel(s) non déclaré(s) sur un site par les Opérations (non comptés)</div>}
+        </Bandeau>
       )}
       {session && (session.roleCaisse === "DG" || session.support || estResponsableMnt(session, cfgOps) || (cfgOps?.superviseurs || []).some((s) => s.uid === session.uid)) && (
         <AnomaliesDG parc={parc} onToast={onToast} dg={session.roleCaisse === "DG" || session.support} peutResoudre={(a) => !!session && (estResponsableMnt(session, cfgOps) || peutSaisirSite(session, cfgOps, a.site))} />
@@ -187,15 +209,24 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
         {cartes.map((c) => {
           const a = activite24h(activite, c.site, maintenant);
           return (
-            <button key={c.site} onClick={() => setDetail(c.site)} className="text-left rounded-xl bg-white border-2 border-slate-200 p-3 space-y-1.5">
-              <div className="flex items-center justify-between"><b className="uppercase text-ls-blue-800">{c.site}</b><span className="text-sm font-black">{String(c.taux).replace(".", ",")} %</span></div>
-              <div className="text-lg font-black">{c.etats.operationnel} / {c.total} opérationnels{c.sousTraitants ? <span className="text-xs font-bold text-slate-500"> (dont {c.sousTraitants} sous-traitant{c.sousTraitants > 1 ? "s" : ""})</span> : null}</div>
-              {c.site === "Non affecté" && <div className="text-[11px] font-bold text-amber-700">Pas d'affectation dans les Opérations : non comptés dans le total</div>}
-              <div className="flex flex-wrap gap-1">{ORDRE_ETATS.filter((e) => e !== "operationnel" && c.etats[e]).map((e) => <span key={e} className="text-[11px]"><Pastille etat={e} petit /> {c.etats[e]}</span>)}</div>
-              <div className="text-[11px] text-slate-600">
-                {c.pannesActives} panne(s) active(s){c.attentePanne ? ` · ${c.attentePanne} en attente de pièce (panne)` : ""}{c.plus48 ? ` · ${c.plus48} immobilisé(s) > 48 h` : ""}{photosRouges(c.site) ? ` · ${photosRouges(c.site)} dossier(s) photo rouge` : ""}
+            <button key={c.site} onClick={() => setDetail(c.site)} className="text-left rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-md hover:border-ls-blue-200 transition-shadow p-3 space-y-2">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-ls-blue-100 text-ls-blue-700 flex items-center justify-center shrink-0"><Building2 className="w-5 h-5" /></span>
+                <b className="flex-1 min-w-0 uppercase text-ls-blue-800 break-words leading-tight">{c.site}</b>
+                <span className={`text-lg font-black whitespace-nowrap ${texteTaux(c.taux)}`}>{String(c.taux).replace(".", ",")} %</span>
               </div>
-              <div className="text-[11px] text-slate-600">{a.total ? `Saisies 24 h : ${a.total} (${a.creations} créations, ${a.misesAJour} mises à jour, ${a.ras} RAS) · ${a.materiels} matériel(s) · dernière ${formatDateHeure(a.derniere)}` : <b className="text-amber-700">Absence de saisie sur 24 h</b>}</div>
+              <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${couleurTaux(c.taux)}`} style={{ width: `${Math.min(100, c.taux || 0)}%` }} /></div>
+              <div className="text-sm font-black text-slate-800">{c.etats.operationnel} / {c.total} opérationnels{c.sousTraitants ? <span className="text-xs font-bold text-slate-500"> (dont {c.sousTraitants} sous-traitant{c.sousTraitants > 1 ? "s" : ""})</span> : null}</div>
+              {c.site === "Non affecté" && <div className="text-[11px] font-bold text-amber-700">Pas d'affectation dans les Opérations : non comptés dans le total</div>}
+              {ORDRE_ETATS.some((e) => e !== "operationnel" && c.etats[e]) && <div className="flex flex-wrap gap-1.5">{ORDRE_ETATS.filter((e) => e !== "operationnel" && c.etats[e]).map((e) => <span key={e} className="inline-flex items-center gap-1 rounded-full bg-slate-100 pl-1 pr-2 py-0.5 text-[11px] font-bold text-slate-700"><span className="w-2.5 h-2.5 rounded-full" style={{ background: ETATS[e]?.couleur || "#999" }} />{c.etats[e]} {ETATS[e]?.nom || e}</span>)}</div>}
+              <div className={`flex items-start gap-1.5 text-[11px] rounded-lg px-2 py-1.5 ${c.pannesActives || c.plus48 ? "bg-red-50 text-red-800" : "bg-slate-50 text-slate-600"}`}>
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
+                <span className="min-w-0">{c.pannesActives} panne(s) active(s){c.attentePanne ? ` · ${c.attentePanne} en attente de pièce (panne)` : ""}{c.plus48 ? ` · ${c.plus48} immobilisé(s) > 48 h` : ""}{photosRouges(c.site) ? ` · ${photosRouges(c.site)} dossier(s) photo rouge` : ""}</span>
+              </div>
+              <div className="flex items-start gap-1.5 text-[11px] text-slate-600">
+                <Activity className={`w-3.5 h-3.5 shrink-0 mt-px ${a.total ? "text-emerald-600" : "text-amber-600"}`} />
+                <span className="min-w-0">{a.total ? `Saisies 24 h : ${a.total} (${a.creations} créations, ${a.misesAJour} mises à jour, ${a.ras} RAS) · ${a.materiels} matériel(s) · dernière ${formatDateHeure(a.derniere)}` : <b className="text-amber-700">Absence de saisie sur 24 h</b>}</span>
+              </div>
             </button>
           );
         })}
@@ -305,11 +336,14 @@ function FenetreSortie({ m, site, onToast, onClose }) {
   const [envoi, setEnvoi] = useState(false);
   return (
     <Fenetre titre={`Sortir ${m.immat} de ${site}`} onClose={onClose}>
-      <p className="text-xs text-slate-600 mb-2">Le matériel passe « Non affecté » : il ne compte plus dans le parc ni dans les immobilisations de {site}. Son état, ses pannes et son historique restent. Un matériel affecté à ce site dans les Opérations se sort par Opérations &gt; Affectations (refusé ici).</p>
-      <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder="ex. pas sur ce site, rattaché par erreur à une panne" /></Champ>
+      <div className="flex gap-2 rounded-2xl bg-red-50 border border-red-200 p-3 mb-3 text-xs text-red-900">
+        <LogOut className="w-4 h-4 shrink-0 mt-0.5" />
+        <span>Le matériel passe « Non affecté » : il ne compte plus dans le parc ni dans les immobilisations de {site}. Son état, ses pannes et son historique restent. Un matériel affecté à ce site dans les Opérations se sort par Opérations &gt; Affectations (refusé ici).</span>
+      </div>
+      <ChampI label="Motif" requis className="mb-3"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder="ex. pas sur ce site, rattaché par erreur à une panne" /></ChampI>
       <button disabled={motif.trim().length < 4 || envoi}
         onClick={async () => { setEnvoi(true); if (await lancer(onToast, "sortirMaterielDuSite", { immat: m.immat, motif }, `${m.immat} sorti de ${site}`)) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Sortir du site"}</button>
+        className="w-full py-3 rounded-xl bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}{envoi ? "Envoi…" : "Sortir du site"}</button>
     </Fenetre>
   );
 }
@@ -322,13 +356,20 @@ function FenetreEtat({ m, onToast, onClose }) {
   const possibles = ORDRE_ETATS.filter((e) => e !== "a_confirmer" && e !== m.etat && !(e === "operationnel" && RETOUR_ATTESTE.some((x) => x === m.etat || (m.episode?.motifs || []).some((y) => y.etat === x))));
   return (
     <Fenetre titre={`${m.immat} — changer l'état`} onClose={onClose}>
-      <p className="text-xs text-slate-600 mb-2">État actuel : <Pastille etat={m.etat} petit />. Une panne se déclare de préférence par « Déclarer une panne » (fiche complète).</p>
-      <Champ label="Nouvel état" requis><Select value={etat} onChange={(e) => setEtat(e.target.value)} className={classeChamp}><option value="">Choisir…</option>{possibles.map((e) => <option key={e} value={e}>{ETATS[e].nom}</option>)}</Select></Champ>
-      <Champ label="Motif" requis={estIndisponible(etat)}><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder={etat === "attente_piece" ? "Pièce attendue (nom ou référence provisoire)" : ""} /></Champ>
-      <Champ label="Heure réelle"><input type="datetime-local" value={heure} onChange={(e) => setHeure(e.target.value)} className={classeChamp} /></Champ>
+      <div className="flex items-center gap-2 rounded-2xl bg-slate-50 border border-slate-200 p-3 mb-3">
+        <span className="w-9 h-9 rounded-xl bg-ls-blue-100 text-ls-blue-700 flex items-center justify-center shrink-0"><Truck className="w-5 h-5" /></span>
+        <div className="flex-1 min-w-0 text-xs text-slate-600">État actuel <span className="ml-1"><Pastille etat={m.etat} petit /></span><div className="text-[11px] text-slate-500 mt-0.5">Une panne se déclare de préférence par « Déclarer une panne » (fiche complète).</div></div>
+      </div>
+      <div className="space-y-3 mb-3">
+        <ChampI label="Nouvel état" requis Icone={RefreshCw} teinte="bleu">
+          <ChoixBoutons options={possibles.map((e) => [e, ETATS[e].nom])} value={etat} onChange={setEtat} colonnes={2} />
+        </ChampI>
+        <ChampI label="Motif" requis={estIndisponible(etat)}><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder={etat === "attente_piece" ? "Pièce attendue (nom ou référence provisoire)" : ""} /></ChampI>
+        <ChampI label="Heure réelle" Icone={Clock} teinte="ciel"><input type="datetime-local" value={heure} onChange={(e) => setHeure(e.target.value)} className={classeChamp} /></ChampI>
+      </div>
       <button disabled={!etat || (estIndisponible(etat) && motif.trim().length < 3) || envoi}
         onClick={async () => { setEnvoi(true); if (await lancer(onToast, "changerEtatMateriel", { immat: m.immat, etat, motif, at: new Date(heure).toISOString() }, "État enregistré")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -341,14 +382,30 @@ function FenetreRetour({ m, session, cfgOps, onToast, onClose }) {
   const [envoi, setEnvoi] = useState(false);
   return (
     <Fenetre titre={`${m.immat} — remise en service`} onClose={onClose}>
-      <p className="text-xs text-slate-600 mb-2">Deux attestations par deux personnes : le superviseur du site et le responsable Maintenance. Au second visa, le matériel redevient opérationnel et les Opérations et la Direction sont prévenues.</p>
-      {!roles.length ? <p className="text-sm text-slate-500">Vous n'avez pas d'attestation à donner sur ce matériel.</p> : (<>
-        <Champ label="J'atteste en tant que"><Select value={role} onChange={(e) => setRole(e.target.value)} className={classeChamp}>{roles.map((r) => <option key={r} value={r}>{r === "superviseur" ? "Superviseur du site" : "Responsable Maintenance"}</option>)}</Select></Champ>
-        <Champ label="Essai ou contrôle réalisé" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
+      <div className="flex gap-2 rounded-2xl bg-emerald-50 border border-emerald-200 p-3 mb-3 text-xs text-emerald-900">
+        <BadgeCheck className="w-4 h-4 shrink-0 mt-0.5" />
+        <span>Deux attestations par deux personnes : le superviseur du site et le responsable Maintenance. Au second visa, le matériel redevient opérationnel et les Opérations et la Direction sont prévenues.</span>
+      </div>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        {[["superviseur", "Superviseur"], ["responsable", "Resp. Maintenance"]].map(([k, l]) => {
+          const v = m.retour?.[k];
+          return (
+            <div key={k} className={`rounded-xl border px-2.5 py-2 text-[11px] ${v ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-amber-50 border-amber-200 text-amber-800"}`}>
+              <div className="flex items-center gap-1 font-bold">{v ? <UserCheck className="w-3.5 h-3.5" /> : <Hourglass className="w-3.5 h-3.5" />}{l}</div>
+              <div className="break-words">{v ? v.par?.nom : "en attente"}</div>
+            </div>
+          );
+        })}
+      </div>
+      {!roles.length ? <p className="text-sm text-slate-500">Vous n'avez pas d'attestation à donner sur ce matériel.</p> : (<div className="space-y-3">
+        <ChampI label="J'atteste en tant que" Icone={UserCheck} teinte="vert">
+          <ChoixBoutons options={roles.map((r) => [r, r === "superviseur" ? "Superviseur du site" : "Responsable Maintenance", r === "superviseur" ? MapPin : Wrench])} value={role} onChange={setRole} couleur="vert" colonnes={roles.length} />
+        </ChampI>
+        <ChampI label="Essai ou contrôle réalisé" requis Icone={ListChecks} teinte="sarcelle"><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></ChampI>
         <button disabled={note.trim().length < 3 || envoi}
           onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "attesterRemiseEnService", { immat: m.immat, role, note }); if (r) { onToast(r.termine ? "✅ Remis en service" : "✅ Attestation enregistrée : en attente de la seconde"); onClose(); } else setEnvoi(false); }}
-          className="w-full py-3 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Attester"}</button>
-      </>)}
+          className="w-full py-3 rounded-xl bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <BadgeCheck className="w-4 h-4" />}{envoi ? "Envoi…" : "Attester"}</button>
+      </div>)}
     </Fenetre>
   );
 }
@@ -398,6 +455,8 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
   const problemes = controlerJournal(journal);
   const recap = recapJournal(lignes);
   const retard = precedent && precedent.date < jourDe(Date.now() - 86400000 * 1.5);
+  const renseignees = lignes.filter((l) => l.confirme !== null).length;
+  const presents = etat.equipe.filter((p) => p.presence === "present").length;
   const maintenance = personnes.filter((p) => /MAINTENANCE|MECANI|PNEUMATI|ELECTRI|GRAISS|SOUDEU|HYDRAUL/i.test(`${p.categorie || ""} ${p.poste || ""}`));
   const signer = async () => {
     setEnvoi(true);
@@ -420,73 +479,82 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
       <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
-      <h2 className="text-xl font-black text-ls-blue-700">Enregistrer la journée</h2>
-      <Carte titre="1. Identification">
-        <div className="grid grid-cols-2 gap-2">
-          <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site">{mesSites.map((s) => <option key={s} value={s}>{s}</option>)}</Select>
-          <input type="date" value={date} max={aujourdhui()} onChange={(e) => e.target.value && setDate(e.target.value)} className={classeChamp} aria-label="Date" />
+      <Banniere Icone={ClipboardCheck} couleur="vert" titre="Enregistrer la journée" sousTitre="Relevé quotidien du parc et de l'équipe, signé par le superviseur"
+        pastilles={[site, jourFr(date), `${lignes.length} matériel(s)`, `${presents} présent(s)`]}>
+        <div className="space-y-1">
+          <div className="flex justify-between text-[11px] font-bold text-white/85"><span>Matériels renseignés</span><span>{renseignees} / {lignes.length}</span></div>
+          <div className="h-2 rounded-full bg-white/20 overflow-hidden"><div className="h-full rounded-full bg-white" style={{ width: `${lignes.length ? (renseignees / lignes.length) * 100 : 0}%` }} /></div>
         </div>
-        <p className="text-xs text-slate-600 mt-1">Superviseur : <b>{session.nom}</b> · début de saisie {formatDateHeure(debutSaisie)}</p>
-        {actuel && <p className="text-xs text-amber-800 mt-1">Journal déjà signé le {formatDateHeure(actuel.signeLe)} (version {actuel.version}) : une correction créera une nouvelle version.</p>}
-      </Carte>
-      <Carte titre="2. Reprise du dernier relevé">
+      </Banniere>
+      <Bloc Icone={MapPin} titre="1. Identification" teinte="bleu">
+        <div className="grid grid-cols-2 gap-2">
+          <ChampI label="Site"><Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp} aria-label="Site">{mesSites.map((s) => <option key={s} value={s}>{s}</option>)}</Select></ChampI>
+          <ChampI label="Date"><input type="date" value={date} max={aujourdhui()} onChange={(e) => e.target.value && setDate(e.target.value)} className={classeChamp} aria-label="Date" /></ChampI>
+        </div>
+        <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-2.5 py-2 text-xs text-slate-600">
+          <span className="w-7 h-7 rounded-full bg-ls-blue-100 text-ls-blue-700 flex items-center justify-center text-[10px] font-black shrink-0">{initiales(session.nom)}</span>
+          <span className="min-w-0">Superviseur : <b>{session.nom}</b> · début de saisie {formatDateHeure(debutSaisie)}</span>
+        </div>
+        {actuel && <p className="text-xs text-amber-800 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2">Journal déjà signé le {formatDateHeure(actuel.signeLe)} (version {actuel.version}) : une correction créera une nouvelle version.</p>}
+      </Bloc>
+      <Bloc Icone={Releve} titre="2. Reprise du dernier relevé" teinte="violet">
         {precedent ? <p className="text-sm">Dernier relevé signé : <b>{jourFr(precedent.date)}</b> à {formatDateHeure(precedent.signeLe).slice(-5)} par {precedent.superviseur?.nom}.</p> : <p className="text-sm text-slate-600">Aucun relevé précédent : la liste part du parc affecté au site.</p>}
         {retard && <p className="text-xs text-red-700 font-bold mt-1">⚠️ Saisie non reçue depuis le {jourFr(precedent.date)} : les jours manquants ne sont pas remplis automatiquement.</p>}
-        <p className="text-[11px] text-slate-500 mt-1">La reprise ne vaut jamais confirmation : chaque ligne est à confirmer ci-dessous.</p>
-      </Carte>
-      <Carte titre={`3. Même parc ? (${duSite.length} matériel(s) affecté(s) à ${site})`}>
-        <div className="flex gap-2 mb-1">
-          {[[true, "Oui, mêmes immatriculations"], [false, "Non, le parc a changé"]].map(([v, l]) => (
-            <button key={String(v)} onClick={() => maj({ memeParc: v })} className={`flex-1 py-2 rounded-lg text-xs font-bold border-2 ${etat.memeParc === v ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white text-slate-700 border-slate-200"}`}>{l}</button>
-          ))}
-        </div>
+        <p className="text-[11px] text-slate-500">La reprise ne vaut jamais confirmation : chaque ligne est à confirmer ci-dessous.</p>
+      </Bloc>
+      <Bloc Icone={Truck} titre={`3. Même parc ? (${duSite.length} matériel(s) affecté(s) à ${site})`} teinte="orange">
+        <ChoixBoutons options={[[true, "Oui, mêmes immatriculations", Check], [false, "Non, le parc a changé", RefreshCw]]} value={etat.memeParc} onChange={(v) => maj({ memeParc: v })} colonnes={2} />
         {etat.memeParc === false && (
           <div className="space-y-1.5 mt-2">
             <div className="flex gap-2">
               <Select value={ajout} onChange={(e) => setAjout(e.target.value)} className={classeChamp}><option value="">Ajouter un matériel au site…</option>{ENGINS.filter((e) => e.famille !== "ATTELAGES" && !duSite.some((m) => m.cle === cleMateriel(e.id))).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select>
-              <button onClick={ajouterCamion} disabled={!ajout} className="px-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white"><Plus className="w-4 h-4" /></button>
+              <button onClick={ajouterCamion} disabled={!ajout} aria-label="Ajouter ce matériel" className="px-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white shrink-0"><Plus className="w-4 h-4" /></button>
             </div>
             <p className="text-[11px] text-slate-500">Un matériel déjà affecté à un autre site est refusé (affectation exclusive, en rouge) : faire d'abord le transfert. Départ, retour HORS SITE et retrait se font dans Opérations &gt; Personnel &gt; Affectations, avec motif.</p>
           </div>
         )}
-      </Carte>
-      <Carte titre="4. Équipe du jour">
-        <div className="flex gap-2 mb-2">
-          {[[true, "Équipe inchangée"], [false, "Équipe modifiée"]].map(([v, l]) => (
-            <button key={String(v)} onClick={() => maj({ memeEquipe: v, equipeConfirmee: false })} className={`flex-1 py-2 rounded-lg text-xs font-bold border-2 ${etat.memeEquipe === v ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white text-slate-700 border-slate-200"}`}>{l}</button>
+      </Bloc>
+      <Bloc Icone={Users} titre="4. Équipe du jour" teinte="rose">
+        <ChoixBoutons options={[[true, "Équipe inchangée", Check], [false, "Équipe modifiée", PenLine]]} value={etat.memeEquipe} onChange={(v) => maj({ memeEquipe: v, equipeConfirmee: false })} colonnes={2} />
+        <div className="space-y-2">
+          {etat.equipe.map((p, i) => (
+            <div key={i} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-2.5 space-y-2">
+              <div className="flex items-center gap-2">
+                <span className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${p.presence === "present" ? "bg-emerald-100 text-emerald-700" : p.presence === "absent" ? "bg-red-100 text-red-700" : "bg-slate-200 text-slate-600"}`}>{initiales(p.nom)}</span>
+                <span className="flex-1 min-w-0 text-xs"><b className="block text-slate-800 break-words leading-tight">{p.nom}</b><span className="text-slate-500">{p.fonction}</span></span>
+                <button onClick={() => maj({ equipe: etat.equipe.filter((_, j) => j !== i), equipeConfirmee: false })} aria-label="Retirer" className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 text-xs">
+                <Select value={p.presence} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, presence: e.target.value } : x)), equipeConfirmee: false })} className={`${classeChamp} !py-1.5`} aria-label="Présence">
+                  <option value="present">Présent</option><option value="absent">Absent</option><option value="repos">Repos</option><option value="remplacant">Remplaçant</option>
+                </Select>
+                <input type="time" value={p.debut || ""} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, debut: e.target.value } : x)) })} className={`${classeChamp} !py-1.5 !px-1.5`} aria-label="Début" />
+                <input type="time" value={p.fin || ""} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, fin: e.target.value } : x)) })} className={`${classeChamp} !py-1.5 !px-1.5`} aria-label="Fin" />
+              </div>
+            </div>
           ))}
         </div>
-        {etat.equipe.map((p, i) => (
-          <div key={i} className="flex items-center gap-1.5 py-1 border-b border-slate-100 text-xs">
-            <span className="flex-1 truncate font-bold">{p.nom}<span className="font-normal text-slate-500"> {p.fonction}</span></span>
-            <Select value={p.presence} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, presence: e.target.value } : x)), equipeConfirmee: false })} className="border rounded px-1 py-1">
-              <option value="present">Présent</option><option value="absent">Absent</option><option value="repos">Repos</option><option value="remplacant">Remplaçant</option>
-            </Select>
-            <input type="time" value={p.debut || ""} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, debut: e.target.value } : x)) })} className="border rounded px-1 py-1 w-[72px]" />
-            <input type="time" value={p.fin || ""} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, fin: e.target.value } : x)) })} className="border rounded px-1 py-1 w-[72px]" />
-            <button onClick={() => maj({ equipe: etat.equipe.filter((_, j) => j !== i), equipeConfirmee: false })} className="text-slate-400"><X className="w-4 h-4" /></button>
-          </div>
-        ))}
-        <Select value="" onChange={(e) => { const p = maintenance.find((x) => x.nom === e.target.value); if (p) maj({ equipe: [...etat.equipe, { nom: p.nom, fonction: p.poste || "", presence: "present", debut: "07:00", fin: "17:00" }], equipeConfirmee: false }); }} className={`${classeChamp} mt-2`}>
+        <Select value="" onChange={(e) => { const p = maintenance.find((x) => x.nom === e.target.value); if (p) maj({ equipe: [...etat.equipe, { nom: p.nom, fonction: p.poste || "", presence: "present", debut: "07:00", fin: "17:00" }], equipeConfirmee: false }); }} className={classeChamp}>
           <option value="">+ Ajouter une personne (maintenance, pneumatique, électricité…)</option>
           {maintenance.filter((p) => !etat.equipe.some((x) => x.nom === p.nom)).map((p) => <option key={p.nom} value={p.nom}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
         </Select>
-        <label className="flex items-center gap-2 text-sm mt-2"><input type="checkbox" checked={etat.equipeConfirmee} onChange={(e) => maj({ equipeConfirmee: e.target.checked })} /> J'ai vérifié les présences une par une</label>
-      </Carte>
-      <Carte titre="5. État de chaque matériel">
+        <CaseConfirmation checked={etat.equipeConfirmee} onChange={(v) => maj({ equipeConfirmee: v })} titre="J'ai vérifié les présences une par une" detail={`${presents} présent(s) sur ${etat.equipe.length}`} />
+      </Bloc>
+      <Bloc Icone={Truck} titre="5. État de chaque matériel" teinte="sarcelle">
         {lignes.map((l) => (
-          <div key={l.immat} className="py-2 border-b border-slate-100 last:border-0 space-y-1.5">
+          <div key={l.immat} className={`rounded-2xl border p-2.5 space-y-2 ${l.confirme === true ? "border-emerald-200 bg-emerald-50/50" : l.confirme === false ? "border-amber-200 bg-amber-50/50" : "border-slate-200 bg-white"}`}>
             <div className="flex items-center gap-2 text-sm">
-              <b className="flex-1">{l.immat}</b>
+              <span aria-hidden className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${ETATS[l.ancien]?.couleur || "#94a3b8"}1A`, color: ETATS[l.ancien]?.couleur || "#94a3b8" }}><Truck className="w-4 h-4" /></span>
+              <b className="flex-1 min-w-0 break-words">{l.immat}</b>
               <Pastille etat={l.ancien} petit />
-              {l.depuis && estIndisponible(l.ancien) ? <span className="text-[10px] text-slate-500">{dureeImmobilisation(l.depuis).libelle}</span> : null}
             </div>
+            {l.depuis && estIndisponible(l.ancien) ? <div className="flex items-center gap-1 text-[11px] text-red-700 font-bold"><Clock className="w-3.5 h-3.5" />Immobilisé : {dureeImmobilisation(l.depuis).libelle}</div> : null}
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-slate-600">Même état aujourd'hui ?</span>
+              <span className="flex-1 text-slate-600 font-semibold">Même état aujourd'hui ?</span>
               <button onClick={() => majLigne(l.immat, { confirme: true })}
-                className={`px-2.5 py-1 rounded-lg font-bold ${l.confirme === true ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`}>Oui</button>
+                className={`px-3 py-1.5 rounded-xl font-bold border-2 flex items-center gap-1 ${l.confirme === true ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-200 text-slate-700"}`}><Check className="w-3.5 h-3.5" />Oui</button>
               <button onClick={() => majLigne(l.immat, { confirme: false })}
-                className={`px-2.5 py-1 rounded-lg font-bold ${l.confirme === false ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-700"}`}>Non</button>
+                className={`px-3 py-1.5 rounded-xl font-bold border-2 flex items-center gap-1 ${l.confirme === false ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-slate-200 text-slate-700"}`}><X className="w-3.5 h-3.5" />Non</button>
             </div>
             {l.confirme === false && (() => {
               const k = l.immat;
@@ -503,23 +571,26 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
           </div>
         ))}
         {!lignes.length && <p className="text-sm text-slate-500">Aucun matériel affecté à ce site dans les Opérations.</p>}
-      </Carte>
-      <Carte titre="6. Récapitulatif et signature">
-        <div className="flex flex-wrap gap-1.5 mb-2">{ORDRE_ETATS.filter((e) => recap[e]).map((e) => <span key={e} className="text-xs"><Pastille etat={e} petit /> {recap[e]}</span>)}</div>
-        <p className="text-xs text-slate-600 mb-2">{lignes.length} matériel(s) · {etat.equipe.filter((p) => p.presence === "present").length} présent(s) dans l'équipe</p>
-        <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={etat.recapLu} onChange={(e) => maj({ recapLu: e.target.checked })} /> J'ai relu le récapitulatif</label>
-        {actuel && <Champ label="Motif de la correction (nouvelle version)" requis><input value={etat.motifCorrection} onChange={(e) => maj({ motifCorrection: e.target.value })} className={classeChamp} /></Champ>}
+      </Bloc>
+      <Bloc Icone={PenLine} titre="6. Récapitulatif et signature" teinte="vert">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-ls-blue-50 border border-ls-blue-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase text-ls-blue-700">Matériels</div><div className="text-xl font-black text-ls-blue-800">{lignes.length}</div></div>
+          <div className="rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase text-emerald-700">Présents</div><div className="text-xl font-black text-emerald-800">{presents}</div></div>
+        </div>
+        {ORDRE_ETATS.some((e) => recap[e]) && <div className="flex flex-wrap gap-1.5">{ORDRE_ETATS.filter((e) => recap[e]).map((e) => <span key={e} className="inline-flex items-center gap-1 rounded-full bg-slate-100 pl-1 pr-2 py-0.5 text-[11px] font-bold text-slate-700"><span className="w-2.5 h-2.5 rounded-full" style={{ background: ETATS[e]?.couleur || "#999" }} />{recap[e]} {ETATS[e]?.nom || e}</span>)}</div>}
+        <CaseConfirmation checked={etat.recapLu} onChange={(v) => maj({ recapLu: v })} titre="J'ai relu le récapitulatif" />
+        {actuel && <ChampI label="Motif de la correction (nouvelle version)" requis><input value={etat.motifCorrection} onChange={(e) => maj({ motifCorrection: e.target.value })} className={classeChamp} /></ChampI>}
         <SignaturePad value={etat.signature} onChange={(v) => maj({ signature: v })} nom={session.nom} label="Signature du superviseur" />
-        {problemes.length > 0 && <p className="text-xs text-red-700 mt-2">{problemes[0]}{problemes.length > 1 ? ` (+${problemes.length - 1})` : ""}</p>}
+        {problemes.length > 0 && <p className="flex items-start gap-1.5 text-xs text-red-700 rounded-xl bg-red-50 border border-red-200 px-2.5 py-2"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /><span>{problemes[0]}{problemes.length > 1 ? ` (+${problemes.length - 1})` : ""}</span></p>}
         <button disabled={problemes.length > 0 || !etat.signature || envoi || (actuel && etat.motifCorrection.trim().length < 4)} onClick={signer}
-          className="mt-2 w-full py-3 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" /> {envoi ? "Envoi…" : "Enregistrer ma journée"}</button>
-        {!navigator.onLine && <p className="text-xs text-amber-700 mt-1">Hors connexion : le brouillon est gardé sur le téléphone ; envoyez-le au retour du réseau.</p>}
-      </Carte>
+          className="w-full py-3.5 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} {envoi ? "Envoi…" : "Enregistrer ma journée"}</button>
+        {!navigator.onLine && <p className="text-xs text-amber-700">Hors connexion : le brouillon est gardé sur le téléphone ; envoyez-le au retour du réseau.</p>}
+      </Bloc>
       {panneACompleter && (
         <Fenetre titre="Panne enregistrée" onClose={() => { setPanneACompleter(null); onBack(); }}>
           <p className="text-sm mb-3">La panne de <b>{panneACompleter.immat}</b> est enregistrée et le matériel est indisponible. Voulez-vous compléter officiellement la fiche de panne maintenant ?</p>
-          <button onClick={() => { const p = panneACompleter; setPanneACompleter(null); onPanneCreee?.(p.id); }} className="w-full py-3 rounded-lg bg-red-600 text-white font-bold text-sm mb-2">Oui, compléter</button>
-          <button onClick={() => { setPanneACompleter(null); onBack(); }} className="w-full py-2 rounded-lg bg-slate-100 text-slate-700 font-bold text-sm">Plus tard (« diagnostic à compléter »)</button>
+          <button onClick={() => { const p = panneACompleter; setPanneACompleter(null); onPanneCreee?.(p.id); }} className="w-full py-3 rounded-xl bg-red-600 text-white font-bold text-sm mb-2 flex items-center justify-center gap-2"><Stethoscope className="w-4 h-4" />Oui, compléter</button>
+          <button onClick={() => { setPanneACompleter(null); onBack(); }} className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Plus tard (« diagnostic à compléter »)</button>
         </Fenetre>
       )}
     </div>
@@ -536,31 +607,38 @@ export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onDeman
   return (
     <Fenetre titre={`Fiche panne — ${entree.camion}`} onClose={onClose}>
       {st && st !== "complet" && (
-        <div className={`rounded-lg p-2 mb-2 text-xs font-bold flex items-center gap-2 ${st === "rouge" ? "bg-red-600 text-white" : st === "regularise" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>
+        <div className={`rounded-xl p-2.5 mb-3 text-xs font-bold flex items-center gap-2 ${st === "rouge" ? "bg-red-600 text-white" : st === "regularise" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>
           <Camera className="w-4 h-4" /> {LIBELLES_PHOTO[st]}
           {onAjouterPhoto && st !== "regularise" && <label className="ml-auto underline cursor-pointer">Ajouter une photo<input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && onAjouterPhoto(entree, e.target.files[0])} /></label>}
         </div>
       )}
-      {entree.type !== "panne" && <p className="text-sm text-slate-700 mb-2">{entree.description}</p>}
-      {entree.type === "panne" && (<>
-      <div className="grid grid-cols-2 gap-2">
-        <Champ label="Système"><Select value={v.diag_systeme} onChange={(e) => setV((y) => ({ ...y, diag_systeme: e.target.value, diag_sous_systeme: "" }))} className={classeChamp}><option value="">Choisir…</option>{Object.keys(SYSTEMES).map((k) => <option key={k} value={k}>{NOMS_SYSTEMES[k]}</option>)}</Select></Champ>
-        <Champ label="Sous-système"><Select value={v.diag_sous_systeme} onChange={(e) => set("diag_sous_systeme", e.target.value)} className={classeChamp} disabled={!v.diag_systeme}><option value="">Choisir…</option>{(SYSTEMES[v.diag_systeme] || []).map((x) => <option key={x} value={x}>{x}</option>)}</Select></Champ>
-        <Champ label="Composant"><input value={v.diag_composant} onChange={(e) => set("diag_composant", e.target.value)} className={classeChamp} /></Champ>
-        <Champ label="Symptôme"><input value={v.diag_symptome} onChange={(e) => set("diag_symptome", e.target.value)} className={classeChamp} /></Champ>
-        <Champ label="Gravité"><Select value={v.diag_gravite} onChange={(e) => set("diag_gravite", e.target.value)} className={classeChamp}><option value="">Choisir…</option>{Object.entries(GRAVITES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
-        <Champ label="Survenue réelle (si connue)"><input type="datetime-local" value={v.survenue_le ? v.survenue_le.slice(0, 16) : ""} onChange={(e) => set("survenue_le", e.target.value)} className={classeChamp} /></Champ>
-      </div>
-      <Champ label="Cause présumée ou confirmée"><input value={v.diag_cause} onChange={(e) => set("diag_cause", e.target.value)} className={classeChamp} /></Champ>
-      <Champ label="Action demandée"><input value={v.diag_action} onChange={(e) => set("diag_action", e.target.value)} className={classeChamp} /></Champ>
-      <div className="flex gap-4 text-sm mb-2">
-        <label className="flex items-center gap-2"><input type="checkbox" checked={!!v.immobilise} onChange={(e) => set("immobilise", e.target.checked)} /> Matériel immobilisé</label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={!!v.risque_hse} onChange={(e) => set("risque_hse", e.target.checked)} /> Risque HSE</label>
-      </div>
-      </>)}
-      {onDemanderPieces && <button onClick={() => onDemanderPieces(entree)} className="w-full mb-2 py-2.5 rounded-lg bg-purple-700 text-white font-bold text-sm">Demande d'achat pour cette {entree.type === "panne" ? "panne" : "intervention"}</button>}
+      {entree.type !== "panne" && <p className="text-sm text-slate-700 mb-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">{entree.description}</p>}
+      {entree.type === "panne" && (<div className="space-y-3 mb-3">
+      {entree.description && <div className="flex gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-700"><MessageSquare className="w-4 h-4 text-slate-400 shrink-0 mt-px" /><span className="min-w-0 break-words">{entree.description}</span></div>}
+      <Bloc Icone={Stethoscope} titre="Diagnostic" teinte="rose">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <ChampI label="Système" Icone={Layers} teinte="bleu"><Select value={v.diag_systeme} onChange={(e) => setV((y) => ({ ...y, diag_systeme: e.target.value, diag_sous_systeme: "" }))} className={classeChamp}><option value="">Choisir…</option>{Object.keys(SYSTEMES).map((k) => <option key={k} value={k}>{NOMS_SYSTEMES[k]}</option>)}</Select></ChampI>
+          <ChampI label="Sous-système" Icone={Layers} teinte="indigo"><Select value={v.diag_sous_systeme} onChange={(e) => set("diag_sous_systeme", e.target.value)} className={classeChamp} disabled={!v.diag_systeme}><option value="">Choisir…</option>{(SYSTEMES[v.diag_systeme] || []).map((x) => <option key={x} value={x}>{x}</option>)}</Select></ChampI>
+          <ChampI label="Composant" Icone={Wrench} teinte="orange"><input value={v.diag_composant} onChange={(e) => set("diag_composant", e.target.value)} className={classeChamp} /></ChampI>
+          <ChampI label="Symptôme" Icone={Activity} teinte="ambre"><input value={v.diag_symptome} onChange={(e) => set("diag_symptome", e.target.value)} className={classeChamp} /></ChampI>
+        </div>
+        <ChampI label="Gravité" Icone={Siren} teinte="rose">
+          <ChoixBoutons options={Object.entries(GRAVITES)} value={v.diag_gravite} onChange={(x) => set("diag_gravite", x)} couleur="orange" colonnes={4} />
+        </ChampI>
+        <ChampI label="Survenue réelle (si connue)" Icone={CalendarDays} teinte="violet"><input type="datetime-local" value={v.survenue_le ? v.survenue_le.slice(0, 16) : ""} onChange={(e) => set("survenue_le", e.target.value)} className={classeChamp} /></ChampI>
+      </Bloc>
+      <Bloc Icone={Wrench} titre="Cause et action" teinte="orange">
+        <ChampI label="Cause présumée ou confirmée" Icone={FileText} teinte="ambre"><input value={v.diag_cause} onChange={(e) => set("diag_cause", e.target.value)} className={classeChamp} /></ChampI>
+        <ChampI label="Action demandée" Icone={ListChecks} teinte="sarcelle"><input value={v.diag_action} onChange={(e) => set("diag_action", e.target.value)} className={classeChamp} /></ChampI>
+        <div className="space-y-2">
+          <CaseConfirmation checked={!!v.immobilise} onChange={(x) => set("immobilise", x)} titre="Matériel immobilisé" detail="Le matériel ne peut pas travailler" couleur="bleu" />
+          <CaseConfirmation checked={!!v.risque_hse} onChange={(x) => set("risque_hse", x)} titre="Risque HSE" detail="Danger pour les personnes ou l'environnement" couleur="bleu" />
+        </div>
+      </Bloc>
+      </div>)}
+      {onDemanderPieces && <button onClick={() => onDemanderPieces(entree)} className="w-full mb-2 py-2.5 rounded-xl bg-purple-700 text-white font-bold text-sm flex items-center justify-center gap-2"><ShoppingCart className="w-4 h-4" />Demande d'achat pour cette {entree.type === "panne" ? "panne" : "intervention"}</button>}
       {entree.type === "panne" && <button disabled={envoi} onClick={async () => { setEnvoi(true); const ok = await onEnregistrer({ ...entree, ...v, diagnostic_a_completer: !diagnosticComplet(v) }); setEnvoi(false); if (ok) onClose(); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer la fiche"}</button>}
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer la fiche"}</button>}
     </Fenetre>
   );
 }

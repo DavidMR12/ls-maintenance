@@ -1239,7 +1239,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 304 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 305 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -6124,6 +6124,12 @@ function calculerAlertes({ entries, stock, pneus, journalPneus, isAdmin }) {
 }
 
 const ALERTE_GROUPES = ["Pannes", "Validations", "Échéances", "Vidanges", "Pneus", "Immobilisations", "Compteurs", "Stock"];
+// Icône et teinte de chaque groupe d'alertes (présentation seule, v305)
+const ALERTE_ICONES = {
+  Pannes: [AlertTriangle, "bg-red-100 text-red-700"], Validations: [CheckCircle2, "bg-emerald-100 text-emerald-700"], "Échéances": [CalendarClock, "bg-violet-100 text-violet-700"],
+  Vidanges: [Wrench, "bg-teal-100 text-teal-700"], Pneus: [CircleDot, "bg-slate-200 text-slate-700"], Immobilisations: [Hourglass, "bg-amber-100 text-amber-700"],
+  Compteurs: [Gauge, "bg-sky-100 text-sky-700"], Stock: [Package, "bg-ls-orange-100 text-ls-orange-700"],
+};
 
 function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif, pushDispo, onActiverPush, onDesactiverPush }) {
   const [groupe, setGroupe] = useState("");
@@ -6132,26 +6138,21 @@ function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif
   const parGroupe = (g) => alertes.filter((x) => x.groupe === g).length;
 
   return (
-    <div className="p-4 space-y-4">
-      <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
-        <Bell className="w-6 h-6" /> Alertes
-      </h2>
+    <div className="p-4 space-y-4 max-w-3xl mx-auto">
+      <EnTetePage Icone={Bell} titre="Alertes" sousTitre="Pannes, validations, échéances et stock à surveiller" />
 
-      <div className="grid grid-cols-2 gap-2">
-        <div className={`rounded-xl p-3 text-white ${rouges ? "bg-red-600" : "bg-slate-400"}`}>
-          <div className="text-2xl font-black">{rouges}</div>
-          <div className="text-xs opacity-90">À traiter</div>
+      <Bandeau>
+        <div className="grid grid-cols-3 gap-2">
+          <ChiffreBandeau libelle="À traiter" valeur={rouges} sous="urgent" alerte={rouges > 0} />
+          <ChiffreBandeau libelle="À surveiller" valeur={alertes.length - rouges} accent={alertes.length - rouges > 0} />
+          <ChiffreBandeau libelle="Total" valeur={alertes.length} sous={`${ALERTE_GROUPES.filter(parGroupe).length} groupe(s)`} />
         </div>
-        <div className="rounded-xl p-3 text-white bg-amber-500">
-          <div className="text-2xl font-black">{alertes.length - rouges}</div>
-          <div className="text-xs opacity-90">À surveiller</div>
-        </div>
-      </div>
+      </Bandeau>
 
       {pushDispo ? (
         pushActif ? (
-          <div className="rounded-xl bg-emerald-50 border-2 border-emerald-200 p-3 flex items-center gap-3">
-            <Bell className="w-5 h-5 text-emerald-700 shrink-0" />
+          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 flex items-center gap-3 shadow-sm">
+            <span className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0"><Bell className="w-4 h-4" /></span>
             <div className="flex-1 text-sm text-emerald-900">
               <b>Notifications activées</b> sur ce téléphone, même application fermée.
             </div>
@@ -6159,13 +6160,13 @@ function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif
           </div>
         ) : (
           <button onClick={onActiverPush}
-            className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2">
+            className="w-full py-3 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white font-bold flex items-center justify-center gap-2 shadow-md">
             <Bell className="w-5 h-5" /> Recevoir les notifications sur ce téléphone
           </button>
         )
       ) : notifStatut === "default" && (
         <button onClick={onActiverNotif}
-          className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2">
+          className="w-full py-3 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white font-bold flex items-center justify-center gap-2 shadow-md">
           <Bell className="w-5 h-5" /> Recevoir une notification à chaque nouvelle panne
         </button>
       )}
@@ -6173,39 +6174,51 @@ function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif
         <p className="text-xs text-slate-500 -mt-2">Notifications bloquées : autorisez-les dans les réglages du navigateur pour ce site.</p>
       )}
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-4 px-4">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
         <button onClick={() => setGroupe("")}
-          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${!groupe ? "bg-ls-blue-700 text-white" : "bg-white border border-slate-200 text-slate-600"}`}>
-          Toutes ({alertes.length})
+          className={`rounded-2xl p-2 border-2 flex flex-col items-center justify-center gap-1 min-h-[72px] text-center transition ${!groupe ? "bg-ls-blue-700 border-ls-blue-700 text-white shadow-md" : "bg-white border-slate-200 text-slate-700"}`}>
+          <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${!groupe ? "bg-white/20" : "bg-ls-blue-100 text-ls-blue-700"}`}><Bell className="w-4 h-4" /></span>
+          <span className="text-[11px] font-bold leading-tight">Toutes ({alertes.length})</span>
         </button>
-        {ALERTE_GROUPES.filter(parGroupe).map((g) => (
-          <button key={g} onClick={() => setGroupe(g)}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${groupe === g ? "bg-ls-blue-700 text-white" : "bg-white border border-slate-200 text-slate-600"}`}>
-            {g} ({parGroupe(g)})
-          </button>
-        ))}
+        {ALERTE_GROUPES.filter(parGroupe).map((g) => {
+          const [I, teinte] = ALERTE_ICONES[g] || [Bell, "bg-slate-100 text-slate-600"];
+          return (
+            <button key={g} onClick={() => setGroupe(g)}
+              className={`rounded-2xl p-2 border-2 flex flex-col items-center justify-center gap-1 min-h-[72px] text-center transition ${groupe === g ? "bg-ls-blue-700 border-ls-blue-700 text-white shadow-md" : "bg-white border-slate-200 text-slate-700"}`}>
+              <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${groupe === g ? "bg-white/20" : teinte}`}><I className="w-4 h-4" /></span>
+              <span className="text-[11px] font-bold leading-tight break-words">{g} ({parGroupe(g)})</span>
+            </button>
+          );
+        })}
       </div>
 
       {visibles.length === 0 ? (
-        <div className="bg-white rounded-xl p-8 text-center border-2 border-dashed border-slate-200">
-          <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
-          <p className="text-slate-500 font-medium">Aucune alerte.</p>
+        <div className="bg-white rounded-2xl p-8 text-center border-2 border-dashed border-emerald-200">
+          <span className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2"><CheckCircle2 className="w-8 h-8" /></span>
+          <p className="text-slate-600 font-bold">Aucune alerte.</p>
+          <p className="text-xs text-slate-400">Tout est en ordre pour ce filtre.</p>
         </div>
       ) : (
         <div className="space-y-2">
-          {visibles.map((x) => (
-            <button key={x.id} onClick={() => onAction(x.action)}
-              className={`w-full text-left bg-white rounded-xl p-3 border-2 border-l-8 flex items-start gap-2 ${
-                x.niveau === "rouge" ? "border-red-200 border-l-red-600" : "border-amber-200 border-l-amber-500"
-              }`}>
-              <div className="flex-1 min-w-0">
-                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">{x.groupe}</div>
-                <div className="font-bold text-slate-900 text-sm">{x.titre}</div>
-                {x.detail && <div className="text-xs text-slate-500 line-clamp-2">{x.detail}</div>}
-              </div>
-              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
-            </button>
-          ))}
+          {visibles.map((x) => {
+            const [I, teinte] = ALERTE_ICONES[x.groupe] || [Bell, "bg-slate-100 text-slate-600"];
+            const rouge = x.niveau === "rouge";
+            return (
+              <button key={x.id} onClick={() => onAction(x.action)}
+                className={`w-full text-left bg-white rounded-2xl p-3 border border-l-[5px] shadow-sm hover:shadow-md transition-shadow flex items-start gap-3 ${rouge ? "border-red-200 border-l-red-600" : "border-amber-200 border-l-amber-500"}`}>
+                <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${teinte}`}><I className="w-4 h-4" /></span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">{x.groupe}</span>
+                    <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${rouge ? "bg-red-600 text-white" : "bg-amber-100 text-amber-800"}`}>{rouge ? "À traiter" : "À surveiller"}</span>
+                  </div>
+                  <div className="font-bold text-slate-900 text-sm break-words">{x.titre}</div>
+                  {x.detail && <div className="text-xs text-slate-500 line-clamp-2">{x.detail}</div>}
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-2.5" />
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
