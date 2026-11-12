@@ -110,6 +110,7 @@ Types (`EVENT_TYPES`) : `panne`, `reparation`, `maintenance_journaliere`, `vidan
 - Styles : classes Tailwind, couleurs de marque `ls-orange` (#E97A28) et `ls-blue` (#2E78D0, foncé #1E4D8B) définies dans `tailwind.config.js`.
 - Le logo est un composant SVG inline (`Logo` dans `App.jsx`).
 - Les accès base passent uniquement par `firestore-service.js`, pas d'appel Firestore direct dans les composants.
+- **Charte obligatoire pour toute nouvelle page (consigne de David du 12/11/2026)** : en-tête `EnTetePage` (src/habillage.jsx) avec retour en pastille ; sections en `Carte` (src/caisse/ui.jsx, icône de couleur devinée du titre ou donnée par `Icone`) ou `Bloc` ; chiffres en `Tuile`, onglets en `GrilleOnglets`, choix en `ChoixBoutons`, champs en `Champ` (icône d'après le libellé), cases en `CaseConfirmation`, recherche en `Recherche` (src/hse/habillageHse.jsx ; teintes `TEINTES_ETAPES`) ; boutons `rounded-xl` / `rounded-2xl`, dégradé pour l'action principale (`BoutonValider` dans les Opérations) ; lignes en cartes avec initiales ou icône ; état vide en pointillés avec icône ; listes `Select` / `ListeCoches`, données `Tableau`, activités `FicheActivite`. Tuiles côte à côte de même taille, centrées ; vérifier ordinateur ET téléphone (375 px, aucun débordement). Exception : l'accueil du module Opérations (`AccueilOps`, cartes `sobre`) ne change pas.
 
 ## Documentation existante (en partie périmée)
 
