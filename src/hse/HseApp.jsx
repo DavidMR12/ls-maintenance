@@ -10,7 +10,8 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
-import { User, ShieldCheck, Wallet, Package, GraduationCap } from "lucide-react";
+import { User, ShieldCheck, Wallet, Package, GraduationCap, PieChart, CalendarDays } from "lucide-react";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { EnTetePage, BarreBas } from "../habillage";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
@@ -51,9 +52,12 @@ function SyntheseMois({ demandes }) {
   const s = useMemo(() => depensesHseParPoste(demandes, bornes), [demandes, bornes.du, bornes.au]);
   const atteint = s.total >= seuils.mois;
   return (
-    <Carte titre="Dépenses HSE du mois par poste">
-      <div className="flex items-center gap-2">
-        <input type="month" value={mois} onChange={(e) => e.target.value && setMois(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-sm" />
+    <Carte titre="Dépenses HSE du mois par poste" Icone={PieChart} classe={TEINTE.sarcelle}>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1.5 px-2 py-1 rounded-xl border-2 border-slate-200 bg-white">
+          <CalendarDays className="w-4 h-4 text-violet-600" />
+          <input type="month" value={mois} onChange={(e) => e.target.value && setMois(e.target.value)} className="text-sm font-bold focus:outline-none bg-transparent" />
+        </label>
         <span className="text-xs text-slate-500">{s.nombre} demande(s) en attente, validées ou payées</span>
       </div>
       <div className={`rounded-3xl p-4 text-white shadow-lg bg-gradient-to-br ${atteint ? "from-red-700 to-red-500" : "from-ls-blue-700 via-ls-blue-700 to-ls-blue-500"}`}>
@@ -63,17 +67,24 @@ function SyntheseMois({ demandes }) {
         <div className="mt-2 h-2 rounded-full bg-white/20 overflow-hidden"><div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, seuils.mois ? (s.total / seuils.mois) * 100 : 0)}%` }} /></div>
       </div>
       {s.postes.length > 0 && (
-        <ul className="divide-y divide-slate-100">
-          {s.postes.map((p) => (
-            <li key={p.poste} className="py-2 text-sm space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="flex-1 min-w-0 truncate font-medium">{p.poste}</span>
-                <span className="text-xs text-slate-500">{p.nombre}</span>
-                <b className="w-28 text-right">{fcfa(p.total)}</b>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-ls-blue-500" style={{ width: `${s.total ? (p.total / s.total) * 100 : 0}%` }} /></div>
-            </li>
-          ))}
+        <ul className="space-y-2">
+          {s.postes.map((p, i) => {
+            const part = s.total ? Math.round((p.total / s.total) * 100) : 0;
+            const couleurs = ["bg-ls-blue-500", "bg-ls-orange-500", "bg-emerald-500", "bg-violet-500", "bg-sky-500", "bg-rose-500", "bg-amber-400", "bg-teal-500"];
+            return (
+              <li key={p.poste} className="rounded-2xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${couleurs[i % couleurs.length]}`} />
+                  <span className="flex-1 min-w-0 break-words font-bold text-slate-800">{p.poste}</span>
+                  <b className="text-right whitespace-nowrap">{fcfa(p.total)}</b>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden"><div className={`h-full rounded-full ${couleurs[i % couleurs.length]}`} style={{ width: `${part}%` }} /></div>
+                  <span className="text-[11px] text-slate-500 whitespace-nowrap">{part} % · {p.nombre} dem.</span>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
       <p className="text-[11px] text-slate-500">Mêmes chiffres que le service HSE du tableau de bord des dépenses (Financier &gt; Dépenses), à la date de création des demandes.</p>

@@ -5,7 +5,7 @@
 // résultat facultatif (acquis / à revoir). RAF, comptabilité et Direction consultent.
 // =============================================================
 import React, { useEffect, useMemo, useState } from "react";
-import { Loader2, Download, Plus, GraduationCap, Users } from "lucide-react";
+import { Loader2, Download, Plus, GraduationCap, Users, Filter, CheckCircle2, XCircle, RotateCcw, Award, UserCheck, MessageSquareText, MapPin, CalendarDays, Presentation } from "lucide-react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { appeler, suivreUtilisateurs, suivreSitesAjoutes } from "../session";
@@ -15,7 +15,9 @@ import { personnesOps } from "../../functions/shared/operations/index.js";
 import {
   THEMES_PROPOSES, RESULTATS, nettoyerFormation, controlerFormation, filtrerFormations, syntheseFormations, formationsDe, lignesExportFormations,
 } from "../../functions/shared/hse/formations.js";
-import { Carte, Champ, Fenetre, classeChamp, telechargerCsv } from "../caisse/ui";
+import { Carte, Fenetre, classeChamp, telechargerCsv } from "../caisse/ui";
+import { Champ, Bloc, ChoixBoutons, CartePersonne, Recherche, Tuile, initiales } from "./habillageHse";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { Bandeau } from "../habillage";
 import Tableau, { Pastille } from "../Tableau";
 import Select from "../Select";
@@ -98,6 +100,15 @@ function EditeurFormation({ initial, personnes, sites, onFermer, onToast }) {
   };
   return (
     <Fenetre titre={initial ? "Modifier la formation" : "Nouvelle formation HSE"} onClose={onFermer}>
+      <div className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-3.5 shadow-lg flex items-center gap-3">
+        <span className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><GraduationCap className="w-6 h-6" /></span>
+        <div className="min-w-0">
+          <div className="font-black leading-tight break-words">{v.theme || "Thème à choisir"}</div>
+          <div className="text-xs text-white/80 break-words">{[jour(v.date), v.site, v.duree].filter((x) => x && x !== "—").join(" · ") || "Date, site, durée"}</div>
+          <div className="text-xs text-white/80">{v.participants.filter((p) => p.present).length} présent(s) sur {v.participants.length} participant(s)</div>
+        </div>
+      </div>
+      <Bloc Icone={Presentation} titre="La formation" teinte="indigo" className="!p-3">
       <Champ label="Thème" requis>
         <Select value={v.autre ? AUTRE : v.theme} onChange={(e) => (e.target.value === AUTRE ? setV((a) => ({ ...a, autre: true, theme: "" })) : setV((a) => ({ ...a, autre: false, theme: e.target.value })))} className={classeChamp} recherche>
           <option value="">— Choisir le thème —</option>
@@ -116,32 +127,43 @@ function EditeurFormation({ initial, personnes, sites, onFermer, onToast }) {
           {sites.map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
       </Champ>
-      <Champ label="Formateur (nom ou organisme)" requis><input value={v.formateur} onChange={(e) => set("formateur", e.target.value)} placeholder="ex. ANKRA KOMET YVES EMMANUEL, cabinet…" className={classeChamp} /></Champ>
-      <Champ label={`Participants (${v.participants.length})`} requis>
+      <Champ label="Formateur (nom ou organisme)" requis Icone={UserCheck} teinte="vert"><input value={v.formateur} onChange={(e) => set("formateur", e.target.value)} placeholder="ex. ANKRA KOMET YVES EMMANUEL, cabinet…" className={classeChamp} /></Champ>
+      </Bloc>
+      <Bloc Icone={Users} titre={`Participants (${v.participants.length})`} teinte="rose" className="!p-3">
         <ListeCoches options={options} valeurs={v.participants.map((p) => p.cle)} onChange={cocher} vide="Rechercher et cocher dans la liste du personnel…" className={classeChamp} />
-      </Champ>
-      {v.participants.length > 0 && (
-        <ul className="space-y-2">
-          {v.participants.map((p) => (
-            <li key={p.cle} className="rounded-xl border border-slate-200 bg-slate-50 p-2 space-y-1.5">
-              <div className="text-sm font-bold text-slate-800">{nomDe.get(p.cle)?.nom || p.cle}{nomDe.get(p.cle)?.poste ? <span className="font-normal text-slate-500"> — {nomDe.get(p.cle).poste}</span> : null}</div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="grid grid-cols-2 rounded-lg overflow-hidden border border-slate-300 text-xs font-bold">
-                  <button type="button" onClick={() => majP(p.cle, { present: true })} className={`py-2 ${p.present ? "bg-emerald-600 text-white" : "bg-white text-slate-600"}`}>Présent</button>
-                  <button type="button" onClick={() => majP(p.cle, { present: false })} className={`py-2 ${!p.present ? "bg-red-600 text-white" : "bg-white text-slate-600"}`}>Absent</button>
-                </div>
-                <Select value={p.resultat} onChange={(e) => majP(p.cle, { resultat: e.target.value })} disabled={!p.present} className={`${classeChamp} !py-2 text-xs`}>
-                  <option value="">Résultat (facultatif)</option>
-                  {Object.entries(RESULTATS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </Select>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Champ label="Observations"><textarea value={v.observations} onChange={(e) => set("observations", e.target.value)} rows={2} className={classeChamp} /></Champ>
-      {initial && <Champ label="Motif de la modification" requis><input value={v.motif} onChange={(e) => set("motif", e.target.value)} className={classeChamp} /></Champ>}
-      {erreur && <p className="text-xs font-bold text-red-700">{erreur}</p>}
+        {v.participants.length > 0 && (
+          <ul className="space-y-2">
+            {v.participants.map((p) => {
+              const n = nomDe.get(p.cle);
+              return (
+                <li key={p.cle} className={`rounded-2xl border-2 p-2.5 space-y-2 ${p.present ? "border-emerald-200 bg-emerald-50/40" : "border-red-200 bg-red-50/40"}`}>
+                  <div className="flex items-center gap-2.5">
+                    <span className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${p.present ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>{initiales(n?.nom || p.cle)}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-bold text-slate-800 leading-tight break-words">{n?.nom || p.cle}</div>
+                      <div className="text-[11px] text-slate-500 break-words">{n?.poste || "Fonction non renseignée"}</div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 rounded-xl overflow-hidden border-2 border-slate-200 text-xs font-bold">
+                    <button type="button" onClick={() => majP(p.cle, { present: true })} className={`py-2 flex items-center justify-center gap-1 ${p.present ? "bg-emerald-600 text-white" : "bg-white text-slate-600"}`}><CheckCircle2 className="w-4 h-4" />Présent</button>
+                    <button type="button" onClick={() => majP(p.cle, { present: false })} className={`py-2 flex items-center justify-center gap-1 ${!p.present ? "bg-red-600 text-white" : "bg-white text-slate-600"}`}><XCircle className="w-4 h-4" />Absent</button>
+                  </div>
+                  {p.present && (
+                    <ChoixBoutons value={p.resultat} onChange={(r) => majP(p.cle, { resultat: p.resultat === r ? "" : r })} couleur="vert"
+                      options={Object.entries(RESULTATS).map(([k, l]) => [k, l, k === "acquis" ? Award : RotateCcw])} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {v.participants.length > 0 && <p className="text-[11px] text-slate-500">Résultat facultatif : touchez de nouveau un résultat pour l'effacer.</p>}
+      </Bloc>
+      <Bloc Icone={MessageSquareText} titre="Observations" teinte="ardoise" className="!p-3">
+        <textarea value={v.observations} onChange={(e) => set("observations", e.target.value)} rows={2} className={classeChamp} placeholder="Facultatif" />
+        {initial && <Champ label="Motif de la modification" requis><input value={v.motif} onChange={(e) => set("motif", e.target.value)} className={classeChamp} /></Champ>}
+      </Bloc>
+      {erreur && <p className="text-xs font-bold text-red-700 rounded-xl bg-red-50 border border-red-200 px-3 py-2">{erreur}</p>}
       <button onClick={enregistrer} disabled={occupe || !!erreur} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm flex items-center justify-center gap-2">
         {occupe && <Loader2 className="w-4 h-4 animate-spin" />} {initial ? "Enregistrer la modification" : "Enregistrer la formation"}
       </button>
@@ -159,7 +181,7 @@ function FenetreAnnulation({ formation, onFermer, onToast }) {
   };
   return (
     <Fenetre titre="Annuler la formation" onClose={onFermer}>
-      <p className="text-sm text-slate-700">« {formation.theme} » du {jour(formation.date)} restera visible, barrée, avec le motif. Elle ne comptera plus dans les chiffres.</p>
+      <div className="rounded-2xl bg-red-50 border border-red-200 p-3 flex items-start gap-2 text-sm text-red-900"><XCircle className="w-5 h-5 shrink-0" /><span>« {formation.theme} » du {jour(formation.date)} restera visible, barrée, avec le motif. Elle ne comptera plus dans les chiffres.</span></div>
       <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. saisie en double" className={classeChamp} /></Champ>
       <button onClick={annuler} disabled={occupe || motif.trim().length < 4} className="w-full py-3 rounded-xl bg-red-600 text-white font-black text-sm disabled:bg-slate-300">{occupe ? "Annulation…" : "Annuler la formation"}</button>
     </Fenetre>
@@ -183,7 +205,13 @@ export default function FormationsHse({ session, gere, onToast }) {
     <div className="space-y-4">
       {erreur && <Carte titre="Lecture impossible"><p className="text-sm text-red-700">{erreur.message}</p></Carte>}
       <Bandeau>
-        <div className="text-xs font-bold text-white/80">Du {jour(f.du)} au {jour(f.au)}{f.site ? ` · ${f.site}` : ""}</div>
+        <div className="flex items-center gap-3">
+          <span className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><GraduationCap className="w-6 h-6" /></span>
+          <div className="min-w-0">
+            <div className="font-black leading-tight">Formations de la période</div>
+            <div className="text-xs font-bold text-white/80">Du {jour(f.du)} au {jour(f.au)}{f.site ? ` · ${f.site}` : " · tous les sites"}</div>
+          </div>
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <Chiffre libelle="Formations" valeur={s.formations} />
           <Chiffre libelle="Participants présents" valeur={s.presents} />
@@ -198,30 +226,28 @@ export default function FormationsHse({ session, gere, onToast }) {
       </div>
       {onglet === "liste" ? (
         <>
-          <Carte titre="Filtres">
+          {gere && <button onClick={() => setEdition("nouvelle")} className="w-full py-3 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black text-sm shadow-md flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> Nouvelle formation</button>}
+          <Bloc Icone={Filter} titre="Filtres" teinte="indigo">
+            <Recherche value={f.q} onChange={(q) => setF({ ...f, q })} placeholder="Rechercher (thème, formateur, participant)" />
             <div className="grid grid-cols-2 gap-2">
               <Champ label="Du"><input type="date" value={f.du} onChange={(e) => setF({ ...f, du: e.target.value })} className={classeChamp} /></Champ>
               <Champ label="Au"><input type="date" value={f.au} onChange={(e) => setF({ ...f, au: e.target.value })} className={classeChamp} /></Champ>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Champ label="Site">
               <Select value={f.site} onChange={(e) => setF({ ...f, site: e.target.value })} className={classeChamp} recherche>
                 <option value="">Tous les sites</option>
                 {sites.map((x) => <option key={x} value={x}>{x}</option>)}
               </Select>
-              <input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Rechercher (thème, formateur, participant)" className={classeChamp} />
-            </div>
-            <div className={`grid gap-2 ${gere ? "grid-cols-2" : "grid-cols-1"}`}>
-              {gere && <button onClick={() => setEdition("nouvelle")} className="py-2.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Nouvelle formation</button>}
-              <button onClick={() => telechargerCsv(`formations-hse-${f.du}-${f.au}.csv`, lignesExportFormations(liste))} disabled={!s.formations}
-                className="py-2.5 rounded-xl bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-1.5 disabled:bg-slate-300"><Download className="w-4 h-4" /> Exporter (Excel)</button>
-            </div>
-          </Carte>
+            </Champ>
+            <button onClick={() => telechargerCsv(`formations-hse-${f.du}-${f.au}.csv`, lignesExportFormations(liste))} disabled={!s.formations}
+              className="w-full py-2.5 rounded-xl bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-1.5 disabled:bg-slate-300"><Download className="w-4 h-4" /> Exporter (Excel)</button>
+          </Bloc>
           <Tableau lignes={liste} cle={(x) => x.id} vide={gere ? "Aucune formation sur cette période : « Nouvelle formation » pour en enregistrer une." : "Aucune formation sur cette période."}
             largeurMin={640} onLigne={(x) => setOuverte(x.id)} classeLigne={(x) => (x.annulee ? "opacity-50 line-through" : "")}
             colonnes={[
               { titre: "Date", rendu: (x) => jour(x.date) },
-              { titre: "Thème", rendu: (x) => <b>{x.theme}</b> },
-              { titre: "Site", rendu: (x) => x.site },
+              { titre: "Thème", rendu: (x) => <div className="flex items-center gap-2"><span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${TEINTE.indigo}`}><GraduationCap className="w-4 h-4" /></span><b className="min-w-0">{x.theme}</b></div> },
+              { titre: "Site", rendu: (x) => <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3 text-slate-400" />{x.site}</span> },
               { titre: "Formateur", rendu: (x) => x.formateur },
               { titre: "Présents", classe: "text-right", rendu: (x) => `${(x.participants || []).filter((p) => p.present).length} / ${(x.participants || []).length}` },
               { titre: "Résultats", rendu: (x) => {
@@ -232,11 +258,24 @@ export default function FormationsHse({ session, gere, onToast }) {
         </>
       ) : (
         <>
-          <Carte titre="Formations d'une personne">
+          <Carte titre="Formations d'une personne" Icone={Users} classe={TEINTE.rose}>
             <Select value={personne} onChange={(e) => setPersonne(e.target.value)} className={classeChamp} recherche>
               <option value="">— Choisir dans la liste du personnel —</option>
               {personnes.map((p) => <option key={p.cle} value={p.cle}>{p.nom}{p.poste ? ` — ${p.poste}` : ""}</option>)}
             </Select>
+            {personne && (() => {
+              const p = personnes.find((x) => x.cle === personne);
+              return (
+                <>
+                  <CartePersonne nom={p?.nom || personne} fonction={p?.poste} infos={p?.site} />
+                  <div className="grid grid-cols-3 gap-2">
+                    <Tuile libelle="Formations" valeur={historique.length} Icone={GraduationCap} teinte="indigo" />
+                    <Tuile libelle="Présent" valeur={historique.filter((x) => x.present).length} Icone={CheckCircle2} teinte="vert" />
+                    <Tuile libelle="Acquis" valeur={historique.filter((x) => x.resultat === "acquis").length} Icone={Award} teinte="ambre" />
+                  </div>
+                </>
+              );
+            })()}
           </Carte>
           {personne && (
             <Tableau lignes={historique} cle={(x) => x.id} vide="Aucune formation enregistrée pour cette personne." largeurMin={560} onLigne={(x) => setOuverte(x.id)}

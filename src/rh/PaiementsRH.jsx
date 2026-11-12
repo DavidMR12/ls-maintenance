@@ -8,13 +8,16 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, Hourglass, Wallet, CheckCircle2, Banknote, ListChecks, ShieldCheck, Briefcase } from "lucide-react";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import { norm, correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import { totalDemande } from "../../functions/shared/caisse/acomptes.js";
+import { etatDe } from "../../functions/shared/caisse/etat.js";
+import { Tuile, Recherche } from "../hse/habillageHse";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { suivreConfigCaisse, suivrePersonnel, suivreMesDemandes, suivreDemandesService } from "../caisse/caisse-service";
-import { Carte, EtiquetteEtat, classeChamp } from "../caisse/ui";
+import { Carte, EtiquetteEtat } from "../caisse/ui";
 import Tableau from "../Tableau";
 import NouvelleDemande from "../caisse/NouvelleDemande";
 import DetailDemande from "../caisse/DetailDemande";
@@ -33,6 +36,7 @@ export default function PaiementsRH({ session, onToast, serviceImpose = "Adminis
   const [detailId, setDetailId] = useState(null);
   const [modif, setModif] = useState(null);
   const [q, setQ] = useState("");
+  const [filtre, setFiltre] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
     const maj = () => setOnline(navigator.onLine);
@@ -85,7 +89,11 @@ export default function PaiementsRH({ session, onToast, serviceImpose = "Adminis
         onModifier={(d) => { setModif(d); setVue("nouvelle"); window.scrollTo(0, 0); }} />
     </div>);
   }
+  const GROUPES = { attente: ["attente"], a_payer: ["a_payer", "paiement_partiel"], payees: ["paye_attente", "justifiee"] };
+  const compte = (g) => mes.filter((d) => GROUPES[g].includes(etatDe(d))).length;
+  const engage = mes.filter((d) => !["refuse", "annule"].includes(etatDe(d))).reduce((t, d) => t + (totalDemande(d) || 0), 0);
   const liste = [...mes]
+    .filter((d) => !filtre || GROUPES[filtre].includes(etatDe(d)))
     .filter((d) => !q.trim() || correspondRecherche({ libelle: `${d.num || ""} ${d.objet || ""}`, detail: [d.benef, d.fournisseur, d.site, d.posteHse, d.typeNom, d.demandeur?.nom].join(" ") }, q))
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const hse = /^hse/i.test(serviceImpose);
@@ -96,14 +104,21 @@ export default function PaiementsRH({ session, onToast, serviceImpose = "Adminis
           <Plus className="w-5 h-5" /> Nouvelle demande de paiement
         </button>
       )}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <Tuile libelle="En attente" valeur={compte("attente")} sous="de validation" Icone={Hourglass} teinte="ambre" actif={filtre === "attente"} onClick={() => setFiltre(filtre === "attente" ? "" : "attente")} />
+        <Tuile libelle="À payer" valeur={compte("a_payer")} sous="validées" Icone={Wallet} teinte="bleu" actif={filtre === "a_payer"} onClick={() => setFiltre(filtre === "a_payer" ? "" : "a_payer")} />
+        <Tuile libelle="Payées" valeur={compte("payees")} sous="justifiées ou non" Icone={CheckCircle2} teinte="vert" actif={filtre === "payees"} onClick={() => setFiltre(filtre === "payees" ? "" : "payees")} />
+        <Tuile libelle="Montant engagé" valeur={fcfa(engage)} sous="hors rejets et annulations" Icone={Banknote} teinte="orange" />
+      </div>
       {avant?.(mes)}
-      <Carte titre={`${titreListe} (${liste.length})`}>
-        <p className="text-xs text-slate-500 mb-2">Elles arrivent directement dans la Caisse au service « {libelleService} » (même numéro, même circuit de validation) : rien à ressaisir.</p>
-        {mes.length > 5 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher (n°, objet, bénéficiaire, site…)" className={`${classeChamp} mb-2`} />}
+      <Carte titre={`${titreListe} (${liste.length})`} Icone={ListChecks} classe={TEINTE.bleu}>
+        <p className="text-xs text-slate-500">Elles arrivent directement dans la Caisse au service « {libelleService} » (même numéro, même circuit de validation) : rien à ressaisir.</p>
+        {mes.length > 0 && <Recherche value={q} onChange={setQ} placeholder="Rechercher (n°, objet, bénéficiaire, site…)" />}
+        {filtre && <button onClick={() => setFiltre("")} className="text-xs font-bold text-ls-blue-700 underline">Afficher toutes les demandes</button>}
         <Tableau lignes={liste} cle={(d) => d.id} vide="Aucune demande pour le moment." largeurMin={tout ? 640 : 520} onLigne={(d) => ouvrir(d.id)}
           colonnes={[
             { titre: "N° · date", rendu: (d) => <><b className="font-mono text-xs">{d.num || "—"}</b><div className="text-[11px] text-slate-500">{jour(d.date)}</div></> },
-            { titre: hse ? "Poste HSE" : "Nature", rendu: (d) => <>{hse ? (d.posteHse || <i className="text-slate-400">non précisé</i>) : (d.typeNom || d.type)}<div className="text-[11px] text-slate-500">{d.objet || d.benef || ""}</div></> },
+            { titre: hse ? "Poste HSE" : "Nature", rendu: (d) => <div className="flex items-start gap-2"><span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${hse ? TEINTE.sarcelle : TEINTE.violet}`}>{hse ? <ShieldCheck className="w-4 h-4" /> : <Briefcase className="w-4 h-4" />}</span><div className="min-w-0"><b className="font-semibold">{hse ? (d.posteHse || <i className="text-slate-400 font-normal">non précisé</i>) : (d.typeNom || d.type)}</b><div className="text-[11px] text-slate-500">{d.objet || d.benef || ""}</div></div></div> },
             ...(tout ? [{ titre: "Demandeur · site", rendu: (d) => <>{d.demandeur?.nom || "—"}<div className="text-[11px] text-slate-500">{d.site}</div></> }] : []),
             { titre: "Montant", classe: "text-right", rendu: (d) => <b>{fcfa(totalDemande(d))}</b> },
             { titre: "État", rendu: (d) => <EtiquetteEtat d={d} complet={false} /> },

@@ -1239,7 +1239,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 302 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 303 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1322,7 +1322,7 @@ export default function App() {
           : moduleActif === "operations" ? <OperationsApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : <PointageApp session={{ ...session, poste: monCompte?.poste, categorie: monCompte?.categorie }} onMenu={() => setMenuOuvert(true)} onToast={showToast} />}
         {menuOuvert && (
-          <MenuUtilisateur session={session} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
+          <MenuUtilisateur session={session} poste={monCompte?.poste} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
             onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
             onComptes={(session?.roleCaisse === "DG" || session?.roleCaisse === "RAF" || session?.support) && modules.includes("maintenance")
               ? () => { setMenuOuvert(false); choisirModule("maintenance"); setView("comptes"); } : null}
@@ -1374,7 +1374,7 @@ export default function App() {
         }} />
 
       {menuOuvert && (
-        <MenuUtilisateur session={session} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
+        <MenuUtilisateur session={session} poste={monCompte?.poste} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
           onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
           onComptes={session?.roleCaisse === "DG" || session?.roleCaisse === "RAF" || session?.support ? () => { setMenuOuvert(false); setView("comptes"); } : null}
           onDeconnexion={() => { setMenuOuvert(false); choisirModule(null); seDeconnecter(); }}
@@ -1702,7 +1702,7 @@ function IconeMenu({ Icone, rouge = false }) {
   );
 }
 
-function MenuUtilisateur({ session, motDePassePersonnel = false, onPortail, onComptes, onNotifications, onDeconnexion, onToast, onClose, onSession }) {
+function MenuUtilisateur({ session, poste, motDePassePersonnel = false, onPortail, onComptes, onNotifications, onDeconnexion, onToast, onClose, onSession }) {
   const [codeOuvert, setCodeOuvert] = useState(false);
   const [roleTest, setRoleTest] = useState(session?.roleCaisse || "");
   const [roleEnCours, setRoleEnCours] = useState(false);
@@ -1745,12 +1745,15 @@ function MenuUtilisateur({ session, motDePassePersonnel = false, onPortail, onCo
   return createPortal(
     <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-slate-50 w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-4 space-y-2.5 max-h-[92vh] overflow-y-auto">
-        <div className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-4 shadow-lg flex items-start gap-3">
-          <span className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-black text-lg shrink-0">{initialesCompte}</span>
-          <div className="flex-1 min-w-0">
-            <div className="font-black leading-tight break-words">{session?.nom}</div>
+        <div className="relative rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white px-10 pt-4 pb-4 shadow-lg flex flex-col items-center text-center gap-2">
+          <span className="w-14 h-14 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-black text-xl shrink-0">{initialesCompte}</span>
+          <div className="min-w-0 max-w-full">
+            <div className="font-black text-lg leading-tight break-words">{session?.nom}</div>
+            {(poste || session?.support) && (
+              <div className="mt-1 text-sm font-semibold text-white/80 break-words">{poste || "Support technique"}</div>
+            )}
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/15" aria-label="Fermer"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} className="absolute top-3 right-3 p-1.5 rounded-full hover:bg-white/15" aria-label="Fermer"><X className="w-5 h-5" /></button>
         </div>
         {session?.support && (
           <div className="rounded-2xl bg-purple-50 border border-purple-200 border-l-[5px] border-l-purple-500 p-3 space-y-1.5">
