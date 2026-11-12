@@ -4,7 +4,9 @@ import { createPortal } from "react-dom";
 import {
   Soup, Route, Fuel, Bus, Wrench, CircleDot, HardHat, BedDouble, Home, FileText, Brush, MoreHorizontal, X,
   Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse, FileDown, Loader2, Handshake,
+  AlertTriangle, BarChart3, LineChart, Wallet, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
 } from "lucide-react";
+import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
 
 const ICONES = {
@@ -94,8 +96,44 @@ export function Champ({ label, requis, children, className = "" }) {
   );
 }
 
-/** Carte de section ; `Icone` + `classe` (facultatifs, v284) : icône de couleur devant le titre */
-export function Carte({ titre, children, className = "", Icone, classe = "" }) {
+/**
+ * Icône de carte devinée d'après le titre (v307) : toutes les cartes ont ainsi une icône de couleur, comme les écrans
+ * refaits en v305 / v306. `sobre` garde l'ancien trait orange (accueil des Opérations, à ne pas modifier).
+ */
+const ICONES_TITRE = [
+  [/alerte|anomal|écart|retard|attention/i, AlertTriangle, "rose"],
+  [/signal/i, Megaphone, "ambre"],
+  [/photo/i, Camera, "ciel"],
+  [/rapport|synth|indicateur|tableau|statisti|récapitul/i, BarChart3, "violet"],
+  [/convoi|trajet|transport/i, Route, "bleu"],
+  [/production|chiffre|rentabilit/i, LineChart, "vert"],
+  [/justificatif|reçu|document|pièce jointe|proforma|facture|\bbl\b|courrier|contrat|pdf|export|étiquette/i, FileText, "indigo"],
+  [/panne|maintenance|entretien|ticket|répar|immobilis/i, Wrench, "orange"],
+  [/hse|incident|sécurité|accident|(^|\s)formations?\b|maladie/i, ShieldCheck, "sarcelle"],
+  [/pneu/i, CircleDot, "ardoise"],
+  [/(^|\s)codes?\b|accès|mot de passe|droit|habilit/i, KeyRound, "indigo"],
+  [/solde|caisse|paiement|payé|acompte|montant|dépense|tarif|barème|ration|wave|banque|bancaire|budget|coût|prix|mouvement|opération|fonds|reliquat/i, Wallet, "vert"],
+  [/compatib|équivalen/i, Link2, "indigo"],
+  [/stock|pièce|article|consommable|\blots?\b|catalogue|fourniture|livraison|série/i, Boxes, "ambre"],
+  [/chauffeur|personnel|équipe|personne|agent|bénéficiaire|salarié|conducteur|membre|émarg|présen|demandeur/i, Users, "rose"],
+  [/planning|calendrier|jour|semaine|mois|trimestre|période|historique|congé|absence|repos|horaire|rappel/i, CalendarDays, "ciel"],
+  [/véhicule|camion|engin|parc|matériel|flotte/i, Truck, "bleu"],
+  [/site|lieu|localisation|arrivée|départ|transit/i, MapPin, "ciel"],
+  [/activité|tâche|action|check/i, ListChecks, "violet"],
+  [/signature|valid|visa|approb|confirm/i, BadgeCheck, "vert"],
+  [/information|général|détail/i, Info, "bleu"],
+  [/paramètre|réglage|config|liste|seuil|circuit|service|type|nature|filtre|mise en service/i, Settings, "ardoise"],
+];
+export function iconeDuTitre(titre) {
+  const [, I, t] = ICONES_TITRE.find(([r]) => r.test(String(titre || ""))) || [null, ClipboardList, "ardoise"];
+  return [I, TEINTES_ETAPES[t]];
+}
+
+/** Carte de section ; `Icone` + `classe` (facultatifs, v284) : icône de couleur devant le titre (devinée sinon, v307) */
+export function Carte({ titre, children, className = "", Icone: IconeDonnee, classe: classeDonnee = "", sobre = false }) {
+  const [I0, c0] = IconeDonnee || sobre || typeof titre !== "string" ? [null, ""] : iconeDuTitre(titre);
+  const Icone = IconeDonnee || I0;
+  const classe = IconeDonnee ? classeDonnee : (classeDonnee || c0);
   return (
     <section className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3 ${className}`}>
       {titre && <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700">

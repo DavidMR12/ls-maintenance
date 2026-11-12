@@ -2,9 +2,9 @@
 // (indicateursOps, functions/shared/operations) et exports CSV / PDF (exports-ops.js), à partir d'une lecture ponctuelle.
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
-import { Loader2, RefreshCw, Download } from "lucide-react";
+import { Loader2, RefreshCw, Download, Route, Truck, Gauge, Hourglass, UserX, AlertTriangle, Wrench, FileText, ClipboardList, Filter, CalendarDays, ListChecks } from "lucide-react";
 import { classeChamp, telechargerCsv, BoutonPdf } from "../caisse/ui";
-import { Champ } from "../hse/habillageHse";
+import { Champ, ChoixBoutons, Tuile as TuileHse, Bloc } from "../hse/habillageHse";
 import { CarteOps as Carte } from "./ui-ops";
 import { nouveauDocument } from "../caisse/pdf";
 import { indicateursOps, ETATS_CAMION } from "../../functions/shared/operations/index.js";
@@ -54,12 +54,8 @@ export function TableauBord({ u, contextes, actives, onToast }) {
 
   return (
     <div className="space-y-4">
-      <Carte titre="Période et site">
-        <div className="flex flex-wrap gap-1.5 mb-2">
-          {Object.entries(PERIODES).map(([p, [l]]) => (
-            <button key={p} onClick={() => choisirPeriode(p)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${periode === p ? "bg-ls-blue-700 text-white" : "bg-slate-100 text-slate-700"}`}>{l}</button>
-          ))}
-        </div>
+      <Bloc Icone={Filter} titre="Période et site" teinte="ardoise">
+        <ChoixBoutons options={Object.entries(PERIODES).map(([p, [l]]) => [p, l, CalendarDays])} value={periode} onChange={choisirPeriode} colonnes={2} />
         {periode === "libre" && (
           <div className="grid grid-cols-2 gap-2">
             <Champ label="Du"><input type="date" value={du} max={au} onChange={(e) => setDu(e.target.value)} className={classeChamp} /></Champ>
@@ -73,24 +69,24 @@ export function TableauBord({ u, contextes, actives, onToast }) {
               {contextes.map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
           </Champ>
-          <button onClick={charger} disabled={charge} title="Actualiser" className="mb-1 p-2.5 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-40"><RefreshCw className={`w-4 h-4 ${charge ? "animate-spin" : ""}`} /></button>
+          <button onClick={charger} disabled={charge} title="Actualiser" aria-label="Actualiser" className="mb-0.5 p-3 rounded-xl bg-white border border-slate-200 shadow-sm text-ls-blue-700 disabled:opacity-40"><RefreshCw className={`w-4 h-4 ${charge ? "animate-spin" : ""}`} /></button>
         </div>
-      </Carte>
+      </Bloc>
 
       {!k ? <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-ls-blue-700 animate-spin" /></div> : (
         <>
-          <div className="grid grid-cols-3 gap-2">
-            <Tuile n={k.convois.total} l="Convois" d={`${k.convois.arrive} arrivé(s) · ${k.convois.en_route} en route`} />
-            <Tuile n={k.camionsActifs} l="Camions actifs" d={`${k.production.voyages} voyage(s)`} />
-            <Tuile n={k.production.distance.toLocaleString("fr-FR")} l="km parcourus" d={`${String(k.production.tonnage).replace(".", ",")} t · ${k.production.bl} BL`} />
-            <Tuile n={k.sejours.orange + k.sejours.rouge} l="Séjours ≥ 21 j" d={`dont ${k.sejours.rouge} ≥ 31 j`} rouge={k.sejours.rouge > 0} orange={k.sejours.orange > 0} />
-            <Tuile n={k.affectationsRefusees} l="Affectations refusées" rouge={k.affectationsRefusees > 0} />
-            <Tuile n={k.camions9j} l="Alertes camion 9 j" orange={k.camions9j > 0} />
-            <Tuile n={k.pannes48} l="Pannes > 48 h actives" rouge={k.pannes48 > 0} />
-            <Tuile n={k.lectures.a_lire + k.lectures.a_relire} l="Rapports à lire" d={`${k.lectures.lu} lu(s) · ${k.lectures.nonSoumis} non soumis`} orange={k.lectures.a_lire + k.lectures.a_relire > 0} />
-            <Tuile n={k.convois.aCompleter} l="Convois à compléter" orange={k.convois.aCompleter > 0} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <TuileHse valeur={k.convois.total} libelle="Convois" sous={`${k.convois.arrive} arrivé(s) · ${k.convois.en_route} en route`} Icone={Route} teinte="bleu" />
+            <TuileHse valeur={k.camionsActifs} libelle="Camions actifs" sous={`${k.production.voyages} voyage(s)`} Icone={Truck} teinte="bleu" />
+            <TuileHse valeur={k.production.distance.toLocaleString("fr-FR")} libelle="km parcourus" sous={`${String(k.production.tonnage).replace(".", ",")} t · ${k.production.bl} BL`} Icone={Gauge} teinte="vert" />
+            <TuileHse valeur={k.sejours.orange + k.sejours.rouge} libelle="Séjours ≥ 21 j" sous={`dont ${k.sejours.rouge} ≥ 31 j`} Icone={Hourglass} teinte="ambre" alerte={k.sejours.rouge > 0} />
+            <TuileHse valeur={k.affectationsRefusees} libelle="Affectations refusées" Icone={UserX} teinte="rose" alerte={k.affectationsRefusees > 0} />
+            <TuileHse valeur={k.camions9j} libelle="Alertes camion 9 j" Icone={AlertTriangle} teinte="orange" alerte={k.camions9j > 0} />
+            <TuileHse valeur={k.pannes48} libelle="Pannes > 48 h actives" Icone={Wrench} teinte="orange" alerte={k.pannes48 > 0} />
+            <TuileHse valeur={k.lectures.a_lire + k.lectures.a_relire} libelle="Rapports à lire" sous={`${k.lectures.lu} lu(s) · ${k.lectures.nonSoumis} non soumis`} Icone={FileText} teinte="violet" alerte={k.lectures.a_lire + k.lectures.a_relire > 0} />
+            <TuileHse valeur={k.convois.aCompleter} libelle="Convois à compléter" Icone={ClipboardList} teinte="indigo" alerte={k.convois.aCompleter > 0} />
           </div>
-          <Carte titre="Détail">
+          <Carte titre="Détail" Icone={ListChecks} teinte="violet">
             <Ligne l="Convois prévus / annulés" v={`${k.convois.prevu} / ${k.convois.annule}`} />
             <Ligne l="Pré-enregistrements" v={`${k.preenregistrements.prevu} prévu(s) · ${k.preenregistrements.parti} parti(s) · ${k.preenregistrements.arrive} arrivé(s) · ${k.preenregistrements.annule} annulé(s)`} />
             <Ligne l="Hors site (actuellement)" v={`${k.horsSite.personnes} en mission · ${k.horsSite.transit} en transit · ${k.horsSite.vehicules} véhicule(s)`} />
@@ -107,7 +103,7 @@ export function TableauBord({ u, contextes, actives, onToast }) {
             <p className="text-xs text-slate-600 mb-2">{resumeExport(filtre, table.lignes.length)}</p>
             <div className="flex flex-wrap gap-2">
               <button onClick={() => telechargerCsv(nomFichier("csv"), lignesCsv(table, filtre))}
-                className="px-3 py-2 rounded-lg bg-ls-blue-700 text-white text-xs font-bold flex items-center gap-1.5"><Download className="w-4 h-4" /> Télécharger en CSV (Excel)</button>
+                className="px-3 py-2.5 rounded-xl bg-ls-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"><Download className="w-4 h-4" /> Télécharger en CSV (Excel)</button>
               <BoutonPdf onExporter={exporterPdf} onToast={onToast} />
             </div>
           </Carte>
@@ -117,13 +113,6 @@ export function TableauBord({ u, contextes, actives, onToast }) {
   );
 }
 
-const Tuile = ({ n, l, d, rouge, orange }) => (
-  <div className={`rounded-xl p-3 ${rouge ? "bg-red-600 text-white" : orange ? "bg-ls-orange-500 text-white" : "bg-white border-2 border-slate-200 text-slate-900"}`}>
-    <div className="text-2xl font-black leading-tight">{n}</div>
-    <div className="text-[11px] font-bold leading-tight">{l}</div>
-    {d && <div className={`text-[10px] leading-tight mt-0.5 ${rouge || orange ? "opacity-90" : "text-slate-500"}`}>{d}</div>}
-  </div>
-);
 const Ligne = ({ l, v }) => (
-  <div className="flex justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0 text-sm"><span className="text-slate-600">{l}</span><b className="text-slate-900 text-right">{v}</b></div>
+  <div className="flex justify-between gap-3 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-sm"><span className="text-slate-600">{l}</span><b className="text-slate-900 text-right">{v}</b></div>
 );

@@ -319,7 +319,7 @@ function MaJournee({ session, config, sites, onToast }) {
       )}
       <Carte titre="Mes derniers jours">
         {jours === null ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : !jours.length ? <p className="text-xs text-slate-500">Aucun pointage pour l’instant.</p> : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="space-y-1.5 [&>li]:rounded-xl [&>li]:border [&>li]:border-slate-200 [&>li]:bg-white [&>li]:px-3">
             {jours.map((j) => (
               <li key={j.id} onClick={() => setFicheJour(j)} className="py-2 flex items-center justify-between gap-2 text-sm cursor-pointer hover:bg-slate-50">
                 <span className="min-w-0"><b>{dateFr(j.date)}</b> <span className="text-slate-600">{resumeJour(j) || "—"}</span></span>
@@ -740,7 +740,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
       {!lecture && !passe && aFermer.length > 0 && (
         <Carte titre={`Fins de service du ${dateFr(veille)} à fermer (${aFermer.length})`}>
           <p className="text-xs text-slate-600">Service de nuit ou fin de journée oubliée : pointez le compteur de fin avant {HEURE_LIMITE_VEILLE} h. Au-delà, à régulariser avec les RH.</p>
-          <ul className="divide-y divide-slate-100">
+          <ul className="space-y-1.5 [&>li]:rounded-xl [&>li]:border [&>li]:border-slate-200 [&>li]:bg-white [&>li]:px-3">
             {aFermer.map((j) => (
               <li key={j.id} className="py-2 flex items-center justify-between gap-2 text-sm">
                 <span className="min-w-0"><b>{j.nom}</b> <span className="block text-xs text-slate-500">{resumeJour(j)}{j.site ? ` · ${j.site}` : ""}</span></span>
@@ -890,7 +890,7 @@ function FenetreRetour({ j, onClose, onRetourner }) {
         <input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. Photo illisible, mauvais camion" className={classeChamp} />
       </Champ>
       <button onClick={() => onRetourner(motif)} disabled={motif.trim().length < 4}
-        className="w-full py-3 rounded-lg bg-red-600 text-white font-black disabled:opacity-40">Retourner pour correction</button>
+        className="w-full py-3 rounded-xl bg-red-600 text-white font-black disabled:opacity-40">Retourner pour correction</button>
     </Fenetre>
   );
 }

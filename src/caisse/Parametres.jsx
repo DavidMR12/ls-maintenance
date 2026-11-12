@@ -213,7 +213,7 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
 
       <Carte titre="Équipe">
         <p className="text-xs text-slate-500">L’équipe de la caisse, ce sont les comptes avec un rôle Caisse (écran Comptes de la Direction).</p>
-        <ul className="divide-y divide-slate-100">
+        <ul className="space-y-1.5 [&>li]:rounded-xl [&>li]:border [&>li]:border-slate-200 [&>li]:bg-white [&>li]:px-3">
           {equipe.map((u) => (
             <li key={u.uid} className="py-2 flex items-center justify-between gap-2 text-sm"><span className="flex items-center gap-2 min-w-0"><span className="w-8 h-8 rounded-full bg-ls-blue-50 text-ls-blue-800 text-[10px] font-black flex items-center justify-center shrink-0">{String(u.nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase()}</span><span className="truncate font-medium">{u.nom}</span></span><span className="shrink-0 text-[11px] font-bold rounded-full bg-ls-orange-50 text-ls-orange-700 px-2.5 py-0.5">{ROLE_COURT[u.roleCaisse]}</span></li>
           ))}

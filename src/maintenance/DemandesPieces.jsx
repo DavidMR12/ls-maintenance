@@ -1050,7 +1050,7 @@ function FenetreAction({ d, action, onToast, onClose }) {
       </>)}
       {!["montage", "livraison"].includes(action) && <Champ label={motifRequis ? "Motif" : "Commentaire"} requis={motifRequis}><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>}
       <button disabled={envoi || (motifRequis && note.trim().length < 4) || (action === "reception" && !bl.trim())} onClick={go}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );
 }
@@ -1076,7 +1076,7 @@ function FenetreLien({ d, entries, sites, onToast, onClose }) {
       {div.length > 0 && <><p className="text-xs font-bold text-red-800">⚠ {div.join(" ; ")}</p><input value={just} onChange={(e) => setJust(e.target.value)} className={classeChamp} placeholder="Justifier l'écart *" /></>}
       {d.statut !== "brouillon" && <Champ label="Motif de la correction" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
       <button disabled={envoi || !ok} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "lierTicketDemande", { id: d.id, ticketId: t?.id || null, motifSansTicket: t ? null : sans, justificationDivergence: just, motif }, "Lien corrigé")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
       {choix && <SelecteurTicket entries={entries} sites={sites} immat={d.immat} onClose={() => setChoix(false)} onChoisir={(e) => { setT(e); setChoix(false); }} />}
     </Fenetre>
   );
@@ -1097,7 +1097,7 @@ function FenetreRegularisation({ d, lignes, onToast, onClose }) {
         </div>
       ))}
       <button disabled={envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "regulariserLignesPieces", { id: d.id, lignes: v.map(({ index, ref, photos }) => ({ index, ref, photos })) }, "Régularisation enregistrée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -1115,7 +1115,7 @@ function FenetreTransfert({ dispo, versSite, demande, onToast, onClose }) {
       <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <p className="text-[11px] text-slate-500">Le stock de {dispo.site} diminue, celui de {versSite} augmente ; le mouvement est signé et gardé. Si la quantité suffit, la ligne de la demande n'a plus besoin d'être achetée.</p>
       <button disabled={envoi || !(Number(q) > 0) || Number(q) > dispo.disponible || motif.trim().length < 4} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "transfererStock", { stockId: art.id, versSite, quantite: Number(q), motif, demande }, "Transfert enregistré")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Transférer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Transférer"}</button>
     </Fenetre>
   );
 }
@@ -1129,7 +1129,7 @@ function FenetreEcart({ d, ecart, onToast, onClose }) {
       <Champ label="Décision" requis><Select value={decision} onChange={(e) => setDecision(e.target.value)} className={classeChamp} recherche={false}><option value="">Choisir…</option>{Object.entries(DECISIONS_ECART).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
       <Champ label="Détail" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} placeholder="ex. avoir n°, renvoi au fournisseur le…" /></Champ>
       <button disabled={envoi || !decision || note.trim().length < 4} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "traiterEcartPieces", { id: d.id, reception: ecart.reception, anomalie: ecart.anomalie, decision, note }, "Écart traité")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -1149,7 +1149,7 @@ function FenetreDefaillance({ d, ligne, montage, onToast, onClose }) {
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.retourFournisseur} onChange={(e) => setV({ ...v, retourFournisseur: e.target.checked })} /> Retour au fournisseur</label>
       <Champ label="Réclamation (n°, échanges)"><input value={v.reclamation} onChange={(e) => setV({ ...v, reclamation: e.target.value })} className={classeChamp} /></Champ>
       <button disabled={envoi || v.description.trim().length < 4} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "declarerDefaillancePiece", { id: d.id, ligne, montage, defaillance: v }, "Défaillance enregistrée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }

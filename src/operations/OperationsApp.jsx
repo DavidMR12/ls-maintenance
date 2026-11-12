@@ -31,7 +31,7 @@ import {
 import { suivreConfigOps, suivreAffectations, suivrePreenregistrements, suivreTentatives, suivreJournalOps, suivreConvois, suivreEtatsCamions, suivreEquipesOps, suivreRapports, suivreAttestations, suivreAlertesOps, suivreTickets,
   suivreParcMaintenance, suivreEvenementsMaintenance, suivreAnomaliesMateriel, suivreDemandesAchat, suivreSynthesePointage } from "./operations-service";
 import { Rapports, Alertes, nonLues } from "./ControleOps";
-import { maintenantLocal, versIso, fmt, lancer, Bouton, FenetreMotif, ChoixContexte, CarteOps as Carte, BoutonValider } from "./ui-ops";
+import { maintenantLocal, versIso, fmt, lancer, Bouton, FenetreMotif, ChoixContexte, CarteOps as Carte } from "./ui-ops";
 import { Convois, Camions, Equipes, FenetreAnomalie } from "./ExploitationOps";
 import { TableauBord } from "./TableauBordOps";
 import { AccueilOps, SuiviCamions, BLDocuments, MaintenanceOps, HseOps, StockOps, DepensesCaisse, ProductionOps } from "./AccueilOps";
@@ -176,12 +176,12 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         {vue === "tableau" && (<>
           {/* 01 — même tableau de bord que la Maintenance : disponibilité du parc par site (état technique unique) */}
           <div className="-mx-4"><TableauDispo session={u} cfgOps={cfg} sites={contextes.filter((c) => c !== HORS_SITE)} entries={pannes} onBack={retour} onToast={onToast} /></div>
-          <Carte titre="Personnel du jour par site (Pointage)">
+          <Carte titre="Personnel du jour par site (Pointage)" Icone={Users} teinte="rose">
             {Object.entries(pointage?.parSite || {}).filter(([s]) => !filtre.site || s === filtre.site).sort().map(([s, n]) => (
-              <button key={s} onClick={() => setSitePresents(s)} className="flex w-full justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm text-left"><b>{s} <span className="text-[10.5px] font-bold text-slate-500">· voir les noms ›</span></b>
+              <button key={s} onClick={() => setSitePresents(s)} className="flex flex-wrap w-full items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-slate-200 bg-white hover:border-ls-blue-200 px-3 py-2 text-sm text-left"><b>{s} <span className="text-[10.5px] font-bold text-slate-500">· voir les noms ›</span></b>
                 <span className="text-xs text-slate-600">{n.declares} déclaré(s) · {n.travail} au travail · {n.repos} repos · <b className={n.malades ? "text-red-600" : ""}>{n.malades} malade(s)</b> · {n.conges} congé(s)</span></button>
             ))}
-            {!Object.keys(pointage?.parSite || {}).length && <p className="text-sm text-slate-500">Aucune journée pointée aujourd'hui.</p>}
+            {!Object.keys(pointage?.parSite || {}).length && <div className="rounded-2xl border-2 border-dashed border-slate-200 p-5 text-center"><Users className="w-8 h-8 text-slate-300 mx-auto mb-1" /><p className="text-sm text-slate-500">Aucune journée pointée aujourd'hui.</p></div>}
           </Carte>
           <TableauBord {...ctx} />
           {sitePresents && <PresentsDuSite site={sitePresents} uid={u.uid} onClose={() => setSitePresents(null)} />}
@@ -273,12 +273,12 @@ function Accueil({ actives, tentatives, convois }) {
         </div>
       ))}
       {enRoute.length > 0 && (
-        <CarteBase titre={`Convois en route (${enRoute.length})`}>
+        <CarteBase sobre titre={`Convois en route (${enRoute.length})`}>
           {enRoute.map((c) => <div key={c.id} className="text-sm py-1 border-b border-slate-100 last:border-0"><b>{c.id}</b> · {c.contexte} → {c.destination} · parti {fmt(c.departAt)} · {c.vehicules.length} véhicule(s)</div>)}
         </CarteBase>
       )}
       {longs.length > 0 && (
-        <CarteBase titre="Séjours longs (21 jours et plus)">
+        <CarteBase sobre titre="Séjours longs (21 jours et plus)">
           {longs.map(({ a, j }) => <LigneRessource key={a.cle} a={a} jours={j} />)}
         </CarteBase>
       )}
@@ -358,7 +358,7 @@ function FormPre({ contextes, personnes, actives, onToast, onFin }) {
   };
   const sites = contextes.filter((c) => c !== HORS_SITE);
   return (
-    <Carte titre="Pré-enregistrement avant départ">
+    <Carte titre="Pré-enregistrement avant départ" Icone={Send} teinte="orange">
       <div className="grid grid-cols-2 gap-2">
         <Champ label="Chauffeur" requis className="col-span-2">
           <Select value={p.cle} onChange={(e) => choisir(e.target.value)} className={classeChamp}>
@@ -374,7 +374,7 @@ function FormPre({ contextes, personnes, actives, onToast, onFin }) {
           <Select value={p.vehicule} onChange={(e) => set("vehicule", e.target.value)} className={classeChamp}><option value="">—</option>{ENGINS.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select>
         </Champ>
       </div>
-      <p className="text-xs text-slate-500">Pré-enregistré ne veut pas dire arrivé : c'est le superviseur du site d'accueil qui confirme l'arrivée réelle.</p>
+      <p className="text-xs text-slate-600 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">Pré-enregistré ne veut pas dire arrivé : c'est le superviseur du site d'accueil qui confirme l'arrivée réelle.</p>
       <div className="grid grid-cols-2 gap-2">
         <button onClick={onFin} className="py-3 rounded-xl bg-slate-100 font-bold text-slate-700 text-sm">Annuler</button>
         <button disabled={!p.cle || !p.destination || envoi} onClick={envoyer} className="py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
@@ -390,7 +390,7 @@ function FenetreHeure({ titre, libelle, onClose, onValider }) {
     <Fenetre titre={titre} onClose={onClose}>
       <Champ label={libelle} requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!at || envoi} onClick={async () => { setEnvoi(true); if (await onValider(versIso(at))) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );
 }
@@ -403,7 +403,7 @@ function FenetreDestination({ p, contextes, onClose, onToast }) {
       <Champ label="Motif"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <p className="text-xs text-slate-500">L'ancien et le nouveau site sont prévenus.</p>
       <button disabled={destination === p.destination} onClick={async () => { if (await lancer(onToast, "modifierPreenregistrement", { id: p.id, destination, motif }, "Destination modifiée")) onClose(); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">Enregistrer</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />Enregistrer</button>
     </Fenetre>
   );
 }
@@ -458,7 +458,7 @@ function ArriveeSans({ u, cfg, personnes, ecriture, onToast, onClose }) {
       <p className="text-[11px] text-slate-500">Confirmez seulement une personne que vous voyez sur le site : un pré-enregistrement ne vaut pas arrivée.</p>
       {exception && <Champ label="Motif (chauffeur non pré-enregistré)" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. monté plus tôt, présence constatée" className={classeChamp} /></Champ>}
       <button disabled={!cle || !site || (chauffeur && motif.trim().length < 4)} onClick={async () => { if (await valider()) onClose(); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">Confirmer l'arrivée</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />Confirmer l'arrivée</button>
     </Fenetre>
   );
 }
@@ -525,7 +525,7 @@ function FenetreDateAffectation({ a, onToast, onClose }) {
       <Champ label="Date et heure réelles d'arrivée" requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
       <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!at || motif.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "corrigerDateAffectation", { cle: a.cle, at: versIso(at), motif }, "Date corrigée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Corriger"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Corriger"}</button>
     </Fenetre>
   );
 }
@@ -541,7 +541,7 @@ function FenetreSortie({ a, onToast, onClose }) {
       <Champ label="Motif (repos, fin de mission, mutation…)" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!at || motif.trim().length < 3 || envoi}
         onClick={async () => { setEnvoi(true); if (await lancer(onToast, "sortirRessource", { cle: a.cle, at: versIso(at), motif }, "Sortie enregistrée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Confirmer la sortie"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Confirmer la sortie"}</button>
     </Fenetre>
   );
 }
@@ -631,7 +631,7 @@ function FenetreAffecter({ type, st = false, contexte, u, cfg, personnes, active
       )}
       {transfertPossible && <Champ label="Motif du transfert" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
       <button disabled={!cleRessource || (type === "vehicule" && immat.trim().length < 3) || (transfertPossible && motif.trim().length < 4) || (choisiChauffeur && motifChauffeur.trim().length < 4)} onClick={async () => { if (await envoyer(!!transfertPossible)) onClose(); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
         {transfertPossible ? <><ArrowRightLeft className="w-4 h-4" /> Transférer</> : "Affecter"}
       </button>
     </Fenetre>

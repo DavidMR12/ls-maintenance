@@ -207,7 +207,7 @@ function FenetreTicket({ t, onToast, onClose }) {
       <Champ label="Nouveau statut"><Select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp}>{Object.entries(STATUTS_TICKET).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
       <Champ label={statut === "cloture" ? "Motif et action réalisée (obligatoire)" : "Note"}><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={statut === "cloture" && note.trim().length < 4} onClick={async () => { if (await lancer(onToast, "majTicket", { id: t.id, statut, note }, "Ticket mis à jour")) onClose(); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">Enregistrer</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />Enregistrer</button>
       {(t.histo || []).map((h, i) => <div key={i} className="text-[11px] text-slate-500">{fmt(h.at)} · {h.action}{h.note ? ` · ${h.note}` : ""} · {h.par?.nom}</div>)}
     </FenetreMotifLibre>
   );

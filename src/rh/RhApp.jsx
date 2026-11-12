@@ -465,7 +465,7 @@ function Confirmation({ titre, texte, action, onClose, onToast, message, motif =
       <p className="text-sm text-slate-700">{texte}</p>
       {motif && <Champ label={libelleMotif} requis><input value={m} onChange={(e) => setM(e.target.value)} className={classeChamp} /></Champ>}
       <button disabled={envoi || (motif && m.trim().length < 4)} onClick={valider}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );
 }
@@ -643,7 +643,7 @@ function JoindreCertificat({ id, onClose, onToast }) {
       <p className="text-xs text-slate-600">Visible seulement par la RAF et la Direction.</p>
       <ChoixFichier fichier={fichier} setFichier={setFichier} champ={champ} label="Choisir le fichier (photo ou PDF)" />
       <button disabled={!fichier || envoi} onClick={envoyer}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Joindre"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Joindre"}</button>
     </Fenetre>
   );
 }

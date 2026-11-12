@@ -182,7 +182,7 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
       {!parc.length ? (
         <Carte titre="Parc à initialiser">
           <p className="text-sm text-slate-600 mb-2">Aucun matériel enregistré. Le parc part du registre des engins, chaque matériel à l'état « à confirmer » ; son site est celui de son affectation dans les Opérations.</p>
-          {peutInit && <button disabled={init} onClick={initialiser} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{init ? "Initialisation…" : "Initialiser le parc depuis le registre"}</button>}
+          {peutInit && <button disabled={init} onClick={initialiser} className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{init ? "Initialisation…" : "Initialiser le parc depuis le registre"}</button>}
         </Carte>
       ) : (
         <Bandeau>

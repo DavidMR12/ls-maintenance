@@ -365,7 +365,7 @@ function ValidationGroupee({ demandes, onClose, onFini, onToast }) {
       </Champ>
       <p className="text-xs text-slate-500">Chaque demande est validée séparément, avec les mêmes contrôles qu’une à une. Pour refuser, ouvrez la demande (motif obligatoire).</p>
       <button onClick={valider} disabled={enCours}
-        className="w-full py-3 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
+        className="w-full py-3 rounded-xl bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
         {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} {enCours ? "Validation en cours…" : `Valider les ${demandes.length} demandes`}
       </button>
     </Fenetre>

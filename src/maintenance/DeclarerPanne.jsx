@@ -68,7 +68,7 @@ export function FenetrePanne({ vehicule, site, chauffeurDefaut = "", onToast, on
         <input type="file" accept="image/*" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
       </label>
       <p className="text-xs text-slate-500 mb-2">La panne est enregistrée dans la Maintenance (un seul ticket par panne). Le responsable Maintenance affecte un maintenancier.</p>
-      <button disabled={envoi || !v.immat || v.chauffeur.trim().length < 3 || v.description.trim().length < 5 || (v.horsSite && v.lieu.trim().length < 2)} onClick={envoyer} className="w-full py-3 rounded-lg bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Déclarer"}</button>
+      <button disabled={envoi || !v.immat || v.chauffeur.trim().length < 3 || v.description.trim().length < 5 || (v.horsSite && v.lieu.trim().length < 2)} onClick={envoyer} className="w-full py-3 rounded-xl bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Déclarer"}</button>
     </Fenetre>
   );
 }
