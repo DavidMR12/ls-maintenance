@@ -11,6 +11,8 @@ import {
   CalendarCheck, CalendarClock, Hash, Building2, FileText, ArrowDownToLine, CheckCircle2, Ban, XCircle, Tag, Layers, Wallet, Pencil, History, Check,
   Banknote, Save, Upload, Bell, X,
 } from "lucide-react";
+import { Filter, CalendarDays, ArrowUpRight, ArrowDownRight, Scale, Hourglass, FileCheck2, ChevronRight } from "lucide-react";
+import { Champ as ChampI, Bloc, Recherche } from "../hse/habillageHse";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
@@ -50,6 +52,45 @@ const SOUS_TITRES = {
   cnps: "Cotisations et régularisations payées à la CNPS",
   impot: "ITS, TVA, patente et autres impôts payés",
 };
+const COULEURS_BARRES = ["bg-ls-blue-500", "bg-ls-orange-500", "bg-emerald-500", "bg-violet-500", "bg-sky-500", "bg-rose-500"];
+const TITRES_REPARTITION = { client: "Principaux clients", fournisseur: "Principaux fournisseurs", cnps: "Répartition par nature", impot: "Répartition par impôt ou taxe" };
+/** Regroupe des opérations par clé : [{ nom, total, n }] du plus grand au plus petit, les suivants réunis dans « Autres » */
+function repartir(liste, cle, max = 5) {
+  const m = new Map();
+  for (const o of liste) { const k = cle(o) || "Non renseigné"; const x = m.get(k) || { nom: k, total: 0, n: 0 }; x.total += o.montant || 0; x.n += 1; m.set(k, x); }
+  const tri = [...m.values()].sort((a, b) => b.total - a.total);
+  if (tri.length <= max + 1) return tri;
+  const autres = tri.slice(max).reduce((a, x) => ({ nom: `Autres (${tri.length - max})`, total: a.total + x.total, n: a.n + x.n, autres: true }), { total: 0, n: 0 });
+  return [...tri.slice(0, max), autres];
+}
+/** Barres de répartition (touchables pour filtrer) */
+function Repartition({ lignes, total, onChoisir, actif }) {
+  return (
+    <ul className="space-y-2">
+      {lignes.map((x, i) => {
+        const part = total ? Math.round((x.total / total) * 100) : 0;
+        const c = COULEURS_BARRES[i % COULEURS_BARRES.length];
+        const Balise = onChoisir && !x.autres ? "button" : "div";
+        return (
+          <li key={x.nom}>
+            <Balise onClick={onChoisir && !x.autres ? () => onChoisir(x.nom) : undefined}
+              className={`w-full text-left rounded-2xl border px-3 py-2 space-y-1.5 ${actif === x.nom ? "border-ls-orange-400 bg-ls-orange-50" : "border-slate-200 bg-slate-50/60"} ${Balise === "button" ? "hover:border-ls-blue-200" : ""}`}>
+              <div className="flex items-center gap-2 text-sm">
+                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${c}`} />
+                <span className="flex-1 min-w-0 break-words font-bold text-slate-800">{x.nom}</span>
+                <b className="whitespace-nowrap">{formatF(x.total)}</b>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden"><div className={`h-full rounded-full ${c}`} style={{ width: `${part}%` }} /></div>
+                <span className="text-[11px] text-slate-500 whitespace-nowrap">{part} % · {x.n} op.</span>
+              </div>
+            </Balise>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 const LIBELLES_NAV = { client: "Clients", fournisseur: "Fourniss.", cnps: "CNPS", impot: "Impôts", tableau: "Banque", depenses: "Dépenses" };
 
 export default function FinancierApp({ session, onMenu, onToast }) {
@@ -111,8 +152,8 @@ export default function FinancierApp({ session, onMenu, onToast }) {
 function Periode({ du, au, setDu, setAu }) {
   return (
     <div className="grid grid-cols-2 gap-2">
-      <Champ label="Du"><input type="date" value={du} max={au} onChange={(e) => setDu(e.target.value)} className={classeChamp} /></Champ>
-      <Champ label="Au"><input type="date" value={au} min={du} onChange={(e) => setAu(e.target.value)} className={classeChamp} /></Champ>
+      <ChampI label="Du"><input type="date" value={du} max={au} onChange={(e) => setDu(e.target.value)} className={classeChamp} /></ChampI>
+      <ChampI label="Au"><input type="date" value={au} min={du} onChange={(e) => setAu(e.target.value)} className={classeChamp} /></ChampI>
     </div>
   );
 }
@@ -166,38 +207,78 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
           })}
         </div>
       </Bandeau>
-      <Carte titre="Filtres">
+      <Bloc Icone={Filter} titre="Filtres" teinte="indigo">
+        <Recherche value={tiers} onChange={setTiers} placeholder={C.tiers ? `${C.nom}, n° de chèque, référence…` : "Nature, référence…"} />
         <Periode du={du} au={au} setDu={setDu} setAu={setAu} />
-        <div className="grid grid-cols-2 gap-2">
+        <ChampI label="Statut" Icone={Tag} teinte="ambre">
           <Select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp} aria-label="Statut">
             <option value="">Tous les statuts</option>{Object.entries(STATUTS[categorie]).map(([k, s]) => <option key={k} value={k}>{s.nom}</option>)}
           </Select>
-          <div className="relative"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-            <input value={tiers} onChange={(e) => setTiers(e.target.value)} placeholder={C.tiers ? `${C.nom}, n°…` : "Nature, référence…"} className={`${classeChamp} pl-9`} /></div>
-        </div>
-      </Carte>
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-slate-600"><b className="text-slate-900">{liste.length}</b> ligne(s) affichée(s)</span>
-        <BoutonPdf label="PDF" onExporter={exporter} onToast={onToast} disabled={!liste.length} />
+        </ChampI>
+        {(statut || tiers) && <button onClick={() => { setStatut(""); setTiers(""); }} className="text-xs font-bold text-ls-blue-700 underline">Effacer les filtres</button>}
+      </Bloc>
+      {comptees.length > 0 && (
+        <Carte titre={TITRES_REPARTITION[categorie]} Icone={PieChart} classe={TEINTE.sarcelle}>
+          <Repartition lignes={repartir(comptees, tiersOp)} total={total} actif={tiers} onChoisir={(nom) => setTiers(tiers === nom ? "" : nom)} />
+          {categorie !== "client" && (
+            <div className="flex flex-wrap gap-1.5">
+              {repartir(comptees, (o) => MODES[o.mode] || "Mode non précisé", 6).map((m) => (
+                <span key={m.nom} className="px-2.5 py-1 rounded-full bg-ls-blue-50 border border-ls-blue-100 text-[11px] font-bold text-ls-blue-800">{m.nom} : {formatF(m.total)} ({m.n})</span>
+              ))}
+            </div>
+          )}
+          <p className="text-[11px] text-slate-500">Hors opérations annulées et rejetées. Touchez une ligne pour ne voir que ses opérations.</p>
+        </Carte>
+      )}
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="text-slate-600 whitespace-nowrap"><b className="text-slate-900">{liste.length}</b> ligne(s) affichée(s)</span>
+        <div className="w-32 shrink-0"><BoutonPdf label="PDF" onExporter={exporter} onToast={onToast} disabled={!liste.length} /></div>
       </div>
-      <Carte titre={C.titre}>
-        {liste.map((o) => (
-          <button key={o.id} onClick={() => ouvrirFiche(o.id)} style={{ borderLeftColor: statutDe(o).couleur }}
-            className="w-full text-left p-2.5 rounded-xl border border-slate-200 border-l-4 hover:bg-slate-50 flex items-center gap-3">
-            <span className="w-9 h-9 rounded-xl bg-ls-blue-50 text-ls-blue-700 flex items-center justify-center shrink-0 text-xs font-black">{(tiersOp(o) || "?").trim().slice(0, 2).toUpperCase()}</span>
-            <div className="flex-1 min-w-0">
-              <div className="font-bold text-sm text-slate-900 truncate">{tiersOp(o) || "—"}{o.numero ? <span className="text-slate-500 font-normal"> · n° {o.numero}</span> : null}</div>
-              <div className="text-xs text-slate-500 truncate">{jourFr(dateOp(o))}{o.periode ? ` · ${o.periode}` : ""}{o.mode && categorie !== "client" ? ` · ${MODES[o.mode]}` : ""}{o.origine ? ` · Caisse ${o.origine.num}` : ""}</div>
-              {(o.doublons?.length > 0 || o.aCompleter?.length > 0) && (
-                <div className="text-[11px] font-bold text-amber-700">{o.doublons?.length ? "⚠ Doublon possible " : ""}{o.aCompleter?.length ? `À compléter : ${o.aCompleter.join(", ")}` : ""}</div>
-              )}
+      <Carte titre={C.titre} Icone={ICONES[categorie]} classe={TEINTE.bleu}>
+        {[...new Set([...liste].sort((a, b) => dateOp(b).localeCompare(dateOp(a))).map((o) => dateOp(o).slice(0, 7)))].map((mois) => {
+          const dumois = liste.filter((o) => dateOp(o).slice(0, 7) === mois).sort((a, b) => dateOp(b).localeCompare(dateOp(a)));
+          const tot = dumois.filter((o) => !["annule", "rejete"].includes(o.statut)).reduce((s, o) => s + o.montant, 0);
+          return (
+            <div key={mois} className="space-y-2">
+              <div className="flex items-center gap-2 pt-1">
+                <CalendarDays className="w-4 h-4 text-violet-600 shrink-0" />
+                <span className="text-xs font-black uppercase tracking-wide text-slate-600 capitalize">{mois ? libelleMois(mois) : "Sans date"}</span>
+                <span className="flex-1 h-px bg-slate-200" />
+                <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">{dumois.length} · {formatF(tot)}</span>
+              </div>
+              {dumois.map((o) => {
+                const st = statutDe(o);
+                const barre = ["annule", "rejete"].includes(o.statut);
+                return (
+                  <button key={o.id} onClick={() => ouvrirFiche(o.id)} style={{ borderLeftColor: st.couleur }}
+                    className="w-full text-left p-3 rounded-2xl border border-slate-200 border-l-[5px] bg-white hover:bg-slate-50 hover:shadow-sm transition flex items-center gap-3">
+                    <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-xs font-black" style={{ background: `${st.couleur}22`, color: st.texteNoir ? "#8A6500" : st.couleur }}>
+                      {C.tiers ? (tiersOp(o) || "?").trim().slice(0, 2).toUpperCase() : React.createElement(ICONES[categorie], { className: "w-5 h-5" })}
+                    </span>
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="font-bold text-sm text-slate-900 break-words leading-tight">{tiersOp(o) || "—"}{o.numero ? <span className="text-slate-500 font-normal"> · n° {o.numero}</span> : null}</div>
+                      <div className="flex flex-wrap gap-1 text-[11px]">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600"><CalendarDays className="w-3 h-3" />{jourFr(dateOp(o))}</span>
+                        {o.periode && <span className="px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700">{o.periode}</span>}
+                        {o.mode && categorie !== "client" && <span className="px-1.5 py-0.5 rounded-md bg-ls-blue-50 text-ls-blue-700">{MODES[o.mode]}</span>}
+                        {o.banque && banqueDe(cfg, o.banque) && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-teal-50 text-teal-700"><Landmark className="w-3 h-3" />{banqueDe(cfg, o.banque).nom}</span>}
+                        {o.origine && <span className="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700">Caisse {o.origine.num}</span>}
+                        {(o.pieces || []).length > 0 && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600"><Paperclip className="w-3 h-3" />{o.pieces.length}</span>}
+                      </div>
+                      {(o.doublons?.length > 0 || o.aCompleter?.length > 0) && (
+                        <div className="text-[11px] font-bold text-amber-700 flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5 shrink-0" />{o.doublons?.length ? "Doublon possible " : ""}{o.aCompleter?.length ? `À compléter : ${o.aCompleter.join(", ")}` : ""}</div>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0 space-y-1">
+                      <div className={`text-sm font-black whitespace-nowrap ${barre ? "text-slate-400 line-through" : "text-slate-900"}`}>{formatF(o.montant)}</div>
+                      <Pastille op={o} />
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-            <div className="text-right shrink-0">
-              <div className={`text-sm font-black ${["annule", "rejete"].includes(o.statut) ? "text-slate-400 line-through" : "text-slate-900"}`}>{formatF(o.montant)}</div>
-              <Pastille op={o} />
-            </div>
-          </button>
-        ))}
+          );
+        })}
         {!liste.length && <p className="text-sm text-slate-500">Aucune opération sur cette période.</p>}
       </Carte>
       {creation && <FenetreOperation u={u} categorie={categorie} cfg={cfg} ops={ops} onClose={() => setCreation(false)} onToast={onToast} />}
@@ -589,13 +670,18 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
   const [detail, setDetail] = useState(null);
   const banque = banqueDe(cfg, banqueId) || actives[0];
   const t = banque ? tableauBanque(banque, ops, { du, au, aujourdhui: aujourdhui() }) : null;
-  const Tuile = ({ titre, montant, sous, liste, couleur = "bg-slate-50 border border-slate-200 text-slate-900", signe = "" }) => (
-    <button disabled={!liste} onClick={() => liste && setDetail({ titre, liste })} className={`rounded-2xl p-3 text-left min-w-0 ${liste ? "hover:shadow-md transition-shadow" : ""} ${couleur}`}>
-      <div className="text-[11px] font-bold uppercase opacity-80 leading-tight">{titre}</div>
+  const Tuile = ({ titre, montant, sous, liste, couleur = "bg-slate-50 border border-slate-200 text-slate-900", signe = "", Icone, fondIcone = "bg-white/70" }) => (
+    <button disabled={!liste} onClick={() => liste && setDetail({ titre, liste })} className={`rounded-2xl p-3 text-left min-w-0 flex flex-col gap-1.5 ${liste ? "hover:shadow-md transition-shadow" : ""} ${couleur}`}>
+      <div className="flex items-start gap-2">
+        {Icone && <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${fondIcone}`}><Icone className="w-4 h-4" /></span>}
+        <div className="text-[11px] font-bold uppercase opacity-80 leading-tight min-w-0 flex-1">{titre}</div>
+        {liste && <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />}
+      </div>
       <ValeurAjustee className="text-lg font-black">{signe}{formatF(montant)}</ValeurAjustee>
       {sous && <div className="text-[10px] opacity-80 leading-tight">{sous}</div>}
     </button>
   );
+  const soldes = actives.map((b) => ({ b, t: tableauBanque(b, ops, { du, au, aujourdhui: aujourdhui() }) }));
   const exporter = async () => {
     const { tableau, enregistrer } = await nouveauDocument(`Solde bancaire — ${banque.nom}`, `Période du ${jourFr(du)} au ${jourFr(au)}`, u.nom, false, "FINANCIER");
     tableau({ head: [["Rubrique", "Montant"]], body: [
@@ -610,7 +696,7 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
   return (
     <div className="space-y-3">
       <EnTetePage Icone={LayoutDashboard} titre="Banque" sousTitre="Solde de chaque banque, mouvements de la période et relevés" />
-      {onParametres && <button onClick={onParametres} className="w-full py-2.5 rounded-2xl bg-white border border-slate-200 shadow-sm text-slate-700 font-bold text-sm flex items-center justify-center gap-2 hover:border-ls-blue-300"><Settings className="w-4 h-4" /> Paramètres : banques, soldes de départ, listes</button>}
+      {onParametres && <button onClick={onParametres} className="w-full py-2.5 rounded-2xl bg-white border border-slate-200 shadow-sm text-slate-700 font-bold text-sm flex items-center justify-center gap-2 hover:border-ls-blue-300"><span className={`w-7 h-7 rounded-lg flex items-center justify-center ${TEINTE.ardoise}`}><Settings className="w-4 h-4" /></span> Paramètres : banques, soldes de départ, listes</button>}
       {!banque ? (
         <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Aucune banque enregistrée. {onParametres ? "Ajoutez la banque et son solde de départ dans les Paramètres." : "La RAF ou la Direction doit l'enregistrer dans les Paramètres."}</div>
       ) : (<>
@@ -624,29 +710,60 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
             </div>
             <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><Landmark className="w-5 h-5" /></span>
           </div>
+          {(() => {
+            const entrees = t.encaisses.total; const sorties = t.debites.total + t.cnps.total + t.impots.total; const max = Math.max(entrees, sorties, 1);
+            return (
+              <div className="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
+                <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80">Mouvements de la période</div>
+                {[["Entrées", entrees, "bg-emerald-400", ArrowDownRight], ["Sorties", sorties, "bg-red-400", ArrowUpRight]].map(([l, v, c, I]) => (
+                  <div key={l} className="flex items-center gap-2 text-xs">
+                    <I className="w-4 h-4 shrink-0" /><span className="w-14 font-bold">{l}</span>
+                    <div className="flex-1 h-2.5 rounded-full bg-white/15 overflow-hidden"><div className={`h-full rounded-full ${c}`} style={{ width: `${(v / max) * 100}%` }} /></div>
+                    <b className="whitespace-nowrap">{formatF(v)}</b>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
           <div className="grid grid-cols-2 gap-2">
             <ChiffreBandeau libelle="Solde prévisionnel" valeur={formatF(t.previsionnel)} sous="Avec les chèques en attente" />
             <ChiffreBandeau libelle="Variation de la période" valeur={`${t.finPeriode - t.debutPeriode >= 0 ? "+ " : "− "}${formatF(Math.abs(t.finPeriode - t.debutPeriode))}`} sous={`Du ${jourFr(du)} au ${jourFr(au)}`} />
           </div>
         </Bandeau>
-        <Carte titre="Banque et période">
-          {actives.length > 1 && <Champ label="Banque"><SelectBanque value={banqueId} onChange={setBanqueId} cfg={cfg} /></Champ>}
+        {soldes.length > 1 && (
+          <Carte titre="Toutes les banques" Icone={Landmark} classe={TEINTE.sarcelle}>
+            <div className="grid grid-cols-2 gap-2">
+              {soldes.map(({ b, t: tb }) => (
+                <button key={b.id} onClick={() => setBanqueId(b.id)}
+                  className={`rounded-2xl border-2 p-3 text-left min-w-0 transition ${b.id === banque.id ? "border-ls-orange-500 bg-ls-orange-50" : "border-slate-200 bg-white hover:border-ls-blue-200"}`}>
+                  <div className="flex items-center gap-2"><Landmark className="w-4 h-4 text-teal-600 shrink-0" /><span className="text-xs font-black text-slate-700 break-words min-w-0">{b.nom}</span></div>
+                  <ValeurAjustee className={`text-base font-black ${tb.actuel < 0 ? "text-red-700" : "text-slate-900"}`}>{formatF(tb.actuel)}</ValeurAjustee>
+                  <div className="text-[10.5px] text-slate-500">Prévisionnel {formatF(tb.previsionnel)}</div>
+                </button>
+              ))}
+            </div>
+            <div className="rounded-2xl bg-ls-blue-50 border border-ls-blue-100 px-3 py-2 flex items-center justify-between gap-2 text-sm">
+              <span className="font-bold text-ls-blue-800">Total des banques</span><b className="text-ls-blue-900 whitespace-nowrap">{formatF(soldes.reduce((s, x) => s + x.t.actuel, 0))}</b>
+            </div>
+          </Carte>
+        )}
+        <Bloc Icone={Filter} titre="Période" teinte="indigo">
           <Periode du={du} au={au} setDu={setDu} setAu={setAu} />
-        </Carte>
-        <Carte titre={`Période du ${jourFr(du)} au ${jourFr(au)}`}>
+        </Bloc>
+        <Carte titre={`Période du ${jourFr(du)} au ${jourFr(au)}`} Icone={Scale} classe={TEINTE.bleu}>
           <div className="grid grid-cols-2 gap-2">
-            <Tuile titre="Solde début de période" montant={t.debutPeriode} />
-            <Tuile titre="Solde fin de période" montant={t.finPeriode} />
-            <Tuile titre="Chèques clients encaissés" montant={t.encaisses.total} signe="+ " liste={t.encaisses.operations} sous={`${t.encaisses.operations.length} chèque(s)`} couleur="bg-emerald-50 border border-emerald-200 text-emerald-900" />
-            <Tuile titre="Chèques fournisseurs débités" montant={t.debites.total} signe="− " liste={t.debites.operations} sous={`${t.debites.operations.length} opération(s)`} couleur="bg-red-50 border border-red-200 text-red-900" />
-            <Tuile titre="CNPS (banque)" montant={t.cnps.total} signe="− " liste={t.cnps.operations} sous={`${t.cnps.operations.length} paiement(s)`} couleur="bg-red-50 border border-red-200 text-red-900" />
-            <Tuile titre="Impôts (banque)" montant={t.impots.total} signe="− " liste={t.impots.operations} sous={`${t.impots.operations.length} paiement(s)`} couleur="bg-red-50 border border-red-200 text-red-900" />
+            <Tuile titre="Solde début de période" montant={t.debutPeriode} Icone={CalendarDays} fondIcone={TEINTE.violet} />
+            <Tuile titre="Solde fin de période" montant={t.finPeriode} Icone={CalendarCheck} fondIcone={TEINTE.bleu} />
+            <Tuile titre="Chèques clients encaissés" montant={t.encaisses.total} signe="+ " liste={t.encaisses.operations} sous={`${t.encaisses.operations.length} chèque(s)`} couleur="bg-emerald-50 border border-emerald-200 text-emerald-900" Icone={ArrowDownToLine} fondIcone="bg-emerald-100 text-emerald-700" />
+            <Tuile titre="Chèques fournisseurs débités" montant={t.debites.total} signe="− " liste={t.debites.operations} sous={`${t.debites.operations.length} opération(s)`} couleur="bg-red-50 border border-red-200 text-red-900" Icone={Truck} fondIcone="bg-red-100 text-red-700" />
+            <Tuile titre="CNPS (banque)" montant={t.cnps.total} signe="− " liste={t.cnps.operations} sous={`${t.cnps.operations.length} paiement(s)`} couleur="bg-red-50 border border-red-200 text-red-900" Icone={Users} fondIcone="bg-red-100 text-red-700" />
+            <Tuile titre="Impôts (banque)" montant={t.impots.total} signe="− " liste={t.impots.operations} sous={`${t.impots.operations.length} paiement(s)`} couleur="bg-red-50 border border-red-200 text-red-900" Icone={Receipt} fondIcone="bg-red-100 text-red-700" />
           </div>
         </Carte>
-        <Carte titre="En attente (hors solde)">
+        <Carte titre="En attente (hors solde)" Icone={Hourglass} classe={TEINTE.ambre}>
           <div className="grid grid-cols-2 gap-2">
-            <Tuile titre="Déposés non encaissés" montant={t.deposes.total} signe="+ " liste={t.deposes.operations} sous={`${t.deposes.operations.length} chèque(s)`} couleur="bg-amber-50 border border-amber-200 text-amber-900" />
-            <Tuile titre="Émis non débités" montant={t.emis.total} signe="− " liste={t.emis.operations} sous={`${t.emis.operations.length} chèque(s)`} couleur="bg-amber-50 border border-amber-200 text-amber-900" />
+            <Tuile titre="Déposés non encaissés" montant={t.deposes.total} signe="+ " liste={t.deposes.operations} sous={`${t.deposes.operations.length} chèque(s)`} couleur="bg-amber-50 border border-amber-200 text-amber-900" Icone={CalendarClock} fondIcone="bg-amber-100 text-amber-700" />
+            <Tuile titre="Émis non débités" montant={t.emis.total} signe="− " liste={t.emis.operations} sous={`${t.emis.operations.length} chèque(s)`} couleur="bg-amber-50 border border-amber-200 text-amber-900" Icone={FileText} fondIcone="bg-amber-100 text-amber-700" />
           </div>
         </Carte>
         <div className="flex justify-end"><BoutonPdf onExporter={exporter} onToast={onToast} /></div>
@@ -655,8 +772,8 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
       {detail && (
         <Fenetre titre={detail.titre} onClose={() => setDetail(null)}>
           {detail.liste.map((o) => (
-            <button key={o.id} onClick={() => { setDetail(null); ouvrirFiche(o.id); }} className="w-full text-left py-2 border-b border-slate-100 last:border-0 flex items-center gap-2 text-sm">
-              <div className="flex-1 min-w-0"><b className="truncate block">{tiersOp(o)}{o.numero ? ` · n° ${o.numero}` : ""}</b><span className="text-xs text-slate-500">{jourFr(dateOp(o))}</span></div>
+            <button key={o.id} onClick={() => { setDetail(null); ouvrirFiche(o.id); }} style={{ borderLeftColor: statutDe(o).couleur }} className="w-full text-left p-2.5 my-1 rounded-xl border border-slate-200 border-l-4 hover:bg-slate-50 flex items-center gap-2 text-sm">
+              <div className="flex-1 min-w-0"><b className="break-words block">{tiersOp(o)}{o.numero ? ` · n° ${o.numero}` : ""}</b><span className="text-xs text-slate-500 inline-flex items-center gap-1"><CalendarDays className="w-3 h-3" />{jourFr(dateOp(o))}</span></div>
               <b>{formatF(o.montant)}</b><Pastille op={o} />
             </button>
           ))}
@@ -675,12 +792,22 @@ function RelevesMensuels({ banque, cfg, ops, releves, onToast }) {
   const liste = relevesAttendus(cfg, ops, releves, aujourdhui(), cfg.delaiReleve).filter((r) => r.banque === banque.id).reverse().slice(0, 12);
   const ouvrir = async (p) => { const f = window.open("", "_blank"); try { const url = await lienPieceFin(p.path); if (f) f.location.href = url; } catch (e) { f?.close(); onToast("❌ " + messageErreur(e), "err"); } };
   return (
-    <Carte titre={`Relevés mensuels — ${banque.nom}`}>
+    <Carte titre={`Relevés mensuels — ${banque.nom}`} Icone={FileCheck2} classe={TEINTE.indigo}>
+      {liste.length > 0 && (
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {[["Joints", liste.filter((r) => r.recu).length, "bg-emerald-50 border-emerald-200 text-emerald-800"], ["À joindre", liste.filter((r) => !r.recu && !r.enRetard).length, "bg-amber-50 border-amber-200 text-amber-800"],
+            ["En retard", liste.filter((r) => !r.recu && r.enRetard).length, "bg-red-50 border-red-200 text-red-800"]].map(([l, n, c]) => (
+            <div key={l} className={`rounded-2xl border p-2 ${c}`}><div className="text-[10.5px] font-bold uppercase">{l}</div><div className="text-lg font-black">{n}</div></div>
+          ))}
+        </div>
+      )}
       {liste.map((r) => {
         const releve = releves.find((x) => x.banque === r.banque && x.mois === r.mois);
+        const etat = r.recu ? ["bg-emerald-100 text-emerald-700", CheckCircle2] : r.enRetard ? ["bg-red-100 text-red-700", AlertTriangle] : ["bg-amber-100 text-amber-700", CalendarClock];
         return (
-          <div key={r.mois} className="py-1.5 border-b border-slate-100 last:border-0 flex items-center gap-2 text-sm">
-            <span className="flex-1 capitalize">{libelleMois(r.mois)}</span>
+          <div key={r.mois} className="py-2 border-b border-slate-100 last:border-0 flex items-center gap-2 text-sm">
+            <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${etat[0]}`}>{React.createElement(etat[1], { className: "w-4 h-4" })}</span>
+            <span className="flex-1 capitalize font-bold text-slate-800">{libelleMois(r.mois)}</span>
             {r.recu ? <button onClick={() => ouvrir(releve.piece)} className="text-xs font-bold text-emerald-700 flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Relevé joint</button>
               : <span className={`text-xs font-bold ${r.enRetard ? "text-red-700" : "text-amber-700"}`}>{r.enRetard ? "Manquant (en retard)" : `À joindre avant le ${jourFr(r.echeance)}`}</span>}
             <button onClick={() => { setJoindre(r); setPieces([]); }} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">{r.recu ? "Remplacer" : "Joindre"}</button>
