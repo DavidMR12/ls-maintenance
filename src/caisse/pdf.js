@@ -4,7 +4,7 @@
 // ce qu'il a le droit de voir.
 import {
   formatF, formatDate, typeDe, libelleEtat, etatDe, ETATS, COMPTES, compteDe, libelleMouvement, listeCamions,
-  proformaRetenue, alerteAchatMaintenance, texteRepetition, TEXTE_ALERTE_MAINTENANCE, justificatifsManquants, enginDeLigne, doublonsRations, chauffeursDemande,
+  proformaRetenue, alerteAchatMaintenance, texteRepetition, TEXTE_ALERTE_MAINTENANCE, justificatifsManquants, enginDeLigne, doublonsRations, chauffeursDemande, libelleConcernes,
 } from "../../functions/shared/caisse/index.js";
 import { formatDateHeure } from "./ui";
 import { NATURES_JUSTIFICATIF } from "../../functions/shared/caisse/transitions.js";
@@ -114,7 +114,7 @@ export async function exporterFicheDemande(d, { config, auteur, autres = [] }) {
       ["Nature", `${d.typeNom || ty.nom} · ${d.service} · poste : ${d.poste || ty.poste || ""}`],
       ["Site(s)", d.site], ["Date", formatDate(d.date)], ["Demande formulée par", d.demandeur?.nom || ""],
       ["Bénéficiaire des fonds", d.benef], ["Mode de paiement", d.mode || ""], ["Numéro Wave", d.wave || ((d.lignes || []).some((l) => l.wave) ? "sur chaque ligne" : "")],
-      ["Exécutant du paiement", d.executantNom || ""], ["Fournisseur / prestataire", d.fournisseur || ""], chauffeursDemande(d).length && [chauffeursDemande(d).length > 1 ? "Chauffeurs concernés" : (d.chauffeur ? (/^hse/i.test(d.service || "") ? "Chauffeur concerné" : "Chauffeur présent sur le camion") : "Chauffeur concerné"), chauffeursDemande(d).join(", ")], d.posteHse && ["Poste de dépense HSE", d.posteHse],
+      ["Exécutant du paiement", d.executantNom || ""], ["Fournisseur / prestataire", d.fournisseur || ""], chauffeursDemande(d).length && [libelleConcernes(d, chauffeursDemande(d).length), chauffeursDemande(d).join(", ")], d.posteHse && ["Poste de dépense HSE", d.posteHse],
       camions.length && ["Camion(s) / engin(s)", camions.join(", ")], d.modele && ["Véhicule", d.modele], d.cause && ["Cause", d.cause],
       d.beneficiaires?.length && ["Bénéficiaires des rations", d.beneficiaires.join(", ")],
       d.sansProforma && ["Sans proforma", d.motifSansProforma || "motif non précisé"],

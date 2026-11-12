@@ -29,7 +29,7 @@ export function nettoyerChauffeurs(v) {
     .filter((n) => n && !vus.has(n) && vus.add(n)).slice(0, MAX_CHAUFFEURS);
 }
 export const MESSAGE_CHAUFFEUR_CAISSE = "Indiquer le chauffeur présent sur le camion (obligatoire pour les demandes de la Maintenance)";
-export const MESSAGE_CHAUFFEUR_HSE = "Indiquer le chauffeur concerné (obligatoire pour les demandes HSE)";
+export const MESSAGE_CHAUFFEUR_HSE = "Indiquer la ou les personnes concernées : chauffeur, superviseur, administration… (obligatoire pour les demandes HSE)";
 
 /**
  * Module HSE (demande du SAF du 04/11/2026) : toute demande du service HSE porte un poste de dépense HSE, choisi dans
@@ -183,7 +183,7 @@ export function controlerDemande(v, ctx) {
   const sites = nettoyerSites(listeSites(v));
   sites.length ? ok(`Site(s) : ${sites.join(", ")}`) : ko("Choisir le site concerné");
   if (chauffeurPropose(v) && !chauffeurExige(v) && String(v.chauffeur || "").trim()) ok(`Chauffeur : ${v.chauffeur}`);
-  if (chauffeurExige(v)) String(v.chauffeur || "").trim() ? ok(`Chauffeur : ${v.chauffeur}`) : ko(estServiceHse(v) ? MESSAGE_CHAUFFEUR_HSE : MESSAGE_CHAUFFEUR_CAISSE);
+  if (chauffeurExige(v)) String(v.chauffeur || "").trim() ? ok(`${estServiceHse(v) ? "Personne(s) concernée(s)" : "Chauffeur"} : ${v.chauffeur}`) : ko(estServiceHse(v) ? MESSAGE_CHAUFFEUR_HSE : MESSAGE_CHAUFFEUR_CAISSE);
   if (estServiceHse(v)) String(v.posteHse || "").trim() ? ok(`Poste HSE : ${v.posteHse}`) : ko(MESSAGE_POSTE_HSE);
   (v.objet || "").length >= 8 ? ok("Objet clair") : ko("Décrire l’objet / le motif (8 caractères minimum)");
   lignes.length && v.montant > 0 ? ok(`${lignes.length} ligne(s) · total ${formatF(v.total)}`) : ko("Saisir au moins une ligne avec un montant");

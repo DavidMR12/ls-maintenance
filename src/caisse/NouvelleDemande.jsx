@@ -20,7 +20,7 @@ import {
   estDemandeMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   sorteLignes, enginsParLigne, nettoyerLigne, derniersWaves, cleWave, estChauffeurRoute, nonChauffeursRoute, texteNonChauffeursRoute, camionsDesLignes, chauffeursDesLignes, NATURES_ADMIN, postesRation, correspondRecherche,
   achatsRepetes, texteRepetition,
-  personnesTransport, chauffeurExige, chauffeurPropose, estServiceHse, postesHse, demandeHorsModuleHse, MESSAGE_HSE_PAR_LE_MODULE,
+  personnesTransport, nomAvecFonction, chauffeurExige, chauffeurPropose, estServiceHse, postesHse, demandeHorsModuleHse, MESSAGE_HSE_PAR_LE_MODULE,
   justificatifsEnRetard, texteRetardJustificatif,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
@@ -90,7 +90,7 @@ const ETAPES = [
 /** Étape où se corrige un contrôle bloquant (messages de controlerDemande) */
 function etapeDuControle(m) {
   if (/motif de ce nouvel achat/i.test(m)) return 4;
-  if (/site concerné|objet \/ le motif|Date manquante|poste de dépense HSE|chauffeur (présent|concerné)/i.test(m)) return 1;
+  if (/site concerné|objet \/ le motif|Date manquante|poste de dépense HSE|chauffeur (présent|concerné)|personnes concernées/i.test(m)) return 1;
   if (/fournisseur|Bénéficiaire nommé|personne autorisée|exécutant|formule la demande|Photo du devis|se paient uniquement|pour un paiement mobile money|proforma/i.test(m)) return 3;
   return 2;
 }
@@ -575,16 +575,16 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               })} />
           </Champ>}
           {chauffeurPropose(f) && (
-            <Champ label={`${estServiceHse(f) ? "Chauffeur(s) concerné(s)" : "Chauffeur(s) présent(s) sur le(s) camion(s)"}${chauffeurExige(f) ? "" : " (facultatif)"} — un ou plusieurs`} requis={chauffeurExige(f)} className="sm:col-span-2" icone={UserCheck} teinte="sarcelle" manque={manque(1, /chauffeur (présent|concerné)/i)}>
-              <ListeCoches options={[...new Set([...(f.chauffeurs || []), ...chauffeurs.map((p) => p.nom)].filter(Boolean))].map((n) => ({ valeur: n, libelle: n }))}
+            <Champ label={`${estServiceHse(f) ? "Personne(s) concernée(s) : chauffeur, superviseur, administration…" : "Chauffeur(s) présent(s) sur le(s) camion(s)"}${chauffeurExige(f) ? "" : " (facultatif)"} — un ou plusieurs`} requis={chauffeurExige(f)} className="sm:col-span-2" icone={UserCheck} teinte="sarcelle" manque={manque(1, /chauffeur (présent|concerné)|personnes concernées/i)}>
+              <ListeCoches options={[...new Set([...(f.chauffeurs || []), ...chauffeurs.map((p) => p.nom)].filter(Boolean))].map((n) => ({ valeur: n, libelle: nomAvecFonction(n, chauffeurs) }))}
                 valeurs={f.chauffeurs || []} onChange={(noms) => setF((x) => ({ ...x, chauffeurs: noms, chauffeur: noms.join(", ") }))}
-                vide={chauffeurExige(f) ? "Rechercher et cocher le(s) chauffeur(s)…" : "Aucun chauffeur (rechercher et cocher…)"}
+                vide={estServiceHse(f) ? "Rechercher et cocher la ou les personnes…" : chauffeurExige(f) ? "Rechercher et cocher le(s) chauffeur(s)…" : "Aucun chauffeur (rechercher et cocher…)"}
                 className={`${classeChamp} ${chauffeurExige(f) && !(f.chauffeurs || []).length ? "!border-red-300" : ""}`} />
               {(f.chauffeurs || []).length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-1.5">
                   {f.chauffeurs.map((n) => (
                     <span key={n} className="inline-flex items-center gap-1 rounded-full bg-ls-blue-50 text-ls-blue-800 px-2 py-0.5 text-xs font-bold">
-                      🚚 {n}
+                      {estServiceHse(f) ? "👤" : "🚚"} {nomAvecFonction(n, chauffeurs)}
                       <button type="button" aria-label={`Retirer ${n}`} onClick={() => setF((x) => { const noms = (x.chauffeurs || []).filter((y) => y !== n); return { ...x, chauffeurs: noms, chauffeur: noms.join(", ") }; })}><X className="w-3 h-3" /></button>
                     </span>
                   ))}

@@ -13,7 +13,7 @@ import {
   fournisseurManquant, exigePhotoArticles, listeCamions,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   annulationParDemandeur, codeCaisseValide, texteRepetition, compteDuMode, soldeWaveInsuffisant, enginDeLigne, doublonsRations,
-  acomptesDe, montantPaye, resteAPayer, recusDe, montantSaisi, controlerAcompte, chauffeursDemande,
+  acomptesDe, montantPaye, resteAPayer, recusDe, montantSaisi, controlerAcompte, chauffeursDemande, libelleConcernes, nomAvecFonction,
   modesPermis, modeImpose,
 } from "../../functions/shared/caisse/index.js";
 import { ChampCode } from "./CodeCaisse";
@@ -27,7 +27,7 @@ import EncadreRefus from "../EncadreRefus";
 import { EncadreAValider, BoutonDecision } from "../EncadreValidation";
 import { NATURES_JUSTIFICATIF, MESSAGE_NATURE_JUSTIFICATIF, libelleNatureJustificatif } from "../../functions/shared/caisse/transitions.js";
 
-export default function DetailDemande({ id, config, utilisateur, utilisateurs, toutes, onToast, online, onRetour, onModifier, soldeWave, libelleRetour = "Demandes" }) {
+export default function DetailDemande({ id, config, utilisateur, utilisateurs, personnes = [], toutes, onToast, online, onRetour, onModifier, soldeWave, libelleRetour = "Demandes" }) {
   const chargee = toutes.find((d) => d.id === id);
   const [seule, setSeule] = useState(undefined);
   const [action, setAction] = useState(null);
@@ -89,7 +89,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
     ["Demande formulée par", d.demandeur?.nom || "—", I(User, "ardoise")], ["Service · poste", `${d.service} · ${d.poste || t.poste}`, I(Layers, "indigo")],
     ["Camion(s) / engin(s)", listeCamions(d).length ? listeCamions(d).map((c) => (getEngin(c) ? `${c} (${getEngin(c).marque})` : c)).join(", ") : "—", I(Truck, "bleu")], ["Palier", d.palier || "", I(Flag, "ambre")],
     ["Fournisseur / prestataire", d.fournisseur || "— manquant", I(Store, d.fournisseur ? "orange" : "rose")],
-    chauffeurs.length > 0 && [chauffeurs.length > 1 ? "Chauffeurs concernés" : (d.chauffeur ? (/^hse/i.test(d.service || "") ? "Chauffeur concerné" : "Chauffeur présent sur le camion") : "Chauffeur concerné"), chauffeurs.join(", "), I(UserCheck, "sarcelle")],
+    chauffeurs.length > 0 && [libelleConcernes(d, chauffeurs.length), chauffeurs.map((n) => nomAvecFonction(n, personnes)).join(", "), I(UserCheck, "sarcelle")],
     d.posteHse && ["Poste de dépense HSE", d.posteHse, I(ShieldAlert, "rose")],
     d.modele && ["Véhicule", d.modele, I(Truck, "bleu")], d.cause && ["Cause", d.cause, I(AlertTriangle, "rose")], d.devis && ["Devis comparés", d.devis, I(FileText, "violet")],
   ].filter(Boolean);
@@ -113,7 +113,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, t
             <div className="mt-1 h-2 rounded-full bg-white ring-1 ring-slate-200 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.round((etapesFaites / etapesTotal) * 100)}%`, backgroundColor: d.statut === "refuse" ? "#DC2626" : couleur }} /></div>
           </div>
         )}
-        {chauffeurs.length > 0 && <div className="text-sm flex items-center gap-1.5"><Truck className="w-4 h-4 text-slate-500 shrink-0" />{chauffeurs.length > 1 ? "Chauffeurs" : "Chauffeur"} : <b>{chauffeurs.join(", ")}</b></div>}
+        {chauffeurs.length > 0 && <div className="text-sm flex items-center gap-1.5">{/^hse\b/i.test(String(d.service || "").trim()) ? <User className="w-4 h-4 text-slate-500 shrink-0" /> : <Truck className="w-4 h-4 text-slate-500 shrink-0" />}{libelleConcernes(d, chauffeurs.length)} : <b>{chauffeurs.map((n) => nomAvecFonction(n, personnes)).join(", ")}</b></div>}
         {e && <div className="text-sm flex items-start gap-1.5 rounded-xl bg-ls-orange-50 border border-ls-orange-200 text-ls-orange-900 px-3 py-2"><Clock className="w-4 h-4 mt-0.5 shrink-0" /><span>En attente de : <b>{e.label}</b> — {nomsDesRoles(e, utilisateurs)}</span></div>}
         {d.statut === "refuse" && d.refus && (
           <div className="flex gap-2 rounded-xl bg-red-50 border border-red-200 border-l-4 border-l-red-500 px-3 py-2 text-sm text-red-900">

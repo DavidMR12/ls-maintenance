@@ -20,7 +20,7 @@ import {
   groupeAffichage, actionAttendue, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, montantPaye, resteAPayer, acomptesDe,
-  droitAjoutPersonne, chauffeursDemande,
+  droitAjoutPersonne, chauffeursDemande, libelleConcernes,
 } from "../../functions/shared/caisse/index.js";
 import MonCodeCaisse from "./CodeCaisse";
 import {
@@ -391,7 +391,7 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
         <div className="text-[11px] font-mono text-slate-500 truncate">{d.num} · {formatDate(d.date)} · {d.typeNom || t.nom}</div>
         <div className="font-bold text-slate-900 text-sm leading-snug">{d.objet}</div>
         <div className="text-xs text-slate-600 truncate">{d.site} · {d.benef}{d.camion ? ` · ${d.camion}` : ""}</div>
-        {chauffeursDemande(d).length > 0 && <div className="text-xs text-slate-700 truncate">🚚 {chauffeursDemande(d).length > 1 ? "Chauffeurs" : "Chauffeur"} : <b>{chauffeursDemande(d).join(", ")}</b></div>}
+        {chauffeursDemande(d).length > 0 && <div className="text-xs text-slate-700 truncate">{/^hse\b/i.test(String(d.service || "").trim()) ? "👤" : "🚚"} {libelleConcernes(d, chauffeursDemande(d).length)} : <b>{chauffeursDemande(d).join(", ")}</b></div>}
         <EtiquetteEtat d={d} />
         {e && (
           <div className="text-xs text-slate-600 flex items-start gap-1">

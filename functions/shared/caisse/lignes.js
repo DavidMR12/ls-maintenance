@@ -213,6 +213,22 @@ export function doublonsRations(v, autres = []) {
  * chauffeur de la demande (Maintenance, HSE, demande d'achat), chauffeurs des lignes de carburant,
  * chauffeurs des rations (poste chauffeur / conducteur, ou poste non précisé), chauffeurs des trajets du transport.
  */
+/**
+ * Libellé des personnes concernées (anomalie signalée le 12/11/2026) : une demande HSE peut concerner un superviseur ou
+ * un membre de l'administration ; elle ne dit plus « chauffeur ». Ailleurs : chauffeur(s) présent(s) sur le camion.
+ */
+export function libelleConcernes(d, n = 1) {
+  if (/^hse\b/i.test(String(d?.service || "").trim())) return n > 1 ? "Personnes concernées" : "Personne concernée";
+  if (n > 1) return "Chauffeurs concernés";
+  return d?.chauffeur ? "Chauffeur présent sur le camion" : "Chauffeur concerné";
+}
+/** « NOM (Fonction) » d'après la liste du personnel, si la fonction est connue */
+export function nomAvecFonction(nom, personnes = []) {
+  const k = String(nom || "").trim().toUpperCase();
+  const p = (personnes || []).find((x) => String(x?.nom || "").trim().toUpperCase() === k);
+  return p?.poste ? `${nom} (${String(p.poste).trim()})` : nom;
+}
+
 export function chauffeursDemande(d) {
   const vus = new Set();
   const noms = [];
