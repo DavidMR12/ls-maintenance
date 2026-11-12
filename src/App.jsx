@@ -62,7 +62,7 @@ import VignetteArticle from "./IconeArticle";
 import {
   suivreSession, suivreAnnuaire, seDeconnecter, changerMonCode, messageErreur, appeler, rafraichirSession, LONGUEUR_MIN_MDP,
   suivreSitesAjoutes,
-  LIBELLES_ROLE_MAINTENANCE, LIBELLES_ROLE_CAISSE,
+  LIBELLES_ROLE_CAISSE,
 } from "./session";
 import { activerPushTelephone, oublierPushLocal } from "./push";
 import { app as firebaseApp, VAPID_PUBLIC_KEY } from "./firebase";
@@ -1239,7 +1239,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 301 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 302 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1290,7 +1290,7 @@ export default function App() {
         <div className="bg-white rounded-3xl w-full max-w-md p-5 space-y-3">
           <h2 className="text-xl font-black text-ls-blue-700">Votre site aujourd'hui</h2>
           <p className="text-sm text-slate-600">Les tableaux de bord s'ouvriront sur ce site. Vous pourrez changer de site à tout moment.</p>
-          <button onClick={() => { choisirSitePrefere(""); setSiteChoisi(true); }} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold">Vue générale (tous les sites)</button>
+          <button onClick={() => { choisirSitePrefere(""); setSiteChoisi(true); }} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold">Tous les sites</button>
           <div className="grid grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto">
             {SITES.filter((x) => x !== "Hors site").map((x) => (
               <button key={x} onClick={() => { choisirSitePrefere(x); setSiteChoisi(true); }}
@@ -1749,12 +1749,6 @@ function MenuUtilisateur({ session, motDePassePersonnel = false, onPortail, onCo
           <span className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-black text-lg shrink-0">{initialesCompte}</span>
           <div className="flex-1 min-w-0">
             <div className="font-black leading-tight break-words">{session?.nom}</div>
-            <div className="flex flex-wrap gap-1 mt-1.5">
-              {[session?.roleMaintenance && `Maintenance : ${LIBELLES_ROLE_MAINTENANCE[session.roleMaintenance]}`,
-                session?.roleCaisse && `Caisse : ${LIBELLES_ROLE_CAISSE[session.roleCaisse]}`].filter(Boolean).map((r) => (
-                <span key={r} className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15 border border-white/20">{r}</span>
-              ))}
-            </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/15" aria-label="Fermer"><X className="w-5 h-5" /></button>
         </div>
