@@ -5,9 +5,10 @@ import Select from "../Select";
 import React, { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
-import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
+import { Fenetre, classeChamp } from "../caisse/ui";
+import { Champ } from "../hse/habillageHse";
 import { TYPES_INCIDENT_PNEU } from "../../functions/shared/rh/tracabilite.js";
-import { lancer, fmt } from "./ui-ops";
+import { lancer, fmt, CarteOps as Carte } from "./ui-ops";
 
 /** Peut confirmer : responsable des opérations, superviseurs, Direction, support */
 export const peutConfirmerConducteur = (u, cfg) => !!u && (u.support === true || u.roleCaisse === "DG"
@@ -59,7 +60,7 @@ function FenetreChoix({ incident, mode, conducteurs, onToast, onClose }) {
         <Champ label="Pourquoi le conducteur ne peut pas être déterminé" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder="Ex. camion partagé, aucune preuve" /></Champ>
       )}
       <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "confirmerConducteurIncident", mode === "nd" ? { id: incident.id, statut: "non_determine", motif } : { id: incident.id, matricule }, "Enregistré")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );
 }

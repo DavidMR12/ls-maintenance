@@ -10,18 +10,21 @@ import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Truck, CircleCheck, CirclePause, Wrench, Users, Route, Weight, Coins, FileText, AlertTriangle, LayoutDashboard, FilePlus2, ListChecks,
-  MapPinned, LineChart, ShieldCheck, ShoppingCart, Fuel, Wallet, Boxes, BarChart3, Settings, ChevronRight, ChevronLeft, Search,
+  MapPinned, LineChart, ShieldCheck, ShoppingCart, Fuel, Wallet, Boxes, BarChart3, Settings, ChevronRight, ChevronLeft,
+  Siren, ExternalLink, PackageX, CalendarDays,
 } from "lucide-react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
-import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
+import { Fenetre, classeChamp } from "../caisse/ui";
+import { Champ, ChoixBoutons, Tuile, Recherche } from "../hse/habillageHse";
+import { EnTetePage } from "../habillage";
 import { HORS_SITE, conducteurDe , productionRenseignee, FACTURATIONS } from "../../functions/shared/operations/index.js";
 import { syntheseAccueil, bornesAccueil, tarifSite } from "../../functions/shared/operations/accueil.js";
 import { ETATS, estIndisponible, cleMateriel } from "../../functions/shared/maintenance/etats.js";
 import { etatTicket } from "../../functions/shared/maintenance/cycle.js";
 import { STATUTS as STATUTS_PDR } from "../../functions/shared/maintenance/pieces.js";
 import { NATURES_ANOMALIE } from "../../functions/shared/maintenance/rapports.js";
-import { fmt, lancer } from "./ui-ops";
+import { fmt, lancer, CarteOps as Carte, BoutonValider } from "./ui-ops";
 import Tableau, { Pastille } from "../Tableau";
 import { PhotoBL } from "./ExploitationOps";
 import { libelleFacturation } from "../../functions/shared/operations/index.js";
@@ -232,11 +235,15 @@ function Transactions({ ctx, donnees, site }) {
 }
 
 // ---------------------------------------------------------------- Vues des tuiles
-const Retour = ({ onRetour, titre }) => (
-  <div className="flex items-center justify-between gap-2">
-    <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
-    <h2 className="text-lg font-black text-ls-blue-700 text-right">{titre}</h2>
+const Retour = ({ onRetour, titre, Icone = LayoutDashboard, sousTitre }) => (
+  <div className="space-y-2">
+    <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+    <EnTetePage Icone={Icone} titre={titre} sousTitre={sousTitre} />
   </div>
+);
+/** Bouton de renvoi vers un autre module ou une autre vue */
+const BoutonLien = ({ onClick, Icone = ExternalLink, couleur = "from-ls-blue-700 to-ls-blue-500", children }) => (
+  <button onClick={onClick} className={`w-full py-3 rounded-2xl bg-gradient-to-br ${couleur} text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md`}><Icone className="w-4 h-4" />{children}</button>
 );
 
 /** 05 — Suivi des camions : où est chaque camion (site, en route vers…) et son statut (Maintenance + convois) */
@@ -257,8 +264,13 @@ export function SuiviCamions({ ctx, filtre, donnees, onRetour }) {
     }).sort((x, y) => x.a.contexte.localeCompare(y.a.contexte) || x.a.nom.localeCompare(y.a.nom));
   return (
     <div className="space-y-3">
-      <Retour onRetour={onRetour} titre="Suivi en temps réel" />
-      <div className="relative"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Immatriculation ou site" className={`${classeChamp} pl-9`} /></div>
+      <Retour onRetour={onRetour} titre="Suivi en temps réel" Icone={MapPinned} sousTitre="Où est chaque camion et dans quel état" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {[["Immobilisé", Wrench, "rose"], ["En route", Route, "bleu"], ["En production", CircleCheck, "vert"], ["Disponible", CirclePause, "orange"]].map(([k, I, t]) => (
+          <Tuile key={k} libelle={k} valeur={lignes.filter((l) => l.st[0] === k).length} Icone={I} teinte={t} />
+        ))}
+      </div>
+      <Recherche value={q} onChange={setQ} placeholder="Immatriculation ou site" />
       <p className="text-xs text-slate-500">Position = site d'affectation ou convoi en route (pas de GPS). Statut = état de la Maintenance, puis convois.</p>
       <Tableau lignes={lignes} cle={({ a }) => a.cle} vide="Aucun camion affecté." largeurMin={520}
         colonnes={[
@@ -283,11 +295,9 @@ export function BLDocuments({ ctx, filtre, onRetour }) {
     .sort((a, b) => b.c.date.localeCompare(a.c.date));
   return (
     <div className="space-y-3">
-      <Retour onRetour={onRetour} titre="BL & documents" />
-      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
-        {[["manquants", "BL manquants"], ["production", "Production à saisir"], ["tous", "Tous les BL"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={`py-2 rounded-lg font-bold text-sm ${vue === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>)}
-      </div>
-      <p className="text-xs text-slate-500">{lignes.length} véhicule(s) · du {du} au {au}</p>
+      <Retour onRetour={onRetour} titre="BL & documents" Icone={FileText} sousTitre="Bons de livraison et production par camion" />
+      <ChoixBoutons options={[["manquants", "BL manquants", AlertTriangle], ["production", "Production à saisir", Weight], ["tous", "Tous les BL", FileText]]} value={vue} onChange={setVue} colonnes={3} />
+      <p className="flex items-center gap-1.5 text-xs text-slate-600"><CalendarDays className="w-3.5 h-3.5 text-violet-600" /><b>{lignes.length}</b> véhicule(s) · du {du.split("-").reverse().join("/")} au {au.split("-").reverse().join("/")}</p>
       {fiche && <FicheActivite fiche={ficheConvoi(fiche)} habillage={habillageConvoi(fiche)} auteur={ctx.u?.nom} onClose={() => setFiche(null)} />}
       <Tableau lignes={lignes} cle={({ c, v }) => `${c.id}-${v.cleVehicule}`} vide={vue === "manquants" ? "Aucun BL manquant." : "Aucun véhicule parti sur la période."} largeurMin={640}
         onLigne={({ c }) => setFiche(c)}
@@ -310,17 +320,17 @@ export function BLDocuments({ ctx, filtre, onRetour }) {
         <Fenetre titre={`BL — ${saisie.v.immat}`} onClose={() => setSaisie(null)}>
           <p className="text-xs text-slate-500 mb-2">Convoi {saisie.c.id} du {saisie.c.date}</p>
           {saisie.prod && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 mb-3">
               <Champ label="Unité"><Select recherche={false} value={saisie.prod.facturation} onChange={(e) => setSaisie({ ...saisie, prod: { ...saisie.prod, facturation: e.target.value } })} className={classeChamp}>{Object.entries(FACTURATIONS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
               <Champ label={saisie.prod.facturation === "tonnage" ? "Tonnage (t)" : saisie.prod.facturation === "heure" ? "Heures" : saisie.prod.facturation === "jour" ? "Journées" : "Demi-journées"} requis>
                 <input inputMode="decimal" value={saisie.prod.facturation === "tonnage" ? saisie.prod.tonnage : saisie.prod.duree}
                   onChange={(e) => setSaisie({ ...saisie, prod: { ...saisie.prod, [saisie.prod.facturation === "tonnage" ? "tonnage" : "duree"]: e.target.value } })} className={classeChamp} /></Champ>
             </div>
           )}
-          <Champ label="N° du bon de livraison" requis={!saisie.prod}><input value={saisie.bl} onChange={(e) => setSaisie({ ...saisie, bl: e.target.value })} className={classeChamp} /></Champ>
+          <Champ label="N° du bon de livraison" requis={!saisie.prod} Icone={FileText} teinte="indigo" className="mb-3"><input value={saisie.bl} onChange={(e) => setSaisie({ ...saisie, bl: e.target.value })} className={classeChamp} /></Champ>
           <div className="mb-3"><PhotoBL photo={saisie.photo} onPhoto={(p) => setSaisie((x) => ({ ...x, photo: p }))} onToast={onToast} /></div>
-          <button disabled={saisie.prod ? !(saisie.prod.tonnage || saisie.prod.duree) : saisie.bl.trim().length < 2} onClick={async () => { if (await lancer(onToast, "completerBLConvoi", { id: saisie.c.id, immat: saisie.v.immat, bl: saisie.bl, photo: saisie.photo, ...(saisie.prod ? { production: saisie.prod } : {}) }, "Enregistré")) setSaisie(null); }}
-            className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
+          <BoutonValider disabled={saisie.prod ? !(saisie.prod.tonnage || saisie.prod.duree) : saisie.bl.trim().length < 2} onClick={async () => { if (await lancer(onToast, "completerBLConvoi", { id: saisie.c.id, immat: saisie.v.immat, bl: saisie.bl, photo: saisie.photo, ...(saisie.prod ? { production: saisie.prod } : {}) }, "Enregistré")) setSaisie(null); }}
+>Enregistrer</BoutonValider>
         </Fenetre>
       )}
     </div>
@@ -337,10 +347,15 @@ export function MaintenanceOps({ ctx, filtre, donnees, onRetour, onPanne, onAnom
   const [fiche, setFiche] = useState(null);
   return (
     <div className="space-y-3">
-      <Retour onRetour={onRetour} titre="Entretien & maintenance" />
+      <Retour onRetour={onRetour} titre="Entretien & maintenance" Icone={Wrench} sousTitre="Matériels immobilisés, pannes ouvertes et anomalies" />
+      <div className="grid grid-cols-3 gap-2">
+        <Tuile libelle="Immobilisés" valeur={immobilises.length} Icone={Truck} teinte="rose" alerte={immobilises.length > 0} />
+        <Tuile libelle="Pannes ouvertes" valeur={pannes.length} Icone={Wrench} teinte="orange" />
+        <Tuile libelle="Anomalies" valeur={anomalies.length} Icone={AlertTriangle} teinte="ambre" />
+      </div>
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={onPanne} className="py-2.5 rounded-xl bg-red-600 text-white font-bold text-sm">Déclarer une panne</button>
-        <button onClick={onAnomalie} className="py-2.5 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm">Signaler une anomalie</button>
+        <button onClick={onPanne} className="py-3 rounded-2xl bg-gradient-to-br from-red-600 to-red-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md"><Siren className="w-4 h-4" />Déclarer une panne</button>
+        <button onClick={onAnomalie} className="py-3 rounded-2xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 shadow-sm"><AlertTriangle className="w-4 h-4 text-amber-600" />Signaler une anomalie</button>
       </div>
       <Carte titre={`Matériels immobilisés (${immobilises.length})`}>
         <Tableau lignes={immobilises} cle={(m) => m.cle} vide="Aucun matériel immobilisé." largeurMin={420}
@@ -364,10 +379,16 @@ export function MaintenanceOps({ ctx, filtre, donnees, onRetour, onPanne, onAnom
           ]} />
       </Carte>
       <Carte titre={`Anomalies signalées à la Maintenance (${anomalies.length})`}>
-        {anomalies.map((a) => <div key={a.id} className="text-sm py-1 border-b border-slate-100 last:border-0"><b>{a.immat}</b> <span className="text-xs text-slate-500">{a.site} · {NATURES_ANOMALIE[a.nature] || a.nature || ""} · {a.description}</span>{a.comparaison?.niveau === "rouge" ? <span className="ml-1 text-[11px] font-bold text-red-700">divergence</span> : null}</div>)}
+        <div className="space-y-2">{anomalies.map((a) => (
+          <div key={a.id} className={`flex items-start gap-2.5 rounded-xl border border-l-4 p-2.5 ${a.comparaison?.niveau === "rouge" ? "border-red-200 border-l-red-600 bg-red-50/40" : "border-slate-200 border-l-amber-400 bg-white"}`}>
+            <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><AlertTriangle className="w-4 h-4" /></span>
+            <div className="min-w-0 text-sm"><b>{a.immat}</b>{a.comparaison?.niveau === "rouge" ? <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-bold">divergence</span> : null}
+              <div className="text-xs text-slate-500 break-words">{a.site} · {NATURES_ANOMALIE[a.nature] || a.nature || ""} · {a.description}</div></div>
+          </div>
+        ))}</div>
         {!anomalies.length && <p className="text-sm text-slate-500">Aucune anomalie ouverte.</p>}
       </Carte>
-      <button onClick={() => ouvrirModule("maintenance", "dispo")} className="w-full py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm">Ouvrir la Maintenance (tableau de disponibilité)</button>
+      <BoutonLien onClick={() => ouvrirModule("maintenance", "dispo")} Icone={LayoutDashboard}>Ouvrir la Maintenance (tableau de disponibilité)</BoutonLien>
     </div>
   );
 }
@@ -381,16 +402,33 @@ export function HseOps({ ctx, filtre, donnees, onRetour, onEquipes }) {
   const equipes = (ctx.equipes || []).filter((e) => e.service === "hse" && (!site || e.contexte === site));
   return (
     <div className="space-y-3">
-      <Retour onRetour={onRetour} titre="HSE & incidents" />
+      <Retour onRetour={onRetour} titre="HSE & incidents" Icone={ShieldCheck} sousTitre="Accidents, incidents pneus et équipes HSE" />
+      <div className="grid grid-cols-2 gap-2">
+        <Tuile libelle="Accidents et incidents" valeur={incidents.length} sous="ce mois" Icone={Siren} teinte="rose" alerte={incidents.some((p) => p.type === "accident")} />
+        <Tuile libelle="Équipes HSE" valeur={equipes.length} sous="7 derniers jours" Icone={Users} teinte="sarcelle" />
+      </div>
       <Carte titre={`Accidents et incidents du mois (${incidents.length})`}>
-        {incidents.map((p) => <div key={p.id} className="text-sm py-1.5 border-b border-slate-100 last:border-0"><b>{p.type === "accident" ? "Accident" : "Incident pneu"} – {p.camion}</b> <span className="text-xs text-slate-500">{p.site} · {fmt(msDe(p.ts))}{p.accident_gravite || p.gravite ? ` · ${p.accident_gravite || p.gravite}` : ""}</span><div className="text-xs text-slate-600 truncate">{p.description}</div></div>)}
+        <div className="space-y-2">{incidents.map((p) => (
+          <div key={p.id} className={`flex items-start gap-2.5 rounded-xl border border-l-4 p-2.5 bg-white ${p.type === "accident" ? "border-red-200 border-l-red-600" : "border-slate-200 border-l-slate-400"}`}>
+            <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${p.type === "accident" ? "bg-red-100 text-red-700" : "bg-slate-200 text-slate-700"}`}>{p.type === "accident" ? <Siren className="w-4 h-4" /> : <Truck className="w-4 h-4" />}</span>
+            <div className="min-w-0 text-sm"><b>{p.type === "accident" ? "Accident" : "Incident pneu"} – {p.camion}</b>
+              <div className="text-xs text-slate-500">{p.site} · {fmt(msDe(p.ts))}{p.accident_gravite || p.gravite ? ` · ${p.accident_gravite || p.gravite}` : ""}</div>
+              <div className="text-xs text-slate-600 break-words">{p.description}</div></div>
+          </div>
+        ))}</div>
         {!incidents.length && <p className="text-sm text-slate-500">Aucun accident ni incident ce mois.</p>}
       </Carte>
       <Carte titre={`Équipes HSE des 7 derniers jours (${equipes.length})`}>
-        {equipes.slice(0, 20).map((e) => <div key={e.id} className="text-sm py-1 border-b border-slate-100 last:border-0"><b>{e.contexte}</b> · {e.date} · {(e.membres || []).filter((m) => m.presence === "present").length} présent(s)</div>)}
+        <div className="space-y-1.5">{equipes.slice(0, 20).map((e) => (
+          <div key={e.id} className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm">
+            <span className="w-8 h-8 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center shrink-0"><ShieldCheck className="w-4 h-4" /></span>
+            <span className="flex-1 min-w-0"><b>{e.contexte}</b><span className="block text-xs text-slate-500">{e.date}</span></span>
+            <span className="text-xs font-bold text-emerald-700 whitespace-nowrap">{(e.membres || []).filter((m) => m.presence === "present").length} présent(s)</span>
+          </div>
+        ))}</div>
         {!equipes.length && <p className="text-sm text-slate-500">Aucune équipe HSE déclarée.</p>}
       </Carte>
-      <button onClick={onEquipes} className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm">Déclarer une équipe HSE</button>
+      <BoutonLien onClick={onEquipes} Icone={Users} couleur="from-indigo-600 to-indigo-500">Déclarer une équipe HSE</BoutonLien>
     </div>
   );
 }
@@ -405,8 +443,12 @@ export function StockOps({ filtre, onRetour }) {
   const ruptures = l.filter((a) => !(Number(a.quantity) > 0)).length;
   return (
     <div className="space-y-3">
-      <Retour onRetour={onRetour} titre="Stock & consommables" />
-      <div className="relative"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pièce ou référence" className={`${classeChamp} pl-9`} /></div>
+      <Retour onRetour={onRetour} titre="Stock & consommables" Icone={Boxes} sousTitre="Stock de la Maintenance par site (consultation)" />
+      <div className="grid grid-cols-2 gap-2">
+        <Tuile libelle="Articles" valeur={l.length} Icone={Boxes} teinte="ambre" />
+        <Tuile libelle="En rupture" valeur={ruptures} Icone={PackageX} teinte="rose" alerte={ruptures > 0} />
+      </div>
+      <Recherche value={q} onChange={setQ} placeholder="Pièce ou référence" />
       <Carte titre={`${l.length} article(s)${filtre.site ? ` · ${filtre.site}` : ""}${ruptures ? ` · ${ruptures} en rupture` : ""}`}>
         {stock === null ? <p className="text-sm text-slate-500">Chargement…</p> : (
           <Tableau lignes={l.slice(0, 200)} cle={(a) => a.id} vide="Aucun article." largeurMin={480} hauteurMax="60vh"
@@ -419,7 +461,7 @@ export function StockOps({ filtre, onRetour }) {
             ]} />
         )}
       </Carte>
-      <button onClick={() => ouvrirModule("maintenance", "pieces")} className="w-full py-2.5 rounded-xl bg-orange-500 text-white font-bold text-sm">Faire une demande d'achat (Maintenance)</button>
+      <BoutonLien onClick={() => ouvrirModule("maintenance", "pieces")} Icone={ShoppingCart} couleur="from-ls-orange-600 to-ls-orange-400">Faire une demande d'achat (Maintenance)</BoutonLien>
     </div>
   );
 }
@@ -435,21 +477,29 @@ export function DepensesCaisse({ sorte, filtre, onRetour }) {
   const total = liste.reduce((s, d) => s + (Number(d.total) || 0), 0);
   return (
     <div className="space-y-3">
-      <Retour onRetour={onRetour} titre={sorte === "carburant" ? "Carburant & consommables" : "Dépenses opérationnelles"} />
+      <Retour onRetour={onRetour} titre={sorte === "carburant" ? "Carburant & consommables" : "Dépenses opérationnelles"} Icone={sorte === "carburant" ? Fuel : Wallet} sousTitre="Demandes de la Caisse du mois" />
+      {!refuse && l !== null && (
+        <div className="grid grid-cols-2 gap-2">
+          <Tuile libelle="Demandes" valeur={liste.length} sous="ce mois" Icone={FileText} teinte="indigo" />
+          <Tuile libelle="Montant" valeur={`${nf(total)} F`} Icone={Coins} teinte="vert" />
+        </div>
+      )}
       {refuse ? (
         <Carte titre="Accès"><p className="text-sm text-slate-600">Les demandes de la Caisse ne sont visibles que par les comptes qui voient toutes les demandes (Direction, RAF, comptabilité, opérations). Ouvrez la Caisse pour vos propres demandes.</p></Carte>
       ) : (
-        <Carte titre={`${liste.length} demande(s) du mois · ${nf(total)} FCFA`}>
+        <Carte titre={`${liste.length} demande(s) du mois · ${nf(total)} FCFA`} Icone={sorte === "carburant" ? Fuel : Wallet} teinte="vert">
+          <div className="space-y-1.5">
           {l === null ? <p className="text-sm text-slate-500">Chargement…</p> : liste.map((d) => (
-            <div key={d.id} className="flex justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
+            <div key={d.id} className="flex justify-between gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm">
               <span className="min-w-0"><b>{d.num}</b> <span className="text-xs text-slate-500">{d.site} · {d.typeNom || d.type} · {d.demandeur?.nom}</span><span className="block text-xs text-slate-600 truncate">{d.objet}</span></span>
               <span className="text-right"><b className="whitespace-nowrap">{nf(d.total)} F</b><span className="block text-[11px] text-slate-500">{d.paiement ? "Payée" : d.statut === "valide" ? "À payer" : "En validation"}</span></span>
             </div>
           ))}
           {l !== null && !liste.length && <p className="text-sm text-slate-500">Aucune demande ce mois.</p>}
+          </div>
         </Carte>
       )}
-      <button onClick={() => ouvrirModule("caisse")} className="w-full py-2.5 rounded-xl bg-slate-700 text-white font-bold text-sm">Ouvrir la Caisse</button>
+      <BoutonLien onClick={() => ouvrirModule("caisse")} Icone={Wallet} couleur="from-slate-700 to-slate-500">Ouvrir la Caisse</BoutonLien>
     </div>
   );
 }
@@ -462,21 +512,23 @@ export function ProductionOps({ ctx, filtre, donnees, onRetour, onExports }) {
   const s = syntheseAccueil({ contexte: filtre.site, du, au, actives: ctx.actives, parc: donnees.parc || [], convois: ctx.convois, personnes: ctx.personnes, tarifs: cfg.tarifs, tarifsJour: cfg.tarifsJour });
   return (
     <div className="space-y-3">
-      <Retour onRetour={onRetour} titre="Production & rentabilité" />
-      <Select value={periode} onChange={(e) => setPeriode(e.target.value)} className={classeChamp}>{[["jour", "Aujourd'hui"], ["semaine", "7 derniers jours"], ["mois", "Ce mois"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+      <Retour onRetour={onRetour} titre="Production & rentabilité" Icone={LineChart} sousTitre="Convois, tonnage et chiffre d'affaires estimé" />
+      <ChoixBoutons options={[["jour", "Aujourd'hui"], ["semaine", "7 derniers jours"], ["mois", "Ce mois"]]} value={periode} onChange={setPeriode} colonnes={3} />
       <div className="grid grid-cols-3 gap-2">
-        {[["Convois", nf(s.convois)], ["Tonnage", `${nf(s.tonnage)} t${s.location ? ` · ${String(s.location).replace(".", ",")} j location` : ""}`], ["CA estimé", s.caIncomplet && !s.ca ? "—" : `${nf(s.ca)} F`]].map(([l, v]) => <div key={l} className="rounded-xl bg-white border border-slate-200 p-3"><div className="text-lg font-black text-ls-blue-800">{v}</div><div className="text-xs text-slate-500">{l}</div></div>)}
+        <Tuile libelle="Convois" valeur={nf(s.convois)} Icone={Route} teinte="bleu" />
+        <Tuile libelle="Tonnage" valeur={`${nf(s.tonnage)} t`} sous={s.location ? `${String(s.location).replace(".", ",")} j location` : undefined} Icone={Weight} teinte="orange" />
+        <Tuile libelle="CA estimé" valeur={s.caIncomplet && !s.ca ? "—" : `${nf(s.ca)} F`} Icone={Coins} teinte="vert" />
       </div>
       <Carte titre="Par site">
         {s.sites.filter((l) => l.convois || l.tonnage || l.location).map((l) => (
-          <div key={l.site} className="flex justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-sm">
-            <b>{l.site}</b><span className="text-xs text-slate-600 tabular-nums">{l.convois} convoi(s) · {nf(l.tonnage)} t{l.location ? ` · ${String(l.location).replace(".", ",")} j location` : ""} · {l.caInconnu && !l.ca ? "tarif à définir" : `${nf(l.ca)} F`}</span>
+          <div key={l.site} className="flex justify-between items-center gap-2 py-2 border-b border-slate-100 last:border-0 text-sm">
+            <b className="flex items-center gap-1.5"><MapPinned className="w-4 h-4 text-ls-blue-600 shrink-0" />{l.site}</b><span className="text-xs text-slate-600 tabular-nums">{l.convois} convoi(s) · {nf(l.tonnage)} t{l.location ? ` · ${String(l.location).replace(".", ",")} j location` : ""} · {l.caInconnu && !l.ca ? "tarif à définir" : `${nf(l.ca)} F`}</span>
           </div>
         ))}
         {!s.sites.some((l) => l.convois) && <p className="text-sm text-slate-500">Aucun convoi parti sur la période.</p>}
       </Carte>
       <p className="text-xs text-slate-500">Le CA est une estimation : tonnage × tarif par tonne du site, ou jours de location × tarif par jour du site (une demi-journée = ½ jour) ; tarifs dans Paramètres (Direction). Les objectifs restent à fixer.</p>
-      <button onClick={onExports} className="w-full py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm">Indicateurs détaillés et exports</button>
+      <BoutonLien onClick={onExports} Icone={BarChart3}>Indicateurs détaillés et exports</BoutonLien>
     </div>
   );
 }

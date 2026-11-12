@@ -3,7 +3,9 @@
 import Select from "../Select";
 import React, { useEffect, useState } from "react";
 import { Loader2, RefreshCw, Download } from "lucide-react";
-import { Carte, Champ, classeChamp, telechargerCsv, BoutonPdf } from "../caisse/ui";
+import { classeChamp, telechargerCsv, BoutonPdf } from "../caisse/ui";
+import { Champ } from "../hse/habillageHse";
+import { CarteOps as Carte } from "./ui-ops";
 import { nouveauDocument } from "../caisse/pdf";
 import { indicateursOps, ETATS_CAMION } from "../../functions/shared/operations/index.js";
 import { lirePeriodeOps } from "./operations-service";

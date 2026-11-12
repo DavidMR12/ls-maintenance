@@ -2,13 +2,15 @@
 // lecture du responsable des opérations (LCT-001) ; boîte d'alertes (AFF, SEJ, CAM, PAN) et tickets Maintenance.
 import Select from "../Select";
 import React, { useMemo, useState } from "react";
-import { FileCheck2, AlertTriangle, Check, Eye } from "lucide-react";
-import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
+import { FileCheck2, AlertTriangle, Check, Eye, Filter, Bell, BellOff, ListChecks, Clock, MapPin, FileText, Send } from "lucide-react";
+import { Bloc, ChoixBoutons, CaseConfirmation, Tuile } from "../hse/habillageHse";
+import { Fenetre, classeChamp } from "../caisse/ui";
+import { Champ } from "../hse/habillageHse";
 import {
   contenuRapport, etatLecture, LIBELLES_LECTURE, contextesActifs, estResponsableOps, peutEcrireSur, ecritPartout, peutTraiterTicket,
   REGLES, STATUTS_TICKET, ETATS_CAMION, SERVICES_EQUIPE, jourLocal,
 } from "../../functions/shared/operations/index.js";
-import { aujourdhuiLocal, fmt, lancer, Bouton, FenetreMotif, ChoixContexte } from "./ui-ops";
+import { aujourdhuiLocal, fmt, lancer, Bouton, FenetreMotif, ChoixContexte, CarteOps as Carte } from "./ui-ops";
 import { ConducteursIncidents } from "./ConducteursIncidents";
 import { corrigerTexte } from "../correction.js";
 
@@ -45,25 +47,35 @@ export function Rapports({ u, cfg, contextes, ecriture, actives, convois, equipe
   };
   return (
     <div className="space-y-4">
-      <Carte titre={`Lectures à effectuer (${aLire.length})`}>
+      <div className="grid grid-cols-2 gap-2">
+        <Tuile libelle="À lire" valeur={aLire.length} sous="rapports soumis" Icone={Eye} teinte="violet" alerte={aLire.length > 0 && responsable} />
+        <Tuile libelle="Non soumis" valeur={nonSoumis.length} sous="hier et aujourd'hui" Icone={Clock} teinte="ambre" />
+      </div>
+      <Carte titre={`Lectures à effectuer (${aLire.length})`} Icone={ListChecks} teinte="violet">
+        <div className="space-y-1.5">
         {aLire.map(({ r, e }) => (
-          <button key={r.id} onClick={() => ouvrir(r.contexte, r.date)} className="w-full text-left flex items-center gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
-            <span className="flex-1"><b>{r.contexte}</b> · {dateFr(r.date)} · v{r.version} · {r.soumisPar?.nom} · soumis {fmt(r.soumisAt)}</span>
+          <button key={r.id} onClick={() => ouvrir(r.contexte, r.date)} className="w-full text-left flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm hover:border-ls-blue-200">
+            <span className="w-8 h-8 rounded-lg bg-violet-100 text-violet-700 flex items-center justify-center shrink-0"><FileText className="w-4 h-4" /></span>
+            <span className="flex-1 min-w-0"><b>{r.contexte}</b> · {dateFr(r.date)} · v{r.version} · {r.soumisPar?.nom} · soumis {fmt(r.soumisAt)}</span>
             <Etiquette classe={COULEUR_LECTURE[e]}>{LIBELLES_LECTURE[e]}</Etiquette>
           </button>
         ))}
         {nonSoumis.map(({ c, j }) => (
-          <button key={`${c}${j}`} onClick={() => ouvrir(c, j)} className="w-full text-left flex items-center gap-2 py-1.5 border-b border-slate-100 last:border-0 text-sm">
-            <span className="flex-1"><b>{c}</b> · {dateFr(j)}</span><Etiquette classe={COULEUR_LECTURE.non_soumis}>Non soumis</Etiquette>
+          <button key={`${c}${j}`} onClick={() => ouvrir(c, j)} className="w-full text-left flex items-center gap-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-2.5 py-2 text-sm">
+            <span className="w-8 h-8 rounded-lg bg-slate-200 text-slate-600 flex items-center justify-center shrink-0"><MapPin className="w-4 h-4" /></span>
+            <span className="flex-1 min-w-0"><b>{c}</b> · {dateFr(j)}</span><Etiquette classe={COULEUR_LECTURE.non_soumis}>Non soumis</Etiquette>
           </button>
         ))}
         {!aLire.length && !nonSoumis.length && <p className="text-sm text-slate-500">Rien à lire.</p>}
+        </div>
       </Carte>
 
-      <div className="grid grid-cols-2 gap-2">
-        <ChoixContexte value={contexte} onChange={setContexte} contextes={contextes} ecriture={ecriture} />
-        <input type="date" value={date} max={aujourdhuiLocal()} onChange={(e) => setDate(e.target.value)} className={classeChamp} aria-label="Date" />
-      </div>
+      <Bloc Icone={Filter} titre="Site et jour du rapport" teinte="ardoise">
+        <div className="grid grid-cols-2 gap-2">
+          <Champ label="Site"><ChoixContexte value={contexte} onChange={setContexte} contextes={contextes} ecriture={ecriture} /></Champ>
+          <Champ label="Date"><input type="date" value={date} max={aujourdhuiLocal()} onChange={(e) => setDate(e.target.value)} className={classeChamp} aria-label="Date" /></Champ>
+        </div>
+      </Bloc>
 
       {rapport && (
         <Carte titre={`Rapport ${contexte} — ${dateFr(date)} · version ${rapport.version}`}>
@@ -74,7 +86,7 @@ export function Rapports({ u, cfg, contextes, ecriture, actives, convois, equipe
           <RenduContenu contenu={rapport.contenu} />
           {responsable && lecture !== "lu" && (
             <button onClick={() => lancer(onToast, "attesterLecture", { id: rapport.id, version: rapport.version }, `Lecture attestée — ${contexte}, version ${rapport.version}`)}
-              className="w-full py-3 rounded-lg bg-emerald-600 text-white font-black text-sm flex items-center justify-center gap-2">
+              className="w-full py-3 rounded-xl bg-emerald-600 text-white font-black text-sm flex items-center justify-center gap-2">
               <FileCheck2 className="w-5 h-5" /> J'AI LU ET PRIS CONNAISSANCE (version {rapport.version})
             </button>
           )}
@@ -82,17 +94,17 @@ export function Rapports({ u, cfg, contextes, ecriture, actives, convois, equipe
           <Historique rapport={rapport} attestations={attestations} />
         </Carte>
       )}
-      {!rapport && <p className="text-sm text-slate-500">Aucun rapport soumis pour {contexte} le {dateFr(date)}.</p>}
+      {!rapport && <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-5 text-center"><FileText className="w-8 h-8 text-slate-300 mx-auto mb-1" /><p className="text-sm text-slate-500">Aucun rapport soumis pour {contexte} le {dateFr(date)}.</p></div>}
 
       {peut && (
         <Carte titre={rapport ? `Soumettre une nouvelle version (${rapport.version + 1})` : "Soumettre le rapport"}>
-          <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={neant} onChange={(e) => setNeant(e.target.checked)} className="w-4 h-4" /> Aucune activité (NÉANT)</label>
+          <CaseConfirmation checked={neant} onChange={setNeant} titre="Aucune activité (NÉANT)" detail="Rien à signaler sur ce site ce jour-là" couleur="bleu" />
           {neant && <Champ label="Motif" requis><input value={motifNeant} onChange={(e) => setMotifNeant(e.target.value)} className={classeChamp} /></Champ>}
           <Champ label="Observations, incidents"><textarea rows={3} value={observations} onChange={(e) => setObservations(e.target.value)} className={classeChamp} /></Champ>
-          <details className="rounded-lg bg-slate-50 p-2 text-sm"><summary className="font-bold cursor-pointer"><Eye className="w-4 h-4 inline -mt-0.5" /> Aperçu du contenu</summary><RenduContenu contenu={apercu} /></details>
+          <details className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-sm"><summary className="font-bold cursor-pointer"><Eye className="w-4 h-4 inline -mt-0.5" /> Aperçu du contenu</summary><RenduContenu contenu={apercu} /></details>
           <p className="text-xs text-slate-500">Le rapport photographie la journée au moment de l'envoi. Une correction crée une nouvelle version, qui devra être relue et attestée.</p>
           <button disabled={envoi || (neant && motifNeant.trim().length < 4)} onClick={soumettre}
-            className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Soumettre"}</button>
+            className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Send className="w-4 h-4" />{envoi ? "Envoi…" : "Soumettre"}</button>
         </Carte>
       )}
     </div>
@@ -152,25 +164,26 @@ export function Alertes({ u, cfg, alertes, tickets, onToast }) {
   return (
     <div className="space-y-4">
       <ConducteursIncidents u={u} cfg={cfg} onToast={onToast} />
-      <div className="flex gap-2">
-        {[["actives", "Actives"], ["toutes", "Toutes (résolues comprises)"]].map(([k, l]) => (
-          <button key={k} onClick={() => setFiltre(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${filtre === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
-        ))}
+      <div className="grid grid-cols-2 gap-2">
+        <Tuile libelle="Actives" valeur={alertes.filter((a) => a.statut === "active").length} Icone={Bell} teinte="rose" />
+        <Tuile libelle="Non lues" valeur={alertes.filter((a) => a.statut === "active" && !a.lus?.[u.uid]).length} Icone={BellOff} teinte="ambre" alerte={alertes.some((a) => a.statut === "active" && !a.lus?.[u.uid])} />
       </div>
+      <ChoixBoutons options={[["actives", "Actives", Bell], ["toutes", "Toutes (résolues comprises)", ListChecks]]} value={filtre} onChange={setFiltre} colonnes={2} />
       {liste.map((a) => {
         const lu = !!a.lus?.[u.uid];
         const peutResoudre = a.statut === "active" && (ecritPartout(u, cfg) || (["CAM-001", "PAN-001"].includes(a.regle) && traite) || (a.contexte && peutEcrireSur(u, cfg, a.contexte)));
         const t = tickets.find((x) => x.id === a.ticket);
         return (
-          <div key={a.id} className={`rounded-xl border-2 p-3 space-y-1 ${a.statut === "active" ? COULEUR_NIVEAU[a.niveau] || "border-slate-200 bg-white" : "border-slate-200 bg-white opacity-70"}`}>
-            <div className="flex items-start justify-between gap-2">
-              <b className="text-sm text-slate-900">{a.titre}</b>
+          <div key={a.id} className={`rounded-2xl border-2 p-3 space-y-1.5 shadow-sm ${a.statut === "active" ? COULEUR_NIVEAU[a.niveau] || "border-slate-200 bg-white" : "border-slate-200 bg-white opacity-70"}`}>
+            <div className="flex items-start gap-2.5">
+              <span className="w-8 h-8 rounded-lg bg-white/80 border border-slate-200 text-red-600 flex items-center justify-center shrink-0"><AlertTriangle className="w-4 h-4" /></span>
+              <b className="flex-1 min-w-0 text-sm text-slate-900 break-words">{a.titre}</b>
               {!lu && a.statut === "active" && <span className="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0 mt-1" title="Non lue" />}
             </div>
             <div className="text-xs text-slate-700">{a.corps}</div>
             <div className="text-[11px] text-slate-500">{REGLES[a.regle] || a.regle} · {a.contexte || "—"} · {fmt(a.at)}{a.statut === "resolue" ? ` · résolue : ${a.resolution?.motif || ""}` : ""}</div>
             {t && <div className="text-[11px] font-bold text-slate-700">Ticket Maintenance : {STATUTS_TICKET[t.statut]}{t.cloture ? ` — ${t.cloture.note}` : ""}</div>}
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex flex-wrap gap-2 pt-1.5 border-t border-black/5">
               {!lu && a.statut === "active" && <Bouton gris onClick={() => lancer(onToast, "accuserAlerte", { id: a.id }, "Alerte marquée comme lue")}><Check className="w-3.5 h-3.5 inline -mt-0.5" /> J'ai pris connaissance</Bouton>}
               {peutResoudre && <Bouton onClick={() => setResoudre(a)}>Résoudre</Bouton>}
               {t && traite && t.statut !== "cloture" && <Bouton onClick={() => setTicket(t)}>Suivre le ticket</Bouton>}
@@ -178,7 +191,7 @@ export function Alertes({ u, cfg, alertes, tickets, onToast }) {
           </div>
         );
       })}
-      {!liste.length && <p className="text-center text-sm text-slate-500 py-6"><AlertTriangle className="w-5 h-5 inline -mt-0.5" /> Aucune alerte.</p>}
+      {!liste.length && <div className="rounded-2xl border-2 border-dashed border-emerald-200 bg-white p-6 text-center"><Check className="w-8 h-8 text-emerald-500 mx-auto mb-1" /><p className="text-sm font-bold text-slate-600">Aucune alerte.</p></div>}
       {resoudre && <FenetreMotif titre={`Résoudre — ${resoudre.titre}`} libelle="Justification (cause disparue, action menée…)" onClose={() => setResoudre(null)}
         onValider={(motif) => lancer(onToast, "resoudreAlerte", { id: resoudre.id, motif }, "Alerte résolue")} />}
       {ticket && <FenetreTicket t={ticket} onToast={onToast} onClose={() => setTicket(null)} />}
@@ -194,7 +207,7 @@ function FenetreTicket({ t, onToast, onClose }) {
       <Champ label="Nouveau statut"><Select value={statut} onChange={(e) => setStatut(e.target.value)} className={classeChamp}>{Object.entries(STATUTS_TICKET).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
       <Champ label={statut === "cloture" ? "Motif et action réalisée (obligatoire)" : "Note"}><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={statut === "cloture" && note.trim().length < 4} onClick={async () => { if (await lancer(onToast, "majTicket", { id: t.id, statut, note }, "Ticket mis à jour")) onClose(); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">Enregistrer</button>
       {(t.histo || []).map((h, i) => <div key={i} className="text-[11px] text-slate-500">{fmt(h.at)} · {h.action}{h.note ? ` · ${h.note}` : ""} · {h.par?.nom}</div>)}
     </FenetreMotifLibre>
   );

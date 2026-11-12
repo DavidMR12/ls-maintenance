@@ -16,7 +16,10 @@ import {
 import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { suivrePersonnel } from "../caisse/caisse-service";
-import { Carte, Champ, Fenetre, classeChamp } from "../caisse/ui";
+import { Carte as CarteBase, Fenetre, classeChamp } from "../caisse/ui";
+import { Champ, GrilleOnglets, Bloc, initiales } from "../hse/habillageHse";
+import { EnTetePage } from "../habillage";
+import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { suivrePresentsDuJour } from "../pointage/pointage-service";
 import { SITUATIONS } from "../../functions/shared/pointage/index.js";
 import { ENGINS } from "../data/parc";
@@ -28,7 +31,7 @@ import {
 import { suivreConfigOps, suivreAffectations, suivrePreenregistrements, suivreTentatives, suivreJournalOps, suivreConvois, suivreEtatsCamions, suivreEquipesOps, suivreRapports, suivreAttestations, suivreAlertesOps, suivreTickets,
   suivreParcMaintenance, suivreEvenementsMaintenance, suivreAnomaliesMateriel, suivreDemandesAchat, suivreSynthesePointage } from "./operations-service";
 import { Rapports, Alertes, nonLues } from "./ControleOps";
-import { maintenantLocal, versIso, fmt, lancer, Bouton, FenetreMotif, ChoixContexte } from "./ui-ops";
+import { maintenantLocal, versIso, fmt, lancer, Bouton, FenetreMotif, ChoixContexte, CarteOps as Carte, BoutonValider } from "./ui-ops";
 import { Convois, Camions, Equipes, FenetreAnomalie } from "./ExploitationOps";
 import { TableauBord } from "./TableauBordOps";
 import { AccueilOps, SuiviCamions, BLDocuments, MaintenanceOps, HseOps, StockOps, DepensesCaisse, ProductionOps } from "./AccueilOps";
@@ -37,6 +40,19 @@ import { FenetrePanne } from "../maintenance/DeclarerPanne";
 import { PERIODES_ACCUEIL, bornesAccueil } from "../../functions/shared/operations/accueil.js";
 
 export { accesOps };
+
+// En-tête des vues ouvertes depuis la barre du bas (l'accueil garde son habillage ; les autres vues ont le leur)
+const ENTETES_OPS = {
+  plus: [Ellipsis, "Plus", "Toutes les autres vues du module"],
+  personnel: [Users, "Affectation", "Départs, arrivées et affectations du personnel et des camions"],
+  exploitation: [Route, "Exploitation", "Convois, camion journalier, états des camions et équipes"],
+  rapports: [BarChart3, "Rapports journaliers", "Rapports des sites et attestations de lecture"],
+  alertes: [Bell, "Alertes", "Alertes d'exploitation et incidents des conducteurs"],
+  reglages: [Settings, "Paramètres", "Rôles, sites à convoi, unités et tarifs"],
+};
+const TUILES_PLUS = {
+  alertes: "rose", tableau: "bleu", production: "vert", suivi: "ciel", bl: "indigo", hse: "sarcelle", equipes: "violet", camions: "orange", carburant: "ambre", rh: "rose", reglages: "ardoise",
+};
 
 const COULEUR_SEJOUR = { ok: "bg-slate-100 text-slate-700", orange: "bg-orange-100 text-orange-800", rouge: "bg-red-600 text-white", a_documenter: "bg-amber-100 text-amber-900" };
 
@@ -149,6 +165,12 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         {!ecriture.length && !peutPreenregistrer(u, cfg) && (
           <div className="rounded-xl border-2 border-slate-200 bg-white p-3 text-sm text-slate-600">Consultation seulement : la saisie est réservée aux rôles Opérations attribués par la Direction.</div>
         )}
+        {ENTETES_OPS[vue] && (
+          <div className="space-y-2">
+            <button onClick={retour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+            <EnTetePage Icone={ENTETES_OPS[vue][0]} titre={ENTETES_OPS[vue][1]} sousTitre={ENTETES_OPS[vue][2]} />
+          </div>
+        )}
         {vue === "accueil" && <AccueilOps ctx={ctx} filtre={filtre} donnees={donnees} onVue={aller} onPanne={() => setPanne(true)} />}
         {vue === "accueil" && <Accueil {...ctx} />}
         {vue === "tableau" && (<>
@@ -176,32 +198,37 @@ export default function OperationsApp({ session, onMenu, onToast }) {
           : <Carte titre="Signaler au service RH"><p className="text-sm text-slate-600">Réservé aux responsables des Opérations, superviseurs, dispatcheurs, à la Maintenance et à la Direction.</p></Carte>)}
         {vue === "production" && <ProductionOps ctx={ctx} filtre={filtre} donnees={donnees} onRetour={retour} onExports={() => aller("tableau")} />}
         {vue === "plus" && (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {[["alertes", Bell, "Alertes"], ["tableau", LayoutDashboard, "Tableau de bord"], ["production", LineChart, "Production & rentabilité"], ["suivi", MapPinned, "Suivi des camions"],
               ["bl", FileText, "BL & documents"], ["hse", ShieldCheck, "HSE & incidents"], ["equipes", Users, "Équipes du jour"], ["camions", Truck, "États des camions"],
               ["carburant", Fuel, "Carburant"], ...(peutSignalerRH(u, cfg) ? [["rh", Flag, "Signaler aux RH (maladie, explication…)"]] : []), ...(peutParametrerOps(u) ? [["reglages", Settings, "Paramètres"]] : [])].map(([v, I, l]) => (
-              <button key={v} onClick={() => aller(v)} className="rounded-xl bg-white border border-slate-200 p-3 text-left font-bold text-sm text-slate-800 flex items-center gap-2"><I className="w-5 h-5 text-ls-blue-700" /> {l}</button>
+              <button key={v} onClick={() => aller(v)} className="relative rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-md hover:border-ls-blue-200 transition-shadow p-3 min-h-[104px] flex flex-col items-center justify-center gap-2 text-center active:scale-[0.98]">
+                <span className={`w-11 h-11 rounded-2xl flex items-center justify-center ${TEINTE[TUILES_PLUS[v] || "bleu"]}`}><I className="w-5 h-5" /></span>
+                <span className="text-xs font-bold leading-tight text-slate-800">{l}</span>
+                {v === "alertes" && aLire > 0 && <span className="absolute top-2 right-2 min-w-[20px] h-5 px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center">{aLire}</span>}
+              </button>
             ))}
           </div>
         )}
         {panne && <FenetrePanne vehicule="" site={filtre.site} onToast={onToast} onClose={() => setPanne(false)} />}
         {anomalie && <FenetreAnomalie contexte={filtre.site || ""} onToast={onToast} onClose={() => setAnomalie(false)} />}
         {vue === "personnel" && (
-          <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
-            {[["departs", "Départs"], ["arrivees", "Arrivées"], ["affectations", "Affectations"]].map(([k, l]) => (
-              <button key={k} onClick={() => setSousVue(k)} className={`py-2 rounded-lg font-bold text-sm ${sousVue === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
-            ))}
-          </div>
+          <GrilleOnglets colonnes={3} actif={sousVue} onChange={setSousVue} onglets={[
+            { id: "departs", libelle: "Départs", Icone: Send, teinte: "orange", badge: pres.filter((p) => p.etat === "prevu").length },
+            { id: "arrivees", libelle: "Arrivées", Icone: Flag, teinte: "vert" },
+            { id: "affectations", libelle: "Affectations", Icone: ArrowRightLeft, teinte: "bleu" },
+          ]} />
         )}
         {vue === "personnel" && sousVue === "departs" && <Departs {...ctx} />}
         {vue === "personnel" && sousVue === "arrivees" && <Arrivees {...ctx} />}
         {vue === "personnel" && sousVue === "affectations" && <Affectations {...ctx} />}
         {vue === "exploitation" && (
-          <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl">
-            {[["convois", "Convois"], ["journalier", "Camion journalier"], ["camions", "Camions"], ["equipes", "Équipes"]].map(([k, l]) => (
-              <button key={k} onClick={() => setSousExpl(k)} className={`py-2 rounded-lg font-bold text-xs sm:text-sm ${sousExpl === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
-            ))}
-          </div>
+          <GrilleOnglets colonnes={4} actif={sousExpl} onChange={setSousExpl} onglets={[
+            { id: "convois", libelle: "Convois", Icone: Route, teinte: "bleu" },
+            { id: "journalier", libelle: "Camion journalier", Icone: CalendarDays, teinte: "violet" },
+            { id: "camions", libelle: "Camions", Icone: Truck, teinte: "orange" },
+            { id: "equipes", libelle: "Équipes", Icone: Users, teinte: "sarcelle" },
+          ]} />
         )}
         {vue === "exploitation" && sousExpl === "convois" && <Convois {...ctx} />}
         {vue === "exploitation" && sousExpl === "journalier" && <Convois {...ctx} mode="journee" />}
@@ -246,24 +273,27 @@ function Accueil({ actives, tentatives, convois }) {
         </div>
       ))}
       {enRoute.length > 0 && (
-        <Carte titre={`Convois en route (${enRoute.length})`}>
+        <CarteBase titre={`Convois en route (${enRoute.length})`}>
           {enRoute.map((c) => <div key={c.id} className="text-sm py-1 border-b border-slate-100 last:border-0"><b>{c.id}</b> · {c.contexte} → {c.destination} · parti {fmt(c.departAt)} · {c.vehicules.length} véhicule(s)</div>)}
-        </Carte>
+        </CarteBase>
       )}
       {longs.length > 0 && (
-        <Carte titre="Séjours longs (21 jours et plus)">
+        <CarteBase titre="Séjours longs (21 jours et plus)">
           {longs.map(({ a, j }) => <LigneRessource key={a.cle} a={a} jours={j} />)}
-        </Carte>
+        </CarteBase>
       )}
     </div>
   );
 }
-function LigneRessource({ a, jours, actions }) {
+function LigneRessource({ a, jours, actions, carte = false }) {
   const niveau = a.type === "personne" && a.contexte !== HORS_SITE && !a.transit ? niveauSejour(jours) : null;
   return (
-    <div className="flex items-center gap-2 py-2 border-b border-slate-100 last:border-0">
+    <div className={carte ? "flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2" : "flex items-center gap-2 py-2 border-b border-slate-100 last:border-0"}>
+      {carte && (a.type === "vehicule"
+        ? <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${a.sousTraitant ? "bg-amber-100 text-amber-700" : "bg-ls-blue-100 text-ls-blue-700"}`}><Truck className="w-4 h-4" /></span>
+        : <span className="w-9 h-9 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-xs font-black shrink-0">{initiales(a.nom)}</span>)}
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-bold text-slate-900 truncate">{a.type === "vehicule" ? <Truck className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> : null}{a.type === "vehicule" ? libelleVehicule(a) : a.nom}
+        <div className="text-sm font-bold text-slate-900 truncate">{a.type === "vehicule" && !carte ? <Truck className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> : null}{a.type === "vehicule" ? libelleVehicule(a) : a.nom}
           {a.type === "vehicule" && a.nature === "engin" && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold align-middle">ENGIN</span>}</div>
         <div className="text-xs text-slate-500 truncate">{a.poste ? `${a.poste} · ` : ""}{a.modele ? `${a.modele} · ` : ""}{a.contexte}{a.lieu ? ` · ${a.lieu}` : ""}{a.mission && !a.transit ? ` · ${a.mission}` : ""} · depuis {fmt(a.depuis)}</div>
       </div>
@@ -280,20 +310,21 @@ function Departs({ u, cfg, contextes, personnes, pres, actives, onToast }) {
   const peut = peutPreenregistrer(u, cfg);
   return (
     <div className="space-y-4">
-      {peut && !form && <button onClick={() => setForm(true)} className="w-full py-3 rounded-xl bg-ls-orange-500 text-white font-bold flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> Pré-enregistrer un chauffeur</button>}
+      {peut && !form && <button onClick={() => setForm(true)} className="w-full py-3.5 rounded-2xl bg-gradient-to-br from-ls-orange-600 to-ls-orange-400 text-white font-black flex items-center justify-center gap-2 shadow-md"><Plus className="w-5 h-5" /> Pré-enregistrer un chauffeur</button>}
       {form && <FormPre contextes={contextes} personnes={personnes} actives={actives} onToast={onToast} onFin={() => setForm(false)} />}
-      <Carte titre={`Chauffeurs prévus et en transit (${pres.length})`}>
+      <Carte titre={`Chauffeurs prévus et en transit (${pres.length})`} Icone={Send} teinte="orange">
         {pres.length ? pres.sort((a, b) => String(a.departPrevu).localeCompare(String(b.departPrevu))).map((p) => (
-          <div key={p.id} className="py-2 border-b border-slate-100 last:border-0">
-            <div className="flex items-center justify-between gap-2">
-              <b className="text-sm text-slate-900">{p.nom}</b>
+          <div key={p.id} className="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1">
+            <div className="flex items-center gap-2.5">
+              <span className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${p.etat === "parti" ? "bg-amber-100 text-amber-800" : "bg-ls-blue-100 text-ls-blue-700"}`}>{initiales(p.nom)}</span>
+              <b className="flex-1 min-w-0 text-sm text-slate-900 break-words">{p.nom}</b>
               <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${p.etat === "parti" ? "bg-amber-100 text-amber-900" : "bg-ls-blue-50 text-ls-blue-800"}`}>{ETATS_PRE[p.etat]}</span>
             </div>
             <div className="text-xs text-slate-600">{p.origine || "?"} → <b>{p.destination}</b> · départ prévu {fmt(p.departPrevu)}{p.departAt ? ` · parti ${fmt(p.departAt)}` : ""}{p.vehicule ? ` · ${p.vehicule}` : ""}</div>
             <div className="text-[11px] text-slate-400">Pré-enregistré par {p.par?.nom} le {fmt(p.at)}</div>
             {p.etat === "prevu" && (peut || (p.origine && peutEcrireSur(u, cfg, p.origine))) && (
-              <div className="flex flex-wrap gap-2 mt-1.5">
-                <Bouton onClick={() => setAction({ sorte: "depart", p })}>Départ réel</Bouton>
+              <div className="flex flex-wrap gap-2 pt-1.5 border-t border-slate-100">
+                <Bouton onClick={() => setAction({ sorte: "depart", p })}><Send className="w-3.5 h-3.5" />Départ réel</Bouton>
                 {peut && <Bouton gris onClick={() => setAction({ sorte: "destination", p })}>Changer la destination</Bouton>}
                 {peut && <Bouton gris onClick={() => setAction({ sorte: "annuler", p })}>Annuler</Bouton>}
               </div>
@@ -345,8 +376,8 @@ function FormPre({ contextes, personnes, actives, onToast, onFin }) {
       </div>
       <p className="text-xs text-slate-500">Pré-enregistré ne veut pas dire arrivé : c'est le superviseur du site d'accueil qui confirme l'arrivée réelle.</p>
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={onFin} className="py-3 rounded-lg bg-slate-100 font-bold text-slate-700 text-sm">Annuler</button>
-        <button disabled={!p.cle || !p.destination || envoi} onClick={envoyer} className="py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        <button onClick={onFin} className="py-3 rounded-xl bg-slate-100 font-bold text-slate-700 text-sm">Annuler</button>
+        <button disabled={!p.cle || !p.destination || envoi} onClick={envoyer} className="py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
       </div>
     </Carte>
   );
@@ -359,7 +390,7 @@ function FenetreHeure({ titre, libelle, onClose, onValider }) {
     <Fenetre titre={titre} onClose={onClose}>
       <Champ label={libelle} requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!at || envoi} onClick={async () => { setEnvoi(true); if (await onValider(versIso(at))) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );
 }
@@ -372,7 +403,7 @@ function FenetreDestination({ p, contextes, onClose, onToast }) {
       <Champ label="Motif"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <p className="text-xs text-slate-500">L'ancien et le nouveau site sont prévenus.</p>
       <button disabled={destination === p.destination} onClick={async () => { if (await lancer(onToast, "modifierPreenregistrement", { id: p.id, destination, motif }, "Destination modifiée")) onClose(); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">Enregistrer</button>
     </Fenetre>
   );
 }
@@ -383,18 +414,19 @@ function Arrivees({ u, cfg, personnes, pres, ecriture, actives, onToast }) {
   const [action, setAction] = useState(null);
   return (
     <div className="space-y-4">
-      <Carte titre={`Attendus sur mes sites (${attendus.length})`}>
+      <Carte titre={`Attendus sur mes sites (${attendus.length})`} Icone={Flag} teinte="vert">
         {attendus.length ? attendus.map((p) => (
-          <div key={p.id} className="flex items-center gap-2 py-2 border-b border-slate-100 last:border-0">
+          <div key={p.id} className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-2.5">
+            <span className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-black shrink-0">{initiales(p.nom)}</span>
             <div className="flex-1 min-w-0">
               <div className="text-sm font-bold text-slate-900">{p.nom}</div>
               <div className="text-xs text-slate-600">→ {p.destination} · {ETATS_PRE[p.etat]}{p.departAt ? ` le ${fmt(p.departAt)}` : ` · départ prévu ${fmt(p.departPrevu)}`}</div>
             </div>
-            <Bouton onClick={() => setAction({ sorte: "arrivee", p })}><Check className="w-3.5 h-3.5 inline -mt-0.5" /> Arrivé</Bouton>
+            <Bouton onClick={() => setAction({ sorte: "arrivee", p })}><Check className="w-3.5 h-3.5" /> Arrivé</Bouton>
           </div>
         )) : <p className="text-sm text-slate-500">{ecriture.length ? "Aucun chauffeur attendu sur vos sites." : "Vous n'avez pas de site attribué."}</p>}
       </Carte>
-      {ecriture.length > 0 && <button onClick={() => setAction({ sorte: "sans" })} className="w-full py-2.5 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm">Arrivée sans pré-enregistrement…</button>}
+      {ecriture.length > 0 && <button onClick={() => setAction({ sorte: "sans" })} className="w-full py-3 rounded-2xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 shadow-sm"><Plus className="w-4 h-4 text-emerald-600" />Arrivée sans pré-enregistrement…</button>}
       {action?.sorte === "arrivee" && (
         <FenetreHeure titre={`Arrivée réelle — ${action.p.nom}`} libelle={`Date et heure d'arrivée à ${action.p.destination}`} onClose={() => setAction(null)}
           onValider={(at) => lancer(onToast, "confirmerArrivee", { id: action.p.id, at }, "Arrivée confirmée — séjour démarré")} />
@@ -426,7 +458,7 @@ function ArriveeSans({ u, cfg, personnes, ecriture, onToast, onClose }) {
       <p className="text-[11px] text-slate-500">Confirmez seulement une personne que vous voyez sur le site : un pré-enregistrement ne vaut pas arrivée.</p>
       {exception && <Champ label="Motif (chauffeur non pré-enregistré)" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. monté plus tôt, présence constatée" className={classeChamp} /></Champ>}
       <button disabled={!cle || !site || (chauffeur && motif.trim().length < 4)} onClick={async () => { if (await valider()) onClose(); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Confirmer l'arrivée</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">Confirmer l'arrivée</button>
     </Fenetre>
   );
 }
@@ -439,19 +471,25 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
   const peut = peutEcrireSur(u, cfg, contexte);
   return (
     <div className="space-y-4">
-      <Select value={contexte} onChange={(e) => setContexte(e.target.value)} className={classeChamp} aria-label="Site">
-        {contextes.map((c) => <option key={c} value={c}>{c}{ecriture.includes(c) ? " ✎" : ""}</option>)}
-      </Select>
+      <Bloc Icone={MapPin} titre="Site" teinte="bleu">
+        <Select value={contexte} onChange={(e) => setContexte(e.target.value)} className={classeChamp} aria-label="Site">
+          {contextes.map((c) => <option key={c} value={c}>{c}{ecriture.includes(c) ? " ✎" : ""}</option>)}
+        </Select>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-rose-50 border border-rose-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase text-rose-700">Personnel</div><div className="text-xl font-black text-rose-800">{ici.filter((a) => a.type === "personne").length}</div></div>
+          <div className="rounded-xl bg-ls-blue-50 border border-ls-blue-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase text-ls-blue-700">Camions et engins</div><div className="text-xl font-black text-ls-blue-800">{ici.filter((a) => a.type === "vehicule").length}</div></div>
+        </div>
+      </Bloc>
       {peut && (
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={() => setAction({ sorte: "affecter", type: "personne" })} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Affecter du personnel</button>
-          <button onClick={() => setAction({ sorte: "affecter", type: "vehicule" })} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Truck className="w-4 h-4" /> Camion LS / engin</button>
-          <button onClick={() => setAction({ sorte: "affecter", type: "vehicule", st: true })} className="col-span-2 py-3 rounded-xl bg-ls-orange-500 text-white font-black text-sm flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" /> Ajouter un camion sous-traitant (ST)</button>
+          <button onClick={() => setAction({ sorte: "affecter", type: "personne" })} className="py-3 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-md"><Users className="w-4 h-4" /> Affecter du personnel</button>
+          <button onClick={() => setAction({ sorte: "affecter", type: "vehicule" })} className="py-3 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-md"><Truck className="w-4 h-4" /> Camion LS / engin</button>
+          <button onClick={() => setAction({ sorte: "affecter", type: "vehicule", st: true })} className="col-span-2 py-3.5 rounded-2xl bg-gradient-to-br from-ls-orange-600 to-ls-orange-400 text-white font-black text-sm flex items-center justify-center gap-1.5 shadow-md"><Plus className="w-4 h-4" /> Ajouter un camion sous-traitant (ST)</button>
         </div>
       )}
-      <Carte titre={`Personnel — ${contexte} (${ici.filter((a) => a.type === "personne").length})`}>
+      <Carte titre={`Personnel — ${contexte} (${ici.filter((a) => a.type === "personne").length})`} Icone={Users} teinte="rose">
         {ici.filter((a) => a.type === "personne").map((a) => (
-          <LigneRessource key={a.cle} a={a} jours={joursDeSejour(a.depuis)}
+          <LigneRessource key={a.cle} carte a={a} jours={joursDeSejour(a.depuis)}
             actions={<>
               {estDirectionOps(u) && <button onClick={() => setAction({ sorte: "date", a })} title="Corriger la date d'arrivée (Direction)" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 text-xs font-bold">📅</button>}
               {peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>}
@@ -459,10 +497,10 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
         ))}
         {!ici.some((a) => a.type === "personne") && <p className="text-sm text-slate-500">Personne d'affecté.</p>}
       </Carte>
-      <Carte titre={`Véhicules et engins — ${contexte} (${ici.filter((a) => a.type === "vehicule").length}${ici.some((a) => a.type === "vehicule" && a.sousTraitant) ? `, dont ${ici.filter((a) => a.type === "vehicule" && a.sousTraitant).length} sous-traitant(s)` : ""})`}>
+      <Carte Icone={Truck} teinte="bleu" titre={`Véhicules et engins — ${contexte} (${ici.filter((a) => a.type === "vehicule").length}${ici.some((a) => a.type === "vehicule" && a.sousTraitant) ? `, dont ${ici.filter((a) => a.type === "vehicule" && a.sousTraitant).length} sous-traitant(s)` : ""})`}>
         <p className="text-[11px] text-slate-500 mb-1">Formation du 19/10/2026 : les Opérations déclarent ici tous les camions et engins présents sur le site (sous-traitants compris) ; la Maintenance compte le parc du site à partir de cette liste.</p>
         {ici.filter((a) => a.type === "vehicule").map((a) => (
-          <LigneRessource key={a.cle} a={a}
+          <LigneRessource key={a.cle} carte a={a}
             actions={peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>} />
         ))}
         {!ici.some((a) => a.type === "vehicule") && <p className="text-sm text-slate-500">Aucun véhicule.</p>}
@@ -487,7 +525,7 @@ function FenetreDateAffectation({ a, onToast, onClose }) {
       <Champ label="Date et heure réelles d'arrivée" requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
       <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!at || motif.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "corrigerDateAffectation", { cle: a.cle, at: versIso(at), motif }, "Date corrigée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Corriger"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Corriger"}</button>
     </Fenetre>
   );
 }
@@ -503,7 +541,7 @@ function FenetreSortie({ a, onToast, onClose }) {
       <Champ label="Motif (repos, fin de mission, mutation…)" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!at || motif.trim().length < 3 || envoi}
         onClick={async () => { setEnvoi(true); if (await lancer(onToast, "sortirRessource", { cle: a.cle, at: versIso(at), motif }, "Sortie enregistrée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer la sortie"}</button>
+        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Confirmer la sortie"}</button>
     </Fenetre>
   );
 }
@@ -643,13 +681,17 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
   const liste = (role, titre, aide) => (
     <Carte titre={`${titre} (${c[role].length})`}>
       <p className="text-xs text-slate-500">{aide}</p>
-      <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
-        {comptes.map((x) => (
-          <label key={x.uid} className="flex items-center gap-2 py-1.5 text-sm">
-            <input type="checkbox" checked={c[role].some((y) => y.uid === x.uid)} onChange={() => bascule(role, x)} className="w-4 h-4" />
-            <span className="flex-1">{x.nom}</span><span className="text-xs text-slate-400">{x.poste || ""}</span>
-          </label>
-        ))}
+      <div className="max-h-64 overflow-y-auto space-y-1 pr-1">
+        {comptes.map((x) => {
+          const on = c[role].some((y) => y.uid === x.uid);
+          return (
+            <button key={x.uid} type="button" onClick={() => bascule(role, x)} aria-pressed={on}
+              className={`w-full text-left rounded-xl border-2 px-2.5 py-1.5 flex items-center gap-2.5 transition ${on ? "border-emerald-400 bg-emerald-50" : "border-slate-200 bg-white"}`}>
+              <span className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${on ? "bg-emerald-600 border-emerald-600 text-white" : "border-slate-300 bg-white"}`}>{on && <Check className="w-3.5 h-3.5" />}</span>
+              <span className="flex-1 min-w-0"><span className="block text-sm font-bold text-slate-800 break-words leading-tight">{x.nom}</span>{x.poste && <span className="block text-[11px] text-slate-500">{x.poste}</span>}</span>
+            </button>
+          );
+        })}
       </div>
     </Carte>
   );
@@ -662,21 +704,22 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
       {liste("maintenance", "Responsable Maintenance (tickets)", "Reçoit les alertes camion 9 jours et panne de plus de 48 h, et suit les tickets Maintenance.")}
       {liste("hse", "Responsable HSE (équipes HSE)", "Déclare les équipes HSE sur tous les sites et consulte le module ; ne saisit ni affectation ni convoi.")}
       <Carte titre={`Superviseurs de site (${c.superviseurs.length})`}>
-        <button onClick={tousLesSuperviseurs} className="w-full py-2 rounded-lg bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-800 font-bold text-sm">Tous les superviseurs (comptes dont le poste contient « superviseur »)</button>
-        {c.superviseurs.length > 0 && <button onClick={tousSitesPourTous} className="w-full py-2 rounded-lg bg-white border-2 border-ls-blue-300 text-ls-blue-800 font-bold text-sm">Tous les sites pour tous les superviseurs ({c.superviseurs.length})</button>}
+        <button onClick={tousLesSuperviseurs} className="w-full py-2.5 rounded-xl bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-800 font-bold text-sm">Tous les superviseurs (comptes dont le poste contient « superviseur »)</button>
+        {c.superviseurs.length > 0 && <button onClick={tousSitesPourTous} className="w-full py-2.5 rounded-xl bg-white border-2 border-ls-blue-300 text-ls-blue-800 font-bold text-sm">Tous les sites pour tous les superviseurs ({c.superviseurs.length})</button>}
         <p className="text-xs text-slate-500">Sans site coché : accès au module en consultation. Les sites cochés donnent la saisie sur ces sites. « Hors site » reste à cocher séparément.</p>
         {c.superviseurs.map((s) => (
-          <div key={s.uid} className="text-sm py-1 border-b border-slate-100 flex items-center gap-2">
+          <div key={s.uid} className="text-sm rounded-xl border border-slate-200 bg-white px-2.5 py-2 flex items-center gap-2">
+            <span className="w-8 h-8 rounded-full bg-ls-blue-100 text-ls-blue-700 flex items-center justify-center text-[10px] font-black shrink-0">{initiales(s.nom)}</span>
             <span className="flex-1 min-w-0"><b>{s.nom}</b> · {s.sites.join(", ") || <span className="text-amber-700">consultation (aucun site)</span>}{s.horsSite ? " · Hors site" : ""}</span>
-            <button onClick={() => setQui(s.uid)} className="text-xs text-ls-blue-700 underline">sites</button>
-            <button onClick={() => retirerSup(s.uid)} className="text-xs text-red-600 underline">retirer</button>
+            <button onClick={() => setQui(s.uid)} className="px-2 py-1 rounded-lg bg-ls-blue-50 text-xs font-bold text-ls-blue-700">Sites</button>
+            <button onClick={() => retirerSup(s.uid)} className="px-2 py-1 rounded-lg bg-red-50 text-xs font-bold text-red-600">Retirer</button>
           </div>
         ))}
         <Champ label="Ajouter ou modifier un superviseur">
           <Select value={qui} onChange={(e) => setQui(e.target.value)} className={classeChamp}><option value="">Choisir un compte</option>{comptes.map((x) => <option key={x.uid} value={x.uid}>{x.nom}</option>)}</Select>
         </Champ>
         {choisi && (
-          <div className="rounded-lg bg-slate-50 p-2 space-y-1">
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-600">Sites de {choisi.nom}</span>
               <span className="flex gap-1">
@@ -705,9 +748,10 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
         </div>
         <p className="text-xs text-slate-500 mt-2">Dispatcheurs : suivent les convois de nuit de leurs sites (création, départ, arrivée, états des camions).</p>
         {(c.dispatcheurs || []).map((d) => (
-          <div key={d.uid} className="text-sm py-1 border-b border-slate-100 flex items-center gap-2">
-            <span className="flex-1"><b>{d.nom}</b> · {(d.sites || []).join(", ") || "aucun site"}</span>
-            <button onClick={() => setC((v) => ({ ...v, dispatcheurs: v.dispatcheurs.filter((y) => y.uid !== d.uid) }))} className="text-xs text-red-600 underline">retirer</button>
+          <div key={d.uid} className="text-sm rounded-xl border border-slate-200 bg-white px-2.5 py-2 flex items-center gap-2">
+            <span className="w-8 h-8 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center text-[10px] font-black shrink-0">{initiales(d.nom)}</span>
+            <span className="flex-1 min-w-0"><b>{d.nom}</b> · {(d.sites || []).join(", ") || "aucun site"}</span>
+            <button onClick={() => setC((v) => ({ ...v, dispatcheurs: v.dispatcheurs.filter((y) => y.uid !== d.uid) }))} className="px-2 py-1 rounded-lg bg-red-50 text-xs font-bold text-red-600">Retirer</button>
           </div>
         ))}
         <Select value="" onChange={(e) => { const x = comptes.find((y) => y.uid === e.target.value); if (x) setC((v) => ({ ...v, dispatcheurs: [...(v.dispatcheurs || []).filter((y) => y.uid !== x.uid), { uid: x.uid, nom: x.nom, sites: [...(v.sitesConvoi || ["Tongon"])] }] })); }} className={classeChamp}>
@@ -747,7 +791,7 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
           ))}
         </div>
       </Carte>
-      <button disabled={envoi} onClick={enregistrer} className="w-full py-3 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Enregistrement…" : "Enregistrer les paramètres"}</button>
+      <button disabled={envoi} onClick={enregistrer} className="sticky bottom-20 w-full py-3.5 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{envoi ? "Enregistrement…" : "Enregistrer les paramètres"}</button>
     </div>
   );
 }
