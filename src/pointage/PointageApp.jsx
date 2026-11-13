@@ -27,7 +27,7 @@ import FicheActivite from "../FicheActivite";
 import { ficheJourPointage } from "../fiches";
 import { habillagePointage } from "./HabillagePointage";
 import Logo from "../Logo";
-import { BarreBas, EnTeteModule } from "../habillage";
+import { BarreBas, EnTeteModule, EnTetePage } from "../habillage";
 import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
@@ -136,7 +136,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
       <EnTeteModule module="POINTAGE" session={session} onMenu={onMenu} />
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
-        {vueActive && <EnTetePointage {...(PAGES_POINTAGE[vueActive] || PAGES_POINTAGE.jour)} />}
+        {vueActive && <EnTetePage {...(PAGES_POINTAGE[vueActive] || PAGES_POINTAGE.jour)} />}
         {!vueActive && (
           <Carte><p className="text-sm text-slate-700">Le pointage n’est pas encore en service pour vous.</p></Carte>
         )}
@@ -178,21 +178,6 @@ const PAGES_POINTAGE = {
 };
 /** Nom en majuscule initiale (« SUPPORT TECHNIQUE » → « Support Technique ») pour la pastille du compte */
 const nomAffiche = (n) => String(n || "").toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (x) => x.toUpperCase());
-/** En-tete de page du Pointage (2e maquette du 13/11/2026) : pastille ronde dans un halo blanc, camion en filigrane */
-function EnTetePointage({ Icone, titre, sousTitre }) {
-  return (
-    <div className="relative flex items-center gap-3 pt-1">
-      <Truck aria-hidden className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 w-20 h-20 text-ls-blue-100 hidden min-[460px]:block" strokeWidth={1.25} />
-      <span className="relative w-14 h-14 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
-        <span className="w-11 h-11 rounded-full bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white flex items-center justify-center"><Icone className="w-5 h-5" /></span>
-      </span>
-      <div className="relative min-w-0 flex-1 min-[460px]:pr-24">
-        <h2 className="text-xl font-black text-[#0B1E45] leading-tight">{titre}</h2>
-        {sousTitre && <p className="text-xs text-slate-600">{sousTitre}</p>}
-      </div>
-    </div>
-  );
-}
 // Habillage du 09/11/2026 : icône et couleur de chaque situation (apparence seulement)
 const LOOK_SITUATION = {
   en_fonction_camion: [Truck, "bg-ls-blue-600"], sans_camion: [HardHat, "bg-sky-500"], demi_journee: [Clock, "bg-indigo-500"], mixte: [Shuffle, "bg-violet-500"],

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
-import { EnTeteModule } from "../habillage";
+import { EnTeteModule, EnTetePage } from "../habillage";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, telechargerCsv } from "../caisse/ui";
 import { EnTeteFiche, HistoriqueFiche } from "../vuesFiche";
@@ -622,6 +622,7 @@ export function MonDossier({ session, onMenu, onToast }) {
     <div className="min-h-screen bg-slate-50 pb-12">
       <EnTeteModule module="MON DOSSIER RH" session={session} onMenu={onMenu} />
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-3">
+        <EnTetePage Icone={FolderOpen} titre="Mon dossier RH" sousTitre="Vos pièces, votre contrat et ce qui reste à fournir" />
         {fiche === null ? <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-ls-blue-700 animate-spin" /></div>
           : fiche === false ? (
             <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> Aucun dossier n'est encore rattaché à votre compte. Adressez-vous au service RH.</div>

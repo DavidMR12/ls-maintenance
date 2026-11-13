@@ -1239,7 +1239,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 319 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 320 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1890,6 +1890,7 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
   const dateDuJour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return (
     <div className="p-4 space-y-4">
+      <EnTetePage Icone={Wrench} titre="Maintenance de la flotte" sousTitre="Pannes, entretiens, pièces et état des engins, jour après jour" />
       {/* Bandeau du jour (habillage du 09/11/2026) : mêmes chiffres que les anciennes cartes */}
       <Bandeau>
         <div className="flex items-start justify-between gap-2">

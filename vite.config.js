@@ -9,7 +9,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       // Enregistrement fait à la main dans src/main.jsx (vérification régulière + bandeau de mise à jour)
       injectRegister: false,
-      includeAssets: ["favicon.svg", "logo.svg"],
+      includeAssets: ["favicon.svg", "logo.svg", "camion-entete.jpg"],
       manifest: {
         name: "LS Logistic Maintenance",
         short_name: "LS Maint.",

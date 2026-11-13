@@ -206,7 +206,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             Lecture des demandes impossible ({erreurLecture.code || "erreur"}). Vérifiez votre connexion ou demandez à la Direction de vérifier votre rôle Caisse.
           </div>
         )}
-        {vue === "liste" && <EnTetePageModerne Icone={ListChecks} Filigrane={Banknote} titre="Demandes de dépenses" sousTitre={sousTitreCaisse(utilisateur)} />}
+        {vue === "liste" && <EnTetePageModerne Icone={ListChecks} titre="Demandes de dépenses" sousTitre={sousTitreCaisse(utilisateur)} />}
         {vue === "liste" && ["OPS", "RAF", "DG"].includes(session.roleCaisse) && (
           <ProposerNotifications session={session} onToast={onToast} />
         )}

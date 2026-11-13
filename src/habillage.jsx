@@ -47,22 +47,8 @@ export function EnTeteModule({ module, session, onMenu, children = null, largeur
   );
 }
 
-/** Titre de page moderne (v314) : pastille ronde dans un halo blanc, grande icône en filigrane à droite */
-export function EnTetePageModerne({ Icone, Filigrane = null, titre, sousTitre }) {
-  const F = Filigrane || Icone;
-  return (
-    <div className="relative flex items-center gap-3 pt-1">
-      <F aria-hidden className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 w-20 h-20 text-ls-blue-100 hidden min-[460px]:block" strokeWidth={1.25} />
-      <span className="relative w-14 h-14 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
-        <span className="w-11 h-11 rounded-full bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white flex items-center justify-center"><Icone className="w-5 h-5" /></span>
-      </span>
-      <div className="relative min-w-0 flex-1 min-[460px]:pr-24">
-        <h2 className="text-xl font-black text-[#0B1E45] leading-tight">{titre}</h2>
-        {sousTitre && <p className="text-xs text-slate-600">{sousTitre}</p>}
-      </div>
-    </div>
-  );
-}
+/** Ancien nom (v315) : même titre que partout */
+export const EnTetePageModerne = (p) => <EnTetePage {...p} />;
 
 /**
  * Valeur sur une seule ligne qui rétrécit jusqu'à tenir dans sa case (gros montants dans des tuiles étroites sur
@@ -87,18 +73,27 @@ export function ValeurAjustee({ children, className = "" }) {
   return <div ref={ref} className={`whitespace-nowrap overflow-hidden ${className}`}>{children}</div>;
 }
 
-/** Titre d'une page : tuile d'icône dégradée, titre, sous-titre, action à droite (bouton « Nouveau »…) */
+/**
+ * Titre d'une page, commun à tous les modules (maquette de David du 13/11/2026) : bande bleu clair arrondie, camion en
+ * fond à droite qui s'efface vers la gauche, pastille ronde dans un halo blanc, titre et description, action à droite.
+ * Le décor est dans sa propre couche découpée : rien d'autre n'est coupé (un menu de `Select` dans `action` reste visible).
+ */
 export function EnTetePage({ Icone, titre, sousTitre, action = null }) {
   return (
-    <div className="flex items-center gap-3">
-      <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center shadow-md shrink-0">
-        <Icone className="w-5 h-5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-xl font-black text-slate-900 leading-tight">{titre}</h2>
-        {sousTitre && <p className="text-xs text-slate-500">{sousTitre}</p>}
+    <div className="relative rounded-3xl px-3 py-3 min-h-[84px] sm:min-h-[104px] flex items-center">
+      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-3xl overflow-clip bg-gradient-to-r from-white via-ls-blue-50/70 to-ls-blue-100/80">
+        <img src="/camion-entete.jpg" alt="" className="absolute right-0 bottom-0 h-full w-auto max-w-[60%] object-cover object-left opacity-75 [mask-image:linear-gradient(to_right,transparent,black_55%)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_55%)]" />
       </div>
-      {action}
+      <div className="relative flex items-center gap-3 w-full">
+        <span className="w-14 h-14 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
+          <span className="w-11 h-11 rounded-full bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white flex items-center justify-center"><Icone className="w-5 h-5" /></span>
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl font-black text-[#0B1E45] leading-tight">{titre}</h2>
+          {sousTitre && <p className="text-xs text-slate-700 [text-shadow:0_0_6px_rgba(255,255,255,0.9)]">{sousTitre}</p>}
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
     </div>
   );
 }

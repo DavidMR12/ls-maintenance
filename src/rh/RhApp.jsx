@@ -16,7 +16,7 @@ import {
 import { Champ as ChampI, Bloc, ChoixBoutons, Tuile, Recherche } from "../hse/habillageHse";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
-import { EnTeteModule, BarreBas } from "../habillage";
+import { EnTeteModule, BarreBas, EnTetePage } from "../habillage";
 import { EnTeteFiche } from "../vuesFiche";
 import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, messageErreur } from "../session";
@@ -66,17 +66,9 @@ const PAGES = {
   paiements: [Wallet, "Paiements", "Demandes de paiement de la RH"],
   param: [Settings, "Paramètres RH", "Alerte d’absences et personnes habilitées"],
 };
-function EnTetePage({ vue }) {
+function TitreRH({ vue }) {
   const [I, titre, sousTitre] = PAGES[vue] || PAGES.tableau;
-  return (
-    <div className="flex items-center gap-3">
-      <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center shadow-md shrink-0"><I className="w-5 h-5" /></span>
-      <div className="min-w-0">
-        <h2 className="text-xl font-black text-slate-900 leading-tight">{titre}</h2>
-        <p className="text-xs text-slate-500">{sousTitre}</p>
-      </div>
-    </div>
-  );
+  return <EnTetePage Icone={I} titre={titre} sousTitre={sousTitre} />;
 }
 /** Chiffre clé du tableau de bord : touchable, mène à l'écran qui le traite */
 function Chiffre({ valeur, libelle, Icone, ton, onClick }) {
@@ -130,7 +122,7 @@ export default function RhApp({ session, onMenu, onToast }) {
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {!ouvert && <VerrouModule session={session} module="rh" titre="Ressources humaines" onOuvert={() => setOuvert(true)} onToast={onToast} />}
         {ouvert && (<>
-        {!(vue === "agents" && ficheAgent) && !(vue === "dossiers" && dossierOuvert) && <EnTetePage vue={vue} />}
+        {!(vue === "agents" && ficheAgent) && !(vue === "dossiers" && dossierOuvert) && <TitreRH vue={vue} />}
         {!agents.length && (
           <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             Aucun agent de la catégorie « ADMINISTRATION » trouvé dans la liste du personnel.

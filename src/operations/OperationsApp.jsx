@@ -138,6 +138,7 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         </button>
       </EnTeteModule>
       <main className={`${vue === "accueil" || vue === "tableau" ? "max-w-6xl" : "max-w-3xl"} mx-auto px-4 py-4 space-y-4`}>
+        {vue === "accueil" && <EnTetePage Icone={Route} titre="Exploitation du jour" sousTitre="Camions, convois, chauffeurs et production sur les sites" />}
         {/* Filtres hors de l'en-tête, comme le Pointage (demande de David du 13/11/2026) : carte bleue de la période, carte blanche du site */}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="relative z-20 rounded-3xl bg-gradient-to-br from-ls-blue-900 via-ls-blue-800 to-ls-blue-600 text-white px-4 py-3 shadow-lg flex flex-wrap items-center gap-3">
