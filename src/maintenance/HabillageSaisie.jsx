@@ -54,7 +54,7 @@ const nombre = (n) => new Intl.NumberFormat("fr-FR").format(Number(n) || 0);
 function Chiffre({ Icone, teinte, libelle, valeur, accent }) {
   return (
     <div className={`rounded-2xl border px-3 py-2.5 min-w-0 ${accent || "bg-white border-slate-200"}`}>
-      <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide text-slate-500">
+      <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-slate-500">
         <span aria-hidden className={`w-5 h-5 rounded-md flex items-center justify-center ${TEINTES_ETAPES[teinte]}`}><Icone className="w-3 h-3" /></span>
         <span className="truncate">{libelle}</span>
       </div>
@@ -83,7 +83,7 @@ export function EnTeteSaisie({ e, typeObj, statut, etat }) {
         <div className="flex items-center gap-3">
           <span className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner"><Icone className="w-6 h-6" strokeWidth={2.4} /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-black uppercase tracking-wider text-white/80">{typeObj?.label || e.type}</div>
+            <div className="text-[11px] font-black text-white/80">{typeObj?.label || e.type}</div>
             <div className="font-mono font-black text-xl leading-tight truncate">{e.camion || "Sans engin"}</div>
           </div>
           {statut && (
@@ -115,13 +115,13 @@ export function EnTeteSaisie({ e, typeObj, statut, etat }) {
         )}
         {e.description && (
           <div className="rounded-2xl bg-violet-50/60 border border-violet-100 border-l-4 border-l-violet-400 px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide text-violet-700"><FileText className="w-3.5 h-3.5" />{typeObj?.requiresClosure || e.type === "panne" ? "Constat / travaux demandés" : "Description"}</div>
+            <div className="flex items-center gap-1.5 text-[10.5px] font-black text-violet-700"><FileText className="w-3.5 h-3.5" />{typeObj?.requiresClosure || e.type === "panne" ? "Constat / travaux demandés" : "Description"}</div>
             <p className="mt-1 text-sm text-slate-800 whitespace-pre-wrap break-words">{e.description}</p>
           </div>
         )}
         {(e.closed_at || e.resolution_note) && (
           <div className="rounded-2xl bg-emerald-50 border border-emerald-100 border-l-4 border-l-emerald-500 px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide text-emerald-700"><CheckCircle2 className="w-3.5 h-3.5" />Travaux réalisés</div>
+            <div className="flex items-center gap-1.5 text-[10.5px] font-black text-emerald-700"><CheckCircle2 className="w-3.5 h-3.5" />Travaux réalisés</div>
             {e.resolution_note && <p className="mt-1 text-sm text-slate-800 whitespace-pre-wrap break-words">{e.resolution_note}</p>}
             {e.closed_at && <p className="mt-1 text-xs text-emerald-800">Fermée le {dateLisible(e.closed_at)}{e.closed_by ? ` par ${nom(e.closed_by)}` : ""}</p>}
           </div>
@@ -165,11 +165,11 @@ export function EnTeteMouvementStock({ e }) {
         <div className="flex items-center gap-3">
           <span className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner"><s.Icone className="w-6 h-6" strokeWidth={2.4} /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-black uppercase tracking-wider text-white/80">{s.libelle}</div>
+            <div className="text-[11px] font-black text-white/80">{s.libelle}</div>
             <div className="font-black text-lg leading-tight break-words">{e.piece || "Pièce non précisée"}</div>
           </div>
           <div className="text-right shrink-0">
-            <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">Quantité</div>
+            <div className="text-[10.5px] font-bold text-white/75">Quantité</div>
             <div className="text-2xl font-black leading-none tabular-nums">{ajust ? nombreSigne(qte) : `${s.signe}${nombre(Math.abs(qte))}`}</div>
             {e.unite && <div className="text-[11px] text-white/80">{e.unite}</div>}
           </div>
@@ -186,9 +186,9 @@ export function EnTeteMouvementStock({ e }) {
         </div>
         {ajust && (e.quantite_avant != null || e.quantite_apres != null) && (
           <div className="flex items-center justify-center gap-3 rounded-2xl bg-indigo-50 border border-indigo-100 px-3 py-3">
-            <div className="text-center"><div className="text-[10.5px] font-bold uppercase tracking-wide text-indigo-700">Avant</div><div className="text-xl font-black tabular-nums text-slate-900">{nombre(e.quantite_avant)}</div></div>
+            <div className="text-center"><div className="text-[10.5px] font-bold text-indigo-700">Avant</div><div className="text-xl font-black tabular-nums text-slate-900">{nombre(e.quantite_avant)}</div></div>
             <ArrowRight className="w-5 h-5 text-indigo-400 shrink-0" />
-            <div className="text-center"><div className="text-[10.5px] font-bold uppercase tracking-wide text-indigo-700">Après comptage</div><div className="text-xl font-black tabular-nums text-indigo-800">{nombre(e.quantite_apres)}</div></div>
+            <div className="text-center"><div className="text-[10.5px] font-bold text-indigo-700">Après comptage</div><div className="text-xl font-black tabular-nums text-indigo-800">{nombre(e.quantite_apres)}</div></div>
           </div>
         )}
         {(pu > 0 || valeur > 0 || e.fournisseur) && (
@@ -206,7 +206,7 @@ export function EnTeteMouvementStock({ e }) {
         )}
         {e.description && (
           <div className="rounded-2xl bg-violet-50/60 border border-violet-100 border-l-4 border-l-violet-400 px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide text-violet-700"><FileText className="w-3.5 h-3.5" />{ajust ? "Motif de l'ajustement" : "Description"}</div>
+            <div className="flex items-center gap-1.5 text-[10.5px] font-black text-violet-700"><FileText className="w-3.5 h-3.5" />{ajust ? "Motif de l'ajustement" : "Description"}</div>
             <p className="mt-1 text-sm text-slate-800 whitespace-pre-wrap break-words">{e.description}</p>
           </div>
         )}

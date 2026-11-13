@@ -79,7 +79,7 @@ export function Bloc({ Icone, titre, teinte = "bleu", children, className = "" }
   return (
     <section className={`bg-white rounded-2xl border border-slate-200 border-l-[5px] ${liseres[teinte] || liseres.bleu} shadow-sm p-4 space-y-3 ${className}`}>
       {titre && (
-        <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-slate-700">
+        <h3 className="flex items-center gap-2 text-xs font-black text-slate-700">
           {Icone && <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-4 h-4" /></span>}{titre}
         </h3>
       )}
@@ -142,7 +142,7 @@ export function LigneTotal({ libelle, valeur, detail, couleur = "bleu" }) {
   const c = couleur === "vert" ? "bg-emerald-50 border-emerald-200 text-emerald-800" : couleur === "orange" ? "bg-ls-orange-50 border-ls-orange-200 text-ls-orange-800" : "bg-ls-blue-50 border-ls-blue-100 text-ls-blue-800";
   return (
     <div className={`rounded-2xl border px-3 py-2.5 ${c}`}>
-      <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold uppercase tracking-wide opacity-80">{libelle}</span><b className="text-lg whitespace-nowrap">{valeur}</b></div>
+      <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold opacity-80">{libelle}</span><b className="text-lg whitespace-nowrap">{valeur}</b></div>
       {detail && <div className="text-[11px] opacity-80 leading-snug">{detail}</div>}
     </div>
   );
@@ -173,7 +173,7 @@ export function Tuile({ libelle, valeur, sous, Icone, teinte = "bleu", onClick, 
   return (
     <Balise onClick={onClick} className={`rounded-2xl border-2 p-3 text-center min-w-0 flex flex-col items-center justify-center gap-1 shadow-sm transition ${alerte ? "border-red-200 bg-red-50" : actif ? "border-ls-orange-500 bg-ls-orange-50" : "border-slate-200 bg-white"} ${onClick ? "hover:border-ls-blue-200" : ""}`}>
       {Icone && <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${alerte ? "bg-red-100 text-red-700" : TEINTE[teinte]}`}><Icone className="w-4 h-4" /></span>}
-      <span className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500 leading-tight">{libelle}</span>
+      <span className="text-[10.5px] font-bold text-slate-500 leading-tight">{libelle}</span>
       <ValeurAjustee className={`text-lg font-black leading-tight ${alerte ? "text-red-700" : "text-slate-900"}`}>{valeur}</ValeurAjustee>
       {sous && <span className="text-[11px] text-slate-500 leading-tight">{sous}</span>}
     </Balise>

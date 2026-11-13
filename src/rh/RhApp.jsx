@@ -520,7 +520,7 @@ function FormConge({ nature, agents, absences, conges, onToast, onFin }) {
       </div>
       {agent && (
         <div className="rounded-2xl border border-ls-blue-100 bg-ls-blue-50 px-3 py-2.5 flex items-center justify-between gap-2">
-          <span className="text-xs font-bold uppercase tracking-wide text-ls-blue-700">Nombre de jours{estServiceRH(agent) ? <span className="block normal-case font-normal text-[11px]">service RH : samedis et dimanches non comptés</span> : null}</span>
+          <span className="text-xs font-bold text-ls-blue-700">Nombre de jours{estServiceRH(agent) ? <span className="block normal-case font-normal text-[11px]">service RH : samedis et dimanches non comptés</span> : null}</span>
           <b className="text-2xl font-black text-ls-blue-800">{jours.length}</b>
         </div>
       )}
@@ -560,7 +560,7 @@ function CarteConge({ c, u, config, onToast }) {
             <Etiquette classe={COULEURS_STATUT[c.statut]}>{STATUTS_CONGE[c.statut]}</Etiquette>
           </div>
         </div>
-        <div className="text-right shrink-0"><div className="text-xl font-black text-slate-900 leading-none">{String(c.nb).replace(".", ",")}</div><div className="text-[10px] font-bold text-slate-500 uppercase">jour(s)</div></div>
+        <div className="text-right shrink-0"><div className="text-xl font-black text-slate-900 leading-none">{String(c.nb).replace(".", ",")}</div><div className="text-[10px] font-bold text-slate-500 ">jour(s)</div></div>
       </div>
       <div className="flex items-center gap-1.5 text-xs text-slate-700 rounded-xl bg-slate-50 border border-slate-100 px-2.5 py-1.5"><CalendarDays className="w-3.5 h-3.5 text-violet-600 shrink-0" /><span>Du <b>{formatJour(c.debut)}</b> au <b>{formatJour(c.fin)}</b>{motif ? ` · ${motif}` : ""}</span></div>
       {c.observation && <div className="text-xs text-slate-500">{c.observation}</div>}

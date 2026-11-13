@@ -364,7 +364,7 @@ function FichePlanning({ d, gere, sites, onToast, onClose }) {
           ? <button disabled={envoi} onClick={() => lancer("modifierPlanning", { ...v, ...basculer }, `${d.nom} passé(e) en repos`)} className="w-full mb-2 py-2.5 rounded-xl bg-gradient-to-r from-slate-600 to-slate-500 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm"><Coffee className="w-4 h-4" /> Passer « en repos »</button>
           : <p className="text-xs text-slate-600 mb-2">Pour repasser en activité, choisissez la situation « En activité » et le site ci-dessous.</p>}
         <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3 mb-2">
-          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700 mb-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Modifier (site, situation, poste, dates)</div>
+          <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700 mb-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Modifier (site, situation, poste, dates)</div>
           <ChampsInscription v={v} setV={setV} sites={sites} />
           <Champ label="Motif / note du changement"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
           {erreur && <p className="text-xs text-red-700 mb-2">{erreur}</p>}
@@ -377,7 +377,7 @@ function FichePlanning({ d, gere, sites, onToast, onClose }) {
           </div>
         )}
       </>)}
-      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700 mt-2 mb-1"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Historique</div>
+      <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700 mt-2 mb-1"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Historique</div>
       <div className="space-y-1 border-l-2 border-ls-blue-100 ml-1.5 pl-3">
         {(d.histo || []).slice().reverse().map((h, k) => <div key={k} className="relative text-[11px] py-0.5"><span className="absolute -left-[17px] top-1.5 w-2 h-2 rounded-full bg-ls-blue-500" /><span className="text-slate-500">{formatDateHeure(h.at)}</span> · <b>{h.action}</b> · {h.par?.nom}{h.note ? ` · ${h.note}` : ""}</div>)}
       </div>

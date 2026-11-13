@@ -174,7 +174,7 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
       <Bandeau>
         <div className="flex items-end justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">Du {jourFr(du)} au {jourFr(au)}</div>
+            <div className="text-[11px] font-bold text-white/75">Du {jourFr(du)} au {jourFr(au)}</div>
             <ValeurAjustee className="text-2xl font-black leading-tight">{formatF(total)}</ValeurAjustee>
             <div className="text-xs text-white/80">{comptees.length} opération(s) comptée(s), hors annulées et rejetées</div>
           </div>
@@ -186,7 +186,7 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
             return (
               <button key={k} onClick={() => setStatut(statut === k ? "" : k)}
                 className={`text-left rounded-2xl p-2.5 border min-w-0 ${statut === k ? "bg-white text-slate-900 border-white" : "bg-white/10 border-white/15 hover:bg-white/15"}`}>
-                <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase leading-tight"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: st.couleur }} />{st.nom}</div>
+                <div className="flex items-center gap-1.5 text-[10.5px] font-bold leading-tight"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: st.couleur }} />{st.nom}</div>
                 <div className="text-lg font-black leading-tight">{l.length}</div>
                 <div className={`text-[11px] whitespace-nowrap ${statut === k ? "text-slate-600" : "text-white/75"}`}>{formatF(l.reduce((x, o) => x + o.montant, 0))}</div>
               </button>
@@ -229,7 +229,7 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
             <div key={mois} className="space-y-2">
               <div className="flex items-center gap-2 pt-1">
                 <CalendarDays className="w-4 h-4 text-violet-600 shrink-0" />
-                <span className="text-xs font-black uppercase tracking-wide text-slate-600 capitalize">{mois ? libelleMois(mois) : "Sans date"}</span>
+                <span className="text-xs font-black text-slate-600 capitalize">{mois ? libelleMois(mois) : "Sans date"}</span>
                 <span className="flex-1 h-px bg-slate-200" />
                 <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">{dumois.length} · {formatF(tot)}</span>
               </div>
@@ -379,7 +379,7 @@ function EditeurListe({ valeur, onChange, Icone, teinte, placeholder, vide }) {
 function BlocSaisie({ Icone, teinte, titre, children }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
-      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700">
+      <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700">
         <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-4 h-4" /></span>{titre}
       </div>
       {children}
@@ -419,12 +419,12 @@ function FenetreOperation({ u, categorie, cfg, ops, onClose, onToast, initial })
         <div className="rounded-2xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white px-4 py-3 flex items-center gap-3 shadow-md">
           <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><IconeCat className="w-5 h-5" /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">{initial ? "Modification" : "Nouvel enregistrement"} · {CATEGORIES[categorie].nom}</div>
+            <div className="text-[11px] font-bold text-white/75">{initial ? "Modification" : "Nouvel enregistrement"} · {CATEGORIES[categorie].nom}</div>
             <div className="font-black leading-tight truncate">{tiersOp(op) || (categorie === "client" ? "Client à choisir" : categorie === "fournisseur" ? "Fournisseur à choisir" : "Nature à choisir")}</div>
             {(v.numero || banqueChoisie) && <div className="text-[11px] text-white/80 truncate">{[v.numero && `N° ${v.numero}`, banqueChoisie?.nom].filter(Boolean).join(" · ")}</div>}
           </div>
           <div className="text-right shrink-0">
-            <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">Montant</div>
+            <div className="text-[10.5px] font-bold text-white/75">Montant</div>
             <ValeurAjustee className="text-xl font-black leading-tight">{formatF(montantSaisi)}</ValeurAjustee>
           </div>
         </div>
@@ -661,7 +661,7 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
     <button disabled={!liste} onClick={() => liste && setDetail({ titre, liste })} className={`rounded-2xl p-3 text-left min-w-0 flex flex-col gap-1.5 ${liste ? "hover:shadow-md transition-shadow" : ""} ${couleur}`}>
       <div className="flex items-start gap-2">
         {Icone && <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${fondIcone}`}><Icone className="w-4 h-4" /></span>}
-        <div className="text-[11px] font-bold uppercase opacity-80 leading-tight min-w-0 flex-1">{titre}</div>
+        <div className="text-[11px] font-bold opacity-80 leading-tight min-w-0 flex-1">{titre}</div>
         {liste && <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />}
       </div>
       <ValeurAjustee className="text-lg font-black">{signe}{formatF(montant)}</ValeurAjustee>
@@ -691,7 +691,7 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
         <Bandeau>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-white/75 truncate">Solde actuel — {banque.nom}</div>
+              <div className="text-[11px] font-bold text-white/75 truncate">Solde actuel — {banque.nom}</div>
               <ValeurAjustee className={`text-3xl font-black leading-tight ${t.actuel < 0 ? "text-red-200" : ""}`}>{formatF(t.actuel)}</ValeurAjustee>
               <div className="text-xs text-white/80">Départ {formatF(t.depart)} le {jourFr(t.dateDepart)}</div>
             </div>
@@ -701,7 +701,7 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
             const entrees = t.encaisses.total; const sorties = t.debites.total + t.cnps.total + t.impots.total; const max = Math.max(entrees, sorties, 1);
             return (
               <div className="rounded-2xl bg-white/10 border border-white/15 p-3 space-y-2">
-                <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80">Mouvements de la période</div>
+                <div className="text-[10.5px] font-bold text-white/80">Mouvements de la période</div>
                 {[["Entrées", entrees, "bg-emerald-400", ArrowDownRight], ["Sorties", sorties, "bg-red-400", ArrowUpRight]].map(([l, v, c, I]) => (
                   <div key={l} className="flex items-center gap-2 text-xs">
                     <I className="w-4 h-4 shrink-0" /><span className="w-14 font-bold">{l}</span>
@@ -784,7 +784,7 @@ function RelevesMensuels({ banque, cfg, ops, releves, onToast }) {
         <div className="grid grid-cols-3 gap-2 text-center">
           {[["Joints", liste.filter((r) => r.recu).length, "bg-emerald-50 border-emerald-200 text-emerald-800"], ["À joindre", liste.filter((r) => !r.recu && !r.enRetard).length, "bg-amber-50 border-amber-200 text-amber-800"],
             ["En retard", liste.filter((r) => !r.recu && r.enRetard).length, "bg-red-50 border-red-200 text-red-800"]].map(([l, n, c]) => (
-            <div key={l} className={`rounded-2xl border p-2 ${c}`}><div className="text-[10.5px] font-bold uppercase">{l}</div><div className="text-lg font-black">{n}</div></div>
+            <div key={l} className={`rounded-2xl border p-2 ${c}`}><div className="text-[10.5px] font-bold ">{l}</div><div className="text-lg font-black">{n}</div></div>
           ))}
         </div>
       )}
@@ -855,7 +855,7 @@ function Parametres({ u, cfg, onToast, onRetour }) {
                 <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${b.soldeDepart != null ? "bg-emerald-50 border-emerald-200" : "bg-amber-50 border-amber-200"}`}>
                   <Banknote className={`w-4 h-4 shrink-0 ${b.soldeDepart != null ? "text-emerald-700" : "text-amber-700"}`} />
                   <div className="flex-1 min-w-0">
-                    <div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Solde de départ</div>
+                    <div className="text-[10.5px] font-bold text-slate-500">Solde de départ</div>
                     <div className={`text-sm font-black ${b.soldeDepart != null ? "text-slate-900" : "text-amber-800"}`}>{b.soldeDepart != null ? `${formatF(b.soldeDepart)} au ${jourFr(b.dateDepart)}` : "Non défini"}</div>
                   </div>
                   <button onClick={() => setSolde({ banque: b.id, nom: b.nom, montant: b.soldeDepart ?? "", date: b.dateDepart || aujourdhui(), motif: "", existe: b.soldeDepart != null })}

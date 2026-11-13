@@ -18,12 +18,12 @@ export function EnTeteFiche({ Icone, numero, surTitre, montant, montantLibelle =
       <div className="bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white px-4 py-3 flex items-center gap-3">
         {Icone && <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><Icone className="w-5 h-5" /></span>}
         <div className="min-w-0 flex-1">
-          {surTitre && <div className="text-[11px] font-bold uppercase tracking-wide text-white/75 truncate">{surTitre}</div>}
+          {surTitre && <div className="text-[11px] font-bold text-white/75 truncate">{surTitre}</div>}
           {numero && <div className={`${mono ? "font-mono" : ""} font-black text-base leading-tight truncate`}>{numero}</div>}
         </div>
         {montant != null && (
           <div className="text-right shrink-0">
-            <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">{montantLibelle}</div>
+            <div className="text-[10.5px] font-bold text-white/75">{montantLibelle}</div>
             <ValeurAjustee className="text-xl font-black leading-tight">{montant}</ValeurAjustee>
           </div>
         )}
@@ -75,7 +75,7 @@ export function GrilleInfos({ items = [] }) {
           <div key={k} className={`min-w-0 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 ${long ? "col-span-2" : ""} ${deco?.Icone ? "flex gap-2.5" : ""}`}>
             {deco?.Icone && <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${deco.classe || ""}`}><deco.Icone className="w-4 h-4" /></span>}
             <div className="min-w-0">
-              <dt className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{k}</dt>
+              <dt className="text-[10.5px] font-bold text-slate-500">{k}</dt>
               <dd className="text-sm font-semibold text-slate-900 break-words whitespace-pre-wrap">{v}</dd>
             </div>
           </div>
@@ -104,7 +104,7 @@ export function HistoriqueFiche({ lignes = [] }) {
 
 /** Titre de section d'une fiche (trait orange, ou icône de couleur si `Icone` est donnée ; compteur) */
 export const TitreSection = ({ children, compteur, Icone, classe = "" }) => (
-  <h4 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700 mb-2">
+  <h4 className="flex items-center gap-2 text-xs font-black text-ls-blue-700 mb-2">
     {Icone ? <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${classe}`}><Icone className="w-4 h-4" /></span>
       : <span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />}
     <span className="flex-1">{children}</span>
@@ -151,7 +151,7 @@ export function TableauFiche({ head = [], body = [], cellule, classe = "text-[12
   return (
     <div className="rounded-xl border border-slate-200 overflow-x-auto">
       <table className={`w-full tabular-nums ${classe}`}>
-        <thead><tr className="bg-ls-blue-50 text-left">{head.map((h) => <th key={h} className="px-2.5 py-2 text-[10.5px] font-black uppercase tracking-wide text-ls-blue-800 whitespace-nowrap">{h}</th>)}</tr></thead>
+        <thead><tr className="bg-ls-blue-50 text-left">{head.map((h) => <th key={h} className="px-2.5 py-2 text-[10.5px] font-black text-ls-blue-800 whitespace-nowrap">{h}</th>)}</tr></thead>
         <tbody>{body.map((r, i) => <tr key={i} className={`${i % 2 ? "bg-slate-50" : "bg-white"} hover:bg-ls-blue-50/40`}>{r.map((c, j) => <td key={j} className="px-2.5 py-2 border-t border-slate-100 align-top">{cellule ? cellule(c, i, j) : c === "" || c == null ? "—" : c}</td>)}</tr>)}</tbody>
       </table>
     </div>

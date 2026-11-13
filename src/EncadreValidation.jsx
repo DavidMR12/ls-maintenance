@@ -12,7 +12,7 @@ export function EncadreAValider({ etape, montant, consignes, children }) {
       <div className="flex items-center gap-2">
         <span className="text-2xl">✅</span>
         <div className="flex-1">
-          <div className="text-base font-black uppercase tracking-wide text-emerald-800">À vous de valider</div>
+          <div className="text-base font-black text-emerald-800">À vous de valider</div>
           {etape && <div className="text-sm font-bold text-emerald-900">Étape : {etape}</div>}
         </div>
         {montant && <ValeurAjustee className="text-lg font-black text-emerald-900">{montant}</ValeurAjustee>}

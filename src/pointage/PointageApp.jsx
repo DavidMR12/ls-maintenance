@@ -386,7 +386,7 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
           <div className="rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white p-3 flex items-center gap-3 shadow-sm">
             <span className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><Gauge className="w-5 h-5" /></span>
             <div className="min-w-0 flex-1">
-              <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80">Départ de la journée</div>
+              <div className="text-[10.5px] font-bold text-white/80">Départ de la journée</div>
               <div className="text-lg font-black leading-tight">{jour.details?.compteur} {h0 ? "h" : "km"}</div>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-black whitespace-nowrap flex items-center gap-1"><Truck className="w-3.5 h-3.5" />{jour.details?.vehicule}</span>
@@ -399,7 +399,7 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
                 <input type="number" inputMode="numeric" min="0" value={ch.compteurRemise} onChange={(e) => setC("compteurRemise", e.target.value)} className={classeChamp} />
               </Champ>
               <div className="rounded-2xl border-2 border-ls-blue-100 bg-ls-blue-50/50 p-2.5 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><ArrowRightLeft className="w-4 h-4" />Nouveau camion</div>
+                <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><ArrowRightLeft className="w-4 h-4" />Nouveau camion</div>
                 <Champ label="Camion / engin pris" requis>
                   <Select value={ch.vehicule} onChange={(e) => setC("vehicule", e.target.value)} className={classeChamp}>
                     <option value="">Choisir…</option>
@@ -808,7 +808,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
       </Select>
       </div>
       {/* Chiffres du jour (2e maquette du 13/11/2026) : quatre tuiles, puis l'avancement en anneau */}
-      {filtreSite && filtreSite !== "__aucun" && <div className="text-xs font-black uppercase tracking-wide text-ls-blue-800 px-1">{filtreSite} – {dateFr(date)}</div>}
+      {filtreSite && filtreSite !== "__aucun" && <div className="text-xs font-black text-ls-blue-800 px-1">{filtreSite} – {dateFr(date)}</div>}
       <div className="grid grid-cols-4 gap-2 text-center">
         {[["Attendus", b.attendus, <Users key="i" className="w-6 h-6 text-ls-blue-700 fill-ls-blue-200" />, "text-[#0B1E45]", "from-ls-blue-50 to-white border-ls-blue-200", "bg-ls-blue-600"],
           ["Déclarés", b.declares, <span key="i" className="w-6 h-6 rounded-md bg-amber-500 text-white flex items-center justify-center"><ClipboardCheck className="w-4 h-4" /></span>, "text-amber-700", "from-amber-50 to-white border-amber-200", "bg-amber-500"],
@@ -991,7 +991,7 @@ function Reglages({ config, participants, attendus, onToast }) {
         <div className="flex items-center gap-3">
           <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${config.actif ? "bg-emerald-400 text-emerald-950" : "bg-white/15"}`}><Power className="w-5 h-5" /></span>
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">État enregistré</div>
+            <div className="text-[11px] font-bold text-white/75">État enregistré</div>
             <div className="text-xl font-black leading-tight">{config.actif ? "Pointage en service" : "Pointage arrêté"}</div>
             {config.actif && config.enServiceDepuis && <div className="text-xs text-white/80">depuis le {config.enServiceDepuis.split("-").reverse().join("/")}</div>}
           </div>

@@ -69,7 +69,7 @@ function CarteAchat({ d, session, onOuvrir }) {
     <button onClick={onOuvrir} className={`w-full text-left rounded-2xl bg-white shadow-sm hover:shadow-md transition-shadow border overflow-hidden flex ${aMoi ? "border-emerald-500 ring-2 ring-emerald-100" : "border-slate-200"}`}>
       <div className="w-1.5 shrink-0" style={{ background: couleur }} />
       <div className="flex-1 min-w-0 p-3 space-y-1.5">
-        {aMoi && <div className="inline-block px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-black">✅ À VOUS DE VALIDER</div>}
+        {aMoi && <div className="inline-block px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-black">✅ À vous de valider</div>}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="font-black text-base text-slate-900 truncate">{estPrestation(d) ? "🛠 " : "🚚 "}{libelleMateriel(d)}{d.urgence !== "normale" ? <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] align-middle">{URGENCES[d.urgence]}</span> : null}</div>
@@ -177,7 +177,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
               <button key={k} onClick={() => { if (onglet === "moi") setOnglet("toutes"); setEtat(actif ? "" : k); }}
                 className={`text-left rounded-2xl p-3 border-2 min-w-0 transition-colors ${actif ? "bg-white text-slate-900 shadow-md" : "bg-white/10 border-white/15 hover:bg-white/15"}`}
                 style={actif ? { borderColor: couleur } : undefined}>
-                <div className={`flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide leading-tight ${actif ? "text-slate-700" : "text-white/85"}`}><span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: couleur }} />{l}</div>
+                <div className={`flex items-center gap-1.5 text-[10.5px] font-bold leading-tight ${actif ? "text-slate-700" : "text-white/85"}`}><span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: couleur }} />{l}</div>
                 <div className="text-2xl font-black leading-tight">{parEtat(k).length}</div>
                 <div className={`text-[11px] leading-tight ${actif ? "text-slate-500" : "text-white/75"}`}>{sous || " "}</div>
               </button>
@@ -185,7 +185,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
           })}
         </div>
       </Bandeau>
-      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />{onglet === "moi" ? "À approuver par moi" : onglet === "mes" ? "Mes demandes" : "Toutes les demandes"}{onglet !== "moi" && etat ? ` · ${CATEGORIES_DEMANDE.find(([k]) => k === etat)?.[1]}` : ""}<span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]">{liste.length}</span>
+      <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />{onglet === "moi" ? "À approuver par moi" : onglet === "mes" ? "Mes demandes" : "Toutes les demandes"}{onglet !== "moi" && etat ? ` · ${CATEGORIES_DEMANDE.find(([k]) => k === etat)?.[1]}` : ""}<span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]">{liste.length}</span>
         {onglet !== "moi" && etat && <button onClick={() => setEtat("")} className="ml-auto normal-case tracking-normal px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs font-bold">Tout afficher</button>}</div>
       <div className="space-y-2">
         {liste.map((d) => <CarteAchat key={d.id} d={d} session={session} onOuvrir={() => setOuverte(d.id)} />)}
@@ -331,11 +331,11 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         <div className="px-4 pt-4 pb-3 flex items-center gap-3">
           <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 shadow-inner">{presta ? <Hammer className="w-6 h-6" /> : <ShoppingCart className="w-6 h-6" />}</span>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-black uppercase tracking-wider text-white/75">{presta ? "Règlement de prestation" : "Achat de pièces"} · {d.id ? "modification" : "nouvelle demande"}</div>
+            <div className="text-[11px] font-black text-white/75">{presta ? "Règlement de prestation" : "Achat de pièces"} · {d.id ? "modification" : "nouvelle demande"}</div>
             <h2 className="text-lg sm:text-xl font-black leading-tight break-words">{d.id ? `Demande ${d.id}` : "Nouvelle demande d'achat"}</h2>
           </div>
           <div className="text-right shrink-0">
-            <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">Total estimé</div>
+            <div className="text-[10.5px] font-bold text-white/75">Total estimé</div>
             <ValeurAjustee className="text-lg sm:text-xl font-black leading-tight">{formatF(totalDemande(dd))}</ValeurAjustee>
           </div>
         </div>
@@ -622,7 +622,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
       )}
       <div className="rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-4 py-3 flex items-center gap-3 shadow-md">
         <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><Wallet className="w-5 h-5" /></span>
-        <div className="flex-1 min-w-0"><div className="text-[11px] font-bold uppercase tracking-wide text-white/80">Total estimé</div><div className="text-xs text-white/80">{d.lignes.length} ligne{d.lignes.length > 1 ? "s" : ""}{d.urgence !== "normale" ? ` · ${URGENCES[d.urgence]}` : ""}</div></div>
+        <div className="flex-1 min-w-0"><div className="text-[11px] font-bold text-white/80">Total estimé</div><div className="text-xs text-white/80">{d.lignes.length} ligne{d.lignes.length > 1 ? "s" : ""}{d.urgence !== "normale" ? ` · ${URGENCES[d.urgence]}` : ""}</div></div>
         <ValeurAjustee className="text-xl font-black">{formatF(totalDemande(dd))}</ValeurAjustee>
       </div>
       {problemes.length > 0 && <p className="flex gap-1.5 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-bold text-red-700"><AlertTriangle className="w-4 h-4 shrink-0" /><span>{problemes[0]}{problemes.length > 1 ? ` (+${problemes.length - 1} autre${problemes.length > 2 ? "s" : ""})` : ""}</span></p>}
@@ -729,7 +729,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
           </div>
           {d.motif && (
             <div className="rounded-2xl bg-violet-50/60 border border-violet-100 border-l-4 border-l-violet-400 px-3 py-2.5">
-              <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide text-violet-700"><ClipboardList className="w-3.5 h-3.5" />Besoin</div>
+              <div className="flex items-center gap-1.5 text-[10.5px] font-black text-violet-700"><ClipboardList className="w-3.5 h-3.5" />Besoin</div>
               <p className="mt-1 text-sm text-slate-800 whitespace-pre-wrap break-words">{d.motif}</p>
             </div>
           )}
@@ -872,7 +872,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       </div>
       <div className="mt-2 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white px-4 py-3 flex items-center gap-3 shadow-md">
         <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><CircleDollarSign className="w-5 h-5" /></span>
-        <div className="flex-1 min-w-0"><div className="text-[11px] font-bold uppercase tracking-wide text-white/80">Total de la demande</div>
+        <div className="flex-1 min-w-0"><div className="text-[11px] font-bold text-white/80">Total de la demande</div>
           <div className="text-xs text-white/80">{d.lignes.length} ligne{d.lignes.length > 1 ? "s" : ""} · {d.lignes.reduce((n, l) => n + (Number(l.qte) || 0), 0)} unité(s)</div></div>
         <ValeurAjustee className="text-xl font-black">{formatF(totalDemande(d))}</ValeurAjustee>
       </div>
@@ -942,7 +942,7 @@ function BlocJustificatif({ d, moi, session, onToast }) {
   const peut = !j && (d.demandeur?.uid === moi || ["TECH", "RAF", "DG"].includes(session?.roleCaisse));
   return (
     <div className={`mt-3 rounded-2xl border border-l-[5px] p-3 shadow-sm ${j ? "border-emerald-200 border-l-emerald-500 bg-emerald-50" : "border-amber-200 border-l-amber-500 bg-amber-50"}`}>
-      <div className="text-xs font-bold uppercase mb-1">{j ? "✅ Pièce justificative" : "📎 Pièce justificative à joindre"}</div>
+      <div className="text-xs font-bold mb-1">{j ? "✅ Pièce justificative" : "📎 Pièce justificative à joindre"}</div>
       {j?.sansRecu ? <div className="text-sm">Sans reçu — {j.motif} · {j.validation === "validee" ? "validé par la Direction" : "validation de la Direction attendue"}</div>
         : j ? <div className="text-sm"><b>{NATURES_JUSTIFICATIF[j.nature] || "Document"}</b> · {j.par?.nom} · {formatDateHeure(j.at)}{j.note ? ` · ${j.note}` : ""}{j.photo?.url && <> · <a href={j.photo.url} target="_blank" rel="noopener noreferrer" className="text-ls-blue-700 underline">voir</a></>}</div>
         : <div className="text-sm text-amber-900">La demande est payée : joignez la <b>facture</b>, le <b>reçu d'achat</b> ou le <b>reçu de prestation de service</b>. La preuve de transfert Wave n'est pas acceptée.</div>}

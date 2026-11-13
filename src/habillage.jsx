@@ -124,7 +124,7 @@ export function ChiffreBandeau({ libelle, valeur, sous, onClick, alerte = false,
   const Balise = onClick ? "button" : "div";
   return (
     <Balise onClick={onClick} className={`text-left rounded-2xl p-3 border min-w-0 ${alerte ? "bg-red-500/90 border-red-300" : accent ? "bg-ls-orange-500 border-ls-orange-300 shadow-md" : "bg-white/10 border-white/15"} ${onClick ? "hover:bg-white/15" : ""}`}>
-      <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80 leading-tight">{libelle}</div>
+      <div className="text-[10.5px] font-bold text-white/80 leading-tight">{libelle}</div>
       <ValeurAjustee className="text-lg sm:text-xl font-black leading-tight">{valeur}</ValeurAjustee>
       {sous && <div className="text-[11px] text-white/75 leading-tight">{sous}</div>}
     </Balise>

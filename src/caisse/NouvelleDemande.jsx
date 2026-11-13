@@ -185,7 +185,7 @@ function Recapitulatif({ v, t, sorte, nbPhotos, config, onAller }) {
             <button type="button" onClick={() => onAller(x.e)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50">
               <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${TEINTES[x.teinte]}`}><x.Icone className="w-4 h-4" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{x.lib}</span>
+                <span className="block text-[10.5px] font-bold text-slate-500">{x.lib}</span>
                 <span className="block text-sm font-bold text-slate-900 break-words">{x.val || <span className="text-slate-400 font-medium">—</span>}</span>
               </span>
               <Pencil className="w-4 h-4 text-slate-300 shrink-0" />
@@ -509,7 +509,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
       <div className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-4 shadow-lg flex items-center gap-3">
         <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><IconeType nom={t.icon} className="w-6 h-6" /></span>
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">{t.nom || "Nature à choisir"}</div>
+          <div className="text-[11px] font-bold text-white/75">{t.nom || "Nature à choisir"}</div>
           <ValeurAjustee className="text-2xl font-black leading-tight">{formatF(v.total)}</ValeurAjustee>
           <div className="text-[11px] text-white/80 truncate">{(f.sites || []).join(", ") || "Site à choisir"} · {v.mode}</div>
         </div>
@@ -874,7 +874,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         )}
 
         <div className="flex items-center justify-between gap-2 pt-2">
-          <h3 className="text-xs font-black uppercase tracking-wide text-ls-blue-700">Contrôles avant envoi</h3>
+          <h3 className="text-xs font-black text-ls-blue-700">Contrôles avant envoi</h3>
           <span className="flex gap-1 text-[10.5px] font-black">
             <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">{ctl.checks.filter((c) => c.s === "ok").length} ✓</span>
             {ctl.checks.some((c) => c.s !== "ok" && c.s !== "ko") && <span className="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700">{ctl.checks.filter((c) => c.s !== "ok" && c.s !== "ko").length} !</span>}
@@ -1351,7 +1351,7 @@ function ChoixEngins({ valeurs, cas, onChange }) {
           <div className="max-h-72 overflow-y-auto p-2 space-y-3">
             {cas.length > 0 && !q && (
               <div>
-                <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">Autres cas</div>
+                <div className="text-[11px] font-black text-slate-400 mb-1">Autres cas</div>
                 {cas.map((o) => (
                   <label key={o.valeur} className="flex items-center gap-2 py-1.5 px-1 rounded-lg hover:bg-slate-50 text-sm">
                     <input type="checkbox" checked={coche.has(o.valeur)} onChange={() => basculerCas(o.valeur)} className="w-4 h-4" />
@@ -1363,7 +1363,7 @@ function ChoixEngins({ valeurs, cas, onChange }) {
             )}
             {Object.entries(groupes).map(([g, opts]) => (
               <div key={g}>
-                <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">{g}</div>
+                <div className="text-[11px] font-black text-slate-400 mb-1">{g}</div>
                 {opts.map((o) => (
                   <label key={o.valeur} className="flex items-center gap-2 py-1.5 px-1 rounded-lg hover:bg-slate-50 text-sm">
                     <input type="checkbox" checked={coche.has(o.valeur)} onChange={() => basculerEngin(o.valeur)} className="w-4 h-4" />
@@ -1444,7 +1444,7 @@ function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, 
           <div className="max-h-72 overflow-y-auto p-2 space-y-3">
             {Object.entries(groupes).map(([g, opts]) => (
               <div key={g}>
-                {g && <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">{g}</div>}
+                {g && <div className="text-[11px] font-black text-slate-400 mb-1">{g}</div>}
                 {opts.map((o) => (
                   <button key={o.valeur} type="button" onClick={() => choisir(o.valeur)}
                     className={`w-full text-left px-2 py-1.5 rounded-lg text-sm hover:bg-ls-blue-50 ${o.valeur === valeur ? "bg-ls-blue-50 font-bold text-ls-blue-800" : "text-slate-800"}`}>
@@ -1519,7 +1519,7 @@ function ChoixBeneficiaires({ choisis, personnes, onChange }) {
           <div className="max-h-72 overflow-y-auto p-2 space-y-3">
             {Object.entries(groupes).sort(([a], [b]) => a.localeCompare(b)).map(([cat, noms]) => (
               <div key={cat}>
-                <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">{cat}</div>
+                <div className="text-[11px] font-black text-slate-400 mb-1">{cat}</div>
                 {noms.map((n) => (
                   <label key={n} className="flex items-center gap-2 py-1.5 px-1 rounded-lg hover:bg-slate-50 text-sm font-medium text-slate-800">
                     <input type="checkbox" checked={pris.has(cle(n))} onChange={() => basculer(n)} className="w-4 h-4" />

@@ -1239,7 +1239,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 323 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 324 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1582,14 +1582,14 @@ function Onboarding({ onSelect, onActiverComptes }) {
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-2xl">
-          <h2 className="text-ls-blue-700 font-black mb-2 text-xl uppercase tracking-tight">
+          <h2 className="text-ls-blue-700 font-black mb-2 text-xl tracking-tight">
             Carnet de bord
           </h2>
           <p className="text-slate-500 text-sm mb-4">Identifiez-vous pour commencer</p>
           <div className="space-y-5 mb-4">
             {MAINTENANCIERS_GROUPES.map((groupe) => (
               <div key={groupe.categorie}>
-                <h3 className="text-slate-400 text-xs font-black uppercase tracking-wider mb-2">
+                <h3 className="text-slate-400 text-xs font-black mb-2">
                   {groupe.categorie}
                 </h3>
                 <div className="space-y-2">
@@ -1605,7 +1605,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
             ))}
           </div>
           <div className="border-t border-slate-200 pt-4">
-            <label className="text-slate-600 text-xs uppercase tracking-wider font-bold mb-1 block">
+            <label className="text-slate-600 text-xs font-bold mb-1 block">
               ou saisissez votre nom
             </label>
             <div className="flex gap-2">
@@ -1651,7 +1651,7 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version, onNotifi
         <div className="bg-white rounded-2xl p-5 shadow-2xl flex items-center gap-3">
           <Logo size={48} />
           <div className="flex-1 min-w-0">
-            <div className="text-xs text-slate-400 font-bold uppercase">Bonjour</div>
+            <div className="text-xs text-slate-400 font-bold ">Bonjour</div>
             <div className="font-black text-ls-blue-700 truncate">{session.nom}</div>
           </div>
           <button onClick={onDeconnexion} title="Se déconnecter" className="p-2 rounded-lg hover:bg-slate-100 text-slate-500">
@@ -1671,7 +1671,7 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version, onNotifi
               className={`w-full text-left rounded-2xl p-5 shadow-2xl text-white bg-gradient-to-br ${t.couleur} flex items-center gap-4 active:scale-[0.98] transition-transform`}>
               <div className="w-14 h-14 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><I className="w-8 h-8" /></div>
               <div className="flex-1">
-                <div className="font-black text-xl uppercase tracking-tight">{t.titre}</div>
+                <div className="font-black text-xl tracking-tight">{t.titre}</div>
                 <div className="text-sm opacity-90">{t.sous}</div>
               </div>
               <ChevronRight className="w-6 h-6 opacity-70" />
@@ -1757,7 +1757,7 @@ function MenuUtilisateur({ session, poste, motDePassePersonnel = false, onPortai
         </div>
         {session?.support && (
           <div className="rounded-2xl bg-purple-50 border border-purple-200 border-l-[5px] border-l-purple-500 p-3 space-y-1.5">
-            <div className="text-xs font-black uppercase text-purple-800">Support : rôle Caisse</div>
+            <div className="text-xs font-black text-purple-800">Support : rôle Caisse</div>
             <Select value={roleTest} disabled={roleEnCours} onChange={(e) => changerRoleTest(e.target.value)}
               className="w-full px-2 py-2 rounded-xl border border-purple-200 bg-white text-sm font-medium">
               <option value="">Aucun</option>
@@ -1895,7 +1895,7 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
       <Bandeau>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75 first-letter:uppercase">{dateDuJour}</div>
+            <div className="text-[11px] font-bold text-white/75 first-letter:uppercase">{dateDuJour}</div>
             <div className="text-xl font-black leading-tight truncate">Bonjour{me ? ` ${String(me).replace(/\s*\(.*\)\s*$/, "")}` : ""}</div>
             <div className="text-xs text-white/80">Maintenance de la flotte</div>
           </div>
@@ -1914,13 +1914,13 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
       <button onClick={onNew}
         className="w-full bg-gradient-to-br from-ls-orange-500 to-ls-orange-600 hover:from-ls-orange-400 hover:to-ls-orange-500 text-white font-black py-6 rounded-2xl shadow-xl shadow-ls-orange-500/30 flex items-center justify-center gap-3 transition-all active:scale-[0.98]">
         <Plus className="w-7 h-7" strokeWidth={3} />
-        <span className="text-xl uppercase tracking-wide">Nouvelle entrée</span>
+        <span className="text-xl ">Nouvelle entrée</span>
       </button>
 
       <button onClick={onSynthese}
         className="w-full bg-gradient-to-br from-ls-blue-700 to-ls-blue-800 hover:from-ls-blue-600 hover:to-ls-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg flex items-center justify-center gap-3 transition-all active:scale-[0.98] border border-ls-blue-500">
         <BarChart3 className="w-6 h-6 text-ls-orange-400" strokeWidth={2.5} />
-        <span className="text-lg uppercase tracking-wide">Synthèse</span>
+        <span className="text-lg ">Synthèse</span>
         <Lock className="w-4 h-4 text-ls-orange-300 ml-1" />
       </button>
 
@@ -1929,7 +1929,7 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
       {myOpenTasks.length > 0 && (
         <section className="bg-gradient-to-br from-red-50 to-ls-orange-50 border-2 border-red-300 rounded-2xl p-3">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="font-black text-red-900 text-base uppercase tracking-tight flex items-center gap-2">
+            <h2 className="font-black text-red-900 text-base tracking-tight flex items-center gap-2">
               <AlertCircle className="w-5 h-5" />
               Vos tâches à fermer ({myOpenTasks.length})
             </h2>
@@ -1948,7 +1948,7 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
       {/* Other open tasks */}
       {openTasks.length > myOpenTasks.length && (
         <section className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
-          <h3 className="flex items-center gap-2 font-black text-slate-700 text-sm uppercase tracking-wide mb-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />
+          <h3 className="flex items-center gap-2 font-black text-slate-700 text-sm mb-2"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />
             Autres tâches ouvertes ({openTasks.length - myOpenTasks.length})
           </h3>
           <div className="space-y-2">
@@ -2213,7 +2213,7 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
               <Lock className="w-5 h-5" />
             </div>
             <div className="flex-1">
-              <h3 className="font-black text-lg uppercase tracking-tight">Fermer la tâche</h3>
+              <h3 className="font-black text-lg tracking-tight">Fermer la tâche</h3>
               <p className="text-emerald-100 text-xs">Mesurer le temps d'intervention</p>
             </div>
             <button onClick={onCancel} className="p-1 rounded-lg hover:bg-white/20">
@@ -2302,7 +2302,7 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
             Annuler
           </button>
           <button onClick={handleSave} disabled={!canSave}
-            className="flex-[2] px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black uppercase tracking-wide shadow-lg flex items-center justify-center gap-2">
+            className="flex-[2] px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black shadow-lg flex items-center justify-center gap-2">
             <Lock className="w-5 h-5" />
             Fermer la tâche
           </button>
@@ -3029,7 +3029,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <div key={g.titre}>
                 <div className="flex items-center gap-2 mb-1.5">
                   <span aria-hidden className={`w-5 h-5 rounded-md flex items-center justify-center ${TEINTES_ETAPES[g.teinte]}`}><g.Icone className="w-3 h-3" /></span>
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">{g.titre}</span>
+                  <span className="text-[11px] font-black text-slate-500">{g.titre}</span>
                   <span aria-hidden className="flex-1 h-px bg-slate-100" />
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -3656,7 +3656,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                         <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${complet ? "bg-emerald-500 text-white" : "bg-white border border-slate-200 text-slate-400"}`}>
                           {complet ? <Check className="w-4 h-4" strokeWidth={3} /> : <ChevronDown className={`w-4 h-4 transition-transform ${ouvert ? "" : "-rotate-90"}`} />}
                         </span>
-                        <span className={`flex-1 min-w-0 text-xs font-black uppercase tracking-wider ${complet ? "text-emerald-800" : isDaily ? "text-teal-800" : "text-amber-800"}`}>{group.group}</span>
+                        <span className={`flex-1 min-w-0 text-xs font-black ${complet ? "text-emerald-800" : isDaily ? "text-teal-800" : "text-amber-800"}`}>{group.group}</span>
                         <span className={`shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full ${complet ? "bg-emerald-500 text-white" : faits ? "bg-white text-slate-700 border border-slate-200" : "bg-white text-slate-400 border border-slate-200"}`}>{faits}/{group.items.length}</span>
                       </button>
                       <button type="button" onClick={() => cocherGroupe(group)}
@@ -3804,7 +3804,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           </button>
         ) : (
         <button onClick={handleSubmit} disabled={!canSubmit}
-          className="flex-[2] px-4 py-3.5 rounded-2xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black uppercase tracking-wide shadow-lg flex items-center justify-center gap-2">
+          className="flex-[2] px-4 py-3.5 rounded-2xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black shadow-lg flex items-center justify-center gap-2">
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           {saving ? "Enregistrement…" : "Enregistrer"}
         </button>
@@ -4064,7 +4064,7 @@ function IntervenantsPicker({ value, onChange }) {
       <div className="px-3 pb-3 space-y-3">
         {MAINTENANCIERS_GROUPES.map((g) => (
           <div key={g.categorie}>
-            <div className="text-[11px] font-black uppercase text-slate-400 mb-1.5">{g.categorie}</div>
+            <div className="text-[11px] font-black text-slate-400 mb-1.5">{g.categorie}</div>
             <div className="flex flex-wrap gap-1.5">
               {g.membres.map((m) => (
                 <button key={m} type="button" onClick={() => toggle(m)}
@@ -4117,13 +4117,13 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
     <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 min-w-0 flex gap-2">
       {Icone && <span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${TEINTES_ETAPES[teinte]}`}><Icone className="w-3.5 h-3.5" /></span>}
       <div className="min-w-0">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
+        <div className="text-[10px] font-bold text-slate-400">{label}</div>
         <div className="text-sm font-bold text-slate-900 break-words">{children || "—"}</div>
       </div>
     </div>
   );
   const Titre = ({ Icone, teinte, children }) => (
-    <div className="font-black text-sm text-ls-blue-700 uppercase mb-2 flex items-center gap-2">
+    <div className="font-black text-sm text-ls-blue-700 mb-2 flex items-center gap-2">
       <span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${TEINTES_ETAPES[teinte]}`}><Icone className="w-3.5 h-3.5" /></span>{children}
     </div>
   );
@@ -4152,8 +4152,8 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
           <div className="flex items-center gap-3 border-b-2 border-ls-blue-700 pb-3">
             <Logo size={44} />
             <div className="flex-1">
-              <div className="text-xs font-bold text-slate-500 uppercase">LS Logistic & Transport — Service maintenance</div>
-              <div className="font-black text-xl text-ls-blue-700 uppercase">Ordre de travail</div>
+              <div className="text-xs font-bold text-slate-500 ">LS Logistic & Transport — Service maintenance</div>
+              <div className="font-black text-xl text-ls-blue-700 ">Ordre de travail</div>
             </div>
             <div className="text-right">
               <div className="font-mono font-black text-lg text-ls-orange-600">{ot.ot_numero}</div>
@@ -4189,7 +4189,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
           {ot.type === "panne" && (
             <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="font-black text-sm text-ls-blue-700 uppercase flex items-center gap-2"><span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center ${TEINTES_ETAPES.indigo}`}><Activity className="w-3.5 h-3.5" /></span>Suivi du ticket</div>
+                <div className="font-black text-sm text-ls-blue-700 flex items-center gap-2"><span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center ${TEINTES_ETAPES.indigo}`}><Activity className="w-3.5 h-3.5" /></span>Suivi du ticket</div>
                 {etatTicket(ot) && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md text-white" style={{ background: etatTicket(ot).couleur }}>{etatTicket(ot).nom}</span>}
               </div>
               <ol className="text-xs">
@@ -4225,11 +4225,11 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
           {/* Travaux */}
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="rounded-xl border-2 border-slate-200 border-l-4 border-l-violet-400 p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-violet-700 mb-1 flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Travaux demandés / constat</div>
+              <div className="text-[10px] font-bold text-violet-700 mb-1 flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Travaux demandés / constat</div>
               <div className="text-sm text-slate-800 whitespace-pre-wrap">{ot.description || "—"}</div>
             </div>
             <div className="rounded-xl border-2 border-slate-200 border-l-4 border-l-emerald-400 p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 mb-1 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Travaux réalisés</div>
+              <div className="text-[10px] font-bold text-emerald-700 mb-1 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Travaux réalisés</div>
               <div className="text-sm text-slate-800 whitespace-pre-wrap">
                 {ot.resolution_note || (ot.type === "vidange" && Array.isArray(ot.checklist)
                   ? VIDANGE_CHECKLIST.flatMap((g) => g.items).filter((i) => ot.checklist.includes(i.id)).map((i) => i.label).join(", ")
@@ -4248,7 +4248,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
             ) : (
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-[11px] uppercase text-slate-400 border-b border-slate-200">
+                  <tr className="text-left text-[11px] text-slate-400 border-b border-slate-200">
                     <th className="py-1.5">Pièce</th><th>Qté</th><th>Provenance</th><th className="text-right">Montant</th>
                   </tr>
                 </thead>
@@ -4274,7 +4274,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
             ) : (
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-[11px] uppercase text-slate-400 border-b border-slate-200">
+                  <tr className="text-left text-[11px] text-slate-400 border-b border-slate-200">
                     <th className="py-1.5">Libellé</th><th>Catégorie</th><th className="text-right">Montant</th><th className="no-print w-8"></th>
                   </tr>
                 </thead>
@@ -4311,7 +4311,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
           {/* Signatures (utile à l'impression) */}
           <div className="grid grid-cols-2 gap-3 pt-2">
             {["Signature intervenant", "Visa responsable maintenance"].map((s, i) => (
-              <div key={s} className="rounded-xl border-2 border-dashed border-slate-300 h-20 p-2 text-[11px] font-bold uppercase text-slate-400 relative">
+              <div key={s} className="rounded-xl border-2 border-dashed border-slate-300 h-20 p-2 text-[11px] font-bold text-slate-400 relative">
                 {s}
                 {i === 0 && ot.signature_fermeture?.image && (
                   <>
@@ -4498,11 +4498,11 @@ function Stats({ entries }) {
 
   return (
     <div className="p-4 space-y-4">
-      <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight">Statistiques</h2>
+      <h2 className="font-black text-2xl text-ls-blue-700 tracking-tight">Statistiques</h2>
 
       {/* Key metrics on closure */}
       <section className="bg-gradient-to-br from-ls-blue-700 to-ls-blue-800 rounded-xl p-4 text-white shadow-lg">
-        <h3 className="font-bold text-sm uppercase tracking-wider text-ls-orange-300 mb-3 flex items-center gap-2">
+        <h3 className="font-bold text-sm text-ls-orange-300 mb-3 flex items-center gap-2">
           <Timer className="w-4 h-4" /> Temps d'intervention
         </h3>
         <div className="grid grid-cols-2 gap-3">
@@ -4535,7 +4535,7 @@ function Stats({ entries }) {
       </div>
 
       <section className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
-        <h3 className="font-bold text-ls-blue-700 mb-3 uppercase text-sm tracking-wider">Par type d'événement</h3>
+        <h3 className="font-bold text-ls-blue-700 mb-3 text-sm ">Par type d'événement</h3>
         <div className="space-y-2">
           {EVENT_TYPES.map((t) => {
             const Icon = t.icon;
@@ -4564,7 +4564,7 @@ function Stats({ entries }) {
 
       {byMaint.length > 0 && (
         <section className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
-          <h3 className="font-bold text-ls-blue-700 mb-3 uppercase text-sm tracking-wider">Activité par maintenancier</h3>
+          <h3 className="font-bold text-ls-blue-700 mb-3 text-sm ">Activité par maintenancier</h3>
           <div className="space-y-2">
             {byMaint.slice(0, 8).map(([m, c]) => (
               <div key={m} className="flex justify-between items-center py-2 border-b border-slate-100 last:border-0">
@@ -4580,7 +4580,7 @@ function Stats({ entries }) {
 
       {byCamion.length > 0 && (
         <section className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
-          <h3 className="font-bold text-ls-blue-700 mb-3 uppercase text-sm tracking-wider">Top camions</h3>
+          <h3 className="font-bold text-ls-blue-700 mb-3 text-sm ">Top camions</h3>
           <div className="space-y-2">
             {byCamion.map(([p, c]) => (
               <div key={p} className="flex justify-between items-center py-2 border-b border-slate-100 last:border-0">
@@ -4599,7 +4599,7 @@ function BigStat({ label, value, color, small }) {
   return (
     <div className={`${color} rounded-xl p-4 text-white shadow-lg`}>
       <div className={`font-black ${small ? "text-lg" : "text-3xl"} leading-tight`}>{value}</div>
-      <div className="text-xs uppercase tracking-wider opacity-80 mt-1 font-medium">{label}</div>
+      <div className="text-xs opacity-80 mt-1 font-medium">{label}</div>
     </div>
   );
 }
@@ -5016,7 +5016,7 @@ function PneusSchemaTab({ entries, pneus, journalPneus, openSheet }) {
             <div className="bg-white rounded-2xl border border-yellow-300 border-l-[5px] border-l-yellow-400 shadow-sm p-3 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="text-xs font-bold text-slate-500 uppercase">Position {sel[0]}</div>
+                  <div className="text-xs font-bold text-slate-500 ">Position {sel[0]}</div>
                   {selTire ? (
                     <>
                       <div className="font-mono font-black text-slate-900">{selTire.serial}</div>
@@ -5082,7 +5082,7 @@ function PneusStockTab({ pneus, openSheet, admin, lots }) {
           <button key={l} onClick={() => setLieu(l)}
             className={`rounded-2xl p-2 text-left border-2 shadow-sm transition ${lieu === l ? "border-ls-blue-600 bg-ls-blue-50" : "border-slate-200 bg-white"}`}>
             <div className="font-black text-slate-900">{compte(l)}</div>
-            <div className="text-[10px] text-slate-500 font-bold uppercase leading-tight">{PNEU_LIEU_LABEL[l]}</div>
+            <div className="text-[10px] text-slate-500 font-bold leading-tight">{PNEU_LIEU_LABEL[l]}</div>
           </button>
         ))}
       </div>
@@ -5141,7 +5141,7 @@ function PneusJournalTab({ journalPneus }) {
           placeholder="Rechercher…" className="px-3 py-2 rounded-full border border-slate-200 text-sm bg-white shadow-sm" />
       </div>
       <div className="flex items-center justify-between">
-        <span className="text-xs text-slate-500 font-mono uppercase">{lignes.length} ligne{lignes.length > 1 ? "s" : ""}</span>
+        <span className="text-xs text-slate-500 font-mono ">{lignes.length} ligne{lignes.length > 1 ? "s" : ""}</span>
         <button onClick={() => exportJournalPneusCSV(lignes)} disabled={!lignes.length}
           className="px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm font-bold text-xs flex items-center gap-1.5 disabled:opacity-50">
           <Download className="w-3.5 h-3.5" /> Export CSV
@@ -5267,7 +5267,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
   };
 
   const fieldCls = "w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium text-sm";
-  const Lbl = ({ children }) => <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">{children}</div>;
+  const Lbl = ({ children }) => <div className="text-[11px] font-bold text-slate-500 mb-1">{children}</div>;
   const PersonSelect = ({ k, label }) => (
     <div>
       <Lbl>{label}</Lbl>
@@ -5330,7 +5330,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
           {/* Pneu retiré */}
           {(kind === "changer" || kind === "retirer") && (
             <div className="rounded-2xl border border-red-200 border-l-[5px] border-l-red-500 bg-red-50 p-3 space-y-2">
-              <div className="text-xs font-black uppercase text-red-800">Pneu retiré : <span className="font-mono">{t.serial}</span></div>
+              <div className="text-xs font-black text-red-800">Pneu retiré : <span className="font-mono">{t.serial}</span></div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <Lbl>Motif</Lbl>
@@ -5360,7 +5360,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
           {/* Pneu posé */}
           {(kind === "changer" || kind === "poser") && (
             <div className="rounded-2xl border border-emerald-200 border-l-[5px] border-l-emerald-500 bg-emerald-50 p-3 space-y-2">
-              <div className="text-xs font-black uppercase text-emerald-800">Pneu posé</div>
+              <div className="text-xs font-black text-emerald-800">Pneu posé</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {[["stock", `Du stock (${stockDispo.length})`], ["nouveau", "Nouveau n°"]].map(([id, label]) => (
                   <button key={id} type="button" onClick={() => set("poseSource", id)}
@@ -5658,7 +5658,7 @@ function FichesView({ entries, pneus, onMaj }) {
         </div>
       </div>
 
-      <div className="text-xs text-slate-500 font-mono uppercase tracking-wider">
+      <div className="text-xs text-slate-500 font-mono ">
         {visibles.length} engin{visibles.length > 1 ? "s" : ""}
       </div>
 
@@ -5719,12 +5719,12 @@ function FicheEnginModal({ engin, entries, pneus, onMaj, onClose }) {
 
         <div className="p-4 space-y-4">
           <div className="space-y-2">
-            <div className="text-xs font-black uppercase text-ls-blue-700">Échéances</div>
+            <div className="text-xs font-black text-ls-blue-700">Échéances</div>
             {echeances.map((e) => (
               <div key={e.id} className={`rounded-2xl border p-3 shadow-sm ${ECHEANCE_STYLE[e.statut].c}`}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold">{e.label}</span>
-                  <span className="text-xs font-black uppercase">{ECHEANCE_STYLE[e.statut].t}</span>
+                  <span className="text-xs font-black ">{ECHEANCE_STYLE[e.statut].t}</span>
                 </div>
                 <div className="text-lg font-black">{e.date ? fmtJour(e.date) : "—"}</div>
                 <div className="flex items-center justify-between gap-2 mt-1">
@@ -5742,7 +5742,7 @@ function FicheEnginModal({ engin, entries, pneus, onMaj, onClose }) {
           </div>
 
           <div>
-            <div className="text-xs font-black uppercase text-ls-blue-700 mb-1">Identification</div>
+            <div className="text-xs font-black text-ls-blue-700 mb-1">Identification</div>
             <Ligne label="Famille">{FAMILLES.find((f) => f.id === engin.famille)?.label}</Ligne>
             <Ligne label="Autres écritures">{(engin.alias || []).join(", ")}</Ligne>
             <Ligne label="VIN / châssis">
@@ -5757,7 +5757,7 @@ function FicheEnginModal({ engin, entries, pneus, onMaj, onClose }) {
           </div>
 
           <div>
-            <div className="text-xs font-black uppercase text-ls-blue-700 mb-1">Suivi</div>
+            <div className="text-xs font-black text-ls-blue-700 mb-1">Suivi</div>
             <Ligne label="Dernier relevé">
               {releve ? `${fmtNum(releve.value)} ${engin.compteur} (${fmtDateShort(releve.ts)})` : null}
             </Ligne>
@@ -5767,7 +5767,7 @@ function FicheEnginModal({ engin, entries, pneus, onMaj, onClose }) {
 
           {fiche.docs?.length > 0 && (
             <div>
-              <div className="text-xs font-black uppercase text-ls-blue-700 mb-1">Documents sur le Drive</div>
+              <div className="text-xs font-black text-ls-blue-700 mb-1">Documents sur le Drive</div>
               {fiche.docs.map((d, i) => (
                 <a key={i} href={d.lien} target="_blank" rel="noreferrer"
                   className="block py-1.5 border-b border-slate-100 text-sm text-ls-blue-700 underline">
@@ -5779,7 +5779,7 @@ function FicheEnginModal({ engin, entries, pneus, onMaj, onClose }) {
 
           {historique.length > 0 && (
             <div>
-              <div className="text-xs font-black uppercase text-ls-blue-700 mb-1">Historique des mises à jour</div>
+              <div className="text-xs font-black text-ls-blue-700 mb-1">Historique des mises à jour</div>
               {historique.map((e) => (
                 <div key={e.id} className="py-1.5 border-b border-slate-100 text-xs text-slate-700">
                   {DOC_ADMIN_TYPES.find((d) => d.id === e.doc_type)?.label} → {fmtJour(e.date_expiration)}
@@ -5864,7 +5864,7 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
 
   return (
     <div className="p-4 space-y-4">
-      <h2 className="font-black text-2xl text-ls-blue-700 uppercase tracking-tight flex items-center gap-2">
+      <h2 className="font-black text-2xl text-ls-blue-700 tracking-tight flex items-center gap-2">
         <Gauge className="w-6 h-6" /> Parc & compteurs
       </h2>
 
@@ -5906,7 +5906,7 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
         </div>
       </div>
 
-      <div className="text-xs text-slate-500 font-mono uppercase tracking-wider">
+      <div className="text-xs text-slate-500 font-mono ">
         {visibles.length} engin{visibles.length > 1 ? "s" : ""}
       </div>
 
@@ -5964,14 +5964,14 @@ function ParcCard({ ligne: l, badge, onQuickReleve, onNewReleve }) {
 
       <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
         <div>
-          <div className="text-slate-400 font-bold uppercase text-[10px]">Compteur</div>
+          <div className="text-slate-400 font-bold text-[10px]">Compteur</div>
           <div className="font-black text-slate-900 text-sm">
             {l.releve ? `${fmtNum(l.releve.value)} ${unit}` : "—"}
           </div>
           {l.releve && <div className="text-slate-500">{fmtDateShort(l.releve.ts)}</div>}
         </div>
         <div>
-          <div className="text-slate-400 font-bold uppercase text-[10px]">Dernière vidange</div>
+          <div className="text-slate-400 font-bold text-[10px]">Dernière vidange</div>
           {l.vidange ? (
             <>
               <div className="font-bold text-slate-900">
@@ -6181,7 +6181,7 @@ function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif
                 <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${teinte}`}><I className="w-4 h-4" /></span>
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">{x.groupe}</span>
+                    <span className="text-[10px] font-black text-slate-400">{x.groupe}</span>
                     <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${rouge ? "bg-red-600 text-white" : "bg-amber-100 text-amber-800"}`}>{rouge ? "À traiter" : "À surveiller"}</span>
                   </div>
                   <div className="font-bold text-slate-900 text-sm break-words">{x.titre}</div>
@@ -6213,12 +6213,12 @@ function AjustementStock({ item, onAdjust, onClose }) {
     <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Quantité comptée</div>
+          <div className="text-[11px] font-bold text-slate-500 mb-1">Quantité comptée</div>
           <input type="number" min={0} value={qte} onChange={(e) => setQte(e.target.value)}
             className="w-full px-3 py-2 rounded-lg border-2 border-slate-200 font-black text-lg" />
         </div>
         <div>
-          <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Motif</div>
+          <div className="text-[11px] font-bold text-slate-500 mb-1">Motif</div>
           <Select value={motif} onChange={(e) => setMotif(e.target.value)}
             className="w-full px-2 py-2.5 rounded-lg border-2 border-slate-200 bg-white text-sm font-medium">
             {MOTIFS_AJUSTEMENT.map((m) => <option key={m}>{m}</option>)}
@@ -6418,7 +6418,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
       {/* Sélecteur de site + recherche (habillage du 09/11/2026) */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
       <div>
-        <label className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700 mb-2">
+        <label className="flex items-center gap-2 text-xs font-black text-ls-blue-700 mb-2">
           <span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Magasin (site)
         </label>
         <div className="relative">
@@ -6520,7 +6520,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
         <div className="bg-white rounded-2xl p-4 border border-slate-200 border-t-4 border-t-ls-orange-500 shadow-sm space-y-4">
           {/* Pièce ou matériel */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Pièce ou matériel
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -6539,7 +6539,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
           {/* Type / catégorie */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Type / catégorie
             </label>
             <Select value={form.category} onChange={(e) => set("category", e.target.value)}
@@ -6551,7 +6551,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
           {/* Désignation */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Désignation
             </label>
             <Select value={form.part} onChange={(e) => set("part", e.target.value)}
@@ -6569,7 +6569,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
           {/* Numéro de série */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Numéro de série <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
             </label>
             <input type="text" value={form.serial}
@@ -6580,7 +6580,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
           {/* Quantité */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Quantité
             </label>
             <div className="flex items-center gap-2">
@@ -6600,7 +6600,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
           {/* Magasin + emplacement */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Magasin (site) <span className="text-red-600">*</span>
             </label>
             <Select value={form.magasin} onChange={(e) => set("magasin", e.target.value)}
@@ -6610,7 +6610,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             </Select>
           </div>
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Localisation de la pièce <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
             </label>
             <EmplacementInput value={form.emplacement} onChange={(v) => set("emplacement", v)} onSite={(s) => set("magasin", s)}
@@ -6619,7 +6619,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
           {/* Prix unitaire */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Prix unitaire <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
             </label>
             <MoneyInput value={form.prixUnitaire} onChange={(v) => set("prixUnitaire", v)} />
@@ -6627,7 +6627,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
           {/* Date de réception */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Date de réception
             </label>
             <div className="relative">
@@ -6640,7 +6640,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
           {/* Photo */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Photo <span className="text-slate-400 normal-case font-normal">(facultatif)</span>
             </label>
             {photoPreview ? (
@@ -6661,7 +6661,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
           {/* Destination */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="block text-xs font-bold text-slate-500 mb-2">
               Destination
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -6930,7 +6930,7 @@ function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
 
   const Bloc = ({ titre, children }) => (
     <section className="space-y-2 break-inside-avoid">
-      <h3 className="font-black text-sm text-ls-blue-700 uppercase border-b-2 border-ls-blue-100 pb-1">{titre}</h3>
+      <h3 className="font-black text-sm text-ls-blue-700 border-b-2 border-ls-blue-100 pb-1">{titre}</h3>
       {children}
     </section>
   );
@@ -6971,8 +6971,8 @@ function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
           <div className="flex items-center gap-3 border-b-2 border-ls-blue-700 pb-3">
             <Logo size={44} />
             <div className="flex-1">
-              <div className="text-xs font-bold text-slate-500 uppercase">LS Logistic & Transport — Service maintenance</div>
-              <div className="font-black text-xl text-ls-blue-700 uppercase">Rapport mensuel de maintenance</div>
+              <div className="text-xs font-bold text-slate-500 ">LS Logistic & Transport — Service maintenance</div>
+              <div className="font-black text-xl text-ls-blue-700 ">Rapport mensuel de maintenance</div>
               <div className="font-bold text-slate-700">{titreMois}{site ? ` — ${site}` : " — tous les sites"}</div>
             </div>
           </div>
@@ -7030,7 +7030,7 @@ function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="text-left text-[10px] uppercase text-slate-400 border-b border-slate-200">
+                      <tr className="text-left text-[10px] text-slate-400 border-b border-slate-200">
                         <th className="py-1">Engin</th><th>Interv.</th><th>Pannes</th><th>Immob.</th><th className="text-right">Coût</th>
                       </tr>
                     </thead>
@@ -7105,7 +7105,7 @@ function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="text-left text-[10px] uppercase text-slate-400 border-b border-slate-200">
+                    <tr className="text-left text-[10px] text-slate-400 border-b border-slate-200">
                       <th className="py-1">Date</th><th>Engin</th><th>Site</th><th>Description</th><th>Durée</th>
                     </tr>
                   </thead>
@@ -7127,7 +7127,7 @@ function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
 
           <div className="grid grid-cols-2 gap-3 pt-2 break-inside-avoid">
             {["Responsable maintenance et parc", "Visa de la Direction générale"].map((x) => (
-              <div key={x} className="rounded-xl border-2 border-dashed border-slate-300 h-24 p-2 text-[11px] font-bold uppercase text-slate-400">{x}</div>
+              <div key={x} className="rounded-xl border-2 border-dashed border-slate-300 h-24 p-2 text-[11px] font-bold text-slate-400">{x}</div>
             ))}
           </div>
         </div>
@@ -7311,7 +7311,7 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
       {/* Filtres période + site */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Période</label>
+          <label className="block text-xs font-bold text-slate-500 mb-1.5">Période</label>
           <div className="relative">
             <Select value={period} onChange={(e) => setPeriod(e.target.value)}
               className="w-full px-3 py-2.5 pl-10 rounded-xl border border-slate-200 bg-white font-bold text-slate-900 appearance-none">
@@ -7323,13 +7323,13 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
         {period === "perso" && (
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Du</label>
+              <label className="block text-[11px] font-bold text-slate-500 mb-1">Du</label>
               <input type="date" value={customFrom} max={customTo}
                 onChange={(e) => setCustomFrom(e.target.value)}
                 className="w-full px-2 py-2 rounded-xl border border-slate-200 font-medium text-sm" />
             </div>
             <div>
-              <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Au</label>
+              <label className="block text-[11px] font-bold text-slate-500 mb-1">Au</label>
               <input type="date" value={customTo} min={customFrom} max={todayStr}
                 onChange={(e) => setCustomTo(e.target.value)}
                 className="w-full px-2 py-2 rounded-xl border border-slate-200 font-medium text-sm" />
@@ -7337,7 +7337,7 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
           </div>
         )}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Site</label>
+          <label className="block text-xs font-bold text-slate-500 mb-1.5">Site</label>
           <div className="relative">
             <Select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}
               className="w-full px-3 py-2.5 pl-10 rounded-xl border border-slate-200 bg-white font-bold text-slate-900 appearance-none">
@@ -7564,9 +7564,9 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
                   {e.site ? ` · ${e.site}` : ""}
                 </div>
                 <div className="my-1.5 grid grid-cols-3 gap-1.5 text-center">
-                  <div className="rounded-xl bg-purple-50 border border-purple-100 py-1"><div className="text-[10px] font-bold uppercase text-purple-500">Quantité</div><div className="text-sm font-black text-purple-900">{quantiteAchat(e)}</div></div>
-                  <div className="rounded-xl bg-purple-50 border border-purple-100 py-1"><div className="text-[10px] font-bold uppercase text-purple-500">Prix unitaire</div><div className="text-sm font-black text-purple-900">{fmtFCFA(prixUnitaireAchat(e))}</div></div>
-                  <div className="rounded-xl bg-gradient-to-br from-purple-600 to-purple-500 py-1 shadow-sm"><div className="text-[10px] font-bold uppercase text-white/80">Total</div><div className="text-sm font-black text-white">{fmtFCFA(achatMontant(e))}</div></div>
+                  <div className="rounded-xl bg-purple-50 border border-purple-100 py-1"><div className="text-[10px] font-bold text-purple-500">Quantité</div><div className="text-sm font-black text-purple-900">{quantiteAchat(e)}</div></div>
+                  <div className="rounded-xl bg-purple-50 border border-purple-100 py-1"><div className="text-[10px] font-bold text-purple-500">Prix unitaire</div><div className="text-sm font-black text-purple-900">{fmtFCFA(prixUnitaireAchat(e))}</div></div>
+                  <div className="rounded-xl bg-gradient-to-br from-purple-600 to-purple-500 py-1 shadow-sm"><div className="text-[10px] font-bold text-white/80">Total</div><div className="text-sm font-black text-white">{fmtFCFA(achatMontant(e))}</div></div>
                 </div>
                 <div className="text-xs text-slate-600">
                   Fournisseur : {e.fournisseur ? <b>{e.fournisseur}</b> : <span className="text-red-600 font-bold">non renseigné</span>}
@@ -7766,7 +7766,7 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
           <Bandeau>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wide text-white/80">Pièces vérifiées</div>
+                <div className="text-[11px] font-bold text-white/80">Pièces vérifiées</div>
                 <div className="text-3xl font-black leading-tight">{controlledCount} <span className="text-white/60 text-xl">/ {controlList.length}</span></div>
               </div>
               <span className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center"><ClipboardCheck className="w-6 h-6 text-ls-orange-300" /></span>

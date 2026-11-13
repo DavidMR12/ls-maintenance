@@ -529,7 +529,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   const Tuile = ({ f, label, l, couleur, sous, children }) => (
     <button onClick={() => filtrer(f)} style={{ backgroundColor: `${couleur}1A`, borderColor: filtre.statut === f ? couleur : "transparent" }}
       className="rounded-2xl p-2.5 text-left border-2 text-slate-900 min-w-0 hover:shadow-sm transition-shadow">
-      <div className="text-[11px] font-bold uppercase flex items-center gap-1.5">
+      <div className="text-[11px] font-bold flex items-center gap-1.5">
         <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: couleur }} /> {label}
       </div>
       <div className="text-2xl font-black leading-tight">{l.length}</div>
@@ -545,7 +545,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         <div className="flex items-center justify-between gap-2">
           <button onClick={() => setMois(decalerMois(mois, -1))} aria-label="Mois précédent" className="w-10 h-10 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0"><ChevronLeft className="w-5 h-5" /></button>
           <div className="text-center min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">Mois affiché</div>
+            <div className="text-[11px] font-bold text-white/75">Mois affiché</div>
             <div className="text-xl font-black capitalize leading-tight">{libelleMois(mois)}</div>
           </div>
           <button onClick={() => setMois(decalerMois(mois, 1))} aria-label="Mois suivant" className="w-10 h-10 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0"><ChevronRight className="w-5 h-5" /></button>

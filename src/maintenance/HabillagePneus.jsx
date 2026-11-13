@@ -41,7 +41,7 @@ function Tuile({ Icone, teinte, libelle, valeur, detail }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-2.5 flex items-start gap-2 min-w-0">
       <span aria-hidden className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-4 h-4" /></span>
-      <div className="min-w-0"><div className="text-[10px] font-bold uppercase tracking-wide text-slate-500 leading-tight">{libelle}</div>
+      <div className="min-w-0"><div className="text-[10px] font-bold text-slate-500 leading-tight">{libelle}</div>
         <div className="text-sm font-black text-slate-900 leading-tight break-words">{valeur}</div>{detail && <div className="text-[10.5px] text-slate-500 leading-tight">{detail}</div>}</div>
     </div>
   );
@@ -50,7 +50,7 @@ function Tuile({ Icone, teinte, libelle, valeur, detail }) {
 function CartePneu({ sens, serie, lignes, cls, Icone }) {
   return (
     <div className={`flex-1 min-w-0 rounded-2xl border-2 p-3 ${cls}`}>
-      <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide opacity-80"><Icone className="w-3.5 h-3.5" />{sens}</div>
+      <div className="flex items-center gap-1.5 text-[10.5px] font-black opacity-80"><Icone className="w-3.5 h-3.5" />{sens}</div>
       <div className="mt-1 flex items-center gap-2"><CircleDot className="w-6 h-6 shrink-0 opacity-70" /><span className="font-mono font-black text-base break-all leading-tight">{serie}</span></div>
       {lignes.filter(([, v]) => v).map(([k, v]) => <div key={k} className="text-[11px] mt-0.5"><span className="opacity-70">{k} : </span><b>{v}</b></div>)}
     </div>
@@ -75,13 +75,13 @@ export function habillageMouvementPneu(l) {
         <div className={`bg-gradient-to-br ${s.degrade} text-white px-4 py-4 flex items-center gap-3`}>
           <span aria-hidden className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner"><s.Icone className="w-6 h-6" /></span>
           <div className="flex-1 min-w-0">
-            <div className="text-[11px] font-black uppercase tracking-wider text-white/80">{s.nom}</div>
+            <div className="text-[11px] font-black text-white/80">{s.nom}</div>
             <div className="font-black text-base leading-tight break-words">{l.type || "Opération pneu"}</div>
             <div className="text-[11px] text-white/85">{[dateFr(l.date), l.heure].filter(Boolean).join(" à ")}</div>
           </div>
           {l.km != null && (
             <div className="text-right shrink-0">
-              <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">Compteur</div>
+              <div className="text-[10.5px] font-bold text-white/75">Compteur</div>
               <div className="text-lg font-black leading-tight tabular-nums">{nombre(l.km)}</div>
               <div className="text-[10.5px] text-white/80">km</div>
             </div>
@@ -108,7 +108,7 @@ export function habillageMouvementPneu(l) {
           {intervenants.length > 0 && <div className="flex flex-wrap gap-1.5">{intervenants.map(([I, c, t]) => <Puce key={t} Icone={I} cls={c}>{t}</Puce>)}</div>}
           {l.obs && (
             <div className="rounded-2xl bg-violet-50/60 border border-violet-100 border-l-4 border-l-violet-400 px-3 py-2.5">
-              <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide text-violet-700"><MessageSquare className="w-3.5 h-3.5" />Observation</div>
+              <div className="flex items-center gap-1.5 text-[10.5px] font-black text-violet-700"><MessageSquare className="w-3.5 h-3.5" />Observation</div>
               <p className="mt-1 text-sm text-slate-800 whitespace-pre-wrap break-words">{l.obs}</p>
             </div>
           )}
@@ -136,12 +136,12 @@ export function habillageLotPneus(x) {
         <div className="bg-gradient-to-br from-teal-700 via-teal-600 to-ls-blue-500 text-white px-4 py-4 flex items-center gap-3">
           <span aria-hidden className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner"><Boxes className="w-6 h-6" /></span>
           <div className="flex-1 min-w-0">
-            <div className="text-[11px] font-black uppercase tracking-wider text-white/80">Lot de pneus reçu</div>
+            <div className="text-[11px] font-black text-white/80">Lot de pneus reçu</div>
             <div className="font-mono font-black text-base sm:text-lg leading-tight break-all">{x.num}</div>
             <div className="text-[11px] text-white/85">{[x.site || x.lieu, recu].filter(Boolean).join(" · ")}</div>
           </div>
           <div className="text-right shrink-0">
-            <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">Reçus</div>
+            <div className="text-[10.5px] font-bold text-white/75">Reçus</div>
             <div className="text-2xl font-black leading-tight tabular-nums">{x.qte}</div>
             <div className="text-[10.5px] text-white/80">pneu(s)</div>
           </div>
@@ -170,7 +170,7 @@ export function habillageLotPneus(x) {
           </div>
           {x.note && (
             <div className="rounded-2xl bg-violet-50/60 border border-violet-100 border-l-4 border-l-violet-400 px-3 py-2.5">
-              <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide text-violet-700"><MessageSquare className="w-3.5 h-3.5" />Note</div>
+              <div className="flex items-center gap-1.5 text-[10.5px] font-black text-violet-700"><MessageSquare className="w-3.5 h-3.5" />Note</div>
               <p className="mt-1 text-sm text-slate-800 whitespace-pre-wrap break-words">{x.note}</p>
             </div>
           )}

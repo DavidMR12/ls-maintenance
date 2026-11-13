@@ -131,7 +131,7 @@ export function ControleSites({ session, sites, entries, onBack, onToast }) {
         <p className="text-[11px] text-white/80">« Aucune donnée » ≠ absence de travail : le RAS est la preuve minimale.</p>
       </Bandeau>
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
-      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Filtres</div>
+      <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Filtres</div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={classeChamp} aria-label="Journée" />
         <Select value={filtre.site} onChange={(e) => setFiltre({ ...filtre, site: e.target.value })} className={classeChamp} aria-label="Site"><option value="">Tous les sites</option>{[...new Set([...tousSites, ...sites])].sort().map((s) => <option key={s}>{s}</option>)}</Select>

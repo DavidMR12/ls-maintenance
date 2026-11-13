@@ -108,7 +108,7 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
               const [principal, detail] = decouper(o.libelle);
               return (
                 <React.Fragment key={`${o.groupe}|${o.valeur}`}>
-                  {titre && <li className="sticky -top-1.5 z-10 bg-white/95 backdrop-blur px-2.5 pt-2.5 pb-1 text-[10.5px] font-black uppercase tracking-wide text-ls-blue-700 flex items-center gap-1.5"><span aria-hidden className="w-1 h-3 rounded-full bg-ls-orange-500" />{titre}</li>}
+                  {titre && <li className="sticky -top-1.5 z-10 bg-white/95 backdrop-blur px-2.5 pt-2.5 pb-1 text-[10.5px] font-black text-ls-blue-700 flex items-center gap-1.5"><span aria-hidden className="w-1 h-3 rounded-full bg-ls-orange-500" />{titre}</li>}
                   <li role="option" aria-selected={pris}>
                     <button type="button" disabled={o.desactive} onMouseEnter={() => setActif(i)} onClick={() => prendre(o)}
                       className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-2.5 disabled:opacity-40 transition-colors ${pris ? "bg-ls-blue-50 ring-1 ring-ls-blue-200" : i === actif ? "bg-slate-100" : ""}`}>

@@ -25,7 +25,7 @@ const heure = (ms) => (ms ? dateLisible(ms) : "");
 function Chiffre({ Icone, teinte, libelle, valeur }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 min-w-0">
-      <div className="flex items-start gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 leading-tight">
+      <div className="flex items-start gap-1.5 text-[10px] font-bold text-slate-500 leading-tight">
         <span aria-hidden className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${TEINTES_ETAPES[teinte]}`}><Icone className="w-3 h-3" /></span>
         <span className="min-w-0">{libelle}</span>
       </div>
@@ -80,7 +80,7 @@ export function EnTeteConvoi({ c }) {
     <div className="flex gap-2.5 min-w-0">
       <span aria-hidden className={`mt-1 w-3.5 h-3.5 rounded-full border-[3px] shrink-0 bg-white ${couleur}`} />
       <div className="min-w-0">
-        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{libelle}</div>
+        <div className="text-[10px] font-bold text-slate-500">{libelle}</div>
         <div className="text-sm font-black text-slate-900 break-words">{lieu || "—"}</div>
         {quand && <div className="text-[11px] text-slate-500 inline-flex items-center gap-1"><Clock className="w-3 h-3" />{quand}</div>}
       </div>
@@ -93,7 +93,7 @@ export function EnTeteConvoi({ c }) {
           <div className="flex items-center gap-3">
             <span className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner">{journee ? <Truck className="w-6 h-6" strokeWidth={2.4} /> : <Route className="w-6 h-6" strokeWidth={2.4} />}</span>
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-black uppercase tracking-wider text-white/80">{journee ? "Camion journalier" : "Convoi"}</div>
+              <div className="text-[11px] font-black text-white/80">{journee ? "Camion journalier" : "Convoi"}</div>
               <div className="font-mono font-black text-lg leading-tight break-all">{c.id}</div>
             </div>
             <span className={`shrink-0 px-2.5 py-1 rounded-full bg-white text-xs font-black shadow-sm ${c.statut === "annule" ? "text-red-700" : "text-slate-900"}`}>{STATUTS_CONVOI[c.statut] || c.statut}</span>
@@ -132,7 +132,7 @@ export function EnTeteConvoi({ c }) {
       </section>
       {vehicules.length > 0 && (
         <section className="space-y-2">
-          <h4 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700">
+          <h4 className="flex items-center gap-2 text-xs font-black text-ls-blue-700">
             <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTES_ETAPES.bleu}`}><Truck className="w-4 h-4" /></span>
             Véhicules<span className="ml-auto px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]">{vehicules.length}</span>
           </h4>

@@ -82,7 +82,7 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
           const dernier = i === c.seuils.length - 1;
           return (
             <div key={i} className="rounded-2xl border border-slate-200 border-l-[5px] border-l-ls-blue-500 bg-white shadow-sm p-3 space-y-2">
-              <div className="flex items-center gap-2"><span className="w-6 h-6 rounded-full bg-ls-blue-700 text-white text-[11px] font-black flex items-center justify-center">{i + 1}</span><span className="text-xs font-black uppercase text-ls-blue-700">Palier {i + 1}</span></div>
+              <div className="flex items-center gap-2"><span className="w-6 h-6 rounded-full bg-ls-blue-700 text-white text-[11px] font-black flex items-center justify-center">{i + 1}</span><span className="text-xs font-black text-ls-blue-700">Palier {i + 1}</span></div>
               <div className="grid grid-cols-2 gap-2">
                 <Champ label="Nom"><input value={s.nom} onChange={(e) => maj((y) => { y.seuils[i].nom = e.target.value; })} className={classeChamp} /></Champ>
                 <Champ label={dernier ? "Plafond (aucun : dernier palier)" : "Plafond (F)"}>
@@ -362,7 +362,7 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
       )}
       {ajout && (
         <div className="rounded-2xl border border-slate-200 border-t-4 border-t-ls-orange-500 bg-white shadow-sm p-3 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-black uppercase text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />{chauffeursSeulement ? "Ajouter un chauffeur ou conducteur d'engins" : "Ajouter une personne (chauffeur, nouvel employé…)"}</div>
+          <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />{chauffeursSeulement ? "Ajouter un chauffeur ou conducteur d'engins" : "Ajouter une personne (chauffeur, nouvel employé…)"}</div>
           <input value={nouveau.nom} onChange={(e) => setNouveau((x) => ({ ...x, nom: e.target.value }))} placeholder="NOM ET PRÉNOMS" className={classeChamp} />
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input value={nouveau.poste} onChange={(e) => setNouveau((x) => ({ ...x, poste: e.target.value }))} placeholder="Poste" className={classeChamp} />

@@ -115,7 +115,7 @@ export function RapportsMaintenance({ session, sites, entries, journalPneus = []
         </Bandeau>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {[["Coût des pièces", formatF(ind.coutTotal)], ["Coût pannes / réparations", formatF(ind.coutPannes)], ["Coût entretien préventif", formatF(ind.coutEntretiens)], ["Entretiens", ind.entretiens], ["Lavages", ind.lavages]].map(([l, v], i) => (
-            <div key={l} className={`rounded-2xl bg-white border border-slate-200 border-l-[5px] shadow-sm p-2.5 ${i < 3 ? "border-l-ls-orange-500" : "border-l-ls-blue-500"}`}><div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500 leading-tight">{l}</div><div className="text-base font-black text-slate-900 whitespace-nowrap">{v}</div></div>
+            <div key={l} className={`rounded-2xl bg-white border border-slate-200 border-l-[5px] shadow-sm p-2.5 ${i < 3 ? "border-l-ls-orange-500" : "border-l-ls-blue-500"}`}><div className="text-[10.5px] font-bold text-slate-500 leading-tight">{l}</div><div className="text-base font-black text-slate-900 whitespace-nowrap">{v}</div></div>
           ))}
         </div>
         <Carte titre="Types de panne récurrents">{ind.systemes.length ? ind.systemes.map(([k, n]) => <div key={k} className="text-sm py-1"><div className="flex justify-between gap-2"><span>{NOMS_SYSTEMES[k] || "Diagnostic à compléter"}</span><b>{n}</b></div><Barre v={n} max={Math.max(...ind.systemes.map((x) => x[1]))} couleur="bg-red-400" /></div>) : <Vide texte="Aucune panne." />}</Carte>

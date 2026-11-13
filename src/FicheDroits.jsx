@@ -22,7 +22,7 @@ const dateHeure = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "2-digit",
 function Section({ titre, children, note, Icone = LayoutGrid }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white shadow-sm p-3 space-y-2">
-      <h4 className="flex items-center gap-2 font-black text-sm text-ls-blue-800 uppercase tracking-wide"><span className="w-7 h-7 rounded-lg bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center shrink-0"><Icone className="w-4 h-4" /></span>{titre}</h4>
+      <h4 className="flex items-center gap-2 font-black text-sm text-ls-blue-800 "><span className="w-7 h-7 rounded-lg bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center shrink-0"><Icone className="w-4 h-4" /></span>{titre}</h4>
       {note && <p className="text-[11px] text-slate-500">{note}</p>}
       {children}
     </section>
@@ -181,7 +181,7 @@ export default function FicheDroits({ u, session, configs, sites, sorte, onClose
         <div className="min-w-0">
           <div className="font-black leading-tight break-words">{u.nom}</div>
           <div className="text-xs text-white/80">{[u.poste, u.categorie, u.site].filter(Boolean).join(" · ") || "Poste non renseigné"}</div>
-          <span className={`inline-block mt-1 text-[10px] font-black px-2 py-0.5 rounded-full ${compte.actif ? "bg-emerald-500" : "bg-slate-500"}`}>{compte.actif ? "COMPTE ACTIF" : "COMPTE DÉSACTIVÉ"}</span>
+          <span className={`inline-block mt-1 text-[10px] font-black px-2 py-0.5 rounded-full ${compte.actif ? "bg-emerald-500" : "bg-slate-500"}`}>{compte.actif ? "Compte actif" : "Compte désactivé"}</span>
         </div>
       </div>
       {erreur && <p role="alert" className="text-sm font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl p-2">{erreur}</p>}

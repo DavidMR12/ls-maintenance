@@ -38,14 +38,14 @@ export function FichePersonne({ e, plan, mois, gere, onRetour, onPasMoi, onCase,
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
           {[["Jours au travail", b.travail], ["Jours de repos", `${b.repos}${b.conge ? ` · ${b.conge} congé(s)` : ""}`], ["Jours d'affilée (max)", `${serie} / ${MAX_JOURS_AFFILEE}`], ["Jours planifiés", `${planifies} / ${jours.length}`]].map(([l, x]) => (
-            <div key={l} className={`rounded-xl border px-2.5 py-2 ${l.startsWith("Jours d'affilée") && serie > MAX_JOURS_AFFILEE ? "border-red-200 bg-red-50" : "border-slate-200 bg-slate-50"}`}><div className="text-[10px] font-black uppercase leading-tight text-slate-500">{l}</div><div className={`text-base font-black tabular-nums ${l.startsWith("Jours d'affilée") && serie > MAX_JOURS_AFFILEE ? "text-red-700" : "text-slate-900"}`}>{x}</div></div>
+            <div key={l} className={`rounded-xl border px-2.5 py-2 ${l.startsWith("Jours d'affilée") && serie > MAX_JOURS_AFFILEE ? "border-red-200 bg-red-50" : "border-slate-200 bg-slate-50"}`}><div className="text-[10px] font-black leading-tight text-slate-500">{l}</div><div className={`text-base font-black tabular-nums ${l.startsWith("Jours d'affilée") && serie > MAX_JOURS_AFFILEE ? "text-red-700" : "text-slate-900"}`}>{x}</div></div>
           ))}
         </div>
         <div className="flex flex-wrap gap-1.5">{Object.keys(CODES_GRILLE).filter((k) => b.parCode[k]).map((k) => <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-0.5 pl-0.5 pr-2.5 text-xs font-bold"><BadgeCode c={k} />{CODES_GRILLE[k].libelle} : {b.parCode[k]}</span>)}</div>
         </div>
       </section>
       <div className="grid grid-cols-7 gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-        {["lun", "mar", "mer", "jeu", "ven", "sam", "dim"].map((x) => <div key={x} className="text-center text-[11px] font-black uppercase text-slate-500">{x}</div>)}
+        {["lun", "mar", "mer", "jeu", "ven", "sam", "dim"].map((x) => <div key={x} className="text-center text-[11px] font-black text-slate-500">{x}</div>)}
         {Array.from({ length: (jourSemaine(jours[0]) + 6) % 7 }, (_, i) => <div key={i} />)}
         {jours.map((j) => {
           const x = cases[j]; const s = x ? siteDeCase(e, x) : "";
@@ -59,7 +59,7 @@ export function FichePersonne({ e, plan, mois, gere, onRetour, onPasMoi, onCase,
           );
         })}
       </div>
-      <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Détail du mois</h3>
+      <h3 className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Détail du mois</h3>
       {liste.length ? (
         <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
           {liste.map((p) => (
@@ -115,8 +115,8 @@ export function EffectifSites({ plan, personnes, jour, sites, site, onSite }) {
   const gabarit = "grid grid-cols-[1fr_repeat(4,44px)] gap-1.5";
   return (
     <div className="space-y-1.5">
-      <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Effectif du {dateLongue(jour)} par site</h3>
-      <div className={`${gabarit} px-2.5 text-[11px] font-black uppercase text-slate-500`}><span>Site</span>{["Jour", "Nuit", "Autre", "Repos"].map((x) => <b key={x} className="text-center">{x}</b>)}</div>
+      <h3 className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Effectif du {dateLongue(jour)} par site</h3>
+      <div className={`${gabarit} px-2.5 text-[11px] font-black text-slate-500`}><span>Site</span>{["Jour", "Nuit", "Autre", "Repos"].map((x) => <b key={x} className="text-center">{x}</b>)}</div>
       {lignes.map((r) => (
         <button key={r.site} onClick={() => onSite(r.site)} className={`${gabarit} w-full items-center rounded-2xl border-2 px-2.5 py-2 text-left text-[13px] shadow-sm ${site === r.site ? "border-ls-orange-500 bg-ls-orange-50/40" : "border-slate-200 bg-white"}`}>
           <span className="min-w-0"><span className="flex items-center gap-1 truncate font-black"><MapPin className={`w-3.5 h-3.5 shrink-0 ${site === r.site ? "text-ls-orange-500" : "text-ls-blue-600"}`} />{r.site}</span><span className="block text-[11px] text-slate-500">{r.affectes} affecté(s)</span></span>

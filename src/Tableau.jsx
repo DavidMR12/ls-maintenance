@@ -16,7 +16,7 @@ export default function Tableau({ colonnes, lignes, cle = (l, i) => l.id ?? i, v
         <thead className="sticky top-0 z-10">
           <tr className="bg-slate-100 text-left">
             {colonnes.map((c, i) => (
-              <th key={i} className={`px-2.5 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-600 border-b border-slate-200 whitespace-nowrap ${c.entete || c.classe || ""}`}>{c.titre}</th>
+              <th key={i} className={`px-2.5 py-2 text-[11px] font-bold text-slate-600 border-b border-slate-200 whitespace-nowrap ${c.entete || c.classe || ""}`}>{c.titre}</th>
             ))}
           </tr>
         </thead>

@@ -277,7 +277,7 @@ function Compteurs({ cous, sans = [] }) {
       <div className="grid grid-cols-3 gap-2">
         {Object.entries(POPULATIONS).map(([k, l]) => (
           <div key={k} className="rounded-2xl bg-white border border-slate-200 shadow-sm p-2.5">
-            <div className="text-[11px] font-bold uppercase text-slate-500">{l}</div>
+            <div className="text-[11px] font-bold text-slate-500">{l}</div>
             <div className="text-lg font-black text-red-700">{totaux[k].avertissement} <span className="text-xs font-bold text-slate-500">avertissement(s)</span></div>
             <div className="text-sm font-bold text-ls-blue-800">{totaux[k].explication} <span className="text-xs text-slate-500">demande(s) d'explication</span></div>
           </div>
@@ -358,7 +358,7 @@ function FicheCourrier({ c, onToast, onClose, onSanction }) {
           <Pieces liste={[c.document, ...(c.photos || [])].filter(Boolean).filter((p, i, l) => l.findIndex((x) => x.path === p.path) === i)} />
           <div className="text-xs text-slate-500">Établi par {c.par?.nom} ({c.origine === "operations" ? "Opérations" : "RH"}) le {quand(c.at)}</div>
         </EnTeteFiche>
-        {c.reponse && (<div className="rounded-2xl bg-ls-blue-50 border border-ls-blue-200 p-3 text-sm space-y-1"><div className="text-[11px] font-black uppercase tracking-wide text-ls-blue-800">Réponse de l'agent · {quand(c.reponse.at)}</div><div className="whitespace-pre-wrap">{c.reponse.texte}</div><Pieces liste={c.reponse.document ? [c.reponse.document] : []} /></div>)}
+        {c.reponse && (<div className="rounded-2xl bg-ls-blue-50 border border-ls-blue-200 p-3 text-sm space-y-1"><div className="text-[11px] font-black text-ls-blue-800">Réponse de l'agent · {quand(c.reponse.at)}</div><div className="whitespace-pre-wrap">{c.reponse.texte}</div><Pieces liste={c.reponse.document ? [c.reponse.document] : []} /></div>)}
         {(c.histo || []).length > 0 && (
           <div className="rounded-2xl border border-slate-200 bg-white p-3"><TitreSection compteur={c.histo.length}>Suivi</TitreSection>
             <HistoriqueFiche lignes={c.histo.slice().reverse().map((h) => ({ quand: quand(h.at), titre: h.action, par: h.par?.nom, note: h.texte }))} /></div>

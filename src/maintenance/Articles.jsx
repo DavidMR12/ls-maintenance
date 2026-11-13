@@ -104,7 +104,7 @@ function Panneau({ titre, sousTitre, onClose, actions, children }) {
   );
 }
 const Bloc = ({ titre, children }) => (
-  <section><h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wide text-ls-blue-700 mb-1.5"><span aria-hidden className="w-1 h-3.5 rounded-full bg-ls-orange-500 shrink-0" />{titre}</h4>{children}</section>
+  <section><h4 className="flex items-center gap-2 text-[11px] font-black text-ls-blue-700 mb-1.5"><span aria-hidden className="w-1 h-3.5 rounded-full bg-ls-orange-500 shrink-0" />{titre}</h4>{children}</section>
 );
 
 // ---------------------------------------------------------------- Écran « Référentiel des pièces »
@@ -151,7 +151,7 @@ export function Referentiel({ session, cfgOps, stock = [], demandes = [], onBack
         </button>
       )}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
-      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Recherche</div>
+      <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Recherche</div>
       <div className="relative">
         <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Code LS, référence (exacte ou partielle), désignation, marque, fournisseur…" className={`${classeChamp} pl-9`} />
@@ -195,7 +195,7 @@ function ChiffreArt({ Icone, teinte, libelle, valeur, detail }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-2.5 flex items-start gap-2 min-w-0">
       <span aria-hidden className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-4 h-4" /></span>
-      <div className="min-w-0"><div className="text-[10px] font-bold uppercase tracking-wide text-slate-500 leading-tight">{libelle}</div>
+      <div className="min-w-0"><div className="text-[10px] font-bold text-slate-500 leading-tight">{libelle}</div>
         <div className="text-base font-black text-slate-900 leading-tight break-words">{valeur}</div>{detail && <div className="text-[10.5px] text-slate-500 leading-tight">{detail}</div>}</div>
     </div>
   );
@@ -249,7 +249,7 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
             <div className="bg-gradient-to-br from-indigo-700 via-ls-blue-700 to-ls-blue-500 text-white px-4 py-4 flex items-center gap-3">
               <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 shadow-inner"><Package className="w-6 h-6" /></span>
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-black uppercase tracking-wider text-white/75 truncate">{FAMILLES_PIECES[a.famille] || "Famille à préciser"}{a.sousSysteme ? ` · ${a.sousSysteme}` : ""}</div>
+                <div className="text-[11px] font-black text-white/75 truncate">{FAMILLES_PIECES[a.famille] || "Famille à préciser"}{a.sousSysteme ? ` · ${a.sousSysteme}` : ""}</div>
                 <div className="font-mono font-black text-base sm:text-lg leading-tight break-all">{a.code}</div>
               </div>
               {critique && <span className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500 text-white text-[11px] font-black"><ShieldAlert className="w-3.5 h-3.5" />Critique</span>}

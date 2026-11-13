@@ -151,13 +151,13 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
             <div className={`bg-gradient-to-br ${DEGRADES_TYPE[ticket.type] || DEGRADES_TYPE.evenement} text-white px-4 py-4 flex items-center gap-3`}>
               <span aria-hidden className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner" ><IconeType className="w-6 h-6" /></span>
               <div className="flex-1 min-w-0">
-                <div className="text-[11px] font-black uppercase tracking-wider text-white/80">{r.typeNom}</div>
+                <div className="text-[11px] font-black text-white/80">{r.typeNom}</div>
                 <div className="font-mono font-black text-base sm:text-lg leading-tight break-all">{r.numero}</div>
                 {ticket.ot_numero && ticket.ot_numero !== r.numero && <div className="text-[11px] text-white/80 font-mono">OT {ticket.ot_numero}</div>}
               </div>
               {duree != null && (
                 <div className="text-right shrink-0">
-                  <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/75">Immobilisation</div>
+                  <div className="text-[10.5px] font-bold text-white/75">Immobilisation</div>
                   <div className="text-xl font-black leading-tight tabular-nums">{Math.floor(duree / 24)} j {duree % 24} h</div>
                   {ticket.statut !== "termine" && <div className="text-[10.5px] text-white/80">en cours</div>}
                 </div>
@@ -176,7 +176,7 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
             </div>
             {ticket.description && (
               <div className="rounded-2xl bg-violet-50/60 border border-violet-100 border-l-4 border-l-violet-400 px-3 py-2.5">
-                <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide text-violet-700"><MessageSquare className="w-3.5 h-3.5" />Description</div>
+                <div className="flex items-center gap-1.5 text-[10.5px] font-black text-violet-700"><MessageSquare className="w-3.5 h-3.5" />Description</div>
                 <p className="mt-1 text-sm text-slate-800 whitespace-pre-wrap break-words">{ticket.description}</p>
               </div>
             )}
@@ -184,7 +184,7 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
             <div className="grid grid-cols-3 gap-2">
               {[["Achats payés", c.achats, "bg-emerald-50 border-emerald-100 text-emerald-900", Banknote], ["Sorties du stock", c.sorties, "bg-ls-orange-50 border-ls-orange-100 text-ls-orange-800", Package], ["Total", c.total, "bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white shadow-md", Sigma]].map(([l, v, cl, Ic]) => (
                 <div key={l} className={`rounded-2xl border p-2.5 ${cl}`}>
-                  <div className="flex items-start gap-1 text-[10px] font-bold uppercase tracking-wide leading-tight opacity-80"><Ic className="w-3.5 h-3.5 shrink-0" /><span className="min-w-0">{l}</span></div>
+                  <div className="flex items-start gap-1 text-[10px] font-bold leading-tight opacity-80"><Ic className="w-3.5 h-3.5 shrink-0" /><span className="min-w-0">{l}</span></div>
                   <div className="font-black text-base leading-tight">{formatF(v)}</div>
                 </div>
               ))}

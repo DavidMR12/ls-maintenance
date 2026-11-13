@@ -57,7 +57,7 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
           return (
             <button key={c} onClick={() => setCompte(c)}
               className={`relative rounded-2xl p-3 text-left border-2 shadow-sm ${compte === c ? "border-ls-orange-500 ring-2 ring-ls-orange-100" : "border-slate-200"} ${rouge ? "bg-red-50" : "bg-white"}`}>
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-500"><span className={`w-6 h-6 rounded-lg flex items-center justify-center text-white ${c === "wave" ? "bg-sky-500" : "bg-emerald-600"}`}>{c === "wave" ? <Smartphone className="w-3.5 h-3.5" /> : <Banknote className="w-3.5 h-3.5" />}</span>{COMPTES[c].nom}</div>
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500"><span className={`w-6 h-6 rounded-lg flex items-center justify-center text-white ${c === "wave" ? "bg-sky-500" : "bg-emerald-600"}`}>{c === "wave" ? <Smartphone className="w-3.5 h-3.5" /> : <Banknote className="w-3.5 h-3.5" />}</span>{COMPTES[c].nom}</div>
               <div className={`text-sm font-black whitespace-nowrap ${rouge ? "text-red-700" : "text-ls-blue-800"}`}>
                 {x === undefined ? "…" : x ? formatF(x.montant) : "—"}
               </div>
@@ -76,7 +76,7 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
           </p>
         ) : (
           <>
-            <div className={`text-xs font-bold uppercase ${bas ? "text-slate-500" : "text-white/75"}`}>Solde {COMPTES[compte].nom}</div>
+            <div className={`text-xs font-bold ${bas ? "text-slate-500" : "text-white/75"}`}>Solde {COMPTES[compte].nom}</div>
             <div className={`text-4xl font-black ${bas ? "text-red-700" : "text-white"}`}>{formatF(s.montant)}</div>
             {compte === "wave" && (
               <div className={`text-xs mt-1 inline-block rounded-full px-2.5 py-0.5 ${bas ? "text-red-700 font-bold bg-red-100" : "text-white/85 bg-white/15"}`}>

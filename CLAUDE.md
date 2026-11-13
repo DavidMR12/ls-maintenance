@@ -614,6 +614,7 @@ Fichiers `Downloads/LS_RH_Planning_dossier.pdf` et `LS_RH_Planning_module` : mod
  **v321 (signalement de David du 13/11/2026)** : l'`action` d'`EnTetePage` (« Nouveau », export…) se posait sur le camion ; elle est désormais hors de la bande : à côté sur ordinateur, en dessous à droite sur téléphone.
  **v322 (demande de David du 13/11/2026)** : l'`action` d'`EnTetePage` passe sous la bande, alignée à droite, aussi sur ordinateur : la bande du titre a la même largeur dans tous les modules.
  **v323 (demande de David du 13/11/2026)** : l'`action` d'`EnTetePage` devient un bouton large sur toute la largeur sous la bande, comme « Nouvelle saisie » de la Maintenance (`ACTION_LARGE` dans habillage.jsx : tout bouton direct ou d'un groupe est étiré, centré, py-3.5, rounded-2xl ; plusieurs boutons à parts égales). Demandes d'achat : le bouton Référentiel garde son libellé sur téléphone.
+- **v324 (demande de David du 13/11/2026)** : plus de libellés en capitales : classe `uppercase` retirée partout (238 occurrences, `first-letter:uppercase` gardé, AccueilOps inchangé), libellés écrits en capitales corrigés ; valeurs enregistrées, en-têtes CSV, rubriques PDF et noms de modules inchangés. Toute nouvelle étiquette s'écrit avec une seule majuscule initiale.
 
 ## Module Pointage (v62 — étape 1, sans argent)
 

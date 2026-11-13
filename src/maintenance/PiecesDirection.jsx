@@ -61,7 +61,7 @@ function useAlertesAchat() {
   return l;
 }
 export const accesVueDirectionPieces = (s) => !!s && (s.support || ["DG", "RAF", "TECH"].includes(s.roleCaisse) || s.roleMaintenance === "responsable");
-const Bloc = ({ titre, children }) => <section className="space-y-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-4"><h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />{titre}</h3>{children}</section>;
+const Bloc = ({ titre, children }) => <section className="space-y-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-4"><h3 className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />{titre}</h3>{children}</section>;
 
 export function PiecesDirection({ session, entries = [], stock = [], sites = [], onBack, onToast }) {
   const demandes = useDemandesPieces();
@@ -97,7 +97,7 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
         action={direction ? <button onClick={() => setReglages(true)} className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-4 h-4" /> 3e achat</button> : null} />
       <p className="text-xs text-slate-500">Règle du 3e achat : {PERIMETRES_ACHAT[cfg.perimetre].toLowerCase()}, sur {cfg.mois} mois · pose rapprochée : moins de {cfg.joursPoseRapprochee} jours ou sous garantie.</p>
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
-      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Période et site</div>
+      <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Période et site</div>
       <div className="grid grid-cols-2 gap-2">
         <Select value={periode} onChange={(e) => setPeriode(Number(e.target.value))} className={classeChamp} recherche={false}>{[[30, "30 derniers jours"], [90, "3 derniers mois"], [365, "12 derniers mois"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
         <Select value={site} onChange={(e) => setSite(e.target.value)} className={classeChamp}><option value="">Tous les sites</option>{sites.map((s) => <option key={s} value={s}>{s}</option>)}</Select>

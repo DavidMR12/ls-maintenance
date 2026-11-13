@@ -86,7 +86,7 @@ function EditeurLignes({ lignes, setLignes, pneus }) {
         <textarea value={colle} onChange={(e) => setColle(e.target.value)} rows={3} className={`${classeChamp} mt-1`} placeholder="Un numéro par ligne : ils remplissent les lignes vides dans l'ordre" />
         <button type="button" disabled={!colle.trim()} onClick={remplir} className="mt-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-bold">Remplir les lignes</button>
       </details>
-      <div className="grid grid-cols-[1.6rem_1fr_6.5rem_4.2rem] gap-1 text-[10.5px] font-black text-ls-blue-700 uppercase tracking-wide px-0.5">
+      <div className="grid grid-cols-[1.6rem_1fr_6.5rem_4.2rem] gap-1 text-[10.5px] font-black text-ls-blue-700 px-0.5">
         <span>#</span><span>N° de série</span><span>Camion</span><span>Position</span>
       </div>
       <div className="max-h-[50vh] overflow-y-auto space-y-1 pr-0.5">

@@ -145,13 +145,13 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
           <div className="rounded-2xl border p-3 space-y-2" style={{ borderColor: "#B05CE066", backgroundColor: "#B05CE00F" }}>
             <div className="h-2 rounded-full bg-white overflow-hidden ring-1 ring-purple-100"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style={{ width: `${d.total ? Math.min(100, (montantPaye(d) / d.total) * 100) : 0}%` }} /></div>
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-white border border-slate-200 py-1.5"><div className="text-[10px] font-bold uppercase text-slate-500">Total</div><div className="font-black text-sm">{formatF(d.total)}</div></div>
-              <div className="rounded-xl bg-white border border-slate-200 py-1.5"><div className="text-[10px] font-bold uppercase text-slate-500">Déjà payé</div><div className="font-black text-sm text-emerald-700">{formatF(montantPaye(d))}</div></div>
-              <div className="rounded-xl bg-white border border-slate-200 py-1.5"><div className="text-[10px] font-bold uppercase text-slate-500">Reste à payer</div><div className="font-black" style={{ color: resteAPayer(d) ? "#8E2BC4" : "#00B050" }}>{formatF(resteAPayer(d))}</div></div>
+              <div className="rounded-xl bg-white border border-slate-200 py-1.5"><div className="text-[10px] font-bold text-slate-500">Total</div><div className="font-black text-sm">{formatF(d.total)}</div></div>
+              <div className="rounded-xl bg-white border border-slate-200 py-1.5"><div className="text-[10px] font-bold text-slate-500">Déjà payé</div><div className="font-black text-sm text-emerald-700">{formatF(montantPaye(d))}</div></div>
+              <div className="rounded-xl bg-white border border-slate-200 py-1.5"><div className="text-[10px] font-bold text-slate-500">Reste à payer</div><div className="font-black" style={{ color: resteAPayer(d) ? "#8E2BC4" : "#00B050" }}>{formatF(resteAPayer(d))}</div></div>
             </div>
             {acomptesDe(d).length > 0 && (
               <div className="space-y-1">
-                <div className="text-xs font-black uppercase text-slate-600">Acomptes</div>
+                <div className="text-xs font-black text-slate-600">Acomptes</div>
                 {acomptesDe(d).map((a, i) => (
                   <div key={a.id || i} className="text-xs bg-white rounded-xl border border-slate-200 border-l-4 border-l-purple-400 px-2.5 py-1.5">
                     <b>{i + 1}. {String(a.date || "").split("-").reverse().join("/")} · {formatF(a.montant)}</b> · {a.mode}{a.ref ? ` · réf. ${a.ref}` : ""} · {a.by?.nom}{a.solde ? " · solde" : ""}
@@ -304,8 +304,8 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
           ]} />
         {d.frais > 0 && (
           <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Lignes</div><div className="font-black text-sm whitespace-nowrap">{formatF(Number(d.total || 0) - Number(d.frais || 0))}</div></div>
-            <div className="rounded-xl bg-sky-50 border border-sky-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase tracking-wide text-sky-700">Frais de transfert</div><div className="font-black text-sm whitespace-nowrap text-sky-900">{formatF(d.frais)}</div></div>
+            <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2"><div className="text-[10.5px] font-bold text-slate-500">Lignes</div><div className="font-black text-sm whitespace-nowrap">{formatF(Number(d.total || 0) - Number(d.frais || 0))}</div></div>
+            <div className="rounded-xl bg-sky-50 border border-sky-100 px-3 py-2"><div className="text-[10.5px] font-bold text-sky-700">Frais de transfert</div><div className="font-black text-sm whitespace-nowrap text-sky-900">{formatF(d.frais)}</div></div>
           </div>
         )}
         <div className="flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black px-3 py-3 shadow-md"><span>Total à décaisser</span><span className="text-base whitespace-nowrap">{formatF(d.total)}</span></div>
@@ -334,7 +334,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
               </dd>
             </div>
           )}
-          {d.obs && <div className="col-span-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2"><dt className="text-[10.5px] font-bold uppercase tracking-wide text-amber-800">Observations</dt><dd className="text-sm text-slate-900 whitespace-pre-wrap">{d.obs}</dd></div>}
+          {d.obs && <div className="col-span-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2"><dt className="text-[10.5px] font-bold text-amber-800">Observations</dt><dd className="text-sm text-slate-900 whitespace-pre-wrap">{d.obs}</dd></div>}
         </dl>
       </Carte>
 

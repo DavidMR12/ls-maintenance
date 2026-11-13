@@ -118,7 +118,7 @@ export function AccueilTuiles({ session, cfgOps, entries, sites, isAdmin, onVue,
       {(aApprouver > 0 || (isAdmin && achats > 0)) && (
         <button onClick={() => onVue(aApprouver ? "pieces" : "controle")} className="w-full rounded-2xl border-2 border-emerald-500 bg-gradient-to-br from-emerald-50 to-white p-3 text-left flex items-center gap-3 shadow-md">
           <span className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0"><ShoppingCart className="w-5 h-5" /></span>
-          <div className="flex-1"><div className="text-base font-black text-emerald-900 uppercase">Demandes d'achat à valider par vous : {aApprouver + achats}</div>
+          <div className="flex-1"><div className="text-base font-black text-emerald-900 ">Demandes d'achat à valider par vous : {aApprouver + achats}</div>
             <div className="text-xs text-emerald-800">Touchez pour ouvrir la liste et valider.</div></div>
           <span className="text-2xl font-black text-emerald-700">›</span>
         </button>
@@ -188,7 +188,7 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
         <Bandeau>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-white/80 flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{site || "Tous les sites"}</div>
+              <div className="text-[11px] font-bold text-white/80 flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{site || "Tous les sites"}</div>
               <div className="text-xl font-black leading-tight">{ops} / {total} opérationnels</div>
             </div>
             <div className="text-4xl font-black leading-none whitespace-nowrap">{total ? String(Math.round((ops / total) * 1000) / 10).replace(".", ",") : 0} %</div>
@@ -212,7 +212,7 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
             <button key={c.site} onClick={() => setDetail(c.site)} className="text-left rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-md hover:border-ls-blue-200 transition-shadow p-3 space-y-2">
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-xl bg-ls-blue-100 text-ls-blue-700 flex items-center justify-center shrink-0"><Building2 className="w-5 h-5" /></span>
-                <b className="flex-1 min-w-0 uppercase text-ls-blue-800 break-words leading-tight">{c.site}</b>
+                <b className="flex-1 min-w-0 text-ls-blue-800 break-words leading-tight">{c.site}</b>
                 <span className={`text-lg font-black whitespace-nowrap ${texteTaux(c.taux)}`}>{String(c.taux).replace(".", ",")} %</span>
               </div>
               <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${couleurTaux(c.taux)}`} style={{ width: `${Math.min(100, c.taux || 0)}%` }} /></div>
@@ -304,7 +304,7 @@ function DetailSite({ site, parc, session, cfgOps, entries, onToast, onOuvrirEnt
             )}
             {attestations && (
               <div className="space-y-1">
-                <div className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wide text-slate-500"><Wrench className="w-3.5 h-3.5" />Remise en service</div>
+                <div className="flex items-center gap-1 text-[10.5px] font-bold text-slate-500"><Wrench className="w-3.5 h-3.5" />Remise en service</div>
                 <div className="flex flex-wrap gap-1.5">
                   <Visa libelle="Superviseur" v={m.retour?.superviseur} />
                   <Visa libelle="Resp. Maintenance" v={m.retour?.responsable} />
@@ -574,8 +574,8 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
       </Bloc>
       <Bloc Icone={PenLine} titre="6. Récapitulatif et signature" teinte="vert">
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-ls-blue-50 border border-ls-blue-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase text-ls-blue-700">Matériels</div><div className="text-xl font-black text-ls-blue-800">{lignes.length}</div></div>
-          <div className="rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase text-emerald-700">Présents</div><div className="text-xl font-black text-emerald-800">{presents}</div></div>
+          <div className="rounded-xl bg-ls-blue-50 border border-ls-blue-100 px-3 py-2"><div className="text-[10.5px] font-bold text-ls-blue-700">Matériels</div><div className="text-xl font-black text-ls-blue-800">{lignes.length}</div></div>
+          <div className="rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2"><div className="text-[10.5px] font-bold text-emerald-700">Présents</div><div className="text-xl font-black text-emerald-800">{presents}</div></div>
         </div>
         {ORDRE_ETATS.some((e) => recap[e]) && <div className="flex flex-wrap gap-1.5">{ORDRE_ETATS.filter((e) => recap[e]).map((e) => <span key={e} className="inline-flex items-center gap-1 rounded-full bg-slate-100 pl-1 pr-2 py-0.5 text-[11px] font-bold text-slate-700"><span className="w-2.5 h-2.5 rounded-full" style={{ background: ETATS[e]?.couleur || "#999" }} />{recap[e]} {ETATS[e]?.nom || e}</span>)}</div>}
         <CaseConfirmation checked={etat.recapLu} onChange={(v) => maj({ recapLu: v })} titre="J'ai relu le récapitulatif" />

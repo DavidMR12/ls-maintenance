@@ -113,9 +113,9 @@ export function Rapports({ u, cfg, contextes, ecriture, actives, convois, equipe
 
 function RenduContenu({ contenu: c }) {
   if (!c) return null;
-  if (c.neant) return <div className="text-sm text-slate-700 py-1"><b>AUCUNE ACTIVITÉ / NÉANT</b> — {c.motifNeant}{c.observations ? <div className="text-xs text-slate-500">{c.observations}</div> : null}</div>;
+  if (c.neant) return <div className="text-sm text-slate-700 py-1"><b>Aucune activité / néant</b> — {c.motifNeant}{c.observations ? <div className="text-xs text-slate-500">{c.observations}</div> : null}</div>;
   const Bloc = ({ titre, children, vide }) => (
-    <div className="py-1"><div className="text-[11px] font-black uppercase text-ls-blue-700">{titre}</div>{children}{vide && <div className="text-xs text-slate-400">—</div>}</div>
+    <div className="py-1"><div className="text-[11px] font-black text-ls-blue-700">{titre}</div>{children}{vide && <div className="text-xs text-slate-400">—</div>}</div>
   );
   return (
     <div className="text-xs text-slate-700 divide-y divide-slate-100">

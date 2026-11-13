@@ -38,7 +38,7 @@ function Moment({ Icone, titre, teinte, bord, lignes, vide }) {
   const l = lignes.filter(Boolean);
   return (
     <div className={`rounded-2xl border border-slate-200 border-t-4 ${bord} bg-white p-3 min-w-0`}>
-      <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-slate-600">
+      <div className="flex items-center gap-1.5 text-[11px] font-black text-slate-600">
         <span aria-hidden className={`w-6 h-6 rounded-md flex items-center justify-center ${TEINTES_ETAPES[teinte]}`}><Icone className="w-3.5 h-3.5" /></span>{titre}
       </div>
       <div className="mt-2 space-y-1.5">
@@ -69,7 +69,7 @@ export function EnTetePointage({ j }) {
         <div className="flex items-center gap-3">
           <span className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner"><Icone className="w-6 h-6" strokeWidth={2.4} /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-black uppercase tracking-wider text-white/80">{s?.libelle || j.situation || "Situation non déclarée"}</div>
+            <div className="text-[11px] font-black text-white/80">{s?.libelle || j.situation || "Situation non déclarée"}</div>
             <div className="font-black text-lg leading-tight">{jourLong(j.date)}</div>
             {j.nom && <div className="text-xs text-white/85 flex items-center gap-1"><User className="w-3 h-3" />{j.nom}</div>}
           </div>

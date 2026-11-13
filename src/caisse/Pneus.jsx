@@ -94,7 +94,7 @@ export default function Pneus({ config, utilisateur, personnes = [], toutes, onT
       </Bandeau>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
-        <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Filtres</div>
+        <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Filtres</div>
         <div className="flex gap-1.5 overflow-x-auto pb-1">
           {[["dispo", "Disponibles"], ["tous", "Tous"], ["autre", "Réparation / autre"]].map(([s, l]) => (
             <button key={s} onClick={() => { setFiltre((f) => ({ ...f, statut: s })); setPage(1); }}

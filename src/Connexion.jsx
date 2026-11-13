@@ -158,13 +158,13 @@ export default function Connexion({ annuaire, version }) {
         <div className="flex items-center gap-3 mb-5 rounded-2xl bg-gradient-to-r from-ls-blue-50 to-white border border-ls-blue-100 p-3">
           <Avatar nom={p.nom} grand />
           <div className="min-w-0">
-            <div className="text-slate-400 text-[11px] font-black uppercase tracking-wider">Connexion</div>
+            <div className="text-slate-400 text-[11px] font-black ">Connexion</div>
             <div className="font-black text-lg text-slate-900 leading-tight">{p.nom}</div>
           </div>
         </div>
         {p.motDePasse === "a_definir" || p.motDePasse === "commun" ? (
           <>
-            <div className="text-slate-400 text-xs font-black uppercase tracking-wider -mt-2 mb-2">Première connexion</div>
+            <div className="text-slate-400 text-xs font-black -mt-2 mb-2">Première connexion</div>
             <p className="text-sm text-slate-600 mb-3">
               Choisissez votre mot de passe : il vous sera demandé à chaque connexion. Ne le donnez à personne.
               <b> Si ce n’est pas votre nom, revenez en arrière.</b>
@@ -180,7 +180,7 @@ export default function Connexion({ annuaire, version }) {
           </div>
         ) : (
           <>
-            <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <label className="flex items-center gap-1.5 text-xs font-bold text-slate-500 mb-2">
               <Lock className="w-3.5 h-3.5" /> Votre mot de passe
             </label>
             <ChampMotDePasse value={mdp} onChange={setMdp} autoFocus onEnter={entrer} />
@@ -215,7 +215,7 @@ export default function Connexion({ annuaire, version }) {
       <div className="space-y-5">
         {groupes.map(([cat, membres]) => (
           <div key={cat}>
-            <h3 className="flex items-center gap-2 text-slate-500 text-[11px] font-black uppercase tracking-wider mb-2">
+            <h3 className="flex items-center gap-2 text-slate-500 text-[11px] font-black mb-2">
               <span aria-hidden className="w-1 h-3.5 rounded-full bg-ls-orange-500" />{cat}
               <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px]">{membres.length}</span>
             </h3>

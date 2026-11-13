@@ -48,7 +48,7 @@ function Chiffres({ b }) {
         const reste = i === cases.length - 1 && v > 0;
         return (
           <div key={l} className={`rounded-2xl px-3 py-2 border min-w-0 ${reste ? "bg-ls-orange-500 border-ls-orange-300 shadow-md" : "bg-white/10 border-white/15"}`}>
-            <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80 leading-tight">{l}</div>
+            <div className="text-[10.5px] font-bold text-white/80 leading-tight">{l}</div>
             <div className="text-base font-black text-white whitespace-nowrap">{f(v)}</div>
           </div>
         );
@@ -90,7 +90,7 @@ function Emargement({ lot, p, session, onFait, onClose, onToast }) {
       <div className="rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white p-3 flex items-center gap-3 shadow-sm">
         <span className="w-11 h-11 rounded-full bg-white/15 border border-white/20 text-sm font-black flex items-center justify-center shrink-0">{initiales(p.nom)}</span>
         <div className="min-w-0 flex-1">
-          <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80">À remettre en main propre</div>
+          <div className="text-[10.5px] font-bold text-white/80">À remettre en main propre</div>
           <div className="text-xl font-black leading-tight">{f(p.aRemettre)}</div>
           <div className="text-[11px] text-white/80">{p.jours} jour{p.jours > 1 ? "s" : ""} : {p.dates.map(jourFr).join(", ")}</div>
         </div>

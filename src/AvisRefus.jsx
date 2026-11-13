@@ -19,12 +19,12 @@ export default function AvisRefus({ message, onClose }) {
           <span className="w-10 h-10 rounded-full bg-red-600 text-white flex items-center justify-center shrink-0"><Icone className="w-5 h-5" /></span>
           <div className="min-w-0">
             <p id="avis-refus-titre" className="font-black text-red-800 text-base">{r.titre}</p>
-            <p className="text-[11px] font-bold uppercase tracking-wide text-red-500">Cela n'a pas été fait</p>
+            <p className="text-[11px] font-bold text-red-500">Cela n'a pas été fait</p>
           </div>
         </div>
         <div className="px-4 py-3 space-y-3 max-h-[60vh] overflow-y-auto">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Pourquoi</p>
+            <p className="text-[11px] font-bold text-slate-400">Pourquoi</p>
             <p className="text-sm font-bold text-slate-900">{r.raison}</p>
           </div>
           {r.details.length > 0 && (
@@ -41,7 +41,7 @@ export default function AvisRefus({ message, onClose }) {
             <div className="rounded-xl bg-ls-blue-50 border border-ls-blue-100 p-3 flex gap-2">
               <Info className="w-4 h-4 text-ls-blue-700 shrink-0 mt-0.5" />
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-ls-blue-700">Que faire</p>
+                <p className="text-[11px] font-bold text-ls-blue-700">Que faire</p>
                 <p className="text-sm text-ls-blue-900">{r.conseil}</p>
               </div>
             </div>

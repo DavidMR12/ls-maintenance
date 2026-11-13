@@ -467,8 +467,8 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
           {contextes.map((c) => <option key={c} value={c}>{c}{ecriture.includes(c) ? " ✎" : ""}</option>)}
         </Select>
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-rose-50 border border-rose-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase text-rose-700">Personnel</div><div className="text-xl font-black text-rose-800">{ici.filter((a) => a.type === "personne").length}</div></div>
-          <div className="rounded-xl bg-ls-blue-50 border border-ls-blue-100 px-3 py-2"><div className="text-[10.5px] font-bold uppercase text-ls-blue-700">Camions et engins</div><div className="text-xl font-black text-ls-blue-800">{ici.filter((a) => a.type === "vehicule").length}</div></div>
+          <div className="rounded-xl bg-rose-50 border border-rose-100 px-3 py-2"><div className="text-[10.5px] font-bold text-rose-700">Personnel</div><div className="text-xl font-black text-rose-800">{ici.filter((a) => a.type === "personne").length}</div></div>
+          <div className="rounded-xl bg-ls-blue-50 border border-ls-blue-100 px-3 py-2"><div className="text-[10.5px] font-bold text-ls-blue-700">Camions et engins</div><div className="text-xl font-black text-ls-blue-800">{ici.filter((a) => a.type === "vehicule").length}</div></div>
         </div>
       </Bloc>
       {peut && (

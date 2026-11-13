@@ -63,7 +63,7 @@ export function Filtres({ v, maj, personnes, personnel, sites, avecSite = true }
 function Legende() {
   return (
     <details className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-      <summary className="cursor-pointer flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-ls-blue-700"><Info className="w-4 h-4 text-ls-orange-500" />Légende des codes</summary>
+      <summary className="cursor-pointer flex items-center gap-1.5 text-xs font-black text-ls-blue-700"><Info className="w-4 h-4 text-ls-orange-500" />Légende des codes</summary>
       <div className="mt-2 flex flex-wrap gap-1.5">{Object.entries(CODES_GRILLE).map(([k, c]) => <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-0.5 pl-0.5 pr-2.5 text-xs font-bold"><BadgeCode c={k} />{c.libelle}</span>)}</div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         <Exemple x={{ c: "J" }}>Planifié par la RH (pas encore pointé)</Exemple>
@@ -129,7 +129,7 @@ export default function GrilleMois({ affichees, plan, jours, semaineAffichee, si
     );
   };
   const corps = groupes.flatMap(([categorie, liste]) => [
-    <tr key={`g-${categorie}`}><td colSpan={jours.length + 3} className="bg-ls-blue-50"><div className="sticky left-0 inline-block px-2 py-1 text-[11px] font-black uppercase tracking-wide text-ls-blue-800">{libelleCategorie(categorie)} · {liste.length}</div></td></tr>,
+    <tr key={`g-${categorie}`}><td colSpan={jours.length + 3} className="bg-ls-blue-50"><div className="sticky left-0 inline-block px-2 py-1 text-[11px] font-black text-ls-blue-800">{libelleCategorie(categorie)} · {liste.length}</div></td></tr>,
     ...liste.map(ligne),
   ]);
   const totalJour = (libelle, valeurs, rouge, fin = ["", ""]) => (

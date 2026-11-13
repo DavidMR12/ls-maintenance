@@ -27,9 +27,9 @@ const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice
 
 
 const BADGES_MDP = {
-  aucun: ["SANS MOT DE PASSE", "bg-slate-100 text-slate-600"],
-  a_definir: ["À ACTIVER PAR LA PERSONNE", "bg-orange-100 text-orange-800"],
-  personnel: ["MOT DE PASSE PERSONNEL", "bg-purple-100 text-purple-800"],
+  aucun: ["Sans mot de passe", "bg-slate-100 text-slate-600"],
+  a_definir: ["À activer par la personne", "bg-orange-100 text-orange-800"],
+  personnel: ["Mot de passe personnel", "bg-purple-100 text-purple-800"],
 };
 /** Même règle que le serveur (functions/mot-de-passe.js, sorteMotDePasse) : rôle Caisse, administratif,
  *  ou accès à un module sensible (RH, responsables du Pointage : `motDePasseRequis`) */
@@ -126,7 +126,7 @@ function NouveauCompte({ onInfo, onErreur, onClose, direction = true }) {
   };
   return (
     <div className="bg-white rounded-2xl p-3 border border-slate-200 border-t-4 border-t-ls-orange-500 shadow-sm space-y-2">
-      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Nouvelle personne</div>
+      <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Nouvelle personne</div>
       <input value={f.nom} onChange={(e) => set("nom", e.target.value)} placeholder="NOM ET PRÉNOMS *" className={champ} />
       <div className="grid grid-cols-2 gap-2">
         <input value={f.poste} onChange={(e) => set("poste", e.target.value)} placeholder="Poste" className={champ} />
@@ -250,7 +250,7 @@ export default function Comptes({ session }) {
       )}
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
-      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Recherche et filtre</div>
+      <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Recherche et filtre</div>
       <Select value={recherche} onChange={(e) => setRecherche(e.target.value)} recherche aria-label="Compte"
         className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 bg-white">
         <option value="">Tous les comptes</option>

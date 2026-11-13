@@ -224,13 +224,13 @@ function BlocContrat({ s, onToast }) {
           <div className="flex flex-wrap items-center gap-2"><span className="px-2.5 py-1 rounded-lg bg-violet-600 text-white text-xs font-black">{TYPES_CONTRAT[k.type] || "Type non précisé"}</span><Etiquette classe={ETATS_CONTRAT[etat].couleur}>{ETATS_CONTRAT[etat].libelle}</Etiquette></div>
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 flex gap-2"><span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE.vert}`}><CalendarCheck className="w-4 h-4" /></span>
-              <div className="min-w-0"><div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Début</div><div className="font-bold text-slate-900">{jourFr(k.debut)}</div></div></div>
+              <div className="min-w-0"><div className="text-[10.5px] font-bold text-slate-500">Début</div><div className="font-bold text-slate-900">{jourFr(k.debut)}</div></div></div>
             <div className={`rounded-xl border px-3 py-2 flex gap-2 ${j != null && j < 0 ? "bg-red-50 border-red-200" : j != null && j <= 30 ? "bg-amber-50 border-amber-200" : "bg-slate-50 border-slate-100"}`}>
               <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${j != null && j < 0 ? TEINTE.rose : TEINTE.ambre}`}><Hourglass className="w-4 h-4" /></span>
-              <div className="min-w-0"><div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Fin</div><div className="font-bold text-slate-900">{k.fin ? jourFr(k.fin) : "Sans fin"}</div>
+              <div className="min-w-0"><div className="text-[10.5px] font-bold text-slate-500">Fin</div><div className="font-bold text-slate-900">{k.fin ? jourFr(k.fin) : "Sans fin"}</div>
                 {k.fin && j != null && <div className={`text-[11px] font-bold ${j < 0 ? "text-red-700" : j <= 30 ? "text-amber-800" : "text-slate-500"}`}>{j >= 0 ? `dans ${j} jour${j > 1 ? "s" : ""}` : `échu depuis ${-j} jour${-j > 1 ? "s" : ""}`}</div>}</div></div>
             {k.fonction && <div className="col-span-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 flex gap-2"><span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE.indigo}`}><Briefcase className="w-4 h-4" /></span>
-              <div className="min-w-0"><div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Fonction au contrat</div><div className="font-bold text-slate-900 break-words">{k.fonction}</div></div></div>}
+              <div className="min-w-0"><div className="text-[10.5px] font-bold text-slate-500">Fonction au contrat</div><div className="font-bold text-slate-900 break-words">{k.fonction}</div></div></div>}
           </div>
           {k.observation && <div className="flex gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900"><AlertTriangle className="w-4 h-4 shrink-0" /><span className="min-w-0">{k.observation}</span></div>}
           <div className="text-[11px] text-slate-500">La Direction et les RH sont prévenus 5 jours avant la fin du contrat.</div>

@@ -316,9 +316,9 @@ function FormTransfert({ rubrique, stocks, sites, onToast }) {
         pastilles={[st && `📦 ${libelleArticle(st)}`, Number(f.quantite) > 0 && `× ${f.quantite}`]}>
         {(f.site || f.siteDestination) && (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <div className="rounded-2xl bg-white/10 border border-white/15 p-2 text-center min-w-0"><div className="text-[10px] uppercase font-bold text-white/70">Départ</div><div className="text-sm font-black break-words">{f.site || "—"}</div></div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-2 text-center min-w-0"><div className="text-[10px] font-bold text-white/70">Départ</div><div className="text-sm font-black break-words">{f.site || "—"}</div></div>
             <ArrowRight className="w-5 h-5 text-white/80" />
-            <div className="rounded-2xl bg-white/10 border border-white/15 p-2 text-center min-w-0"><div className="text-[10px] uppercase font-bold text-white/70">Arrivée</div><div className="text-sm font-black break-words">{f.siteDestination || "—"}</div></div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-2 text-center min-w-0"><div className="text-[10px] font-bold text-white/70">Arrivée</div><div className="text-sm font-black break-words">{f.siteDestination || "—"}</div></div>
           </div>
         )}
       </Banniere>
@@ -379,7 +379,7 @@ function EtatStock({ rubrique, stocks, mouvements, sites, gere, onToast }) {
       <Bandeau>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-white/75">Valeur du stock restant</div>
+            <div className="text-[11px] font-bold text-white/75">Valeur du stock restant</div>
             <div className="text-2xl font-black leading-tight">{fcfa(total)}</div>
             <div className="text-xs text-white/80">{RUBRIQUES[rubrique].libelle} · {site || "tous les sites"}</div>
           </div>

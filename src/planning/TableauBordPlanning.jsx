@@ -18,7 +18,7 @@ const Avatar = ({ nom, className = "" }) => <span className={`w-7 h-7 rounded-fu
 const COLONNES = [["chauffeurs", "Chauffeurs"], ["operateurs", "Opérateurs"], ["mecaniciens", "Mécanicien"], ["superviseurs", "Superviseur"], ["hse", "HSE"]];
 export const Tuile = ({ libelle, valeur, couleur = MARINE, rouge, onClick }) => {
   const contenu = (<>
-    <span className="flex items-center gap-1.5 text-[11px] font-black uppercase text-slate-600"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: couleur }} />{libelle}</span>
+    <span className="flex items-center gap-1.5 text-[11px] font-black text-slate-600"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: couleur }} />{libelle}</span>
     <span className={`text-3xl font-black tabular-nums leading-tight ${rouge ? "text-red-700" : "text-slate-900"}`}>{valeur}</span>
     {onClick && <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-slate-500">Voir la liste <ChevronRight className="w-3 h-3" /></span>}
   </>);
@@ -42,7 +42,7 @@ function DetailTuile({ cle, lignes, jour, onClose, onPersonne, onChauffeur, onCa
       {cle === "nonPlanifies" && lignes.length > 0 && <p className="text-xs text-slate-500">Personnes inscrites au planning sans case remplie ce jour (onglet « Planning du mois »).</p>}
       {[...parSite.entries()].map(([s, l]) => (
         <div key={s} className="space-y-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-black uppercase text-ls-blue-700"><MapPin className="w-3.5 h-3.5 text-ls-orange-500" />{s} <span className="px-1.5 rounded-full bg-ls-blue-50">{l.length}</span></div>
+          <div className="flex items-center gap-1.5 text-[11px] font-black text-ls-blue-700"><MapPin className="w-3.5 h-3.5 text-ls-orange-500" />{s} <span className="px-1.5 rounded-full bg-ls-blue-50">{l.length}</span></div>
           {l.sort((a, b) => a.e.nom.localeCompare(b.e.nom, "fr")).map((x) => camions ? (
             <button key={x.immat} onClick={() => onCamion(x.immat)} className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-left text-[13px] shadow-sm">
               <b className="whitespace-nowrap rounded-lg px-2 py-0.5 text-[11px] text-white flex items-center gap-1" style={{ background: x.horsSite ? ORANGE : VERT }}><Truck className="w-3 h-3" />{x.immat}</b>
@@ -74,7 +74,7 @@ export function FenetreListeTuile({ titre, lignes, unite = "", onLigne, onClose 
       {!lignes.length && <p className="text-sm text-slate-500">Personne.</p>}
       {[...parSite.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([s, l]) => (
         <div key={s} className="space-y-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-black uppercase text-ls-blue-700"><MapPin className="w-3.5 h-3.5 text-ls-orange-500" />{s} <span className="px-1.5 rounded-full bg-ls-blue-50">{l.length}</span></div>
+          <div className="flex items-center gap-1.5 text-[11px] font-black text-ls-blue-700"><MapPin className="w-3.5 h-3.5 text-ls-orange-500" />{s} <span className="px-1.5 rounded-full bg-ls-blue-50">{l.length}</span></div>
           {l.map((x) => (
             <button key={x.cle} onClick={() => onLigne?.(x.cle)} className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-left text-[13px] shadow-sm">
               <Avatar nom={x.nom} />
@@ -103,7 +103,7 @@ function EffectifMinimum({ lignes, jour, onSite }) {
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {[["Parc actif la veille", `${t.camions} camions · ${t.engins} engins`], ["Effectif minimum de la flotte", `${t.minimum} personnes`], ["Planifiés sur ces postes", `${t.planifies} personnes`], ["Postes minimum non couverts", t.totalManque]].map(([l, x], i) => (
           <div key={l} className="rounded-xl border border-slate-200 border-l-[5px] bg-slate-50 px-2.5 py-2" style={{ borderLeftColor: i === 3 && t.totalManque ? ROUGE : MARINE }}>
-            <div className="text-[10.5px] font-black uppercase text-slate-500">{l}</div>
+            <div className="text-[10.5px] font-black text-slate-500">{l}</div>
             <div className={`text-[17px] font-black tabular-nums ${i === 3 && t.totalManque ? "text-red-700" : ""}`}>{x}</div>
           </div>
         ))}
@@ -112,7 +112,7 @@ function EffectifMinimum({ lignes, jour, onSite }) {
       {lignes.length ? (
         <div className="overflow-auto rounded-xl border border-slate-200">
           <table className="w-full min-w-[700px] border-separate border-spacing-0 text-[12.5px]">
-            <thead><tr className="bg-slate-50">{["Site", "Camions veille", "Engins veille", ...COLONNES.map((c) => c[1])].map((x, i) => <th key={x} className={`border-b border-slate-200 px-2 py-1.5 text-[11px] font-black uppercase text-slate-500 ${i ? "text-center" : "text-left"}`}>{x}</th>)}</tr></thead>
+            <thead><tr className="bg-slate-50">{["Site", "Camions veille", "Engins veille", ...COLONNES.map((c) => c[1])].map((x, i) => <th key={x} className={`border-b border-slate-200 px-2 py-1.5 text-[11px] font-black text-slate-500 ${i ? "text-center" : "text-left"}`}>{x}</th>)}</tr></thead>
             <tbody>
               {lignes.map((r) => (
                 <tr key={r.site}>
@@ -184,14 +184,14 @@ export default function TableauBordPlanning({ plan, personnes, jour, sites, flot
             </div>
             {r.chauffeurs.length > 0 && (
               <div className="space-y-1">
-                <div className="text-[11px] font-black uppercase text-slate-500">Chauffeurs ({r.chauffeurs.length})</div>
+                <div className="text-[11px] font-black text-slate-500">Chauffeurs ({r.chauffeurs.length})</div>
                 {r.chauffeurs.slice(0, 12).map(lignesChauffeurs)}
                 {r.chauffeurs.length > 12 && <details><summary className="cursor-pointer text-[12px] font-bold" style={{ color: MARINE }}>+ {r.chauffeurs.length - 12} autre(s) chauffeur(s)</summary><div className="mt-1 space-y-1">{r.chauffeurs.slice(12).map(lignesChauffeurs)}</div></details>}
               </div>
             )}
             {r.agents.length > 0 && (
               <details className="text-[13px]">
-                <summary className="cursor-pointer text-[11px] font-black uppercase text-slate-500">Autres agents ({r.agents.length})</summary>
+                <summary className="cursor-pointer text-[11px] font-black text-slate-500">Autres agents ({r.agents.length})</summary>
                 <div className="mt-1 space-y-1">{r.agents.map(({ e, c }) => <button key={e.cle} onClick={() => onPersonne(e.cle)} className="flex w-full items-center gap-2 text-left"><Avatar nom={e.nom} /><BadgeCode c={c.c} petit /><span className="truncate"><b>{e.nom}</b> · {e.fonction}</span></button>)}</div>
               </details>
             )}
@@ -199,7 +199,7 @@ export default function TableauBordPlanning({ plan, personnes, jour, sites, flot
           </section>
         ))}
       </div>
-      <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Camions hors site ({d.horsSite.length})</h3>
+      <h3 className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Camions hors site ({d.horsSite.length})</h3>
       {d.horsSite.length ? (
         <div className="space-y-1.5">
           {d.horsSite.map((t) => (
@@ -232,7 +232,7 @@ export function FicheChauffeur({ e, plan, personnes, jour, flotte, libelleMois, 
         <div className="min-w-0"><div className="font-black leading-tight break-words">{e.fonction || "—"}</div><div className="flex items-center gap-1 text-xs text-white/80"><MapPin className="w-3 h-3" />{e.site || "aucun site"}</div></div>
       </div>
       <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="flex items-center gap-1 text-[11px] font-black uppercase text-slate-500"><CalendarDays className="w-3.5 h-3.5" />Le {dateLongue(jour)}</div>
+        <div className="flex items-center gap-1 text-[11px] font-black text-slate-500"><CalendarDays className="w-3.5 h-3.5" />Le {dateLongue(jour)}</div>
         {c ? <div className="flex items-center gap-2"><BadgeCode c={c.c} /><b>{CODES_GRILLE[c.c]?.libelle}</b><span>· {siteDeCase(e, c) || "—"}</span></div> : <p className="text-sm text-slate-500">Rien de planifié ce jour.</p>}
         {camion && (
           <button onClick={() => onCamion(camion.immat)} className="flex w-full items-center justify-between rounded-xl p-3 text-left text-white shadow-sm" style={{ background: camion.horsSite ? ORANGE : VERT }}>
@@ -241,9 +241,9 @@ export function FicheChauffeur({ e, plan, personnes, jour, flotte, libelleMois, 
         )}
       </div>
       <div className="grid grid-cols-3 gap-2 text-sm">
-        {[["Jours travaillés", b.travail], ["Jours de repos", b.repos], ["Max d'affilée", `${plusLongueSerie(cases, mois)} / ${MAX_JOURS_AFFILEE}`]].map(([l, x]) => <div key={l} className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2"><div className="text-[10px] font-black uppercase leading-tight text-slate-500">{l}</div><b className="text-lg tabular-nums">{x}</b></div>)}
+        {[["Jours travaillés", b.travail], ["Jours de repos", b.repos], ["Max d'affilée", `${plusLongueSerie(cases, mois)} / ${MAX_JOURS_AFFILEE}`]].map(([l, x]) => <div key={l} className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2"><div className="text-[10px] font-black leading-tight text-slate-500">{l}</div><b className="text-lg tabular-nums">{x}</b></div>)}
       </div>
-      <div className="text-[11px] font-black uppercase text-slate-500">Camions conduits en {libelleMois}</div>
+      <div className="text-[11px] font-black text-slate-500">Camions conduits en {libelleMois}</div>
       {camionsDuChauffeur(plan, e, mois).map((x) => (
         <button key={x.immat} onClick={() => onCamion(x.immat)} className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm shadow-sm">
           <span className="flex items-center gap-1.5"><Truck className="w-4 h-4 text-ls-blue-600" /><b>{x.immat}</b> · {x.jours} jour(s)</span><span className="text-xs text-slate-500">dernier jour : {dateCourte(x.dernier)} ›</span>
@@ -271,7 +271,7 @@ export function FicheCamion({ immat, plan, personnes, jour, flotte, libelleMois,
         <div className="min-w-0"><div className="font-black text-lg leading-tight font-mono">{immat}</div><div className="flex items-center gap-1 text-xs text-white/80"><MapPin className="w-3 h-3" />Site habituel : {habituel || "—"}</div></div>
       </div>
       <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="flex items-center gap-1 text-[11px] font-black uppercase text-slate-500"><CalendarDays className="w-3.5 h-3.5" />Le {dateLongue(jour)}</div>
+        <div className="flex items-center gap-1 text-[11px] font-black text-slate-500"><CalendarDays className="w-3.5 h-3.5" />Le {dateLongue(jour)}</div>
         {ceJour.length ? ceJour.map(({ e, c, site }) => {
           const hors = camions.find((x) => x.e.cle === e.cle)?.camion?.horsSite;
           return (
@@ -283,7 +283,7 @@ export function FicheCamion({ immat, plan, personnes, jour, flotte, libelleMois,
         }) : <p className="text-sm text-slate-500">Aucun chauffeur planifié ce jour.</p>}
         {ceJour.length > 1 && <p className="text-sm font-bold text-red-700 rounded-xl bg-red-50 px-3 py-2 flex items-start gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />Attention : {ceJour.length} chauffeurs sur ce camion le même jour.</p>}
       </div>
-      <div className="text-[11px] font-black uppercase text-slate-500">Historique de {libelleMois}</div>
+      <div className="text-[11px] font-black text-slate-500">Historique de {libelleMois}</div>
       <div className="space-y-1">
         {histo.map(({ jour: j, e, c, site }) => (
           <div key={`${j}-${e.cle}`} className="flex items-center gap-2 text-sm">

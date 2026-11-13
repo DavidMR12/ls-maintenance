@@ -25,7 +25,7 @@ const Liens = ({ liste }) => (liste?.length ? (
 
 const Bloc = ({ titre, couleur, resume, children }) => (
   <div className={`rounded-2xl border border-slate-200 border-l-[5px] ${couleur} bg-white p-3 shadow-sm space-y-2`}>
-    <div className="flex items-baseline justify-between gap-2 flex-wrap"><h3 className="font-black text-sm uppercase">{titre}</h3><span className="text-xs text-slate-600">{resume}</span></div>
+    <div className="flex items-baseline justify-between gap-2 flex-wrap"><h3 className="font-black text-sm ">{titre}</h3><span className="text-xs text-slate-600">{resume}</span></div>
     {children}
   </div>
 );
