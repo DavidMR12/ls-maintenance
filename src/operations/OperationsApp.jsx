@@ -131,29 +131,35 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const retour = () => aller("accueil");
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
-      <EnTeteModule module="OPÉRATIONS" session={session} onMenu={onMenu} largeur="max-w-6xl" titreCompte={`Mon compte — ${session.nom}`}
-        dessous={(
-          <div className="flex flex-wrap items-center gap-2">
-            <Select value={filtre.site} onChange={(e) => setFiltre({ ...filtre, site: e.target.value })} aria-label="Site"
-              className="flex-1 sm:flex-none min-w-0 px-3 py-2 rounded-full bg-white/5 border border-white/25 text-white text-sm font-bold [&>option]:text-slate-900">
-              <option value="">Tous les sites</option>{contextes.map((c) => <option key={c} value={c}>{c}</option>)}
-            </Select>
-            <label className="flex-1 sm:flex-none flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/5 border border-white/25 text-sm font-bold">
-              <CalendarDays className="w-4 h-4 shrink-0" />
-              <Select value={filtre.periode} onChange={(e) => setFiltre({ ...filtre, periode: e.target.value })} aria-label="Période" className="bg-transparent text-white min-w-0 [&>option]:text-slate-900">
-                {Object.entries(PERIODES_ACCUEIL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-              </Select>
-            </label>
-            {filtre.periode === "date" && <input type="date" value={filtre.date || ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setFiltre({ ...filtre, date: e.target.value })}
-              aria-label="Jour" className="px-3 py-2 rounded-full bg-white/5 border border-white/25 text-white text-sm font-bold" />}
-          </div>
-        )}>
+      <EnTeteModule module="OPÉRATIONS" session={session} onMenu={onMenu} largeur="max-w-6xl" titreCompte={`Mon compte — ${session.nom}`}>
         <button onClick={() => aller("alertes")} title="Alertes" className={PASTILLE_CLAIRE}>
           <Bell className="w-4 h-4" />
           {aLire > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center">{aLire}</span>}
         </button>
       </EnTeteModule>
       <main className={`${vue === "accueil" || vue === "tableau" ? "max-w-6xl" : "max-w-3xl"} mx-auto px-4 py-4 space-y-4`}>
+        {/* Filtres hors de l'en-tête, comme le Pointage (demande de David du 13/11/2026) : carte bleue de la période, carte blanche du site */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="relative overflow-clip rounded-3xl bg-gradient-to-br from-ls-blue-900 via-ls-blue-800 to-ls-blue-600 text-white px-4 py-3 shadow-lg flex flex-wrap items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0"><CalendarDays className="w-5 h-5" /></span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] text-white/75 font-semibold">Période affichée</div>
+              <Select value={filtre.periode} onChange={(e) => setFiltre({ ...filtre, periode: e.target.value })} aria-label="Période"
+                className="bg-transparent text-white text-lg font-black min-w-0 [&>option]:text-slate-900">
+                {Object.entries(PERIODES_ACCUEIL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </Select>
+            </div>
+            {filtre.periode === "date" && <input type="date" value={filtre.date || ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setFiltre({ ...filtre, date: e.target.value })}
+              aria-label="Jour" className="px-3 py-2 rounded-xl bg-white/10 border border-white/30 text-white text-sm font-bold [color-scheme:dark]" />}
+          </div>
+          <div className="relative self-center">
+            <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ls-blue-700 fill-ls-blue-100 pointer-events-none z-10" />
+            <Select value={filtre.site} onChange={(e) => setFiltre({ ...filtre, site: e.target.value })} aria-label="Site"
+              className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-12 pr-3 font-bold text-slate-800 shadow-sm">
+              <option value="">Tous les sites</option>{contextes.map((c) => <option key={c} value={c}>{c}</option>)}
+            </Select>
+          </div>
+        </div>
         {!ecriture.length && !peutPreenregistrer(u, cfg) && (
           <div className="rounded-xl border-2 border-slate-200 bg-white p-3 text-sm text-slate-600">Consultation seulement : la saisie est réservée aux rôles Opérations attribués par la Direction.</div>
         )}
