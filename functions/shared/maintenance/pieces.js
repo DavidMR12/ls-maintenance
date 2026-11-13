@@ -91,6 +91,29 @@ export function etapesPour(u, cfgOps = {}) {
 /** Niveau suivant de la demande (ou null après le dernier) */
 export const etapeSuivante = (d) => { const l = etapesDe(d); const i = l.indexOf(d.etape); return i >= 0 && i < l.length - 1 ? l[i + 1] : null; };
 
+/**
+ * Six catégories disjointes de la liste des demandes d'achat (demande de David du 13/11/2026 : « méli-mélo » des
+ * états). Une demande approuvée non payée est « à payer » même si elle est déjà reçue (l'argent reste dû).
+ */
+export const CATEGORIES_DEMANDE = [
+  ["a_valider", "À valider", "#FFC000", "en cours de validation"],
+  ["a_corriger", "À corriger", "#ED7D31", "renvoyées, brouillons"],
+  ["a_payer", "À payer", "#2F75B5", "approuvées, non payées"],
+  ["en_cours", "En cours", "#5B9BD5", "payées : commande, livraison"],
+  ["terminees", "Terminées", "#00B050", "reçues, montées, clôturées"],
+  ["refusees", "Refusées / annulées", "#808080", ""],
+];
+export function categorieDemande(d) {
+  const s = d?.statut;
+  if (s === "refusee" || s === "annulee") return "refusees";
+  if (s === "renvoyee" || s === "brouillon") return "a_corriger";
+  if (s === "a_valider") return "a_valider";
+  if (s === "cloturee") return "terminees";
+  if (!d.paiement) return "a_payer";
+  if (s === "recue" || s === "montee") return "terminees";
+  return "en_cours";
+}
+
 export const libelleStatut = (d) => (d?.statut === "a_valider" ? `À valider par ${ETAPES[d.etape - 1]?.label || "?"}` : STATUTS[d?.statut]?.nom || d?.statut);
 export const estOuverte = (d) => !["refusee", "annulee", "cloturee", "brouillon"].includes(d?.statut);
 

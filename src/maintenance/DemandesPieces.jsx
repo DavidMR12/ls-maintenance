@@ -28,7 +28,7 @@ import Scanner, { lireQr } from "../qr/Scanner";
 import { SYSTEMES } from "../../functions/shared/maintenance/etats.js";
 import {
   lignesARegulariser, ecartsOuverts, etapesPour, etapesDe, TYPES_DEMANDE, MODES_REGLEMENT, estModeWave, estPrestation,
-  ORIGINES, NATURES, URGENCES, UNITES, FAMILLES_PIECES, ETAPES, STATUTS, libelleStatut, peutDecider, controlerSoumission, doublonsPieces,
+  ORIGINES, NATURES, URGENCES, UNITES, FAMILLES_PIECES, ETAPES, STATUTS, libelleStatut, CATEGORIES_DEMANDE, categorieDemande, peutDecider, controlerSoumission, doublonsPieces,
   totalLigne, totalDemande, estOuverte, visasValables, devisFourni, nettoyerLigne, chauffeursDe,
   stockDisponible, reachats, reachatRecent, troisiemeAchat, texteReachat, refExigee, libelleMateriel, materielsDe,
 } from "../../functions/shared/maintenance/pieces.js";
@@ -114,6 +114,8 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   const { gabarits } = useGabarits();
   const materiels = useMateriels();
   const [onglet, setOnglet] = useVuePersistante("mnt-demandes", "moi");
+  // Bouton d'état choisi (demande de David du 13/11/2026) : la liste ne montre que ses demandes
+  const [etat, setEtat] = useState("");
   // Deux options séparées (note du SAF du 20/10/2026) : achats de pièces / règlements de prestations
   const [type, setType] = useState(preset?.typeDemande === "prestation" ? "prestation" : "pieces");
   const [form, setForm] = useState(preset ? { ...preset } : null);
@@ -129,7 +131,9 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   const aMoi = demandesType.filter((d) => peutDecider(d, session));
   // Urgentes et critiques d'abord (même circuit complet, sans plafond : réponse de David du 17/10/2026)
   const rangUrgence = (d) => ({ critique: 0, urgente: 1 }[d.urgence] ?? 2);
-  const liste = (onglet === "moi" ? aMoi : onglet === "mes" ? demandesType.filter((d) => d.demandeur?.uid === session.uid) : demandesType)
+  const base = onglet === "mes" ? demandesType.filter((d) => d.demandeur?.uid === session.uid) : demandesType;
+  const parEtat = (k) => base.filter((d) => categorieDemande(d) === k);
+  const liste = (onglet === "moi" ? aMoi : etat ? parEtat(etat) : base)
     // SAF, 23/10/2026 : la plus récente d'abord (date de création) ; à valider par moi : urgences d'abord
     .sort((a, b) => (onglet === "moi" ? rangUrgence(a) - rangUrgence(b) : 0) || (b.creeLe || b.soumiseLe || b.at || 0) - (a.creeLe || a.soumiseLe || a.at || 0));
   const fiche = ouverte && demandes.find((d) => d.id === ouverte);
@@ -165,20 +169,24 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {[["À valider par moi", aMoi.length, "bg-emerald-400", () => setOnglet("moi")],
-            ["En validation", demandesType.filter((d) => d.statut === "a_valider").length, "bg-amber-400", () => setOnglet("toutes")],
-            ["Approuvées", demandesType.filter((d) => ["approuvee", "commandee", "en_livraison", "recue_partielle"].includes(d.statut)).length, "bg-sky-300", () => setOnglet("toutes"), "à payer / en cours"],
-            ["Renvoyées / refusées", demandesType.filter((d) => ["renvoyee", "refusee"].includes(d.statut)).length, "bg-red-400", () => setOnglet("toutes")]].map(([l, n, point, f, sous]) => (
-            <button key={l} onClick={f} className={`text-left rounded-2xl p-3 border min-w-0 hover:bg-white/15 ${l === "À valider par moi" && n ? "bg-ls-orange-500 border-ls-orange-300 shadow-md" : "bg-white/10 border-white/15"}`}>
-              <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide text-white/85 leading-tight"><span className={`w-2 h-2 rounded-full shrink-0 ${point}`} />{l}</div>
-              <div className="text-2xl font-black leading-tight">{n}</div>
-              {sous && <div className="text-[11px] text-white/75 leading-tight">{sous}</div>}
-            </button>
-          ))}
+        {/* Six boutons disjoints : chacun n'ouvre que ses demandes (dans « Mes demandes » ou dans « Toutes ») */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {CATEGORIES_DEMANDE.map(([k, l, couleur, sous]) => {
+            const actif = onglet !== "moi" && etat === k;
+            return (
+              <button key={k} onClick={() => { if (onglet === "moi") setOnglet("toutes"); setEtat(actif ? "" : k); }}
+                className={`text-left rounded-2xl p-3 border-2 min-w-0 transition-colors ${actif ? "bg-white text-slate-900 shadow-md" : "bg-white/10 border-white/15 hover:bg-white/15"}`}
+                style={actif ? { borderColor: couleur } : undefined}>
+                <div className={`flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide leading-tight ${actif ? "text-slate-700" : "text-white/85"}`}><span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: couleur }} />{l}</div>
+                <div className="text-2xl font-black leading-tight">{parEtat(k).length}</div>
+                <div className={`text-[11px] leading-tight ${actif ? "text-slate-500" : "text-white/75"}`}>{sous || " "}</div>
+              </button>
+            );
+          })}
         </div>
       </Bandeau>
-      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />{onglet === "moi" ? "À approuver par moi" : onglet === "mes" ? "Mes demandes" : "Toutes les demandes"}<span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]">{liste.length}</span></div>
+      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500" />{onglet === "moi" ? "À approuver par moi" : onglet === "mes" ? "Mes demandes" : "Toutes les demandes"}{onglet !== "moi" && etat ? ` · ${CATEGORIES_DEMANDE.find(([k]) => k === etat)?.[1]}` : ""}<span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]">{liste.length}</span>
+        {onglet !== "moi" && etat && <button onClick={() => setEtat("")} className="ml-auto normal-case tracking-normal px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs font-bold">Tout afficher</button>}</div>
       <div className="space-y-2">
         {liste.map((d) => <CarteAchat key={d.id} d={d} session={session} onOuvrir={() => setOuverte(d.id)} />)}
         {!liste.length && <p className="text-sm text-slate-500 bg-white rounded-2xl border-2 border-dashed border-slate-200 p-8 text-center">{onglet === "moi" ? "Rien à valider pour vous en ce moment." : "Aucune demande."}</p>}
