@@ -78,6 +78,11 @@ export function ValeurAjustee({ children, className = "" }) {
  * fond à droite qui s'efface vers la gauche, pastille ronde dans un halo blanc, titre et description, action à droite.
  * Le décor est dans sa propre couche découpée : rien d'autre n'est coupé (un menu de `Select` dans `action` reste visible).
  */
+const ACTION_LARGE = [
+  "w-full",
+  "[&>button]:w-full [&>button]:justify-center [&>button]:py-3.5 [&>button]:rounded-2xl [&>button]:text-sm [&>button]:font-black [&>button]:shadow-md",
+  "[&>div]:w-full [&>div]:gap-2 [&>div>button]:flex-1 [&>div>button]:justify-center [&>div>button]:py-3.5 [&>div>button]:rounded-2xl [&>div>button]:text-sm [&>div>button]:font-black [&>div>button]:shadow-md",
+].join(" ");
 export function EnTetePage({ Icone, titre, sousTitre, action = null }) {
   const bande = (
     <div className="relative flex-1 min-w-0 rounded-3xl px-3 py-3 min-h-[84px] sm:min-h-[104px] flex items-center">
@@ -95,9 +100,14 @@ export function EnTetePage({ Icone, titre, sousTitre, action = null }) {
       </div>
     </div>
   );
-  // Bouton (« Nouveau », export…) jamais posé sur le camion : en dessous à droite, sur téléphone comme sur ordinateur, pour
-  // que la bande ait partout la même largeur (demandes de David du 13/11/2026)
-  return action ? <div className="flex flex-col gap-2">{bande}<div className="self-end">{action}</div></div> : bande;
+  // Bouton (« Nouveau », export…) jamais posé sur le camion : sous la bande, en bouton large sur toute la largeur comme le
+  // « Nouvelle saisie » de la Maintenance (demandes de David du 13/11/2026). Plusieurs boutons : côte à côte, à parts égales.
+  return action ? (
+    <div className="flex flex-col gap-2">
+      {bande}
+      <div className={ACTION_LARGE}>{action}</div>
+    </div>
+  ) : bande;
 }
 
 /** Bandeau bleu des chiffres clés (dégradé, coins arrondis) */

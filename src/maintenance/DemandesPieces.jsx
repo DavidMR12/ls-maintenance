@@ -145,7 +145,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
       {/* Habillage du 09/11/2026 : en-tête de page, bandeau des chiffres, onglets en segments (mêmes données et filtres) */}
       <EnTetePage Icone={ShoppingCart} titre="Demandes d'achat" sousTitre="Pièces, pneus, consommables, outillage"
         action={<div className="flex gap-1.5 shrink-0">
-          <button onClick={() => setReferentiel(true)} title="Référentiel des pièces" className="px-2.5 sm:px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-ls-blue-800 text-sm font-bold flex items-center gap-1.5 shadow-sm"><BookOpen className="w-4 h-4" /><span className="hidden sm:inline">Référentiel des pièces</span></button>
+          <button onClick={() => setReferentiel(true)} title="Référentiel des pièces" className="px-2.5 sm:px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-ls-blue-800 text-sm font-bold flex items-center gap-1.5 shadow-sm"><BookOpen className="w-4 h-4" /><span>Référentiel<span className="hidden sm:inline"> des pièces</span></span></button>
           <button onClick={() => setForm({ typeDemande: "pieces" })} className="px-3.5 py-2.5 rounded-xl bg-ls-orange-500 hover:bg-ls-orange-600 text-white text-sm font-black flex items-center gap-1.5 shadow-md"><Plus className="w-4 h-4" /> Nouvelle</button>
         </div>} />
       <div className="flex items-center gap-2.5 rounded-2xl bg-amber-50 border border-amber-200 px-3 py-2">
