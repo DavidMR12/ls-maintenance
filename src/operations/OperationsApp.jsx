@@ -140,17 +140,18 @@ export default function OperationsApp({ session, onMenu, onToast }) {
       <main className={`${vue === "accueil" || vue === "tableau" ? "max-w-6xl" : "max-w-3xl"} mx-auto px-4 py-4 space-y-4`}>
         {/* Filtres hors de l'en-tête, comme le Pointage (demande de David du 13/11/2026) : carte bleue de la période, carte blanche du site */}
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="relative overflow-clip rounded-3xl bg-gradient-to-br from-ls-blue-900 via-ls-blue-800 to-ls-blue-600 text-white px-4 py-3 shadow-lg flex flex-wrap items-center gap-3">
+          <div className="relative z-20 rounded-3xl bg-gradient-to-br from-ls-blue-900 via-ls-blue-800 to-ls-blue-600 text-white px-4 py-3 shadow-lg flex flex-wrap items-center gap-3">
             <span className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0"><CalendarDays className="w-5 h-5" /></span>
             <div className="min-w-0 flex-1">
               <div className="text-[11px] text-white/75 font-semibold">Période affichée</div>
-              <Select value={filtre.periode} onChange={(e) => setFiltre({ ...filtre, periode: e.target.value })} aria-label="Période"
+              <Select value={filtre.periode} aria-label="Période"
+                onChange={(e) => setFiltre({ ...filtre, periode: e.target.value, ...(e.target.value === "date" && !filtre.date ? { date: new Date().toISOString().slice(0, 10) } : {}) })}
                 className="bg-transparent text-white text-lg font-black min-w-0 [&>option]:text-slate-900">
                 {Object.entries(PERIODES_ACCUEIL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </Select>
             </div>
             {filtre.periode === "date" && <input type="date" value={filtre.date || ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setFiltre({ ...filtre, date: e.target.value })}
-              aria-label="Jour" className="px-3 py-2 rounded-xl bg-white/10 border border-white/30 text-white text-sm font-bold [color-scheme:dark]" />}
+              aria-label="Jour" className="basis-full w-full px-3 py-2.5 rounded-xl bg-white/10 border border-white/30 text-white text-base font-bold [color-scheme:dark]" />}
           </div>
           <div className="relative self-center">
             <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ls-blue-700 fill-ls-blue-100 pointer-events-none z-10" />
