@@ -95,9 +95,9 @@ export function EnTetePage({ Icone, titre, sousTitre, action = null }) {
       </div>
     </div>
   );
-  // Bouton (« Nouveau », export…) jamais posé sur le camion (signalement de David du 13/11/2026) : à côté de la bande sur
-  // ordinateur, en dessous à droite sur téléphone (la bande garde toute la largeur)
-  return action ? <div className="flex flex-col sm:flex-row sm:items-center gap-2">{bande}<div className="shrink-0 self-end sm:self-auto">{action}</div></div> : bande;
+  // Bouton (« Nouveau », export…) jamais posé sur le camion : en dessous à droite, sur téléphone comme sur ordinateur, pour
+  // que la bande ait partout la même largeur (demandes de David du 13/11/2026)
+  return action ? <div className="flex flex-col gap-2">{bande}<div className="self-end">{action}</div></div> : bande;
 }
 
 /** Bandeau bleu des chiffres clés (dégradé, coins arrondis) */
