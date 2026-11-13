@@ -80,6 +80,8 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
   // Une pastille par camion et par personne au lieu d'une longue phrase (demande de David du 13/11/2026)
   const posteDe = (n) => (personnes || []).find((p) => String(p?.nom || "").trim().toUpperCase() === String(n || "").trim().toUpperCase())?.poste;
   const pastillesCamions = listeCamions(d).map((c) => (getEngin(c) ? { titre: c, sous: getEngin(c).marque, Icone: Truck } : { titre: /^[A-Z\s]+$/.test(c) && !/\d/.test(c) ? enPhrase(c) : c, Icone: Truck }));
+  const dejaListes = new Set(chauffeurs.map((n) => String(n).trim().toUpperCase()));
+  const autresBeneficiaires = (d.beneficiaires || []).filter((n) => !dejaListes.has(String(n).trim().toUpperCase()));
   const pastillesChauffeurs = chauffeurs.map((n) => pastillePersonne(n, posteDe(n), /^hse\b/i.test(String(d.service || "").trim()) ? User : UserCheck));
   // Habillage de la fiche (v293, demande de David du 10/11/2026) : icône de la nature et avancement (circuit, paiement, reçu, justificatif)
   const IconeNature = iconeNature(t.icon);
@@ -88,7 +90,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
   // Icône de couleur devant chaque information (v284, demande de David du 10/11/2026)
   const I = (Icone, teinte) => ({ Icone, classe: TEINTES_ETAPES[teinte] });
   const info = [
-    ["Bénéficiaire", d.benef, I(User, "sarcelle")], ["Numéro Wave", d.wave || ((d.lignes || []).some((l) => l.wave) ? "sur chaque ligne" : "—"), I(Smartphone, "ciel")],
+    ["Bénéficiaire global", d.benef, I(User, "sarcelle")], ["Numéro Wave", d.wave || ((d.lignes || []).some((l) => l.wave) ? "sur chaque ligne" : "—"), I(Smartphone, "ciel")],
     ["Exécutant du paiement", d.executantNom || "—", I(UserCheck, "vert")], ["Mode", d.mode || "—", I(Wallet, "violet")],
     ["Demande formulée par", d.demandeur?.nom || "—", I(User, "ardoise")], ["Service · poste", `${d.service} · ${d.poste || t.poste}`, I(Layers, "indigo")],
     ["Camion(s) / engin(s)", pastillesCamions.length ? <ListePastilles elements={pastillesCamions} /> : "—", { ...I(Truck, "bleu"), large: pastillesCamions.length > 1 }], ["Palier", d.palier || "", I(Flag, "ambre")],
@@ -330,12 +332,10 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
       <Carte titre="Informations" Icone={ClipboardList} classe={TEINTES_ETAPES.bleu}>
         <GrilleInfos items={info} />
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 empty:hidden">
-          {d.beneficiaires?.length > 0 && (
+          {autresBeneficiaires.length > 0 && (
             <div className="col-span-2">
-              <dt className="text-[11px] font-bold text-slate-500">Bénéficiaires des rations ({d.beneficiaires.length})</dt>
-              <dd className="flex flex-wrap gap-1.5 mt-1">
-                {d.beneficiaires.map((n) => <span key={n} className="px-2 py-0.5 rounded-full bg-ls-blue-50 text-ls-blue-800 text-xs font-bold">{n}</span>)}
-              </dd>
+              <dt className="text-[11px] font-bold text-slate-500">{chauffeurs.length ? "Autres bénéficiaires des rations" : "Bénéficiaires des rations"} ({autresBeneficiaires.length})</dt>
+              <dd><ListePastilles elements={autresBeneficiaires.map((n) => pastillePersonne(n, posteDe(n), User))} /></dd>
             </div>
           )}
           {d.obs && <div className="col-span-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2"><dt className="text-[10.5px] font-bold text-amber-800">Observations</dt><dd className="text-sm text-slate-900 whitespace-pre-wrap">{d.obs}</dd></div>}

@@ -172,7 +172,7 @@ function Recapitulatif({ v, t, sorte, nbPhotos, config, onAller }) {
     { e: 2, Icone: ListChecks, teinte: "orange", lib: sorte === "ration" ? "Personnes" : sorte === "route" ? "Trajets" : "Lignes", val: nbLignes ? `${nbLignes} ligne${nbLignes > 1 ? "s" : ""} · ${formatF(v.montant)}` : "" },
     { e: 3, Icone: Store, teinte: "orange", lib: "Fournisseur / prestataire", val: v.fournisseur },
     { e: 3, Icone: iconeMode(v.mode), teinte: "vert", lib: "Mode de paiement", val: v.mode },
-    { e: 3, Icone: HandCoins, teinte: "vert", lib: "Bénéficiaire", val: v.benef },
+    { e: 3, Icone: HandCoins, teinte: "vert", lib: "Bénéficiaire global", val: v.benef },
     { e: 3, Icone: Wallet, teinte: "sarcelle", lib: "Exécutant du paiement", val: v.executantNom },
     { e: 3, Icone: UserRound, teinte: "indigo", lib: "Demande formulée par", val: v.demandeurNom },
     { e: 3, Icone: Camera, teinte: "ciel", lib: "Photos justificatives", val: nbPhotos ? `${nbPhotos} photo${nbPhotos > 1 ? "s" : ""}` : "Aucune" },
@@ -753,7 +753,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               Bénéficiaires : les <b>{(v.groupe || []).length}</b> personne(s) du paiement groupé (partie 2), avec leur numéro.
             </p>
           ) : (<>
-          <Champ label="Bénéficiaire (personne qui reçoit les fonds)" requis icone={HandCoins} teinte="vert" manque={manque(3, /personne autorisée/)}>
+          <Champ label="Bénéficiaire global (personne qui reçoit les fonds)" requis icone={HandCoins} teinte="vert" manque={manque(3, /personne autorisée/)}>
             <ChoixUnique valeur={f.benef} options={optionsPersonnes} vide="Choisir la personne" libelleAutre="Autre personne (nom et prénom)"
               onChange={(n) => set("benef", n)} />
           </Champ>
