@@ -82,6 +82,7 @@ export function BarreBas({ items, large = false, z = "z-30", pastille = false })
               </span>
               <span className="leading-tight text-center">{libelle}</span>
             </button>
+            {actif && <span aria-hidden className="block mx-auto -mt-1 w-10 h-1 rounded-full bg-ls-orange-500 relative" />}
           </span>
         ))}
       </div>

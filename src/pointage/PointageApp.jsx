@@ -13,8 +13,8 @@ import { suivreConfigRH } from "../rh/rh-service";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search,
-  Truck, HardHat, Clock, Shuffle, Gauge, MessageSquare, ArrowRightLeft, CalendarDays, ChevronLeft, ChevronRight, ChevronDown, BarChart3,
-  CheckCircle2, AlertCircle, Crosshair, SlidersHorizontal, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save,
+  Truck, HardHat, Clock, Shuffle, Gauge, MessageSquare, ArrowRightLeft, CalendarDays, ChevronLeft, ChevronRight, ChevronDown,
+  CheckCircle2, AlertCircle, SlidersHorizontal, Headphones, ClipboardCheck, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save,
 } from "lucide-react";
 import { Bandeau, ChiffreBandeau } from "../habillage";
 import { CaseConfirmation } from "../hse/habillageHse";
@@ -132,22 +132,25 @@ export default function PointageApp({ session, onMenu, onToast }) {
   }
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
-      {/* Habillage du 13/11/2026 (maquette de David) : en-tete bleu nuit arrondi, compte en pastille */}
-      <header className="bg-gradient-to-br from-[#0B1E45] via-ls-blue-900 to-ls-blue-700 text-white shadow-lg sticky top-0 z-30 rounded-b-[1.75rem]">
-        <div className="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-12 h-12 rounded-2xl bg-white flex items-center justify-center shadow-md shrink-0 p-1.5"><Logo size={34} /></div>
+      {/* Habillage du 13/11/2026 (2e maquette de David) : en-tete bleu nuit arrondi, trait orange, compte en pastille */}
+      <header className="relative overflow-clip bg-gradient-to-br from-[#0B1E45] via-ls-blue-900 to-ls-blue-800 text-white shadow-lg sticky top-0 z-30 rounded-b-[1.75rem]">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="shrink-0 drop-shadow"><Logo size={34} /></span>
+            <span aria-hidden className="w-px h-8 bg-white/30 shrink-0" />
             <div className="min-w-0">
-              <div className="font-black text-base min-[400px]:text-lg tracking-tight leading-tight whitespace-nowrap">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
-              <div className="text-white/70 text-[10px] font-bold tracking-[0.35em] leading-tight">POINTAGE</div>
+              <div className="font-black text-base tracking-tight leading-tight whitespace-nowrap">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
+              <div className="text-white/75 text-[10px] font-semibold tracking-[0.35em] leading-tight">POINTAGE</div>
             </div>
-            <span aria-hidden className="hidden sm:block w-px h-9 bg-white/25 ml-2" />
           </div>
           <button onClick={onMenu} title="Mon compte"
-            className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/10 text-xs sm:text-sm font-bold uppercase tracking-wide border border-white/30 max-w-[48vw]">
-            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
+            className="flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-sm border border-white/25 max-w-[52vw]">
+            {session.support ? <Headphones className="w-4 h-4 shrink-0" /> : <User className="w-4 h-4 shrink-0" />}
+            <span className="truncate">{nomAffiche(session.nom)}</span>
+            <ChevronRight className="w-4 h-4 text-white/70 shrink-0" />
           </button>
         </div>
+        <span aria-hidden className="pointer-events-none absolute -bottom-4 -right-6 w-1/2 h-8 rounded-[100%] border-t-[3px] border-ls-orange-500 -rotate-[4deg]" />
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
@@ -191,22 +194,20 @@ const PAGES_POINTAGE = {
   rations: { Icone: Coins, titre: "Rations", sousTitre: "Droits du jour, lots à payer et remise sur site" },
   reglages: { Icone: Settings, titre: "Réglages du pointage", sousTitre: "Mise en service, heures et personnes attendues" },
 };
-/** En-tete de page du Pointage (maquette du 13/11/2026) : grande pastille ronde soulignee d'orange, illustration discrete */
+/** Nom en majuscule initiale (« SUPPORT TECHNIQUE » → « Support Technique ») pour la pastille du compte */
+const nomAffiche = (n) => String(n || "").toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (x) => x.toUpperCase());
+/** En-tete de page du Pointage (2e maquette du 13/11/2026) : pastille ronde dans un halo blanc, camion en filigrane */
 function EnTetePointage({ Icone, titre, sousTitre }) {
   return (
-    <div className="flex items-center gap-3.5 pt-1">
-      <span className="w-14 h-14 rounded-full bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center shrink-0 shadow-[0_5px_0_-1px_#E97A28,0_8px_16px_rgba(30,77,139,0.25)]">
-        <Icone className="w-7 h-7" />
+    <div className="relative flex items-center gap-3 pt-1">
+      <Truck aria-hidden className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 w-20 h-20 text-ls-blue-100 hidden min-[460px]:block" strokeWidth={1.25} />
+      <span className="relative w-14 h-14 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
+        <span className="w-11 h-11 rounded-full bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white flex items-center justify-center"><Icone className="w-5 h-5" /></span>
       </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-2xl sm:text-3xl font-black text-[#0B1E45] leading-tight">{titre}</h2>
-        {sousTitre && <p className="text-xs sm:text-sm text-slate-600">{sousTitre}</p>}
+      <div className="relative min-w-0 flex-1 min-[460px]:pr-24">
+        <h2 className="text-xl font-black text-[#0B1E45] leading-tight">{titre}</h2>
+        {sousTitre && <p className="text-xs text-slate-600">{sousTitre}</p>}
       </div>
-      <span aria-hidden className="relative w-16 h-14 shrink-0 hidden min-[360px]:block">
-        <Users className="absolute left-0 bottom-0 w-11 h-11 text-ls-blue-200" strokeWidth={2.5} />
-        <Users className="absolute right-0 bottom-1 w-9 h-9 text-ls-blue-300" strokeWidth={2.5} />
-        <MapPin className="absolute right-0 -top-1 w-7 h-7 text-ls-blue-500 fill-ls-blue-100" />
-      </span>
     </div>
   );
 }
@@ -785,30 +786,31 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
           <p className="text-[11px] text-slate-500">Alerte seulement : aucune affectation n'est bloquée. Un repos confirmé remet le compteur à zéro. « Au moins » : historique incomplet.</p>
         </Carte>
       )}
-      {/* Carte du jour (maquette du 13/11/2026) : la date s'ouvre en calendrier, fleches rondes */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B1E45] via-ls-blue-900 to-ls-blue-700 text-white p-4 shadow-lg space-y-3">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <span className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-ls-blue-500 to-ls-blue-600 flex items-center justify-center shrink-0 shadow-md"><CalendarDays className="w-6 h-6 sm:w-7 sm:h-7" /></span>
-          <span aria-hidden className="w-px h-10 bg-white/20 shrink-0 hidden min-[400px]:block" />
-          <label className="relative min-w-0 flex-1 cursor-pointer">
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-white/70">Jour affiché</span>
-            <span className="flex items-center gap-1 text-xl sm:text-2xl font-black leading-tight whitespace-nowrap">{dateFr(date)}<ChevronDown className="w-5 h-5 text-white/80 shrink-0" /></span>
-            <input type="date" value={date} max={aujourdhui} onChange={(e) => e.target.value && setDate(e.target.value > aujourdhui ? aujourdhui : e.target.value)}
-              aria-label="Jour affiché" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-          </label>
-          <button type="button" onClick={() => decaler(-1)} aria-label="Jour précédent" className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-ls-blue-800 border border-white/15 hover:bg-ls-blue-700 text-white flex items-center justify-center shrink-0"><ChevronLeft className="w-5 h-5" /></button>
-          <button type="button" onClick={() => decaler(1)} disabled={!passe} aria-label="Jour suivant" className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-ls-orange-500 hover:bg-ls-orange-600 text-white flex items-center justify-center shrink-0 shadow-md disabled:opacity-35"><ChevronRight className="w-5 h-5" /></button>
+      {/* Carte du jour (2e maquette du 13/11/2026) : date → calendrier ; précédent, Aujourd'hui, suivant */}
+      <div className="relative overflow-clip rounded-3xl bg-gradient-to-br from-ls-blue-900 via-ls-blue-800 to-ls-blue-600 text-white p-3.5 shadow-lg space-y-2.5">
+        <span aria-hidden className="pointer-events-none absolute -bottom-10 -right-10 w-48 h-24 rounded-[100%] bg-white/10" />
+        <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-ls-blue-500 to-ls-blue-600 border border-white/20 flex items-center justify-center shrink-0 shadow-md"><CalendarDays className="w-5 h-5" /></span>
+            <label className="relative min-w-0 cursor-pointer">
+              <span className="block text-[11px] text-white/75">Jour affiché</span>
+              <span className="flex items-center gap-1 text-lg font-black leading-tight whitespace-nowrap">{dateFr(date)}<ChevronDown className="w-4 h-4 text-white/80 shrink-0" /></span>
+              <input type="date" value={date} max={aujourdhui} onChange={(e) => e.target.value && setDate(e.target.value > aujourdhui ? aujourdhui : e.target.value)}
+                aria-label="Jour affiché" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+            </label>
+          </div>
+          <div className="flex items-center gap-1.5 ml-auto">
+            <button type="button" onClick={() => decaler(-1)} aria-label="Jour précédent" className="w-9 h-9 rounded-xl border border-white/30 bg-white/5 hover:bg-white/15 flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
+            <button type="button" onClick={() => setDate(aujourdhui)} disabled={!passe} aria-label="Aujourd'hui" title="Aujourd'hui" className="h-9 px-2.5 min-[420px]:px-3 rounded-xl border border-white/30 bg-white/5 hover:bg-white/15 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"><CalendarCheck className="w-4 h-4" /><span className="hidden min-[420px]:inline">Aujourd'hui</span></button>
+            <button type="button" onClick={() => decaler(1)} disabled={!passe} aria-label="Jour suivant" className="w-9 h-9 rounded-xl border border-white/30 bg-white/5 hover:bg-white/15 flex items-center justify-center disabled:opacity-35"><ChevronRight className="w-4 h-4" /></button>
+          </div>
         </div>
         {passe && (
-          <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-3">
-            <p className="flex items-start gap-2 text-xs text-white/85 min-w-0">
-              <Clock className="w-4 h-4 shrink-0 mt-px" />
-              <span>{fermerVeille ? `Hier : vous pouvez fermer les fins de service (service de nuit) jusqu'à ${HEURE_LIMITE_VEILLE} h, et confirmer les journées.` : "Jour passé : consultation et confirmation des journées. Le pointage du matin se fait le jour même."}</span>
-            </p>
-            <button type="button" onClick={() => setDate(aujourdhui)} className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-white text-[#0B1E45] text-xs font-bold shadow-sm"><CalendarCheck className="w-4 h-4" /> Aujourd'hui</button>
-          </div>
+          <p className="relative flex items-start gap-2 text-xs text-white/85 border-t border-white/10 pt-2.5">
+            <Clock className="w-4 h-4 shrink-0 mt-px" />
+            <span>{fermerVeille ? `Hier : vous pouvez fermer les fins de service (service de nuit) jusqu'à ${HEURE_LIMITE_VEILLE} h, et confirmer les journées.` : "Jour passé : consultation et confirmation des journées. Le pointage du matin se fait le jour même."}</span>
+          </p>
         )}
-        <span aria-hidden className="absolute -bottom-6 left-[30%] w-[60%] h-8 rounded-[100%] border-t-4 border-ls-orange-500/80 pointer-events-none" />
       </div>
       {!lecture && !passe && aFermer.length > 0 && (
         <Carte titre={`Fins de service du ${dateFr(veille)} à fermer (${aFermer.length})`}>
@@ -831,56 +833,61 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
         </div>
       )}
       <div className="relative" id="filtre-site-pointage">
-      <Users className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ls-blue-700 pointer-events-none z-10" />
+      <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ls-blue-700 fill-ls-blue-100 pointer-events-none z-10" />
       <Select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} className={`${classeChamp} !rounded-2xl !py-3 !pl-12 font-bold text-slate-800 shadow-sm`} aria-label="Site">
         <option value="">Tous les sites ({participants.length - conges.length} personnes attendues)</option>
         {sitesDuJour.map((s) => <option key={s} value={s}>{s} ({(jours || []).filter((j) => j.site === s).length})</option>)}
         <option value="__aucun">Pas encore déclaré</option>
       </Select>
       </div>
-      {/* Chiffres du jour (maquette du 13/11/2026) */}
-      <section className="rounded-3xl bg-white border border-slate-200 shadow-sm p-3.5 space-y-3">
-        <div className="flex items-center gap-2.5">
-          <BarChart3 className="w-6 h-6 text-ls-blue-700 shrink-0" />
-          <h3 className="flex-1 min-w-0 text-sm sm:text-base font-black uppercase text-[#0B1E45] truncate">{filtreSite && filtreSite !== "__aucun" ? filtreSite : "Pointage"} – {dateFr(date)}</h3>
-          <span className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${passe ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-800"}`}>
-            {passe ? <Clock className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4 text-emerald-600" />}{passe ? "Jour passé" : "En cours"}
-          </span>
-        </div>
-        <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center">
-          {[["Attendues", b.attendus, Users, "text-[#0B1E45]", "text-ls-blue-700", "bg-ls-blue-50/70 border-ls-blue-200", "bg-ls-blue-600"],
-            ["Déclarées", b.declares, ArrowRightLeft, "text-amber-700", "text-amber-500", "bg-amber-50 border-amber-200", "bg-amber-400"],
-            ["Confirmées", b.valides, CheckCircle2, "text-emerald-700", "text-emerald-600", "bg-emerald-50/70 border-emerald-200", "bg-emerald-500"],
-            ["Manquants", b.manquants, AlertCircle, "text-red-700", "text-red-600", "bg-red-50 border-red-200", "bg-red-500"]].map(([l, n, I, c, ci, fond, trait]) => (
-            <div key={l} className={`rounded-2xl border px-1 pt-2 pb-2.5 flex flex-col items-center gap-0.5 min-w-0 ${fond}`}>
-              <I className={`w-5 h-5 sm:w-6 sm:h-6 ${ci}`} />
-              <div className={`text-2xl sm:text-3xl font-black leading-tight ${c}`}>{n}</div>
-              <div className="text-[10px] sm:text-xs font-bold text-slate-700 truncate max-w-full">{l}</div>
-              <span className={`mt-1 w-8 sm:w-12 h-1 rounded-full ${trait}`} />
-            </div>
-          ))}
-        </div>
-        {b.attendus > 0 && (
-          <div className="flex h-2.5 rounded-full overflow-hidden bg-slate-100" title="Confirmées, déclarées, manquants">
-            <span className="bg-emerald-500" style={{ width: `${(b.valides / b.attendus) * 100}%` }} />
-            <span className="bg-amber-400" style={{ width: `${(Math.max(0, b.declares - b.valides) / b.attendus) * 100}%` }} />
+      {/* Chiffres du jour (2e maquette du 13/11/2026) : quatre tuiles, puis l'avancement en anneau */}
+      {filtreSite && filtreSite !== "__aucun" && <div className="text-xs font-black uppercase tracking-wide text-ls-blue-800 px-1">{filtreSite} – {dateFr(date)}</div>}
+      <div className="grid grid-cols-4 gap-2 text-center">
+        {[["Attendus", b.attendus, <Users key="i" className="w-6 h-6 text-ls-blue-700 fill-ls-blue-200" />, "text-[#0B1E45]", "from-ls-blue-50 to-white border-ls-blue-200", "bg-ls-blue-600"],
+          ["Déclarés", b.declares, <span key="i" className="w-6 h-6 rounded-md bg-amber-500 text-white flex items-center justify-center"><ClipboardCheck className="w-4 h-4" /></span>, "text-amber-700", "from-amber-50 to-white border-amber-200", "bg-amber-500"],
+          ["Confirmés", b.valides, <span key="i" className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center"><Check className="w-4 h-4" strokeWidth={3} /></span>, "text-[#0B1E45]", "from-emerald-50 to-white border-emerald-200", "bg-emerald-600"],
+          ["Manquants", b.manquants, <span key="i" className="w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center text-sm font-black">!</span>, "text-red-700", "from-red-50 to-white border-red-200", "bg-red-500"]].map(([l, n, icone, c, fond, trait]) => (
+          <div key={l} className={`rounded-2xl border bg-gradient-to-b px-1 pt-2.5 pb-2 flex flex-col items-center gap-0.5 min-w-0 shadow-sm ${fond}`}>
+            {icone}
+            <div className={`text-2xl font-black leading-tight ${c}`}>{n}</div>
+            <div className="text-[11px] font-bold text-slate-700 truncate max-w-full">{l}</div>
+            <span className={`mt-1 w-8 h-1 rounded-full ${trait}`} />
           </div>
-        )}
-        {filtreSite && filtreSite !== "__aucun" && <p className="text-xs text-slate-600">Les personnes <b>pas encore pointées</b> restent dans la liste, quel que soit leur site : celles que le planning met à {filtreSite} d'abord, puis les autres.</p>}
-        <div className="flex items-center gap-2 pt-0.5">
-          <Crosshair className="w-5 h-5 text-ls-blue-700 shrink-0" />
-          <p className="flex-1 min-w-0 text-xs sm:text-sm text-slate-700">{b.soirAttendus > 0 ? <>Fin de journée : <b>{b.soirPointes}</b> pointée(s) sur {b.soirAttendus}.</> : "Aucune fin de journée attendue."}</p>
-          <button type="button" onClick={() => document.getElementById("liste-equipe")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-full bg-ls-blue-50 border border-ls-blue-100 text-ls-blue-800 text-xs font-bold"><ChevronRight className="w-4 h-4" /> Voir le détail</button>
+        ))}
+      </div>
+      <section className="relative overflow-clip rounded-3xl bg-white border border-slate-200 shadow-sm p-3 flex items-center gap-3">
+        <span aria-hidden className="pointer-events-none absolute -bottom-8 -right-8 w-40 h-16 rounded-[100%] bg-ls-blue-50" />
+        {(() => {
+          const pc = b.attendus ? Math.round((b.valides / b.attendus) * 100) : 0;
+          const c = 2 * Math.PI * 26;
+          return (
+            <span className="relative w-16 h-16 shrink-0" title="Journées confirmées sur les attendus">
+              <svg viewBox="0 0 64 64" className="w-16 h-16 -rotate-90">
+                <circle cx="32" cy="32" r="26" fill="none" stroke="#E2E8F0" strokeWidth="7" />
+                <circle cx="32" cy="32" r="26" fill="none" stroke="#16A34A" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${(pc / 100) * c} ${c}`} />
+              </svg>
+              <span className="absolute inset-0 flex items-center justify-center text-sm font-black text-[#0B1E45]">{pc}%</span>
+            </span>
+          );
+        })()}
+        <span aria-hidden className="w-px self-stretch bg-slate-200 shrink-0" />
+        <div className="relative min-w-0 flex-1">
+          <div className="text-sm font-black text-[#0B1E45] whitespace-nowrap">Pointage du jour</div>
+          <p className="text-xs text-slate-600">{b.soirAttendus > 0 ? <>Fin de journée : <b className="text-ls-blue-700">{b.soirPointes} pointé(s)</b> sur {b.soirAttendus}.</> : "Aucune fin de journée attendue."}</p>
         </div>
+        <button type="button" onClick={() => document.getElementById("liste-equipe")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          className="relative shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-full bg-gradient-to-r from-ls-blue-900 to-ls-blue-700 text-white text-xs font-bold shadow-sm"><ChevronRight className="w-4 h-4" /> Voir le détail</button>
       </section>
-      <div className="relative scroll-mt-24" id="liste-equipe">
-        <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
-        <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un chauffeur par son nom…"
-          aria-label="Rechercher un chauffeur" className={`${classeChamp} !rounded-2xl !py-3 !pl-12 !pr-12 shadow-sm`} />
-        {recherche ? <button onClick={() => setRecherche("")} aria-label="Effacer la recherche" className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400"><X className="w-5 h-5" /></button>
-          : <button type="button" onClick={() => { const z = document.getElementById("filtre-site-pointage"); z?.scrollIntoView({ behavior: "smooth", block: "center" }); z?.querySelector("button, input")?.focus(); }}
-            aria-label="Filtrer par site" title="Filtrer par site" className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-ls-blue-700"><SlidersHorizontal className="w-5 h-5" /></button>}
+      {filtreSite && filtreSite !== "__aucun" && <p className="text-xs text-slate-600">Les personnes <b>pas encore pointées</b> restent dans la liste, quel que soit leur site : celles que le planning met à {filtreSite} d'abord, puis les autres.</p>}
+      <div className="flex items-center gap-2 scroll-mt-24" id="liste-equipe">
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
+          <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un chauffeur par son nom…"
+            aria-label="Rechercher un chauffeur" className={`${classeChamp} !rounded-2xl !py-3 !pl-12 !pr-10 shadow-sm`} />
+          {recherche && <button onClick={() => setRecherche("")} aria-label="Effacer la recherche" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><X className="w-5 h-5" /></button>}
+        </div>
+        <button type="button" onClick={() => { const z = document.getElementById("filtre-site-pointage"); z?.scrollIntoView({ behavior: "smooth", block: "center" }); z?.querySelector("button, input")?.focus(); }}
+          title="Filtrer par site" className="shrink-0 flex items-center gap-1.5 px-3.5 py-3 rounded-2xl bg-white border border-slate-200 shadow-sm text-sm font-bold text-[#0B1E45]"><SlidersHorizontal className="w-5 h-5 text-ls-blue-700" /> Filtres</button>
       </div>
       {recherche.trim() && <p className="text-xs text-slate-600">{trouves.length ? `${trouves.length} personne(s) trouvée(s)` : `Aucun nom ne correspond à « ${recherche.trim()} »${filtreSite ? " pour ce filtre de site" : ""}.`}</p>}
       {jours === null ? <Loader2 className="w-6 h-6 animate-spin text-slate-400 mx-auto" /> : (
