@@ -17,7 +17,7 @@ import { tousLesSites } from "../../functions/shared/sites.js";
 import {
   formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas, peutVoirOperations,
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
-  groupeAffichage, actionAttendue, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente, aCompleterParDemandeur,
+  groupeAffichage, actionAttendue, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
   voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, montantPaye, resteAPayer, acomptesDe,
   droitAjoutPersonne, chauffeursDemande, libelleConcernes,
@@ -419,22 +419,15 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
 
 // Filtres de la liste. « paye » = payées (justifiées ou non). Les états à traiter se suivent sur tous les mois.
 const FILTRES = [
-  ["tous", "Toutes"], ["a_valider", "À valider"], ["a_completer", "À compléter"], ["a_payer", "À payer"], ["paiement_partiel", "Paiement partiel"], ["paye", "Payées"],
-  ["paye_attente", "Justificatifs en attente"], ["refuse", "Rejetées"], ["annule", "Annulées"],
+  ["tous", "Toutes"], ["attente", "À valider"], ["paye_attente", "À compléter"], ["a_payer", "À payer"], ["paiement_partiel", "Paiement partiel"],
+  ["paye", "Payées"], ["refuse", "Rejetées"], ["annule", "Annulées"],
 ];
-const TOUS_LES_MOIS = ["a_valider", "a_completer", "a_payer", "paiement_partiel", "paye_attente"];
-const PAYEES = ["paye_attente", "justifiee"];
+const TOUS_LES_MOIS = ["attente", "a_payer", "paiement_partiel", "paye_attente"];
+// Demande de David du 13/11/2026 : cinq boutons disjoints ; « Payées » = payées et justifiées, les payées sans pièce
+// justificative sont dans « À compléter »
+const PAYEES = ["justifiee"];
 // « À payer » comprend les demandes en paiement partiel (SAF, 23/10/2026)
-// Demande de David du 13/11/2026 : « En attente » séparé en « À valider » (vraiment chez un valideur) et « À compléter »
-// (chez le demandeur : informations demandées, fournisseur manquant, paiement refusé à corriger) ; cinq tuiles disjointes
-const correspond = (d, f) => {
-  if (f === "a_completer") return aCompleterParDemandeur(d);
-  if (f === "a_valider") return etatDe(d) === "attente" && !aCompleterParDemandeur(d);
-  if (f === "refuse") return etatDe(d) === "refuse" && !aCompleterParDemandeur(d);
-  return f === "paye" ? PAYEES.includes(etatDe(d)) : f === "a_payer" ? ["a_payer", "paiement_partiel"].includes(etatDe(d)) : etatDe(d) === f;
-};
-// Couleurs des deux filtres issus de « En attente »
-const COULEURS_FILTRE = { a_valider: ETATS.attente.couleur, a_completer: "#E0457B" };
+const correspond = (d, f) => (f === "paye" ? PAYEES.includes(etatDe(d)) : f === "a_payer" ? ["a_payer", "paiement_partiel"].includes(etatDe(d)) : etatDe(d) === f);
 
 /** Filtres par date (jour, période, mois ; création ou paiement) et par montant, avec « Réinitialiser » */
 function FiltresDateMontant({ dm, paye, onChange, onReinitialiser }) {
@@ -547,7 +540,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
     telechargerCsv(`caisse_LS_${mois}.csv`, lignes);
   };
 
-  const Tuile = ({ f, label, l, couleur, children }) => (
+  const Tuile = ({ f, label, l, couleur, sous, children }) => (
     <button onClick={() => filtrer(f)} style={{ backgroundColor: `${couleur}1A`, borderColor: filtre.statut === f ? couleur : "transparent" }}
       className="rounded-2xl p-2.5 text-left border-2 text-slate-900 min-w-0 hover:shadow-sm transition-shadow">
       <div className="text-[11px] font-bold uppercase flex items-center gap-1.5">
@@ -555,10 +548,10 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
       </div>
       <div className="text-2xl font-black leading-tight">{l.length}</div>
       <div className="text-[11px] font-bold whitespace-nowrap">{formatF(somme(l))}</div>
+      {sous && <div className="text-[11px] font-bold leading-tight mt-0.5 text-slate-500">{sous}</div>}
       {children}
     </button>
   );
-  const enAttenteJustif = duMoisEn("paye_attente").length;
 
   return (
     <div className="space-y-4">
@@ -581,28 +574,13 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         </div>
       </Bandeau>
 
-      {/* Tuiles du mois (point 13) : la colonne « Validées » est divisée en « À payer » et « Payé » */}
+      {/* Cinq tuiles disjointes (demande de David du 13/11/2026) : À valider (en attente de validation), À compléter
+          (payées, pièce justificative manquante), À payer, Payé (justifiées), Rejetées */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        <div className="col-span-2 rounded-2xl border border-slate-200 shadow-sm bg-white p-1.5 flex flex-col gap-1">
-          <div className="text-[10px] font-black uppercase tracking-wide text-slate-500 px-1">En attente</div>
-          <div className="flex-1 grid grid-cols-2 gap-1.5">
-            <Tuile f="a_valider" label="À valider" l={duMoisEn("a_valider")} couleur={COULEURS_FILTRE.a_valider} />
-            <Tuile f="a_completer" label="À compléter" l={duMoisEn("a_completer")} couleur={COULEURS_FILTRE.a_completer}>
-              <div className="text-[11px] font-bold leading-tight mt-0.5 text-slate-500">par le demandeur</div>
-            </Tuile>
-          </div>
-        </div>
-        <div className="col-span-2 rounded-2xl border border-slate-200 shadow-sm bg-white p-1.5 flex flex-col gap-1">
-          <div className="text-[10px] font-black uppercase tracking-wide text-slate-500 px-1">Validées</div>
-          <div className="flex-1 grid grid-cols-2 gap-1.5">
-            <Tuile f="a_payer" label="À payer" l={duMoisEn("a_payer")} couleur={ETATS.a_payer.couleur} />
-            <Tuile f="paye" label="Payé" l={duMoisEn("paye")} couleur={ETATS.justifiee.couleur}>
-              {enAttenteJustif > 0 && (
-                <div className="text-[11px] font-bold leading-tight mt-0.5" style={{ color: "#B35A1A" }}>dont {enAttenteJustif} justificatif{enAttenteJustif > 1 ? "s" : ""} en attente</div>
-              )}
-            </Tuile>
-          </div>
-        </div>
+        <Tuile f="attente" label="À valider" l={duMoisEn("attente")} couleur={ETATS.attente.couleur} />
+        <Tuile f="paye_attente" label="À compléter" l={duMoisEn("paye_attente").filter(visible)} couleur={ETATS.paye_attente.couleur} sous="justificatif manquant" />
+        <Tuile f="a_payer" label="À payer" l={duMoisEn("a_payer")} couleur={ETATS.a_payer.couleur} />
+        <Tuile f="paye" label="Payé" l={duMoisEn("paye")} couleur={ETATS.justifiee.couleur} sous="justifiées" />
         <div className="col-span-2 sm:col-span-1 grid"><Tuile f="refuse" label="Rejetées" l={duMoisEn("refuse")} couleur={ETATS.refuse.couleur} /></div>
       </div>
 
@@ -614,7 +592,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         </div>
         <div className="-mx-3 px-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {FILTRES.map(([s, l]) => {
-            const c = s === "paye" ? ETATS.justifiee.couleur : COULEURS_FILTRE[s] || ETATS[s]?.couleur;
+            const c = s === "paye" ? ETATS.justifiee.couleur : ETATS[s]?.couleur;
             return (
               <button key={s} onClick={() => setFiltre((f) => ({ ...f, statut: s }))}
                 className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${filtre.statut === s ? "bg-ls-blue-700 border-ls-blue-700 text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:border-ls-blue-300"}`}>

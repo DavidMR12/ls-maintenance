@@ -48,15 +48,6 @@ export function libelleEtat(d) {
 export const fournisseurACompleter = (d) => d?.statut === "attente" && d.fournisseur !== undefined && !d.origine?.pdr
   && !estRepriseMaintenance(d) && !infosEnAttente(d) && fournisseurManquant(d);
 
-/**
- * Demande qui attend le demandeur, pas un valideur (demande de David du 13/11/2026 : « En attente » séparé en
- * « À valider » et « À compléter ») : informations demandées sans réponse, fournisseur manquant, paiement refusé à corriger.
- */
-export function aCompleterParDemandeur(d) {
-  if (paiementRefuse(d)) return true;
-  return infosEnAttente(d) || fournisseurACompleter(d);
-}
-
 /** Ce qui manque à une demande payée : « reçu de paiement », « pièce justificative » */
 export function justificatifsManquants(d) {
   if (etatDe(d) !== "paye_attente") return [];
