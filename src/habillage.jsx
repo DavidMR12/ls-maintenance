@@ -66,7 +66,27 @@ export function ChiffreBandeau({ libelle, valeur, sous, onClick, alerte = false,
 }
 
 /** Barre du bas : `items` = [{ id, Icone, libelle, actif, onClick, badge }] ; un item `central` = gros bouton orange */
-export function BarreBas({ items, large = false, z = "z-30" }) {
+export function BarreBas({ items, large = false, z = "z-30", pastille = false }) {
+  // Variante « pastille » (Pointage, maquette du 13/11/2026) : barre flottante arrondie, onglet actif en pastille bleu nuit
+  if (pastille) return (
+    <nav className={`fixed bottom-0 inset-x-0 ${z} px-2 pb-2`}>
+      <div className={`${large ? "max-w-5xl" : "max-w-3xl"} mx-auto grid p-1.5 rounded-[1.75rem] bg-white/95 backdrop-blur border border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.10)]`}
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map(({ id, Icone, libelle, actif, onClick, badge }, i) => (
+          <span key={id} className={`px-0.5 ${i ? "border-l border-slate-200" : ""}`}>
+            <button onClick={onClick} aria-current={actif ? "page" : undefined}
+              className={`w-full py-2 min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors ${actif ? "bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white shadow-md" : "text-[#0B1E45] hover:bg-slate-50"}`}>
+              <span className="relative">
+                <Icone className="w-5 h-5" />
+                {badge > 0 && <span className="absolute -top-2 -right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-ls-orange-500 text-white text-[10px] font-black flex items-center justify-center border-2 border-white">{badge}</span>}
+              </span>
+              <span className="leading-tight text-center">{libelle}</span>
+            </button>
+          </span>
+        ))}
+      </div>
+    </nav>
+  );
   return (
     <nav className={`fixed bottom-0 inset-x-0 ${z} bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]`}>
       <div className={`${large ? "max-w-5xl" : "max-w-3xl"} mx-auto grid gap-0.5 px-1 py-1`} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
