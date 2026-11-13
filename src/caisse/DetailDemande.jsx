@@ -6,7 +6,7 @@ import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader
   User, UserCheck, Smartphone, Layers, Store, Flag, ShieldAlert, ListChecks, ClipboardList, Camera, History, Users,
   Image as ImageIcone, Utensils, Wrench, XCircle, Ban, Undo2 } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
-import { EnTeteFiche, EtapeFrise, Frise, GrilleInfos, HistoriqueFiche } from "../vuesFiche";
+import { EnTeteFiche, EtapeFrise, Frise, GrilleInfos, HistoriqueFiche, ListePastilles, pastillePersonne, enPhrase } from "../vuesFiche";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
   peutValider, peutValiderPdrEnCaisse, accordFinalPdrReserve, peutRefuser, peutRefuserPaiement, paiementRefuse, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, sansRecuEnAttente, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
@@ -77,6 +77,10 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
     ...(d.recu?.photoArticles ? [{ ...d.recu.photoArticles, label: "Articles achetés" }] : []),
   ];
   const chauffeurs = chauffeursDemande(d);
+  // Une pastille par camion et par personne au lieu d'une longue phrase (demande de David du 13/11/2026)
+  const posteDe = (n) => (personnes || []).find((p) => String(p?.nom || "").trim().toUpperCase() === String(n || "").trim().toUpperCase())?.poste;
+  const pastillesCamions = listeCamions(d).map((c) => (getEngin(c) ? { titre: c, sous: getEngin(c).marque, Icone: Truck } : { titre: /^[A-Z\s]+$/.test(c) && !/\d/.test(c) ? enPhrase(c) : c, Icone: Truck }));
+  const pastillesChauffeurs = chauffeurs.map((n) => pastillePersonne(n, posteDe(n), /^hse\b/i.test(String(d.service || "").trim()) ? User : UserCheck));
   // Habillage de la fiche (v293, demande de David du 10/11/2026) : icône de la nature et avancement (circuit, paiement, reçu, justificatif)
   const IconeNature = iconeNature(t.icon);
   const etapesTotal = (d.circuit || []).length + 3;
@@ -87,9 +91,9 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
     ["Bénéficiaire", d.benef, I(User, "sarcelle")], ["Numéro Wave", d.wave || ((d.lignes || []).some((l) => l.wave) ? "sur chaque ligne" : "—"), I(Smartphone, "ciel")],
     ["Exécutant du paiement", d.executantNom || "—", I(UserCheck, "vert")], ["Mode", d.mode || "—", I(Wallet, "violet")],
     ["Demande formulée par", d.demandeur?.nom || "—", I(User, "ardoise")], ["Service · poste", `${d.service} · ${d.poste || t.poste}`, I(Layers, "indigo")],
-    ["Camion(s) / engin(s)", listeCamions(d).length ? listeCamions(d).map((c) => (getEngin(c) ? `${c} (${getEngin(c).marque})` : c)).join(", ") : "—", I(Truck, "bleu")], ["Palier", d.palier || "", I(Flag, "ambre")],
+    ["Camion(s) / engin(s)", pastillesCamions.length ? <ListePastilles elements={pastillesCamions} /> : "—", { ...I(Truck, "bleu"), large: pastillesCamions.length > 1 }], ["Palier", d.palier || "", I(Flag, "ambre")],
     ["Fournisseur / prestataire", d.fournisseur || "— manquant", I(Store, d.fournisseur ? "orange" : "rose")],
-    chauffeurs.length > 0 && [libelleConcernes(d, chauffeurs.length), chauffeurs.map((n) => nomAvecFonction(n, personnes)).join(", "), I(UserCheck, "sarcelle")],
+    chauffeurs.length > 0 && [libelleConcernes(d, chauffeurs.length), <ListePastilles elements={pastillesChauffeurs} />, { ...I(UserCheck, "sarcelle"), large: chauffeurs.length > 1 }],
     d.posteHse && ["Poste de dépense HSE", d.posteHse, I(ShieldAlert, "rose")],
     d.modele && ["Véhicule", d.modele, I(Truck, "bleu")], d.cause && ["Cause", d.cause, I(AlertTriangle, "rose")], d.devis && ["Devis comparés", d.devis, I(FileText, "violet")],
   ].filter(Boolean);
@@ -113,7 +117,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
             <div className="mt-1 h-2 rounded-full bg-white ring-1 ring-slate-200 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.round((etapesFaites / etapesTotal) * 100)}%`, backgroundColor: d.statut === "refuse" ? "#DC2626" : couleur }} /></div>
           </div>
         )}
-        {chauffeurs.length > 0 && <div className="text-sm flex items-center gap-1.5">{/^hse\b/i.test(String(d.service || "").trim()) ? <User className="w-4 h-4 text-slate-500 shrink-0" /> : <Truck className="w-4 h-4 text-slate-500 shrink-0" />}{libelleConcernes(d, chauffeurs.length)} : <b>{chauffeurs.map((n) => nomAvecFonction(n, personnes)).join(", ")}</b></div>}
+        {chauffeurs.length > 0 && <div className="text-sm flex items-center gap-1.5">{/^hse\b/i.test(String(d.service || "").trim()) ? <User className="w-4 h-4 text-slate-500 shrink-0" /> : <Truck className="w-4 h-4 text-slate-500 shrink-0" />}{libelleConcernes(d, chauffeurs.length)} : <b>{chauffeurs.length === 1 ? pastillesChauffeurs[0].titre : `${chauffeurs.length} personnes`}</b>{chauffeurs.length > 1 && <span className="text-xs text-slate-500">(détail ci-dessous)</span>}</div>}
         {e && <div className="text-sm flex items-start gap-1.5 rounded-xl bg-ls-orange-50 border border-ls-orange-200 text-ls-orange-900 px-3 py-2"><Clock className="w-4 h-4 mt-0.5 shrink-0" /><span>En attente de : <b>{e.label}</b> — {nomsDesRoles(e, utilisateurs)}</span></div>}
         {d.statut === "refuse" && d.refus && (
           <div className="flex gap-2 rounded-xl bg-red-50 border border-red-200 border-l-4 border-l-red-500 px-3 py-2 text-sm text-red-900">

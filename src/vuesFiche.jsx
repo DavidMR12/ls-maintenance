@@ -3,7 +3,7 @@
 // une fois ouverts) : en-tête de fiche, frise des étapes, grille d'informations, historique en ligne de temps, fenêtre
 // de fiche. Uniquement l'apparence : aucune donnée ni règle ici.
 // =============================================================
-import { ValeurAjustee } from "./habillage";
+import { ValeurAjustee, nomAffiche } from "./habillage";
 import React from "react";
 import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
@@ -70,7 +70,7 @@ export function GrilleInfos({ items = [] }) {
   return (
     <dl className="grid grid-cols-2 gap-2">
       {l.map(([k, v, deco]) => {
-        const long = typeof v === "string" ? v.length > 34 : false;
+        const long = deco?.large || (typeof v === "string" ? v.length > 34 : false);
         return (
           <div key={k} className={`min-w-0 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 ${long ? "col-span-2" : ""} ${deco?.Icone ? "flex gap-2.5" : ""}`}>
             {deco?.Icone && <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${deco.classe || ""}`}><deco.Icone className="w-4 h-4" /></span>}
@@ -84,6 +84,34 @@ export function GrilleInfos({ items = [] }) {
     </dl>
   );
 }
+
+/** Texte en capitales ramené à une majuscule initiale (« CHAUFFEUR POIDS LOURD » → « Chauffeur poids lourd ») */
+export const enPhrase = (t) => { const x = String(t || "").trim().toLowerCase(); return x ? x[0].toUpperCase() + x.slice(1) : ""; };
+
+/**
+ * Liste lisible (demande de David du 13/11/2026 : les longues énumérations séparées par des virgules sont illisibles) :
+ * une pastille par élément, le nom en gras et la précision (modèle, poste) en petit dessous.
+ * `elements` = [{ titre, sous, Icone }]
+ */
+export function ListePastilles({ elements = [] }) {
+  if (!elements.length) return <span>—</span>;
+  return (
+    <ul className="mt-1 flex flex-wrap gap-1.5 whitespace-normal">
+      {elements.map((e, i) => (
+        <li key={`${e.titre}-${i}`} className="min-w-0 max-w-full inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-2.5 py-1.5 shadow-sm">
+          {e.Icone && <e.Icone className="w-3.5 h-3.5 shrink-0 text-slate-400" />}
+          <span className="min-w-0 leading-tight">
+            <span className="block text-[13px] font-bold text-slate-900 break-words">{e.titre}</span>
+            {e.sous && <span className="block text-[11px] font-medium text-slate-500 break-words">{e.sous}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Personne en pastille : nom avec majuscules initiales, poste en phrase */
+export const pastillePersonne = (nom, poste, Icone) => ({ titre: nomAffiche(nom), sous: enPhrase(poste), Icone });
 
 /** Historique en ligne de temps (le plus récent en haut) : [{ quand, titre, par, note }] */
 export function HistoriqueFiche({ lignes = [] }) {
