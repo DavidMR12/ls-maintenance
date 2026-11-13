@@ -79,8 +79,8 @@ export function ValeurAjustee({ children, className = "" }) {
  * Le décor est dans sa propre couche découpée : rien d'autre n'est coupé (un menu de `Select` dans `action` reste visible).
  */
 export function EnTetePage({ Icone, titre, sousTitre, action = null }) {
-  return (
-    <div className="relative rounded-3xl px-3 py-3 min-h-[84px] sm:min-h-[104px] flex items-center">
+  const bande = (
+    <div className="relative flex-1 min-w-0 rounded-3xl px-3 py-3 min-h-[84px] sm:min-h-[104px] flex items-center">
       <div aria-hidden className="pointer-events-none absolute inset-0 rounded-3xl overflow-clip bg-gradient-to-r from-white via-ls-blue-50/70 to-ls-blue-100/80">
         <img src="/camion-entete.jpg" alt="" className="absolute right-0 bottom-0 h-full w-auto max-w-[60%] object-cover object-left opacity-75 [mask-image:linear-gradient(to_right,transparent,black_55%)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_55%)]" />
       </div>
@@ -92,10 +92,12 @@ export function EnTetePage({ Icone, titre, sousTitre, action = null }) {
           <h2 className="text-xl font-black text-[#0B1E45] leading-tight">{titre}</h2>
           {sousTitre && <p className="text-xs text-slate-700 [text-shadow:0_0_6px_rgba(255,255,255,0.9)]">{sousTitre}</p>}
         </div>
-        {action && <div className="shrink-0">{action}</div>}
       </div>
     </div>
   );
+  // Bouton (« Nouveau », export…) jamais posé sur le camion (signalement de David du 13/11/2026) : à côté de la bande sur
+  // ordinateur, en dessous à droite sur téléphone (la bande garde toute la largeur)
+  return action ? <div className="flex flex-col sm:flex-row sm:items-center gap-2">{bande}<div className="shrink-0 self-end sm:self-auto">{action}</div></div> : bande;
 }
 
 /** Bandeau bleu des chiffres clés (dégradé, coins arrondis) */
