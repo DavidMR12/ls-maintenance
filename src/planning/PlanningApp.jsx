@@ -133,10 +133,10 @@ export default function PlanningApp({ session, onMenu, onToast }) {
         {v.onglet === "bord" && (
           <div className="flex items-center gap-2 rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-2.5 shadow-lg">
             <button aria-label="Jour précédent" onClick={() => allerJour(ajouterJours(v.jour, -1))} className={bouton}><ChevronLeft className="w-4 h-4" /></button>
-            <div className="flex flex-1 flex-col items-center text-center font-black">
+            <div className="flex min-w-0 flex-1 flex-col items-center text-center font-black">
               <div className="first-letter:uppercase">{libelleJour(v.jour)}</div>
-              <div className="mt-1 flex items-center gap-1 text-xs">
-                <input type="date" aria-label="Jour" value={v.jour} onChange={(e) => e.target.value && allerJour(e.target.value)} className="rounded-lg border-0 bg-white px-1.5 py-0.5 text-slate-900" />
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-1 text-xs">
+                <input type="date" aria-label="Jour" value={v.jour} onChange={(e) => e.target.value && allerJour(e.target.value)} className="min-w-0 max-w-full rounded-lg border-0 bg-white px-1.5 py-0.5 text-slate-900" />
                 <button onClick={() => allerJour(auj)} className="rounded-lg bg-white/20 hover:bg-white/30 px-2.5 py-0.5 font-black text-white">Aujourd'hui</button>
               </div>
             </div>
@@ -146,7 +146,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
         {["general", "site", "presence", "moi", "fiche"].includes(v.onglet) && (
           <div className="flex items-center gap-2 rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-2.5 shadow-lg">
             <button aria-label="Précédent" onClick={() => (auMois ? allerMois(-1) : allerSemaine(-1))} className={bouton}><ChevronLeft className="w-4 h-4" /></button>
-            <div className="flex flex-1 flex-col items-center text-center font-black">
+            <div className="flex min-w-0 flex-1 flex-col items-center text-center font-black">
               <div className="first-letter:uppercase">{auMois ? titreMois : `Du ${dateCourte(jours[0])} au ${dateLongue(jours[6])}`}</div>
               {["general", "site"].includes(v.onglet) && (
                 <div className="mt-1 inline-flex gap-0.5 rounded-lg bg-white/15 p-0.5 text-xs">
