@@ -4,6 +4,59 @@
 // Uniquement l'apparence : aucun calcul ni aucune donnée ici.
 // =============================================================
 import React, { useLayoutEffect, useRef } from "react";
+import { ChevronRight, Headphones, User } from "lucide-react";
+import Logo from "./Logo";
+
+/** Nom en majuscule initiale (« SUPPORT TECHNIQUE » → « Support Technique ») pour la pastille du compte */
+export const nomAffiche = (n) => String(n || "").toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (x) => x.toUpperCase());
+
+/**
+ * En-tête moderne d'un module (style du Pointage, v314) : logo nu, séparateur, « LS LOGISTIC » et nom du module
+ * espacé, pastilles à droite (`children`), compte en pastille, trait orange en bas à droite.
+ */
+export function EnTeteModule({ module, session, onMenu, children = null }) {
+  return (
+    <header className="relative overflow-clip bg-gradient-to-br from-[#0B1E45] via-ls-blue-900 to-ls-blue-800 text-white shadow-lg sticky top-0 z-30 rounded-b-[1.75rem]">
+      <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="shrink-0 drop-shadow"><Logo size={34} /></span>
+          <span aria-hidden className="w-px h-8 bg-white/30 shrink-0" />
+          <div className="min-w-0">
+            <div className="font-black text-base tracking-tight leading-tight whitespace-nowrap">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
+            <div className="text-white/75 text-[10px] font-semibold tracking-[0.35em] leading-tight whitespace-nowrap">{module}</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 min-w-0">
+          {children}
+          <button onClick={onMenu} title="Mon compte"
+            className="flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-sm border border-white/25 min-w-0 max-w-[40vw] sm:max-w-[45vw]">
+            {session.support ? <Headphones className="w-4 h-4 shrink-0" /> : <User className="w-4 h-4 shrink-0" />}
+            <span className="truncate">{nomAffiche(session.nom)}</span>
+            <ChevronRight className="w-4 h-4 text-white/70 shrink-0" />
+          </button>
+        </div>
+      </div>
+      <span aria-hidden className="pointer-events-none absolute -bottom-4 -right-6 w-1/2 h-8 rounded-[100%] border-t-[3px] border-ls-orange-500 -rotate-[4deg]" />
+    </header>
+  );
+}
+
+/** Titre de page moderne (v314) : pastille ronde dans un halo blanc, grande icône en filigrane à droite */
+export function EnTetePageModerne({ Icone, Filigrane = null, titre, sousTitre }) {
+  const F = Filigrane || Icone;
+  return (
+    <div className="relative flex items-center gap-3 pt-1">
+      <F aria-hidden className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 w-20 h-20 text-ls-blue-100 hidden min-[460px]:block" strokeWidth={1.25} />
+      <span className="relative w-14 h-14 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
+        <span className="w-11 h-11 rounded-full bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white flex items-center justify-center"><Icone className="w-5 h-5" /></span>
+      </span>
+      <div className="relative min-w-0 flex-1 min-[460px]:pr-24">
+        <h2 className="text-xl font-black text-[#0B1E45] leading-tight">{titre}</h2>
+        {sousTitre && <p className="text-xs text-slate-600">{sousTitre}</p>}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Valeur sur une seule ligne qui rétrécit jusqu'à tenir dans sa case (gros montants dans des tuiles étroites sur

@@ -7,11 +7,10 @@ import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, User, Banknote, CalendarDays,
+  ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, Banknote, CalendarDays,
   Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell, CheckSquare, Square, History,
 } from "lucide-react";
-import Logo from "../Logo";
-import { EnTetePage, Bandeau, ChiffreBandeau, BarreBas } from "../habillage";
+import { EnTeteModule, EnTetePageModerne, Bandeau, ChiffreBandeau, BarreBas } from "../habillage";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
@@ -185,44 +184,20 @@ export default function CaisseApp({ session, onMenu, onToast }) {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
-      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1">
-              <Logo size={32} />
-            </div>
-            <div className="min-w-0">
-              <div className="font-black text-base tracking-tight leading-tight whitespace-nowrap">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
-              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">CAISSE · DÉPENSES</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {voitSolde && solde && (
-              <button onClick={() => aller("solde")} title="Solde de la caisse"
-                className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-black border ${
-                  soldeBas(solde.montant, config.seuilSolde) ? "bg-red-600 border-red-400 text-white" : "bg-ls-blue-800 border-ls-blue-500 text-ls-orange-200"}`}>
-                <Wallet className="w-4 h-4" /> <span className="hidden sm:inline">{formatF(solde.montant)}</span>
-              </button>
-            )}
-            {voitSolde && solde === null && (
-              <button onClick={() => aller("solde")} title="Solde de la caisse"
-                className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-black border bg-ls-blue-800 border-ls-blue-500 text-ls-orange-200">
-                <Wallet className="w-4 h-4" />
-              </button>
-            )}
-            {!online && (
-              <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-ls-orange-700/40 text-ls-orange-100 text-xs font-bold">
-                <WifiOff className="w-3 h-3" /> Hors-ligne
-              </span>
-            )}
-            <button onClick={onMenu} title="Mon compte"
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[34vw] sm:max-w-[45vw]">
-              <User className="w-4 h-4 text-ls-orange-400 shrink-0" />
-              <span className="truncate">{session.nom}</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <EnTeteModule module="CAISSE" session={session} onMenu={onMenu}>
+        {voitSolde && solde !== undefined && (
+          <button onClick={() => aller("solde")} title="Solde Wave de la caisse"
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-black border shrink-0 ${
+              solde && soldeBas(solde.montant, config.seuilSolde) ? "bg-red-600 border-red-300 text-white" : "bg-white/5 hover:bg-white/10 border-white/25 text-ls-orange-200"}`}>
+            <Wallet className="w-4 h-4" />{solde && <span className="hidden min-[440px]:inline whitespace-nowrap">{formatF(solde.montant)}</span>}
+          </button>
+        )}
+        {!online && (
+          <span title="Hors connexion" className="flex items-center gap-1 px-2 py-1.5 rounded-full bg-ls-orange-600/40 border border-ls-orange-300/40 text-ls-orange-100 text-xs font-bold shrink-0">
+            <WifiOff className="w-3.5 h-3.5" /><span className="hidden sm:inline">Hors ligne</span>
+          </span>
+        )}
+      </EnTeteModule>
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {voitSolde && vue !== "solde" && <AlerteSolde solde={solde} seuil={config.seuilSolde} onOuvrir={() => aller("solde")} />}
@@ -231,7 +206,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             Lecture des demandes impossible ({erreurLecture.code || "erreur"}). Vérifiez votre connexion ou demandez à la Direction de vérifier votre rôle Caisse.
           </div>
         )}
-        {vue === "liste" && <EnTetePage Icone={ListChecks} titre="Demandes de dépenses" sousTitre="Validation, paiement et justificatifs" />}
+        {vue === "liste" && <EnTetePageModerne Icone={ListChecks} Filigrane={Banknote} titre="Demandes de dépenses" sousTitre={sousTitreCaisse(utilisateur)} />}
         {vue === "liste" && ["OPS", "RAF", "DG"].includes(session.roleCaisse) && (
           <ProposerNotifications session={session} onToast={onToast} />
         )}
@@ -286,6 +261,17 @@ export default function CaisseApp({ session, onMenu, onToast }) {
       ]} />
     </div>
   );
+}
+
+/** Sous-titre de la liste selon la personne connectée (« parlant », demande de David du 13/11/2026) */
+function sousTitreCaisse(u) {
+  const r = u.roles || [];
+  if (r.includes("DG")) return "Valider les dépenses, suivre les paiements et les justificatifs";
+  if (r.includes("RAF")) return u.payeur ? "Valider, payer et suivre les justificatifs" : "Valider les dépenses et suivre les justificatifs";
+  if (r.includes("CAISSE")) return "Payer les demandes validées, joindre les reçus";
+  if (r.includes("N1")) return "Rations, transport et frais de route à valider";
+  if (u.support) return "Toutes les demandes : validation, paiement et justificatifs";
+  return "Vos demandes, où elles en sont et les pièces à joindre";
 }
 
 /** Valideurs (rations, transport du personnel) : recevoir sur ce téléphone les demandes qui arrivent chez eux */
