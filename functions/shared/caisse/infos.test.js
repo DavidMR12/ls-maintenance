@@ -59,7 +59,7 @@ describe("Demander des informations au demandeur", () => {
   it("classement : plus « à valider par moi » pendant l'attente des informations", () => {
     const d0 = aLaDirection();
     expect(groupePriorite(d0, LEONIE)).toBe(1);
-    expect(groupePriorite(demanderInfos(d0, LEONIE, cfg, { now: NOW, question: "Préciser le trajet" }), LEONIE)).toBe(2);
+    expect(groupePriorite(demanderInfos(d0, LEONIE, cfg, { now: NOW, question: "Préciser le trajet" }), LEONIE)).toBe(3); // 13/11/2026 : chez le demandeur, plus en tête chez le valideur
   });
   it("notifications : la question au demandeur, la réponse à l'auteur de la question", () => {
     const d0 = aLaDirection();

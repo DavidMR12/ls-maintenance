@@ -520,8 +520,12 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
   // Informations demandées par un valideur, à fournir par la personne connectée (v108)
   const aCompleter = toutes.filter((d) => peutRepondreInfos(d, utilisateur));
   // Point 15 : opérations sans reçu à valider par la Direction
+  // Demande de David du 13/11/2026 : les justificatifs manquants (sans reçu) ne sont plus en tête chez la Direction :
+  // encadré après la liste, hors « À faire par moi »
   const sansRecu = (utilisateur.roles || []).includes("DG") ? toutes.filter(sansRecuEnAttente) : [];
-  const nbAFaire = (groupes.find((x) => x.g === 1)?.l.length || 0) + aCompleter.length + sansRecu.length;
+  const nbAFaire = (groupes.find((x) => x.g === 1)?.l.length || 0) + aCompleter.length;
+  // Un bouton choisi : en tête, seulement les demandes concernées (pas d'encadré au-dessus)
+  const sansFiltre = filtre.statut === "tous";
   const basculer = (id) => setChoix((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   const filtrer = (statut) => setFiltre((f) => ({ ...f, statut: f.statut === statut && statut !== "tous" ? "tous" : statut }));
 
@@ -645,13 +649,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         </div>
       )}
       <div id="a-faire" className="scroll-mt-20" />
-      {sansRecu.length > 0 && (
-        <section className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 space-y-2">
-          <h3 className="text-sm font-black text-amber-900">🧾 Opérations sans reçu à valider ({sansRecu.length})</h3>
-          {sansRecu.map((d) => <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />)}
-        </section>
-      )}
-      {aCompleter.length > 0 && (
+      {sansFiltre && aCompleter.length > 0 && (
         <section className="rounded-2xl border-2 border-purple-300 bg-purple-50 p-3 space-y-2">
           <h3 className="text-sm font-black text-purple-900">❓ Informations demandées — à compléter par moi ({aCompleter.length})</h3>
           {aCompleter.map((d) => <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />)}
@@ -709,6 +707,12 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
             </section>
           ))}
         </div>
+      )}
+      {sansFiltre && sansRecu.length > 0 && (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
+          <h3 className="text-sm font-black text-amber-900">🧾 Opérations sans reçu ({sansRecu.length}) — motif du demandeur à examiner</h3>
+          {sansRecu.map((d) => <CarteDemande key={d.id} d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />)}
+        </section>
       )}
       {choisies.length > 0 && (
         <div className="sticky bottom-20 z-20 rounded-xl bg-emerald-700 text-white p-3 shadow-xl flex items-center justify-between gap-2">

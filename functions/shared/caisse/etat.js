@@ -42,12 +42,19 @@ export function libelleEtat(d) {
 }
 
 /**
+ * Fournisseur à compléter par le demandeur : demande saisie dans la Caisse (champ présent et vide). Les demandes d'achat
+ * de la Maintenance (miroir PDR) et les achats repris se corrigent dans la Maintenance.
+ */
+export const fournisseurACompleter = (d) => d?.statut === "attente" && d.fournisseur !== undefined && !d.origine?.pdr
+  && !estRepriseMaintenance(d) && !infosEnAttente(d) && fournisseurManquant(d);
+
+/**
  * Demande qui attend le demandeur, pas un valideur (demande de David du 13/11/2026 : « En attente » séparé en
  * « À valider » et « À compléter ») : informations demandées sans réponse, fournisseur manquant, paiement refusé à corriger.
  */
 export function aCompleterParDemandeur(d) {
   if (paiementRefuse(d)) return true;
-  return d?.statut === "attente" && (infosEnAttente(d) || fournisseurManquant(d));
+  return infosEnAttente(d) || fournisseurACompleter(d);
 }
 
 /** Ce qui manque à une demande payée : « reçu de paiement », « pièce justificative » */
@@ -78,7 +85,10 @@ export function groupePriorite(d, u) {
     // Mêmes règles que peutValider (signalement du 18/10/2026) : la validation finale n'est jamais « à valider » par le
     // compte support, et l'accord Maintenance d'une demande se donne dans le module Maintenance
     // Informations demandées au demandeur : plus « à valider » tant qu'il n'a pas répondu
-    if (infosEnAttente(d)) return etapeDe(e, u) ? 2 : 3;
+    if (infosEnAttente(d)) return 3;
+    // Demande de David du 13/11/2026 : une demande à compléter par le demandeur (fournisseur manquant) n'est plus en tête
+    // chez les valideurs ; elle est en tête chez le demandeur (actionDemandeur)
+    if (fournisseurACompleter(d)) return 3;
     if (etapeDe(e, u) && !e?.maintenance && !(e?.finale && u?.support === true)) return 1;
     if (peutValiderPdrEnCaisse(d, u)) return 1; // demande d'achat Maintenance : RAF et Direction valident aussi ici
     if (c.slice((d.etape || 0) + 1).some((e) => etapeDe(e, u))) return 2;
@@ -96,6 +106,7 @@ export function groupePriorite(d, u) {
 const actionDemandeur = (d, u) => {
   if (!estDemandeur(d, u)) return "";
   if (paiementRefuse(d)) return "Paiement refusé : à corriger et renvoyer";
+  if (fournisseurACompleter(d)) return "Fournisseur manquant : à compléter";
   return peutJoindreJustificatif(d, u) ? "Pièce justificative à joindre" : "";
 };
 
