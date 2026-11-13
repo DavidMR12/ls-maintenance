@@ -18,7 +18,7 @@ import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, BoutonPdf, formatDateHeure } from "../caisse/ui";
-import { EnTetePage, Bandeau, ChiffreBandeau, BarreBas, ValeurAjustee } from "../habillage";
+import { EnTetePage, EnTeteModule, Bandeau, ChiffreBandeau, BarreBas, ValeurAjustee } from "../habillage";
 import { EnTeteFiche, GrilleInfos, HistoriqueFiche, TitreSection } from "../vuesFiche";
 import { nouveauDocument } from "../caisse/pdf";
 import { formatF } from "../../functions/shared/caisse/outils.js";
@@ -111,20 +111,7 @@ export default function FinancierApp({ session, onMenu, onToast }) {
   const vues = ["client", "fournisseur", "cnps", "impot", "tableau", "depenses"];
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
-      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={32} /></div>
-            <div className="min-w-0">
-              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
-              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">FINANCIER</div>
-            </div>
-          </div>
-          <button onClick={onMenu} title="Mon compte" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[55vw]">
-            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
-          </button>
-        </div>
-      </header>
+      <EnTeteModule module="FINANCIER" session={session} onMenu={onMenu} />
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {!ouvert && <VerrouModule session={session} module="financier" titre="Financier" onOuvert={() => setOuvert(true)} onToast={onToast} />}
         {ouvert && (<>

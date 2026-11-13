@@ -18,7 +18,7 @@ import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { suivrePersonnel } from "../caisse/caisse-service";
 import { Carte as CarteBase, Fenetre, classeChamp } from "../caisse/ui";
 import { Champ, GrilleOnglets, Bloc, initiales } from "../hse/habillageHse";
-import { EnTetePage } from "../habillage";
+import { EnTetePage, EnTeteModule, BarreBas, PASTILLE_CLAIRE } from "../habillage";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { suivrePresentsDuJour } from "../pointage/pointage-service";
 import { SITUATIONS } from "../../functions/shared/pointage/index.js";
@@ -131,36 +131,28 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const retour = () => aller("accueil");
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
-      <header className="bg-gradient-to-r from-[#14294F] to-ls-blue-800 text-white shadow-lg sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex items-center gap-3 min-w-0 mr-auto">
-            <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={36} /></div>
-            <div className="min-w-0">
-              <div className="font-black text-xl tracking-tight leading-none">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
-              <div className="text-white/90 text-[12px] tracking-[0.25em] leading-tight mt-0.5">OPÉRATIONS</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 order-3 sm:order-none w-full sm:w-auto">
+      <EnTeteModule module="OPÉRATIONS" session={session} onMenu={onMenu} largeur="max-w-6xl" titreCompte={`Mon compte — ${session.nom}`}
+        dessous={(
+          <div className="flex flex-wrap items-center gap-2">
             <Select value={filtre.site} onChange={(e) => setFiltre({ ...filtre, site: e.target.value })} aria-label="Site"
-              className="flex-1 sm:flex-none min-w-0 px-3 py-2 rounded-xl bg-ls-blue-900/40 border border-white/40 text-white text-sm font-bold [&>option]:text-slate-900">
+              className="flex-1 sm:flex-none min-w-0 px-3 py-2 rounded-full bg-white/5 border border-white/25 text-white text-sm font-bold [&>option]:text-slate-900">
               <option value="">Tous les sites</option>{contextes.map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
-            <label className="flex-1 sm:flex-none flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ls-blue-900/40 border border-white/40 text-sm font-bold">
+            <label className="flex-1 sm:flex-none flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/5 border border-white/25 text-sm font-bold">
               <CalendarDays className="w-4 h-4 shrink-0" />
               <Select value={filtre.periode} onChange={(e) => setFiltre({ ...filtre, periode: e.target.value })} aria-label="Période" className="bg-transparent text-white min-w-0 [&>option]:text-slate-900">
                 {Object.entries(PERIODES_ACCUEIL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </Select>
             </label>
             {filtre.periode === "date" && <input type="date" value={filtre.date || ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setFiltre({ ...filtre, date: e.target.value })}
-              aria-label="Jour" className="px-3 py-2 rounded-xl bg-ls-blue-900/40 border border-white/40 text-white text-sm font-bold" />}
+              aria-label="Jour" className="px-3 py-2 rounded-full bg-white/5 border border-white/25 text-white text-sm font-bold" />}
           </div>
-          <button onClick={() => aller("alertes")} title="Alertes" className="relative w-11 h-11 rounded-xl border border-white/40 bg-ls-blue-900/40 flex items-center justify-center">
-            <Bell className="w-5 h-5" />
-            {aLire > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-black flex items-center justify-center">{aLire}</span>}
-          </button>
-          <button onClick={onMenu} title={`Mon compte — ${session.nom}`} className="w-11 h-11 rounded-xl border border-white/40 bg-ls-blue-900/40 flex items-center justify-center"><User className="w-5 h-5" /></button>
-        </div>
-      </header>
+        )}>
+        <button onClick={() => aller("alertes")} title="Alertes" className={PASTILLE_CLAIRE}>
+          <Bell className="w-4 h-4" />
+          {aLire > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center">{aLire}</span>}
+        </button>
+      </EnTeteModule>
       <main className={`${vue === "accueil" || vue === "tableau" ? "max-w-6xl" : "max-w-3xl"} mx-auto px-4 py-4 space-y-4`}>
         {!ecriture.length && !peutPreenregistrer(u, cfg) && (
           <div className="rounded-xl border-2 border-slate-200 bg-white p-3 text-sm text-slate-600">Consultation seulement : la saisie est réservée aux rôles Opérations attribués par la Direction.</div>
@@ -238,16 +230,7 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         {vue === "alertes" && <Alertes {...ctx} />}
         {vue === "reglages" && (peutParametrerOps(u) ? <Reglages {...ctx} /> : <Carte titre="Paramètres"><p className="text-sm text-slate-600">Les paramètres (rôles, superviseurs, tarifs) sont réglés par la Direction.</p></Carte>)}
       </main>
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-gradient-to-r from-[#14294F] to-ls-blue-800 text-white" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-        <div className="max-w-6xl mx-auto flex overflow-x-auto sm:grid sm:grid-cols-9">
-          {NAV.map(([v, I, l]) => (
-            <button key={v} onClick={() => aller(v)} className={`relative shrink-0 min-w-[68px] sm:min-w-0 py-2.5 flex flex-col items-center gap-1 text-[10px] font-bold uppercase tracking-wide ${navActive === v ? "text-ls-orange-400" : "text-white/85"}`}>
-              {navActive === v && <span className="absolute top-0 inset-x-3 h-0.5 bg-ls-orange-400 rounded-full" />}
-              <I className="w-5 h-5" />{l}
-            </button>
-          ))}
-        </div>
-      </nav>
+      <BarreBas large items={NAV.map(([v, I, l]) => ({ id: v, Icone: I, libelle: l, actif: navActive === v, onClick: () => aller(v) }))} />
     </div>
   );
 }

@@ -27,7 +27,7 @@ import FicheActivite from "../FicheActivite";
 import { ficheJourPointage } from "../fiches";
 import { habillagePointage } from "./HabillagePointage";
 import Logo from "../Logo";
-import { BarreBas } from "../habillage";
+import { BarreBas, EnTeteModule } from "../habillage";
 import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
@@ -133,25 +133,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
       {/* Habillage du 13/11/2026 (2e maquette de David) : en-tete bleu nuit arrondi, trait orange, compte en pastille */}
-      <header className="relative overflow-clip bg-gradient-to-br from-[#0B1E45] via-ls-blue-900 to-ls-blue-800 text-white shadow-lg sticky top-0 z-30 rounded-b-[1.75rem]">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="shrink-0 drop-shadow"><Logo size={34} /></span>
-            <span aria-hidden className="w-px h-8 bg-white/30 shrink-0" />
-            <div className="min-w-0">
-              <div className="font-black text-base tracking-tight leading-tight whitespace-nowrap">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
-              <div className="text-white/75 text-[10px] font-semibold tracking-[0.35em] leading-tight">POINTAGE</div>
-            </div>
-          </div>
-          <button onClick={onMenu} title="Mon compte"
-            className="flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-sm border border-white/25 max-w-[52vw]">
-            {session.support ? <Headphones className="w-4 h-4 shrink-0" /> : <User className="w-4 h-4 shrink-0" />}
-            <span className="truncate">{nomAffiche(session.nom)}</span>
-            <ChevronRight className="w-4 h-4 text-white/70 shrink-0" />
-          </button>
-        </div>
-        <span aria-hidden className="pointer-events-none absolute -bottom-4 -right-6 w-1/2 h-8 rounded-[100%] border-t-[3px] border-ls-orange-500 -rotate-[4deg]" />
-      </header>
+      <EnTeteModule module="POINTAGE" session={session} onMenu={onMenu} />
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {vueActive && <EnTetePointage {...(PAGES_POINTAGE[vueActive] || PAGES_POINTAGE.jour)} />}
@@ -175,7 +157,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
       </main>
 
       {vues.length > 1 && (
-        <BarreBas pastille items={vues.map((v) => {
+        <BarreBas items={vues.map((v) => {
           const [I, l] = { jour: [CalendarCheck, "Ma journée"], activites: [ClipboardList, "Activités"], rations: [Coins, "Rations"], equipe: [Users, "Équipe du jour"], reglages: [Settings, "Réglages"] }[v];
           return { id: v, Icone: I, libelle: l, actif: vueActive === v, onClick: () => setVue(v) };
         })} />

@@ -7,6 +7,10 @@ import React, { useLayoutEffect, useRef } from "react";
 import { ChevronRight, Headphones, User } from "lucide-react";
 import Logo from "./Logo";
 
+/** Pastille de l'en-tête (alertes, hors ligne, envois en attente…) : même forme partout */
+export const PASTILLE_ENTETE = "relative flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold border shrink-0";
+export const PASTILLE_CLAIRE = `${PASTILLE_ENTETE} bg-white/5 hover:bg-white/10 border-white/25`;
+
 /** Nom en majuscule initiale (« SUPPORT TECHNIQUE » → « Support Technique ») pour la pastille du compte */
 export const nomAffiche = (n) => String(n || "").toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (x) => x.toUpperCase());
 
@@ -14,28 +18,30 @@ export const nomAffiche = (n) => String(n || "").toLowerCase().replace(/(^|[\s'-
  * En-tête moderne d'un module (style du Pointage, v314) : logo nu, séparateur, « LS LOGISTIC » et nom du module
  * espacé, pastilles à droite (`children`), compte en pastille, trait orange en bas à droite.
  */
-export function EnTeteModule({ module, session, onMenu, children = null }) {
+export function EnTeteModule({ module, session, onMenu, children = null, largeur = "max-w-3xl", dessous = null, titreCompte = "Mon compte", nomMasqueMobile = false }) {
+  const espacement = String(module).length > 12 ? "tracking-[0.12em]" : "tracking-[0.35em]";
   return (
     <header className="relative overflow-clip bg-gradient-to-br from-[#0B1E45] via-ls-blue-900 to-ls-blue-800 text-white shadow-lg sticky top-0 z-30 rounded-b-[1.75rem]">
-      <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className={`${largeur} mx-auto px-4 py-3 flex items-center justify-between gap-2`}>
+        <div className="flex items-center gap-2.5 shrink-0">
           <span className="shrink-0 drop-shadow"><Logo size={34} /></span>
           <span aria-hidden className="w-px h-8 bg-white/30 shrink-0" />
           <div className="min-w-0">
             <div className="font-black text-base tracking-tight leading-tight whitespace-nowrap">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
-            <div className="text-white/75 text-[10px] font-semibold tracking-[0.35em] leading-tight whitespace-nowrap">{module}</div>
+            <div className={`text-white/75 text-[10px] font-semibold ${espacement} leading-tight whitespace-nowrap`}>{module}</div>
           </div>
         </div>
         <div className="flex items-center gap-1.5 min-w-0">
           {children}
-          <button onClick={onMenu} title="Mon compte"
+          <button onClick={onMenu} title={titreCompte}
             className="flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-sm border border-white/25 min-w-0 max-w-[40vw] sm:max-w-[45vw]">
             {session.support ? <Headphones className="w-4 h-4 shrink-0" /> : <User className="w-4 h-4 shrink-0" />}
-            <span className="truncate">{nomAffiche(session.nom)}</span>
+            <span className={`truncate ${nomMasqueMobile ? "hidden min-[440px]:inline" : ""}`}>{nomAffiche(session.nom)}</span>
             <ChevronRight className="w-4 h-4 text-white/70 shrink-0" />
           </button>
         </div>
       </div>
+      {dessous && <div className={`${largeur} mx-auto px-4 pb-4 -mt-1 relative`}>{dessous}</div>}
       <span aria-hidden className="pointer-events-none absolute -bottom-4 -right-6 w-1/2 h-8 rounded-[100%] border-t-[3px] border-ls-orange-500 -rotate-[4deg]" />
     </header>
   );
@@ -118,51 +124,33 @@ export function ChiffreBandeau({ libelle, valeur, sous, onClick, alerte = false,
   );
 }
 
-/** Barre du bas : `items` = [{ id, Icone, libelle, actif, onClick, badge }] ; un item `central` = gros bouton orange */
-export function BarreBas({ items, large = false, z = "z-30", pastille = false }) {
-  // Variante « pastille » (Pointage, maquette du 13/11/2026) : barre flottante arrondie, onglet actif en pastille bleu nuit
-  if (pastille) return (
-    <nav className={`fixed bottom-0 inset-x-0 ${z} px-2 pb-2`}>
-      <div className={`${large ? "max-w-5xl" : "max-w-3xl"} mx-auto grid p-1.5 rounded-[1.75rem] bg-white/95 backdrop-blur border border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.10)]`}
+/**
+ * Barre du bas commune à tous les modules (style du Pointage, v314 ; généralisée en v317) : barre blanche flottante
+ * arrondie, onglet actif en pastille bleu nuit soulignée d'orange ; un item `central` (« Nouvelle ») a son icône dans un
+ * carré orange. Au-delà de 6 onglets, défilement horizontal sur téléphone (Opérations : 9 onglets).
+ * `items` = [{ id, Icone, libelle, actif, onClick, badge, central }]
+ */
+export function BarreBas({ items, large = false, z = "z-30" }) {
+  const nombreux = items.length > 6;
+  return (
+    <nav className={`fixed bottom-0 inset-x-0 ${z} px-2 pb-2`} style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom, 0px))" }}>
+      <div className={`${large ? "max-w-6xl" : "max-w-3xl"} mx-auto p-1.5 rounded-[1.75rem] bg-white/95 backdrop-blur border border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.10)] ${nombreux ? "flex overflow-x-auto sm:grid [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "grid"}`}
         style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map(({ id, Icone, libelle, actif, onClick, badge, central }, i) => (
-          <span key={id} className={`px-0.5 ${i ? "border-l border-slate-200" : ""}`}>
+          <span key={id} className={`px-0.5 ${nombreux ? "shrink-0 min-w-[68px] sm:min-w-0" : ""} ${i ? "border-l border-slate-200" : ""}`}>
             <button onClick={onClick} aria-current={actif ? "page" : undefined}
-              className={`w-full py-2 min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors ${actif ? "bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white shadow-md" : "text-[#0B1E45] hover:bg-slate-50"}`}>
+              className={`w-full py-2 min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-0.5 ${items.length >= 6 ? "text-[10px] tracking-tight" : "text-[11px]"} font-bold transition-colors ${actif ? "bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white shadow-md" : "text-[#0B1E45] hover:bg-slate-50"}`}>
               <span className="relative">
                 {central
                   ? <span className="w-7 h-7 -my-1 rounded-xl bg-gradient-to-br from-ls-orange-500 to-ls-orange-400 text-white flex items-center justify-center shadow"><Icone className="w-5 h-5" /></span>
                   : <Icone className="w-5 h-5" />}
                 {badge > 0 && <span className="absolute -top-2 -right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-ls-orange-500 text-white text-[10px] font-black flex items-center justify-center border-2 border-white">{badge}</span>}
               </span>
-              <span className="leading-tight text-center">{libelle}</span>
+              <span className={`leading-tight text-center ${nombreux ? "whitespace-nowrap" : ""}`}>{libelle}</span>
             </button>
             {actif && <span aria-hidden className="block mx-auto -mt-1 w-10 h-1 rounded-full bg-ls-orange-500 relative" />}
           </span>
         ))}
-      </div>
-    </nav>
-  );
-  return (
-    <nav className={`fixed bottom-0 inset-x-0 ${z} bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]`}>
-      <div className={`${large ? "max-w-5xl" : "max-w-3xl"} mx-auto grid gap-0.5 px-1 py-1`} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-        {items.map(({ id, Icone, libelle, actif, onClick, central, badge }) => (central ? (
-          <button key={id} onClick={onClick} className="flex flex-col items-center justify-center gap-0.5">
-            <span className={`w-12 h-12 -mt-6 rounded-2xl flex items-center justify-center shadow-lg border-4 border-white bg-gradient-to-br ${actif ? "from-ls-orange-600 to-ls-orange-500" : "from-ls-orange-500 to-ls-orange-400"}`}>
-              <Icone className="w-6 h-6 text-white" />
-            </span>
-            <span className={`text-[10.5px] font-bold ${actif ? "text-ls-orange-600" : "text-slate-500"}`}>{libelle}</span>
-          </button>
-        ) : (
-          <button key={id} onClick={onClick} aria-current={actif ? "page" : undefined}
-            className={`py-1.5 min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-bold transition-colors ${actif ? "bg-ls-blue-50 text-ls-blue-700" : "text-slate-500 hover:text-slate-700"}`}>
-            <span className="relative">
-              <Icone className={`w-5 h-5 ${actif ? "stroke-[2.5]" : ""}`} />
-              {badge > 0 && <span className="absolute -top-2 -right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-ls-orange-500 text-white text-[10px] font-black flex items-center justify-center border-2 border-white">{badge}</span>}
-            </span>
-            <span className="leading-tight text-center">{libelle}</span>
-          </button>
-        )))}
       </div>
     </nav>
   );

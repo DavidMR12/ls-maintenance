@@ -9,7 +9,7 @@
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
 import { User, Plus, Settings, Lock, ChevronLeft, ChevronRight, LayoutDashboard, CalendarRange, MapPin, CalendarCheck, UserCircle, Users, HardHat, Briefcase, Check, Coffee, CalendarDays, Trash2 } from "lucide-react";
-import { EnTetePage, BarreBas } from "../habillage";
+import { EnTetePage, EnTeteModule, BarreBas } from "../habillage";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import Tableau from "../Tableau";
@@ -127,20 +127,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
-      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={32} /></div>
-            <div className="min-w-0">
-              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
-              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">PLANNING DU PERSONNEL</div>
-            </div>
-          </div>
-          <button onClick={onMenu} title="Mon compte" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[36vw] sm:max-w-[55vw]">
-            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
-          </button>
-        </div>
-      </header>
+      <EnTeteModule module="PLANNING" session={session} onMenu={onMenu} largeur="max-w-6xl" />
       <main className="max-w-6xl mx-auto px-4 py-4 space-y-3">
         {(() => { const [I, , titre, sous] = PAGES_PLANNING[v.onglet] || PAGES_PLANNING.bord; return <EnTetePage Icone={I} titre={titre} sousTitre={sous} />; })()}
         {v.onglet === "bord" && (

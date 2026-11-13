@@ -16,6 +16,7 @@ import {
 import { Champ as ChampI, Bloc, ChoixBoutons, Tuile, Recherche } from "../hse/habillageHse";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
+import { EnTeteModule, BarreBas } from "../habillage";
 import { EnTeteFiche } from "../vuesFiche";
 import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, messageErreur } from "../session";
@@ -124,21 +125,7 @@ export default function RhApp({ session, onMenu, onToast }) {
     ouvrirDossier: (m) => { setDossierOuvert(m); setVue("dossiers"); }, ouvrirParametres: peutParametrerRH(u) ? () => setVue("param") : null };
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
-      <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1"><Logo size={32} /></div>
-            <div className="min-w-0">
-              <div className="font-black text-base tracking-tight leading-tight">LS <span className="text-ls-orange-400">LOGISTIC</span></div>
-              <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">RESSOURCES HUMAINES</div>
-            </div>
-          </div>
-          <button onClick={onMenu} title="Mon compte"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500 max-w-[55vw]">
-            <User className="w-4 h-4 text-ls-orange-400 shrink-0" /><span className="truncate">{session.nom}</span>
-          </button>
-        </div>
-      </header>
+      <EnTeteModule module="RESSOURCES HUMAINES" session={session} onMenu={onMenu} />
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {!ouvert && <VerrouModule session={session} module="rh" titre="Ressources humaines" onOuvert={() => setOuvert(true)} onToast={onToast} />}
@@ -162,20 +149,11 @@ export default function RhApp({ session, onMenu, onToast }) {
         </>)}
       </main>
 
-      {ouvert && <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
-        <div className={`max-w-3xl mx-auto grid gap-0.5 px-1 py-1 ${vues.length > 6 ? "grid-cols-7" : "grid-cols-6"}`}>
-          {vues.map((v) => {
-            const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], dossiers: [FolderOpen, "Dossiers"], signalements: [Flag, "Signalés"], paiements: [Wallet, "Paiements"] }[v];
-            return (
-              <button key={v} onClick={() => { setVue(v); if (v === "agents") setFicheAgent(null); if (v === "dossiers") setDossierOuvert(null); }}
-                aria-current={vue === v ? "page" : undefined}
-                className={`py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10.5px] font-bold transition-colors ${vue === v ? "bg-ls-blue-50 text-ls-blue-700" : "text-slate-500 hover:text-slate-700"}`}>
-                <I className={`w-5 h-5 ${vue === v ? "stroke-[2.5]" : ""}`} />{l}
-              </button>
-            );
-          })}
-        </div>
-      </nav>}
+      {ouvert && <BarreBas items={vues.map((v) => {
+        const [I, l] = { tableau: [LayoutDashboard, "Tableau"], pointage: [CalendarX, "Absences"], conges: [CalendarDays, "Congés"], agents: [Users, "Agents"], dossiers: [FolderOpen, "Dossiers"], signalements: [Flag, "Signalés"], paiements: [Wallet, "Paiements"] }[v];
+        return { id: v, Icone: I, libelle: l, actif: vue === v,
+          onClick: () => { setVue(v); if (v === "agents") setFicheAgent(null); if (v === "dossiers") setDossierOuvert(null); } };
+      })} />}
     </div>
   );
 }

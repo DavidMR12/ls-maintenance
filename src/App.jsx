@@ -14,7 +14,7 @@ import Scanner, { lireQr } from "./qr/Scanner";
 import Etiquettes from "./qr/Etiquettes";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
-import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage, ValeurAjustee } from "./habillage";
+import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage, ValeurAjustee, EnTeteModule, PASTILLE_ENTETE, PASTILLE_CLAIRE } from "./habillage";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
@@ -1239,7 +1239,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 316 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 317 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -1796,71 +1796,42 @@ function MenuUtilisateur({ session, poste, motDePassePersonnel = false, onPortai
 // =====================================================================
 function Header({ me, online, isAdmin, modeComptes, pendingPhotos = 0, pendingWrites = 0, alertesRouges = 0, onAlertes, onAdminClick, onChangeUser }) {
   return (
-    <header className="bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white shadow-lg sticky top-0 z-30">
-      <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-12 h-12 rounded-lg bg-white flex items-center justify-center shadow-md shrink-0 p-1">
-            <Logo size={36} />
-          </div>
-          <div className="min-w-0">
-            <div className="font-black text-base tracking-tight leading-tight">
-              LS <span className="text-ls-orange-400">LOGISTIC</span>
-            </div>
-            <div className="text-ls-orange-300 text-[10px] font-mono tracking-widest leading-tight">
-              MAINTENANCE · FLOTTE
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {online ? (
-            <span className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-700/30 text-emerald-200 text-xs">
-              <Wifi className="w-3 h-3" /> En ligne
-            </span>
-          ) : (
-            <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-ls-orange-700/40 text-ls-orange-100 text-xs font-bold">
-              <WifiOff className="w-3 h-3" /> Hors-ligne
-            </span>
-          )}
-          {pendingWrites > 0 && (
-            <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-ls-blue-900/60 text-ls-orange-200 text-xs font-bold"
-              title={`${pendingWrites} saisie(s) en attente d'envoi`}>
-              <Loader2 className="w-3 h-3" /> {pendingWrites}
-            </span>
-          )}
-          {pendingPhotos > 0 && (
-            <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-ls-blue-900/60 text-ls-orange-200 text-xs font-bold"
-              title={`${pendingPhotos} photo(s) en attente d'envoi`}>
-              <Camera className="w-3 h-3" /> {pendingPhotos}
-            </span>
-          )}
-          <button onClick={onAlertes} title="Alertes"
-            className="relative flex items-center px-2.5 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 border border-ls-blue-500">
-            <Bell className="w-4 h-4 text-ls-orange-300" />
-            {alertesRouges > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center border border-ls-blue-700">
-                {alertesRouges > 99 ? "99+" : alertesRouges}
-              </span>
-            )}
-          </button>
-          {!modeComptes && <button onClick={onAdminClick}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm border transition-colors ${
-              isAdmin
-                ? "bg-ls-orange-500 border-ls-orange-400 text-white"
-                : "bg-ls-blue-800 hover:bg-ls-blue-900 border-ls-blue-500 text-ls-orange-300"
-            }`}
-            title={isAdmin ? "Mode admin actif — cliquer pour quitter" : "Mode administrateur"}>
-            <Lock className="w-4 h-4" />
-            <span className="hidden sm:inline font-bold">{isAdmin ? "Admin" : ""}</span>
-          </button>}
-          <button onClick={onChangeUser}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ls-blue-800 hover:bg-ls-blue-900 text-sm border border-ls-blue-500"
-            title={modeComptes ? "Mon compte" : "Changer d'utilisateur"}>
-            <User className="w-4 h-4 text-ls-orange-400" />
-            <span className="hidden sm:inline">{me.split(" (")[0]}</span>
-          </button>
-        </div>
-      </div>
-    </header>
+    <EnTeteModule module="MAINTENANCE" session={{ nom: String(me || "").split(" (")[0] }} onMenu={onChangeUser} largeur="max-w-5xl" nomMasqueMobile
+      titreCompte={modeComptes ? "Mon compte" : "Changer d'utilisateur"}>
+      {online ? (
+        <span className={`${PASTILLE_ENTETE} hidden sm:flex bg-emerald-500/15 border-emerald-300/30 text-emerald-200`}>
+          <Wifi className="w-3.5 h-3.5" /> En ligne
+        </span>
+      ) : (
+        <span title="Hors connexion" className={`${PASTILLE_ENTETE} bg-ls-orange-600/40 border-ls-orange-300/40 text-ls-orange-100`}>
+          <WifiOff className="w-3.5 h-3.5" /><span className="hidden sm:inline">Hors ligne</span>
+        </span>
+      )}
+      {pendingWrites > 0 && (
+        <span className={`${PASTILLE_CLAIRE} text-ls-orange-200`} title={`${pendingWrites} saisie(s) en attente d'envoi`}>
+          <Loader2 className="w-3.5 h-3.5" /> {pendingWrites}
+        </span>
+      )}
+      {pendingPhotos > 0 && (
+        <span className={`${PASTILLE_CLAIRE} text-ls-orange-200`} title={`${pendingPhotos} photo(s) en attente d'envoi`}>
+          <Camera className="w-3.5 h-3.5" /> {pendingPhotos}
+        </span>
+      )}
+      <button onClick={onAlertes} title="Alertes" className={PASTILLE_CLAIRE}>
+        <Bell className="w-4 h-4 text-ls-orange-300" />
+        {alertesRouges > 0 && (
+          <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center">
+            {alertesRouges > 99 ? "99+" : alertesRouges}
+          </span>
+        )}
+      </button>
+      {!modeComptes && <button onClick={onAdminClick}
+        className={isAdmin ? `${PASTILLE_ENTETE} bg-ls-orange-500 border-ls-orange-300 text-white` : `${PASTILLE_CLAIRE} text-ls-orange-300`}
+        title={isAdmin ? "Mode admin actif — cliquer pour quitter" : "Mode administrateur"}>
+        <Lock className="w-4 h-4" />
+        {isAdmin && <span className="hidden sm:inline">Admin</span>}
+      </button>}
+    </EnTeteModule>
   );
 }
 
