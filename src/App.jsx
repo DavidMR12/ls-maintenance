@@ -1239,7 +1239,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 315 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 316 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = (
     <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
       <div className="text-center">
@@ -2070,7 +2070,7 @@ function OpenTaskCard({ entry, onClose, dim }) {
           {(entry.ticket_numero || entry.ot_numero) && <span className="flex items-center gap-1 font-mono font-bold text-slate-600"><Hash className="w-3 h-3 text-indigo-500" />{entry.ticket_numero || entry.ot_numero}</span>}
           {entry.maintenancier && <span className="flex items-center gap-1"><User className="w-3 h-3 text-slate-400" />{entry.maintenancier.split(" (")[0]}</span>}
         </div>
-        {entry.description && <p className="text-xs text-slate-600 mt-1 line-clamp-1">{entry.description}</p>}
+        {entry.description && <p className="text-sm font-bold text-slate-900 mt-1 line-clamp-1">{entry.description}</p>}
       </div>
       {autorise ? (
         <div className="shrink-0 flex flex-col gap-1">
@@ -2276,7 +2276,7 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
                 <Calendar className="w-3 h-3 text-sky-600 shrink-0" /> Ouverte le {fmtDate(entry.ts)} par {entry.maintenancier?.split(" (")[0]}
               </p>
               {entry.description && (
-                <p className="text-sm text-slate-700 mt-2 rounded-xl bg-white border-l-[3px] border-violet-300 px-2.5 py-1.5">{entry.description}</p>
+                <p className="text-sm font-bold text-slate-900 mt-2 rounded-xl bg-white border-l-[3px] border-violet-300 px-2.5 py-1.5">{entry.description}</p>
               )}
             </div>
           </div>
@@ -2435,7 +2435,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
               </div>
             )}
             {entry.description && (
-              <div className="text-sm text-slate-700 mt-1.5 line-clamp-2 rounded-xl bg-slate-50 border-l-[3px] border-violet-300 px-2.5 py-1.5">{entry.description}</div>
+              <div className="text-sm font-bold text-slate-900 mt-1.5 line-clamp-2 rounded-xl bg-slate-50 border-l-[3px] border-violet-300 px-2.5 py-1.5">{entry.description}</div>
             )}
             {entry.resolution_note && (
               <div className="text-sm text-emerald-800 mt-1.5 line-clamp-2 rounded-xl bg-emerald-50 border-l-[3px] border-emerald-400 px-2.5 py-1.5">

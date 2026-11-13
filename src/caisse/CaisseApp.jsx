@@ -252,7 +252,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
         {vue === "param" && <Parametres {...contexte} personnel={personnel} sitesAjoutes={sitesAjoutes} lectureSeule={!estDG && !session.support} ajoutPersonne={droitAjoutPersonne({ ...utilisateur, support: session.support }, cfgOps)} />}
       </main>
 
-      <BarreBas items={[
+      <BarreBas pastille items={[
         { id: "liste", Icone: ListChecks, libelle: "Demandes", actif: vue === "liste" || vue === "detail" || vue === "historique", onClick: () => aller("liste") },
         { id: "nouvelle", Icone: Plus, libelle: "Nouvelle", actif: vue === "nouvelle", central: true, onClick: () => { setModif(null); aller("nouvelle"); } },
         ...(voitOperations ? [{ id: "operations", Icone: CalendarDays, libelle: "Opérations", actif: vue === "operations" || vue === "solde", onClick: () => aller("operations") }] : []),
