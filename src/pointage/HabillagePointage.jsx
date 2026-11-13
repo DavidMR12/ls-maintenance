@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { dateLisible } from "../fiches";
-import { situationDe, ETATS_JOUR, ETATS_SOIR } from "../../functions/shared/pointage/index.js";
+import { situationDe, ETATS_JOUR, ETATS_SOIR, ecartCompteur } from "../../functions/shared/pointage/index.js";
 
 const D = (Icone, teinte) => ({ Icone, classe: TEINTES_ETAPES[teinte] });
 const ICONES_SITUATION = {
@@ -59,7 +59,8 @@ export function EnTetePointage({ j }) {
   const soir = j.soir || {};
   const etatSoir = ETATS_SOIR[soir.etat];
   const det = j.details || {};
-  const distance = aValeur(det.compteur) && aValeur(soir.compteurFin) && Number(soir.compteurFin) >= Number(det.compteur) ? Number(soir.compteurFin) - Number(det.compteur) : null;
+  const distance = ecartCompteur(j);
+  const ch = soir.changement;
   const affecte = j.affectationOps?.siteAffecte;
   const decl = j.declaration || {};
   return (
@@ -91,7 +92,8 @@ export function EnTetePointage({ j }) {
           <Moment Icone={Sunset} titre="Soir" teinte="indigo" bord="border-t-indigo-400" vide={s && s.soir === false ? "Pas de pointage du soir pour cette situation." : "Fin de journée pas encore pointée."}
             lignes={[
               etatSoir && [etatSoir === ETATS_SOIR.declaree ? BadgeCheck : Hourglass, etatSoir.libelle, soir.etat === "declaree" ? "text-emerald-800 font-bold" : soir.etat === "non_renseignee" ? "text-red-700 font-bold" : "text-amber-800 font-bold"],
-              aValeur(soir.compteurFin) && [Gauge, `Compteur de fin : ${nombre(soir.compteurFin)}`],
+              ch && [Truck, `Changement de camion : ${det.vehicule || "?"} laissé à ${nombre(ch.compteurRemise)}, ${ch.vehicule} pris à ${nombre(ch.compteurPrise)}`, "text-ls-blue-800 font-bold"],
+              aValeur(soir.compteurFin) && [Gauge, `Compteur de fin${ch ? ` (${ch.vehicule})` : ""} : ${nombre(soir.compteurFin)}`],
             ]} />
         </div>
         {distance != null && (

@@ -106,6 +106,21 @@ describe("pointage du soir (fin de journée)", () => {
     expect(ecartCompteur({ ...matin, soir: { compteurFin: 120180 } })).toBe(180);
     expect(resumeJour({ ...matin, soir: { compteurFin: 120180 } })).toBe("Avec camion · 1791LR01 · 120000 km → 120180 (180 km)");
   });
+  it("changement de camion pendant la journée (13/11/2026) : remise ≥ départ, prise ≥ dernier relevé du nouveau, fin ≥ prise", () => {
+    const ch = { vehicule: "AA-025-BJ01", unite: "km", compteurRemise: 120150, compteurPrise: 45000 };
+    expect(controlerFinDeJournee({ compteurFin: 45200, changement: ch, photo: PH }, matin)).toEqual([]);
+    // Le nouveau camion a un kilométrage plus petit que l'ancien : accepté (c'était le blocage signalé)
+    expect(controlerFinDeJournee({ compteurFin: 45200, photo: PH }, matin)[0]).toMatch(/changé de camion/);
+    expect(controlerFinDeJournee({ compteurFin: 45200, changement: { ...ch, compteurRemise: 119000 }, photo: PH }, matin)[0]).toMatch(/remise/);
+    expect(controlerFinDeJournee({ compteurFin: 44000, changement: ch, photo: PH }, matin)[0]).toMatch(/prise/);
+    expect(controlerFinDeJournee({ compteurFin: 45200, changement: ch, photo: PH }, matin, { dernierNouveau: 46000 })[0]).toMatch(/dernier relevé/);
+    expect(controlerFinDeJournee({ compteurFin: 45200, changement: { ...ch, vehicule: "1791-LR-01" }, photo: PH }, matin)[0]).toMatch(/même/);
+    expect(controlerFinDeJournee({ compteurFin: 45200, changement: { ...ch, compteurPrise: "" }, photo: PH }, matin)[0]).toMatch(/pris/);
+    expect(controlerFinDeJournee({ compteurFin: 45000, changement: { ...ch, compteurRemise: 120000 }, photo: PH }, matin)[0]).toMatch(/inchangés/);
+    const j = { ...matin, soir: { compteurFin: 45200, changement: ch } };
+    expect(ecartCompteur(j)).toBe(150 + 200);
+    expect(resumeJour(j)).toBe("Avec camion · 1791LR01 → AA-025-BJ01 (changement de camion) · 350 km");
+  });
 });
 
 describe("chauffeurs non fixes sur un site : liste unique, site déclaré chaque matin", () => {

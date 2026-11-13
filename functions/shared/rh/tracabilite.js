@@ -76,11 +76,14 @@ export function sessionsConduite({ convois = [], jours = [], index }) {
   for (const j of jours) {
     if (j.situation !== "en_fonction_camion" || !j.details?.vehicule) continue;
     const r = resoudre(index, { uid: j.uid, nom: j.nom });
-    const ligne = { date: j.date, immat: cleImmat(j.details.vehicule), immatAffichee: j.details.vehicule, debut: Date.parse(`${j.date}T00:00:00Z`), fin: null,
-      mission: "", trajet: "", site: j.details?.site || j.site || "", convoi: null, source: "pointage", statut: "a_confirmer", nom: j.nom };
-    if (!r?.matricule) { ambigus.push(ligne); continue; }
-    if (prouve.has(`${r.matricule}|${ligne.date}|${ligne.immat}`)) continue;
-    res.push({ ...ligne, matricule: r.matricule });
+    // Changement de camion pendant la journée (13/11/2026) : les deux camions sont rattachés au conducteur
+    for (const immat of [j.details.vehicule, j.soir?.changement?.vehicule].filter(Boolean)) {
+      const ligne = { date: j.date, immat: cleImmat(immat), immatAffichee: immat, debut: Date.parse(`${j.date}T00:00:00Z`), fin: null,
+        mission: "", trajet: "", site: j.details?.site || j.site || "", convoi: null, source: "pointage", statut: "a_confirmer", nom: j.nom };
+      if (!r?.matricule) { ambigus.push(ligne); continue; }
+      if (prouve.has(`${r.matricule}|${ligne.date}|${ligne.immat}`)) continue;
+      res.push({ ...ligne, matricule: r.matricule });
+    }
   }
   return { sessions: res.sort((a, b) => a.debut - b.debut), ambigus };
 }

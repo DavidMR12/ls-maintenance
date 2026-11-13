@@ -13,9 +13,10 @@ import { suivreConfigRH } from "../rh/rh-service";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search,
-  Truck, HardHat, Clock, Shuffle, Gauge, MessageSquare, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save,
+  Truck, HardHat, Clock, Shuffle, Gauge, MessageSquare, ArrowRightLeft, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save,
 } from "lucide-react";
 import { Bandeau, ChiffreBandeau } from "../habillage";
+import { CaseConfirmation } from "../hse/habillageHse";
 import MesActivites from "./MesActivites";
 import Rations from "./Rations";
 import RemiseRations from "./RemiseRations";
@@ -350,20 +351,32 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
   const [apercu, setApercu] = useState(null);
   const [gps, setGps] = useState(undefined);
   const [envoi, setEnvoi] = useState("");
+  // Changement de camion pendant la journée (13/11/2026) : remise de l'ancien, prise du nouveau, fin sur le nouveau
+  const [changer, setChanger] = useState(false);
+  const [ch, setCh] = useState({ vehicule: "", compteurRemise: "", compteurPrise: "" });
+  const setC = (k, x) => setCh((y) => ({ ...y, [k]: x }));
   const set = (k, x) => setV((y) => ({ ...y, [k]: x }));
   const s = situationDe(jour?.situation);
-  const h = jour?.details?.unite === "h";
+  const h0 = jour?.details?.unite === "h";
+  const uniteNouveau = getEngin(ch.vehicule)?.compteur === "h" ? "h" : "km";
+  const changement = changer ? { ...ch, unite: uniteNouveau } : null;
+  const h = changer ? uniteNouveau === "h" : h0;
+  const borne = changer ? Number(ch.compteurPrise) : Number(jour?.details?.compteur);
+  const distance = changer
+    ? (ch.compteurRemise !== "" && ch.compteurPrise !== "" && v.compteurFin !== "" && Number(ch.compteurRemise) >= Number(jour.details?.compteur) && Number(v.compteurFin) >= Number(ch.compteurPrise)
+      ? Number(ch.compteurRemise) - Number(jour.details?.compteur) + Number(v.compteurFin) - Number(ch.compteurPrise) : null)
+    : (v.compteurFin !== "" && Number(v.compteurFin) >= Number(jour?.details?.compteur) ? Number(v.compteurFin) - Number(jour.details?.compteur) : null);
   useEffect(() => { positionPonctuelle().then(setGps); }, []);
   const choisirPhoto = async (file, depuisGalerie = false) => {
     if (!file) return;
     try { const b = await compresserImage(file); setPhoto(b); setGalerie(depuisGalerie); setApercu(URL.createObjectURL(b)); } catch { onToast("Photo illisible", "err"); }
   };
-  const erreurs = controlerFinDeJournee({ ...v, photo: photo ? { url: "x" } : null }, jour, { assiste });
-  const egal = s?.vehicule && v.compteurFin !== "" && Number(v.compteurFin) === Number(jour.details?.compteur);
+  const erreurs = controlerFinDeJournee({ ...v, changement, photo: photo ? { url: "x" } : null }, jour, { assiste });
+  const egal = s?.vehicule && v.compteurFin !== "" && Number(v.compteurFin) === borne && (!changer || Number(ch.compteurRemise) === Number(jour.details?.compteur));
   const envoyer = async () => {
     if (erreurs.length) { onToast(erreurs[0], "err"); return; }
     try {
-      const donneesSoir = { ...donnees, ...v, gps: gps || null, photoGalerie: galerie };
+      const donneesSoir = { ...donnees, ...v, ...(changement ? { changement } : {}), gps: gps || null, photoGalerie: galerie };
       setEnvoi("Enregistrement…");
       // Pointage du soir assisté : la journée du matin doit être connue du serveur, le réseau reste obligatoire
       if (assiste) {
@@ -379,20 +392,50 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
   return (
     <div className="space-y-4">
       {s?.vehicule && (
-        <Etape n={1} titre={h ? "Horamètre de fin" : "Kilométrage de fin"} fait={v.compteurFin !== "" && Number(v.compteurFin) >= Number(jour.details?.compteur) && (!egal || v.motifEcart.trim().length > 0)}>
+        <Etape n={1} titre={h ? "Horamètre de fin" : "Kilométrage de fin"} fait={distance !== null && (!egal || v.motifEcart.trim().length > 0)}>
           <div className="rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white p-3 flex items-center gap-3 shadow-sm">
             <span className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><Gauge className="w-5 h-5" /></span>
             <div className="min-w-0 flex-1">
               <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/80">Départ de la journée</div>
-              <div className="text-lg font-black leading-tight">{jour.details?.compteur} {h ? "h" : "km"}</div>
+              <div className="text-lg font-black leading-tight">{jour.details?.compteur} {h0 ? "h" : "km"}</div>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-black whitespace-nowrap flex items-center gap-1"><Truck className="w-3.5 h-3.5" />{jour.details?.vehicule}</span>
           </div>
-          <Champ label={h ? "Horamètre de fin (h)" : "Kilométrage de fin (km)"} requis>
-            <input type="number" inputMode="numeric" min="0" value={v.compteurFin} onChange={(e) => set("compteurFin", e.target.value)} className={`${classeChamp} text-lg font-black`} />
-          </Champ>
-          {v.compteurFin !== "" && Number(v.compteurFin) >= Number(jour.details?.compteur) && (
-            <p className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold"><Check className="w-3.5 h-3.5" />{h ? "Durée" : "Distance"} de la journée : {Number(v.compteurFin) - Number(jour.details?.compteur)} {h ? "h" : "km"}</p>
+          <CaseConfirmation checked={changer} onChange={setChanger} couleur="bleu" titre="J'ai changé de camion pendant la journée"
+            detail={`Vous avez laissé ${jour.details?.vehicule || "ce camion"} et terminé la journée sur un autre`} />
+          {changer ? (
+            <div className="space-y-2">
+              <Champ label={`${h0 ? "Horamètre" : "Kilométrage"} de ${jour.details?.vehicule} quand vous l'avez laissé (${h0 ? "h" : "km"})`} requis>
+                <input type="number" inputMode="numeric" min="0" value={ch.compteurRemise} onChange={(e) => setC("compteurRemise", e.target.value)} className={classeChamp} />
+              </Champ>
+              <div className="rounded-2xl border-2 border-ls-blue-100 bg-ls-blue-50/50 p-2.5 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-ls-blue-700"><ArrowRightLeft className="w-4 h-4" />Nouveau camion</div>
+                <Champ label="Camion / engin pris" requis>
+                  <Select value={ch.vehicule} onChange={(e) => setC("vehicule", e.target.value)} className={classeChamp}>
+                    <option value="">Choisir…</option>
+                    {OPTIONS_ENGINS.map((g) => (
+                      <optgroup key={g.famille} label={g.famille}>{g.engins.map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</optgroup>
+                    ))}
+                  </Select>
+                </Champ>
+                {ch.vehicule && <DernierReleve vehicule={ch.vehicule} saisie={ch.compteurPrise} peutCorriger={assiste} onToast={onToast} />}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Champ label={`${h ? "Horamètre" : "Kilométrage"} quand vous l'avez pris (${h ? "h" : "km"})`} requis>
+                    <input type="number" inputMode="numeric" min="0" value={ch.compteurPrise} onChange={(e) => setC("compteurPrise", e.target.value)} className={classeChamp} />
+                  </Champ>
+                  <Champ label={`${h ? "Horamètre" : "Kilométrage"} de fin (${h ? "h" : "km"})`} requis>
+                    <input type="number" inputMode="numeric" min="0" value={v.compteurFin} onChange={(e) => set("compteurFin", e.target.value)} className={`${classeChamp} font-black`} />
+                  </Champ>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <Champ label={h ? "Horamètre de fin (h)" : "Kilométrage de fin (km)"} requis>
+              <input type="number" inputMode="numeric" min="0" value={v.compteurFin} onChange={(e) => set("compteurFin", e.target.value)} className={`${classeChamp} text-lg font-black`} />
+            </Champ>
+          )}
+          {distance !== null && (
+            <p className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold"><Check className="w-3.5 h-3.5" />{h0 ? "Durée" : "Distance"} de la journée : {distance} {h0 ? "h" : "km"}{changer ? " (deux camions)" : ""}</p>
           )}
           {egal && (
             <Champ label="Compteur inchangé : pourquoi ?" requis>

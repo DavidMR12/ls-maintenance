@@ -207,6 +207,22 @@ describe("planificateur du pointage (matin 8 h, soir 21 h)", () => {
     await tournerRappels(t(21, 30));
     expect(envoyes).toHaveLength(0);
   });
+  it("changement de camion pendant la journée (13/11/2026) : fin sur le nouveau camion, les deux relevés mis à jour", async () => {
+    base.set("pointage_compteurs/AA025BJ01", { vehicule: "AA-025-BJ01", valeur: 44900, unite: "km", date: "2026-10-12", cle: "u:autre" });
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "en_fonction_camion", vehicule: "1791LR01", compteur: 120000, unite: "km", photo: PHOTO }));
+    // Sans changement déclaré : refusé, avec l'indication à suivre
+    await expect(COMMANDES_POINTAGE.declarerFinDeJournee(req("ch1", { compteurFin: 45200, photo: PHOTO }))).rejects.toThrow(/changé de camion/);
+    const ch = { vehicule: "AA-025-BJ01", unite: "km", compteurRemise: 120150, compteurPrise: 45000 };
+    await expect(COMMANDES_POINTAGE.declarerFinDeJournee(req("ch1", { compteurFin: 45200, changement: { ...ch, compteurPrise: 44000 }, photo: PHOTO }))).rejects.toThrow(/dernier relevé/);
+    await COMMANDES_POINTAGE.declarerFinDeJournee(req("ch1", { compteurFin: 45200, changement: ch, photo: PHOTO }));
+    const j = base.get("pointage_jours/2026-10-14_u:ch1");
+    expect(j.soir).toMatchObject({ compteurFin: 45200, changement: { vehicule: "AA-025-BJ01", compteurRemise: 120150, compteurPrise: 45000 } });
+    expect(base.get("pointage_compteurs/1791LR01")).toMatchObject({ valeur: 120150, fin: true });
+    expect(base.get("pointage_compteurs/AA025BJ01")).toMatchObject({ valeur: 45200, fin: true, avant: 44900, cle: "u:ch1" });
+    // Correction de la même fin de journée : toujours contrôlée par le relevé d'avant du nouveau camion
+    await COMMANDES_POINTAGE.declarerFinDeJournee(req("ch1", { compteurFin: 45250, changement: ch, photo: PHOTO }));
+    expect(base.get("pointage_compteurs/AA025BJ01").valeur).toBe(45250);
+  });
   it("tous les superviseurs sont responsables de tous les sites ; un autre compte ne peut pas pointer pour quelqu'un", async () => {
     await expect(COMMANDES_POINTAGE.declarerSituation(req("ch1", { cle: "n:yao-paul", site: "Tongon", situation: "repos", photo: PHOTO, motifAssistance: "test test" })))
       .rejects.toThrow(/responsable/);

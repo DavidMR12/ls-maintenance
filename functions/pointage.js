@@ -28,7 +28,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { synthesePointageJour } from "./shared/operations/accueil.js";
 import {
   situationDe, controlerDeclaration, fusionnerConfigPointage, avecCoordinateurs, nettoyerEquipe, cleSite, idJour, horloge, participantsDe, ID_PARTICIPANTS, avecSuperviseurs,
-  attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, soirAttendu, veilleDe, finDeVeillePossible, HEURE_LIMITE_VEILLE, estResponsableNomme, periodeService,
+  attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, nettoyerChangement, soirAttendu, veilleDe, finDeVeillePossible, HEURE_LIMITE_VEILLE, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
 import { compteurJours, palierDe, ecartPlanning, SEUIL_ALERTE, localisationManquante, MESSAGE_LOCALISATION_ECART } from "./shared/pointage/compteur.js";
@@ -235,30 +235,45 @@ async function declarerFinDeJournee(request) {
     if (idHorsLigne && (s.data()?.horsLigneIds || []).includes(idHorsLigne)) return;
     if (!s.exists || !soirAttendu(s.data())) refus(veille ? "Aucune journée de la veille à fermer pour cette personne." : "Déclarez d'abord la situation du matin.");
     const j = s.data();
-    const erreurs = controlerFinDeJournee({ ...v, photo }, j, { assiste });
+    const vehicule = situationDe(j.situation)?.vehicule;
+    // Changement de camion pendant la journée (13/11/2026) : le compteur de fin est celui du nouveau camion
+    const changement = vehicule ? nettoyerChangement(v.changement) : null;
+    const refCompteur = vehicule && j.details?.vehicule ? db().doc(`pointage_compteurs/${cleVehicule(j.details.vehicule)}`) : null;
+    const refNouveau = changement ? db().doc(`pointage_compteurs/${cleVehicule(changement.vehicule)}`) : null;
+    const compteur = refCompteur ? await tx.get(refCompteur) : null;
+    const nouveau = refNouveau ? await tx.get(refNouveau) : null;
+    // Dernier relevé du nouveau camion (même règle que le matin) : un relevé plus récent ne sert pas de borne
+    const nPlusRecent = !!(nouveau?.exists && nouveau.data().date > date);
+    const nDernier = !nouveau?.exists || nPlusRecent ? null : nouveau.data().date !== date ? Number(nouveau.data().valeur)
+      : nouveau.data().cle === cle ? Number(nouveau.data().avant ?? NaN) : Number(nouveau.data().valeur);
+    const erreurs = controlerFinDeJournee({ ...v, photo }, j, { assiste, dernierNouveau: Number.isFinite(nDernier) ? nDernier : null });
     if (erreurs.length) refus(erreurs[0], "invalid-argument");
     const auteur = { uid: u.uid, nom: u.nom };
-    const vehicule = situationDe(j.situation)?.vehicule;
-    const refCompteur = vehicule && j.details?.vehicule ? db().doc(`pointage_compteurs/${cleVehicule(j.details.vehicule)}`) : null;
-    const compteur = refCompteur ? await tx.get(refCompteur) : null;
     const soir = {
       etat: "declaree",
-      ...(vehicule ? { compteurFin: Number(v.compteurFin), motifEcart: texte(v.motifEcart, 200) } : {}),
+      ...(vehicule ? { compteurFin: Number(v.compteurFin), motifEcart: texte(v.motifEcart, 200), changement } : {}),
       commentaire: texte(v.commentaire, 300), photo, gps: gpsPropre(v.gps),
       declaration: { par: auteur, assiste, motifAssistance: assiste ? texte(v.motifAssistance, 200) : "", heureAppareil: Number(v.heureAppareil) || null, recuLe: now, horsLigne, horlogeSuspecte },
       rappels: j.soir?.rappels || [], escalade: j.soir?.escalade || null,
     };
     tx.update(ref, {
       soir,
-      histo: FieldValue.arrayUnion({ at: now, par: auteur, action: `${j.soir?.etat === "declaree" ? "Fin de journée corrigée" : "Fin de journée pointée"}${veille ? " le lendemain (service de nuit)" : ""}${horsLigne ? " (hors connexion)" : ""}`,
+      histo: FieldValue.arrayUnion({ at: now, par: auteur, action: `${j.soir?.etat === "declaree" ? "Fin de journée corrigée" : "Fin de journée pointée"}${veille ? " le lendemain (service de nuit)" : ""}${horsLigne ? " (hors connexion)" : ""}${changement ? ` · changement de camion : ${j.details?.vehicule} → ${changement.vehicule}` : ""}`,
         ...(assiste ? { assiste: true, motif: soir.declaration.motifAssistance } : {}) }),
       majLe: FieldValue.serverTimestamp(),
       ...(idHorsLigne ? { horsLigneIds: FieldValue.arrayUnion(idHorsLigne) } : {}),
     });
     if (refCompteur && !(compteur.exists && compteur.data().date > date)) {
       tx.set(refCompteur, {
-        vehicule: j.details.vehicule, valeur: Number(v.compteurFin), unite: j.details.unite, date, cle, fin: true, majLe: FieldValue.serverTimestamp(),
+        vehicule: j.details.vehicule, valeur: changement ? Number(changement.compteurRemise) : Number(v.compteurFin), unite: j.details.unite, date, cle, fin: true, majLe: FieldValue.serverTimestamp(),
       }, { merge: true });
+    }
+    if (refNouveau && !nPlusRecent) {
+      // Le nouveau camion garde son relevé précédent (« avant ») : une correction de cette fin de journée reste contrôlée
+      const avant = nouveau?.exists ? (nouveau.data().date === date && nouveau.data().cle === cle ? nouveau.data().avant ?? null : nouveau.data().valeur) : null;
+      tx.set(refNouveau, {
+        vehicule: changement.vehicule, valeur: Number(v.compteurFin), unite: changement.unite, date, cle, fin: true, avant, changement: true, majLe: FieldValue.serverTimestamp(),
+      });
     }
   });
   return { ok: true };
@@ -390,15 +405,20 @@ async function corrigerDernierCompteur(request) {
     const correction = { at: now, par: auteur, ancienne, nouvelle: valeur, motif, moment: x.fin ? "soir" : "matin" };
     if (jour?.exists) {
       const j = jour.data();
+      const ch = j.soir?.changement;
+      // Après un changement de camion : le soir du nouveau camion = compteur de fin (borne : la prise) ; l'ancien = sa remise
+      const surNouveau = !!(x.fin && ch && cleVehicule(ch.vehicule) === cleVehicule(vehicule));
+      const surRemise = !!(x.fin && ch && !surNouveau);
       if (x.fin) {
-        const depart = Number(j.details?.compteur);
-        if (j.details?.compteur !== "" && Number.isFinite(depart) && valeur < depart) {
-          refus(`Le compteur du soir ne peut pas être inférieur à celui du matin (${depart}) : corrigez d'abord le relevé du matin avec le responsable.`, "invalid-argument");
+        const depart = surNouveau ? Number(ch.compteurPrise) : Number(j.details?.compteur);
+        if ((surNouveau ? ch.compteurPrise : j.details?.compteur) !== "" && Number.isFinite(depart) && valeur < depart) {
+          refus(surNouveau ? `Le compteur du soir ne peut pas être inférieur à celui de la prise du camion (${depart}).`
+            : `Le compteur du soir ne peut pas être inférieur à celui du matin (${depart}) : corrigez d'abord le relevé du matin avec le responsable.`, "invalid-argument");
         }
       }
       const unite = x.unite === "h" ? "h" : "km";
       tx.update(refJour, {
-        ...(x.fin ? { "soir.compteurFin": valeur } : { "details.compteur": valeur }),
+        ...(surRemise ? { "soir.changement.compteurRemise": valeur } : x.fin ? { "soir.compteurFin": valeur } : { "details.compteur": valeur }),
         correctionsCompteur: FieldValue.arrayUnion(correction),
         histo: FieldValue.arrayUnion({ at: now, par: auteur, action: `Compteur ${x.fin ? "du soir" : "du matin"} corrigé : ${ancienne} → ${valeur} ${unite}`, motif }),
         majLe: FieldValue.serverTimestamp(),

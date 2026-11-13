@@ -359,20 +359,52 @@ export const HEURE_LIMITE_VEILLE = 12;
 export const veilleDe = (date) => new Date(Date.parse(`${date}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
 export const finDeVeillePossible = (ms = Date.now()) => horloge(ms).minutes < HEURE_LIMITE_VEILLE * 60;
 
+const plaque = (x) => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const nombreSaisi = (x) => (x === "" || x === null || x === undefined ? NaN : Number(x));
+
+/**
+ * Changement de camion pendant la journée (signalement d'un superviseur du 13/11/2026 : chauffeurs partis de Fonondara
+ * pour Hors site sur un camion plateau) : compteur de l'ancien camion à la remise, nouveau camion et son compteur à la
+ * prise. Le compteur de fin est alors celui du nouveau camion. @returns changement nettoyé, ou null
+ */
+export function nettoyerChangement(c) {
+  if (!c || typeof c !== "object" || !String(c.vehicule || "").trim()) return null;
+  const n = (x) => (x === "" || x === null || x === undefined || !Number.isFinite(Number(x)) ? "" : Number(x));
+  return { vehicule: String(c.vehicule).trim().toUpperCase().slice(0, 40), unite: c.unite === "h" ? "h" : "km", compteurRemise: n(c.compteurRemise), compteurPrise: n(c.compteurPrise) };
+}
+
 /**
  * Contrôle du pointage du soir (PNT-04, VEH-02) : compteur de fin ≥ départ (même valeur acceptée avec
- * un motif : attente, pas de déplacement), photo obligatoire. @returns liste d'erreurs
+ * un motif : attente, pas de déplacement), photo obligatoire. Avec un changement de camion : remise de l'ancien ≥ départ,
+ * prise du nouveau ≥ son dernier relevé connu (`dernierNouveau`), fin ≥ prise. @returns liste d'erreurs
  */
-export function controlerFinDeJournee(v, jour, { assiste = false } = {}) {
+export function controlerFinDeJournee(v, jour, { assiste = false, dernierNouveau = null } = {}) {
   const e = [];
   const s = situationDe(jour?.situation);
   if (!s?.soir) return ["Aucun pointage du soir pour cette situation."];
-  if (s.vehicule) {
+  const ch = s.vehicule ? nettoyerChangement(v.changement) : null;
+  if (s.vehicule && v.changement && !ch) e.push("Choisir le nouveau camion.");
+  if (ch) {
+    const depart = Number(jour.details?.compteur);
+    const h0 = jour.details?.unite === "h";
+    const remise = nombreSaisi(ch.compteurRemise);
+    const prise = nombreSaisi(ch.compteurPrise);
+    const h = ch.unite === "h";
+    if (plaque(ch.vehicule) === plaque(jour.details?.vehicule)) e.push("Le nouveau camion est le même que celui du matin.");
+    if (!Number.isFinite(remise) || remise < 0) e.push(`Saisir ${h0 ? "l'horamètre" : "le kilométrage"} de ${jour.details?.vehicule || "l'ancien camion"} quand vous l'avez laissé.`);
+    else if (Number.isFinite(depart) && remise < depart) e.push(`${jour.details?.vehicule} : le compteur à la remise ne peut pas être inférieur au départ du matin (${depart} ${h0 ? "h" : "km"}).`);
+    if (!Number.isFinite(prise) || prise < 0) e.push(`Saisir ${h ? "l'horamètre" : "le kilométrage"} de ${ch.vehicule} quand vous l'avez pris.`);
+    else if (dernierNouveau !== null && prise < dernierNouveau) e.push(`${ch.vehicule} : compteur à la prise inférieur au dernier relevé de ce véhicule (${dernierNouveau} ${h ? "h" : "km"}) : vérifiez, ou demandez au superviseur de corriger ce relevé.`);
+    const n = Number(v.compteurFin);
+    if (v.compteurFin === "" || v.compteurFin == null || !Number.isFinite(n) || n < 0) e.push(h ? "Saisir l'horamètre de fin du nouveau camion." : "Saisir le kilométrage de fin du nouveau camion.");
+    else if (Number.isFinite(prise) && n < prise) e.push(`${ch.vehicule} : le compteur de fin ne peut pas être inférieur à la prise (${prise} ${h ? "h" : "km"}).`);
+    else if (Number.isFinite(prise) && n === prise && remise === depart && String(v.motifEcart || "").trim().length < 4) e.push("Compteurs inchangés : indiquez pourquoi (attente, pas de déplacement…).");
+  } else if (s.vehicule) {
     const depart = Number(jour.details?.compteur);
     const n = Number(v.compteurFin);
     const h = jour.details?.unite === "h";
     if (v.compteurFin === "" || v.compteurFin == null || !Number.isFinite(n) || n < 0) e.push(h ? "Saisir l'horamètre de fin." : "Saisir le kilométrage de fin.");
-    else if (Number.isFinite(depart) && n < depart) e.push(`Le compteur de fin ne peut pas être inférieur au départ (${depart} ${h ? "h" : "km"}).`);
+    else if (Number.isFinite(depart) && n < depart) e.push(`Le compteur de fin ne peut pas être inférieur au départ (${depart} ${h ? "h" : "km"}) : si vous avez changé de camion pendant la journée, cochez « J'ai changé de camion ».`);
     else if (Number.isFinite(depart) && n === depart && String(v.motifEcart || "").trim().length < 4) e.push("Compteur inchangé : indiquez pourquoi (attente, pas de déplacement…).");
   }
   if (!v.photo) e.push(s.vehicule ? "Photo du compteur obligatoire." : "Photo obligatoire.");
@@ -384,6 +416,13 @@ export function controlerFinDeJournee(v, jour, { assiste = false } = {}) {
 export function ecartCompteur(j) {
   const a = Number(j?.details?.compteur);
   const b = Number(j?.soir?.compteurFin);
+  const ch = j?.soir?.changement;
+  if (ch) {
+    // Changement de camion : distance sur l'ancien (départ → remise) + sur le nouveau (prise → fin)
+    const r = nombreSaisi(ch.compteurRemise);
+    const p = nombreSaisi(ch.compteurPrise);
+    return [a, r, p, b].every(Number.isFinite) && r >= a && b >= p ? (r - a) + (b - p) : null;
+  }
   return Number.isFinite(a) && Number.isFinite(b) && b >= a ? b - a : null;
 }
 
@@ -394,6 +433,8 @@ export function resumeJour(j) {
   const d = j.details || {};
   if (s.vehicule) {
     const ecart = ecartCompteur(j);
+    const ch = j.soir?.changement;
+    if (ch) return `${s.court} · ${d.vehicule || ""} → ${ch.vehicule} (changement de camion)${ecart !== null ? ` · ${ecart} ${d.unite === "h" ? "h" : "km"}` : ""}`;
     return `${s.court} · ${d.vehicule || ""} · ${d.compteur ?? ""} ${d.unite === "h" ? "h" : "km"}${ecart !== null ? ` → ${j.soir.compteurFin} (${ecart} ${d.unite === "h" ? "h" : "km"})` : ""}`;
   }
   if (s.motif) return `${s.court} · ${d.motif || ""}`;

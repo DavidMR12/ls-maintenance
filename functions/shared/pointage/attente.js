@@ -34,7 +34,7 @@ export function jourAvecAttente(jour, attentes = [], date) {
   for (const e of attentes.filter((x) => x.date === date && !x.assiste && !x.data?.veille)) {
     const d = e.data || {};
     j = e.type === "declarerFinDeJournee"
-      ? { ...j, soir: { ...j?.soir, etat: "declaree", compteurFin: d.compteurFin === "" ? undefined : Number(d.compteurFin), enAttente: true } }
+      ? { ...j, soir: { ...j?.soir, etat: "declaree", compteurFin: d.compteurFin === "" ? undefined : Number(d.compteurFin), changement: d.changement || null, enAttente: true } }
       : { ...j, date, site: d.site, situation: d.situation, etat: "declaree", enAttente: true,
         details: { vehicule: d.vehicule, compteur: d.compteur, unite: d.unite, motif: d.motif, lieu: d.lieu, commentaire: d.commentaire } };
   }
