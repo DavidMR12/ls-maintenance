@@ -18,7 +18,7 @@ import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, BoutonPdf, formatDateHeure } from "../caisse/ui";
-import { EnTetePage, EnTeteModule, Bandeau, ChiffreBandeau, BarreBas, ValeurAjustee } from "../habillage";
+import { EnTetePage, EnTeteModule, Bandeau, ChiffreBandeau, BarreBas, ValeurAjustee, Chargement } from "../habillage";
 import { EnTeteFiche, GrilleInfos, HistoriqueFiche, TitreSection } from "../vuesFiche";
 import { nouveauDocument } from "../caisse/pdf";
 import { formatF } from "../../functions/shared/caisse/outils.js";
@@ -104,7 +104,7 @@ export default function FinancierApp({ session, onMenu, onToast }) {
   const [releves, setReleves] = useState([]);
   useEffect(() => (ouvert ? suivreRelevesFin(setReleves) : undefined), [ouvert]);
   const u = session;
-  if (!cfg || (ouvert && ops === null)) return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
+  if (!cfg || (ouvert && ops === null)) return <Chargement />;
   const opFiche = fiche && ops?.find((o) => o.id === fiche);
   const ctx = { u, cfg, ops: ops || [], releves, onToast, ouvrirFiche: setFiche };
   const relevesEnRetard = ouvert ? relevesAttendus(cfg, ops || [], releves, aujourdhui(), cfg.delaiReleve).filter((r) => r.enRetard) : [];

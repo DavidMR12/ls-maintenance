@@ -16,7 +16,7 @@ import {
 import { Champ as ChampI, Bloc, ChoixBoutons, Tuile, Recherche } from "../hse/habillageHse";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
-import { EnTeteModule, BarreBas, EnTetePage } from "../habillage";
+import { EnTeteModule, BarreBas, EnTetePage, Chargement } from "../habillage";
 import { EnTeteFiche } from "../vuesFiche";
 import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, messageErreur } from "../session";
@@ -111,7 +111,7 @@ export default function RhApp({ session, onMenu, onToast }) {
   const ouvrirAgent = (cle) => { setFicheAgent(cle); setVue("agents"); };
 
   if (!config || (ouvert && absences === null)) {
-    return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
+    return <Chargement />;
   }
   const ctx = { u, config, agents, absences, conges, lignes, utilisateurs, onToast, ouvrirAgent, aller: setVue,
     ouvrirDossier: (m) => { setDossierOuvert(m); setVue("dossiers"); }, ouvrirParametres: peutParametrerRH(u) ? () => setVue("param") : null };

@@ -18,7 +18,7 @@ import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { suivrePersonnel } from "../caisse/caisse-service";
 import { Carte as CarteBase, Fenetre, classeChamp } from "../caisse/ui";
 import { Champ, GrilleOnglets, Bloc, initiales } from "../hse/habillageHse";
-import { EnTetePage, EnTeteModule, BarreBas, PASTILLE_CLAIRE } from "../habillage";
+import { EnTetePage, EnTeteModule, BarreBas, PASTILLE_CLAIRE, Chargement } from "../habillage";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { suivrePresentsDuJour } from "../pointage/pointage-service";
 import { SITUATIONS } from "../../functions/shared/pointage/index.js";
@@ -109,7 +109,7 @@ export default function OperationsApp({ session, onMenu, onToast }) {
   const [vue, setVue] = useVuePersistante("ops", "accueil");
   const [sousVue, setSousVue] = useVuePersistante("ops-personnel", "departs");
   const [sousExpl, setSousExpl] = useVuePersistante("ops-exploitation", "convois");
-  if (!cfg) return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
+  if (!cfg) return <Chargement />;
   const ecriture = contextesEcriture(u, cfg, contextes);
   // Navigation (maquette du 17/10/2026) : Accueil, Sites, Convois, Chauffeurs, Maintenance, Stock, Dépenses, Rapports, Plus ;
   // les tuiles de l'accueil ouvrent les autres vues

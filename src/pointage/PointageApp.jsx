@@ -16,7 +16,7 @@ import {
   Truck, HardHat, Clock, Shuffle, Gauge, MessageSquare, ArrowRightLeft, CalendarDays, ChevronLeft, ChevronRight, ChevronDown,
   Pencil, Trash2, CheckCircle2, AlertCircle, SlidersHorizontal, Headphones, ClipboardCheck, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save,
 } from "lucide-react";
-import { Bandeau, ChiffreBandeau } from "../habillage";
+import { Bandeau, ChiffreBandeau, Chargement } from "../habillage";
 import { CaseConfirmation } from "../hse/habillageHse";
 import MesActivites from "./MesActivites";
 import Rations from "./Rations";
@@ -129,7 +129,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
   }, []);
 
   if (!config) {
-    return <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center"><Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" /></div>;
+    return <Chargement />;
   }
   return (
     <div className="min-h-screen bg-slate-50 pb-24">

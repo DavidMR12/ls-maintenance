@@ -47,6 +47,18 @@ export function EnTeteModule({ module, session, onMenu, children = null, largeur
   );
 }
 
+/**
+ * Écran d'ouverture et de chargement (demande de David du 22/11/2026) : le logo de l'application, qui « respire »,
+ * à la place du rond qui tourne. Même écran pour le démarrage et pour chaque module.
+ */
+export function Chargement() {
+  return (
+    <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center" role="status" aria-label="Chargement">
+      <span className="animate-pulse drop-shadow-lg"><Logo size={88} /></span>
+    </div>
+  );
+}
+
 /** Ancien nom (v315) : même titre que partout */
 export const EnTetePageModerne = (p) => <EnTetePage {...p} />;
 
@@ -87,13 +99,14 @@ export function EnTetePage({ Icone, titre, sousTitre, action = null, decor = nul
   const bande = (
     <div className="relative flex-1 min-w-0 rounded-3xl px-3 py-3 min-h-[84px] sm:min-h-[104px] flex items-center">
       <div aria-hidden className="pointer-events-none absolute inset-0 rounded-3xl overflow-clip bg-gradient-to-r from-white via-ls-blue-50/70 to-ls-blue-100/80">
-        {decor ? <div className="absolute right-2 top-1/2 -translate-y-1/2 w-[84px] sm:w-[120px] flex items-center justify-end">{decor}</div> : <img src="/camion-entete.jpg" alt="" className="absolute right-0 bottom-0 h-full w-auto max-w-[60%] object-cover object-left opacity-75 [mask-image:linear-gradient(to_right,transparent,black_55%)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_55%)]" />}
+        <img src="/camion-entete.jpg" alt="" className="absolute right-0 bottom-0 h-full w-auto max-w-[60%] object-cover object-left opacity-75 [mask-image:linear-gradient(to_right,transparent,black_55%)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_55%)]" />
       </div>
       <div className="relative flex items-center gap-3 w-full">
+        {decor ? <span className="w-14 h-14 flex items-center justify-center shrink-0">{decor}</span> : (
         <span className="w-14 h-14 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
           <span className="w-11 h-11 rounded-full bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white flex items-center justify-center"><Icone className="w-5 h-5" /></span>
-        </span>
-        <div className={`min-w-0 flex-1 ${decor ? "pr-[80px] sm:pr-[116px]" : ""}`}>
+        </span>)}
+        <div className="min-w-0 flex-1">
           <h2 className="text-xl font-black text-[#0B1E45] leading-tight">{titre}</h2>
           {sousTitre && <p className="text-xs text-slate-700 [text-shadow:0_0_6px_rgba(255,255,255,0.9)]">{sousTitre}</p>}
         </div>

@@ -11,7 +11,7 @@ import {
   Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell, CheckSquare, Square, History,
   CheckCircle2, FileWarning, CreditCard, X, MapPin, Layers, RotateCcw, Truck, User, Hourglass, ChevronDown,
 } from "lucide-react";
-import { EnTeteModule, EnTetePageModerne, BarreBas, ValeurAjustee } from "../habillage";
+import { EnTeteModule, EnTetePageModerne, BarreBas, ValeurAjustee, Chargement } from "../habillage";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
@@ -173,11 +173,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const aller = (v) => { setVue(v); if (v !== "nouvelle") setModif(null); window.scrollTo(0, 0); };
 
   if (!config) {
-    return (
-      <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
-        <Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin" />
-      </div>
-    );
+    return <Chargement />;
   }
 
   const estDG = utilisateur.roles.includes("DG");
@@ -267,7 +263,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
 /** Portefeuille et pièces (maquette de David du 22/11/2026), à la place du camion sur la page des demandes */
 function IllustrationPortefeuille() {
   return (
-    <svg viewBox="0 0 120 90" className="w-full h-auto drop-shadow-md" aria-hidden>
+    <svg viewBox="0 0 120 90" className="w-14 h-auto drop-shadow-md" aria-hidden>
       <defs>
         <linearGradient id="pf-bleu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2E78D0" /><stop offset="1" stopColor="#123A7A" /></linearGradient>
         <linearGradient id="pf-or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFD45C" /><stop offset="1" stopColor="#E59A12" /></linearGradient>

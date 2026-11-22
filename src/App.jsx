@@ -14,7 +14,7 @@ import Scanner, { lireQr } from "./qr/Scanner";
 import Etiquettes from "./qr/Etiquettes";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
-import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage, ValeurAjustee, EnTeteModule, PASTILLE_ENTETE, PASTILLE_CLAIRE } from "./habillage";
+import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage, ValeurAjustee, EnTeteModule, PASTILLE_ENTETE, PASTILLE_CLAIRE, Chargement } from "./habillage";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 import CaisseApp from "./caisse/CaisseApp";
@@ -1239,15 +1239,8 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 330 — ${new Date().toISOString().slice(0, 10)}`;
-  const chargement = (
-    <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
-      <div className="text-center">
-        <Logo size={80} />
-        <Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin mx-auto mt-6" />
-      </div>
-    </div>
-  );
+  const VERSION = `VERSION 331 — ${new Date().toISOString().slice(0, 10)}`;
+  const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
   if (activation && !modeComptes) return <Connexion annuaire={[]} version={VERSION} />;
@@ -1349,12 +1342,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-ls-blue-700 flex items-center justify-center">
-        <div className="text-center">
-          <Logo size={80} />
-          <Loader2 className="w-6 h-6 text-ls-orange-500 animate-spin mx-auto mt-6" />
-        </div>
-      </div>
+      <Chargement />
     );
   }
 
