@@ -160,7 +160,7 @@ export function TableauDepenses({ u, cfg, onToast }) {
 
 // ---------------------------------------------------------------- Tableau de la Maintenance (module Maintenance)
 /** Responsable maintenance (rôle TECH), comptabilité (CAISSE, RAF), Direction, support */
-export const voitDepensesMaintenance = (s) => !!s && (s.support === true || ["DG", "RAF", "CAISSE", "TECH"].includes(s.roleCaisse));
+export { voitDepensesMaintenance } from "./accesDepenses.js";
 
 export function DepensesMaintenance({ onBack }) {
   const p = usePeriode();

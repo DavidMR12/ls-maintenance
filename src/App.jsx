@@ -2,7 +2,7 @@ import Select from "./Select";
 import { LIEN_ENTRANT } from "./lienEntrant";
 import { useVuePersistante } from "./vuePersistante";
 import { corrigerChamps } from "./correction.js";
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
 import { FAMILLES, ENGINS, getEngin, enginId, suivreRegistreParc } from "./data/parc";
@@ -17,19 +17,24 @@ import Logo from "./Logo";
 import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage, ValeurAjustee, EnTeteModule, PASTILLE_ENTETE, PASTILLE_CLAIRE, Chargement } from "./habillage";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
-import CaisseApp from "./caisse/CaisseApp";
-import PointageApp, { accesPointage } from "./pointage/PointageApp";
+const CaisseApp = lazy(() => import("./caisse/CaisseApp"));
+const PointageApp = lazy(() => import("./pointage/PointageApp"));
+import { accesPointage } from "./pointage/acces.js";
 import { avecCoordinateurs } from "../functions/shared/pointage/index.js";
 import { synchroniserPointage } from "./pointage/attente-service";
 import { suivreConfigPointage, suivreEquipes, suivreMonCompte } from "./pointage/pointage-service";
-import RhApp, { accesRH } from "./rh/RhApp";
-import { MonDossier } from "./rh/DossiersRH";
+const RhApp = lazy(() => import("./rh/RhApp"));
+import { accesRH } from "../functions/shared/rh/index.js";
+const MonDossier = lazy(() => import("./rh/DossiersRH").then((m) => ({ default: m.MonDossier })));
 import { TYPES_INCIDENT_PNEU } from "../functions/shared/rh/tracabilite.js";
 import { suivrePersonnel } from "./caisse/caisse-service";
 import { personnesOps, estChauffeur } from "../functions/shared/operations/index.js";
-import FinancierApp, { accesFinancier } from "./financier/FinancierApp";
-import HseApp, { accesHse } from "./hse/HseApp";
-import { DepensesMaintenance, voitDepensesMaintenance } from "./financier/Depenses";
+const FinancierApp = lazy(() => import("./financier/FinancierApp"));
+import { accesFinancier } from "../functions/shared/financier/index.js";
+const HseApp = lazy(() => import("./hse/HseApp"));
+import { accesHse } from "./hse/acces.js";
+const DepensesMaintenance = lazy(() => import("./financier/Depenses").then((m) => ({ default: m.DepensesMaintenance })));
+import { voitDepensesMaintenance } from "./financier/accesDepenses.js";
 import { AccueilTuiles, TableauDispo, JournalJour, FicheDiagnostic } from "./maintenance/ParcMaintenance";
 import { DemandesPieces } from "./maintenance/DemandesPieces";
 import { sitePrefere, siteDejaChoisi, choisirSitePrefere } from "./sitePrefere";
@@ -37,7 +42,7 @@ import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 import { ListeTickets } from "./maintenance/Tickets";
 import { PiecesDirection } from "./maintenance/PiecesDirection";
 import { PannesChauffeurs } from "./maintenance/PannesChauffeurs";
-import PlanningApp from "./planning/PlanningApp";
+const PlanningApp = lazy(() => import("./planning/PlanningApp"));
 import { suivreMonPlanning } from "./planning/planning-service";
 import { estPneu, MESSAGE_PNEU, MESSAGE_ACHAT_PAR_DEMANDE } from "../functions/shared/maintenance/pieces.js";
 import { etatTicket, chronologie, ETAPES_CYCLE, intervenantsDe, peutAgirSurTache } from "../functions/shared/maintenance/cycle.js";
@@ -55,7 +60,8 @@ import { commandeMnt } from "./maintenance/maintenance-service";
 import { PNEU_CONFIGS, pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../functions/shared/maintenance/schema-pneus.js";
 import { RapportsMaintenance } from "./maintenance/RapportsMaintenance";
 import { statutPhotos, LIBELLES_PHOTO, TYPES_ACCIDENT, GRAVITES, diagnosticComplet } from "../functions/shared/maintenance/etats.js";
-import OperationsApp, { accesOps } from "./operations/OperationsApp";
+const OperationsApp = lazy(() => import("./operations/OperationsApp"));
+import { accesOps } from "../functions/shared/operations/index.js";
 import { suivreConfigOps } from "./operations/operations-service";
 import { suivreConfigRH } from "./rh/rh-service";
 import VignetteArticle from "./IconeArticle";
@@ -1239,7 +1245,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 333 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 334 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -1305,6 +1311,7 @@ export default function App() {
     return (
       <>
         <AlerteChargement actif={!!uidSession} />
+        <Suspense fallback={<Chargement />}>
         {moduleActif === "caisse"
           ? <CaisseApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : moduleActif === "rh" ? <RhApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
@@ -1314,6 +1321,7 @@ export default function App() {
           : moduleActif === "dossier" ? <MonDossier session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : moduleActif === "operations" ? <OperationsApp session={session} onMenu={() => setMenuOuvert(true)} onToast={showToast} />
           : <PointageApp session={{ ...session, poste: monCompte?.poste, categorie: monCompte?.categorie }} onMenu={() => setMenuOuvert(true)} onToast={showToast} />}
+        </Suspense>
         {menuOuvert && (
           <MenuUtilisateur session={session} poste={monCompte?.poste} motDePassePersonnel={annuaire?.find?.((p) => p.uid === session?.uid)?.motDePasse === "personnel"}
             onPortail={modules.length > 1 ? () => { setMenuOuvert(false); choisirModule(null); } : null}
@@ -1451,7 +1459,7 @@ export default function App() {
             onToggleControlled={handleToggleControlled} />
         )}
         {view === "stats" && <Stats entries={entries} />}
-        {view === "depenses" && <DepensesMaintenance onBack={() => setView("synthese")} />}
+        {view === "depenses" && <Suspense fallback={<Chargement />}><DepensesMaintenance onBack={() => setView("synthese")} /></Suspense>}
         {view === "dispo" && <TableauDispo session={session} cfgOps={configOps} sites={SITES} entries={entries} onBack={() => setView("home")} onToast={showToast}
           onOuvrirEntree={(e) => setFicheDiagId(e.id)} />}
         {view === "journal" && <JournalJour session={session} cfgOps={configOps} sites={SITES} personnes={(annuaire || []).filter((p) => p.actif !== false)}
