@@ -283,13 +283,14 @@ function IllustrationPortefeuille() {
 /** Tuile d'état de la liste (maquette du 22/11/2026) : pastille, nombre, montant, flèche, vague de la couleur de l'état */
 /**
  * Tuile d'état : dégradé du blanc vers la couleur de l'état, plus soutenu qu'en v329 (demande de David du 22/11/2026) ;
- * jamais de couleur assombrie vers le noir (le jaune et l'orange tournaient au marron, refusé).
+ * jamais de couleur assombrie vers le noir (le jaune et l orange tournaient au marron, refusé).
+ * Dégradé mesuré en pixels depuis le coin bas droit (v337) : mêmes nuances sur téléphone et ordinateur, quelle que soit la largeur.
  */
 function TuileEtat({ Icone, label, nombre, montant, sous, couleur, choisie, onClick, large = false }) {
   return (
-    <button onClick={onClick} style={{ backgroundImage: `linear-gradient(135deg, #ffffff 15%, ${couleur}59 60%, ${couleur}A6 100%)`, borderColor: choisie ? couleur : "#E2E8F0" }}
+    <button onClick={onClick} style={{ backgroundImage: `linear-gradient(315deg, ${couleur}A6 0px, ${couleur}59 72px, #ffffff 152px)`, borderColor: choisie ? couleur : "#E2E8F0" }}
       className={`relative overflow-hidden rounded-3xl border-2 shadow-sm hover:shadow-md transition-shadow text-left px-2.5 py-2 min-w-0 flex flex-col justify-start ${large ? "col-span-2" : ""}`}>
-      <svg aria-hidden viewBox="0 0 200 60" preserveAspectRatio="none" className="pointer-events-none absolute bottom-0 right-0 w-3/4 h-5">
+      <svg aria-hidden viewBox="0 0 200 60" preserveAspectRatio="none" className={`pointer-events-none absolute bottom-0 right-0 w-3/4 h-5 ${large ? "max-w-[260px]" : "max-w-[130px]"}`}>
         <path d="M0 60 C60 55 110 30 200 8 L200 60 Z" fill={couleur} opacity="0.45" />
         <path d="M70 60 C120 52 160 40 200 26 L200 60 Z" fill={couleur} opacity="0.85" />
       </svg>
