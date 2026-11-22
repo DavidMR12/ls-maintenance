@@ -3,6 +3,7 @@ import { LIEN_ENTRANT } from "./lienEntrant";
 import { useVuePersistante } from "./vuePersistante";
 import { corrigerChamps } from "./correction.js";
 import React, { createContext, useContext, useEffect, useMemo, useState, lazy, Suspense } from "react";
+import { IllustrationMaintenance } from "./IllustrationsModules";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
 import { FAMILLES, ENGINS, getEngin, enginId, suivreRegistreParc } from "./data/parc";
@@ -1245,7 +1246,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 337 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 338 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -1886,7 +1887,7 @@ function Home({ entries, me, tuiles, onNew, onSeeAll, onOpenTasks, onCloseTask, 
   const dateDuJour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return (
     <div className="p-4 space-y-4">
-      <EnTetePage Icone={Wrench} titre="Maintenance de la flotte" sousTitre="Pannes, entretiens, pièces et état des engins, jour après jour" />
+      <EnTetePage Icone={Wrench} decor={<IllustrationMaintenance />} titre="Maintenance de la flotte" sousTitre="Pannes, entretiens, pièces et état des engins, jour après jour" />
       {/* Bandeau du jour (habillage du 09/11/2026) : mêmes chiffres que les anciennes cartes */}
       <Bandeau>
         <div className="flex items-start justify-between gap-2">

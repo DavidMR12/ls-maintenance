@@ -10,6 +10,7 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
+import { IllustrationHse } from "../IllustrationsModules";
 import { User, ShieldCheck, Wallet, Package, GraduationCap, PieChart, CalendarDays } from "lucide-react";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { EnTetePage, EnTeteModule, BarreBas } from "../habillage";
@@ -100,10 +101,10 @@ export default function HseApp({ session, configRH, onMenu, onToast }) {
       <EnTeteModule module="HSE" session={session} onMenu={onMenu} />
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {vue === "stocks" && stocks
-          ? <EnTetePage Icone={Package} titre="Stocks et dotations HSE" sousTitre="Équipements en stock et remis au personnel" />
+          ? <EnTetePage Icone={Package} decor={<IllustrationHse />} titre="Stocks et dotations HSE" sousTitre="Équipements en stock et remis au personnel" />
           : vue === "formations" && stocks
-          ? <EnTetePage Icone={GraduationCap} titre="Formations HSE" sousTitre="Thème, date, site, formateur, participants et résultats" />
-          : <EnTetePage Icone={ShieldCheck} titre="Dépenses HSE" sousTitre="Demandes de paiement du service HSE, envoyées à la Caisse" />}
+          ? <EnTetePage Icone={GraduationCap} decor={<IllustrationHse />} titre="Formations HSE" sousTitre="Thème, date, site, formateur, participants et résultats" />
+          : <EnTetePage Icone={ShieldCheck} decor={<IllustrationHse />} titre="Dépenses HSE" sousTitre="Demandes de paiement du service HSE, envoyées à la Caisse" />}
         {accesHse(session, configRH) && stocks && vue === "stocks" ? (
           <StocksHse session={session} gere={gereStocksHse(session, configRH)} onToast={onToast} />
         ) : accesHse(session, configRH) && stocks && vue === "formations" ? (

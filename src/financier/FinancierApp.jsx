@@ -6,6 +6,7 @@
 import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
+import { IllustrationFinancier } from "../IllustrationsModules";
 import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, PieChart, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft } from "lucide-react";
 import {
   CalendarCheck, CalendarClock, Hash, Building2, FileText, ArrowDownToLine, CheckCircle2, Ban, XCircle, Tag, Layers, Wallet, Pencil, History, Check,
@@ -169,7 +170,7 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
   };
   return (
     <div className="space-y-3">
-      <EnTetePage Icone={ICONES[categorie]} titre={C.titre} sousTitre={SOUS_TITRES[categorie]}
+      <EnTetePage Icone={ICONES[categorie]} decor={<IllustrationFinancier />} titre={C.titre} sousTitre={SOUS_TITRES[categorie]}
         action={<button onClick={() => setCreation(true)} className="px-3 py-2 rounded-xl bg-gradient-to-br from-ls-orange-500 to-ls-orange-600 text-white text-sm font-bold flex items-center gap-1 shadow-md shrink-0"><Plus className="w-4 h-4" /> Nouveau</button>} />
       <Bandeau>
         <div className="flex items-end justify-between gap-2">
@@ -682,7 +683,7 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
   };
   return (
     <div className="space-y-3">
-      <EnTetePage Icone={LayoutDashboard} titre="Banque" sousTitre="Solde de chaque banque, mouvements de la période et relevés" />
+      <EnTetePage Icone={LayoutDashboard} decor={<IllustrationFinancier />} titre="Banque" sousTitre="Solde de chaque banque, mouvements de la période et relevés" />
       {onParametres && <button onClick={onParametres} className="w-full py-2.5 rounded-2xl bg-white border border-slate-200 shadow-sm text-slate-700 font-bold text-sm flex items-center justify-center gap-2 hover:border-ls-blue-300"><span className={`w-7 h-7 rounded-lg flex items-center justify-center ${TEINTE.ardoise}`}><Settings className="w-4 h-4" /></span> Paramètres : banques, soldes de départ, listes</button>}
       {!banque ? (
         <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Aucune banque enregistrée. {onParametres ? "Ajoutez la banque et son solde de départ dans les Paramètres." : "La RAF ou la Direction doit l'enregistrer dans les Paramètres."}</div>

@@ -11,6 +11,7 @@ import Select from "../Select";
 import BoutonsPhoto from "./BoutonsPhoto";
 import { suivreConfigRH } from "../rh/rh-service";
 import React, { useEffect, useMemo, useState } from "react";
+import { IllustrationPointage } from "../IllustrationsModules";
 import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search,
   Truck, HardHat, Clock, Shuffle, Gauge, MessageSquare, ArrowRightLeft, CalendarDays, ChevronLeft, ChevronRight, ChevronDown,
@@ -126,7 +127,7 @@ export default function PointageApp({ session, onMenu, onToast }) {
       <EnTeteModule module="POINTAGE" session={session} onMenu={onMenu} />
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-4">
-        {vueActive && <EnTetePage {...(PAGES_POINTAGE[vueActive] || PAGES_POINTAGE.jour)} />}
+        {vueActive && <EnTetePage {...(PAGES_POINTAGE[vueActive] || PAGES_POINTAGE.jour)} decor={<IllustrationPointage />} />}
         {!vueActive && (
           <Carte><p className="text-sm text-slate-700">Le pointage n’est pas encore en service pour vous.</p></Carte>
         )}

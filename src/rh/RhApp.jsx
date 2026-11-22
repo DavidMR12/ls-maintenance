@@ -7,6 +7,7 @@
 import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { IllustrationRh } from "../IllustrationsModules";
 import TableauCommun from "../Tableau";
 import {
   User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText, FolderOpen, Flag, Wallet,
@@ -68,7 +69,7 @@ const PAGES = {
 };
 function TitreRH({ vue }) {
   const [I, titre, sousTitre] = PAGES[vue] || PAGES.tableau;
-  return <EnTetePage Icone={I} titre={titre} sousTitre={sousTitre} />;
+  return <EnTetePage Icone={I} decor={<IllustrationRh />} titre={titre} sousTitre={sousTitre} />;
 }
 /** Chiffre clé du tableau de bord : touchable, mène à l'écran qui le traite */
 function Chiffre({ valeur, libelle, Icone, ton, onClick }) {

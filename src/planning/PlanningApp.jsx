@@ -8,6 +8,7 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
+import { IllustrationPlanning } from "../IllustrationsModules";
 import { User, Plus, Settings, Lock, ChevronLeft, ChevronRight, LayoutDashboard, CalendarRange, MapPin, CalendarCheck, UserCircle, Users, HardHat, Briefcase, Check, Coffee, CalendarDays, Trash2 } from "lucide-react";
 import { EnTetePage, EnTeteModule, BarreBas } from "../habillage";
 import Select from "../Select";
@@ -129,7 +130,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
     <div className="min-h-screen bg-slate-50 pb-24">
       <EnTeteModule module="PLANNING" session={session} onMenu={onMenu} largeur="max-w-6xl" />
       <main className="max-w-6xl mx-auto px-4 py-4 space-y-3">
-        {(() => { const [I, , titre, sous] = PAGES_PLANNING[v.onglet] || PAGES_PLANNING.bord; return <EnTetePage Icone={I} titre={titre} sousTitre={sous} />; })()}
+        {(() => { const [I, , titre, sous] = PAGES_PLANNING[v.onglet] || PAGES_PLANNING.bord; return <EnTetePage Icone={I} decor={<IllustrationPlanning />} titre={titre} sousTitre={sous} />; })()}
         {v.onglet === "bord" && (
           <div className="flex items-center gap-2 rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-2.5 shadow-lg">
             <button aria-label="Jour précédent" onClick={() => allerJour(ajouterJours(v.jour, -1))} className={bouton}><ChevronLeft className="w-4 h-4" /></button>
