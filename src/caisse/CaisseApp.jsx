@@ -295,8 +295,8 @@ function TuileEtat({ Icone, label, nombre, montant, sous, couleur, choisie, onCl
       </div>
       <div className="relative flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-xl font-black text-[#0B1E45] leading-tight">{nombre}</div>
-          <ValeurAjustee className="text-xs font-black text-[#0B1E45]">{montant}</ValeurAjustee>
+          <div className="font-chiffres text-xl font-extrabold text-[#0B1E45] leading-tight">{nombre}</div>
+          <ValeurAjustee className="text-xs font-extrabold text-[#0B1E45]">{montant}</ValeurAjustee>
           {sous && <div className="text-[11px] italic text-slate-600 leading-tight">{sous}</div>}
         </div>
         <span className="w-6 h-6 rounded-full bg-white shadow flex items-center justify-center shrink-0"><ChevronRight className="w-3.5 h-3.5 text-[#0B1E45]" /></span>

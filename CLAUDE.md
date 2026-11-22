@@ -623,6 +623,7 @@ Fichiers `Downloads/LS_RH_Planning_dossier.pdf` et `LS_RH_Planning_module` : mod
 - **v330 (demande de David du 22/11/2026)** : tuiles d'état de la Caisse ramenées à la taille d'avant (94 px au téléphone) : pastille 20 px, nombre en text-xl, montant et précision en 11 px, flèche 24 px, vague plus basse.
 - **v331 (demande de David du 22/11/2026)** : le camion en fond du titre de page est le même dans tous les modules et ne change jamais : dans la Caisse, le portefeuille (`decor` de `EnTetePage`) remplace la pastille ronde à gauche, le camion reste à droite. Écrans d'ouverture et de chargement : le logo de l'application qui « respire » (`Chargement`, habillage.jsx ; démarrage, Caisse, Financier, Opérations, Pointage, RH) à la place du rond qui tourne ; le logo s'affiche aussi avant le chargement du code (index.html).
 - **v332 (demande de David du 22/11/2026)** : tuiles d'état de la Caisse : montants en gras (12 px, font-black), précisions « Justificatif manquant » / « Justifiées » en italique.
+- **v333 (demande de David du 22/11/2026 : « jamais une police qui ressemble à du Arial » pour les chiffres)** : police **Manrope** (paquet `@fontsource-variable/manrope`, importé dans main.jsx, fichiers woff2 dans le cache hors ligne) ; classe Tailwind `font-chiffres` posée sur `ValeurAjustee` (bandeaux et tuiles de tous les modules), les tuiles d'état de la Caisse et les tuiles du Planning. Toute nouvelle valeur chiffrée affichée en grand utilise `font-chiffres`.
 
 ## Module Pointage (v62 — étape 1, sans argent)
 

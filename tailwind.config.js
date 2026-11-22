@@ -7,6 +7,8 @@ export default {
         sans: ["system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
         display: ["Trebuchet MS", "Verdana", "system-ui", "sans-serif"],
+        // Chiffres des tuiles et bandeaux (demande de David du 22/11/2026 : « jamais une police qui ressemble à du Arial »)
+        chiffres: ["Manrope Variable", "Manrope", "system-ui", "sans-serif"],
       },
       colors: {
         ls: {

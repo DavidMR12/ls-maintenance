@@ -82,7 +82,7 @@ export function ValeurAjustee({ children, className = "" }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [children]);
-  return <div ref={ref} className={`whitespace-nowrap overflow-hidden ${className}`}>{children}</div>;
+  return <div ref={ref} className={`font-chiffres tabular-nums whitespace-nowrap overflow-hidden ${className}`}>{children}</div>;
 }
 
 /**

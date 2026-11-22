@@ -19,7 +19,7 @@ const COLONNES = [["chauffeurs", "Chauffeurs"], ["operateurs", "Opérateurs"], [
 export const Tuile = ({ libelle, valeur, couleur = MARINE, rouge, onClick }) => {
   const contenu = (<>
     <span className="flex items-center gap-1.5 text-[11px] font-black text-slate-600"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: couleur }} />{libelle}</span>
-    <span className={`text-3xl font-black tabular-nums leading-tight ${rouge ? "text-red-700" : "text-slate-900"}`}>{valeur}</span>
+    <span className={`font-chiffres text-3xl font-extrabold tabular-nums leading-tight ${rouge ? "text-red-700" : "text-slate-900"}`}>{valeur}</span>
     {onClick && <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-slate-500">Voir la liste <ChevronRight className="w-3 h-3" /></span>}
   </>);
   const classe = "relative overflow-hidden flex flex-col gap-0.5 rounded-2xl border border-slate-200 border-l-[5px] bg-white p-3 shadow-sm text-left";
