@@ -9,8 +9,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, Banknote, CalendarDays,
   Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell, CheckSquare, Square, History,
+  CheckCircle2, FileWarning, CreditCard, X, MapPin, Layers, RotateCcw, Truck, User, Hourglass, ChevronDown,
 } from "lucide-react";
-import { EnTeteModule, EnTetePageModerne, Bandeau, ChiffreBandeau, BarreBas } from "../habillage";
+import { EnTeteModule, EnTetePageModerne, BarreBas, ValeurAjustee } from "../habillage";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
@@ -206,7 +207,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
             Lecture des demandes impossible ({erreurLecture.code || "erreur"}). Vérifiez votre connexion ou demandez à la Direction de vérifier votre rôle Caisse.
           </div>
         )}
-        {vue === "liste" && <EnTetePageModerne Icone={ListChecks} titre="Demandes de dépenses" sousTitre={sousTitreCaisse(utilisateur)} />}
+        {vue === "liste" && <EnTetePageModerne Icone={ListChecks} titre="Demandes de dépenses" sousTitre={sousTitreCaisse(utilisateur)} decor={<IllustrationPortefeuille />} />}
         {vue === "liste" && ["OPS", "RAF", "DG"].includes(session.roleCaisse) && (
           <ProposerNotifications session={session} onToast={onToast} />
         )}
@@ -262,6 +263,53 @@ export default function CaisseApp({ session, onMenu, onToast }) {
     </div>
   );
 }
+
+/** Portefeuille et pièces (maquette de David du 22/11/2026), à la place du camion sur la page des demandes */
+function IllustrationPortefeuille() {
+  return (
+    <svg viewBox="0 0 120 90" className="w-full h-auto drop-shadow-md" aria-hidden>
+      <defs>
+        <linearGradient id="pf-bleu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2E78D0" /><stop offset="1" stopColor="#123A7A" /></linearGradient>
+        <linearGradient id="pf-or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFD45C" /><stop offset="1" stopColor="#E59A12" /></linearGradient>
+      </defs>
+      <rect x="22" y="8" width="58" height="30" rx="4" fill="#F4B63C" transform="rotate(-8 50 22)" />
+      <rect x="28" y="10" width="58" height="30" rx="4" fill="#3B82F6" transform="rotate(-3 56 25)" />
+      <rect x="10" y="20" width="80" height="58" rx="10" fill="url(#pf-bleu)" />
+      <rect x="10" y="20" width="80" height="12" rx="6" fill="#ffffff" opacity="0.12" />
+      <rect x="66" y="40" width="28" height="20" rx="6" fill="#123A7A" />
+      <circle cx="75" cy="50" r="3.5" fill="#E97A28" />
+      {[0, 1, 2, 3].map((i) => <ellipse key={`a${i}`} cx="96" cy={80 - i * 6} rx="14" ry="5" fill="url(#pf-or)" stroke="#C47F0E" strokeWidth="0.8" />)}
+      {[0, 1, 2].map((i) => <ellipse key={`b${i}`} cx="76" cy={84 - i * 6} rx="12" ry="4.5" fill="url(#pf-or)" stroke="#C47F0E" strokeWidth="0.8" />)}
+    </svg>
+  );
+}
+
+/** Tuile d'état de la liste (maquette du 22/11/2026) : pastille, nombre, montant, flèche, vague de la couleur de l'état */
+function TuileEtat({ Icone, label, nombre, montant, sous, couleur, choisie, onClick, large = false }) {
+  return (
+    <button onClick={onClick} style={{ backgroundImage: `linear-gradient(135deg, #ffffff 35%, ${couleur}2E)`, borderColor: choisie ? couleur : "#E2E8F0" }}
+      className={`relative overflow-hidden rounded-3xl border-2 shadow-sm hover:shadow-md transition-shadow text-left p-3 min-w-0 flex flex-col justify-start ${large ? "col-span-2" : ""}`}>
+      <svg aria-hidden viewBox="0 0 200 60" preserveAspectRatio="none" className="pointer-events-none absolute bottom-0 right-0 w-3/4 h-10">
+        <path d="M0 60 C60 55 110 30 200 8 L200 60 Z" fill={couleur} opacity="0.22" />
+        <path d="M70 60 C120 52 160 40 200 26 L200 60 Z" fill={couleur} opacity="0.5" />
+      </svg>
+      <div className="relative flex items-center gap-2">
+        <span className="w-8 h-8 rounded-full flex items-center justify-center text-white shadow-sm shrink-0" style={{ backgroundColor: couleur }}><Icone className="w-[18px] h-[18px]" /></span>
+        <span className="text-sm font-black text-[#0B1E45] leading-tight">{label}</span>
+      </div>
+      <div className="relative flex items-center gap-2 mt-1">
+        <div className="min-w-0 flex-1">
+          <div className="text-3xl sm:text-4xl font-black text-[#0B1E45] leading-tight">{nombre}</div>
+          <ValeurAjustee className="text-sm font-black text-[#0B1E45]">{montant}</ValeurAjustee>
+          {sous && <div className="text-xs text-slate-700 leading-tight">{sous}</div>}
+        </div>
+        <span className="w-8 h-8 rounded-full bg-white shadow flex items-center justify-center shrink-0"><ChevronRight className="w-4 h-4 text-[#0B1E45]" /></span>
+      </div>
+    </button>
+  );
+}
+
+const ICONES_GROUPES = { 1: Clock, 2: User, 3: Truck, 4: Hourglass, 5: ListChecks };
 
 /** Sous-titre de la liste selon la personne connectée (« parlant », demande de David du 13/11/2026) */
 function sousTitreCaisse(u) {
@@ -424,12 +472,13 @@ function FiltresDateMontant({ dm, paye, onChange, onReinitialiser }) {
       onChange={(e) => set(k, e.target.value.replace(/\D/g, ""))} placeholder={k === "min" ? "Minimum" : "Maximum"} className={classeChamp} />
   );
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50">
-      <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <button onClick={() => setOuvert((o) => !o)} className="flex items-center gap-1.5 text-sm font-bold text-ls-blue-700">
-          <CalendarDays className="w-4 h-4" /> Filtrer par date et montant {filtreActif(dm) && <span className="w-2 h-2 rounded-full bg-ls-orange-500" />}
+    <div className="rounded-2xl border-2 border-slate-200 bg-white">
+      <div className="flex items-center gap-2 px-3 py-2">
+        <button onClick={() => setOuvert((o) => !o)} className="flex-1 min-w-0 flex items-center gap-2 text-sm font-black text-ls-blue-700 text-left">
+          <CalendarDays className="w-5 h-5 shrink-0" /> <span className="min-w-0">Filtrer par date et montant</span> {filtreActif(dm) && <span className="w-2 h-2 rounded-full bg-ls-orange-500 shrink-0" />}
         </button>
-        <button onClick={onReinitialiser} className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 bg-white border border-slate-200">Réinitialiser</button>
+        <span aria-hidden className="w-px h-7 bg-slate-200 shrink-0" />
+        <button onClick={onReinitialiser} className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-[#0B1E45] bg-white border-2 border-slate-200 hover:bg-slate-50"><RotateCcw className="w-3.5 h-3.5" /> Réinitialiser</button>
       </div>
       {ouvert && (
         <div className="px-3 pb-3 space-y-2">
@@ -526,80 +575,74 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
     telechargerCsv(`caisse_LS_${mois}.csv`, lignes);
   };
 
-  const Tuile = ({ f, label, l, couleur, sous, children }) => (
-    <button onClick={() => filtrer(f)} style={{ backgroundColor: `${couleur}1A`, borderColor: filtre.statut === f ? couleur : "transparent" }}
-      className="rounded-2xl p-2.5 text-left border-2 text-slate-900 min-w-0 hover:shadow-sm transition-shadow">
-      <div className="text-[11px] font-bold flex items-center gap-1.5">
-        <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: couleur }} /> {label}
-      </div>
-      <div className="text-2xl font-black leading-tight">{l.length}</div>
-      <div className="text-[11px] font-bold whitespace-nowrap">{formatF(somme(l))}</div>
-      {sous && <div className="text-[11px] font-bold leading-tight mt-0.5 text-slate-500">{sous}</div>}
-      {children}
-    </button>
+  const Tuile = ({ f, label, l, couleur, sous, Icone, large }) => (
+    <TuileEtat Icone={Icone} label={label} nombre={l.length} montant={formatF(somme(l))} sous={sous} couleur={couleur}
+      choisie={filtre.statut === f} onClick={() => filtrer(f)} large={large} />
   );
+  const [replies, setReplies] = useState([]);
 
   return (
     <div className="space-y-4">
-      <Bandeau>
-        <div className="flex items-center justify-between gap-2">
-          <button onClick={() => setMois(decalerMois(mois, -1))} aria-label="Mois précédent" className="w-10 h-10 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0"><ChevronLeft className="w-5 h-5" /></button>
-          <div className="text-center min-w-0">
-            <div className="text-[11px] font-bold text-white/75">Mois affiché</div>
-            <div className="text-xl font-black capitalize leading-tight">{libelleMois(mois)}</div>
-          </div>
-          <button onClick={() => setMois(decalerMois(mois, 1))} aria-label="Mois suivant" className="w-10 h-10 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0"><ChevronRight className="w-5 h-5" /></button>
+      {/* Mois affiché : barre compacte (la maquette du 22/11/2026 retire le grand bandeau bleu) */}
+      <div className="rounded-3xl bg-white border border-slate-200 shadow-sm p-2 flex items-center gap-2">
+        <button onClick={() => setMois(decalerMois(mois, -1))} aria-label="Mois précédent" className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center shrink-0"><ChevronLeft className="w-5 h-5 text-[#0B1E45]" /></button>
+        <div className="flex-1 min-w-0 text-center">
+          <div className="text-base font-black text-[#0B1E45] capitalize leading-tight">{libelleMois(mois)}</div>
+          <div className="text-[11px] text-slate-500 truncate">{duMois === null ? "Chargement…" : `${liste.length} demande${liste.length > 1 ? "s" : ""} · ${formatF(somme(liste.filter((d) => !["refuse", "annule"].includes(etatDe(d)))))}`}</div>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <ChiffreBandeau libelle={liste.length > 1 ? "Demandes du mois" : "Demande du mois"} valeur={duMois === null ? "…" : liste.length}
-            sous={duMois === null ? "" : `${formatF(somme(liste.filter((d) => !["refuse", "annule"].includes(etatDe(d)))))} hors rejetées et annulées`} />
-          {/* Sur téléphone, la liste commence sous les tuiles et les filtres : accès direct à ce que la personne a à faire */}
-          <ChiffreBandeau libelle="À faire par moi" valeur={nbAFaire} accent={nbAFaire > 0}
-            sous={nbAFaire > 0 ? "Toucher pour y aller" : "Rien en attente"}
-            onClick={nbAFaire > 0 ? () => document.getElementById("a-faire")?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined} />
-        </div>
-      </Bandeau>
+        <button onClick={() => setMois(decalerMois(mois, 1))} aria-label="Mois suivant" className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center shrink-0"><ChevronRight className="w-5 h-5 text-[#0B1E45]" /></button>
+        {nbAFaire > 0 && (
+          <button onClick={() => document.getElementById("a-faire")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="shrink-0 px-3 py-2 rounded-full bg-ls-orange-500 text-white text-xs font-black shadow-sm">{nbAFaire} à faire</button>
+        )}
+      </div>
 
       {/* Cinq tuiles disjointes (demande de David du 13/11/2026) : À valider (en attente de validation), À compléter
           (payées, pièce justificative manquante), À payer, Payé (justifiées), Rejetées */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        <Tuile f="attente" label="À valider" l={duMoisEn("attente")} couleur={ETATS.attente.couleur} />
-        <Tuile f="paye_attente" label="À compléter" l={duMoisEn("paye_attente").filter(visible)} couleur={ETATS.paye_attente.couleur} sous="justificatif manquant" />
-        <Tuile f="a_payer" label="À payer" l={duMoisEn("a_payer")} couleur={ETATS.a_payer.couleur} />
-        <Tuile f="paye" label="Payé" l={duMoisEn("paye")} couleur={ETATS.justifiee.couleur} sous="justifiées" />
-        <div className="col-span-2 sm:col-span-1 grid"><Tuile f="refuse" label="Rejetées" l={duMoisEn("refuse")} couleur={ETATS.refuse.couleur} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <Tuile f="attente" Icone={Check} label="À valider" l={duMoisEn("attente")} couleur={ETATS.attente.couleur} />
+        <Tuile f="paye_attente" Icone={FileWarning} label="À compléter" l={duMoisEn("paye_attente").filter(visible)} couleur={ETATS.paye_attente.couleur} sous="Justificatif manquant" />
+        <Tuile f="a_payer" Icone={CreditCard} label="À payer" l={duMoisEn("a_payer")} couleur={ETATS.a_payer.couleur} />
+        <Tuile f="paye" Icone={CheckCircle2} label="Payé" l={duMoisEn("paye")} couleur={ETATS.justifiee.couleur} sous="Justifiées" />
+        <Tuile f="refuse" Icone={X} label="Rejetées" l={duMoisEn("refuse")} couleur={ETATS.refuse.couleur} large />
       </div>
 
-      <section className="rounded-2xl bg-white border border-slate-200 shadow-sm p-3 space-y-2.5">
+      <section className="rounded-3xl bg-white border border-slate-200 shadow-sm p-3 space-y-3">
         <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
           <input type="search" value={filtre.q} onChange={(e) => setFiltre((f) => ({ ...f, q: e.target.value }))}
-            placeholder="Rechercher (n°, objet, bénéficiaire, camion…)" className={`${classeChamp} pl-9`} />
+            placeholder="Rechercher (n°, objet, bénéficiaire, caissier…)" className="w-full pl-11 pr-4 py-3 rounded-full border-2 border-slate-200 bg-white text-sm focus:border-ls-blue-500 focus:outline-none" />
         </div>
         <div className="-mx-3 px-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {FILTRES.map(([s, l]) => {
             const c = s === "paye" ? ETATS.justifiee.couleur : ETATS[s]?.couleur;
             return (
               <button key={s} onClick={() => setFiltre((f) => ({ ...f, statut: s }))}
-                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${filtre.statut === s ? "bg-ls-blue-700 border-ls-blue-700 text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:border-ls-blue-300"}`}>
+                className={`shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold border-2 ${filtre.statut === s ? "bg-[#0B1E45] border-[#0B1E45] text-white shadow-sm" : "bg-white border-slate-200 text-[#0B1E45] hover:border-ls-blue-300"}`}>
                 {c && <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: c }} />} {l}
                 {s === "paye_attente" && nbJustificatifs > 0 && (
-                  <span className="px-1.5 rounded-full text-[10px] text-white" style={{ backgroundColor: ETATS.paye_attente.couleur }}>{nbJustificatifs}</span>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-black text-white" style={{ backgroundColor: ETATS.paye_attente.couleur }}>{nbJustificatifs}</span>
                 )}
               </button>
             );
           })}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Select value={filtre.site} onChange={(e) => setFiltre((f) => ({ ...f, site: e.target.value }))} className={classeChamp} aria-label="Site">
+          <div className="relative min-w-0">
+          <MapPin className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#0B1E45] pointer-events-none z-10" />
+          <Select value={filtre.site} onChange={(e) => setFiltre((f) => ({ ...f, site: e.target.value }))} className={`${classeChamp} pl-9 rounded-2xl`} aria-label="Site">
             <option value="">Tous les sites</option>
             {config.sites.map((s) => <option key={s}>{s}</option>)}
           </Select>
+          </div>
           {/* Service : « Maintenance » regroupe aussi les achats repris automatiquement du module Maintenance */}
-          <Select value={filtre.service || ""} onChange={(e) => setFiltre((f) => ({ ...f, service: e.target.value }))} className={classeChamp} aria-label="Service">
+          <div className="relative min-w-0">
+          <Layers className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#0B1E45] pointer-events-none z-10" />
+          <Select value={filtre.service || ""} onChange={(e) => setFiltre((f) => ({ ...f, service: e.target.value }))} className={`${classeChamp} pl-9 rounded-2xl`} aria-label="Service">
             <option value="">Tous les services</option>
             {(config.services || []).map((x) => <option key={x.nom}>{x.nom}</option>)}
           </Select>
+          </div>
         </div>
         <FiltresDateMontant dm={filtre.dm} paye={filtre.statut === "paye" || filtre.statut === "paye_attente"}
           onChange={(dm) => setFiltre((f) => ({ ...f, dm }))}
@@ -630,13 +673,23 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         <div className="space-y-4">
           {groupes.map(({ g, l }) => (
             <section key={g} className={`space-y-2 ${g === 1 && avecTitres ? "rounded-3xl border border-ls-orange-200 bg-gradient-to-b from-ls-orange-50 to-white p-3 shadow-sm" : ""}`}>
-              {avecTitres && (
-                <h3 className={`flex items-center gap-2 text-sm font-black ${g === 1 ? "text-ls-orange-800" : "text-slate-600"}`}>
-                  {g === 1 ? <span className="w-7 h-7 rounded-xl bg-ls-orange-500 text-white flex items-center justify-center"><Clock className="w-4 h-4" /></span> : <span aria-hidden className="w-1 h-4 rounded-full bg-slate-300" />}
+              {avecTitres && g === 1 && (
+                <h3 className="flex items-center gap-2 text-sm font-black text-ls-orange-800">
+                  <span className="w-7 h-7 rounded-xl bg-ls-orange-500 text-white flex items-center justify-center"><Clock className="w-4 h-4" /></span>
                   <span className="flex-1">{titres[g]}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-xs ${g === 1 ? "bg-ls-orange-500 text-white" : "bg-slate-200 text-slate-700"}`}>{l.length}</span>
+                  <span className="px-2 py-0.5 rounded-full text-xs bg-ls-orange-500 text-white">{l.length}</span>
                 </h3>
               )}
+              {avecTitres && g > 1 && (() => { const I = ICONES_GROUPES[g]; const ferme = replies.includes(g); return (
+                <button onClick={() => setReplies((r) => (ferme ? r.filter((x) => x !== g) : [...r, g]))}
+                  className="w-full flex items-center gap-3 p-3 rounded-3xl bg-white border border-slate-200 shadow-sm text-left hover:shadow-md transition-shadow">
+                  <span className="w-11 h-11 rounded-2xl bg-ls-orange-50 text-ls-orange-500 flex items-center justify-center shrink-0"><I className="w-5 h-5" /></span>
+                  <span className="flex-1 min-w-0 text-sm font-black text-[#0B1E45] leading-snug">{titres[g]}</span>
+                  <span className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full bg-ls-orange-50 text-ls-orange-600 text-sm font-black">
+                    {l.length} {ferme ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </span>
+                </button>
+              ); })()}
               {g === 1 && validables.length > 1 && (
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <button onClick={() => setChoix(choisies.length === validables.length ? [] : validables.map((d) => d.id))}
@@ -647,7 +700,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
                   <span className="text-slate-600">Cochez les demandes à valider en une seule fois.</span>
                 </div>
               )}
-              {l.map((d) => {
+              {!replies.includes(g) && l.map((d) => {
                 const v = validables.includes(d);
                 const carte = <CarteDemande d={d} config={config} utilisateurs={utilisateurs} onOuvrir={onOuvrir} />;
                 return (

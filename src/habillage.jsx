@@ -83,17 +83,17 @@ const ACTION_LARGE = [
   "[&>button]:w-full [&>button]:justify-center [&>button]:py-3.5 [&>button]:rounded-2xl [&>button]:text-sm [&>button]:font-black [&>button]:shadow-md",
   "[&>div]:w-full [&>div]:gap-2 [&>div>button]:flex-1 [&>div>button]:justify-center [&>div>button]:py-3.5 [&>div>button]:rounded-2xl [&>div>button]:text-sm [&>div>button]:font-black [&>div>button]:shadow-md",
 ].join(" ");
-export function EnTetePage({ Icone, titre, sousTitre, action = null }) {
+export function EnTetePage({ Icone, titre, sousTitre, action = null, decor = null }) {
   const bande = (
     <div className="relative flex-1 min-w-0 rounded-3xl px-3 py-3 min-h-[84px] sm:min-h-[104px] flex items-center">
       <div aria-hidden className="pointer-events-none absolute inset-0 rounded-3xl overflow-clip bg-gradient-to-r from-white via-ls-blue-50/70 to-ls-blue-100/80">
-        <img src="/camion-entete.jpg" alt="" className="absolute right-0 bottom-0 h-full w-auto max-w-[60%] object-cover object-left opacity-75 [mask-image:linear-gradient(to_right,transparent,black_55%)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_55%)]" />
+        {decor ? <div className="absolute right-2 top-1/2 -translate-y-1/2 w-[84px] sm:w-[120px] flex items-center justify-end">{decor}</div> : <img src="/camion-entete.jpg" alt="" className="absolute right-0 bottom-0 h-full w-auto max-w-[60%] object-cover object-left opacity-75 [mask-image:linear-gradient(to_right,transparent,black_55%)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_55%)]" />}
       </div>
       <div className="relative flex items-center gap-3 w-full">
         <span className="w-14 h-14 rounded-full bg-white shadow-md flex items-center justify-center shrink-0">
           <span className="w-11 h-11 rounded-full bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white flex items-center justify-center"><Icone className="w-5 h-5" /></span>
         </span>
-        <div className="min-w-0 flex-1">
+        <div className={`min-w-0 flex-1 ${decor ? "pr-[80px] sm:pr-[116px]" : ""}`}>
           <h2 className="text-xl font-black text-[#0B1E45] leading-tight">{titre}</h2>
           {sousTitre && <p className="text-xs text-slate-700 [text-shadow:0_0_6px_rgba(255,255,255,0.9)]">{sousTitre}</p>}
         </div>
