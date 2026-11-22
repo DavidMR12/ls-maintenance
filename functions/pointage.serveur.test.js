@@ -8,6 +8,7 @@ const fusion = (a, b) => {
   for (const [k, v] of Object.entries(b || {})) {
     // Chemin pointé (« soir.compteurFin ») : comme Firestore, met à jour le champ imbriqué
     if (k.includes(".")) { const [a, c] = k.split("."); r[a] = { ...(r[a] || {}), [c]: v }; continue; }
+    if (v === "__suppr") { delete r[k]; continue; }
     r[k] = v && typeof v === "object" && v.__union ? [...(r[k] || []), ...v.__union] : v;
   }
   return r;
@@ -19,7 +20,9 @@ const docRef = (chemin) => ({
   update: async (d) => { base.set(chemin, fusion(base.get(chemin), d)); },
   delete: async () => { base.delete(chemin); },
 });
+let auto = 0;
 const collectionRef = (nom) => ({
+  doc: (x) => docRef(`${nom}/${x || `auto${++auto}`}`),
   get: async () => ({ docs: [...base.keys()].filter((k) => k.startsWith(`${nom}/`)).map((k) => ({ id: k.slice(nom.length + 1), data: () => base.get(k), ref: docRef(k) })) }),
   where: (champ, op, valeurs) => ({
     get: async () => ({ docs: [...base.keys()].filter((k) => k.startsWith(`${nom}/`) && (op === "array-contains" ? (base.get(k)[champ] || []).includes(valeurs) : op === ">=" ? base.get(k)[champ] >= valeurs : op === "==" ? base.get(k)[champ] === valeurs : valeurs.includes(base.get(k)[champ])))
@@ -29,11 +32,11 @@ const collectionRef = (nom) => ({
 const db = {
   doc: docRef,
   collection: collectionRef,
-  runTransaction: async (fn) => fn({ get: (r) => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) }),
+  runTransaction: async (fn) => fn({ get: (r) => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d), delete: (r) => r.delete() }),
 };
 vi.mock("firebase-admin/firestore", () => ({
   getFirestore: () => db,
-  FieldValue: { serverTimestamp: () => "maintenant", arrayUnion: (...x) => ({ __union: x }) },
+  FieldValue: { serverTimestamp: () => "maintenant", arrayUnion: (...x) => ({ __union: x }), delete: () => "__suppr" },
 }));
 vi.mock("firebase-admin/messaging", () => ({
   getMessaging: () => ({ sendEachForMulticast: async (m) => { envoyes.push(m); return { successCount: m.tokens.length, responses: m.tokens.map(() => ({ success: true })) }; } }),
@@ -340,5 +343,33 @@ describe("service de nuit : fin de service de la veille le lendemain matin (08/1
     await expect(COMMANDES_POINTAGE.declarerFinDeJournee(req("sup1", { ...fin, veille: true }))).rejects.toThrow(/avant 12 h/);
     vi.setSystemTime(new Date(Date.UTC(2026, 9, 14, 6, 0)));
     await expect(COMMANDES_POINTAGE.declarerFinDeJournee(req("sup1", { ...fin, cle: "u:ch1", veille: true }))).rejects.toThrow(/veille à fermer/);
+  });
+});
+
+describe("modification et suppression d'un pointage (RAF, Direction, support — 22/11/2026)", () => {
+  const id = "pointage_jours/2026-10-14_u:ch1";
+  beforeEach(async () => {
+    await COMMANDES_POINTAGE.declarerSituation(req("ch1", { site: "Tongon", situation: "repos", photo: PHOTO }));
+    base.set("deverrouillages/raf1", { pointage: { toMillis: () => Date.now() + 3600000 } });
+  });
+  it("refusée au superviseur ; la RAF modifie avec un motif, tracé", async () => {
+    await expect(COMMANDES_POINTAGE.corrigerPointage(req("sup1", { id: "2026-10-14_u:ch1", situation: "malade", motif: "Erreur de saisie" }))).rejects.toThrow(/RAF/);
+    await expect(COMMANDES_POINTAGE.corrigerPointage(req("raf1", { id: "2026-10-14_u:ch1", situation: "malade" }, "RAF"))).rejects.toThrow(/motif/);
+    const r = await COMMANDES_POINTAGE.corrigerPointage(req("raf1", { id: "2026-10-14_u:ch1", situation: "malade", motif: "Erreur du superviseur" }, "RAF"));
+    expect(r.resume).toMatch(/Repos → Malade/);
+    const j = base.get(id);
+    expect(j.situation).toBe("malade");
+    expect(j.corrections[0]).toMatchObject({ motif: "Erreur du superviseur", par: { uid: "raf1" } });
+    expect(j.histo.at(-1).action).toMatch(/Pointage modifié/);
+  });
+  it("la Direction supprime : copie dans les suppressions, journée retirée", async () => {
+    await COMMANDES_POINTAGE.supprimerPointage(req("dg1", { id: "2026-10-14_u:ch1", motif: "Pointage en double" }, "DG"));
+    expect(base.has(id)).toBe(false);
+    const trace = [...base.entries()].find(([k]) => k.startsWith("suppressions/"))[1];
+    expect(trace).toMatchObject({ collection: "pointage_jours", motif: "Pointage en double", donnees: { situation: "repos" } });
+  });
+  it("une journée dans un lot de rations ne se supprime pas", async () => {
+    base.set("rations_droits/2026-10-14_u:ch1", { lot: "RAT-9", libere: false });
+    await expect(COMMANDES_POINTAGE.supprimerPointage(req("dg1", { id: "2026-10-14_u:ch1", motif: "Pointage en double" }, "DG"))).rejects.toThrow(/RAT-9/);
   });
 });

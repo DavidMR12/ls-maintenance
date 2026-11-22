@@ -14,7 +14,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search,
   Truck, HardHat, Clock, Shuffle, Gauge, MessageSquare, ArrowRightLeft, CalendarDays, ChevronLeft, ChevronRight, ChevronDown,
-  CheckCircle2, AlertCircle, SlidersHorizontal, Headphones, ClipboardCheck, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save,
+  Pencil, Trash2, CheckCircle2, AlertCircle, SlidersHorizontal, Headphones, ClipboardCheck, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save,
 } from "lucide-react";
 import { Bandeau, ChiffreBandeau } from "../habillage";
 import { CaseConfirmation } from "../hse/habillageHse";
@@ -39,6 +39,7 @@ import {
 import { suivreConfigOps } from "../operations/operations-service";
 import { rapprochementPointage } from "../../functions/shared/operations/index.js";
 import { jourAvecAttente } from "../../functions/shared/pointage/attente.js";
+import { peutCorrigerPointage, correctionPointage } from "../../functions/shared/pointage/correction.js";
 import { pointer, suivreAttente, synchroniserPointage } from "./attente-service";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, suivrePersonnel } from "../caisse/caisse-service";
@@ -731,6 +732,10 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
   const [assiste, setAssiste] = useState(null);
   const [retour, setRetour] = useState(null);
   const [zoom, setZoom] = useState(null);
+  // Correction d'un pointage erroné (demande de David du 22/11/2026) : RAF, Direction, support
+  const peutCorr = peutCorrigerPointage({ role: session.roleCaisse, support: !!session.support });
+  const [aModifier, setAModifier] = useState(null);
+  const [aSupprimer, setASupprimer] = useState(null);
 
   const decider = async (j, decision, motif = "") => {
     try { await commandePointage("decisionPointage", { id: j.id, decision, motif }); onToast(decision === "valider" ? `${j.nom} : confirmé` : `${j.nom} : retourné`); setRetour(null); }
@@ -919,6 +924,15 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
                     {ecartCompteur(j) !== null && <span className="text-slate-600">{ecartCompteur(j)} {j.details?.unite === "h" ? "h" : "km"}</span>}
                   </div>
                 )}
+                {(j?.corrections || []).length > 0 && (() => { const c = j.corrections[j.corrections.length - 1]; return (
+                  <p className="text-[11px] font-bold text-violet-800 flex items-start gap-1"><Pencil className="w-3 h-3 shrink-0 mt-0.5" />Modifié par {c.par?.nom} le {formatDateHeure(c.at)} · {c.motif}</p>
+                ); })()}
+                {peutCorr && j?.situation && (
+                  <div className="flex gap-2">
+                    <button onClick={() => setAModifier(j)} className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-800 text-xs font-bold"><Pencil className="w-4 h-4" /> Modifier le pointage</button>
+                    <button onClick={() => setASupprimer(j)} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border-2 border-red-200 hover:bg-red-50 text-red-700 text-xs font-bold"><Trash2 className="w-4 h-4" /> Supprimer</button>
+                  </div>
+                )}
                 {lecture ? null : <div className="flex gap-2 flex-wrap pt-0.5">
                   {etat !== "validee" && !passe && (
                     <button onClick={() => setAssiste(m)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ls-blue-50 hover:bg-ls-blue-100 text-ls-blue-800 text-xs font-bold"><UserCheck className="w-4 h-4" /> Pointer pour lui / elle</button>
@@ -945,9 +959,109 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
           <FormFinDeJournee jour={assisteSoir.j} donnees={{ cle: assisteSoir.m.cle, ...(assisteSoir.veille ? { veille: true } : {}) }} assiste nomPersonne={assisteSoir.m.nom} onToast={onToast} onFini={() => setAssisteSoir(null)} />
         </Fenetre>
       )}
+      {aModifier && <FenetreCorrection j={aModifier} sites={sites} onClose={() => setAModifier(null)} onToast={onToast} />}
+      {aSupprimer && <FenetreSuppression j={aSupprimer} onClose={() => setASupprimer(null)} onToast={onToast} />}
       {retour && <FenetreRetour j={retour} onClose={() => setRetour(null)} onRetourner={(motif) => decider(retour, "retourner", motif)} />}
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
     </div>
+  );
+}
+
+/** Modification d'un pointage par la RAF, la Direction ou le support : motif obligatoire, tout est tracé */
+function FenetreCorrection({ j, sites, onClose, onToast }) {
+  const d = j.details || {};
+  const [f, setF] = useState({ situation: j.situation, site: j.site || "", vehicule: d.vehicule || "", compteur: d.compteur ?? "", unite: d.unite || "km",
+    motifSansCamion: d.motif || "", lieu: d.lieu || "", commentaire: d.commentaire || "", compteurFin: j.soir?.compteurFin ?? "", motif: "" });
+  const [envoi, setEnvoi] = useState(false);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const s = situationDe(f.situation);
+  const c = correctionPointage(j, f, sites);
+  const avecSoir = !!(s?.soir && s?.vehicule && j.soir?.etat === "declaree" && j.soir?.compteurFin != null);
+  const vehicules = [...new Set([f.vehicule, ...ENGINS.map((e) => e.id)].filter(Boolean))];
+  const enregistrer = async () => {
+    setEnvoi(true);
+    try { const r = await commandePointage("corrigerPointage", { id: j.id, ...f }); onToast(`✅ ${j.nom} : pointage modifié (${r?.resume || "enregistré"})`); onClose(); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(false); }
+  };
+  return (
+    <Fenetre titre={`Modifier le pointage — ${j.nom}`} onClose={onClose}>
+      <div className="space-y-3">
+        <p className="text-xs rounded-lg bg-violet-50 text-violet-900 p-2">Pointage du {dateFr(j.date)}{j.declaration?.par?.nom ? `, saisi par ${j.declaration.par.nom}` : ""}. La modification et son motif restent dans l'historique de la journée.</p>
+        <Champ label="Situation" requis>
+          <Select value={f.situation} onChange={(e) => set("situation", e.target.value)} className={classeChamp}>
+            {SITUATIONS.map((x) => <option key={x.k} value={x.k}>{x.libelle}</option>)}
+          </Select>
+        </Champ>
+        <Champ label="Site" requis={!!s?.surSite}>
+          <Select value={f.site} onChange={(e) => set("site", e.target.value)} recherche className={classeChamp}>
+            <option value="">Aucun site</option>
+            {sites.map((x) => <option key={x} value={x}>{x}</option>)}
+          </Select>
+        </Champ>
+        {s?.vehicule && <>
+          <Champ label="Camion / engin" requis>
+            <Select value={f.vehicule} onChange={(e) => set("vehicule", e.target.value)} recherche className={classeChamp}>
+              <option value="">Choisir</option>
+              {vehicules.map((x) => <option key={x} value={x}>{getEngin(x) ? `${x} (${getEngin(x).marque})` : x}</option>)}
+            </Select>
+          </Champ>
+          <div className="grid grid-cols-2 gap-2">
+            <Champ label={`Compteur du matin (${f.unite === "h" ? "h" : "km"})`}>
+              <input type="number" inputMode="numeric" value={f.compteur} onChange={(e) => set("compteur", e.target.value)} className={classeChamp} />
+            </Champ>
+            {avecSoir && <Champ label="Compteur du soir" requis>
+              <input type="number" inputMode="numeric" value={f.compteurFin} onChange={(e) => set("compteurFin", e.target.value)} className={classeChamp} />
+            </Champ>}
+          </div>
+        </>}
+        {s?.motif && <Champ label="Motif sans camion">
+          <Select value={f.motifSansCamion} onChange={(e) => set("motifSansCamion", e.target.value)} className={classeChamp}>
+            <option value="">—</option>{MOTIFS_SANS_CAMION.map((x) => <option key={x} value={x}>{x}</option>)}
+          </Select>
+        </Champ>}
+        {s?.lieu && <Champ label="Lieu"><input value={f.lieu} onChange={(e) => set("lieu", e.target.value)} className={classeChamp} /></Champ>}
+        {(s?.commentaire || f.commentaire) && <Champ label="Précision" requis={!!s?.commentaire}><input value={f.commentaire} onChange={(e) => set("commentaire", e.target.value)} className={classeChamp} /></Champ>}
+        {s && !s.soir && j.soir && <p className="text-xs font-bold text-amber-800">La fin de journée déjà pointée sera retirée (pas de fin de journée pour cette situation).</p>}
+        <Champ label="Motif de la modification" requis>
+          <input value={f.motif} onChange={(e) => set("motif", e.target.value)} placeholder="ex. Erreur du superviseur : mauvais camion" className={classeChamp} />
+        </Champ>
+        {c.champs.length > 0 && <div className="rounded-xl bg-slate-50 border border-slate-200 p-2 text-xs space-y-0.5">
+          {c.champs.map((x) => <div key={x.libelle}><b>{x.libelle}</b> : {x.avant} → <b className="text-violet-800">{x.apres}</b></div>)}
+        </div>}
+        {c.erreurs.length > 0 && <p className="text-xs font-bold text-red-700">{c.erreurs[0]}</p>}
+        <button onClick={enregistrer} disabled={envoi || c.erreurs.length > 0 || f.motif.trim().length < 4}
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-gradient-to-r from-violet-700 to-violet-500 text-white text-sm font-black shadow-md disabled:opacity-50">
+          {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Enregistrer la modification
+        </button>
+      </div>
+    </Fenetre>
+  );
+}
+
+/** Suppression d'un pointage : copie gardée dans les suppressions, la personne redevient à pointer ce jour-là */
+function FenetreSuppression({ j, onClose, onToast }) {
+  const [motif, setMotif] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const supprimer = async () => {
+    setEnvoi(true);
+    try { await commandePointage("supprimerPointage", { id: j.id, motif }); onToast(`${j.nom} : pointage du ${dateFr(j.date)} supprimé`); onClose(); }
+    catch (e) { onToast("❌ " + messageErreur(e), "err"); } finally { setEnvoi(false); }
+  };
+  return (
+    <Fenetre titre={`Supprimer le pointage — ${j.nom}`} onClose={onClose}>
+      <div className="space-y-3">
+        <p className="text-sm rounded-xl bg-red-50 border border-red-200 text-red-900 p-3">
+          Pointage du <b>{dateFr(j.date)}</b> : {resumeJour(j)}{j.site ? ` · ${j.site}` : ""}. Il sera retiré de la journée (une copie est gardée pour la Direction) et la personne redeviendra « à pointer » ce jour-là.
+        </p>
+        <Champ label="Motif de la suppression" requis>
+          <input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. Pointage en double, mauvaise personne" className={classeChamp} />
+        </Champ>
+        <button onClick={supprimer} disabled={envoi || motif.trim().length < 4}
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-gradient-to-r from-red-700 to-red-500 text-white text-sm font-black shadow-md disabled:opacity-50">
+          {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Supprimer le pointage
+        </button>
+      </div>
+    </Fenetre>
   );
 }
 

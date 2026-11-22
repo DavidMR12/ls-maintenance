@@ -31,6 +31,7 @@ import {
   attendusTous, avecComptes, avecChauffeursDuPersonnel, membreConnecte, rangDu, fenetreClose, fenetre, RANG_ESCALADE, MOTIFS_SANS_CAMION, controlerFinDeJournee, nettoyerChangement, soirAttendu, veilleDe, finDeVeillePossible, HEURE_LIMITE_VEILLE, estResponsableNomme, periodeService,
 } from "./shared/pointage/index.js";
 import { dateDeclaration } from "./shared/pointage/attente.js";
+import { peutCorrigerPointage, correctionPointage, bloqueParRations, resumeCorrection } from "./shared/pointage/correction.js";
 import { compteurJours, palierDe, ecartPlanning, SEUIL_ALERTE, localisationManquante, MESSAGE_LOCALISATION_ECART } from "./shared/pointage/compteur.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
 import { enCongeLe } from "./shared/rh/tracabilite.js";
@@ -430,7 +431,73 @@ async function corrigerDernierCompteur(request) {
   return { ok: true, ...resultat };
 }
 
-export const COMMANDES_POINTAGE = { declarerSituation: avecTentative(declarerSituation), declarerFinDeJournee: avecTentative(declarerFinDeJournee), decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage, congesDuJourPointage, dernierCompteurPointage, corrigerDernierCompteur };
+/**
+ * Correction d'un pointage par la RAF, la Direction ou le support (demande de David du 22/11/2026 : les superviseurs se
+ * trompent parfois) : situation, site, camion, compteurs, précisions ; motif obligatoire, ancien et nouveau contenu tracés
+ * (`corrections`, `histo`). L'état de la journée (confirmée ou non) est gardé. Une journée comprise dans un lot de rations
+ * non libéré ne change ni de situation ni de site.
+ */
+async function corrigerPointage(request) {
+  const u = utilisateur(request);
+  if (!peutCorrigerPointage({ role: u.c, support: u.support })) refus("Modification réservée à la RAF, à la Direction et au support.", "permission-denied");
+  await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
+  const v = request.data || {};
+  const id = texte(v.id, 160);
+  const motif = texte(v.motif, 300);
+  if (motif.length < 4) refus("Indiquez le motif de la modification.", "invalid-argument");
+  const ajouts = (await db().doc("config/sites").get()).data()?.ajouts || [];
+  const ref = db().doc(`pointage_jours/${id}`);
+  const now = Date.now();
+  const auteur = { uid: u.uid, nom: u.nom };
+  let resume = "";
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists || !s.data().situation) refus("Pointage introuvable.", "not-found");
+    const j = s.data();
+    const droit = await tx.get(db().doc(`rations_droits/${j.date}_${j.cle}`));
+    const c = correctionPointage(j, v, tousLesSites(ajouts));
+    if (c.erreurs.length) refus(c.erreurs[0], "invalid-argument");
+    const bloque = bloqueParRations(droit.exists ? droit.data() : null, c.champs);
+    if (bloque) refus(bloque);
+    resume = resumeCorrection(c.champs);
+    tx.update(ref, {
+      ...c.maj, siteKey: cleSite(c.maj.site),
+      ...(c.sansSoir ? { soir: FieldValue.delete() } : {}),
+      corrections: FieldValue.arrayUnion({ at: now, par: auteur, motif, champs: c.champs }),
+      histo: FieldValue.arrayUnion({ at: now, par: auteur, action: `Pointage modifié : ${resume}`, motif }),
+      majLe: FieldValue.serverTimestamp(),
+    });
+  });
+  return { ok: true, resume };
+}
+
+/**
+ * Suppression d'un pointage par la RAF, la Direction ou le support (même demande) : la journée est copiée dans
+ * `suppressions` (contenu, auteur, date, motif) avant d'être supprimée ; la personne redevient « à pointer » ce jour-là.
+ */
+async function supprimerPointage(request) {
+  const u = utilisateur(request);
+  if (!peutCorrigerPointage({ role: u.c, support: u.support })) refus("Suppression réservée à la RAF, à la Direction et au support.", "permission-denied");
+  await exigerDeverrouillage(u.uid, "pointage", u.support || u.c === "DG");
+  const id = texte(request.data?.id, 160);
+  const motif = texte(request.data?.motif, 300);
+  if (motif.length < 4) refus("Indiquez le motif de la suppression.", "invalid-argument");
+  const ref = db().doc(`pointage_jours/${id}`);
+  const trace = db().collection("suppressions").doc();
+  await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) refus("Pointage introuvable (déjà supprimé ?).", "not-found");
+    const j = s.data();
+    const droit = await tx.get(db().doc(`rations_droits/${j.date}_${j.cle}`));
+    const bloque = bloqueParRations(droit.exists ? droit.data() : null);
+    if (bloque) refus(bloque);
+    tx.set(trace, { collection: "pointage_jours", libelle: `Pointage du ${j.date} — ${j.nom}`, docId: id, donnees: j, motif, par: { uid: u.uid, nom: u.nom }, at: Date.now() });
+    tx.delete(ref);
+  });
+  return { ok: true, trace: trace.id };
+}
+
+export const COMMANDES_POINTAGE = { corrigerPointage, supprimerPointage, declarerSituation: avecTentative(declarerSituation), declarerFinDeJournee: avecTentative(declarerFinDeJournee), decisionPointage, enregistrerEquipePointage, enregistrerConfigPointage, congesDuJourPointage, dernierCompteurPointage, corrigerDernierCompteur };
 
 // ---------------------------------------------------------------
 // Rappels (sections 21 à 23) : une sollicitation par personne attendue et par jour ; rappels selon la
