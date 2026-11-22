@@ -281,31 +281,27 @@ function IllustrationPortefeuille() {
 }
 
 /** Tuile d'état de la liste (maquette du 22/11/2026) : pastille, nombre, montant, flèche, vague de la couleur de l'état */
-/** Teinte plus sombre d'une couleur #RRGGBB (fond des tuiles, demande de David du 22/11/2026) */
-function assombrir(hex, f) {
-  const n = parseInt(hex.slice(1), 16);
-  const c = (v) => Math.round(v * (1 - f)).toString(16).padStart(2, "0");
-  return `#${c(n >> 16)}${c((n >> 8) & 255)}${c(n & 255)}`;
-}
-
+/**
+ * Tuile d'état : dégradé du blanc vers la couleur de l'état, plus soutenu qu'en v329 (demande de David du 22/11/2026) ;
+ * jamais de couleur assombrie vers le noir (le jaune et l'orange tournaient au marron, refusé).
+ */
 function TuileEtat({ Icone, label, nombre, montant, sous, couleur, choisie, onClick, large = false }) {
-  const fonce = assombrir(couleur, 0.2), tres = assombrir(couleur, 0.45);
   return (
-    <button onClick={onClick} style={{ backgroundImage: `linear-gradient(135deg, ${fonce} 0%, ${tres} 100%)`, borderColor: choisie ? "#0B1E45" : "transparent" }}
-      className={`relative overflow-hidden rounded-3xl border-2 shadow-md hover:shadow-lg transition-shadow text-left px-2.5 py-2 min-w-0 flex flex-col justify-start ${choisie ? "ring-2 ring-offset-1 ring-[#0B1E45]" : ""} ${large ? "col-span-2" : ""}`}>
+    <button onClick={onClick} style={{ backgroundImage: `linear-gradient(135deg, #ffffff 15%, ${couleur}59 60%, ${couleur}A6 100%)`, borderColor: choisie ? couleur : "#E2E8F0" }}
+      className={`relative overflow-hidden rounded-3xl border-2 shadow-sm hover:shadow-md transition-shadow text-left px-2.5 py-2 min-w-0 flex flex-col justify-start ${large ? "col-span-2" : ""}`}>
       <svg aria-hidden viewBox="0 0 200 60" preserveAspectRatio="none" className="pointer-events-none absolute bottom-0 right-0 w-3/4 h-5">
-        <path d="M0 60 C60 55 110 30 200 8 L200 60 Z" fill="#ffffff" opacity="0.1" />
-        <path d="M70 60 C120 52 160 40 200 26 L200 60 Z" fill="#ffffff" opacity="0.18" />
+        <path d="M0 60 C60 55 110 30 200 8 L200 60 Z" fill={couleur} opacity="0.45" />
+        <path d="M70 60 C120 52 160 40 200 26 L200 60 Z" fill={couleur} opacity="0.85" />
       </svg>
       <div className="relative flex items-center gap-2">
-        <span className="w-5 h-5 rounded-full bg-white flex items-center justify-center shadow-sm shrink-0" style={{ color: fonce }}><Icone className="w-3 h-3" /></span>
-        <span className="text-xs font-black text-white leading-tight">{label}</span>
+        <span className="w-5 h-5 rounded-full flex items-center justify-center text-white shadow-sm shrink-0" style={{ backgroundColor: couleur }}><Icone className="w-3 h-3" /></span>
+        <span className="text-xs font-black text-[#0B1E45] leading-tight">{label}</span>
       </div>
       <div className="relative flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <div className="font-chiffres text-xl font-extrabold text-white leading-tight">{nombre}</div>
-          <ValeurAjustee className="text-xs font-bold text-white">{montant}</ValeurAjustee>
-          {sous && <div className="text-[11px] italic text-white/85 leading-tight">{sous}</div>}
+          <div className="font-chiffres text-xl font-extrabold text-[#0B1E45] leading-tight">{nombre}</div>
+          <ValeurAjustee className="text-xs font-extrabold text-[#0B1E45]">{montant}</ValeurAjustee>
+          {sous && <div className="text-[11px] italic text-[#0B1E45]/80 leading-tight">{sous}</div>}
         </div>
         <span className="w-6 h-6 rounded-full bg-white shadow flex items-center justify-center shrink-0"><ChevronRight className="w-3.5 h-3.5 text-[#0B1E45]" /></span>
       </div>
