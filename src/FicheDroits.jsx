@@ -12,7 +12,8 @@ import { Fenetre } from "./caisse/ui";
 import ListeCoches from "./ListeCoches";
 import {
   DROITS, MODULES_DROITS, ROLES_MAINTENANCE, ROLES_CAISSE, droitsDe, differences, refusRAF, droitsDeduits,
-} from "../functions/shared/droits.js";
+} from "../functions/shared/droits.js";
+import { confirmer } from "./Dialogues";
 
 const champ = "w-full px-2 py-2 rounded-xl border-2 border-slate-200 bg-white text-sm font-medium";
 const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
@@ -77,7 +78,7 @@ function Connexion({ u, moi, direction, sorte, onInfo, onErreur }) {
   const [enCours, setEnCours] = useState(false);
   const mdpValide = mdp && mdp.length >= 8 && /[A-Za-z]/.test(mdp) && /\d/.test(mdp);
   const faire = async (type, data, message, question) => {
-    if (question && !confirm(question)) return;
+    if (question && !(await confirmer(question))) return;
     setEnCours(true);
     try { await appeler(type, data); onInfo(message); return true; } catch (e) { onErreur(messageErreur(e)); return false; } finally { setEnCours(false); }
   };

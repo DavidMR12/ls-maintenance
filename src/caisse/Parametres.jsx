@@ -8,7 +8,8 @@ import { ROLES, ROLE_COURT, validerConfig, norm, trierPersonnel, nomsProches, cl
 import { messageErreur } from "../session";
 import { commandeCaisse } from "./caisse-service";
 import { Carte, Champ, Fenetre, classeChamp } from "./ui";
-import Tableau, { Pastille } from "../Tableau";
+import Tableau, { Pastille } from "../Tableau";
+import { confirmer } from "../Dialogues";
 
 const ROLES_VALIDATEURS = Object.keys(ROLES).filter((r) => !["SUP", "CAISSE", "COURSIER", "N1", "HSE"].includes(r));
 const copie = (c) => JSON.parse(JSON.stringify(c));
@@ -296,7 +297,7 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
     }
   };
   const retirer = async (p) => {
-    if (!confirm(`Retirer ${p.nom} de la liste du personnel ? Il ne sera plus proposé dans les demandes ni attendu au pointage.`)) return;
+    if (!(await confirmer(`Retirer ${p.nom} de la liste du personnel ? Il ne sera plus proposé dans les demandes ni attendu au pointage.`, { titre: "Retirer une personne", ok: "Retirer" }))) return;
     try { const r = await commandeCaisse("modifierPersonne", { nomAvant: p.nom, personne: null }); onToast(`${p.nom} retiré(e) : ${r.nombre} personne(s)`); }
     catch (e) { onToast("❌ " + messageErreur(e), "err"); }
   };
@@ -435,7 +436,7 @@ function CarteSites({ sites, ajouts, onToast, lectureSeule }) {
   const [nom, setNom] = useState("");
   const [enCours, setEnCours] = useState(false);
   const agir = async (action, n) => {
-    if (action === "retirer" && !confirm(`Retirer le site « ${n} » de la liste ? Les saisies déjà faites gardent ce site.`)) return;
+    if (action === "retirer" && !(await confirmer(`Retirer le site « ${n} » de la liste ? Les saisies déjà faites gardent ce site.`, { titre: "Retirer un site", ok: "Retirer" }))) return;
     setEnCours(true);
     try {
       await commandeCaisse("modifierSites", { action, nom: n });

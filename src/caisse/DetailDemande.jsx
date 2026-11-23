@@ -26,7 +26,8 @@ import { exporterFicheDemande } from "./pdf";
 import EncadreRefus from "../EncadreRefus";
 import { EncadreAValider, BoutonDecision } from "../EncadreValidation";
 import { NATURES_JUSTIFICATIF, MESSAGE_NATURE_JUSTIFICATIF, libelleNatureJustificatif } from "../../functions/shared/caisse/transitions.js";
-import { BoutonRetour } from "../habillage";
+import { BoutonRetour } from "../habillage";
+import { demanderTexte } from "../Dialogues";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, personnes = [], toutes, onToast, online, onRetour, onModifier, soldeWave, libelleRetour = "Demandes" }) {
   const chargee = toutes.find((d) => d.id === id);
@@ -138,7 +139,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
             <b>Sans reçu</b> — {d.justificatif.motif} ({d.justificatif.by?.nom}). Validation manuelle de la Direction attendue.
             {(utilisateur?.roles || []).includes("DG") && <div className="flex gap-2 mt-1.5">
               <button disabled={!online} onClick={async () => { try { await commandeCaisse("deciderSansRecuDemande", { id: d.id, decision: "valider" }); onToast("Opération sans reçu validée"); } catch (e) { onToast("❌ " + messageErreur(e), "err"); } }} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-xs font-bold shadow-sm">Valider sans reçu</button>
-              <button disabled={!online} onClick={async () => { const m = window.prompt("Motif du refus (le justificatif sera de nouveau attendu)"); if (!m) return; try { await commandeCaisse("deciderSansRecuDemande", { id: d.id, decision: "refuser", note: m }); onToast("Refusé : justificatif attendu"); } catch (e) { onToast("❌ " + messageErreur(e), "err"); } }} className="px-3 py-1.5 rounded-full bg-white border border-red-300 text-red-700 text-xs font-bold">Refuser</button>
+              <button disabled={!online} onClick={async () => { const m = (await demanderTexte("Motif du refus : le justificatif sera de nouveau attendu.", { titre: "Refuser l'opération sans reçu", ok: "Refuser", danger: true })); if (!m) return; try { await commandeCaisse("deciderSansRecuDemande", { id: d.id, decision: "refuser", note: m }); onToast("Refusé : justificatif attendu"); } catch (e) { onToast("❌ " + messageErreur(e), "err"); } }} className="px-3 py-1.5 rounded-full bg-white border border-red-300 text-red-700 text-xs font-bold">Refuser</button>
             </div>}
           </div>
         )}

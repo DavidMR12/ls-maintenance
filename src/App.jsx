@@ -108,6 +108,8 @@ import {
   flushPendingPhotos,
   countPendingPhotos,
 } from "./firestore-service";
+import { Fenetre } from "./caisse/ui";
+import { confirmer, demanderTexte, avertir } from "./Dialogues";
 
 // =====================================================================
 // CONFIG
@@ -833,7 +835,7 @@ export default function App() {
       const { libelle, code, message } = ev.detail || {};
       const msg = `❌ Une saisie faite sans réseau a été refusée par le serveur (${libelle}) : ${code || message || "erreur inconnue"}`;
       showToast(msg, "err");
-      alert(msg);
+      avertir(msg);
     };
     window.addEventListener("ls-erreur-ecriture", onErreur);
     return () => window.removeEventListener("ls-erreur-ecriture", onErreur);
@@ -876,7 +878,7 @@ export default function App() {
     } catch (e) {
       const msg = "❌ Échec enregistrement Firebase : " + (e?.message || "erreur inconnue");
       showToast(msg, "err");
-      alert(msg + "\n\nCode : " + (e?.code || "n/a"));
+      avertir(msg + "\n\nCode : " + (e?.code || "n/a"));
       throw e;
     }
 
@@ -922,7 +924,7 @@ export default function App() {
     const entry = entries.find((e) => e.id === id);
     if (modeComptes) {
       if (!peutSupprimer) { showToast("Suppression réservée à la Direction générale", "err"); return; }
-      const motif = window.prompt("Motif de la suppression (gardé dans l'historique des suppressions)");
+      const motif = (await demanderTexte("Motif de la suppression (gardé dans l'historique des suppressions).", { titre: "Supprimer la saisie", ok: "Supprimer", danger: true, min: 4, placeholder: "4 caractères au moins" }));
       if (!motif || motif.trim().length < 4) return;
       try { await commandeMnt("supprimerSaisie", { collection: "entries", id, motif }); showToast("Supprimé (copie conservée)"); }
       catch (e) { showToast("❌ " + messageErreur(e), "err"); }
@@ -946,7 +948,7 @@ export default function App() {
     // Pièce achetée directement = achat : justificatif exigé. Sortie du stock : pas de facture.
     const raison = raisonRefusValidation(entry, me, { justificatif: entry.provenance === "achat_direct" });
     if (raison) {
-      alert(raison);
+      avertir(raison);
       return;
     }
     try {
@@ -956,7 +958,7 @@ export default function App() {
       });
     } catch (e) {
       showToast("❌ Échec validation : " + (e?.message || "erreur"), "err");
-      alert("Échec validation :\n" + (e?.message || "erreur inconnue"));
+      avertir("Échec validation :\n" + (e?.message || "erreur inconnue"));
       return;
     }
     const qte = Number(entry.quantite) || 0;
@@ -1017,7 +1019,7 @@ export default function App() {
         ? "Accès refusé par Firebase : les règles Firestore du module pneus doivent être publiées."
         : "Échec enregistrement : " + (e?.message || "erreur inconnue");
       showToast("❌ " + msg, "err");
-      alert(msg);
+      avertir(msg);
       return false;
     }
   };
@@ -1026,7 +1028,7 @@ export default function App() {
   const handleValidateAchat = async (entry) => {
     const raison = raisonRefusValidation(entry, me);
     if (raison) {
-      alert(raison);
+      avertir(raison);
       return;
     }
     if (await handleUpdateEntry({
@@ -1117,7 +1119,7 @@ export default function App() {
         statut === "en_attente" ? "info" : "ok");
     } catch (e) {
       showToast("❌ Échec fermeture : " + (e?.message || "erreur"), "err");
-      alert("Échec fermeture :\n" + (e?.message || "erreur inconnue"));
+      avertir("Échec fermeture :\n" + (e?.message || "erreur inconnue"));
     }
   };
 
@@ -1246,7 +1248,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 352 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 353 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -1837,36 +1839,21 @@ function Header({ me, online, isAdmin, modeComptes, pendingPhotos = 0, pendingWr
 // =====================================================================
 function PinModal({ onSubmit, onCancel }) {
   const [pin, setPin] = useState("");
-  const submit = () => onSubmit(pin);
+  const submit = () => pin && onSubmit(pin);
+  // v353 : même fenêtre que les confirmations (Fenetre, boutons Annuler / Valider de la charte)
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-11 h-11 rounded-xl bg-ls-blue-700 flex items-center justify-center">
-            <Lock className="w-5 h-5 text-ls-orange-400" />
-          </div>
-          <div>
-            <h3 className="font-black text-lg text-ls-blue-700">Code administrateur</h3>
-            <p className="text-xs text-slate-500">Réservé à la responsable</p>
-          </div>
-        </div>
-        <input type="password" inputMode="numeric" value={pin} autoFocus
-          onChange={(e) => setPin(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && submit()}
-          placeholder="Entrez le code"
-          className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 text-center text-2xl tracking-widest font-bold focus:outline-none focus:border-ls-blue-500" />
-        <div className="flex gap-2 mt-4">
-          <button onClick={onCancel}
-            className="flex-1 py-3 rounded-xl bg-white border-2 border-slate-200 font-bold text-slate-700">
-            Annuler
-          </button>
-          <button onClick={submit} disabled={!pin}
-            className="flex-[2] py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 hover:from-ls-blue-800 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold">
-            Valider
-          </button>
-        </div>
+    <Fenetre titre="Code administrateur" sous="Réservé à la responsable" Icone={Lock} onClose={onCancel}>
+      <input type="password" inputMode="numeric" value={pin} autoFocus
+        onChange={(e) => setPin(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && submit()}
+        placeholder="Entrez le code"
+        className="w-full px-4 py-3 rounded-xl border border-slate-200 shadow-sm text-center text-2xl tracking-widest font-bold font-chiffres focus:outline-none focus:ring-2 focus:ring-ls-blue-200" />
+      <div className="flex gap-2 pt-1">
+        <button type="button" onClick={onCancel} className="flex-1 py-3 rounded-xl bg-white border border-slate-200 shadow-sm text-slate-700 font-bold text-sm flex items-center justify-center gap-1.5 hover:bg-slate-50"><X className="w-4 h-4" /> Annuler</button>
+        <button type="button" onClick={submit} disabled={!pin}
+          className="flex-[2] py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 hover:from-ls-blue-800 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm flex items-center justify-center gap-1.5 shadow-md"><Check className="w-4 h-4" /> Valider</button>
       </div>
-    </div>
+    </Fenetre>
   );
 }
 
@@ -2572,9 +2559,9 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
                 <Lock className="w-4 h-4" />
               </div>
             ) : (
-              <button onClick={(ev) => {
+              <button onClick={async (ev) => {
                 ev.stopPropagation();
-                if (confirm("Supprimer cette entrée ?")) onDelete(entry.id, entry.photoURL);
+                if ((await confirmer("Supprimer cette saisie ?", { titre: "Supprimer la saisie", ok: "Supprimer" }))) onDelete(entry.id, entry.photoURL);
               }}
                 className="shrink-0 p-2 rounded-full hover:bg-red-50 text-slate-400 hover:text-red-600">
                 <Trash2 className="w-4 h-4" />
@@ -3945,7 +3932,7 @@ function EmplacementInput({ value, onChange, stock, site, onSite }) {
   const scanne = (texte) => {
     setScan(false);
     const q = lireQr(texte);
-    if (q.sorte !== "localisation") { alert("Ce n'est pas une étiquette de localisation LS."); return; }
+    if (q.sorte !== "localisation") { avertir("Ce n'est pas une étiquette de localisation LS."); return; }
     onChange(q.localisation);
     if (onSite && q.site && q.site !== site) onSite(q.site);
   };
@@ -3981,8 +3968,8 @@ function StockPicker({ stock, value, onChange, preferSite }) {
     const q = lireQr(texte);
     if (q.sorte === "localisation") { setSearch(q.localisation); return; }
     const it = q.sorte === "article" ? stock.find((x) => x.id === q.id) : null;
-    if (!it) { alert("Étiquette non reconnue : ce n'est pas un article du stock LS."); return; }
-    if (it.destination === "Camion" || !((Number(it.quantity) || 0) > 0)) { alert(`${it.part} (${it.site}) : plus de quantité disponible dans le stock.`); return; }
+    if (!it) { avertir("Étiquette non reconnue : ce n'est pas un article du stock LS."); return; }
+    if (it.destination === "Camion" || !((Number(it.quantity) || 0) > 0)) { avertir(`${it.part} (${it.site}) : plus de quantité disponible dans le stock.`); return; }
     onChange(it.id);
   };
   const items = useMemo(() => {
@@ -4114,7 +4101,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
   const canEdit = OT_TYPES.includes(ot.type);
 
   const removeLine = async (i) => {
-    if (!confirm("Supprimer cette dépense ?")) return;
+    if (!(await confirmer("Supprimer cette dépense de l'ordre de travail ?", { titre: "Supprimer la dépense", ok: "Supprimer" }))) return;
     await onUpdate({ ...ot, ot_depenses: depenses.filter((_, j) => j !== i) });
   };
 
@@ -4209,7 +4196,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
               </ol>
               {ot.statut !== "termine" && (
                 <button className="no-print w-full py-2 rounded-xl border-2 border-slate-300 bg-white text-slate-700 font-bold text-sm"
-                  onClick={async () => { try { await commandeMnt("signalerSansEvolution", { id: ot.id }); alert("Noté : panne en attente, aucune évolution aujourd'hui."); } catch (e) { alert(e?.message || "Échec"); } }}>
+                  onClick={async () => { try { await commandeMnt("signalerSansEvolution", { id: ot.id }); avertir("Noté : panne en attente, aucune évolution aujourd'hui."); } catch (e) { avertir(e?.message || "Échec"); } }}>
                   Aucune évolution aujourd'hui (le ticket reste ouvert)
                 </button>
               )}
@@ -4843,10 +4830,10 @@ async function importerInventaireInitial(pneus, me, onCommit) {
   const { default: data } = await import("./data/pneus-inventaire-initial.json");
   const aImporter = data.pneus.filter((t) => !pneus[t.serial]);
   if (aImporter.length === 0) {
-    alert("Tous les pneus de l'inventaire initial sont déjà dans la base.");
+    avertir("Tous les pneus de l'inventaire initial sont déjà dans la base.", { titre: "Inventaire des pneus" });
     return;
   }
-  if (!confirm(`Importer ${aImporter.length} pneus montés (source : ${data.meta.source}) ?`)) return;
+  if (!(await confirmer(`Importer ${aImporter.length} pneus montés (source : ${data.meta.source}) ?`, { titre: "Importer l'inventaire des pneus", ok: "Importer" }))) return;
   const heure = nowHHMM();
   for (let i = 0; i < aImporter.length; i += 200) {
     const lot = aImporter.slice(i, i + 200);
@@ -5257,7 +5244,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
       });
       else if (kind === "mouvement") op = opMouvementStock(ctx, t, sheet.vers);
     } catch (e) {
-      alert(e.message);
+      avertir(e.message);
       return;
     }
     // Pneu auquel rattacher la photo : le pneu retiré lors d'un changement (avarie), sinon le pneu concerné
@@ -5935,7 +5922,7 @@ function ParcCard({ ligne: l, badge, onQuickReleve, onNewReleve }) {
     const n = toNum(val);
     if (n == null || saving) return;
     if (l.releve && n < l.releve.value
-      && !confirm(`${fmtNum(n)} ${unit} est inférieur au dernier relevé (${fmtNum(l.releve.value)} ${unit}). Enregistrer quand même ?`)) return;
+      && !(await confirmer(`${fmtNum(n)} ${unit} est inférieur au dernier relevé (${fmtNum(l.releve.value)} ${unit}). Enregistrer quand même ?`, { titre: "Relevé inférieur au précédent", ok: "Enregistrer quand même" }))) return;
     setSaving(true);
     const ok = await onQuickReleve(l.eng, n);
     setSaving(false);
@@ -6255,11 +6242,11 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
     const q = lireQr(texte);
     if (q.sorte === "article") {
       const it = stock.find((x) => x.id === q.id);
-      if (!it) { alert("Article introuvable : il a peut-être été retiré du stock."); return; }
+      if (!it) { avertir("Article introuvable : il a peut-être été retiré du stock."); return; }
       setSite(it.site); setTab("articles"); setSearch(it.part);
     } else if (q.sorte === "localisation") {
       setSite(q.site); setTab("articles"); setSearch(q.localisation);
-    } else alert("Ce QR code n'est pas une étiquette LS.");
+    } else avertir("Ce QR code n'est pas une étiquette LS.");
   };
 
   // Champs du formulaire de réception
@@ -6738,7 +6725,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
           ...(isAdmin ? [{ titre: "Actions", rendu: (it) => (
             <div className="flex items-center gap-1">
               {ajuste !== it.id && <button onClick={() => setAjuste(it.id)} className="px-2.5 py-1 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-700 text-[11px] font-bold inline-flex items-center gap-1"><Pencil className="w-3 h-3" />Ajuster</button>}
-              <button onClick={() => { if (confirm(`Retirer "${it.part}" du stock ? La suppression sera tracée dans les entrées / sorties.`)) onDelete(it); }} aria-label={`Retirer ${it.part}`}
+              <button onClick={async () => { if ((await confirmer(`Retirer "${it.part}" du stock ? La suppression sera tracée dans les entrées / sorties.`, { titre: "Retirer l'article du stock", ok: "Retirer" }))) onDelete(it); }} aria-label={`Retirer ${it.part}`}
                 className="w-7 h-7 rounded-xl hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
             </div>
           ) }] : []),
@@ -7590,8 +7577,8 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
                 {raison && <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mt-3">{raison}</p>}
                 <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-slate-100">
                   {!e.photoURL && <JustificatifButton entry={e} onAdd={onAddJustificatif} />}
-                  <button onClick={() => {
-                    const motif = prompt(`Motif du refus de l'achat « ${e.piece || e.description || "achat"} » :`);
+                  <button onClick={async () => {
+                    const motif = (await demanderTexte(`Motif du refus de l'achat « ${e.piece || e.description || "achat"} » (facultatif).`, { titre: "Refuser l'achat", ok: "Refuser", danger: true, min: 0 }));
                     if (motif !== null) onReject(e, motif.trim());
                   }}
                     className="flex-1 py-2.5 rounded-xl bg-white border border-red-200 text-red-600 font-bold flex items-center justify-center gap-2 shadow-sm">
@@ -7742,7 +7729,7 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
                   </div>
                 </div>
                 <div className="flex gap-2 mt-3 pt-3 border-t border-slate-100">
-                  <button onClick={() => { if (confirm(`Refuser la sortie de "${e.piece}" ?`)) onReject(e); }}
+                  <button onClick={async () => { if ((await confirmer(`Refuser la sortie de « ${e.piece} » ?`, { titre: "Refuser la sortie de pièce", ok: "Refuser" }))) onReject(e); }}
                     className="flex-1 py-2.5 rounded-xl bg-white border border-red-200 text-red-600 font-bold flex items-center justify-center gap-2 shadow-sm">
                     <X className="w-4 h-4" /> Refuser
                   </button>

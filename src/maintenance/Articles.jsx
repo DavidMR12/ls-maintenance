@@ -37,6 +37,7 @@ import {
 } from "../../functions/shared/maintenance/compatibilites.js";
 import { poses as posesDemandes } from "../../functions/shared/maintenance/stock-pose.js";
 import { norm } from "../../functions/shared/maintenance/pieces.js";
+import { demanderTexte } from "../Dialogues";
 /** Lot P4 : transferts de stock signés (mnt_mouvements) */
 function useMouvements() {
   const [l, setL] = useState([]);
@@ -317,7 +318,7 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${q.statut === "validee" ? "bg-emerald-600 text-white" : q.statut === "rejetee" ? "bg-slate-400 text-white" : "bg-amber-300 text-amber-950"}`}>{STATUTS_EQUIV[q.statut]}</span>
             {valideur && q.statut === "a_valider" && <>
               <button onClick={() => lancer(onToast, "deciderEquivalence", { articleId: a.id, autreId: q.articleId, decision: "valider" }, "Équivalence validée")} className="text-emerald-700 font-bold">valider</button>
-              <button onClick={() => { const m = window.prompt("Motif du rejet"); if (m) lancer(onToast, "deciderEquivalence", { articleId: a.id, autreId: q.articleId, decision: "rejeter", motif: m }, "Équivalence rejetée"); }} className="text-red-700 font-bold">rejeter</button>
+              <button onClick={async () => { const m = (await demanderTexte("Motif du rejet de cette équivalence.", { titre: "Rejeter l'équivalence", ok: "Rejeter", danger: true })); if (m) lancer(onToast, "deciderEquivalence", { articleId: a.id, autreId: q.articleId, decision: "rejeter", motif: m }, "Équivalence rejetée"); }} className="text-red-700 font-bold">rejeter</button>
             </>}
           </div>
         ))}

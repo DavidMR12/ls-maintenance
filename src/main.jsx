@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
+import { HoteDialogues } from "./Dialogues";
 import "@fontsource-variable/montserrat";
 import "./index.css";
 import { ENVIRONNEMENT } from "./firebase";
@@ -40,5 +41,6 @@ ReactDOM.createRoot(document.getElementById("root")).render(
       </div>
     )}
     <App />
+    <HoteDialogues />
   </React.StrictMode>
 );

@@ -229,7 +229,7 @@ export function iconeDeFenetre(titre) {
   return r ? [r[1], TEINTES_ETAPES[r[2]]] : [ClipboardList, TEINTES_ETAPES.ardoise];
 }
 
-export function Fenetre({ titre, onClose, children, Icone: IconeDonnee, sous }) {
+export function Fenetre({ titre, onClose, children, Icone: IconeDonnee, sous, z = "z-50" }) {
   const [IcDevinee, teinteDevinee] = iconeDeFenetre(titre);
   const Icone = IconeDonnee === false ? null : IconeDonnee || (typeof titre === "string" ? IcDevinee : null);
   // icône donnée par l'écran sur un titre non reconnu : teinte bleue plutôt que grise
@@ -240,7 +240,7 @@ export function Fenetre({ titre, onClose, children, Icone: IconeDonnee, sous }) 
     return () => window.removeEventListener("keydown", echap);
   }, [onClose]);
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
+    <div className={`fixed inset-0 ${z} bg-black/50 flex items-end sm:items-center justify-center`} onClick={onClose}>
       <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}
         className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-4 space-y-3 max-h-[90vh] overflow-y-auto shadow-2xl">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">

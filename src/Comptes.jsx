@@ -20,7 +20,8 @@ import { suivreConfigOps } from "./operations/operations-service";
 import { suivreConfigPointage } from "./pointage/pointage-service";
 import { suivreConfigRH } from "./rh/rh-service";
 import { suivreSitesAjoutes } from "./session";
-import { tousLesSites } from "../functions/shared/sites.js";
+import { tousLesSites } from "../functions/shared/sites.js";
+import { confirmer } from "./Dialogues";
 
 const champ = "w-full px-2 py-2 rounded-xl border-2 border-slate-200 bg-white text-sm font-medium";
 const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
@@ -51,7 +52,7 @@ function FinMotDePasseCommun({ restants, onInfo, onErreur }) {
     const msg = restants
       ? `${restants} compte(s) n'ont pas encore de mot de passe personnel : ils ne pourront plus se connecter tant que vous ne leur en aurez pas donné un. Supprimer le mot de passe commun quand même ?`
       : "Supprimer définitivement le mot de passe commun de la caisse ?";
-    if (!confirm(msg)) return;
+    if (!(await confirmer(msg, { titre: "Supprimer le mot de passe commun", ok: "Supprimer" }))) return;
     setEnCours(true);
     try {
       await appeler("supprimerMotDePasseCommun");
@@ -190,7 +191,7 @@ export default function Comptes({ session }) {
   const fiche = ouvert && (utilisateurs || []).find((u) => u.uid === ouvert);
 
   const creerListe = async () => {
-    if (!confirm(`Créer ${restants.length} compte(s) de la liste validée ?`)) return;
+    if (!(await confirmer(`Créer ${restants.length} compte(s) de la liste validée ?`, { titre: "Créer les comptes", ok: "Créer les comptes" }))) return;
     setEnCours(true);
     setErreur("");
     try { const r = await appeler("creerComptesInitiaux"); setInfo(`${r.crees} compte(s) créé(s).`); }

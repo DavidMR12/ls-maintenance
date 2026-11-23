@@ -29,6 +29,7 @@ import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } 
 import { IconeType, Carte, iconeDuChamp, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
 import { corrigerChamps } from "../correction.js";
 import { EnTetePage, ValeurAjustee, BoutonRetour } from "../habillage";
+import { confirmer } from "../Dialogues";
 
 // Habillage du 09/11/2026, en étapes le 10/11/2026 (demande de David : « les couleurs et les icônes qui vont avec chaque champ,
 // chaque mention ou même ligne ») : apparence seulement, mêmes champs, mêmes contrôles, même brouillon.
@@ -453,8 +454,8 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const [etape, setEtape] = useState(1);
   const [vus, setVus] = useState(() => new Set(modif ? [1, 2, 3] : []));
 
-  const effacer = () => {
-    if (!window.confirm("Effacer le formulaire ?")) return;
+  const effacer = async () => {
+    if (!(await confirmer("Effacer le formulaire ? Tout ce qui a été saisi sera perdu.", { titre: "Effacer le formulaire", ok: "Effacer" }))) return;
     setF(formulaireVide(config, utilisateur.nom));
     setPhotos([]);
     ecrireBrouillon(null, cleBrouillon);
