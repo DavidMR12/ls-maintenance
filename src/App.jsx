@@ -1248,7 +1248,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 360 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 361 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -4341,8 +4341,8 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJ
       libelleAppoints(e.appoints),
     ]);
     const csv = [headers, ...rows]
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";"))
+      .join("\r\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -4779,7 +4779,7 @@ function exportJournalPneusCSV(lignes) {
   };
   const rows = [...lignes].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
   const csv = [PNEU_CSV_COLONNES.map(([h]) => h).join(";"),
-    ...rows.map((l) => PNEU_CSV_COLONNES.map(([, f]) => cell(f(l))).join(";"))].join("\n");
+    ...rows.map((l) => PNEU_CSV_COLONNES.map(([, f]) => cell(f(l))).join(";"))].join("\r\n");
   const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -6272,8 +6272,8 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
       (e.description || "").replace(/[\r\n]+/g, " | "),
     ]);
     const csv = [headers, ...rows]
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";"))
+      .join("\r\n");
     const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -6347,8 +6347,8 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
         (it.updatedBy || "").split(" (")[0],
       ]);
     const csv = [headers, ...rows]
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";"))
+      .join("\r\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -6859,7 +6859,7 @@ function exportCoutsEnginsCSV(r, mois) {
     l.id, l.interventions || 0, l.pannes || 0, l.immo ? Math.round(l.immo / 3600000) : 0,
     l.achats, l.piecesStock, l.depenses, l.total,
   ]);
-  const csv = [headers, ...rows].map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const csv = [headers, ...rows].map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
