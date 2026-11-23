@@ -4,7 +4,7 @@ import Tableau from "../Tableau";
 import React, { useEffect, useState } from "react";
 import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader2, FileText, HelpCircle, MessageSquare, Wallet, MapPin, CalendarDays, Truck, AlertTriangle, Repeat, ExternalLink, Inbox, Paperclip,
   User, UserCheck, Smartphone, Layers, Store, Flag, ShieldAlert, ListChecks, ClipboardList, Camera, History, Users,
-  Image as ImageIcone, Utensils, Wrench, XCircle, Ban, Undo2 } from "lucide-react";
+  Image as ImageIcone, Utensils, Wrench, XCircle, Ban, Undo2, Send } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { EnTeteFiche, EtapeFrise, Frise, GrilleInfos, HistoriqueFiche, ListePastilles, pastillePersonne, enPhrase } from "../vuesFiche";
 import {
@@ -490,7 +490,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
   );
 
   return (
-    <Fenetre titre={titres[action]} sous={`${d.num || ""}${d.benef ? ` · ${d.benef}` : ""}`} onClose={() => !enCours && onClose()}>
+    <Fenetre titre={titres[action]} onClose={() => !enCours && onClose()}>
       <EncadreRefus message={erreurAction} />
       <p className="text-sm text-slate-600">{d.num} · {d.objet} · <b>{formatF(d.total)}</b> pour {d.benef}{d.wave ? ` · ${d.wave}` : ""}</p>
       {action === "validerPdr" && <p className="text-xs text-slate-600">Demande d'achat de la Maintenance ({d.origine?.pdr}) : votre visa est enregistré dans la Maintenance et ici.</p>}
@@ -603,8 +603,8 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       <div className="flex gap-2 pt-1">
         <button onClick={confirmer} disabled={!!enCours}
           className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl font-black text-white shadow-md disabled:opacity-50 bg-gradient-to-r ${action === "refuser" || action === "annuler" || action === "refusPaiement" ? "from-red-600 to-red-500" : action === "infos" || action === "repondre" ? "from-purple-700 to-purple-500" : "from-emerald-600 to-emerald-500"}`}>
-          {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
-          {{ valider: "Valider", refuser: "Refuser", payer: "Confirmer le paiement", acompte: "Enregistrer l'acompte", recuPaiement: "Enregistrer", justificatif: "Enregistrer", annuler: "Annuler la demande", infos: "Envoyer la demande", repondre: "Envoyer" }[action]}
+          {(() => { const I = enCours ? Loader2 : { refuser: X, refusPaiement: X, annuler: Ban, infos: Send, repondre: Send, payer: Wallet, acompte: Wallet }[action] || Check; return <I className={`w-5 h-5 ${enCours ? "animate-spin" : ""}`} />; })()}
+          {{ valider: "Valider", validerPdr: "Valider", refuser: "Refuser", refusPaiement: "Refuser le paiement", payer: "Confirmer le paiement", acompte: "Enregistrer l'acompte", recuPaiement: "Enregistrer le reçu", justificatif: "Enregistrer la pièce", annuler: "Annuler la demande", infos: "Envoyer la demande", repondre: "Envoyer la réponse" }[action] || "Confirmer"}
         </button>
         <button onClick={onClose} disabled={!!enCours} className="px-4 py-3 rounded-2xl bg-white border border-slate-200 shadow-sm font-bold text-slate-700">Fermer</button>
       </div>
