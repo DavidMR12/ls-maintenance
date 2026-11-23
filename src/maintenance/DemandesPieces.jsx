@@ -10,11 +10,11 @@ import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2, ScanLine, ShoppingCart, MapPin, User, Download } from "lucide-react";
-import { EnTeteFiche, EtapeFrise, Frise, HistoriqueFiche, TitreSection } from "../vuesFiche";
+import { EnTeteFiche, EtapeFrise, Frise, HistoriqueFiche } from "../vuesFiche";
 import { EnTetePage, Bandeau, ValeurAjustee } from "../habillage";
 import { Send, Save, ClipboardList, Users, Siren, Lock, ArrowRight, Calendar, Tag, Layers, XCircle, Ban, CircleDollarSign } from "lucide-react";
 import { BookOpen, Info, Hammer } from "lucide-react";
-import { Settings, Factory, Zap, CheckCircle2, CloudUpload, Handshake, Minus, ChevronRight, Pencil, CalendarDays, CreditCard, ScanBarcode, ShieldCheck, BadgeCheck, Link2, Barcode, Coins, Clock, SquarePen } from "lucide-react";
+import { Settings, Factory, Zap, CheckCircle2, CloudUpload, Handshake, Minus, ChevronRight, Pencil, CalendarDays, CreditCard, ScanBarcode, ShieldCheck, BadgeCheck, Link2, Barcode, Coins, Clock, SquarePen, Paperclip } from "lucide-react";
 import { Ticket, Hash, Store, Package, ListChecks, History, Wallet, Smartphone, AlertTriangle } from "lucide-react";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { collection, doc, onSnapshot } from "firebase/firestore";
@@ -262,9 +262,9 @@ function FicheDeLaLigne({ l, articles, materiel, onChoisir, onRetirer, onVoir, o
 // Uniquement l'apparence : mêmes champs, mêmes contrôles, mêmes commandes.
 const classeA = "w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none";
 /** Carte de section : grande pastille de couleur, titre, sous-titre */
-function BlocA({ titre, sous, Icone, teinte = "bleu", accent = false, action = null, children }) {
+function BlocA({ titre, sous, Icone, teinte = "bleu", accent = false, action = null, className = "", children }) {
   return (
-    <section className={`bg-white rounded-3xl border border-slate-100 shadow-[0_4px_18px_rgba(15,40,90,0.08)] p-4 space-y-3 ${accent ? "border-l-4 border-l-ls-orange-500" : ""}`}>
+    <section className={`bg-white rounded-3xl border border-slate-100 shadow-[0_4px_18px_rgba(15,40,90,0.08)] p-4 space-y-3 ${accent ? "border-l-4 border-l-ls-orange-500" : ""} ${className}`}>
       <div className="flex items-center gap-3">
         <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-5 h-5" /></span>
         <div className="min-w-0 flex-1">
@@ -950,9 +950,11 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
             : <div className="text-xs text-red-800">À faire par le demandeur, M. Boris, un responsable Maintenance ou la Direction.</div>}
         </div>
       )}
-      <div className="rounded-2xl border border-slate-200 border-l-4 border-l-ls-blue-500 bg-white shadow-sm p-3 mb-2 text-xs flex gap-2.5">
-        <span aria-hidden className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${TEINTE.bleu}`}><Ticket className="w-4 h-4" /></span>
+      {/* v343 : fiche au modèle de la demande d'achat (cartes à grande pastille, titres bleu nuit, boutons larges) */}
+      <div className="rounded-3xl border border-slate-100 shadow-[0_4px_18px_rgba(15,40,90,0.08)] bg-white p-4 mb-3 text-xs flex gap-3">
+        <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${TEINTE.bleu}`}><Ticket className="w-5 h-5" /></span>
         <div className="flex-1 min-w-0 space-y-1">
+        <div className="text-[15px] font-black text-[#0B1E45] leading-tight">Ticket lié</div>
         {d.ticket?.id || d.lien ? <button onClick={() => ticketEntree && setTicketVu(true)} className="text-left"><b>Ticket lié :</b> <span className="font-mono text-ls-blue-700 underline">{d.ticket?.numero || ticketEntree?.ot_numero || d.lien}</span>{ticketEntree ? ` — ${resumeTicket(ticketEntree).texte}` : ""}</button>
           : <div><b>Sans ticket :</b> {d.motifSansTicket ? `${MOTIFS_SANS_TICKET[d.motifSansTicket.code]}${d.motifSansTicket.precision ? ` (${d.motifSansTicket.precision})` : ""}` : "—"}{ticketExige(d) ? <span className="text-red-700 font-bold"> · ticket exigé avant l'accord final</span> : null}</div>}
         {d.justificationDivergence && <div className="text-amber-800">Écart justifié : {d.justificationDivergence}</div>}
@@ -984,10 +986,10 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
           {d.motifReachat && <div><b>Motif du réachat :</b> {d.motifReachat}</div>}
         </div>
       )}
-      <div className="mt-3"><TitreSection compteur={d.lignes.length} Icone={estPrestation(d) ? Hammer : Package} classe={TEINTE.orange}>{estPrestation(d) ? "Prestations" : "Pièces"}</TitreSection></div>
+      <BlocA className="mt-3" titre={`${estPrestation(d) ? "Prestations" : "Pièces"} (${d.lignes.length})`} sous={estPrestation(d) ? "Détail de chaque prestation" : "Détail, quantités reçues et posées"} Icone={estPrestation(d) ? Hammer : Package} teinte="orange">
       <div className="space-y-2">
       {d.lignes.map((l, i) => (
-        <div key={i} className="rounded-2xl border border-slate-200 border-l-4 border-l-ls-orange-400 bg-white shadow-sm p-2.5 text-xs flex gap-2.5">
+        <div key={i} className="rounded-2xl border border-slate-100 border-l-4 border-l-ls-orange-400 bg-slate-50/60 p-2.5 text-xs flex gap-2.5">
           <div className="relative shrink-0">
             {l.photos?.[0] ? <a href={l.photos[0].url} target="_blank" rel="noreferrer"><img src={l.photos[0].url} alt="" className="w-12 h-12 object-cover rounded-xl ring-1 ring-slate-200" /></a>
               : <span className="w-12 h-12 rounded-xl bg-ls-orange-50 text-ls-orange-600 flex items-center justify-center"><Wrench className="w-5 h-5" /></span>}
@@ -1043,19 +1045,18 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
         </div>
       ))}
       </div>
-      <div className="mt-2 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white px-4 py-3 flex items-center gap-3 shadow-md">
+      <div className="rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-4 py-3 flex items-center gap-3 shadow-md">
         <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><CircleDollarSign className="w-5 h-5" /></span>
         <div className="flex-1 min-w-0"><div className="text-[11px] font-bold text-white/80">Total de la demande</div>
           <div className="text-xs text-white/80">{d.lignes.length} ligne{d.lignes.length > 1 ? "s" : ""} · {d.lignes.reduce((n, l) => n + (Number(l.qte) || 0), 0)} unité(s)</div></div>
-        <ValeurAjustee className="text-xl font-black">{formatF(totalDemande(d))}</ValeurAjustee>
+        <ValeurAjustee className="font-chiffres text-xl font-black">{formatF(totalDemande(d))}</ValeurAjustee>
       </div>
-      <div className="mt-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-3">
-        <TitreSection compteur={(d.devis || []).length} Icone={FileText} classe={TEINTE.ciel}>Devis / proformas</TitreSection>
+      </BlocA>
+      <BlocA className="mt-3" titre={`Devis / proformas${(d.devis || []).length ? ` (${d.devis.length})` : ""}`} sous="Documents du fournisseur joints à la demande" Icone={FileText} teinte="ciel">
         {(d.devis || []).length > 0 ? <div className="flex flex-wrap gap-1.5">{d.devis.map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="max-w-full px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-100 text-xs text-sky-900 font-bold inline-flex items-center gap-1.5"><FileText className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{p.nom || "Devis"}</span></a>)}</div>
           : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Aucun devis joint{estPrestation(d) ? "." : " : obligatoire avant la validation de Mme Tano."}</p>}
-      </div>
-      <div className="mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm p-3">
-        <TitreSection Icone={ListChecks} classe={TEINTE.bleu}>Validations (version {d.version || 1})</TitreSection>
+      </BlocA>
+      <BlocA className="mt-3" titre="Circuit de validation" sous={`Visas de la version ${d.version || 1}`} Icone={ListChecks} teinte="bleu">
         <Frise>
           {ETAPES.filter((e) => etapesDe(d).includes(e.niveau)).map((e) => {
             const v = valables.find((x) => x.etape === e.niveau);
@@ -1065,8 +1066,8 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
               detail={v ? `${v.par.nom}, ${formatDateHeure(v.at)}${v.note ? ` : ${v.note}` : ""}` : courant ? "En attente" : ""} />;
           })}
         </Frise>
-      </div>
-      <div className="flex flex-wrap gap-2 mt-3">
+      </BlocA>
+      <div className="grid grid-cols-2 gap-2 mt-3 [&>*]:flex [&>*]:items-center [&>*]:justify-center [&>*]:gap-1.5 [&>*]:py-3 [&>*]:rounded-2xl [&>*]:text-sm [&>*]:font-black [&>*:last-child:nth-child(odd)]:col-span-2 [&>p]:col-span-2 [&>p]:!text-xs [&>p]:!justify-start">
         {session?.support && d.statut === "a_valider" && d.etape === 4 && <p className="w-full text-xs font-bold text-amber-800 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">Accord final réservé à M. ou Mme SOULAMA : le compte support ne peut pas le donner.</p>}
         {peutModifier && <button onClick={onModifier} className="px-4 py-2 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-xs">{d.statut === "renvoyee" ? "Corriger et renvoyer" : "Compléter / soumettre"}</button>}
         {(d.demandeur?.uid === moi || ["TECH", "RAF", "DG"].includes(session.roleCaisse)) && ["brouillon", "renvoyee", "a_valider"].includes(d.statut) && d.etape <= 3 && (
@@ -1082,17 +1083,16 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
         {d.demandeur?.uid === moi && d.statut === "brouillon" && <button onClick={() => setAction("annuler")} className="px-4 py-2 rounded-full bg-white border border-red-200 text-red-700 text-xs font-bold">Annuler</button>}
       </div>
       {d.paiement && <BlocJustificatif d={d} moi={moi} session={session} onToast={onToast} />}
-      {d.receptions?.length > 0 && <div className="mt-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-3"><TitreSection compteur={d.receptions.length} Icone={PackageCheck} classe={TEINTE.vert}>Réceptions</TitreSection><div className="space-y-1.5">{d.receptions.map((r, k) => (
+      {d.receptions?.length > 0 && <BlocA className="mt-3" titre={`Réceptions (${d.receptions.length})`} sous="Livraisons reçues sur le site" Icone={PackageCheck} teinte="vert"><div className="space-y-1.5">{d.receptions.map((r, k) => (
         <div key={k} className={`flex gap-2.5 rounded-xl border px-2.5 py-2 text-xs ${r.anomalies?.length ? "border-amber-200 bg-amber-50/60" : "border-emerald-100 bg-emerald-50/50"}`}>
           <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0"><PackageCheck className="w-4 h-4" /></span>
           <div className="min-w-0 flex-1"><div className="font-bold text-slate-900">{formatDateHeure(r.at)}{r.bl ? <span className="ml-1.5 font-mono text-slate-600">BL {r.bl}</span> : null}</div><div className="text-slate-600">{r.par?.nom}</div>
             {r.anomalies?.length ? <div className="mt-0.5 font-bold text-amber-800"><AlertTriangle className="w-3 h-3 inline -mt-0.5 mr-1" />{r.anomalies.map((a) => `${a.quantite} non conforme(s) : ${a.motif}`).join(", ")}</div> : null}</div>
         </div>
-      ))}</div></div>}
-      <div className="mt-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-3">
-        <TitreSection Icone={History} classe={TEINTE.ardoise}>Historique</TitreSection>
+      ))}</div></BlocA>}
+      <BlocA className="mt-3" titre="Historique" sous="Toutes les actions sur la demande" Icone={History} teinte="ardoise">
         <HistoriqueFiche lignes={(d.histo || []).slice().reverse().map((h) => ({ quand: formatDateHeure(h.at), titre: h.action, par: h.par?.nom, note: h.note }))} />
-      </div>
+      </BlocA>
       {action && <FenetreAction d={d} action={action} onToast={onToast} onClose={() => setAction(null)} />}
       {confirmer && materiel && <EditeurCompat a={confirmer} valideur materiels={materiels} initial={{ portee: "modele", modele: materiel.modele, statut: "validee_ls" }} onToast={onToast} onClose={() => setConfirmer(null)} />}
       {ticketVu && ticketEntree && <FicheTicket ticket={ticketEntree} entries={entries} demandes={demandes} session={session} onClose={() => setTicketVu(false)} />}
@@ -1114,12 +1114,13 @@ function BlocJustificatif({ d, moi, session, onToast }) {
   const j = d.justificatif;
   const peut = !j && (d.demandeur?.uid === moi || ["TECH", "RAF", "DG"].includes(session?.roleCaisse));
   return (
-    <div className={`mt-3 rounded-2xl border border-l-[5px] p-3 shadow-sm ${j ? "border-emerald-200 border-l-emerald-500 bg-emerald-50" : "border-amber-200 border-l-amber-500 bg-amber-50"}`}>
-      <div className="text-xs font-bold mb-1">{j ? "✅ Pièce justificative" : "📎 Pièce justificative à joindre"}</div>
+    <div className={`mt-3 rounded-3xl border border-l-[5px] p-4 shadow-sm space-y-2 ${j ? "border-emerald-200 border-l-emerald-500 bg-emerald-50" : "border-amber-200 border-l-amber-500 bg-amber-50"}`}>
+      <div className="flex items-center gap-3"><span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${j ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{j ? <CheckCircle2 className="w-5 h-5" /> : <FileText className="w-5 h-5" />}</span>
+        <span className="text-[15px] font-black text-[#0B1E45] leading-tight">{j ? "Pièce justificative" : "Pièce justificative à joindre"}</span></div>
       {j?.sansRecu ? <div className="text-sm">Sans reçu — {j.motif} · {j.validation === "validee" ? "validé par la Direction" : "validation de la Direction attendue"}</div>
         : j ? <div className="text-sm"><b>{NATURES_JUSTIFICATIF[j.nature] || "Document"}</b> · {j.par?.nom} · {formatDateHeure(j.at)}{j.note ? ` · ${j.note}` : ""}{j.photo?.url && <> · <a href={j.photo.url} target="_blank" rel="noopener noreferrer" className="text-ls-blue-700 underline">voir</a></>}</div>
         : <div className="text-sm text-amber-900">La demande est payée : joignez la <b>facture</b>, le <b>reçu d'achat</b> ou le <b>reçu de prestation de service</b>. La preuve de transfert Wave n'est pas acceptée.</div>}
-      {peut && <button onClick={() => setOuvert(true)} className="mt-2 px-4 py-2 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-xs">Joindre la pièce justificative</button>}
+      {peut && <button onClick={() => setOuvert(true)} className="w-full py-3 rounded-2xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-400 text-white font-black shadow-md text-sm flex items-center justify-center gap-2"><Paperclip className="w-5 h-5" />Joindre la pièce justificative</button>}
       {ouvert && <FenetreJustificatif d={d} onToast={onToast} onClose={() => setOuvert(false)} />}
     </div>
   );
