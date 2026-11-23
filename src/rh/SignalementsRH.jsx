@@ -8,7 +8,11 @@
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, Loader2, Paperclip, Plus, Flag, Mail, Gavel } from "lucide-react";
+import { ChevronLeft, Loader2, Paperclip, Plus, Flag, Mail, Gavel, Thermometer, FileText, Ban, UserX } from "lucide-react";
+// v348 : icônes à la place des emoji des listes partagées
+const ICONES_SORTE = { signalement: Flag, explication: Mail, maladie: Thermometer };
+const ICONES_SANCTION = { blame: FileText, mise_a_pied: Ban, licenciement: UserX };
+const IconeDe = ({ table, cle, className = "w-4 h-4" }) => { const I = table[cle]; return I ? <I aria-hidden className={`${className} shrink-0`} /> : null; };
 import { EnTeteFiche, GrilleInfos, HistoriqueFiche, TitreSection } from "../vuesFiche";
 import Select from "../Select";
 import Tableau, { Pastille } from "../Tableau";
@@ -106,7 +110,7 @@ export function EmettreSignalementRH({ u, contextes, personnes, siteDefaut = "",
         <div className="grid grid-cols-3 gap-1.5">
           {Object.entries(SORTES_SIGNALEMENT).map(([k, s]) => (
             <button key={k} type="button" onClick={() => set("sorte", k)}
-              className={`py-2.5 px-1 rounded-2xl text-xs font-bold border-2 transition ${f.sorte === k ? "bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white border-ls-blue-600 shadow-md" : "bg-white text-slate-700 border-slate-200 shadow-sm"}`}>{s.icone} {s.libelle}</button>
+              className={`py-2.5 px-1 rounded-2xl text-xs font-bold border-2 transition ${f.sorte === k ? "bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white border-ls-blue-600 shadow-md" : "bg-white text-slate-700 border-slate-200 shadow-sm"} flex flex-col items-center justify-center gap-1`}><IconeDe table={ICONES_SORTE} cle={k} /><span>{s.libelle}</span></button>
           ))}
         </div>
         <p className="text-xs text-slate-500">{SORTES_SIGNALEMENT[f.sorte].aide}</p>
@@ -215,7 +219,7 @@ function Recus({ sigs, onFiche }) {
       </div>
       <Tableau lignes={l} vide="Aucun signalement." onLigne={onFiche} colonnes={[
         { titre: "Reçu le", rendu: (x) => quand(x.at) },
-        { titre: "Type", rendu: (x) => `${SORTES_SIGNALEMENT[x.sorte]?.icone || ""} ${libelleSorte(x)}` },
+        { titre: "Type", rendu: (x) => <span className="inline-flex items-center gap-1.5"><IconeDe table={ICONES_SORTE} cle={x.sorte} className="w-3.5 h-3.5 text-ls-blue-700" />{libelleSorte(x)}</span> },
         { titre: "Personne", rendu: (x) => <><b>{x.personne?.nom}</b><div className="text-[11px] text-slate-500">{x.personne?.poste}</div></> },
         { titre: "Site", rendu: (x) => x.site },
         { titre: "Motif", rendu: (x) => (x.motif === "Autre" ? x.precision : x.motif) },
@@ -421,7 +425,7 @@ function Sanctions({ sans, session, onFiche, onNouvelle }) {
   const l = sans.filter((s) => (!statut || s.statut === statut) && (!q || s.personne?.nom === q));
   const colonnes = [
     { titre: "Proposée le", rendu: (x) => quand(x.at) },
-    { titre: "Sanction", rendu: (x) => <><b>{TYPES_SANCTION[x.type]?.icone} {TYPES_SANCTION[x.type]?.libelle}</b><div className="text-[11px] text-slate-500">{libelleSanction(x).replace(`${TYPES_SANCTION[x.type]?.libelle} `, "")}</div></> },
+    { titre: "Sanction", rendu: (x) => <><b className="inline-flex items-center gap-1.5"><IconeDe table={ICONES_SANCTION} cle={x.type} className="w-3.5 h-3.5 text-red-600" />{TYPES_SANCTION[x.type]?.libelle}</b><div className="text-[11px] text-slate-500">{libelleSanction(x).replace(`${TYPES_SANCTION[x.type]?.libelle} `, "")}</div></> },
     { titre: "Personne", rendu: (x) => <><b>{x.personne?.nom}</b><div className="text-[11px] text-slate-500">{x.personne?.poste}</div></> },
     { titre: "Motif", rendu: (x) => x.motif },
     { titre: "Proposée par", rendu: (x) => x.par?.nom },
@@ -504,7 +508,7 @@ function NouvelleSanction({ courrier, personnes, cous, onToast, onClose }) {
   return (
     <Fenetre titre="Proposer une sanction" onClose={onClose}>
       <div className="grid grid-cols-3 gap-1.5">
-        {Object.entries(TYPES_SANCTION).map(([k, t]) => <button key={k} type="button" onClick={() => set("type", k)} className={`py-2 rounded-full text-xs font-bold border-2 transition ${f.type === k ? "bg-gradient-to-r from-red-700 to-red-500 text-white border-red-600 shadow" : "bg-white border-slate-200"}`}>{t.icone} {t.libelle}</button>)}
+        {Object.entries(TYPES_SANCTION).map(([k, t]) => <button key={k} type="button" onClick={() => set("type", k)} className={`py-2 rounded-full text-xs font-bold border-2 transition ${f.type === k ? "bg-gradient-to-r from-red-700 to-red-500 text-white border-red-600 shadow" : "bg-white border-slate-200"} flex items-center justify-center gap-1.5`}><IconeDe table={ICONES_SANCTION} cle={k} className="w-3.5 h-3.5" />{t.libelle}</button>)}
       </div>
       <p className="text-[11px] text-slate-500">L'avertissement reste une lettre (onglet Courriers).</p>
       <Champ label="Personne" requis><ChoixPersonne personnes={personnes} value={f.cle} onChange={(v) => set("cle", v)} /></Champ>

@@ -93,7 +93,7 @@ function EditeurLignes({ lignes, setLignes, pneus }) {
         {lignes.map((l, i) => (
           <div key={i} className="grid grid-cols-[1.6rem_1fr_6.5rem_4.2rem] gap-1 items-center">
             <span className="w-6 h-6 rounded-full bg-slate-100 text-[10px] font-black text-slate-500 flex items-center justify-center">{i + 1}</span>
-            <input value={l.serie} onChange={(e) => maj(i, { serie: e.target.value.toUpperCase() })} className="min-w-0 border-2 border-slate-200 rounded-xl px-2 py-2 text-sm font-mono" placeholder="N° série" aria-label={`N° de série du pneu ${i + 1}`} />
+            <input value={l.serie} onChange={(e) => maj(i, { serie: e.target.value.toUpperCase() })} className="min-w-0 rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm font-mono shadow-sm focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" placeholder="N° série" aria-label={`N° de série du pneu ${i + 1}`} />
             <Select value={l.immat} onChange={(e) => maj(i, { immat: e.target.value, position: "" })} className="min-w-0 border rounded-lg px-1 py-2 text-xs" aria-label={`Camion du pneu ${i + 1}`}>
               <option value="">En attente</option>
               {ENGINS_SCHEMA.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}

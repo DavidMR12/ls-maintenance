@@ -639,7 +639,7 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
         <div className={`rounded-2xl border-2 p-3 text-sm space-y-2 ${sansLocalisation ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
           <div className="flex items-start gap-2 font-bold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><span>Différent du planning de la RH : {ecart}.{assiste ? " L'écart sera signalé au responsable." : " La localisation du téléphone est obligatoire."}</span></div>
           {sansLocalisation && gps !== undefined && (
-            <button type="button" onClick={relocaliser} className="w-full py-2 rounded-xl bg-red-600 text-white font-bold flex items-center justify-center gap-2"><MapPin className="w-4 h-4" /> Activer / réessayer la localisation</button>
+            <button type="button" onClick={relocaliser} className="w-full py-3 bg-gradient-to-r from-red-600 to-red-500 rounded-2xl text-white font-black text-sm shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2"><MapPin className="w-4 h-4" /> Activer / réessayer la localisation</button>
           )}
         </div>
       )}
@@ -1182,7 +1182,7 @@ function Reglages({ config, participants, attendus, onToast }) {
       </Carte>
 
       <div className="sticky bottom-20 z-20">
-        <button onClick={enregistrerConfig} disabled={enCours} className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 disabled:opacity-50">
+        <button onClick={enregistrerConfig} disabled={enCours} className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 disabled:opacity-50">
           {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {enCours ? "Enregistrement…" : "Enregistrer les réglages"}
         </button>
       </div>
@@ -1263,7 +1263,7 @@ function EditeurEquipe({ participants, utilisateurs, personnel, onToast }) {
           </Select>
         </div>
       </div>
-      <button onClick={enregistrer} disabled={enCours} className="w-full py-2.5 rounded-lg bg-emerald-600 text-white font-bold text-sm disabled:opacity-50">
+      <button onClick={enregistrer} disabled={enCours} className="w-full py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 rounded-2xl text-white font-black text-sm shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2">
         {enCours ? "Enregistrement…" : "Enregistrer la liste"}
       </button>
     </div>

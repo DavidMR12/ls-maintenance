@@ -511,7 +511,7 @@ function Historique({ rubrique, mouvements, sites, personnes, gere, onToast }) {
         </Champ>
         <Champ label="Salarié" className="col-span-2"><SelectPersonne value={f.beneficiaire} onChange={(v) => set("beneficiaire", v)} personnes={personnes} vide="Tous les salariés" /></Champ>
       </div>
-      <button onClick={() => telechargerCsv(`mouvements-hse-${rubrique}-${aujourdhui()}.csv`, lignesExport(liste))} className="w-full py-2.5 rounded-xl bg-emerald-700 text-white shadow-sm text-sm font-bold flex items-center justify-center gap-1">
+      <button onClick={() => telechargerCsv(`mouvements-hse-${rubrique}-${aujourdhui()}.csv`, lignesExport(liste))} className="w-full py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 rounded-2xl text-white font-black text-sm shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2">
         <Download className="w-4 h-4" /> Exporter en Excel
       </button>
     </Bloc>
@@ -632,7 +632,7 @@ function TableauDeBordHse({ stocks, mouvements, sites }) {
           ]} />
       </Carte>
       <Carte titre={`Bénéficiaires de la période (${t.beneficiaires.length})`} Icone={Users} classe={TEINTE.rose}>
-        <button onClick={exporter} className="w-full py-2.5 rounded-xl bg-emerald-700 text-white shadow-sm text-sm font-bold flex items-center justify-center gap-1"><Download className="w-4 h-4" /> Exporter en Excel</button>
+        <button onClick={exporter} className="w-full py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 rounded-2xl text-white font-black text-sm shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2"><Download className="w-4 h-4" /> Exporter en Excel</button>
         <Tableau lignes={t.beneficiaires} cle={(b) => b.cle} vide="Aucune sortie sur la période." largeurMin={440}
           colonnes={[
             { titre: "Bénéficiaire", rendu: (b) => <div className="flex items-center gap-2"><span className="w-8 h-8 rounded-full bg-rose-100 text-rose-700 text-[11px] font-black flex items-center justify-center shrink-0">{initiales(b.nom)}</span><div className="min-w-0"><b>{b.nom}</b><div className="text-[11px] text-slate-500">{b.poste}</div></div></div> },

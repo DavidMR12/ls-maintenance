@@ -183,7 +183,7 @@ function FenetreAnnulation({ formation, onFermer, onToast }) {
     <Fenetre titre="Annuler la formation" onClose={onFermer}>
       <div className="rounded-2xl bg-red-50 border border-red-200 p-3 flex items-start gap-2 text-sm text-red-900"><XCircle className="w-5 h-5 shrink-0" /><span>« {formation.theme} » du {jour(formation.date)} restera visible, barrée, avec le motif. Elle ne comptera plus dans les chiffres.</span></div>
       <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. saisie en double" className={classeChamp} /></Champ>
-      <button onClick={annuler} disabled={occupe || motif.trim().length < 4} className="w-full py-3 rounded-xl bg-red-600 text-white font-black text-sm disabled:bg-slate-300">{occupe ? "Annulation…" : "Annuler la formation"}</button>
+      <button onClick={annuler} disabled={occupe || motif.trim().length < 4} className="w-full py-3.5 bg-gradient-to-r from-red-600 to-red-500 rounded-2xl text-white font-black text-sm shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none flex items-center justify-center gap-2">{occupe ? "Annulation…" : "Annuler la formation"}</button>
     </Fenetre>
   );
 }

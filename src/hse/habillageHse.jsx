@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { ValeurAjustee } from "../habillage";
+import { iconeDuChamp } from "../caisse/ui";
 
 const DEGRADES = {
   bleu: "from-ls-blue-700 via-ls-blue-700 to-ls-blue-500", orange: "from-ls-orange-600 to-ls-orange-400", vert: "from-emerald-700 to-emerald-500",
@@ -34,17 +35,18 @@ const DEVINE = [
   [/durée/i, Clock, "ciel"],
   [/thème/i, GraduationCap, "indigo"],
 ];
-const deviner = (label) => DEVINE.find(([r]) => r.test(String(label || "").trim())) || [null, FileText, "ardoise"];
+// v348 : sinon, icône du modèle d'après le libellé (véhicule, chauffeur, kilométrage, n° de BL…), teinte bleue
+const deviner = (label) => DEVINE.find(([r]) => r.test(String(label || "").trim())) || [null, iconeDuChamp(label), "bleu"];
 
 /** Champ avec petite icône de couleur devant le libellé (icône et teinte devinées si absentes) */
 export function Champ({ label, requis, children, className = "", Icone, teinte }) {
   const [, I0, t0] = deviner(label);
   const I = Icone || I0;
   return (
-    <label className={`block text-xs font-bold text-slate-600 space-y-1 ${className}`}>
-      <span className="flex items-center gap-1.5">
+    <label className={`block text-xs text-slate-700 space-y-1.5 ${className}`}>
+      <span className="flex items-center gap-1.5 font-black text-[#0B1E45] leading-tight">
         <span aria-hidden className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${TEINTE[teinte || t0]}`}><I className="w-3 h-3" /></span>
-        <span>{label}{requis && <span className="text-red-600"> *</span>}</span>
+        <span className="min-w-0">{label}{requis && <span className="text-red-600"> *</span>}</span>
       </span>
       {children}
     </label>
@@ -186,7 +188,7 @@ export function Recherche({ value, onChange, placeholder = "Rechercher…", clas
     <div className={`relative ${className}`}>
       <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-        className="w-full pl-9 pr-3 py-2.5 rounded-xl border-2 border-slate-200 bg-white text-sm focus:border-ls-blue-500 focus:outline-none" />
+        className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
     </div>
   );
 }

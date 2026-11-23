@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import {
   Soup, Route, Fuel, Bus, Wrench, CircleDot, HardHat, BedDouble, Home, FileText, Brush, MoreHorizontal, X,
   Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse, FileDown, Loader2, Handshake,
-  AlertTriangle, BarChart3, LineChart, Wallet, Calendar, Coins, Hash, Barcode, Store, UserRound, Phone, Smartphone, CreditCard, MessageSquareText, Package, Layers, Tag, PenLine, Gauge, Timer, Percent, Mail, Building2, Clock3, LogOut, Activity, Plus, Undo2, XCircle, Ban, PackageCheck, MessageSquare, Send, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
+  AlertTriangle, BarChart3, LineChart, Wallet, Calendar, Coins, Hash, Barcode, Store, UserRound, Phone, Smartphone, CreditCard, MessageSquareText, Package, Layers, Tag, PenLine, Gauge, Timer, Percent, Mail, Building2, Clock3, LogOut, Activity, Plus, Undo2, XCircle, Ban, PackageCheck, MessageSquare, Send, Scale, Receipt, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
 } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
@@ -115,6 +115,11 @@ const ICONES_CHAMP = [
   [/nom|personne|chauffeur|bénéficiaire|demandeur|valideur|responsable|agent|salarié|réceptionnaire|maintenancier|superviseur|payé par|qui/i, UserRound],
   [/motif|raison|observation|note|commentaire|description|précision|justification|objet|message|réponse|question|détail|conclusion|décision/i, MessageSquareText],
   [/temps|délai/i, Timer],
+  // v348 : champs des Opérations
+  [/gravit|criticit|urgence/i, AlertTriangle],
+  [/tonnage|poids/i, Scale],
+  [/facturation/i, Receipt],
+  [/suppléant|titulaire|intervenant/i, UserRound],
 ];
 export function iconeDuChamp(label) {
   if (typeof label !== "string") return PenLine;

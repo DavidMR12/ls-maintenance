@@ -582,7 +582,7 @@ function EditeurGabarits({ gabarits, onToast, onClose }) {
           </div>
           {x.attributs.map((at, i) => (
             <div key={i} className="grid grid-cols-[1fr_4rem_auto_auto] gap-1 items-center text-xs">
-              <input value={at.libelle} onChange={(e) => majAttr(k, i, { libelle: e.target.value })} className="border rounded px-1.5 py-1" />
+              <input value={at.libelle} onChange={(e) => majAttr(k, i, { libelle: e.target.value })} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm shadow-sm focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
               <input value={at.unite} onChange={(e) => majAttr(k, i, { unite: e.target.value })} className="border rounded px-1.5 py-1" placeholder="unité" />
               <label className="flex items-center gap-1"><input type="checkbox" checked={!!at.requis} onChange={(e) => majAttr(k, i, { requis: e.target.checked })} /> requis</label>
               <button onClick={() => setG({ ...g, [k]: { ...x, attributs: x.attributs.filter((_, j) => j !== i) } })} className="text-red-600"><X className="w-3.5 h-3.5" /></button>
