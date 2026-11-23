@@ -285,7 +285,7 @@ function LigneRessource({ a, jours, actions, carte = false }) {
         : <span className="w-9 h-9 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-xs font-black shrink-0">{initiales(a.nom)}</span>)}
       <div className="flex-1 min-w-0">
         <div className="text-sm font-bold text-slate-900 truncate">{a.type === "vehicule" && !carte ? <Truck className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> : null}{a.type === "vehicule" ? libelleVehicule(a) : a.nom}
-          {a.type === "vehicule" && a.nature === "engin" && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold align-middle">ENGIN</span>}</div>
+          {a.type === "vehicule" && a.nature === "engin" && <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold align-middle">ENGIN</span>}</div>
         <div className="text-xs text-slate-500 truncate">{a.poste ? `${a.poste} · ` : ""}{a.modele ? `${a.modele} · ` : ""}{a.contexte}{a.lieu ? ` · ${a.lieu}` : ""}{a.mission && !a.transit ? ` · ${a.mission}` : ""} · depuis {fmt(a.depuis)}</div>
       </div>
       {niveau && <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${COULEUR_SEJOUR[niveau]}`}>{jours} j</span>}

@@ -34,7 +34,7 @@ export function EnTeteFiche({ Icone, numero, surTitre, montant, montantLibelle =
         {titre && <h2 className="text-lg font-black text-slate-900 leading-snug">{titre}</h2>}
         {meta.filter(Boolean).length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {meta.filter(Boolean).map((m, i) => <span key={i} className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">{m}</span>)}
+            {meta.filter(Boolean).map((m, i) => <span key={i} className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-medium">{m}</span>)}
           </div>
         )}
         {children}

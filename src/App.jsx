@@ -1248,7 +1248,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 356 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 357 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -4147,7 +4147,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
             <div className="rounded-xl border-2 border-slate-200 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="font-black text-sm text-ls-blue-700 flex items-center gap-2"><span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center ${TEINTES_ETAPES.indigo}`}><Activity className="w-3.5 h-3.5" /></span>Suivi du ticket</div>
-                {etatTicket(ot) && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md text-white" style={{ background: etatTicket(ot).couleur }}>{etatTicket(ot).nom}</span>}
+                {etatTicket(ot) && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full text-white" style={{ background: etatTicket(ot).couleur }}>{etatTicket(ot).nom}</span>}
               </div>
               <ol className="text-xs">
                 {chronologie(ot).map((c, i, l) => (

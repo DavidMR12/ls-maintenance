@@ -44,5 +44,5 @@ export default function Tableau({ colonnes, lignes, cle = (l, i) => l.id ?? i, v
 
 /** Pastille de statut dans une cellule */
 export const Pastille = ({ children, classe = "bg-slate-100 text-slate-700" }) => (
-  <span className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${classe}`}>{children}</span>
+  <span className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${classe}`}>{children}</span>
 );

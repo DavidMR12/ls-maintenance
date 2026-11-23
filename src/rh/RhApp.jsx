@@ -640,7 +640,7 @@ function ListeAgents({ agents, absences, lignes, config, ouvrirAgent }) {
             <div className="flex-1 min-w-0">
               <div className="font-bold text-sm text-slate-900 truncate">{a.nom}</div>
               <div className="text-xs text-slate-500 truncate">{a.poste}{estServiceRH(a) ? " · service RH (pas le week-end)" : ""}</div>
-              {alerte && <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-red-600 text-white text-[10.5px] font-bold"><AlertTriangle className="w-3 h-3" /> Absences répétées</span>}
+              {alerte && <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10.5px] font-bold"><AlertTriangle className="w-3 h-3" /> Absences répétées</span>}
             </div>
             <span className="text-right shrink-0"><b className="block text-sm text-slate-900">{formatJours(t?.total || 0)}</b><span className="text-[10px] text-slate-500">en {annee}</span></span>
             <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />

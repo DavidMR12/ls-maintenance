@@ -45,7 +45,7 @@ function DetailTuile({ cle, lignes, jour, onClose, onPersonne, onChauffeur, onCa
           <div className="flex items-center gap-1.5 text-[11px] font-black text-ls-blue-700"><MapPin className="w-3.5 h-3.5 text-ls-orange-500" />{s} <span className="px-1.5 rounded-full bg-ls-blue-50">{l.length}</span></div>
           {l.sort((a, b) => a.e.nom.localeCompare(b.e.nom, "fr")).map((x) => camions ? (
             <button key={x.immat} onClick={() => onCamion(x.immat)} className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-left text-[13px] shadow-sm">
-              <b className="whitespace-nowrap rounded-lg px-2 py-0.5 text-[11px] text-white flex items-center gap-1" style={{ background: x.horsSite ? ORANGE : VERT }}><Truck className="w-3 h-3" />{x.immat}</b>
+              <b className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] text-white flex items-center gap-1" style={{ background: x.horsSite ? ORANGE : VERT }}><Truck className="w-3 h-3" />{x.immat}</b>
               <span className="min-w-0 flex-1 truncate"><b>{x.e.nom}</b>{x.horsSite ? ` · ${x.code === "V" ? "en voyage" : x.code === "M" ? "maintenance / garage" : "hors de son site"}` : ""}</span>
               {x.habituel && <span className="text-[11px] text-slate-500">habituel : {x.habituel}</span>}
             </button>
@@ -53,7 +53,7 @@ function DetailTuile({ cle, lignes, jour, onClose, onPersonne, onChauffeur, onCa
             <button key={x.e.cle} onClick={() => (estChauffeurPlanning(x.e) ? onChauffeur(x.e.cle) : onPersonne(x.e.cle))}
               className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-left text-[13px] shadow-sm">
               <Avatar nom={x.e.nom} />
-              {x.c ? <BadgeCode c={x.c.c} petit /> : <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-black text-amber-900">?</span>}
+              {x.c ? <BadgeCode c={x.c.c} petit /> : <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-black text-amber-900">?</span>}
               <span className="min-w-0 flex-1 truncate"><b>{x.e.nom}</b>{x.e.fonction ? <span className="text-slate-500"> · {x.e.fonction}</span> : null}</span>
               {x.c?.e && <span className="whitespace-nowrap font-mono text-[11px] text-slate-600">{x.c.e}</span>}
             </button>
@@ -204,7 +204,7 @@ export default function TableauBordPlanning({ plan, personnes, jour, sites, flot
         <div className="space-y-1.5">
           {d.horsSite.map((t) => (
             <button key={t.immat} onClick={() => onCamion(t.immat)} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-2 rounded-2xl border border-slate-200 border-l-[5px] bg-white px-3 py-2.5 text-left text-[13px] shadow-sm" style={{ borderLeftColor: ORANGE }}>
-              <b className="whitespace-nowrap rounded-lg px-2 py-0.5 text-[12px] text-white flex items-center gap-1" style={{ background: ORANGE }}><Truck className="w-3.5 h-3.5" />{t.immat}</b>
+              <b className="whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] text-white flex items-center gap-1" style={{ background: ORANGE }}><Truck className="w-3.5 h-3.5" />{t.immat}</b>
               <span className="min-w-0 truncate"><b>{t.e.nom}</b> · {t.code === "V" ? "en voyage" : t.code === "M" ? "maintenance / garage" : "hors de son site"} · {t.site}</span>
               <span className="text-xs text-slate-500">{t.habituel ? `habituel : ${t.habituel}` : ""} ›</span>
             </button>
@@ -277,7 +277,7 @@ export function FicheCamion({ immat, plan, personnes, jour, flotte, libelleMois,
           return (
             <button key={e.cle} onClick={() => onChauffeur(e.cle)} className="flex w-full items-center gap-2 text-left text-sm">
               <Avatar nom={e.nom} />
-              <span className="min-w-0 flex-1"><b>{e.nom}</b> · {CODES_GRILLE[c.c]?.libelle} · {site} <span className="ml-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-black text-white" style={{ background: hors ? ORANGE : VERT }}>{hors ? "hors site" : "sur site"}</span></span><ChevronRight className="w-4 h-4 shrink-0" />
+              <span className="min-w-0 flex-1"><b>{e.nom}</b> · {CODES_GRILLE[c.c]?.libelle} · {site} <span className="ml-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-black text-white" style={{ background: hors ? ORANGE : VERT }}>{hors ? "hors site" : "sur site"}</span></span><ChevronRight className="w-4 h-4 shrink-0" />
             </button>
           );
         }) : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun chauffeur planifié ce jour.</p>}

@@ -70,10 +70,10 @@ function CarteAchat({ d, session, onOuvrir }) {
     <button onClick={onOuvrir} className={`w-full text-left rounded-2xl bg-white shadow-sm hover:shadow-md transition-shadow border overflow-hidden flex ${aMoi ? "border-emerald-500 ring-2 ring-emerald-100" : "border-slate-200"}`}>
       <div className="w-1.5 shrink-0" style={{ background: couleur }} />
       <div className="flex-1 min-w-0 p-3 space-y-1.5">
-        {aMoi && <div className="inline-block px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-black">✅ À vous de valider</div>}
+        {aMoi && <div className="inline-block px-2 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-black">✅ À vous de valider</div>}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="font-black text-base text-slate-900 truncate">{estPrestation(d) ? "🛠 " : "🚚 "}{libelleMateriel(d)}{d.urgence !== "normale" ? <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] align-middle">{URGENCES[d.urgence]}</span> : null}</div>
+            <div className="font-black text-base text-slate-900 truncate">{estPrestation(d) ? "🛠 " : "🚚 "}{libelleMateriel(d)}{d.urgence !== "normale" ? <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[11px] align-middle">{URGENCES[d.urgence]}</span> : null}</div>
             <div className="text-xs text-slate-600 truncate">{d.id} · {d.site} · {d.lignes?.length || 0} ligne(s) · {d.demandeur?.nom}</div>
             <div className="text-xs truncate">{chauffeursDe(d).length > 1 ? "Chauffeurs" : "Chauffeur"} : {d.chauffeur ? <b>{d.chauffeur}</b> : <span className="text-slate-400 italic">non renseigné</span>}</div>
           </div>
