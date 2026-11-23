@@ -108,7 +108,7 @@ import {
   flushPendingPhotos,
   countPendingPhotos,
 } from "./firestore-service";
-import { Fenetre } from "./caisse/ui";
+import { Fenetre, EnTeteFenetre } from "./caisse/ui";
 import { confirmer, demanderTexte, avertir } from "./Dialogues";
 
 // =====================================================================
@@ -1248,7 +1248,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 354 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 355 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -1626,7 +1626,7 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version, onNotifi
     operations: { titre: "Opérations", sous: "Départs, arrivées, affectations par site et Hors site", icon: TruckIcon, couleur: "from-slate-700 to-slate-800" },
     rh: { titre: "RH", sous: "Dossiers du personnel, absences, congés et alertes", icon: Users, couleur: "from-indigo-600 to-indigo-700" },
     financier: { titre: "Financier", sous: "Chèques clients et fournisseurs, CNPS, impôts, solde bancaire", icon: Wallet, couleur: "from-emerald-600 to-emerald-700" },
-    hse: { titre: "HSE", sous: "Demandes de paiement HSE (EPI, visites médicales, formation…)", icon: ShieldCheck, couleur: "from-amber-600 to-amber-700" },
+    hse: { titre: "HSE", sous: "Demandes de paiement HSE (EPI, visites médicales, formation…)", icon: ShieldCheck, couleur: "from-amber-500 to-amber-600" },
     planning: { titre: "Planning", sous: "Tableau de bord, planning par site, Mon planning", icon: CalendarCheck, couleur: "from-teal-600 to-teal-700" },
     dossier: { titre: "Mon dossier RH", sous: "Mes pièces (identité, permis, diplômes…) et leurs échéances", icon: Users, couleur: "from-indigo-500 to-indigo-600" },
   };
@@ -2086,14 +2086,7 @@ function ModifierTacheModal({ entry, me, onSave, onCancel }) {
   return createPortal(
     <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center">
       <div className="bg-white w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
-        <div className="sticky top-0 z-10 bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white px-4 py-3 rounded-t-3xl flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><Pencil className="w-5 h-5" /></span>
-          <div className="flex-1 min-w-0">
-            <h3 className="font-black text-lg leading-tight">Modifier la tâche ouverte</h3>
-            <p className="text-xs text-white/80 truncate">{entry.camion ? enginId(entry.camion) : "Sans engin"}{entry.site ? ` · ${entry.site}` : ""}</p>
-          </div>
-          <button onClick={onCancel} className="p-2 rounded-xl hover:bg-white/20" aria-label="Fermer"><X className="w-5 h-5" /></button>
-        </div>
+        <EnTeteFenetre collant titre="Modifier la tâche ouverte" sous={`${entry.camion ? enginId(entry.camion) : "Sans engin"}${entry.site ? ` · ${entry.site}` : ""}`} Icone={Pencil} teinte={TEINTES_ETAPES.bleu} onClose={onCancel} />
         <div className="p-4 space-y-3">
         <p className="text-xs text-slate-600 rounded-xl bg-slate-50 px-3 py-2">{EVENT_TYPES.find((t) => t.id === entry.type)?.label}{entry.ticket_numero ? ` · ${entry.ticket_numero}` : ""}{entry.ot_numero ? ` · ${entry.ot_numero}` : ""} · ouverte par {String(entry.maintenancier || "").split(" (")[0]}. Les modifications sont tracées.</p>
         <div>
@@ -2174,21 +2167,7 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
   return (
     <div className="fixed inset-0 bg-slate-900/80 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="bg-white w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
-        {/* Header */}
-        <div className="sticky top-0 z-10 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white p-4 rounded-t-3xl">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-              <Lock className="w-5 h-5" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-black text-lg tracking-tight">Fermer la tâche</h3>
-              <p className="text-emerald-100 text-xs">Mesurer le temps d'intervention</p>
-            </div>
-            <button onClick={onCancel} className="p-1 rounded-xl hover:bg-white/20">
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
+        <EnTeteFenetre collant titre="Fermer la tâche" sous="Mesurer le temps d'intervention" Icone={Lock} teinte={TEINTES_ETAPES.vert} onClose={onCancel} />
 
         {/* Recap */}
         <div className="m-4 mb-0 p-3 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white">
@@ -3612,7 +3591,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <div className="flex gap-2 mb-3">
                 <button type="button" onClick={checkAll}
                   className={`flex-1 text-xs font-bold px-3 py-2 rounded-xl text-white ${
-                    isDaily ? "bg-gradient-to-r from-teal-600 to-teal-500 hover:from-teal-700 " : "bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-700 "
+                    isDaily ? "bg-gradient-to-r from-teal-600 to-teal-500 hover:from-teal-700 " : "bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-600 "
                   }`}>
                   ✓ Tout cocher
                 </button>
@@ -5297,10 +5276,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
     <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center" role="dialog"
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
       <div className="bg-white w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
-        <div className="sticky top-0 bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-2 rounded-t-3xl z-10">
-          <span className="font-black text-ls-blue-700 flex-1">{titre}</span>
-          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-slate-100"><X className="w-5 h-5" /></button>
-        </div>
+        <EnTeteFenetre collant titre={titre} Icone={CircleDot} teinte={TEINTES_ETAPES.bleu} onClose={onClose} />
 
         <div className="p-4 space-y-4">
           {surCamion && <div className="text-xs text-slate-500">Engin : <b className="font-mono text-slate-800">{enginId(sheet.immat)}</b></div>}
@@ -5687,12 +5663,13 @@ function FicheEnginModal({ engin, entries, pneus, onMaj, onClose }) {
   return createPortal(
     <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-end sm:items-center justify-center" role="dialog">
       <div className="bg-white w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl">
-        <div className="sticky top-0 bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-2 rounded-t-3xl z-10">
+        <div className="sticky top-0 z-10 bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white px-4 py-3 flex items-center gap-2 shadow-md rounded-t-3xl">
+          <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><TruckIcon className="w-5 h-5" /></span>
           <div className="flex-1 min-w-0">
-            <div className="font-mono font-black text-ls-blue-700">{engin.id}</div>
-            <div className="text-xs text-slate-500 truncate">{engin.marque}</div>
+            <h3 className="font-chiffres font-black text-base leading-tight truncate">{engin.id}</h3>
+            <p className="text-[11px] text-white/80 truncate">{engin.marque}</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-slate-100"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} className="p-2 rounded-xl bg-white/10 hover:bg-white/20" aria-label="Fermer"><X className="w-5 h-5" /></button>
         </div>
 
         <div className="p-4 space-y-4">

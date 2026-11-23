@@ -5,6 +5,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, Printer, Loader2, QrCode } from "lucide-react";
 import { qrArticle, qrLocalisation } from "./Scanner";
+import { EnTeteFenetre } from "../caisse/ui";
+import { TEINTES_ETAPES } from "../EtapesSaisie";
 
 /** Localisations distinctes du stock : { site, localisation } */
 export function localisationsDuStock(stock) {
@@ -47,11 +49,8 @@ export default function Etiquettes({ stock, onClose }) {
   const nb = choixA.length + choixL.length;
   return createPortal(
     <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-4 space-y-3 max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between">
-          <h3 className="font-black text-ls-blue-700 flex items-center gap-2"><QrCode className="w-5 h-5" /> Étiquettes QR à imprimer</h3>
-          <button onClick={onClose} aria-label="Fermer" className="p-2 rounded-xl hover:bg-slate-100"><X className="w-5 h-5" /></button>
-        </div>
+      <div onClick={(e) => e.stopPropagation()} className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3 max-h-[90vh] flex flex-col shadow-2xl">
+        <EnTeteFenetre titre="Étiquettes QR à imprimer" Icone={QrCode} teinte={TEINTES_ETAPES.bleu} onClose={onClose} />
         <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
           {[["articles", `Articles (${choixA.length})`], ["localisations", `Localisations (${choixL.length})`]].map(([k, l]) => (
             <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-full font-bold text-sm transition ${onglet === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>{l}</button>

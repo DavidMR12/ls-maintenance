@@ -26,7 +26,8 @@ import {
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
-import { IconeType, Carte, iconeDuChamp, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
+import { EnTeteFenetre, IconeType, Carte, iconeDuChamp, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
+import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { corrigerChamps } from "../correction.js";
 import { EnTetePage, ValeurAjustee, BoutonRetour } from "../habillage";
 import { confirmer } from "../Dialogues";
@@ -831,13 +832,12 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
         {choixSource && (
           <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={() => setChoixSource(null)}>
-            <div className="bg-white w-full max-w-sm rounded-t-2xl sm:rounded-2xl p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
-              <div className="font-black text-ls-blue-700">{choixSource}</div>
+            <div className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-4 space-y-2.5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <EnTeteFenetre titre={choixSource} Icone={Camera} teinte={TEINTES_ETAPES.bleu} onClose={() => setChoixSource(null)} />
               <button type="button" onClick={() => { choisirPhoto(choixSource, camera); setChoixSource(null); }}
                 className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold flex items-center justify-center gap-2"><Camera className="w-5 h-5" /> Prendre une photo</button>
               <button type="button" onClick={() => { choisirPhoto(choixSource, fichier); setChoixSource(null); }}
-                className="w-full py-3 rounded-xl bg-slate-100 text-slate-800 font-bold flex items-center justify-center gap-2"><ImagePlus className="w-5 h-5" /> Choisir dans la galerie ou les fichiers</button>
-              <button type="button" onClick={() => setChoixSource(null)} className="w-full py-2 text-sm text-slate-500">Annuler</button>
+                className="w-full py-3 rounded-xl bg-white border border-slate-200 shadow-sm text-slate-800 font-bold flex items-center justify-center gap-2 hover:bg-slate-50"><ImagePlus className="w-5 h-5" /> Choisir dans la galerie ou les fichiers</button>
             </div>
           </div>
         )}

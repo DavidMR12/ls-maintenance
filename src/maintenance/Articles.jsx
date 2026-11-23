@@ -92,11 +92,11 @@ function Panneau({ titre, sousTitre, onClose, actions, children }) {
   return createPortal(
     <div className="fixed inset-0 z-[55] bg-slate-900/60 flex items-end sm:items-center justify-center" onClick={onClose}>
       <div className="bg-white w-full max-w-2xl max-h-[94vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-start gap-2">
-          <span aria-hidden className="w-1.5 self-stretch rounded-full bg-gradient-to-b from-ls-orange-500 to-ls-orange-400 shrink-0" />
-          <div className="flex-1 min-w-0"><h3 className="font-black text-slate-900 text-lg leading-tight">{titre}</h3>{sousTitre && <div className="text-xs text-slate-500 mt-0.5">{sousTitre}</div>}</div>
+        <div className="sticky top-0 z-10 bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white px-4 py-3 flex items-center gap-2 shadow-md rounded-t-3xl">
+          <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><BookOpen className="w-5 h-5" /></span>
+          <div className="flex-1 min-w-0"><h3 className="font-black text-base leading-tight break-words">{titre}</h3>{sousTitre && <p className="text-[11px] text-white/80">{sousTitre}</p>}</div>
           {actions}
-          <button onClick={onClose} className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center shrink-0" aria-label="Fermer"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} className="p-2 rounded-xl bg-white/10 hover:bg-white/20 shrink-0" aria-label="Fermer"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-4 space-y-4">{children}</div>
       </div>

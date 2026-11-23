@@ -243,20 +243,31 @@ export function Fenetre({ titre, onClose, children, Icone: IconeDonnee, sous, z 
     <div className={`fixed inset-0 ${z} bg-black/50 flex items-end sm:items-center justify-center`} onClick={onClose}>
       <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}
         className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-4 space-y-3 max-h-[90vh] overflow-y-auto shadow-2xl">
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-3 min-w-0">
-            {Icone && <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${teinte}`}><Icone className="w-5 h-5" /></span>}
-            <div className="min-w-0">
-              <h3 className="font-black text-[17px] text-[#0B1E45] leading-tight break-words">{titre}</h3>
-              {sous && <p className="text-xs text-slate-500 leading-snug">{sous}</p>}
-            </div>
-          </div>
-          <button onClick={onClose} aria-label="Fermer" className="p-2 rounded-xl hover:bg-slate-100"><X className="w-5 h-5" /></button>
-        </div>
+        <EnTeteFenetre titre={titre} sous={sous} Icone={Icone} teinte={teinte} onClose={onClose} />
         {children}
       </div>
     </div>,
     document.body
+  );
+}
+
+/** En-tête des fenêtres d'action (v355) : pastille d'icône teintée, titre bleu nuit, croix. `collant` pour une fenêtre
+ *  dont le contenu défile sous l'en-tête. Icône et teinte devinées du titre si non données. */
+export function EnTeteFenetre({ titre, sous, Icone: IconeDonnee, teinte: teinteDonnee, onClose, collant = false }) {
+  const [IcDevinee, teinteDevinee] = iconeDeFenetre(titre);
+  const Icone = IconeDonnee === false ? null : IconeDonnee || (typeof titre === "string" ? IcDevinee : null);
+  const teinte = teinteDonnee || teinteDevinee;
+  return (
+    <div className={`flex items-center justify-between gap-2 pb-3 border-b border-slate-100 ${collant ? "sticky top-0 z-10 bg-white px-4 pt-4 rounded-t-3xl" : ""}`}>
+      <div className="flex items-center gap-3 min-w-0">
+        {Icone && <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${teinte}`}><Icone className="w-5 h-5" /></span>}
+        <div className="min-w-0">
+          <h3 className="font-black text-[17px] text-[#0B1E45] leading-tight break-words">{titre}</h3>
+          {sous && <p className="text-xs text-slate-500 leading-snug">{sous}</p>}
+        </div>
+      </div>
+      <button type="button" onClick={onClose} aria-label="Fermer" className="p-2 rounded-xl hover:bg-slate-100 shrink-0"><X className="w-5 h-5" /></button>
+    </div>
   );
 }
 
