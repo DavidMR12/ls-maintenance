@@ -7,7 +7,8 @@ import {
   AlertTriangle, BarChart3, LineChart, Wallet, Calendar, Coins, Hash, Barcode, Store, UserRound, Phone, Smartphone, CreditCard, MessageSquareText, Package, Layers, Tag, PenLine, Gauge, Timer, Percent, Mail, Building2, Clock3, LogOut, Activity, Plus, Undo2, XCircle, Ban, PackageCheck, MessageSquare, Send, Scale, Receipt, Stethoscope, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
 } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
-import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
+import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
+import IconeWave from "../IconeWave";
 
 const ICONES = {
   bowl: Soup, road: Route, fuel: Fuel, bus: Bus, wrench: Wrench, tire: CircleDot, worker: HardHat,
@@ -93,7 +94,7 @@ export const classeChamp = `w-full ${classeSaisie}`;
  * demande d'achat). L'ordre compte : la première règle qui correspond l'emporte ; à défaut, un crayon.
  */
 const ICONES_CHAMP = [
-  [/wave|mobile money/i, Smartphone],
+  [/wave|mobile money/i, IconeWave],
   [/t[ée]l[ée]phone|contact|whatsapp/i, Phone],
   [/e-?mail|courriel/i, Mail],
   [/heure|horaire|durée/i, Clock3],

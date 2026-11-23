@@ -26,8 +26,9 @@ import { exporterFicheDemande } from "./pdf";
 import EncadreRefus from "../EncadreRefus";
 import { EncadreAValider, BoutonDecision } from "../EncadreValidation";
 import { NATURES_JUSTIFICATIF, MESSAGE_NATURE_JUSTIFICATIF, libelleNatureJustificatif } from "../../functions/shared/caisse/transitions.js";
-import { BoutonRetour, ChargementZone } from "../habillage";
+import { BoutonRetour, ChargementZone } from "../habillage";
 import { demanderTexte } from "../Dialogues";
+import IconeWave from "../IconeWave";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, personnes = [], toutes, onToast, online, onRetour, onModifier, soldeWave, libelleRetour = "Demandes" }) {
   const chargee = toutes.find((d) => d.id === id);
@@ -92,7 +93,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
   // Icône de couleur devant chaque information (v284, demande de David du 10/11/2026)
   const I = (Icone, teinte) => ({ Icone, classe: TEINTES_ETAPES[teinte] });
   const info = [
-    ["Bénéficiaire global", d.benef, I(User, "sarcelle")], ["Numéro Wave", d.wave || ((d.lignes || []).some((l) => l.wave) ? "sur chaque ligne" : "—"), I(Smartphone, "ciel")],
+    ["Bénéficiaire global", d.benef, I(User, "sarcelle")], ["Numéro Wave", d.wave || ((d.lignes || []).some((l) => l.wave) ? "sur chaque ligne" : "—"), I(IconeWave, "ciel")],
     ["Exécutant du paiement", d.executantNom || "—", I(UserCheck, "vert")], ["Mode", d.mode || "—", I(Wallet, "violet")],
     ["Demande formulée par", d.demandeur?.nom || "—", I(User, "ardoise")], ["Service · poste", `${d.service} · ${d.poste || t.poste}`, I(Layers, "indigo")],
     ["Camion(s) / engin(s)", pastillesCamions.length ? <ListePastilles elements={pastillesCamions} /> : "—", { ...I(Truck, "bleu"), large: pastillesCamions.length > 1 }], ["Palier", d.palier || "", I(Flag, "ambre")],

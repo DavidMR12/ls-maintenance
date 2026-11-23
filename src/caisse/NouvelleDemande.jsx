@@ -31,6 +31,7 @@ import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { corrigerChamps } from "../correction.js";
 import { EnTetePage, ValeurAjustee, BoutonRetour } from "../habillage";
 import { confirmer } from "../Dialogues";
+import IconeWave from "../IconeWave";
 
 // Habillage du 09/11/2026, en étapes le 10/11/2026 (demande de David : « les couleurs et les icônes qui vont avec chaque champ,
 // chaque mention ou même ligne ») : apparence seulement, mêmes champs, mêmes contrôles, même brouillon.
@@ -81,7 +82,7 @@ function Champ({ label, requis, children, className = "", icone, teinte = "bleu"
   );
 }
 
-const iconeMode = (m) => (/wave|mobile/i.test(m) ? Smartphone : /esp/i.test(m) ? Banknote : /ch[eè]que/i.test(m) ? Receipt : /virement|banque/i.test(m) ? Landmark : CreditCard);
+const iconeMode = (m) => (/wave|mobile/i.test(m) ? IconeWave : /esp/i.test(m) ? Banknote : /ch[eè]que/i.test(m) ? Receipt : /virement|banque/i.test(m) ? Landmark : CreditCard);
 const dateFr = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? d.split("-").reverse().join("/") : d || "");
 
 const ETAPES = [
@@ -764,7 +765,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           {sorte === "ration" || sorte === "route" ? (
             <p className="text-xs text-slate-500 self-end">Numéro Wave : sur chaque ligne {sorte === "route" ? "de trajet (chauffeur" : "de ration (personne"} qui reçoit le transfert).</p>
           ) : (
-          <Champ label="Numéro Wave / mobile money" icone={Smartphone} teinte="ciel" manque={manque(3, /pour un paiement mobile money/)}>
+          <Champ label="Numéro Wave / mobile money" icone={IconeWave} teinte="ciel" manque={manque(3, /pour un paiement mobile money/)}>
             <input type="tel" inputMode="numeric" value={f.wave} onChange={(e) => set("wave", e.target.value)} placeholder="07 00 00 00 00" className={classeChamp} />
           </Champ>
           )}
@@ -1121,7 +1122,7 @@ function LigneRoute({ n, l, personnes, waves, onChange, onRetirer }) {
         <Champ label="3. Immatriculation" requis className="col-span-2 sm:col-span-1" icone={Truck} teinte="bleu">
           <SelectEngin valeur={l.engin || ""} onChange={(engin) => onChange({ engin })} className={manque(l.engin)} />
         </Champ>
-        <Champ label="4. N° Wave" requis icone={Smartphone} teinte="sarcelle">
+        <Champ label="4. N° Wave" requis icone={IconeWave} teinte="ciel">
           <input type="tel" inputMode="numeric" value={l.wave || ""} onChange={(e) => onChange({ wave: e.target.value })} placeholder="07 07 12 34 56"
             className={`${classeSaisie} w-full ${waveValide(l.wave) ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>
@@ -1186,7 +1187,7 @@ function LigneRation({ n, l, personnes, config, waves, onChange, onRetirer, manq
         <Champ label="3. Immatriculation" requis icone={Truck} teinte="bleu">
           <SelectEngin valeur={l.engin || ""} cas={OPTIONS_RATION} onChange={(engin) => onChange({ engin })} className={manque(l.engin)} />
         </Champ>
-        <Champ label="4. N° Wave" requis icone={Smartphone} teinte="sarcelle">
+        <Champ label="4. N° Wave" requis icone={IconeWave} teinte="ciel">
           <input type="tel" inputMode="numeric" value={l.wave || ""} onChange={(e) => onChange({ wave: e.target.value })} placeholder="07 07 12 34 56"
             className={`${classeSaisie} w-full ${waveValide(l.wave) ? "" : "!border-red-400 !bg-red-50"}`} />
         </Champ>

@@ -50,7 +50,8 @@ import EncadreRefus from "../EncadreRefus";
 import { immatSousTraitant } from "../../functions/shared/operations/index.js";
 import { EncadreAValider, EncadreEnAttente, BoutonDecision } from "../EncadreValidation";
 import { corrigerChamps } from "../correction.js";
-import { NATURES_JUSTIFICATIF } from "../../functions/shared/caisse/transitions.js";
+import { NATURES_JUSTIFICATIF } from "../../functions/shared/caisse/transitions.js";
+import IconeWave from "../IconeWave";
 
 const Pastille = ({ d }) => (
   <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap shadow-sm" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
@@ -629,7 +630,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         <div className="grid grid-cols-2 gap-3 items-end">
           <ChampA label="Mode de règlement" Icone={CreditCard}><Select value={d.modePaiement || ""} onChange={(e) => maj({ modePaiement: e.target.value })} className={classeA} recherche={false}><option value="">À préciser par la Caisse</option>{MODES_REGLEMENT.map((m) => <option key={m} value={m}>{m}</option>)}</Select></ChampA>
           <ChampA label="Bénéficiaire du paiement" Icone={Users}><input value={d.beneficiaire || ""} onChange={(e) => maj({ beneficiaire: e.target.value })} className={classeA} placeholder={presta ? "Par défaut : le prestataire" : "Par défaut : le fournisseur"} /></ChampA>
-          {(estModeWave(d.modePaiement) || d.wave) && <ChampA label="Numéro Wave" Icone={Smartphone} requis={estModeWave(d.modePaiement)}><input value={d.wave || ""} inputMode="numeric" maxLength={10} onChange={(e) => maj({ wave: e.target.value.replace(/\D/g, "").slice(0, 10) })} className={`${classeA} font-chiffres`} placeholder="0700000000" /></ChampA>}
+          {(estModeWave(d.modePaiement) || d.wave) && <ChampA label="Numéro Wave" Icone={IconeWave} requis={estModeWave(d.modePaiement)}><input value={d.wave || ""} inputMode="numeric" maxLength={10} onChange={(e) => maj({ wave: e.target.value.replace(/\D/g, "").slice(0, 10) })} className={`${classeA} font-chiffres`} placeholder="0700000000" /></ChampA>}
         </div>
       </BlocA>
       {presta && d.lignes.map((l, i) => (
@@ -905,7 +906,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
             <div className="flex flex-wrap gap-1.5 text-xs">
               {(d.modePaiement || d.wave || d.beneficiaire) && <span className="inline-flex items-center gap-1 rounded-lg bg-violet-50 border border-violet-100 text-violet-800 px-2 py-1 font-semibold"><Wallet className="w-3.5 h-3.5" />{d.modePaiement || "Mode à préciser"}</span>}
               {d.beneficiaire && <span className="inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-100 text-teal-800 px-2 py-1 font-semibold"><User className="w-3.5 h-3.5" />{d.beneficiaire}</span>}
-              {d.wave && <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-100 text-sky-800 px-2 py-1 font-semibold"><Smartphone className="w-3.5 h-3.5" />Wave {d.wave}</span>}
+              {d.wave && <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-100 text-sky-800 px-2 py-1 font-semibold"><IconeWave className="w-3.5 h-3.5" />Wave {d.wave}</span>}
               {estPrestation(d) && <span className="inline-flex items-center rounded-lg bg-slate-100 text-slate-600 px-2 py-1">clôturée au paiement</span>}
             </div>
           )}

@@ -14,7 +14,8 @@ import { commandeCaisse } from "./caisse-service";
 import { ChampCode } from "./CodeCaisse";
 import { LigneMouvement, FicheMouvement } from "./Operations";
 import { Carte, Champ, Fenetre, classeChamp, BoutonPdf } from "./ui";
-import { exporterSolde } from "./pdf";
+import { exporterSolde } from "./pdf";
+import IconeWave from "../IconeWave";
 
 // Le compte « banque » est tenu dans le module Financier (solde bancaire unique, décision de David du 17/10/2026)
 const COMPTES_CAISSE = ORDRE_COMPTES.filter((c) => c !== "banque");
@@ -57,7 +58,7 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
           return (
             <button key={c} onClick={() => setCompte(c)}
               className={`relative rounded-2xl p-3 text-left border-2 shadow-sm ${compte === c ? "border-ls-orange-500 ring-2 ring-ls-orange-100" : "border-slate-200"} ${rouge ? "bg-red-50" : "bg-white"}`}>
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500"><span className={`w-6 h-6 rounded-lg flex items-center justify-center text-white ${c === "wave" ? "bg-sky-500" : "bg-emerald-600"}`}>{c === "wave" ? <Smartphone className="w-3.5 h-3.5" /> : <Banknote className="w-3.5 h-3.5" />}</span>{COMPTES[c].nom}</div>
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500"><span className={`w-6 h-6 rounded-lg flex items-center justify-center text-white ${c === "wave" ? "bg-sky-500" : "bg-emerald-600"}`}>{c === "wave" ? <IconeWave className="w-3.5 h-3.5" /> : <Banknote className="w-3.5 h-3.5" />}</span>{COMPTES[c].nom}</div>
               <div className={`text-sm font-black whitespace-nowrap ${rouge ? "text-red-700" : "text-ls-blue-800"}`}>
                 {x === undefined ? "…" : x ? formatF(x.montant) : "—"}
               </div>
