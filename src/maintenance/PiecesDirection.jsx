@@ -5,7 +5,7 @@
 // règle du 3e achat. Logique : functions/shared/maintenance/stock-pose.js, tickets.js, pieces.js.
 // =============================================================
 import React, { useEffect, useState } from "react";
-import { ChevronLeft, Loader2, PackageSearch, Settings, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, AlertTriangle, Loader2, PackageSearch, Settings, SlidersHorizontal } from "lucide-react";
 import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
@@ -214,7 +214,7 @@ function FenetreDecision({ alerte, onToast, onClose }) {
   const [note, setNote] = useState("");
   const [envoi, setEnvoi] = useState(false);
   return (
-    <Fenetre titre={`${alerte.rang}e achat : ${alerte.designation}`} onClose={onClose}>
+    <Fenetre titre={`${alerte.rang}e achat : ${alerte.designation}`} Icone={AlertTriangle} onClose={onClose}>
       <ul className="text-xs list-disc ml-4">{(alerte.achats || []).slice(0, 5).map((x, i) => <li key={i}>{jour(x.at)} · {x.site} {x.immat} · {x.quantite} × {formatF(x.pu)} · {x.fournisseur} ({x.num})</li>)}</ul>
       <Champ label="Décision" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} placeholder="ex. enquête sur l'usure, changer de fournisseur, surveiller" /></Champ>
       <button disabled={envoi || note.trim().length < 4} onClick={async () => {

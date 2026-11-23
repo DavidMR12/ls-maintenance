@@ -571,7 +571,7 @@ export function FicheOperation({ op, u, cfg, ops, onToast, onClose }) {
     ...(op.categorie === "cnps" || op.categorie === "impot" ? [["Paiement", jourFr(op.datePaiement)], ["Période", op.periode], ["Nature", op.nature], ["Mode", MODES[op.mode]], ["Banque", banque?.nom || (op.mode === "especes" ? "Caisse (espèces)" : "—")], ["Référence", op.reference]] : []),
   ].filter(([, x]) => x);
   return (
-    <Fenetre titre={`${CATEGORIES[op.categorie].nom} — ${tiersOp(op)}`} onClose={onClose}>
+    <Fenetre titre={`${CATEGORIES[op.categorie].nom} — ${tiersOp(op)}`} Icone={Landmark} onClose={onClose}>
       {/* Habillage du 09/11/2026 : en-tête de fiche, informations en tuiles, historique en ligne de temps (mêmes données) */}
       <div className="space-y-3">
         <EnTeteFiche Icone={ICONES[op.categorie] || Receipt} surTitre={`${CATEGORIES[op.categorie].nom}${op.mode ? ` · ${MODES[op.mode] || op.mode}` : ""}`}

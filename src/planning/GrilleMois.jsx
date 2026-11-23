@@ -296,7 +296,7 @@ export function FenetreReprise({ cles, lundi, onToast, onClose }) {
 /** Détail d'une case en consultation */
 export function FenetreCase({ e, jour, x, onClose, sanction }) {
   return (
-    <Fenetre titre={`${e.nom} — ${dateLongue(jour)}`} onClose={onClose}>
+    <Fenetre titre={`${e.nom} — ${dateLongue(jour)}`} Icone={CalendarDays} onClose={onClose}>
       {sanction && (
         <div className="mb-2 rounded-xl border-2 border-red-600 bg-red-50 p-2 text-sm text-red-800">
           <div className="font-black">⛔ {sanction.libelle}</div>

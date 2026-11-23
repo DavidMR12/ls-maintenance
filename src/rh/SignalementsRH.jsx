@@ -308,7 +308,7 @@ function FicheSignalement({ s, cous, onToast, onClose, onCourrier }) {
   const agir = async (action, message) => { setEnvoi(true); if (await commande(onToast, "traiterSignalementRH", { id: s.id, action, texte: note }, message)) setNote(""); setEnvoi(false); };
   const courrier = s.courrierId ? cous.find((c) => c.id === s.courrierId) : null;
   return (
-    <Fenetre titre={`${SORTES_SIGNALEMENT[s.sorte]?.icone || ""} ${libelleSorte(s)} — ${s.personne?.nom}`} onClose={onClose}>
+    <Fenetre titre={`${libelleSorte(s)} — ${s.personne?.nom}`} Icone={Flag} onClose={onClose}>
       <div className="space-y-3 mb-3">
         <EnTeteFiche Icone={Flag} surTitre={libelleSorte(s)} numero={`Faits du ${jour(s.date)}`} mono={false} couleur={couleurFiche(s)}
           etiquette={<Pastille classe={statutDe(s).couleur}>{statutDe(s).libelle}</Pastille>} titre={s.personne?.nom}
@@ -348,7 +348,7 @@ function FicheCourrier({ c, onToast, onClose, onSanction }) {
   const [envoi, setEnvoi] = useState(false);
   const agir = async (action, message) => { setEnvoi(true); if (await commande(onToast, "suivreCourrierRH", { id: c.id, action, texte: note, document: doc[0] || null }, message)) { setNote(""); setDoc([]); } setEnvoi(false); };
   return (
-    <Fenetre titre={`${SORTES_COURRIER[c.sorte]?.libelle} — ${c.personne?.nom}`} onClose={onClose}>
+    <Fenetre titre={`${SORTES_COURRIER[c.sorte]?.libelle} — ${c.personne?.nom}`} Icone={Mail} onClose={onClose}>
       <div className="space-y-3 mb-3">
         <EnTeteFiche Icone={Mail} surTitre={SORTES_COURRIER[c.sorte]?.libelle} numero={`Du ${jour(c.date)}`} mono={false} couleur={couleurFiche(c)}
           etiquette={<Pastille classe={statutDe(c).couleur}>{statutDe(c).libelle}</Pastille>} titre={c.personne?.nom}
@@ -457,7 +457,7 @@ function FicheSanction({ s, session, cous, onToast, onClose }) {
   const annulable = s.statut === "proposee" || (s.statut === "validee" && peutDeciderSanction(session));
   const courrier = s.courrierId ? cous.find((c) => c.id === s.courrierId) : null;
   return (
-    <Fenetre titre={`${TYPES_SANCTION[s.type]?.icone} ${TYPES_SANCTION[s.type]?.libelle} — ${s.personne?.nom}`} onClose={onClose}>
+    <Fenetre titre={`${TYPES_SANCTION[s.type]?.libelle} — ${s.personne?.nom}`} Icone={Gavel} onClose={onClose}>
       <div className="space-y-3 mb-3">
         <EnTeteFiche Icone={Gavel} surTitre={TYPES_SANCTION[s.type]?.libelle} numero={libelleSanction(s).replace(`${TYPES_SANCTION[s.type]?.libelle} `, "")} mono={false} couleur={COULEUR_SANCTION[s.statut]}
           etiquette={<Pastille classe={STATUTS_SANCTION[s.statut]?.couleur}>{etatSanctionAffiche(s)}</Pastille>} titre={s.personne?.nom}

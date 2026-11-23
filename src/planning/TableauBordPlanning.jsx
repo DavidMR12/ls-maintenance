@@ -37,7 +37,7 @@ function DetailTuile({ cle, lignes, jour, onClose, onPersonne, onChauffeur, onCa
   const parSite = new Map();
   lignes.forEach((l) => { const s = l.site || SANS_SITE_AFFICHE; if (!parSite.has(s)) parSite.set(s, []); parSite.get(s).push(l); });
   return (
-    <Fenetre titre={`${TITRES_DETAIL[cle]} — ${dateLongue(jour)} (${lignes.length})`} onClose={onClose}>
+    <Fenetre titre={`${TITRES_DETAIL[cle]} — ${dateLongue(jour)} (${lignes.length})`} Icone={Users} onClose={onClose}>
       {!lignes.length && <p className="text-sm text-slate-500">Personne ce jour.</p>}
       {cle === "nonPlanifies" && lignes.length > 0 && <p className="text-xs text-slate-500">Personnes inscrites au planning sans case remplie ce jour (onglet « Planning du mois »).</p>}
       {[...parSite.entries()].map(([s, l]) => (
@@ -70,7 +70,7 @@ export function FenetreListeTuile({ titre, lignes, unite = "", onLigne, onClose 
   const parSite = new Map();
   lignes.forEach((l) => { const s = l.site || SANS_SITE_AFFICHE; if (!parSite.has(s)) parSite.set(s, []); parSite.get(s).push(l); });
   return (
-    <Fenetre titre={`${titre} (${lignes.length})`} onClose={onClose}>
+    <Fenetre titre={`${titre} (${lignes.length})`} Icone={Users} onClose={onClose}>
       {!lignes.length && <p className="text-sm text-slate-500">Personne.</p>}
       {[...parSite.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([s, l]) => (
         <div key={s} className="space-y-1">

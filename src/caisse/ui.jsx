@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import {
   Soup, Route, Fuel, Bus, Wrench, CircleDot, HardHat, BedDouble, Home, FileText, Brush, MoreHorizontal, X,
   Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse, FileDown, Loader2, Handshake,
-  AlertTriangle, BarChart3, LineChart, Wallet, Calendar, Coins, Hash, Barcode, Store, UserRound, Phone, Smartphone, CreditCard, MessageSquareText, Package, Layers, Tag, PenLine, Gauge, Timer, Percent, Mail, Building2, Clock3, Undo2, XCircle, Ban, PackageCheck, MessageSquare, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
+  AlertTriangle, BarChart3, LineChart, Wallet, Calendar, Coins, Hash, Barcode, Store, UserRound, Phone, Smartphone, CreditCard, MessageSquareText, Package, Layers, Tag, PenLine, Gauge, Timer, Percent, Mail, Building2, Clock3, LogOut, Activity, Plus, Undo2, XCircle, Ban, PackageCheck, MessageSquare, Send, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
 } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
@@ -188,26 +188,43 @@ export function Carte({ titre, children, className = "", Icone: IconeDonnee, cla
 /** Fenêtre d'action (bas d'écran sur téléphone) */
 /** Icône d'une fenêtre devinée d'après son titre (v344) : d'abord les actions (valider, refuser…), sinon comme une carte */
 const ICONES_FENETRE = [
-  [/refus|rejet/i, XCircle, "rose"],
-  [/renvo|corrig|régularis/i, Undo2, "ambre"],
+  [/refus|rejet|pas participé/i, XCircle, "rose"],
+  [/renvo|régularis|retourn/i, Undo2, "ambre"],
   [/annul|supprim|retir/i, Ban, "rose"],
-  [/valid|accord|visa|approuv|confirm|attest/i, BadgeCheck, "vert"],
-  [/justificati|reçu|devis|proforma|document/i, FileText, "indigo"],
-  [/paie|payer|acompte|décaiss|approvision/i, Wallet, "vert"],
+  [/valid|accord|visa|approuv|confirm|attest|remise en service|clore|classer/i, BadgeCheck, "vert"],
+  [/justifi|reçu|devis|proforma|document|joindre|certificat|arrêt de travail|relevé|import|courrier|contrat/i, FileText, "indigo"],
+  [/paie|payer|acompte|décaiss|approvision|rembours|solde/i, Wallet, "vert"],
   [/récep/i, PackageCheck, "vert"],
-  [/montage|pose|défaillance/i, Wrench, "bleu"],
-  [/livraison|transfert|envoi/i, Truck, "ciel"],
+  [/montage|\bposer?\b|défaillance/i, Wrench, "bleu"],
+  [/livraison|transfert/i, Truck, "ciel"],
+  [/transmettre|envoyer|envoi\b|partager/i, Send, "ciel"],
   [/information|répon|question/i, MessageSquare, "violet"],
+  [/sortir|sortie/i, LogOut, "ambre"],
+  [/sanction|avertissement/i, AlertTriangle, "rose"],
+  [/pointage|présence|heures?\b|relance|échéance/i, Clock3, "ciel"],
+  [/affect/i, Users, "rose"],
+  [/destination|départ|arrivée|position/i, MapPin, "ciel"],
+  [/changer l.état|état d.un|^fin\b/i, Activity, "violet"],
+];
+/** Fenêtres de saisie générales, quand rien d'autre ne correspond (avant l'icône par défaut) */
+const ICONES_FENETRE_SECOURS = [
+  [/modifi|correc|corrig|éditer/i, PenLine, "bleu"],
+  [/nouveau|nouvelle|ajout|inscrire|proposer/i, Plus, "orange"],
+  [/demande/i, ClipboardList, "bleu"],
 ];
 export function iconeDeFenetre(titre) {
   const t = String(titre || "");
-  const r = ICONES_FENETRE.find(([x]) => x.test(t));
-  return r ? [r[1], TEINTES_ETAPES[r[2]]] : iconeDuTitre(t);
+  const r = ICONES_FENETRE.find(([x]) => x.test(t))
+    || ICONES_TITRE.find(([x]) => x.test(t))
+    || ICONES_FENETRE_SECOURS.find(([x]) => x.test(t));
+  return r ? [r[1], TEINTES_ETAPES[r[2]]] : [ClipboardList, TEINTES_ETAPES.ardoise];
 }
 
 export function Fenetre({ titre, onClose, children, Icone: IconeDonnee, sous }) {
   const [IcDevinee, teinteDevinee] = iconeDeFenetre(titre);
   const Icone = IconeDonnee === false ? null : IconeDonnee || (typeof titre === "string" ? IcDevinee : null);
+  // icône donnée par l'écran sur un titre non reconnu : teinte bleue plutôt que grise
+  const teinte = IconeDonnee && teinteDevinee === TEINTES_ETAPES.ardoise ? TEINTES_ETAPES.bleu : teinteDevinee;
   useEffect(() => {
     const echap = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", echap);
@@ -219,7 +236,7 @@ export function Fenetre({ titre, onClose, children, Icone: IconeDonnee, sous }) 
         className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-4 space-y-3 max-h-[90vh] overflow-y-auto shadow-2xl">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-3 min-w-0">
-            {Icone && <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${teinteDevinee}`}><Icone className="w-5 h-5" /></span>}
+            {Icone && <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${teinte}`}><Icone className="w-5 h-5" /></span>}
             <div className="min-w-0">
               <h3 className="font-black text-[17px] text-[#0B1E45] leading-tight break-words">{titre}</h3>
               {sous && <p className="text-xs text-slate-500 leading-snug">{sous}</p>}

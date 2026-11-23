@@ -681,7 +681,7 @@ function EditeurMateriels({ materiels, valideur, onToast, onClose }) {
           { titre: "Version / motorisation", rendu: (e) => [materiels[cle(e)]?.version, materiels[cle(e)]?.motorisation].filter(Boolean).join(" · ") || <span className="text-slate-400">—</span> },
           { titre: "N° de série", rendu: (e) => <span className="font-mono text-xs">{materiels[cle(e)]?.serie || <span className="text-slate-400">{fichesEngins.fiches?.[e.id]?.vin ? `VIN ${fichesEngins.fiches[e.id].vin} (à confirmer)` : "—"}</span>}</span> },
         ]} />
-      {edit && <Fenetre titre={`${edit.id} — ${edit.marque}`} onClose={() => setEdit(null)}>
+      {edit && <Fenetre titre={`${edit.id} — ${edit.marque}`} Icone={Truck} onClose={() => setEdit(null)}>
         <Champ label="Version / motorisation"><input value={edit.version || ""} onChange={(e) => setEdit({ ...edit, version: e.target.value })} className={classeChamp} placeholder="ex. WD615.47, 371 HP" /></Champ>
         <Champ label="Motorisation (précision)"><input value={edit.motorisation || ""} onChange={(e) => setEdit({ ...edit, motorisation: e.target.value })} className={classeChamp} /></Champ>
         <Champ label="N° de série (châssis)"><input value={edit.serie || ""} onChange={(e) => setEdit({ ...edit, serie: e.target.value })} className={classeChamp} placeholder={edit.vin} />{!edit.serie && edit.vin && <button onClick={() => setEdit({ ...edit, serie: edit.vin })} className="text-xs font-bold text-ls-blue-700 mt-1">Reprendre le VIN de la fiche engin : {edit.vin}</button>}</Champ>

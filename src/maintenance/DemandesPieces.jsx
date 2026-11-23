@@ -883,7 +883,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
     || (cfgOps?.superviseurs || []).some((s) => s.uid === moi);
   const valables = visasValables(d);
   return (
-    <Fenetre titre={`${d.id} — ${libelleMateriel(d)}`} onClose={onClose}>
+    <Fenetre titre={`${d.id} — ${libelleMateriel(d)}`} Icone={ShoppingCart} onClose={onClose}>
       {/* En-tête de la fiche (habillage du 09/11/2026) : mêmes informations qu'avant */}
       <div className="mb-3">
         <EnTeteFiche Icone={ShoppingCart} surTitre={TYPES_DEMANDE[d.typeDemande || "pieces"]} numero={d.id} montant={formatF(totalDemande(d))} montantLibelle="Total" couleur={STATUTS[d.statut]?.couleur || "#999"}
