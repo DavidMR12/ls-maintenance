@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { ChevronLeft, Plus, Search, X, Truck, MapPin, Gauge, Pencil, Trash2, Undo2, LogOut } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
 import { db } from "../firebase";
 import Select from "../Select";
 import Tableau, { Pastille } from "../Tableau";
@@ -69,7 +69,7 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
 
   return (
     <div className="space-y-3">
-<button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+<BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
       <EnTetePage Icone={Truck} titre="Flotte : camions et engins" sousTitre={gere ? "Ajouter, modifier, retirer un matériel" : "Consultation du registre du parc"} />
       <Bandeau>
         <div className="grid grid-cols-3 gap-2">

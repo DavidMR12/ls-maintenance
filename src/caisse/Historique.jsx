@@ -4,7 +4,7 @@ import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronDown, Loader2, Search, RefreshCw, History, Inbox } from "lucide-react";
-import { Bandeau, ChiffreBandeau, EnTetePage } from "../habillage";
+import { Bandeau, ChiffreBandeau, EnTetePage, BoutonRetour } from "../habillage";
 import { formatF, formatDate, achatsDePieces, grouperAchats, listeFournisseurs, ETATS, correspondRecherche } from "../../functions/shared/caisse/index.js";
 import { lireToutesLesDemandes } from "./caisse-service";
 import { messageErreur } from "../session";
@@ -46,7 +46,7 @@ export default function Historique({ utilisateur, onOuvrir, onRetour, onToast })
 
   return (
     <div className="space-y-4">
-      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
+      <BoutonRetour onClick={onRetour}>Demandes</BoutonRetour>
       <EnTetePage Icone={History} titre="Historique des achats" sousTitre="Pièces achetées et fournisseurs, toutes demandes confondues" />
       <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         {[["pieces", "Achats de pièces"], ["fournisseurs", "Fournisseurs"]].map(([k, l]) => (

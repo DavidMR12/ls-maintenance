@@ -8,7 +8,8 @@ import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 import React, { useMemo, useRef, useState } from "react";
 import { ChevronRight, ArrowLeft, Loader2, Lock, Search, ShieldCheck, Eye, EyeOff, KeyRound, UserRound } from "lucide-react";
 import Logo from "./Logo";
-import { seConnecter, connexionSansMotDePasse, definirPremierMotDePasse, connexionSupport, appeler, messageErreur, LONGUEUR_MIN_MDP } from "./session";
+import { seConnecter, connexionSansMotDePasse, definirPremierMotDePasse, connexionSupport, appeler, messageErreur, LONGUEUR_MIN_MDP } from "./session";
+import { BoutonRetour } from "./habillage";
 
 const ORDRE_CATEGORIES = ["ADMINISTRATION", "DIRECTION DE SITE", "MAINTENANCE"];
 
@@ -151,10 +152,7 @@ export default function Connexion({ annuaire, version }) {
     const p = (annuaire || []).find((x) => x.uid === choisi.uid) || choisi;
     return (
       <Cadre version={version} onLogo={appuiLogo}>
-        <button onClick={() => { setChoisi(null); setMdp(""); setErreur(""); }}
-          className="inline-flex items-center gap-1 pl-1.5 pr-3 py-1.5 rounded-full bg-ls-blue-50 hover:bg-ls-blue-100 text-ls-blue-700 font-bold text-sm mb-4">
-          <ArrowLeft className="w-4 h-4" /> Changer de nom
-        </button>
+        <BoutonRetour onClick={() => { setChoisi(null); setMdp(""); setErreur(""); }} className="mb-4">Changer de nom</BoutonRetour>
         <div className="flex items-center gap-3 mb-5 rounded-2xl bg-gradient-to-r from-ls-blue-50 to-white border border-ls-blue-100 p-3">
           <Avatar nom={p.nom} grand />
           <div className="min-w-0">
@@ -260,7 +258,7 @@ function AccesSupport({ version, onRetour }) {
   };
   return (
     <Cadre version={version}>
-      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-1.5 pr-3 py-1.5 rounded-full bg-ls-blue-50 text-ls-blue-700 font-bold text-sm mb-4"><ArrowLeft className="w-4 h-4" /> Retour</button>
+      <BoutonRetour onClick={onRetour} className="mb-4">Retour</BoutonRetour>
       <div className="flex items-center gap-2 font-black text-slate-900 mb-3"><ShieldCheck className="w-5 h-5 text-ls-blue-700" /> Accès support</div>
       <div className="space-y-3">
         <input value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} autoComplete="username" autoCapitalize="none"

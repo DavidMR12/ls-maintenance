@@ -26,6 +26,7 @@ import { exporterFicheDemande } from "./pdf";
 import EncadreRefus from "../EncadreRefus";
 import { EncadreAValider, BoutonDecision } from "../EncadreValidation";
 import { NATURES_JUSTIFICATIF, MESSAGE_NATURE_JUSTIFICATIF, libelleNatureJustificatif } from "../../functions/shared/caisse/transitions.js";
+import { BoutonRetour } from "../habillage";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, personnes = [], toutes, onToast, online, onRetour, onModifier, soldeWave, libelleRetour = "Demandes" }) {
   const chargee = toutes.find((d) => d.id === id);
@@ -36,7 +37,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
   useEffect(() => (chargee ? undefined : suivreDemande(id, setSeule)), [id, !!chargee]);
   const d = chargee || seule;
 
-  const retour = <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> {libelleRetour}</button>;
+  const retour = <BoutonRetour onClick={onRetour}>{libelleRetour}</BoutonRetour>;
   if (d === undefined) return <div className="space-y-4">{retour}<div className="text-center py-10"><Loader2 className="w-6 h-6 animate-spin mx-auto text-slate-400" /></div></div>;
   if (!d) return <div className="space-y-4">{retour}<p className="text-center text-slate-500 py-10">Demande introuvable.</p></div>;
 

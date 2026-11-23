@@ -6,7 +6,7 @@
 import { useVuePersistante } from "../vuePersistante";
 import React, { useMemo, useState } from "react";
 import { ChevronLeft, ChevronDown, ChevronRight, UserCog, Inbox, Info, Wrench, ShoppingCart } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
 import Select from "../Select";
 import Tableau from "../Tableau";
 import { Carte, classeChamp } from "../caisse/ui";
@@ -36,7 +36,7 @@ export function PannesChauffeurs({ entries, sites, onBack, onDetail, onOuvrirDem
   const nbAchats = achats.reduce((s, g) => s + g.nombre, 0);
   return (
     <div className="p-4 space-y-3">
-      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
       <EnTetePage Icone={UserCog} titre="Pannes et achats par chauffeur" sousTitre="Du plus au moins concerné sur la période" />
       <Bandeau className="!p-3">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

@@ -3,7 +3,7 @@
 // habilitée avec son code), recomptage (RAF, Direction), récapitulatif des mouvements cliquables (point 14).
 // La caisse en consultation (Mme Koné) voit tout sans rien modifier.
 import Select from "../Select";
-import { EnTetePage } from "../habillage";
+import { EnTetePage, BoutonRetour } from "../habillage";
 import React, { useState } from "react";
 import { ChevronLeft, Wallet, Plus, Calculator, Loader2, AlertTriangle, CalendarDays, Smartphone, Banknote, Info, Inbox } from "lucide-react";
 import {
@@ -47,7 +47,7 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
 
   return (
     <div className="space-y-4">
-      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Demandes</button>
+      <BoutonRetour onClick={onRetour}>Demandes</BoutonRetour>
       <EnTetePage Icone={Wallet} titre="Soldes" sousTitre="Wave et caisse en espèces : approvisionnement, recomptage, mouvements" />
 
       <div className="grid grid-cols-2 gap-2">

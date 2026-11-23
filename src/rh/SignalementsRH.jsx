@@ -29,6 +29,7 @@ import {
   peutDeciderSanction, executionSanction, compteursSanctions,
 } from "../../functions/shared/rh/sanctions.js";
 import { envoyerPieceRH, suivreMesSignalements, suivreMesCourriers, suivreSignalementsRH, suivreCourriersRH, suivreSanctionsRH } from "./rh-service";
+import { BoutonRetour, EnTetePage } from "../habillage";
 
 export { peutSignalerRH };
 const auj = () => new Date().toISOString().slice(0, 10);
@@ -104,8 +105,8 @@ export function EmettreSignalementRH({ u, contextes, personnes, siteDefaut = "",
   const [vu, setVu] = useState(null);
   return (
     <div className="space-y-4">
-      {onRetour && <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>}
-      <h2 className="text-xl font-black text-ls-blue-700">Signaler au service RH</h2>
+      {onRetour && <BoutonRetour onClick={onRetour}>Accueil</BoutonRetour>}
+      <EnTetePage Icone={Flag} titre="Signaler au service RH" sousTitre="Signalement, demande d'explication ou maladie d'une personne" />
       <Carte titre="Nouveau">
         <div className="grid grid-cols-3 gap-1.5">
           {Object.entries(SORTES_SIGNALEMENT).map(([k, s]) => (
@@ -180,7 +181,7 @@ export function SignalementsRH({ personnes, onToast, session }) {
   const attendues = cous.filter((c) => !c.annule && c.sorte === "explication" && c.statut === "emise").length;
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-black text-ls-blue-700">Signalements, courriers et sanctions</h2>
+      <EnTetePage Icone={Gavel} titre="Signalements, courriers et sanctions" sousTitre="Reçus, courriers, sanctions et suivi par personne" />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-2xl sm:rounded-full">
         {[["recus", `Reçus${ouverts ? ` (${ouverts})` : ""}`], ["courriers", `Courriers${attendues ? ` (${attendues})` : ""}`], ["sanctions", `Sanctions${aDecider ? ` (${aDecider})` : ""}`], ["compteurs", "Par personne"]].map(([k, l]) => (
           <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-full font-bold text-xs sm:text-sm transition ${onglet === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>{l}</button>

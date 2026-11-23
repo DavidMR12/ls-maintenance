@@ -15,7 +15,7 @@ import Scanner, { lireQr } from "./qr/Scanner";
 import Etiquettes from "./qr/Etiquettes";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
-import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage, ValeurAjustee, EnTeteModule, PASTILLE_ENTETE, PASTILLE_CLAIRE, Chargement } from "./habillage";
+import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage, ValeurAjustee, EnTeteModule, PASTILLE_ENTETE, PASTILLE_CLAIRE, Chargement, BoutonRetour } from "./habillage";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 const CaisseApp = lazy(() => import("./caisse/CaisseApp"));
@@ -1246,7 +1246,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 350 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 351 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -1288,7 +1288,7 @@ export default function App() {
     return (
       <div className="min-h-screen bg-gradient-to-b from-ls-blue-700 to-[#14294F] flex items-center justify-center p-4">
         <div className="bg-white rounded-3xl w-full max-w-md p-5 space-y-3">
-          <h2 className="text-xl font-black text-ls-blue-700">Votre site aujourd'hui</h2>
+          <h2 className="text-xl font-black text-[#0B1E45] leading-tight">Votre site aujourd'hui</h2>
           <p className="text-sm text-slate-600">Les tableaux de bord s'ouvriront sur ce site. Vous pourrez changer de site à tout moment.</p>
           <button onClick={() => { choisirSitePrefere(""); setSiteChoisi(true); }} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold">Tous les sites</button>
           <div className="grid grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto">
@@ -1489,7 +1489,7 @@ export default function App() {
         {["entretien", "pneus", "administratif"].includes(view) && (
           <div className="pt-4">
             <div className="px-4 space-y-3">
-              <button onClick={() => setView("home")} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ArrowLeft className="w-4 h-4" /> Accueil</button>
+              <BoutonRetour onClick={() => setView("home")}>Accueil</BoutonRetour>
               <EnTetePage Icone={view === "administratif" ? ShieldCheck : view === "entretien" ? Gauge : TruckIcon}
                 titre={{ entretien: "Suivi entretien", pneus: "Déclaration pneumatique", administratif: "Suivi administratif" }[view]}
                 sousTitre={{ entretien: "Compteurs et vidanges par engin", pneus: "Schéma du camion, stock et journal des pneus", administratif: "Visite technique, assurance, carte de transport" }[view]} />
@@ -1579,7 +1579,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-2xl">
-          <h2 className="text-ls-blue-700 font-black mb-2 text-xl tracking-tight">
+          <h2 className="text-[#0B1E45] font-black mb-2 text-xl leading-tight">
             Carnet de bord
           </h2>
           <p className="text-slate-500 text-sm mb-4">Identifiez-vous pour commencer</p>
@@ -2066,9 +2066,7 @@ function OpenTasksView({ entries, onClose, onBack }) {
 
   return (
     <div className="p-4 space-y-4">
-      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700">
-        <ChevronRight className="w-4 h-4 rotate-180" /> Retour
-      </button>
+      <BoutonRetour onClick={onBack}>Retour</BoutonRetour>
       <EnTetePage Icone={Hourglass} titre="Tâches ouvertes" sousTitre="Pannes et réparations non clôturées, de la plus ancienne à la plus récente." />
 
       {openTasks.length === 0 ? (
@@ -3004,10 +3002,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   return (
     <div className="saisie-v341 p-4 space-y-3 max-w-3xl mx-auto [&>section]:bg-white [&>section]:rounded-3xl [&>section]:border [&>section]:border-slate-100 [&>section]:shadow-[0_4px_18px_rgba(15,40,90,0.08)] [&>section]:p-4">
       {/* Habillage v341 (même style que la demande d'achat, demande de David du 23/11/2026) */}
-      <button type="button" onClick={onCancel} className="block text-left group">
-        <span className="flex items-center gap-1 text-xl font-black text-[#0B1E45] leading-tight"><ChevronLeft className="w-5 h-5 -ml-1 text-slate-500 group-hover:text-[#0B1E45]" />Nouvelle saisie</span>
-        <span className="block text-xs text-slate-600">Déclarer une intervention, une panne ou un mouvement de stock</span>
-      </button>
+      <BoutonRetour onClick={onCancel}>Accueil</BoutonRetour>
       <section className="!p-0 relative !rounded-3xl overflow-hidden !shadow-lg !border-0 bg-gradient-to-r from-ls-blue-800 via-ls-blue-700 to-ls-blue-600 text-white">
         <img src="/camion-entete.jpg" alt="" aria-hidden className="pointer-events-none absolute right-0 top-0 h-full w-auto max-w-[50%] object-cover object-left opacity-80 [mask-image:linear-gradient(to_right,transparent,black_45%)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_45%)]" />
         <svg aria-hidden viewBox="0 0 160 60" preserveAspectRatio="none" className="absolute right-0 bottom-0 w-32 h-9">
@@ -4508,7 +4503,7 @@ function Stats({ entries }) {
 
   return (
     <div className="p-4 space-y-4">
-      <h2 className="font-black text-2xl text-ls-blue-700 tracking-tight">Statistiques</h2>
+      <EnTetePage Icone={BarChart3} titre="Statistiques" sousTitre="Durées de fermeture, activité et pièces les plus utilisées" />
 
       {/* Key metrics on closure */}
       <section className="bg-gradient-to-br from-ls-blue-700 to-ls-blue-800 rounded-xl p-4 text-white shadow-lg">
@@ -5874,10 +5869,6 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
 
   return (
     <div className="p-4 space-y-4">
-      <h2 className="font-black text-2xl text-ls-blue-700 tracking-tight flex items-center gap-2">
-        <Gauge className="w-6 h-6" /> Parc & compteurs
-      </h2>
-
       <div className="grid grid-cols-3 gap-2">
         <button onClick={() => setFiltre("tous")} className="bg-emerald-600 rounded-xl p-3 text-white text-left">
           <div className="text-2xl font-black">{nbOk}<span className="text-sm opacity-80">/{lignes.length}</span></div>
@@ -7252,14 +7243,12 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
   if (!isAdmin) {
     return (
       <div className="p-4">
-        <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700 mb-4">
-          <ArrowLeft className="w-4 h-4" /> Retour
-        </button>
+        <BoutonRetour onClick={onBack} className="mb-4">Retour</BoutonRetour>
         <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm mt-2">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 shadow-md flex items-center justify-center mx-auto mb-4">
             <BarChart3 className="w-8 h-8 text-ls-orange-400" />
           </div>
-          <h2 className="font-black text-xl text-ls-blue-700 mb-2">Synthèse</h2>
+          <h2 className="font-black text-xl text-[#0B1E45] leading-tight mb-2">Synthèse</h2>
           <p className="text-slate-500 mb-4">
             Tableau de bord réservé. L'accès est protégé par un code.
           </p>
@@ -7294,9 +7283,7 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
   return (
     <div className="p-4 space-y-4">
       <div className="flex items-center justify-between">
-        <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700">
-          <ArrowLeft className="w-4 h-4" /> Accueil
-        </button>
+        <BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
         <span className="text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 shadow-sm text-slate-500 font-bold flex items-center gap-1">
           <Lock className="w-3 h-3" /> Lecture seule
         </span>
@@ -7650,7 +7637,7 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 shadow-md flex items-center justify-center mx-auto mb-4">
             <Lock className="w-8 h-8 text-ls-orange-400" />
           </div>
-          <h2 className="font-black text-xl text-ls-blue-700 mb-2">Espace de contrôle</h2>
+          <h2 className="font-black text-xl text-[#0B1E45] leading-tight mb-2">Espace de contrôle</h2>
           <p className="text-slate-500 mb-2">
             Cet espace est réservé à la responsable.
           </p>

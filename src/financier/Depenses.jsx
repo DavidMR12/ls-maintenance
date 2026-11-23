@@ -5,7 +5,7 @@
 // =============================================================
 import React, { useEffect, useState } from "react";
 import { Loader2, AlertTriangle, ChevronLeft, Eye, PieChart, Wrench, Truck, Tags, FileText, Inbox } from "lucide-react";
-import { EnTetePage, Bandeau, ValeurAjustee } from "../habillage";
+import { EnTetePage, Bandeau, ValeurAjustee, BoutonRetour } from "../habillage";
 import { Carte, Fenetre, classeChamp, BoutonPdf, EtiquetteEtat, Visionneuse } from "../caisse/ui";
 import { nouveauDocument } from "../caisse/pdf";
 import { suivreDemandesParPlage } from "../caisse/caisse-service";
@@ -178,7 +178,7 @@ export function DepensesMaintenance({ onBack }) {
   );
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
-      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Synthèse</button>
+      <BoutonRetour onClick={onBack}>Synthèse</BoutonRetour>
       <EnTetePage Icone={Wrench} titre="Dépenses de maintenance" sousTitre="Demandes de la Caisse du service Maintenance" />
       <ChoixPeriode p={p} />
       <button onClick={() => setListe({ titre: `Maintenance — ${formatF(s.total)}`, demandes: s.demandes })} className={`w-full rounded-3xl p-4 text-left text-white shadow-lg space-y-2 ${s.alerte ? "bg-gradient-to-br from-red-600 to-red-500" : "bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500"}`}>

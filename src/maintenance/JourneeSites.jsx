@@ -7,7 +7,7 @@
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, CircleCheck, Plus, Settings, MapPinned, CalendarCheck, Clock, Wrench, SlidersHorizontal, Inbox } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
 import Tableau from "../Tableau";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
@@ -119,7 +119,7 @@ export function ControleSites({ session, sites, entries, onBack, onToast }) {
   const direction = session.support || session.roleCaisse === "DG";
   return (
     <div className="p-4 space-y-3 max-w-5xl mx-auto">
-      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
       <EnTetePage Icone={MapPinned} titre="Contrôle des sites" sousTitre={`Rappels à ${cfg.heures.join(" et ")}, contrôle à ${cfg.limite} · lecture seule`}
         action={direction ? <button onClick={() => setReglages(true)} className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-4 h-4" /> Heures</button> : null} />
       <Bandeau>

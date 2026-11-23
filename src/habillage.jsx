@@ -4,7 +4,7 @@
 // Uniquement l'apparence : aucun calcul ni aucune donnée ici.
 // =============================================================
 import React, { useLayoutEffect, useRef } from "react";
-import { ChevronRight, Headphones, User } from "lucide-react";
+import { ChevronLeft, ChevronRight, Headphones, User } from "lucide-react";
 import Logo from "./Logo";
 
 /** Pastille de l'en-tête (alertes, hors ligne, envois en attente…) : même forme partout */
@@ -19,7 +19,7 @@ export const nomAffiche = (n) => String(n || "").toLowerCase().replace(/(^|[\s'-
  * espacé, pastilles à droite (`children`), compte en pastille, trait orange en bas à droite.
  */
 export function EnTeteModule({ module, session, onMenu, children = null, largeur = "max-w-3xl", dessous = null, titreCompte = "Mon compte", nomMasqueMobile = false }) {
-  const espacement = String(module).length > 12 ? "tracking-[0.12em]" : "tracking-[0.35em]";
+  const espacement = "tracking-[0.16em]"; // même espacement pour tous les modules (v351)
   return (
     <header className="relative overflow-clip bg-gradient-to-br from-[#0B1E45] via-ls-blue-900 to-ls-blue-800 text-white shadow-lg sticky top-0 z-30 rounded-b-[1.75rem]">
       <div className={`${largeur} mx-auto px-4 py-3 flex items-center justify-between gap-2`}>
@@ -123,6 +123,17 @@ export function EnTetePage({ Icone, titre, sousTitre, action = null, decor = nul
   ) : bande;
 }
 
+/** Bouton retour commun à tous les modules (demande de David du 23/11/2026 : « un bouton ovale et très beau », identique partout) */
+export function BoutonRetour({ onClick, children = "Retour", className = "", ...p }) {
+  return (
+    <button type="button" onClick={onClick} {...p}
+      className={`group inline-flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full bg-white border border-ls-blue-100 shadow-[0_4px_14px_rgba(15,40,90,0.12)] hover:shadow-[0_6px_18px_rgba(15,40,90,0.18)] hover:border-ls-blue-200 active:scale-[0.98] transition text-[13px] font-black text-[#0B1E45] max-w-full ${className}`}>
+      <span aria-hidden className="w-7 h-7 rounded-full bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:-translate-x-0.5 transition-transform"><ChevronLeft className="w-4 h-4" strokeWidth={2.75} /></span>
+      <span className="leading-none whitespace-nowrap truncate">{children}</span>
+    </button>
+  );
+}
+
 /** Bandeau bleu des chiffres clés (dégradé, coins arrondis) */
 export function Bandeau({ children, className = "" }) {
   return (
@@ -159,7 +170,7 @@ export function BarreBas({ items, large = false, z = "z-30" }) {
         {items.map(({ id, Icone, libelle, actif, onClick, badge, central }, i) => (
           <span key={id} className={`px-0.5 ${nombreux ? "shrink-0 min-w-[68px] sm:min-w-0" : ""} ${i ? "border-l border-slate-200" : ""}`}>
             <button onClick={onClick} aria-current={actif ? "page" : undefined}
-              className={`w-full py-2 min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-0.5 ${items.length >= 6 ? "text-[10px] tracking-tight" : "text-[11px]"} font-bold transition-colors ${actif ? "bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white shadow-md" : "text-[#0B1E45] hover:bg-slate-50"}`}>
+              className={`w-full py-2 min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[10.5px] tracking-tight font-bold transition-colors ${actif ? "bg-gradient-to-br from-ls-blue-800 to-ls-blue-600 text-white shadow-md" : "text-[#0B1E45] hover:bg-slate-50"}`}>
               <span className="relative">
                 {central
                   ? <span className="w-7 h-7 -my-1 rounded-xl bg-gradient-to-br from-ls-orange-500 to-ls-orange-400 text-white flex items-center justify-center shadow"><Icone className="w-5 h-5" /></span>

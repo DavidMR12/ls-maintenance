@@ -9,7 +9,7 @@ import Tableau, { Pastille } from "../Tableau";
 import FicheActivite from "../FicheActivite";
 import { habillageLotPneus } from "../maintenance/HabillagePneus";
 import { etatLot, ORIGINES_LOT } from "../../functions/shared/maintenance/lots-pneus.js";
-import { EnTetePage } from "../habillage";
+import { EnTetePage, BoutonRetour } from "../habillage";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft, Plus, Search, Download, Send, Undo2, Loader2, Check, X, AlertTriangle, ImagePlus, CircleDot, Package, Inbox, Info, SlidersHorizontal,
@@ -245,7 +245,7 @@ function FenetreMouvement({ action, choisis, config, personnes, onToast, onClose
 function FichePneu({ p, depot, onRetour }) {
   const [journal, setJournal] = useState(undefined);
   useEffect(() => (p ? suivreJournalPneu(p.serial, setJournal) : undefined), [p?.serial]);
-  const retour = <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Pneus</button>;
+  const retour = <BoutonRetour onClick={onRetour}>Pneus</BoutonRetour>;
   if (!p) return <div className="space-y-4">{retour}<p className="text-slate-500">Pneu introuvable.</p></div>;
   const infos = [
     ["Statut", STATUTS[p.st].label], ["Lieu / camion", lieuDe(p, p.st, depot)], ["Marque", p.marque], ["Dimension", p.dimension],
@@ -294,7 +294,7 @@ function LotsRecus({ onRetour }) {
   const [ouvert, setOuvert] = useState(null);
   return (
     <div className="space-y-3">
-      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Pneus</button>
+      <BoutonRetour onClick={onRetour}>Pneus</BoutonRetour>
       <EnTetePage Icone={Package} titre="Lots de pneus reçus" sousTitre="Consultation : quantités, numéros de série, fournisseurs" />
       <Carte titre={`${l.length} lot(s)`}>
         {lots === null ? <Loader2 className="w-5 h-5 animate-spin text-slate-400" /> : (

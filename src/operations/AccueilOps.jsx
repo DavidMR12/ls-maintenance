@@ -17,7 +17,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { Fenetre, classeChamp } from "../caisse/ui";
 import { Champ, ChoixBoutons, Tuile, Recherche } from "../hse/habillageHse";
-import { EnTetePage } from "../habillage";
+import { EnTetePage, BoutonRetour } from "../habillage";
 import { HORS_SITE, conducteurDe , productionRenseignee, FACTURATIONS } from "../../functions/shared/operations/index.js";
 import { syntheseAccueil, bornesAccueil, tarifSite } from "../../functions/shared/operations/accueil.js";
 import { ETATS, estIndisponible, cleMateriel } from "../../functions/shared/maintenance/etats.js";
@@ -237,7 +237,7 @@ function Transactions({ ctx, donnees, site }) {
 // ---------------------------------------------------------------- Vues des tuiles
 const Retour = ({ onRetour, titre, Icone = LayoutDashboard, sousTitre }) => (
   <div className="space-y-2">
-    <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+    <BoutonRetour onClick={onRetour}>Accueil</BoutonRetour>
     <EnTetePage Icone={Icone} titre={titre} sousTitre={sousTitre} />
   </div>
 );

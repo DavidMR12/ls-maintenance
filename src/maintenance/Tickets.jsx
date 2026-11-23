@@ -12,7 +12,7 @@ import {
   ListChecks, ShoppingCart, Wrench, AlertTriangle, CircleDot, ShieldAlert, Flag,
 } from "lucide-react";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
-import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
 import { PanneauFiche, BoutonEnTete, CarteFiche, GrilleInfos, TableauFiche } from "../vuesFiche";
 import Select from "../Select";
 import Tableau from "../Tableau";
@@ -268,7 +268,7 @@ export function ListeTickets({ session, entries = [], sites = [], onBack }) {
   const ticket = ouvert && entries.find((e) => e.id === ouvert);
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
-      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
       <EnTetePage Icone={Ticket} titre="Tickets" sousTitre="Pannes, incidents pneu et accidents" />
       <Bandeau className="!p-3">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

@@ -28,7 +28,7 @@ import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
 import { IconeType, Carte, iconeDuChamp, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
 import { corrigerChamps } from "../correction.js";
-import { EnTetePage, ValeurAjustee } from "../habillage";
+import { EnTetePage, ValeurAjustee, BoutonRetour } from "../habillage";
 
 // Habillage du 09/11/2026, en étapes le 10/11/2026 (demande de David : « les couleurs et les icônes qui vont avec chaque champ,
 // chaque mention ou même ligne ») : apparence seulement, mêmes champs, mêmes contrôles, même brouillon.
@@ -505,7 +505,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
 
   return (
     <div className="space-y-4">
-      <button onClick={onAnnuler} className="inline-flex items-center gap-1 pl-1.5 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700 hover:bg-ls-blue-50"><ChevronLeft className="w-4 h-4" /> {modif ? "Retour à la demande" : libelleRetour}</button>
+      <BoutonRetour onClick={onAnnuler}>{modif ? "Retour à la demande" : libelleRetour}</BoutonRetour>
       <EnTetePage Icone={Wallet} titre={modif ? `Modifier la demande ${modif.num}` : "Nouvelle demande de paiement"}
         sousTitre="Quatre étapes : nature, lignes, paiement, envoi. Les contrôles se font en direct." />
       <div className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-4 shadow-lg flex items-center gap-3">

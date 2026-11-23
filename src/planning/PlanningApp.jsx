@@ -10,7 +10,7 @@ import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
 import { IllustrationPlanning } from "../IllustrationsModules";
 import { User, Plus, Settings, Lock, ChevronLeft, ChevronRight, LayoutDashboard, CalendarRange, MapPin, CalendarCheck, UserCircle, Users, HardHat, Briefcase, Check, Coffee, CalendarDays, Trash2 } from "lucide-react";
-import { EnTetePage, EnTeteModule, BarreBas } from "../habillage";
+import { EnTetePage, EnTeteModule, BarreBas, BoutonRetour } from "../habillage";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import Tableau from "../Tableau";
@@ -189,7 +189,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
             : <ChoixMonNom personnes={personnes} onChoix={(c) => { garderMonNom(c); setMonNom(c); }} />)}
           {v.onglet === "fiche" && (fiche
             ? <FichePersonne e={fiche} plan={plan} mois={v.mois} gere={gere} onRetour={() => maj({ onglet: v.retour })} onCase={ouvrirCase} onPartage={partagerPersonne} />
-            : <button onClick={() => maj({ onglet: v.retour })} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Retour</button>)}
+            : <BoutonRetour onClick={() => maj({ onglet: v.retour })}>Retour</BoutonRetour>)}
           {v.onglet === "personnel" && <OngletPersonnel docs={docs} cfg={cfg} personnes={personnes} listePersonnel={listePersonnel} comptes={comptes} sites={sites} gere={gere} regle={regle} onToast={onToast} />}
         </>}
       </main>

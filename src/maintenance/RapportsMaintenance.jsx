@@ -8,7 +8,7 @@ import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Loader2, Download, AlertTriangle, BarChart3, Gauge, Timer, ListChecks, Camera, Activity, History, Inbox } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
 import { collection, getDocs, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
@@ -89,7 +89,7 @@ export function RapportsMaintenance({ session, sites, entries, journalPneus = []
   const ONGLETS = { indicateurs: "Indicateurs", delais: "Délais pièces", qualite: "Saisies", photos: "Photos", anomalies: "Anomalies", chronologie: "Chronologie" };
   return (
     <div className="p-4 space-y-3 max-w-4xl mx-auto">
-      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
       <EnTetePage Icone={BarChart3} titre="Historique & rapports" sousTitre={sousTitre} />
       <Carte titre="Filtres">
         <Select value={site} onChange={(e) => setSite(e.target.value)} className={`${classeChamp} mb-2`} aria-label="Site"><option value="">Tous les sites</option>{[...sites, HORS_SITE].map((s) => <option key={s} value={s}>{s}</option>)}</Select>

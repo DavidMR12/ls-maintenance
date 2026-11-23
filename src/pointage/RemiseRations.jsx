@@ -18,7 +18,8 @@ import { exporterEmargement } from "../caisse/pdf";
 import { ETATS_REMISE, ficheAvecAttente } from "../../functions/shared/rations/remise.js";
 import { erreurReseau } from "../../functions/shared/pointage/attente.js";
 import { pointer, suivreAttente, synchroniserPointage } from "./attente-service";
-import CorrectionsRations from "./CorrectionsRations";
+import CorrectionsRations from "./CorrectionsRations";
+import { BoutonRetour } from "../habillage";
 
 const jourFr = (d) => String(d || "").split("-").reverse().join("/");
 const f = (n) => `${Number(n || 0).toLocaleString("fr-FR")} F`;
@@ -135,7 +136,7 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
   if (introuvable) {
     return (
       <div className="space-y-3">
-        <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Tous les lots</button>
+        <BoutonRetour onClick={onRetour}>Tous les lots</BoutonRetour>
         <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50 p-5 text-center text-sm text-amber-900 space-y-2"><WifiOff className="w-8 h-8 mx-auto text-amber-500" /><div className="font-bold">Ce lot n'est pas sur ce téléphone : ouvrez-le une fois avec du réseau avant de partir.</div></div>
       </div>
     );
@@ -151,7 +152,7 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
   const peutCloturer = peut.cloturer && lot.blocages.length === 0;
   return (
     <div className="space-y-4">
-      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Tous les lots</button>
+      <BoutonRetour onClick={onRetour}>Tous les lots</BoutonRetour>
       <section className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-4 shadow-lg space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">

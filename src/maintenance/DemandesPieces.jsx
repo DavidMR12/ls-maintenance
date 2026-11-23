@@ -11,7 +11,7 @@ import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2, ScanLine, ShoppingCart, MapPin, User, Download } from "lucide-react";
 import { EnTeteFiche, EtapeFrise, Frise, HistoriqueFiche } from "../vuesFiche";
-import { EnTetePage, Bandeau, ValeurAjustee } from "../habillage";
+import { EnTetePage, Bandeau, ValeurAjustee, BoutonRetour } from "../habillage";
 import { Send, Save, ClipboardList, Users, Siren, Lock, ArrowRight, Calendar, Tag, Layers, XCircle, Ban, CircleDollarSign } from "lucide-react";
 import { BookOpen, Info, Hammer } from "lucide-react";
 import { Settings, Factory, Zap, CheckCircle2, CloudUpload, Handshake, Minus, ChevronRight, Pencil, CalendarDays, CreditCard, ScanBarcode, ShieldCheck, BadgeCheck, Link2, Barcode, Coins, Clock, SquarePen, Paperclip } from "lucide-react";
@@ -146,10 +146,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
       {/* Habillage v340 (maquette transmise par David le 23/11/2026) : bandeau au camion, boutons larges, tuiles d'état en couleur (mêmes données et filtres) */}
-      <button type="button" onClick={onBack} className="block text-left group">
-        <span className="flex items-center gap-1 text-xl font-black text-[#0B1E45] leading-tight"><ChevronLeft className="w-5 h-5 -ml-1 text-slate-500 group-hover:text-[#0B1E45]" />Accueil</span>
-        <span className="block text-xs text-slate-600">Gestion des demandes d'achat et des prestations</span>
-      </button>
+      <BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
       <section className="relative rounded-3xl overflow-hidden shadow-lg bg-gradient-to-r from-ls-blue-800 via-ls-blue-700 to-ls-blue-600 text-white">
         <img src="/camion-entete.jpg" alt="" aria-hidden className="pointer-events-none absolute right-0 top-0 h-full w-auto max-w-[50%] object-cover object-left opacity-80 [mask-image:linear-gradient(to_right,transparent,black_60%)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_60%)]" />
         <svg aria-hidden viewBox="0 0 160 60" preserveAspectRatio="none" className="absolute right-0 bottom-0 w-32 h-9">
@@ -452,10 +449,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
   const pastille = "inline-flex items-center gap-1 px-2.5 py-1 rounded-full border";
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
-      <div className="flex items-center gap-1">
-        <button type="button" onClick={() => onClose(null)} aria-label="Retour aux demandes d'achat" className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-[#0B1E45] hover:bg-slate-100"><ChevronLeft className="w-6 h-6" /></button>
-        <h1 className="text-xl font-black text-[#0B1E45] leading-tight">Demande d'achat</h1>
-      </div>
+      <BoutonRetour onClick={() => onClose(null)}>Demandes d'achat</BoutonRetour>
       <section className="relative rounded-3xl overflow-hidden shadow-xl bg-gradient-to-br from-ls-blue-800 via-ls-blue-700 to-ls-blue-500 text-white">
         <svg aria-hidden viewBox="0 0 160 60" preserveAspectRatio="none" className="absolute right-0 bottom-0 w-36 h-12">
           <defs><linearGradient id="pdr-vague" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#FF9A3C" stopOpacity="0" /><stop offset="0.35" stopColor="#FF8A2B" /><stop offset="1" stopColor="#F57A1C" /></linearGradient></defs>
@@ -465,7 +459,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           <span className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-ls-blue-500 to-ls-blue-800 ring-1 ring-white/25 shadow-lg flex items-center justify-center shrink-0">{presta ? <Hammer className="w-8 h-8" /> : <PanierCouleur />}</span>
           <div className="min-w-0 flex-1">
             <div className="text-[11.5px] sm:text-xs font-bold text-white/80">{presta ? "Règlement de prestation" : "Achat de pièces"} • {d.id ? "Modification" : "Nouvelle demande"}</div>
-            <h2 className="text-lg sm:text-xl font-black leading-tight break-words">{d.id ? `Demande ${d.id}` : "Nouvelle demande d'achat"}</h2>
+            <h2 className="text-xl font-black leading-tight break-words">{d.id ? `Demande ${d.id}` : "Nouvelle demande d'achat"}</h2>
           </div>
           <div className="hidden sm:block text-right min-w-0 max-w-[40%] border-l border-white/25 pl-4">
             <div className="text-xs font-bold text-white/80">Total estimé</div>

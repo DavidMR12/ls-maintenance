@@ -16,7 +16,7 @@ import {
 import { Champ as ChampI, Bloc, ChoixBoutons, Tuile, Recherche } from "../hse/habillageHse";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
-import { EnTeteModule, BarreBas, EnTetePage, Chargement } from "../habillage";
+import { EnTeteModule, BarreBas, EnTetePage, Chargement, BoutonRetour } from "../habillage";
 import { EnTeteFiche } from "../vuesFiche";
 import VerrouModule from "../VerrouModule";
 import { suivreUtilisateurs, messageErreur } from "../session";
@@ -669,7 +669,7 @@ function FicheAgent({ cle, agents, absences, lignes, config, u, onToast, onRetou
   );
   return (
     <div className="space-y-4">
-      <button onClick={onRetour} className="flex items-center gap-1 text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Agents</button>
+      <BoutonRetour onClick={onRetour}>Agents</BoutonRetour>
       {/* En-tête de la fiche (habillage du 09/11/2026) : mêmes informations qu'avant */}
       <EnTeteFiche Icone={() => <span className="text-base font-black">{initiales(agent.nom)}</span>} surTitre="Fiche agent" numero={`Absences ${anneeEnCours}`} mono={false}
         montant={formatJours(annees[anneeEnCours]?.total || 0)} montantLibelle={`Total ${anneeEnCours}`} couleur={alerte ? "#DC2626" : "#2E78D0"} titre={agent.nom}

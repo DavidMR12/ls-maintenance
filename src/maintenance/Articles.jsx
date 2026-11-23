@@ -9,7 +9,7 @@ import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, Plus, Search, X, Camera, Trash2, Loader2, Download, Check, BookOpen, Cpu, Layers, SlidersHorizontal, Link2, GitCompare, Package, Inbox, AlertTriangle, Pencil } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import Select from "../Select";
@@ -129,7 +129,7 @@ export function Referentiel({ session, cfgOps, stock = [], demandes = [], onBack
   const fiche = ouverte && articles.find((a) => a.id === ouverte);
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
-      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Retour</button>
+      <BoutonRetour onClick={onBack}>Retour</BoutonRetour>
       <EnTetePage Icone={BookOpen} titre="Référentiel des pièces" sousTitre="Une fiche par pièce : code LS, références, caractéristiques" />
       <Bandeau>
         <div className="grid grid-cols-3 gap-2">

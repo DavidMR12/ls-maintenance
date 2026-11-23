@@ -19,7 +19,7 @@ import Logo from "../Logo";
 import VerrouModule from "../VerrouModule";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, BoutonPdf, formatDateHeure } from "../caisse/ui";
-import { EnTetePage, EnTeteModule, Bandeau, ChiffreBandeau, BarreBas, ValeurAjustee, Chargement } from "../habillage";
+import { EnTetePage, EnTeteModule, Bandeau, ChiffreBandeau, BarreBas, ValeurAjustee, Chargement, BoutonRetour } from "../habillage";
 import { EnTeteFiche, GrilleInfos, HistoriqueFiche, TitreSection } from "../vuesFiche";
 import { nouveauDocument } from "../caisse/pdf";
 import { formatF } from "../../functions/shared/caisse/outils.js";
@@ -832,7 +832,7 @@ function Parametres({ u, cfg, onToast, onRetour }) {
   };
   return (
     <div className="space-y-3">
-      <button onClick={onRetour} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Banque</button>
+      <BoutonRetour onClick={onRetour}>Banque</BoutonRetour>
       <EnTetePage Icone={Settings} titre="Paramètres du Financier" sousTitre="Banques, soldes de départ, clients, impôts, seuils et relevés" />
       {/* Habillage (v295, demande de David du 10/11/2026) : cartes avec icône, une carte par banque, mêmes réglages */}
       <Carte titre={`Banques (${banques.length})`} Icone={Landmark} classe={TEINTE.bleu}>

@@ -6,7 +6,7 @@
 // =============================================================
 import React, { useEffect, useState } from "react";
 import { ChevronLeft, AlertTriangle, Loader2, PackageSearch, Settings, SlidersHorizontal } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import Select from "../Select";
@@ -92,7 +92,7 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
     .sort((a, b) => (b.soumiseLe || b.creeLe || 0) - (a.soumiseLe || a.creeLe || 0));
   return (
     <div className="p-4 space-y-4 max-w-4xl mx-auto">
-      <button onClick={onBack} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
       <EnTetePage Icone={PackageSearch} titre="Pièces — vue Direction" sousTitre="Coûts, achats répétés, changements précoces et alertes"
         action={direction ? <button onClick={() => setReglages(true)} className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-bold flex items-center gap-1 shrink-0"><Settings className="w-4 h-4" /> 3e achat</button> : null} />
       <p className="text-xs text-slate-500">Règle du 3e achat : {PERIMETRES_ACHAT[cfg.perimetre].toLowerCase()}, sur {cfg.mois} mois · pose rapprochée : moins de {cfg.joursPoseRapprochee} jours ou sous garantie.</p>

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
-import { EnTeteModule, EnTetePage } from "../habillage";
+import { EnTeteModule, EnTetePage, BoutonRetour } from "../habillage";
 import { messageErreur } from "../session";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, telechargerCsv } from "../caisse/ui";
 import { EnTeteFiche, HistoriqueFiche } from "../vuesFiche";
@@ -529,7 +529,7 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
   const compte = personnes.find((p) => p.uid && p.uid === s.uid);
   return (
     <div className="space-y-3">
-      <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Tous les salariés</button>
+      <BoutonRetour onClick={onRetour}>Tous les salariés</BoutonRetour>
       {/* En-tête de la fiche (habillage du 09/11/2026) : mêmes informations qu'avant */}
       <EnTeteFiche Icone={User} surTitre={`${GROUPES_RH[s.groupe] || s.groupe || "Salarié"}${s.statut === "sorti" ? " · SORTI(E)" : ""}`} numero={s.matricule}
         montant={`${c.ok} / ${c.obligatoires}`} montantLibelle="Pièces" couleur={s.statut === "sorti" ? "#7F7F7F" : c.complet ? "#00B050" : c.manquantes.length || c.expirees.length ? "#DC2626" : "#ED7D31"}

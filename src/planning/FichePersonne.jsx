@@ -14,6 +14,7 @@ import { Tuile, FenetreListeTuile } from "./TableauBordPlanning";
 import { commandePlanning, suivreSynthesePaie } from "./planning-service";
 import { messageErreur } from "../session";
 import { peutArreter, periodePaie, csvSynthesePaie } from "../../functions/shared/planning/paie.js";
+import { BoutonRetour } from "../habillage";
 
 const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
 const OR = "#C99A1A"; const ROUGE = "#C8322B";
@@ -24,7 +25,7 @@ export function FichePersonne({ e, plan, mois, gere, onRetour, onPasMoi, onCase,
   const planifies = jours.length - b.nonPlanifies;
   return (
     <div className="space-y-3 max-w-xl mx-auto">
-      {onRetour && <button onClick={onRetour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Retour</button>}
+      {onRetour && <BoutonRetour onClick={onRetour}>Retour</BoutonRetour>}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center gap-3 bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 p-3 text-white">
           <span className="w-12 h-12 rounded-full bg-white/15 border border-white/20 text-base font-black flex items-center justify-center shrink-0">{initiales(e.nom)}</span>

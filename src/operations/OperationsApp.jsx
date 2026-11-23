@@ -18,7 +18,7 @@ import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { suivrePersonnel } from "../caisse/caisse-service";
 import { Carte as CarteBase, Fenetre, classeChamp } from "../caisse/ui";
 import { Champ, GrilleOnglets, Bloc, initiales } from "../hse/habillageHse";
-import { EnTetePage, EnTeteModule, BarreBas, PASTILLE_CLAIRE, Chargement } from "../habillage";
+import { EnTetePage, EnTeteModule, BarreBas, PASTILLE_CLAIRE, Chargement, BoutonRetour } from "../habillage";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { suivrePresentsDuJour } from "../pointage/pointage-service";
 import { SITUATIONS } from "../../functions/shared/pointage/index.js";
@@ -167,7 +167,7 @@ export default function OperationsApp({ session, onMenu, onToast }) {
         )}
         {ENTETES_OPS[vue] && (
           <div className="space-y-2">
-            <button onClick={retour} className="inline-flex items-center gap-1 pl-2 pr-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-bold text-ls-blue-700"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+            <BoutonRetour onClick={retour}>Accueil</BoutonRetour>
             <EnTetePage Icone={ENTETES_OPS[vue][0]} titre={ENTETES_OPS[vue][1]} sousTitre={ENTETES_OPS[vue][2]} />
           </div>
         )}

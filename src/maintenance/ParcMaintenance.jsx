@@ -12,7 +12,7 @@ import {
   ChevronLeft, Loader2, Check, X, Plus, Camera, Gauge, FileText, UserX, Truck,
   Clock, MessageSquare, Stethoscope, RefreshCw, BadgeCheck, LogOut, Hourglass, UserCheck, Wrench,
   Filter, Layers, Building2, Activity, Users, ListChecks, PenLine, History as Releve, CalendarDays, MapPin, Siren, Inbox } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
 import { Champ as ChampI, Banniere, Bloc, ChoixBoutons, CaseConfirmation, initiales } from "../hse/habillageHse";
 import { messageErreur } from "../session";
 import { Carte, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
@@ -162,7 +162,7 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
   };
   return (
     <div className="p-4 space-y-3 max-w-5xl mx-auto">
-      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
       <EnTetePage Icone={LayoutDashboard} titre="Disponibilité du parc" sousTitre="État des matériels par site, pannes et saisies des dernières 24 h" />
       <Bloc Icone={Filter} titre="Filtres" teinte="ardoise">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -438,7 +438,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
   const [envoi, setEnvoi] = useState(false);
   const [ajout, setAjout] = useState("");
   const [panneACompleter, setPanneACompleter] = useState(null);
-  if (!mesSites.length) return <div className="p-4"><button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button><p className="mt-4 text-sm text-slate-600">Le journal est tenu par les superviseurs de site (désignés dans Opérations &gt; Réglages), les responsables des opérations et le responsable Maintenance.</p></div>;
+  if (!mesSites.length) return <div className="p-4"><BoutonRetour onClick={onBack}>Accueil</BoutonRetour><p className="mt-4 text-sm text-slate-600">Le journal est tenu par les superviseurs de site (désignés dans Opérations &gt; Réglages), les responsables des opérations et le responsable Maintenance.</p></div>;
   if (parc === null || !etat) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
   const maj = (champs) => setEtatJ((x) => ({ ...x, ...champs }));
   const majLigne = (immat, champs) => setEtatJ((x) => {
@@ -477,7 +477,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
   };
   return (
     <div className="p-4 space-y-3 max-w-3xl mx-auto">
-      <button onClick={onBack} className="text-sm font-bold text-ls-blue-700 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Accueil</button>
+      <BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
       <Banniere Icone={ClipboardCheck} couleur="vert" titre="Enregistrer la journée" sousTitre="Relevé quotidien du parc et de l'équipe, signé par le superviseur"
         pastilles={[site, jourFr(date), `${lignes.length} matériel(s)`, `${presents} présent(s)`]}>
         <div className="space-y-1">
