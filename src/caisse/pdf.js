@@ -52,15 +52,58 @@ export async function nouveauDocument(titre, sousTitre, auteur, paysage = false,
     doc.text(lignes, 12, 38);
     y = 38 + lignes.length * 4;
   }
+  // v360 (demande de David : « vérifie les noms coupés dans les PDF ») : jamais un mot coupé en deux dans un tableau.
+  // Chaque colonne reçoit au moins la largeur de son mot le plus long ; si le tableau ne tient plus dans la page,
+  // la police descend par demi-points (jusqu'à 6,5) au lieu de couper les noms.
+  const largeursMots = (head, body, taille, styleCols) => {
+    const min = [];
+    const mesurer = (ligne, gras) => {
+      let col = 0;
+      for (const c of ligne) {
+        const span = (c && typeof c === "object" && c.colSpan) || 1;
+        if (span === 1) {
+          const txt = String(c && typeof c === "object" ? c.content ?? "" : c ?? "");
+          const g = gras || (c && typeof c === "object" && c.styles?.fontStyle === "bold") || styleCols?.[col]?.fontStyle === "bold";
+          doc.setFont("helvetica", g ? "bold" : "normal");
+          doc.setFontSize(taille);
+          const mot = Math.max(0, ...txt.split(/\s+/).map((m) => doc.getTextWidth(m)));
+          min[col] = Math.max(min[col] || 0, mot + 1.6 * 2 + 0.6);
+        }
+        col += span;
+      }
+    };
+    (head || []).forEach((l) => mesurer(l, true));
+    body.forEach((l) => mesurer(l, false));
+    return min;
+  };
   const tableau = (options) => {
+    const head = options.head?.map((l) => l.map(t));
+    const body = options.body.map((l) => l.map((c) => (c && typeof c === "object" ? { ...c, content: t(c.content) } : t(c))));
+    const marge = options.margin || { left: 12, right: 12 };
+    const dispo = typeof options.tableWidth === "number" ? options.tableWidth : largeur - (marge.left ?? 12) - (marge.right ?? 12);
+    const base = options.styles?.fontSize || 8.5;
+    let taille = base;
+    let min = largeursMots(head, body, taille, options.columnStyles);
+    while (min.reduce((a, b) => a + (b || 0), 0) > dispo && taille > 6.5) {
+      taille -= 0.5;
+      min = largeursMots(head, body, taille, options.columnStyles);
+    }
+    const colonnes = { ...(options.columnStyles || {}) };
+    min.forEach((m, i) => {
+      if (!m) return;
+      const c = { ...(colonnes[i] || {}) };
+      if (typeof c.cellWidth === "number") c.cellWidth = Math.max(c.cellWidth, m);
+      else c.minCellWidth = Math.max(c.minCellWidth || 0, m);
+      colonnes[i] = c;
+    });
     autoTable(doc, {
       startY: (doc.lastAutoTable?.finalY ?? y) + 5, margin: { left: 12, right: 12 },
-      styles: { font: "helvetica", fontSize: 8.5, cellPadding: 1.6, textColor: [30, 30, 30] },
-      headStyles: { fillColor: BLEU, textColor: 255, fontStyle: "bold" },
-      alternateRowStyles: { fillColor: [244, 247, 251] },
       ...options,
-      head: options.head?.map((l) => l.map(t)),
-      body: options.body.map((l) => l.map((c) => (c && typeof c === "object" ? { ...c, content: t(c.content) } : t(c)))),
+      styles: { font: "helvetica", cellPadding: 1.6, textColor: [30, 30, 30], ...(options.styles || {}), fontSize: taille },
+      headStyles: { fillColor: BLEU, textColor: 255, fontStyle: "bold", ...(options.headStyles || {}) },
+      alternateRowStyles: { fillColor: [244, 247, 251], ...(options.alternateRowStyles || {}) },
+      columnStyles: colonnes,
+      head, body,
     });
   };
   const section = (titreSection) => {
