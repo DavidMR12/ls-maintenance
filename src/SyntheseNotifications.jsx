@@ -10,7 +10,7 @@ import { X, Loader2, Check, CheckCheck, Bell, Wrench, Wallet, Truck, Users, Land
 import { db } from "./firebase";
 import { appeler, messageErreur, suivreUtilisateurs } from "./session";
 import Select from "./Select";
-import { ChargementZone } from "./habillage";
+import { ChargementZone, EnTetePage, BoutonRetour } from "./habillage";
 
 const MODULES = { maintenance: "Maintenance", caisse: "Caisse", operations: "Opérations", rh: "RH", financier: "Financier", pointage: "Pointage" };
 const COULEURS = { maintenance: "bg-ls-blue-100 text-ls-blue-800", caisse: "bg-orange-100 text-orange-800", operations: "bg-slate-200 text-slate-800",
@@ -65,20 +65,17 @@ export default function SyntheseNotifications({ session, onToast, onClose }) {
   const parModule = Object.fromEntries(Object.keys(MODULES).map((k) => [k, (liste || []).filter((n) => n.at >= depuis && n.module === k && nonVue(n)).length]));
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-slate-50 overflow-y-auto">
-      <div className="sticky top-0 z-10 bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white px-4 py-3 flex items-center gap-3 shadow-lg">
-        <span className="w-10 h-10 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><Bell className="w-5 h-5 text-ls-orange-300" /></span>
-        <div className="flex-1 min-w-0">
-          <div className="font-black text-lg leading-tight">Synthèse des notifications</div>
-          <div className="text-[11px] opacity-90">{toutes ? "Toute l'entreprise (Direction)" : "Mes notifications"}</div>
-        </div>
-        {liste && <span className="px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-black whitespace-nowrap">{aMoi.length} à lire</span>}
-        <button onClick={onClose} className="p-2 rounded-xl hover:bg-white/15" aria-label="Fermer"><X className="w-5 h-5" /></button>
-      </div>
+      {/* v363 : charte des pages (retour ovale, en-tête au camion), comme les autres écrans */}
       <div className="max-w-3xl mx-auto p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <BoutonRetour onClick={onClose} />
+          {liste && <span className="px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-black whitespace-nowrap shadow font-chiffres">{aMoi.length} à lire</span>}
+        </div>
+        <EnTetePage Icone={Bell} titre={toutes ? "Synthèse des notifications" : "Mes notifications"} sousTitre={toutes ? "Toute l'entreprise (Direction)" : "Ce qui vous a été envoyé"} />
         {direction && (
-          <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-2xl">
+          <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
             {[[true, "Toute l'entreprise"], [false, "Les miennes"]].map(([k, l]) => (
-              <button key={String(k)} onClick={() => setToutes(k)} className={`py-2 rounded-xl font-bold text-sm transition-colors ${toutes === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>{l}</button>
+              <button key={String(k)} onClick={() => setToutes(k)} className={`py-2 rounded-full font-bold text-sm transition-colors ${toutes === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>{l}</button>
             ))}
           </div>
         )}
