@@ -843,8 +843,8 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
       <div className="flex items-center gap-2 scroll-mt-24" id="liste-equipe">
         <div className="relative flex-1 min-w-0">
           <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
-          <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un chauffeur par son nom…"
-            aria-label="Rechercher un chauffeur" className={`${classeChamp} !rounded-2xl !py-3 !pl-12 !pr-10 shadow-sm`} />
+          <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un nom…"
+            aria-label="Rechercher une personne par son nom" className={`${classeChamp} !rounded-2xl !py-3 !pl-12 !pr-10 shadow-sm`} />
           {recherche && <button onClick={() => setRecherche("")} aria-label="Effacer la recherche" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><X className="w-5 h-5" /></button>}
         </div>
         <button type="button" onClick={() => { const z = document.getElementById("filtre-site-pointage"); z?.scrollIntoView({ behavior: "smooth", block: "center" }); z?.querySelector("button, input")?.focus(); }}
