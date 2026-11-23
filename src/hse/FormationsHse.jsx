@@ -145,8 +145,8 @@ function EditeurFormation({ initial, personnes, sites, onFermer, onToast }) {
                     </div>
                   </div>
                   <div className="grid grid-cols-2 rounded-xl overflow-hidden border-2 border-slate-200 text-xs font-bold">
-                    <button type="button" onClick={() => majP(p.cle, { present: true })} className={`py-2 flex items-center justify-center gap-1 ${p.present ? "bg-emerald-600 text-white" : "bg-white text-slate-600"}`}><CheckCircle2 className="w-4 h-4" />Présent</button>
-                    <button type="button" onClick={() => majP(p.cle, { present: false })} className={`py-2 flex items-center justify-center gap-1 ${!p.present ? "bg-red-600 text-white" : "bg-white text-slate-600"}`}><XCircle className="w-4 h-4" />Absent</button>
+                    <button type="button" onClick={() => majP(p.cle, { present: true })} className={`py-2 flex items-center justify-center gap-1 ${p.present ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white" : "bg-white text-slate-600"}`}><CheckCircle2 className="w-4 h-4" />Présent</button>
+                    <button type="button" onClick={() => majP(p.cle, { present: false })} className={`py-2 flex items-center justify-center gap-1 ${!p.present ? "bg-gradient-to-r from-red-600 to-red-500 text-white" : "bg-white text-slate-600"}`}><XCircle className="w-4 h-4" />Absent</button>
                   </div>
                   {p.present && (
                     <ChoixBoutons value={p.resultat} onChange={(r) => majP(p.cle, { resultat: p.resultat === r ? "" : r })} couleur="vert"
@@ -240,7 +240,7 @@ export default function FormationsHse({ session, gere, onToast }) {
               </Select>
             </Champ>
             <button onClick={() => telechargerCsv(`formations-hse-${f.du}-${f.au}.csv`, lignesExportFormations(liste))} disabled={!s.formations}
-              className="w-full py-2.5 rounded-xl bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-1.5 disabled:bg-slate-300"><Download className="w-4 h-4" /> Exporter (Excel)</button>
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-black text-sm flex items-center justify-center gap-1.5 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"><Download className="w-4 h-4" /> Exporter (Excel)</button>
           </Bloc>
           <Tableau lignes={liste} cle={(x) => x.id} vide={gere ? "Aucune formation sur cette période : « Nouvelle formation » pour en enregistrer une." : "Aucune formation sur cette période."}
             largeurMin={640} onLigne={(x) => setOuverte(x.id)} classeLigne={(x) => (x.annulee ? "opacity-50 line-through" : "")}
@@ -293,8 +293,8 @@ export default function FormationsHse({ session, gere, onToast }) {
         <FicheActivite fiche={ficheFormation(fiche)} auteur={session?.nom} onClose={() => setOuverte(null)}
           pied={gere && !fiche.annulee ? (
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => { setOuverte(null); setEdition(fiche); }} className="py-2.5 rounded-xl bg-ls-blue-700 text-white font-black text-sm">Modifier</button>
-              <button onClick={() => { setOuverte(null); setAnnulation(fiche); }} className="py-2.5 rounded-xl bg-red-600 text-white font-black text-sm">Annuler</button>
+              <button onClick={() => { setOuverte(null); setEdition(fiche); }} className="py-2.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black text-sm">Modifier</button>
+              <button onClick={() => { setOuverte(null); setAnnulation(fiche); }} className="py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white font-black text-sm">Annuler</button>
             </div>
           ) : null} />
       )}

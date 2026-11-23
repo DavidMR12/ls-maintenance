@@ -171,7 +171,7 @@ export function DepensesMaintenance({ onBack }) {
   const s = tableauDepenses(p.demandes, { du: p.du, au: p.au, seuil }).services.find((x) => x.service === "Maintenance");
   const { parEngin, parNature } = detailMaintenance(s.demandes);
   const Ligne = ({ x }) => (
-    <button onClick={() => setListe({ titre: `${x.cle} — ${formatF(x.total)}`, demandes: x.demandes })} className="w-full text-left py-2 border-b border-slate-100 last:border-0 text-sm hover:bg-slate-50 rounded-lg px-1">
+    <button onClick={() => setListe({ titre: `${x.cle} — ${formatF(x.total)}`, demandes: x.demandes })} className="w-full text-left py-2 border-b border-slate-100 last:border-0 text-sm hover:bg-slate-50 rounded-xl px-1">
       <span className="flex justify-between gap-2"><span className="truncate">{x.cle} <span className="text-[11px] font-bold rounded-full bg-slate-100 text-slate-600 px-1.5">{x.demandes.length}</span></span><b className="whitespace-nowrap">{formatF(x.total)}</b></span>
       <span className="block h-1.5 rounded-full bg-slate-100 overflow-hidden mt-1"><span className="block h-full rounded-full bg-ls-orange-500" style={{ width: `${s.total ? Math.max(3, Math.round((x.total / s.total) * 100)) : 0}%` }} /></span>
     </button>

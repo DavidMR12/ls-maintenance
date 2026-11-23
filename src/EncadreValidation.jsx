@@ -35,8 +35,8 @@ export function EncadreEnAttente({ qui, etape }) {
 /** Grand bouton de décision */
 export const BoutonDecision = ({ couleur = "vert", onClick, disabled, children }) => (
   <button onClick={onClick} disabled={disabled}
-    className={`w-full py-3.5 rounded-xl text-white text-base font-black flex items-center justify-center gap-2 disabled:opacity-40 ${
-      { vert: "bg-emerald-600 hover:bg-emerald-700", orange: "bg-amber-500 hover:bg-amber-600", rouge: "bg-red-600 hover:bg-red-700", violet: "bg-purple-700 hover:bg-purple-800" }[couleur]}`}>
+    className={`w-full py-3.5 rounded-xl text-white text-base font-black flex items-center justify-center gap-2 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none ${
+      { vert: "bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700", orange: "bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-600", rouge: "bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700", violet: "bg-gradient-to-r from-purple-700 to-purple-500 hover:from-purple-800" }[couleur]}`}>
     {children}
   </button>
 );

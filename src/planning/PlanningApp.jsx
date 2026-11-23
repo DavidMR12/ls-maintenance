@@ -138,7 +138,7 @@ export default function PlanningApp({ session, onMenu, onToast }) {
               <div className="first-letter:uppercase">{libelleJour(v.jour)}</div>
               <div className="mt-1 flex flex-wrap items-center justify-center gap-1 text-xs">
                 <input type="date" aria-label="Jour" value={v.jour} onChange={(e) => e.target.value && allerJour(e.target.value)} className="min-w-0 max-w-full rounded-lg border-0 bg-white px-1.5 py-0.5 text-slate-900" />
-                <button onClick={() => allerJour(auj)} className="rounded-lg bg-white/20 hover:bg-white/30 px-2.5 py-0.5 font-black text-white">Aujourd'hui</button>
+                <button onClick={() => allerJour(auj)} className="rounded-xl bg-white/20 hover:bg-white/30 px-2.5 py-0.5 font-black text-white">Aujourd'hui</button>
               </div>
             </div>
             <button aria-label="Jour suivant" onClick={() => allerJour(ajouterJours(v.jour, 1))} className={bouton}><ChevronRight className="w-4 h-4" /></button>
@@ -151,9 +151,9 @@ export default function PlanningApp({ session, onMenu, onToast }) {
               <div className="first-letter:uppercase">{auMois ? titreMois : `Du ${dateCourte(jours[0])} au ${dateLongue(jours[6])}`}</div>
               {["general", "site"].includes(v.onglet) && (
                 <div className="mt-1 inline-flex gap-0.5 rounded-lg bg-white/15 p-0.5 text-xs">
-                  <button onClick={() => { const l = lundiDe(v.mois === auj.slice(0, 7) ? auj : `${v.mois}-01`); maj({ mode: "semaine", lundi: l, mois: ajouterJours(l, 3).slice(0, 7) }); }} className={`rounded-md px-2.5 py-0.5 font-black ${v.mode === "semaine" ? "bg-white text-ls-blue-800 shadow" : "text-white/80"}`}>Semaine</button>
-                  <button onClick={() => maj({ mode: "mois" })} className={`rounded-md px-2.5 py-0.5 font-black ${v.mode === "mois" ? "bg-white text-ls-blue-800 shadow" : "text-white/80"}`}>Mois</button>
-                  <button onClick={() => maj({ lundi: lundiDe(auj), mois: auj.slice(0, 7), jour: auj })} className="rounded-md px-2.5 py-0.5 font-black text-white/80">Aujourd'hui</button>
+                  <button onClick={() => { const l = lundiDe(v.mois === auj.slice(0, 7) ? auj : `${v.mois}-01`); maj({ mode: "semaine", lundi: l, mois: ajouterJours(l, 3).slice(0, 7) }); }} className={`rounded-xl px-2.5 py-0.5 font-black ${v.mode === "semaine" ? "bg-white text-ls-blue-800 shadow" : "text-white/80"}`}>Semaine</button>
+                  <button onClick={() => maj({ mode: "mois" })} className={`rounded-xl px-2.5 py-0.5 font-black ${v.mode === "mois" ? "bg-white text-ls-blue-800 shadow" : "text-white/80"}`}>Mois</button>
+                  <button onClick={() => maj({ lundi: lundiDe(auj), mois: auj.slice(0, 7), jour: auj })} className="rounded-xl px-2.5 py-0.5 font-black text-white/80">Aujourd'hui</button>
                 </div>
               )}
             </div>
@@ -257,7 +257,7 @@ function OngletPersonnel({ docs, cfg, personnes, listePersonnel, comptes, sites,
       {rubrique === "terrain" && (
         <div className="flex gap-1.5">
           {Object.entries(SITUATIONS_PLANNING).map(([k, l]) => (
-            <button key={k} onClick={() => setSituation(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 inline-flex items-center gap-1 shadow-sm ${situation === k ? (k === "activite" ? "bg-emerald-700 border-emerald-700 text-white" : "bg-slate-600 border-slate-600 text-white") : "bg-white border-slate-200 text-slate-700"}`}>{k === "activite" ? <HardHat className="w-3.5 h-3.5" /> : <Coffee className="w-3.5 h-3.5" />}{l} ({compte("terrain", k)})</button>
+            <button key={k} onClick={() => setSituation(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 inline-flex items-center gap-1 shadow-sm ${situation === k ? (k === "activite" ? "bg-gradient-to-r from-emerald-600 to-emerald-500 border-emerald-700 text-white" : "bg-slate-600 border-slate-600 text-white") : "bg-white border-slate-200 text-slate-700"}`}>{k === "activite" ? <HardHat className="w-3.5 h-3.5" /> : <Coffee className="w-3.5 h-3.5" />}{l} ({compte("terrain", k)})</button>
           ))}
         </div>
       )}
@@ -374,7 +374,7 @@ function FichePlanning({ d, gere, sites, onToast, onClose }) {
         {!retrait ? <button onClick={() => setRetrait(true)} className="mb-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-red-50 text-red-700 text-xs font-bold"><Trash2 className="w-3.5 h-3.5" /> Retirer du planning</button> : (
           <div className="rounded-2xl border-2 border-red-200 bg-red-50 p-3 mb-2">
             <Champ label="Motif du retrait" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
-            <button disabled={envoi || motif.trim().length < 4} onClick={() => lancer("retirerPlanning", { motif }, `${d.nom} retiré(e) du planning`)} className="w-full py-2.5 rounded-xl bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" /> Retirer</button>
+            <button disabled={envoi || motif.trim().length < 4} onClick={() => lancer("retirerPlanning", { motif }, `${d.nom} retiré(e) du planning`)} className="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" /> Retirer</button>
           </div>
         )}
       </>)}

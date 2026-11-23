@@ -312,9 +312,9 @@ function DetailSite({ site, parc, session, cfgOps, entries, onToast, onOuvrirEnt
             )}
             {(saisie || (estIndisponible(m.etat) && exigeAttestations(m)) || peutSortir) && (
               <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100">
-                {saisie && <button onClick={() => setChanger(m)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200"><RefreshCw className="w-3.5 h-3.5" />Changer l'état</button>}
-                {estIndisponible(m.etat) && exigeAttestations(m) && <button onClick={() => setAttester(m)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"><BadgeCheck className="w-3.5 h-3.5" />Attester la remise en service</button>}
-                {peutSortir && <button onClick={() => setSortir(m)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-300 text-red-700 text-xs font-bold hover:bg-red-50"><LogOut className="w-3.5 h-3.5" />Sortir du site</button>}
+                {saisie && <button onClick={() => setChanger(m)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200"><RefreshCw className="w-3.5 h-3.5" />Changer l'état</button>}
+                {estIndisponible(m.etat) && exigeAttestations(m) && <button onClick={() => setAttester(m)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-xs font-bold hover:from-emerald-700"><BadgeCheck className="w-3.5 h-3.5" />Attester la remise en service</button>}
+                {peutSortir && <button onClick={() => setSortir(m)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-red-300 text-red-700 text-xs font-bold hover:bg-red-50"><LogOut className="w-3.5 h-3.5" />Sortir du site</button>}
               </div>
             )}
           </div>
@@ -342,7 +342,7 @@ function FenetreSortie({ m, site, onToast, onClose }) {
       <ChampI label="Motif" requis className="mb-3"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder="ex. pas sur ce site, rattaché par erreur à une panne" /></ChampI>
       <button disabled={motif.trim().length < 4 || envoi}
         onClick={async () => { setEnvoi(true); if (await lancer(onToast, "sortirMaterielDuSite", { immat: m.immat, motif }, `${m.immat} sorti de ${site}`)) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}{envoi ? "Envoi…" : "Sortir du site"}</button>
+        className="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}{envoi ? "Envoi…" : "Sortir du site"}</button>
     </Fenetre>
   );
 }
@@ -403,7 +403,7 @@ function FenetreRetour({ m, session, cfgOps, onToast, onClose }) {
         <ChampI label="Essai ou contrôle réalisé" requis Icone={ListChecks} teinte="sarcelle"><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></ChampI>
         <button disabled={note.trim().length < 3 || envoi}
           onClick={async () => { setEnvoi(true); const r = await lancer(onToast, "attesterRemiseEnService", { immat: m.immat, role, note }); if (r) { onToast(r.termine ? "✅ Remis en service" : "✅ Attestation enregistrée : en attente de la seconde"); onClose(); } else setEnvoi(false); }}
-          className="w-full py-3 rounded-xl bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <BadgeCheck className="w-4 h-4" />}{envoi ? "Envoi…" : "Attester"}</button>
+          className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <BadgeCheck className="w-4 h-4" />}{envoi ? "Envoi…" : "Attester"}</button>
       </div>)}
     </Fenetre>
   );
@@ -507,7 +507,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
           <div className="space-y-1.5 mt-2">
             <div className="flex gap-2">
               <Select value={ajout} onChange={(e) => setAjout(e.target.value)} className={classeChamp}><option value="">Ajouter un matériel au site…</option>{ENGINS.filter((e) => e.famille !== "ATTELAGES" && !duSite.some((m) => m.cle === cleMateriel(e.id))).map((e) => <option key={e.id} value={e.id}>{e.id} — {e.marque}</option>)}</Select>
-              <button onClick={ajouterCamion} disabled={!ajout} aria-label="Ajouter ce matériel" className="px-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white shrink-0"><Plus className="w-4 h-4" /></button>
+              <button onClick={ajouterCamion} disabled={!ajout} aria-label="Ajouter ce matériel" className="px-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white shrink-0"><Plus className="w-4 h-4" /></button>
             </div>
             <p className="text-[11px] text-slate-500">Un matériel déjà affecté à un autre site est refusé (affectation exclusive, en rouge) : faire d'abord le transfert. Départ, retour HORS SITE et retrait se font dans Opérations &gt; Personnel &gt; Affectations, avec motif.</p>
           </div>
@@ -521,7 +521,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
               <div className="flex items-center gap-2">
                 <span className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${p.presence === "present" ? "bg-emerald-100 text-emerald-700" : p.presence === "absent" ? "bg-red-100 text-red-700" : "bg-slate-200 text-slate-600"}`}>{initiales(p.nom)}</span>
                 <span className="flex-1 min-w-0 text-xs"><b className="block text-slate-800 break-words leading-tight">{p.nom}</b><span className="text-slate-500">{p.fonction}</span></span>
-                <button onClick={() => maj({ equipe: etat.equipe.filter((_, j) => j !== i), equipeConfirmee: false })} aria-label="Retirer" className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button>
+                <button onClick={() => maj({ equipe: etat.equipe.filter((_, j) => j !== i), equipeConfirmee: false })} aria-label="Retirer" className="p-1.5 rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button>
               </div>
               <div className="grid grid-cols-3 gap-1.5 text-xs">
                 <Select value={p.presence} onChange={(e) => maj({ equipe: etat.equipe.map((x, j) => (j === i ? { ...x, presence: e.target.value } : x)), equipeConfirmee: false })} className={`${classeChamp} !py-1.5`} aria-label="Présence">
@@ -551,9 +551,9 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
             <div className="flex items-center gap-2 text-xs">
               <span className="flex-1 text-slate-600 font-semibold">Même état aujourd'hui ?</span>
               <button onClick={() => majLigne(l.immat, { confirme: true })}
-                className={`px-3 py-1.5 rounded-xl font-bold border-2 flex items-center gap-1 ${l.confirme === true ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-200 text-slate-700"}`}><Check className="w-3.5 h-3.5" />Oui</button>
+                className={`px-3 py-1.5 rounded-xl font-bold border-2 flex items-center gap-1 ${l.confirme === true ? "bg-gradient-to-r from-emerald-600 to-emerald-500 border-emerald-600 text-white" : "bg-white border-slate-200 text-slate-700"}`}><Check className="w-3.5 h-3.5" />Oui</button>
               <button onClick={() => majLigne(l.immat, { confirme: false })}
-                className={`px-3 py-1.5 rounded-xl font-bold border-2 flex items-center gap-1 ${l.confirme === false ? "bg-amber-500 border-amber-500 text-white" : "bg-white border-slate-200 text-slate-700"}`}><X className="w-3.5 h-3.5" />Non</button>
+                className={`px-3 py-1.5 rounded-xl font-bold border-2 flex items-center gap-1 ${l.confirme === false ? "bg-gradient-to-r from-amber-500 to-amber-400 border-amber-500 text-white" : "bg-white border-slate-200 text-slate-700"}`}><X className="w-3.5 h-3.5" />Non</button>
             </div>
             {l.confirme === false && (() => {
               const k = l.immat;
@@ -588,7 +588,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
       {panneACompleter && (
         <Fenetre titre="Panne enregistrée" onClose={() => { setPanneACompleter(null); onBack(); }}>
           <p className="text-sm mb-3">La panne de <b>{panneACompleter.immat}</b> est enregistrée et le matériel est indisponible. Voulez-vous compléter officiellement la fiche de panne maintenant ?</p>
-          <button onClick={() => { const p = panneACompleter; setPanneACompleter(null); onPanneCreee?.(p.id); }} className="w-full py-3 rounded-xl bg-red-600 text-white font-bold text-sm mb-2 flex items-center justify-center gap-2"><Stethoscope className="w-4 h-4" />Oui, compléter</button>
+          <button onClick={() => { const p = panneACompleter; setPanneACompleter(null); onPanneCreee?.(p.id); }} className="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white font-bold text-sm mb-2 flex items-center justify-center gap-2"><Stethoscope className="w-4 h-4" />Oui, compléter</button>
           <button onClick={() => { setPanneACompleter(null); onBack(); }} className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Plus tard (« diagnostic à compléter »)</button>
         </Fenetre>
       )}
@@ -635,7 +635,7 @@ export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onDeman
         </div>
       </Bloc>
       </div>)}
-      {onDemanderPieces && <button onClick={() => onDemanderPieces(entree)} className="w-full mb-2 py-2.5 rounded-xl bg-purple-700 text-white font-bold text-sm flex items-center justify-center gap-2"><ShoppingCart className="w-4 h-4" />Demande d'achat pour cette {entree.type === "panne" ? "panne" : "intervention"}</button>}
+      {onDemanderPieces && <button onClick={() => onDemanderPieces(entree)} className="w-full mb-2 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-purple-500 text-white font-bold text-sm flex items-center justify-center gap-2"><ShoppingCart className="w-4 h-4" />Demande d'achat pour cette {entree.type === "panne" ? "panne" : "intervention"}</button>}
       {entree.type === "panne" && <button disabled={envoi} onClick={async () => { setEnvoi(true); const ok = await onEnregistrer({ ...entree, ...v, diagnostic_a_completer: !diagnosticComplet(v) }); setEnvoi(false); if (ok) onClose(); }}
         className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer la fiche"}</button>}
     </Fenetre>

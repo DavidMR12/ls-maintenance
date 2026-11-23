@@ -603,7 +603,7 @@ function FenetreAction({ action, d, config, utilisateur, onToast, onClose }) {
       )}
       <div className="flex gap-2 pt-1">
         <button onClick={confirmer} disabled={!!enCours}
-          className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl font-black text-white shadow-md disabled:opacity-50 bg-gradient-to-r ${action === "refuser" || action === "annuler" || action === "refusPaiement" ? "from-red-600 to-red-500" : action === "infos" || action === "repondre" ? "from-purple-700 to-purple-500" : "from-emerald-600 to-emerald-500"}`}>
+          className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl font-black text-white shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none bg-gradient-to-r ${action === "refuser" || action === "annuler" || action === "refusPaiement" ? "from-red-600 to-red-500" : action === "infos" || action === "repondre" ? "from-purple-700 to-purple-500" : "from-emerald-600 to-emerald-500"}`}>
           {(() => { const I = enCours ? Loader2 : { refuser: X, refusPaiement: X, annuler: Ban, infos: Send, repondre: Send, payer: Wallet, acompte: Wallet }[action] || Check; return <I className={`w-5 h-5 ${enCours ? "animate-spin" : ""}`} />; })()}
           {{ valider: "Valider", validerPdr: "Valider", refuser: "Refuser", refusPaiement: "Refuser le paiement", payer: "Confirmer le paiement", acompte: "Enregistrer l'acompte", recuPaiement: "Enregistrer le reçu", justificatif: "Enregistrer la pièce", annuler: "Annuler la demande", infos: "Envoyer la demande", repondre: "Envoyer la réponse" }[action] || "Confirmer"}
         </button>

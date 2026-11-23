@@ -25,7 +25,7 @@ export async function lancer(onToast, type, data, message) {
 
 export const Bouton = ({ children, onClick, gris, rouge, disabled }) => (
   <button onClick={onClick} disabled={disabled}
-    className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-40 shadow-sm transition ${rouge ? "bg-red-600 text-white hover:bg-red-700" : gris ? "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50" : "bg-ls-blue-700 text-white hover:bg-ls-blue-800"}`}>{children}</button>
+    className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none shadow-sm transition ${rouge ? "bg-gradient-to-r from-red-600 to-red-500 text-white hover:from-red-700" : gris ? "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50" : "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white hover:from-ls-blue-800"}`}>{children}</button>
 );
 
 // Icône et teinte des cartes du module, devinées d'après le titre (v306, présentation seule)
@@ -53,7 +53,7 @@ export function CarteOps({ titre, Icone, teinte, classe, ...autres }) {
 /** Gros bouton de validation (bas de formulaire ou de fenêtre) */
 export const BoutonValider = ({ children, onClick, disabled, envoi, couleur = "bleu", className = "" }) => (
   <button onClick={onClick} disabled={disabled}
-    className={`w-full py-3 rounded-xl disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm ${couleur === "rouge" ? "bg-red-600" : couleur === "vert" ? "bg-emerald-600" : "bg-ls-blue-700"} ${className}`}>
+    className={`w-full py-3 rounded-xl disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm ${couleur === "rouge" ? "bg-gradient-to-r from-red-600 to-red-500" : couleur === "vert" ? "bg-gradient-to-r from-emerald-600 to-emerald-500" : "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500"} ${className}`}>
     {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{children}
   </button>
 );

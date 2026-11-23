@@ -179,9 +179,9 @@ function ActionsTache({ t, onAgir, onBloquer, onRapport }) {
   const cl = "inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold shadow-sm";
   return (
     <div className="flex flex-wrap gap-2 pt-1">
-      {["affectee", "bloquee"].includes(t.etat) && <button onClick={() => onAgir(t, "prendre")} className={`${cl} bg-ls-blue-700 text-white`}><Check className="w-3.5 h-3.5" /> {t.etat === "bloquee" ? "Reprendre" : "Je prends en charge"}</button>}
+      {["affectee", "bloquee"].includes(t.etat) && <button onClick={() => onAgir(t, "prendre")} className={`${cl} bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white`}><Check className="w-3.5 h-3.5" /> {t.etat === "bloquee" ? "Reprendre" : "Je prends en charge"}</button>}
       {["affectee", "prise"].includes(t.etat) && <button onClick={() => onBloquer(t)} className={`${cl} bg-slate-100 text-slate-700`}><AlertTriangle className="w-3.5 h-3.5" /> Signaler un blocage</button>}
-      {t.etat === "prise" && <button onClick={() => onRapport(t)} className={`${cl} bg-emerald-600 text-white`}><Play className="w-3.5 h-3.5" /> Faire le rapport</button>}
+      {t.etat === "prise" && <button onClick={() => onRapport(t)} className={`${cl} bg-gradient-to-r from-emerald-600 to-emerald-500 text-white`}><Play className="w-3.5 h-3.5" /> Faire le rapport</button>}
     </div>
   );
 }

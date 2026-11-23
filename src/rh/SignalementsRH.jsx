@@ -333,12 +333,12 @@ function FicheSignalement({ s, cous, onToast, onClose, onCourrier }) {
         <div className="grid grid-cols-2 gap-2">
           {s.statut === "recu" && <button disabled={envoi} onClick={() => agir("prendre", "Pris en charge")} className="py-2.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm font-bold text-sm">Prendre en charge</button>}
           <button disabled={envoi || note.trim().length < 4} onClick={() => agir("noter", "Note ajoutée")} className="py-2.5 rounded-full bg-slate-100 disabled:opacity-50 font-bold text-sm">Ajouter la note</button>
-          <button disabled={envoi || note.trim().length < 4} onClick={() => agir("clore", "Signalement clos")} className="py-2.5 rounded-lg bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm">Clore avec cette décision</button>
+          <button disabled={envoi || note.trim().length < 4} onClick={() => agir("clore", "Signalement clos")} className="py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm">Clore avec cette décision</button>
         </div>
         {s.sorte === "signalement" && !s.courrierId && (
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => onCourrier("explication", s)} className="py-2.5 rounded-lg border-2 border-ls-blue-700 text-ls-blue-700 font-bold text-xs">Établir une demande d'explication</button>
-            <button onClick={() => onCourrier("avertissement", s)} className="py-2.5 rounded-lg border-2 border-red-700 text-red-700 font-bold text-xs">Établir une lettre d'avertissement</button>
+            <button onClick={() => onCourrier("explication", s)} className="py-2.5 rounded-xl border-2 border-ls-blue-700 text-ls-blue-700 font-bold text-xs">Établir une demande d'explication</button>
+            <button onClick={() => onCourrier("avertissement", s)} className="py-2.5 rounded-xl border-2 border-red-700 text-red-700 font-bold text-xs">Établir une lettre d'avertissement</button>
           </div>
         )}
         {s.sorte === "maladie" && <p className="text-[11px] text-slate-500">Le congé maladie (certificat) s'enregistre ensuite dans l'onglet Congés.</p>}
@@ -373,11 +373,11 @@ function FicheCourrier({ c, onToast, onClose, onSanction }) {
         <Champ label={c.sorte === "explication" && !c.reponse ? "Réponse de l'agent / note" : "Note"}><textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>
         <PiecesJointes pieces={doc} setPieces={setDoc} max={1} onToast={onToast} libelle="Document (réponse écrite, courrier signé)" />
         <div className="grid grid-cols-3 gap-2">
-          <button disabled={envoi || (note.trim().length < 4 && !doc.length)} onClick={() => agir("repondre", "Réponse enregistrée")} className="py-2.5 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-xs">Enregistrer la réponse</button>
+          <button disabled={envoi || (note.trim().length < 4 && !doc.length)} onClick={() => agir("repondre", "Réponse enregistrée")} className="py-2.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-xs">Enregistrer la réponse</button>
           {c.statut !== "close" && <button disabled={envoi} onClick={() => agir("classer", "Courrier classé")} className="py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold shadow-sm font-bold text-xs">Classer</button>}
           <button disabled={envoi || note.trim().length < 4} onClick={() => agir("annuler", "Courrier annulé")} className="py-2.5 rounded-full bg-slate-100 disabled:opacity-50 text-red-700 font-bold text-xs">Annuler (motif)</button>
         </div>
-        {onSanction && <button onClick={() => onSanction(c)} className="w-full py-2.5 rounded-lg border-2 border-red-700 text-red-700 font-bold text-xs flex items-center justify-center gap-1.5"><Gavel className="w-4 h-4" /> Proposer une sanction à la Direction</button>}
+        {onSanction && <button onClick={() => onSanction(c)} className="w-full py-2.5 rounded-xl border-2 border-red-700 text-red-700 font-bold text-xs flex items-center justify-center gap-1.5"><Gavel className="w-4 h-4" /> Proposer une sanction à la Direction</button>}
       </>)}
     </Fenetre>
   );
@@ -490,7 +490,7 @@ function FicheSanction({ s, session, cous, onToast, onClose }) {
       {decide && (
         <div className="grid grid-cols-2 gap-2">
           <button disabled={envoi} onClick={() => agir("deciderSanctionRH", { decision: "valider" }, "Sanction validée : en exécution")} className="py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold shadow-sm text-sm">Valider</button>
-          <button disabled={envoi || note.trim().length < 4} onClick={() => agir("deciderSanctionRH", { decision: "refuser" }, "Sanction refusée")} className="py-2.5 rounded-full bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm">Refuser (motif)</button>
+          <button disabled={envoi || note.trim().length < 4} onClick={() => agir("deciderSanctionRH", { decision: "refuser" }, "Sanction refusée")} className="py-2.5 rounded-full bg-gradient-to-r from-red-600 to-red-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm">Refuser (motif)</button>
         </div>
       )}
       {annulable && <button disabled={envoi || note.trim().length < 4} onClick={() => agir("annulerSanctionRH", {}, "Sanction annulée")} className="w-full py-2.5 rounded-full bg-slate-100 disabled:opacity-50 text-red-700 font-bold text-xs">Annuler la sanction (motif)</button>}

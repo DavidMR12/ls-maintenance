@@ -71,7 +71,7 @@ export default function SyntheseNotifications({ session, onToast, onClose }) {
           <div className="text-[11px] opacity-90">{toutes ? "Toute l'entreprise (Direction)" : "Mes notifications"}</div>
         </div>
         {liste && <span className="px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-black whitespace-nowrap">{aMoi.length} à lire</span>}
-        <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/15" aria-label="Fermer"><X className="w-5 h-5" /></button>
+        <button onClick={onClose} className="p-2 rounded-xl hover:bg-white/15" aria-label="Fermer"><X className="w-5 h-5" /></button>
       </div>
       <div className="max-w-3xl mx-auto p-4 space-y-3">
         {direction && (

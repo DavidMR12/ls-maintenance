@@ -86,7 +86,7 @@ export function Rapports({ u, cfg, contextes, ecriture, actives, convois, equipe
           <RenduContenu contenu={rapport.contenu} />
           {responsable && lecture !== "lu" && (
             <button onClick={() => lancer(onToast, "attesterLecture", { id: rapport.id, version: rapport.version }, `Lecture attestée — ${contexte}, version ${rapport.version}`)}
-              className="w-full py-3 rounded-xl bg-emerald-600 text-white font-black text-sm flex items-center justify-center gap-2">
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-black text-sm flex items-center justify-center gap-2">
               <FileCheck2 className="w-5 h-5" /> J'AI LU ET PRIS CONNAISSANCE (version {rapport.version})
             </button>
           )}

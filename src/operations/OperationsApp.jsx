@@ -368,7 +368,7 @@ function FormPre({ contextes, personnes, actives, onToast, onFin }) {
       <p className="text-xs text-slate-600 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">Pré-enregistré ne veut pas dire arrivé : c'est le superviseur du site d'accueil qui confirme l'arrivée réelle.</p>
       <div className="grid grid-cols-2 gap-2">
         <button onClick={onFin} className="py-3 rounded-xl bg-slate-100 font-bold text-slate-700 text-sm">Annuler</button>
-        <button disabled={!p.cle || !p.destination || envoi} onClick={envoyer} className="py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        <button disabled={!p.cle || !p.destination || envoi} onClick={envoyer} className="py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm shadow-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
       </div>
     </Carte>
   );
@@ -482,8 +482,8 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
         {ici.filter((a) => a.type === "personne").map((a) => (
           <LigneRessource key={a.cle} carte a={a} jours={joursDeSejour(a.depuis)}
             actions={<>
-              {estDirectionOps(u) && <button onClick={() => setAction({ sorte: "date", a })} title="Corriger la date d'arrivée (Direction)" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 text-xs font-bold">📅</button>}
-              {peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>}
+              {estDirectionOps(u) && <button onClick={() => setAction({ sorte: "date", a })} title="Corriger la date d'arrivée (Direction)" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 text-xs font-bold">📅</button>}
+              {peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>}
             </>} />
         ))}
         {!ici.some((a) => a.type === "personne") && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Personne d'affecté.</p>}
@@ -492,7 +492,7 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
         <p className="text-[11px] text-slate-500 mb-1">Formation du 19/10/2026 : les Opérations déclarent ici tous les camions et engins présents sur le site (sous-traitants compris) ; la Maintenance compte le parc du site à partir de cette liste.</p>
         {ici.filter((a) => a.type === "vehicule").map((a) => (
           <LigneRessource key={a.cle} carte a={a}
-            actions={peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>} />
+            actions={peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>} />
         ))}
         {!ici.some((a) => a.type === "vehicule") && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun véhicule.</p>}
       </Carte>
@@ -702,8 +702,8 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
           <div key={s.uid} className="text-sm rounded-xl border border-slate-200 bg-white px-2.5 py-2 flex items-center gap-2">
             <span className="w-8 h-8 rounded-full bg-ls-blue-100 text-ls-blue-700 flex items-center justify-center text-[10px] font-black shrink-0">{initiales(s.nom)}</span>
             <span className="flex-1 min-w-0"><b>{s.nom}</b> · {s.sites.join(", ") || <span className="text-amber-700">consultation (aucun site)</span>}{s.horsSite ? " · Hors site" : ""}</span>
-            <button onClick={() => setQui(s.uid)} className="px-2 py-1 rounded-lg bg-ls-blue-50 text-xs font-bold text-ls-blue-700">Sites</button>
-            <button onClick={() => retirerSup(s.uid)} className="px-2 py-1 rounded-lg bg-red-50 text-xs font-bold text-red-600">Retirer</button>
+            <button onClick={() => setQui(s.uid)} className="px-2 py-1 rounded-xl bg-ls-blue-50 text-xs font-bold text-ls-blue-700">Sites</button>
+            <button onClick={() => retirerSup(s.uid)} className="px-2 py-1 rounded-xl bg-red-50 text-xs font-bold text-red-600">Retirer</button>
           </div>
         ))}
         <Champ label="Ajouter ou modifier un superviseur">
@@ -714,8 +714,8 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-600">Sites de {choisi.nom}</span>
               <span className="flex gap-1">
-                <button onClick={() => majSup(choisi, { sites: [...tousSites] })} className="px-2 py-1 rounded-md bg-ls-blue-700 text-white text-[11px] font-bold">Tous les sites</button>
-                <button onClick={() => majSup(choisi, { sites: [] })} className="px-2 py-1 rounded-md bg-slate-200 text-slate-700 text-[11px] font-bold">Aucun</button>
+                <button onClick={() => majSup(choisi, { sites: [...tousSites] })} className="px-2 py-1 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-[11px] font-bold">Tous les sites</button>
+                <button onClick={() => majSup(choisi, { sites: [] })} className="px-2 py-1 rounded-xl bg-slate-200 text-slate-700 text-[11px] font-bold">Aucun</button>
               </span>
             </div>
             <div className="grid grid-cols-2 gap-1 max-h-48 overflow-y-auto">
@@ -742,7 +742,7 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
           <div key={d.uid} className="text-sm rounded-xl border border-slate-200 bg-white px-2.5 py-2 flex items-center gap-2">
             <span className="w-8 h-8 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center text-[10px] font-black shrink-0">{initiales(d.nom)}</span>
             <span className="flex-1 min-w-0"><b>{d.nom}</b> · {(d.sites || []).join(", ") || "aucun site"}</span>
-            <button onClick={() => setC((v) => ({ ...v, dispatcheurs: v.dispatcheurs.filter((y) => y.uid !== d.uid) }))} className="px-2 py-1 rounded-lg bg-red-50 text-xs font-bold text-red-600">Retirer</button>
+            <button onClick={() => setC((v) => ({ ...v, dispatcheurs: v.dispatcheurs.filter((y) => y.uid !== d.uid) }))} className="px-2 py-1 rounded-xl bg-red-50 text-xs font-bold text-red-600">Retirer</button>
           </div>
         ))}
         <Select value="" onChange={(e) => { const x = comptes.find((y) => y.uid === e.target.value); if (x) setC((v) => ({ ...v, dispatcheurs: [...(v.dispatcheurs || []).filter((y) => y.uid !== x.uid), { uid: x.uid, nom: x.nom, sites: [...(v.sitesConvoi || ["Tongon"])] }] })); }} className={classeChamp}>

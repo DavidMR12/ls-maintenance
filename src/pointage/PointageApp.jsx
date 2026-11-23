@@ -245,7 +245,7 @@ function MaJournee({ session, config, sites, onToast }) {
           <Bell className="w-5 h-5 text-ls-blue-700 shrink-0 mt-0.5" />
           <div className="flex-1 space-y-2">
             <p className="text-sm text-ls-blue-900">Recevez les rappels de pointage sur ce téléphone : le matin à {debut} et le soir à {soir}.</p>
-            <button onClick={activer} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-sm font-bold">Activer les rappels</button>
+            <button onClick={activer} className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-sm font-bold">Activer les rappels</button>
           </div>
         </div>
       )}
@@ -269,7 +269,7 @@ function MaJournee({ session, config, sites, onToast }) {
         <FormSituation uid={session.uid} onToast={onToast} onFini={() => setModifier(false)} donnees={{ cle }} sites={sites} nomPlanning={session.nom}
           siteParDefaut={jour?.site || (rappro && !rappro.transit ? rappro.siteAffecte : "") || dernierSite(jours)} siteAffecte={rappro && !rappro.transit ? rappro.siteAffecte : ""} />
       ) : etat === "declaree" ? (
-        <button onClick={() => setModifier(true)} className="w-full py-2.5 rounded-lg border-2 border-slate-300 bg-white font-bold text-sm text-slate-700">
+        <button onClick={() => setModifier(true)} className="w-full py-2.5 rounded-xl border-2 border-slate-300 bg-white font-bold text-sm text-slate-700">
           Corriger ma déclaration
         </button>
       ) : null}
@@ -294,7 +294,7 @@ function MaJournee({ session, config, sites, onToast }) {
           {etatSoir !== "declaree" || modifierSoir ? (
             <FormFinDeJournee uid={session.uid} jour={jour} donnees={{ cle }} onToast={onToast} onFini={() => setModifierSoir(false)} />
           ) : (
-            <button onClick={() => setModifierSoir(true)} className="w-full py-2 rounded-lg border-2 border-slate-300 bg-white font-bold text-sm text-slate-700">Corriger ma fin de journée</button>
+            <button onClick={() => setModifierSoir(true)} className="w-full py-2 rounded-xl border-2 border-slate-300 bg-white font-bold text-sm text-slate-700">Corriger ma fin de journée</button>
           )}
         </Carte>
       )}
@@ -444,7 +444,7 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
         <MapPin className="w-3.5 h-3.5 shrink-0" /> {gps === undefined ? "Position en cours…" : gps ? `Position enregistrée (± ${Math.round(gps.precision || 0)} m)` : "Position non disponible (facultative)"}
       </p>
       <button onClick={envoyer} disabled={erreurs.length > 0 || !!envoi}
-        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:opacity-40 disabled:shadow-none">
+        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none disabled:shadow-none">
         {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Moon className="w-5 h-5" />} {envoi || (assiste ? `Pointer la fin de journée de ${nomPersonne}` : "Pointer ma fin de journée")}
       </button>
     </div>
@@ -498,8 +498,8 @@ function DernierReleve({ vehicule, saisie, peutCorriger, onToast }) {
             <input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. Compteur mal lu sur la photo" className={classeChamp} />
           </Champ>
           <div className="flex gap-2">
-            <button type="button" onClick={() => setCorriger(false)} className="flex-1 py-2 rounded-lg border border-slate-300 font-bold text-slate-700">Annuler</button>
-            <button type="button" onClick={valider} disabled={envoi} className="flex-1 py-2 rounded-lg bg-ls-orange-500 text-white font-black disabled:opacity-40">{envoi ? "…" : "Corriger le relevé"}</button>
+            <button type="button" onClick={() => setCorriger(false)} className="flex-1 py-2 rounded-xl border border-slate-300 font-bold text-slate-700">Annuler</button>
+            <button type="button" onClick={valider} disabled={envoi} className="flex-1 py-2 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">{envoi ? "…" : "Corriger le relevé"}</button>
           </div>
           <p className="text-[11px] text-slate-500">La journée du relevé est corrigée aussi ; l'ancienne valeur, votre nom et le motif restent dans l'historique.</p>
         </div>
@@ -648,7 +648,7 @@ export function FormSituation({ uid, donnees, assiste = false, nomPersonne = "",
       </p>
       {s && erreurs.length > 0 && <p className="text-xs font-bold text-red-700">{erreurs[0]}</p>}
       <button onClick={envoyer} disabled={!s || erreurs.length > 0 || !!envoi || sansLocalisation}
-        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:opacity-40 disabled:shadow-none">
+        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none disabled:shadow-none">
         {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} {envoi || "Enregistrer"}
       </button>
     </Carte>
@@ -736,7 +736,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
       {assistes.length > 0 && (
         <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex items-center gap-2">
           <span className="flex-1 min-w-0"><b>{assistes.length} pointage(s) assisté(s) à envoyer :</b> {assistes.map((e) => e.nomPersonne).join(", ")}</span>
-          <button onClick={envoyerAssistes} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-sm font-bold">Envoyer</button>
+          <button onClick={envoyerAssistes} className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-sm font-bold">Envoyer</button>
         </div>
       )}
       {alertes.length > 0 && (
@@ -781,7 +781,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
               <li key={j.id} className="py-2 flex items-center justify-between gap-2 text-sm">
                 <span className="min-w-0"><b>{j.nom}</b> <span className="block text-xs text-slate-500">{resumeJour(j)}{j.site ? ` · ${j.site}` : ""}</span></span>
                 <button onClick={() => setAssisteSoir({ m: nomDe.get(j.cle) || { cle: j.cle, nom: j.nom }, j, veille: true })}
-                  className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Fermer</button>
+                  className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-4 h-4" /> Fermer</button>
               </li>
             ))}
           </ul>
@@ -929,7 +929,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
                   {soirAttendu(j) && j.soir?.etat !== "declaree" && (!passe || fermerVeille) && (
                     <button onClick={() => setAssisteSoir({ m, j, veille: passe })} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold"><Moon className="w-4 h-4" /> Fin de journée pour lui / elle</button>
                   )}
-                  {peutDecider && <button onClick={() => decider(j, "valider")} className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm"><Check className="w-4 h-4" /> Confirmer</button>}
+                  {peutDecider && <button onClick={() => decider(j, "valider")} className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 text-white text-xs font-black shadow-sm"><Check className="w-4 h-4" /> Confirmer</button>}
                   {peutDecider && <button onClick={() => setRetour(j)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border-2 border-red-200 hover:bg-red-50 text-red-700 text-xs font-bold"><Undo2 className="w-4 h-4" /> Retourner</button>}
                 </div>}
               </li>
@@ -1019,7 +1019,7 @@ function FenetreCorrection({ j, sites, onClose, onToast }) {
         </div>}
         {c.erreurs.length > 0 && <p className="text-xs font-bold text-red-700">{c.erreurs[0]}</p>}
         <button onClick={enregistrer} disabled={envoi || c.erreurs.length > 0 || f.motif.trim().length < 4}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-gradient-to-r from-violet-700 to-violet-500 text-white text-sm font-black shadow-md disabled:opacity-50">
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-gradient-to-r from-violet-700 to-violet-500 text-white text-sm font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
           {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Enregistrer la modification
         </button>
       </div>
@@ -1046,7 +1046,7 @@ function FenetreSuppression({ j, onClose, onToast }) {
           <input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. Pointage en double, mauvaise personne" className={classeChamp} />
         </Champ>
         <button onClick={supprimer} disabled={envoi || motif.trim().length < 4}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-gradient-to-r from-red-700 to-red-500 text-white text-sm font-black shadow-md disabled:opacity-50">
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-gradient-to-r from-red-700 to-red-500 text-white text-sm font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
           {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Supprimer le pointage
         </button>
       </div>
@@ -1062,7 +1062,7 @@ function FenetreRetour({ j, onClose, onRetourner }) {
         <input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. Photo illisible, mauvais camion" className={classeChamp} />
       </Champ>
       <button onClick={() => onRetourner(motif)} disabled={motif.trim().length < 4}
-        className="w-full py-3 rounded-xl bg-red-600 text-white font-black disabled:opacity-40">Retourner pour correction</button>
+        className="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white font-black disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">Retourner pour correction</button>
     </Fenetre>
   );
 }
@@ -1182,7 +1182,7 @@ function Reglages({ config, participants, attendus, onToast }) {
       </Carte>
 
       <div className="sticky bottom-20 z-20">
-        <button onClick={enregistrerConfig} disabled={enCours} className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 disabled:opacity-50">
+        <button onClick={enregistrerConfig} disabled={enCours} className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
           {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {enCours ? "Enregistrement…" : "Enregistrer les réglages"}
         </button>
       </div>

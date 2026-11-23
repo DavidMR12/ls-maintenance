@@ -48,7 +48,7 @@ export default function AvisRefus({ message, onClose }) {
           )}
         </div>
         <div className="px-4 pb-4">
-          <button ref={bouton} onClick={onClose} className="w-full py-3 rounded-xl bg-slate-900 text-white font-black">J'ai compris</button>
+          <button ref={bouton} onClick={onClose} className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-black">J'ai compris</button>
         </div>
       </div>
     </div>

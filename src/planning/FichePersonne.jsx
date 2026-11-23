@@ -164,7 +164,7 @@ function SynthesePaie({ mois, gere, onExporter, onToast }) {
         {gere && !refus && (
           <>
             {syn && <input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Motif du nouvel arrêt" className="flex-1 min-w-[10rem] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-sm focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />}
-            <button disabled={envoi || (syn && motif.trim().length < 4)} onClick={arreter} className="px-3 py-2 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-black text-xs">{envoi ? "Arrêt…" : syn ? "Arrêter de nouveau" : "Arrêter la synthèse maintenant"}</button>
+            <button disabled={envoi || (syn && motif.trim().length < 4)} onClick={arreter} className="px-3 py-2 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-xs">{envoi ? "Arrêt…" : syn ? "Arrêter de nouveau" : "Arrêter la synthèse maintenant"}</button>
           </>
         )}
       </div>

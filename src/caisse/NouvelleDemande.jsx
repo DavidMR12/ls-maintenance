@@ -221,7 +221,7 @@ function EnteteLigne({ n, titre, sous, montant, complet, onRetirer }) {
         </div>
       </div>
       <span className="shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-black whitespace-nowrap">{formatF(Number(montant) || 0)}</span>
-      <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0"><Trash2 className="w-4 h-4" /></button>
+      <button type="button" onClick={onRetirer} aria-label="Supprimer la ligne" className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0"><Trash2 className="w-4 h-4" /></button>
     </div>
   );
 }
@@ -677,7 +677,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             ) : sorte === "maintenance" ? (
               <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_12rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Vidange moteur)" className={`${classeSaisie} min-w-0`} />
-                <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 sm:order-last"><X className="w-4 h-4" /></button>
+                <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 sm:order-last"><X className="w-4 h-4" /></button>
                 <div className="col-span-2 sm:col-span-1 min-w-0"><SelectEngin valeur={l.engin} cas={OPTIONS_MAINTENANCE} onChange={(engin) => majLigne(i, { ...l, engin })} /></div>
                 <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
                   placeholder="Montant" className={`${classeSaisie} min-w-0 col-span-2 sm:col-span-1`} />
@@ -685,7 +685,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             ) : carburant ? (
               <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_14rem_7rem_auto] gap-2 items-center rounded-xl sm:rounded-none border-2 sm:border-0 border-slate-200 p-2 sm:p-0">
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Gasoil convoi Tongon)" className={`${classeSaisie} min-w-0`} />
-                <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 sm:order-last"><X className="w-4 h-4" /></button>
+                <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 sm:order-last"><X className="w-4 h-4" /></button>
                 <div className="col-span-2 sm:col-span-1 min-w-0"><SelectPersonne valeur={l.chauffeur || ""} personnes={chauffeurs} vide="Chauffeur bénéficiaire" onChange={(chauffeur) => majLigne(i, { ...l, chauffeur })} /></div>
                 <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
                   placeholder="Montant" className={`${classeSaisie} min-w-0 col-span-2 sm:col-span-1`} />
@@ -695,7 +695,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
                 <input value={l.lib} onChange={(e) => majLigne(i, { ...l, lib: e.target.value })} placeholder="Libellé (ex. Péage Yakro…)" className={`${classeSaisie} flex-1 min-w-0`} />
                 <input type="number" inputMode="numeric" min="0" step="1" value={l.mt} onChange={(e) => majLigne(i, { ...l, mt: e.target.value })}
                   placeholder="Montant" className={`${classeSaisie} w-28 shrink-0`} />
-                <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 shrink-0"><X className="w-4 h-4" /></button>
+                <button type="button" onClick={() => retirerLigne(i)} aria-label="Supprimer la ligne" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 shrink-0"><X className="w-4 h-4" /></button>
               </div>
             )))}
         </div>
@@ -807,7 +807,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
       <Section Icone={Camera} teinte="ciel" titre="Photos justificatives" sous="Devis, facture pro forma, bon de livraison, capture d’écran… Les photos sont réduites automatiquement.">
         <div className="grid grid-cols-3 gap-2">
           {anciennesPhotos.map((p) => (
-            <button key={p.id} type="button" onClick={() => setZoom(p.url)} className="relative aspect-square rounded-lg overflow-hidden bg-slate-100">
+            <button key={p.id} type="button" onClick={() => setZoom(p.url)} className="relative aspect-square rounded-xl overflow-hidden bg-slate-100">
               <img src={p.url} alt="" className="w-full h-full object-cover" />
               <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate">{p.label}</span>
             </button>
@@ -833,7 +833,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             <div className="bg-white w-full max-w-sm rounded-t-2xl sm:rounded-2xl p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
               <div className="font-black text-ls-blue-700">{choixSource}</div>
               <button type="button" onClick={() => { choisirPhoto(choixSource, camera); setChoixSource(null); }}
-                className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2"><Camera className="w-5 h-5" /> Prendre une photo</button>
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold flex items-center justify-center gap-2"><Camera className="w-5 h-5" /> Prendre une photo</button>
               <button type="button" onClick={() => { choisirPhoto(choixSource, fichier); setChoixSource(null); }}
                 className="w-full py-3 rounded-xl bg-slate-100 text-slate-800 font-bold flex items-center justify-center gap-2"><ImagePlus className="w-5 h-5" /> Choisir dans la galerie ou les fichiers</button>
               <button type="button" onClick={() => setChoixSource(null)} className="w-full py-2 text-sm text-slate-500">Annuler</button>
@@ -912,7 +912,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
               </div>
             ))}
           <button onClick={envoyer} disabled={nonInscrits.length > 0 || nonChauffeurs.length > 0 || (pointage && (!presences.pret || absents.length > 0)) || ctl.bloquant || horsCouloir || retard.length > 0 || !!envoi || !online}
-            className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:opacity-40 disabled:shadow-none">
+            className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none disabled:shadow-none">
             {envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
             {modif ? "Renvoyer la demande" : "Envoyer la demande"}
           </button>
@@ -973,7 +973,7 @@ function CarteProformas({ f, setF, total, online, onToast, onZoom }) {
               className="flex items-center gap-1.5 text-sm font-bold text-ls-blue-700 min-w-0">
               <FileText className="w-4 h-4 shrink-0" /> <span className="truncate">Proforma {i + 1}{p.nom ? ` · ${p.nom}` : ""}</span>
             </button>
-            <button type="button" onClick={() => retirer(i)} className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-white shrink-0">
+            <button type="button" onClick={() => retirer(i)} className="flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-bold text-slate-600 hover:bg-white shrink-0">
               <Trash2 className="w-3.5 h-3.5" /> Retirer
             </button>
           </div>
@@ -992,7 +992,7 @@ function CarteProformas({ f, setF, total, online, onToast, onZoom }) {
         </div>
       ))}
       <button type="button" onClick={() => entree.current?.click()} disabled={!!envoi || !online}
-        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 border-dashed border-ls-blue-300 text-ls-blue-700 font-bold text-sm disabled:opacity-50">
+        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-dashed border-ls-blue-300 text-ls-blue-700 font-bold text-sm disabled:opacity-50">
         {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} {envoi || "Ajouter une proforma"}
       </button>
       {!online && <p className="text-xs text-ls-orange-700 font-bold">Connexion Internet requise pour joindre une proforma.</p>}
@@ -1380,7 +1380,7 @@ function ChoixEngins({ valeurs, cas, onChange }) {
           <div className="p-2 border-t border-slate-200 flex gap-2">
             <input value={autre} onChange={(e) => setAutre(e.target.value)} placeholder="Autre engin (plaque)" autoCapitalize="characters"
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ajouterAutre(); } }} className={`${classeSaisie} flex-1 min-w-0`} />
-            <button type="button" onClick={ajouterAutre} className="px-3 rounded-lg bg-ls-blue-700 text-white font-bold text-sm shrink-0" aria-label="Ajouter"><Plus className="w-4 h-4" /></button>
+            <button type="button" onClick={ajouterAutre} className="px-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm shrink-0" aria-label="Ajouter"><Plus className="w-4 h-4" /></button>
           </div>
         </div>
       )}
@@ -1449,7 +1449,7 @@ function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, 
                 {g && <div className="text-[11px] font-black text-slate-400 mb-1">{g}</div>}
                 {opts.map((o) => (
                   <button key={o.valeur} type="button" onClick={() => choisir(o.valeur)}
-                    className={`w-full text-left px-2 py-1.5 rounded-lg text-sm hover:bg-ls-blue-50 ${o.valeur === valeur ? "bg-ls-blue-50 font-bold text-ls-blue-800" : "text-slate-800"}`}>
+                    className={`w-full text-left px-2 py-1.5 rounded-xl text-sm hover:bg-ls-blue-50 ${o.valeur === valeur ? "bg-ls-blue-50 font-bold text-ls-blue-800" : "text-slate-800"}`}>
                     <span className="font-medium">{o.libelle}</span>
                     {o.detail && <span className="text-xs text-slate-500"> · {o.detail}</span>}
                   </button>
@@ -1463,7 +1463,7 @@ function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, 
               autoCapitalize={majuscules ? "characters" : "words"}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); valider(); } }}
               className={`${classeSaisie} flex-1 min-w-0`} />
-            <button type="button" onClick={valider} className="px-3 rounded-lg bg-ls-blue-700 text-white font-bold text-sm shrink-0">OK</button>
+            <button type="button" onClick={valider} className="px-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm shrink-0">OK</button>
           </div>
         </div>
       )}
@@ -1514,8 +1514,8 @@ function ChoixBeneficiaires({ choisis, personnes, onChange }) {
                 className={`${classeChamp} pl-9`} />
             </div>
             <div className="flex gap-2 text-xs font-bold">
-              <button type="button" onClick={toutCocher} className="px-2.5 py-1.5 rounded-lg bg-ls-blue-50 text-ls-blue-700">Tout cocher{q ? " (résultats)" : ""}</button>
-              <button type="button" onClick={toutDecocher} className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700">Tout décocher</button>
+              <button type="button" onClick={toutCocher} className="px-2.5 py-1.5 rounded-xl bg-ls-blue-50 text-ls-blue-700">Tout cocher{q ? " (résultats)" : ""}</button>
+              <button type="button" onClick={toutDecocher} className="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700">Tout décocher</button>
             </div>
           </div>
           <div className="max-h-72 overflow-y-auto p-2 space-y-3">
@@ -1535,7 +1535,7 @@ function ChoixBeneficiaires({ choisis, personnes, onChange }) {
           <div className="p-2 border-t border-slate-200 flex gap-2">
             <input value={autre} onChange={(e) => setAutre(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ajouterAutre(); } }}
               placeholder="Autre personne (chauffeur…)" className={`${classeSaisie} flex-1 min-w-0`} />
-            <button type="button" onClick={ajouterAutre} className="px-3 rounded-lg bg-ls-blue-700 text-white font-bold text-sm shrink-0" aria-label="Ajouter"><Plus className="w-4 h-4" /></button>
+            <button type="button" onClick={ajouterAutre} className="px-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm shrink-0" aria-label="Ajouter"><Plus className="w-4 h-4" /></button>
           </div>
         </div>
       )}
@@ -1574,7 +1574,7 @@ function EditeurGroupe({ groupe, personnes, mobile, onChange }) {
           <div key={i} className="rounded-xl border-2 border-slate-200 p-2 space-y-1.5">
             <div className="flex gap-2">
               <div className="flex-1 min-w-0"><SelectPersonne valeur={p.nom} personnes={personnes} vide="Choisir la personne" onChange={(nom) => maj(i, { nom })} /></div>
-              <button type="button" onClick={() => onChange(groupe.filter((_, j) => j !== i))} aria-label="Retirer" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 shrink-0"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => onChange(groupe.filter((_, j) => j !== i))} aria-label="Retirer" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 shrink-0"><X className="w-4 h-4" /></button>
             </div>
             <div className="flex gap-2">
               <input type="tel" inputMode="numeric" value={p.wave} onChange={(e) => maj(i, { wave: e.target.value })}
@@ -1589,9 +1589,9 @@ function EditeurGroupe({ groupe, personnes, mobile, onChange }) {
 
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => ajouter([{ nom: "", wave: "", montant: "" }])}
-          className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une personne</button>
+          className="flex items-center gap-1 px-3 py-2 rounded-xl bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter une personne</button>
         <button type="button" onClick={() => setOuvert((o) => !o)}
-          className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Users className="w-4 h-4" /> Cocher dans le personnel</button>
+          className="flex items-center gap-1 px-3 py-2 rounded-xl bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Users className="w-4 h-4" /> Cocher dans le personnel</button>
       </div>
       {ouvert && (
         <ChoixBeneficiaires choisis={groupe.map((p) => p.nom).filter(Boolean)} personnes={personnes}
@@ -1608,14 +1608,14 @@ function EditeurGroupe({ groupe, personnes, mobile, onChange }) {
           placeholder={"Une personne par ligne : nom ; numéro ; montant\n(ou un copier-coller depuis Excel, ou seulement les numéros)"}
           className={`${classeChamp} font-mono text-xs`} />
         <button type="button" disabled={!rapide.trim()} onClick={() => { ajouter(lireSaisieRapide(rapide).map((p) => ({ ...p, montant: p.montant || montantCommun }))); setRapide(""); }}
-          className="px-3 py-1.5 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-xs">Ajouter ces lignes</button>
+          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-xs">Ajouter ces lignes</button>
       </div>
 
       <div className="flex items-center gap-2 text-xs">
         <span className="text-slate-600 shrink-0">Même montant pour tous :</span>
         <input type="number" inputMode="numeric" min="0" value={montantCommun} onChange={(e) => setMontantCommun(e.target.value)} placeholder="ex. 5000" className={`${classeSaisie} w-28`} />
         <button type="button" disabled={!montantCommun || !groupe.length} onClick={() => onChange(groupe.map((p) => ({ ...p, montant: montantCommun })))}
-          className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold disabled:opacity-40">Appliquer à tous</button>
+          className="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold disabled:opacity-40">Appliquer à tous</button>
       </div>
       <p className="text-sm font-bold text-ls-blue-800">{groupe.length} personne(s) · {formatF(total)}</p>
     </div>
@@ -1655,11 +1655,11 @@ function EditeurTrajets({ groupe, personnes, onChange }) {
               className={`${classeSaisie} w-full ${manque(p.montant)}`} />
           </Champ>
           <button type="button" onClick={() => onChange(lignes.filter((_, j) => j !== i))} aria-label="Retirer la ligne"
-            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 justify-self-end"><X className="w-4 h-4" /></button>
+            className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 justify-self-end"><X className="w-4 h-4" /></button>
         </div>
       ))}
       <button type="button" onClick={() => onChange([...lignes, { lib: "", nom: "", wave: "", montant: "" }])}
-        className="flex items-center gap-1 px-3 py-2 rounded-lg bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter un trajet</button>
+        className="flex items-center gap-1 px-3 py-2 rounded-xl bg-ls-blue-50 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter un trajet</button>
       <p className="text-sm font-bold text-ls-blue-800">{groupe.length} ligne(s) · {formatF(total)}</p>
     </div>
   );
@@ -1750,7 +1750,7 @@ function LignePiece({ l, config, onChange, onRetirer }) {
       </div>
       <div className="flex items-center justify-between">
         <span className="text-xs text-slate-600">Sous-total : <b>{formatF((Number(p.qte) || 0) * (Number(p.pu) || 0))}</b></span>
-        <button type="button" onClick={onRetirer} className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-white"><Trash2 className="w-3.5 h-3.5" /> Retirer</button>
+        <button type="button" onClick={onRetirer} className="flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-bold text-slate-600 hover:bg-white"><Trash2 className="w-3.5 h-3.5" /> Retirer</button>
       </div>
     </div>
   );

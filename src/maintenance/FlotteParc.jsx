@@ -222,7 +222,7 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
               placeholder={action.type === "sortir" ? "ex. pas sur ce site, rattaché par erreur à une panne" : action.type === "retirer" ? "ex. vendu, réformé, fin de sous-traitance, saisi par erreur" : "ex. retour sur le parc"} className={classeChamp} />
           </Champ>
           <button disabled={enCours || action.motif.trim().length < 4} onClick={agir}
-            className={`w-full py-3.5 rounded-xl text-white font-black text-sm shadow-md disabled:bg-slate-300 disabled:shadow-none ${action.type === "sortir" ? "bg-amber-600" : action.type === "retirer" ? "bg-red-600" : "bg-emerald-600"}`}>
+            className={`w-full py-3.5 rounded-xl text-white font-black text-sm shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none disabled:shadow-none ${action.type === "sortir" ? "bg-gradient-to-r from-amber-500 to-amber-400" : action.type === "retirer" ? "bg-gradient-to-r from-red-600 to-red-500" : "bg-gradient-to-r from-emerald-600 to-emerald-500"}`}>
             {enCours ? "Enregistrement…" : action.type === "sortir" ? "Sortir du site" : action.type === "retirer" ? "Retirer de la flotte" : "Remettre dans la flotte"}
           </button>
         </Fenetre>

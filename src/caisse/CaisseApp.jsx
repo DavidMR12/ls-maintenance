@@ -185,7 +185,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
         {voitSolde && solde !== undefined && (
           <button onClick={() => aller("solde")} title="Solde Wave de la caisse"
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-black border shrink-0 ${
-              solde && soldeBas(solde.montant, config.seuilSolde) ? "bg-red-600 border-red-300 text-white" : "bg-white/5 hover:bg-white/10 border-white/25 text-ls-orange-200"}`}>
+              solde && soldeBas(solde.montant, config.seuilSolde) ? "bg-gradient-to-r from-red-600 to-red-500 border-red-300 text-white" : "bg-white/5 hover:bg-white/10 border-white/25 text-ls-orange-200"}`}>
             <Wallet className="w-4 h-4" />{solde && <span className="hidden min-[440px]:inline whitespace-nowrap">{formatF(solde.montant)}</span>}
           </button>
         )}
@@ -346,10 +346,10 @@ function ProposerNotifications({ session, onToast }) {
       <div className="flex-1 space-y-2">
         <p className="text-sm text-ls-blue-900"><b>Être prévenu sur ce téléphone</b> quand une demande de ration ou de transport attend votre validation.</p>
         <div className="flex gap-2">
-          <button onClick={activer} disabled={enCours} className="px-3 py-1.5 rounded-lg bg-ls-blue-700 text-white text-sm font-bold disabled:opacity-50">
+          <button onClick={activer} disabled={enCours} className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-sm font-bold disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
             {enCours ? "Activation…" : "Activer les notifications"}
           </button>
-          <button onClick={fermer} className="px-3 py-1.5 rounded-lg text-sm font-bold text-slate-600">Plus tard</button>
+          <button onClick={fermer} className="px-3 py-1.5 rounded-xl text-sm font-bold text-slate-600">Plus tard</button>
         </div>
       </div>
     </div>
@@ -400,7 +400,7 @@ function ValidationGroupee({ demandes, onClose, onFini, onToast }) {
       </Champ>
       <p className="text-xs text-slate-500">Chaque demande est validée séparément, avec les mêmes contrôles qu’une à une. Pour refuser, ouvrez la demande (motif obligatoire).</p>
       <button onClick={valider} disabled={enCours}
-        className="w-full py-3 rounded-xl bg-emerald-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
+        className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm flex items-center justify-center gap-2">
         {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} {enCours ? "Validation en cours…" : `Valider les ${demandes.length} demandes`}
       </button>
     </Fenetre>
@@ -486,7 +486,7 @@ function FiltresDateMontant({ dm, paye, onChange, onReinitialiser }) {
           <div className="flex gap-1.5 flex-wrap">
             {[["", "Toutes dates"], ["jour", "Jour"], ["periode", "Période"], ["mois", "Mois"]].map(([k, l]) => (
               <button key={k} onClick={() => set("mode", k)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${dm.mode === k ? "bg-ls-blue-700 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${dm.mode === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white" : "bg-white border-slate-200 text-slate-700"}`}>{l}</button>
             ))}
           </div>
           {dm.mode === "jour" && <input type="date" value={dm.jour} onChange={(e) => set("jour", e.target.value)} className={classeChamp} aria-label="Jour" />}
@@ -594,7 +594,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         <button onClick={() => setMois(decalerMois(mois, 1))} aria-label="Mois suivant" className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center shrink-0"><ChevronRight className="w-5 h-5 text-[#0B1E45]" /></button>
         {nbAFaire > 0 && (
           <button onClick={() => document.getElementById("a-faire")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="shrink-0 px-3 py-2 rounded-full bg-ls-orange-500 text-white text-xs font-black shadow-sm">{nbAFaire} à faire</button>
+            className="shrink-0 px-3 py-2 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-black shadow-sm">{nbAFaire} à faire</button>
         )}
       </div>
 
@@ -668,7 +668,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
       ) : !items.length ? (
         <div className="text-center py-10 text-slate-500 space-y-2">
           <p><b>Aucune demande</b> {parDates || TOUS_LES_MOIS.includes(filtre.statut) ? "" : `pour ${libelleMois(mois)}`}{filtre.statut !== "tous" || filtre.site || filtre.service || filtre.q || filtreActif(filtre.dm) ? " avec ces filtres" : ""}.</p>
-          <button onClick={onNouvelle} className="px-4 py-2 rounded-lg bg-ls-orange-500 text-white font-bold text-sm">+ Nouvelle demande</button>
+          <button onClick={onNouvelle} className="px-4 py-2 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-bold text-sm">+ Nouvelle demande</button>
         </div>
       ) : (
         <div className="space-y-4">
@@ -694,7 +694,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
               {g === 1 && validables.length > 1 && (
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <button onClick={() => setChoix(choisies.length === validables.length ? [] : validables.map((d) => d.id))}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border-2 border-ls-orange-300 font-bold text-ls-orange-800">
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border-2 border-ls-orange-300 font-bold text-ls-orange-800">
                     {choisies.length === validables.length ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
                     {choisies.length === validables.length ? "Tout décocher" : `Tout cocher (${validables.length})`}
                   </button>
@@ -710,7 +710,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
                     {v && validables.length > 1 ? (
                       <div className="flex items-stretch gap-2">
                         <button onClick={() => basculer(d.id)} aria-label={`Choisir ${d.num}`}
-                          className={`shrink-0 w-11 rounded-xl border-2 flex items-center justify-center ${choix.includes(d.id) ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-300 text-slate-400"}`}>
+                          className={`shrink-0 w-11 rounded-xl border-2 flex items-center justify-center ${choix.includes(d.id) ? "bg-gradient-to-r from-emerald-600 to-emerald-500 border-emerald-600 text-white" : "bg-white border-slate-300 text-slate-400"}`}>
                           <Check className="w-5 h-5" />
                         </button>
                         <div className="flex-1 min-w-0">{carte}</div>
@@ -718,7 +718,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
                     ) : carte}
                     {/* Demande du 21/10/2026 : bouton de validation visible directement sur la demande */}
                     {v && <button onClick={() => { setChoix([d.id]); setConfirmer(true); }} disabled={!navigator.onLine}
-                      className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm"><Check className="w-4 h-4" /> Valider {d.num}</button>}
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm"><Check className="w-4 h-4" /> Valider {d.num}</button>}
                   </div>
                 );
               })}
@@ -736,7 +736,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         <div className="sticky bottom-20 z-20 rounded-xl bg-emerald-700 text-white p-3 shadow-xl flex items-center justify-between gap-2">
           <span className="text-sm"><b>{choisies.length}</b> demande{choisies.length > 1 ? "s" : ""} · <b>{formatF(choisies.reduce((s, d) => s + (d.total || 0), 0))}</b></span>
           <button onClick={() => setConfirmer(true)} disabled={!navigator.onLine}
-            className="px-4 py-2 rounded-lg bg-white text-emerald-800 font-black text-sm disabled:opacity-50">Valider la sélection</button>
+            className="px-4 py-2 rounded-xl bg-white text-emerald-800 font-black text-sm disabled:opacity-50">Valider la sélection</button>
         </div>
       )}
       {confirmer && (
@@ -751,7 +751,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
             filtre.q && `Recherche : ${filtre.q}`].filter(Boolean).join(" · "),
         })} />
       <button onClick={exporter} disabled={!liste.length}
-        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 font-bold text-sm disabled:opacity-50">
+        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-slate-300 bg-white text-slate-700 font-bold text-sm disabled:opacity-50">
         <Download className="w-4 h-4" /> Exporter le mois (CSV)
       </button>
     </div>

@@ -61,7 +61,7 @@ export function BoutonPdf({ label = "Télécharger en PDF", onExporter, onToast,
   };
   return (
     <button onClick={lancer} disabled={disabled || enCours}
-      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 font-bold text-sm disabled:opacity-50">
+      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-slate-300 bg-white text-slate-700 font-bold text-sm disabled:opacity-50">
       {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />} {enCours ? "Préparation du PDF…" : label}
     </button>
   );
@@ -251,7 +251,7 @@ export function Fenetre({ titre, onClose, children, Icone: IconeDonnee, sous }) 
               {sous && <p className="text-xs text-slate-500 leading-snug">{sous}</p>}
             </div>
           </div>
-          <button onClick={onClose} aria-label="Fermer" className="p-2 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} aria-label="Fermer" className="p-2 rounded-xl hover:bg-slate-100"><X className="w-5 h-5" /></button>
         </div>
         {children}
       </div>

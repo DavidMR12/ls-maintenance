@@ -1246,7 +1246,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 351 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 352 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -1263,7 +1263,7 @@ export default function App() {
           <p className="font-bold text-slate-800">
             {!session.actif ? "Ce compte est désactivé." : "Ce compte n'a encore aucun accès. Déconnectez-vous puis reconnectez-vous."}
           </p>
-          <button onClick={seDeconnecter} className="px-4 py-2 rounded-lg bg-ls-blue-700 text-white font-bold">Se déconnecter</button>
+          <button onClick={seDeconnecter} className="px-4 py-2 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold">Se déconnecter</button>
         </div>
       </div>
     );
@@ -1290,7 +1290,7 @@ export default function App() {
         <div className="bg-white rounded-3xl w-full max-w-md p-5 space-y-3">
           <h2 className="text-xl font-black text-[#0B1E45] leading-tight">Votre site aujourd'hui</h2>
           <p className="text-sm text-slate-600">Les tableaux de bord s'ouvriront sur ce site. Vous pourrez changer de site à tout moment.</p>
-          <button onClick={() => { choisirSitePrefere(""); setSiteChoisi(true); }} className="w-full py-3 rounded-xl bg-ls-blue-700 text-white font-bold">Tous les sites</button>
+          <button onClick={() => { choisirSitePrefere(""); setSiteChoisi(true); }} className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold">Tous les sites</button>
           <div className="grid grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto">
             {SITES.filter((x) => x !== "Hors site").map((x) => (
               <button key={x} onClick={() => { choisirSitePrefere(x); setSiteChoisi(true); }}
@@ -1388,7 +1388,7 @@ export default function App() {
         <div className="sticky top-0 z-40 bg-fuchsia-600 text-white px-4 py-2.5 flex items-center gap-3 shadow-lg">
           <span className="flex-1 text-sm font-bold">Nouvelle version de l'application disponible.</span>
           <button onClick={() => window.location.reload()}
-            className="px-3 py-1.5 rounded-lg bg-white text-fuchsia-700 font-black text-sm">
+            className="px-3 py-1.5 rounded-xl bg-white text-fuchsia-700 font-black text-sm">
             Mettre à jour
           </button>
         </div>
@@ -1611,7 +1611,7 @@ function Onboarding({ onSelect, onActiverComptes }) {
                 className="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-ls-blue-500" />
               <button onClick={() => custom.trim() && onSelect(custom.trim())}
                 disabled={!custom.trim()}
-                className="px-4 py-2 rounded-lg bg-ls-orange-500 text-white font-bold disabled:opacity-40 hover:bg-ls-orange-600">
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-bold disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none hover:from-ls-orange-600">
                 OK
               </button>
             </div>
@@ -1651,7 +1651,7 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version, onNotifi
             <div className="text-xs text-slate-400 font-bold ">Bonjour</div>
             <div className="font-black text-ls-blue-700 truncate">{session.nom}</div>
           </div>
-          <button onClick={onDeconnexion} title="Se déconnecter" className="p-2 rounded-lg hover:bg-slate-100 text-slate-500">
+          <button onClick={onDeconnexion} title="Se déconnecter" className="p-2 rounded-xl hover:bg-slate-100 text-slate-500">
             <LogOut className="w-5 h-5" />
           </button>
         </div>
@@ -1823,7 +1823,7 @@ function Header({ me, online, isAdmin, modeComptes, pendingPhotos = 0, pendingWr
         )}
       </button>
       {!modeComptes && <button onClick={onAdminClick}
-        className={isAdmin ? `${PASTILLE_ENTETE} bg-ls-orange-500 border-ls-orange-300 text-white` : `${PASTILLE_CLAIRE} text-ls-orange-300`}
+        className={isAdmin ? `${PASTILLE_ENTETE} bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 border-ls-orange-300 text-white` : `${PASTILLE_CLAIRE} text-ls-orange-300`}
         title={isAdmin ? "Mode admin actif — cliquer pour quitter" : "Mode administrateur"}>
         <Lock className="w-4 h-4" />
         {isAdmin && <span className="hidden sm:inline">Admin</span>}
@@ -1861,7 +1861,7 @@ function PinModal({ onSubmit, onCancel }) {
             Annuler
           </button>
           <button onClick={submit} disabled={!pin}
-            className="flex-[2] py-3 rounded-xl bg-ls-blue-700 hover:bg-ls-blue-800 disabled:bg-slate-300 text-white font-bold">
+            className="flex-[2] py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 hover:from-ls-blue-800 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold">
             Valider
           </button>
         </div>
@@ -2119,7 +2119,7 @@ function ModifierTacheModal({ entry, me, onSave, onCancel }) {
             <h3 className="font-black text-lg leading-tight">Modifier la tâche ouverte</h3>
             <p className="text-xs text-white/80 truncate">{entry.camion ? enginId(entry.camion) : "Sans engin"}{entry.site ? ` · ${entry.site}` : ""}</p>
           </div>
-          <button onClick={onCancel} className="p-2 rounded-lg hover:bg-white/20" aria-label="Fermer"><X className="w-5 h-5" /></button>
+          <button onClick={onCancel} className="p-2 rounded-xl hover:bg-white/20" aria-label="Fermer"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-4 space-y-3">
         <p className="text-xs text-slate-600 rounded-xl bg-slate-50 px-3 py-2">{EVENT_TYPES.find((t) => t.id === entry.type)?.label}{entry.ticket_numero ? ` · ${entry.ticket_numero}` : ""}{entry.ot_numero ? ` · ${entry.ot_numero}` : ""} · ouverte par {String(entry.maintenancier || "").split(" (")[0]}. Les modifications sont tracées.</p>
@@ -2211,7 +2211,7 @@ function CloseTaskModal({ entry, me, onSave, onCancel }) {
               <h3 className="font-black text-lg tracking-tight">Fermer la tâche</h3>
               <p className="text-emerald-100 text-xs">Mesurer le temps d'intervention</p>
             </div>
-            <button onClick={onCancel} className="p-1 rounded-lg hover:bg-white/20">
+            <button onClick={onCancel} className="p-1 rounded-xl hover:bg-white/20">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -2436,7 +2436,7 @@ function EntryCard({ entry, compact, onDelete, onCloseTask, isAdmin, onOpenOt, o
               <div className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200"><Stethoscope className="w-3.5 h-3.5" /> Diagnostic à compléter</div>
             )}
             {onFiche && ["panne", "accident", "incident_pneu"].includes(entry.type) && (
-              <button onClick={() => onFiche(entry)} className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-ls-blue-700 text-white">{entry.type === "panne" ? "Fiche panne" : "Fiche"} &amp; photos</button>
+              <button onClick={() => onFiche(entry)} className="mt-2 mr-1 inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white">{entry.type === "panne" ? "Fiche panne" : "Fiche"} &amp; photos</button>
             )}
             {entry.type === "accident" && (
               <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-rose-50 text-rose-900 border border-rose-200 px-2 py-1 rounded-full">
@@ -3057,7 +3057,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
         </div>
         {typeObj && <p className="text-xs text-slate-600 mt-2 rounded-xl bg-slate-50 px-3 py-2">{typeObj.hint}</p>}
         {onDemandeAchat && (
-          <button type="button" onClick={onDemandeAchat} className="mt-2 w-full text-left px-3 py-2 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 text-xs">
+          <button type="button" onClick={onDemandeAchat} className="mt-2 w-full text-left px-3 py-2 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-xs">
             🛒 <b>Un achat (pièce, consommable, prestation) ?</b> {MESSAGE_ACHAT_PAR_DEMANDE} <u>Ouvrir les demandes d'achat</u>
           </button>
         )}
@@ -3162,7 +3162,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <div className="grid grid-cols-3 gap-1.5">
                   {Object.entries(TYPES_ACCIDENT).map(([k, l]) => (
                     <button key={k} type="button" onClick={() => setAccidentType(k)}
-                      className={`py-2 rounded-lg text-xs font-bold border-2 ${accidentType === k ? "bg-rose-700 text-white border-rose-700" : "bg-white text-slate-600 border-slate-200"}`}>{l}</button>
+                      className={`py-2 rounded-xl text-xs font-bold border-2 ${accidentType === k ? "bg-gradient-to-r from-red-600 to-red-500 text-white border-rose-700" : "bg-white text-slate-600 border-slate-200"}`}>{l}</button>
                   ))}
                 </div>
               </div>
@@ -3171,7 +3171,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <div className="grid grid-cols-4 gap-1.5">
                   {Object.entries(GRAVITES).map(([k, l]) => (
                     <button key={k} type="button" onClick={() => setAccidentGravite(k)}
-                      className={`py-2 rounded-lg text-xs font-bold border-2 ${accidentGravite === k ? "bg-rose-700 text-white border-rose-700" : "bg-white text-slate-600 border-slate-200"}`}>{l}</button>
+                      className={`py-2 rounded-xl text-xs font-bold border-2 ${accidentGravite === k ? "bg-gradient-to-r from-red-600 to-red-500 text-white border-rose-700" : "bg-white text-slate-600 border-slate-200"}`}>{l}</button>
                   ))}
                 </div>
               </div>
@@ -3203,7 +3203,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <div className="grid grid-cols-3 gap-1.5">
                   {Object.entries(TYPES_INCIDENT_PNEU).map(([k, l]) => (
                     <button key={k} type="button" onClick={() => setIncidentType(k)}
-                      className={`py-2.5 rounded-lg text-xs font-bold border-2 ${incidentType === k ? "bg-rose-700 text-white border-rose-700" : "bg-white text-slate-600 border-slate-200"}`}>{l}</button>
+                      className={`py-2.5 rounded-xl text-xs font-bold border-2 ${incidentType === k ? "bg-gradient-to-r from-red-600 to-red-500 text-white border-rose-700" : "bg-white text-slate-600 border-slate-200"}`}>{l}</button>
                   ))}
                 </div>
               </div>
@@ -3262,8 +3262,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <div className="grid grid-cols-3 gap-1.5">
                   {DOC_ADMIN_TYPES.map((d) => (
                     <button key={d.id} type="button" onClick={() => setDocType(d.id)}
-                      className={`py-2.5 rounded-lg text-xs font-bold border-2 ${
-                        docType === d.id ? "bg-indigo-700 text-white border-indigo-700" : "bg-white text-slate-600 border-slate-200"
+                      className={`py-2.5 rounded-xl text-xs font-bold border-2 ${
+                        docType === d.id ? "bg-gradient-to-r from-indigo-600 to-indigo-500 text-white border-indigo-700" : "bg-white text-slate-600 border-slate-200"
                       }`}>
                       {d.label}
                     </button>
@@ -3339,12 +3339,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <div className="mt-2 flex items-center gap-2">
                 <label className="text-sm font-medium text-slate-700">Quantité :</label>
                 <button onClick={() => setQuantite(Math.max(1, Number(quantite) - 1))}
-                  className="w-10 h-10 rounded-lg bg-slate-200 font-bold text-xl">-</button>
+                  className="w-10 h-10 rounded-xl bg-slate-200 font-bold text-xl">-</button>
                 <input type="number" value={quantite} min={1}
                   onChange={(e) => setQuantite(e.target.value)}
                   className="w-20 px-2 py-2 text-center rounded-lg border border-slate-200 font-bold text-lg" />
                 <button onClick={() => setQuantite(Number(quantite) + 1)}
-                  className="w-10 h-10 rounded-lg bg-slate-200 font-bold text-xl">+</button>
+                  className="w-10 h-10 rounded-xl bg-slate-200 font-bold text-xl">+</button>
               </div>
               {qteTooHigh && (
                 <div className="mt-1 text-xs text-red-600 font-medium px-1">
@@ -3418,7 +3418,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <div className="flex flex-wrap gap-1.5">
                 {TYPES_DEPANNAGE.map((t) => (
                   <button key={t} type="button" onClick={() => setTypesDepannage((l) => (l.includes(t) ? l.filter((x) => x !== t) : [...l, t]))}
-                    className={`px-3 py-2 rounded-lg text-xs font-bold border-2 ${typesDepannage.includes(t) ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white text-slate-600 border-slate-200"}`}>{t}</button>
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border-2 ${typesDepannage.includes(t) ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white border-ls-blue-700" : "bg-white text-slate-600 border-slate-200"}`}>{t}</button>
                 ))}
               </div>
             </section>
@@ -3559,8 +3559,8 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <div className="flex gap-2 mb-2 flex-wrap">
                 {[15, 30, 60, 120, 180, 240].map((m) => (
                   <button key={m} onClick={() => setDuree(m)}
-                    className={`flex-1 min-w-[60px] py-2 rounded-lg text-sm font-bold ${
-                      Number(duree) === m ? "bg-ls-blue-600 text-white"
+                    className={`flex-1 min-w-[60px] py-2 rounded-xl text-sm font-bold ${
+                      Number(duree) === m ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white"
                       : "bg-white border border-slate-200 text-slate-700 hover:border-slate-400"
                     }`}>
                     {fmtDuration(m, true)}
@@ -3589,7 +3589,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                     setPhotoFile(null);
                     setPhotoPreview(null);
                   }}
-                    className="absolute top-2 right-2 p-1.5 rounded-full bg-red-600 text-white shadow-lg">
+                    className="absolute top-2 right-2 p-1.5 rounded-full bg-gradient-to-r from-red-600 to-red-500 text-white shadow-lg">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -3617,7 +3617,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <div className="grid grid-cols-2 gap-1.5">
                 {PRESTATIONS_JOUR.map((p) => (
                   <button key={p.id} type="button" onClick={() => basculerPrestation(p)}
-                    className={`py-2.5 rounded-lg text-xs font-bold border-2 ${prestationsJour.includes(p.id) ? "bg-teal-700 text-white border-teal-700" : "bg-white text-slate-600 border-slate-200"}`}>{p.label}</button>
+                    className={`py-2.5 rounded-xl text-xs font-bold border-2 ${prestationsJour.includes(p.id) ? "bg-gradient-to-r from-teal-600 to-teal-500 text-white border-teal-700" : "bg-white text-slate-600 border-slate-200"}`}>{p.label}</button>
                 ))}
               </div>
             </section>
@@ -3638,13 +3638,13 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
               <div className="flex gap-2 mb-3">
                 <button type="button" onClick={checkAll}
-                  className={`flex-1 text-xs font-bold px-3 py-2 rounded-lg text-white ${
-                    isDaily ? "bg-teal-600 hover:bg-teal-700 active:bg-teal-800" : "bg-amber-600 hover:bg-amber-700 active:bg-amber-800"
+                  className={`flex-1 text-xs font-bold px-3 py-2 rounded-xl text-white ${
+                    isDaily ? "bg-gradient-to-r from-teal-600 to-teal-500 hover:from-teal-700 " : "bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-700 "
                   }`}>
                   ✓ Tout cocher
                 </button>
                 <button type="button" onClick={uncheckAll}
-                  className="flex-1 text-xs font-bold px-3 py-2 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300">
+                  className="flex-1 text-xs font-bold px-3 py-2 rounded-xl bg-slate-200 text-slate-700 hover:bg-slate-300">
                   Tout décocher
                 </button>
               </div>
@@ -3929,11 +3929,11 @@ function SectionAppoint({ appoints, onChange }) {
               placeholder="Quantité" className="w-full px-3 py-2.5 pr-7 rounded-lg border-2 border-slate-200 bg-white font-medium" />
             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">L</span>
           </div>
-          <button type="button" onClick={() => onChange(appoints.filter((_, j) => j !== i))} aria-label="Retirer" className="p-2 rounded-lg text-slate-500 hover:bg-white"><X className="w-4 h-4" /></button>
+          <button type="button" onClick={() => onChange(appoints.filter((_, j) => j !== i))} aria-label="Retirer" className="p-2 rounded-xl text-slate-500 hover:bg-white"><X className="w-4 h-4" /></button>
         </div>
       ))}
       <button type="button" onClick={() => onChange([...appoints, { liquide: "", litres: "" }])}
-        className="flex items-center gap-1 px-3 py-2 rounded-lg bg-white border-2 border-amber-300 text-amber-900 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter un appoint</button>
+        className="flex items-center gap-1 px-3 py-2 rounded-xl bg-white border-2 border-amber-300 text-amber-900 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter un appoint</button>
       <p className="text-xs text-amber-900">Quantité en litres, facultative (ex. 2,5).</p>
     </section>
   );
@@ -3962,7 +3962,7 @@ function EmplacementInput({ value, onChange, stock, site, onSite }) {
           placeholder="Ex : Magasin principal — Étagère B3"
           className="flex-1 min-w-0 px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
         <button type="button" onClick={() => setScan(true)} aria-label="Scanner une étiquette de localisation"
-          className="shrink-0 px-3 rounded-xl bg-ls-blue-700 text-white"><ScanLine className="w-5 h-5" /></button>
+          className="shrink-0 px-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white"><ScanLine className="w-5 h-5" /></button>
       </div>
       {scan && <Scanner titre="Scanner l'étiquette de la localisation" onResultat={scanne} onClose={() => setScan(false)} />}
       <datalist id="ls-emplacements">
@@ -4026,7 +4026,7 @@ function StockPicker({ stock, value, onChange, preferSite }) {
           placeholder="Chercher une pièce dans tous les magasins…"
           className="w-full pl-9 pr-24 py-3 bg-white" />
         <button type="button" onClick={() => setScan(true)}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ls-blue-700 text-white text-xs font-bold">
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold">
           <ScanLine className="w-4 h-4" /> Scanner
         </button>
         {scan && <Scanner titre="Scanner l'étiquette de la pièce" onResultat={scanne} onClose={() => setScan(false)} />}
@@ -4073,8 +4073,8 @@ function IntervenantsPicker({ value, onChange }) {
             <div className="flex flex-wrap gap-1.5">
               {g.membres.map((m) => (
                 <button key={m} type="button" onClick={() => toggle(m)}
-                  className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border ${
-                    value.includes(m) ? "bg-ls-blue-700 text-white border-ls-blue-700" : "bg-white text-slate-600 border-slate-200"
+                  className={`text-xs font-bold px-2.5 py-1.5 rounded-xl border ${
+                    value.includes(m) ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white border-ls-blue-700" : "bg-white text-slate-600 border-slate-200"
                   }`}>
                   {m.split(" (")[0]}
                 </button>
@@ -4147,7 +4147,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
             className="px-3 py-2 rounded-xl bg-white text-ls-blue-700 font-bold text-sm flex items-center gap-1.5 shadow-sm">
             <Download className="w-4 h-4" /> <span className="hidden sm:inline">Imprimer / </span>PDF
           </button>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/20" aria-label="Fermer">
+          <button onClick={onClose} className="p-2 rounded-xl hover:bg-white/20" aria-label="Fermer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -4219,7 +4219,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
                   <IntervenantsPicker value={affectes ?? (Array.isArray(ot.ot_intervenants) ? ot.ot_intervenants : [])} onChange={setAffectes} />
                   {affectes !== null && (
                     <button disabled={saving} onClick={async () => { setSaving(true); const ok = await onUpdate({ ...ot, ot_intervenants: affectes, affecte_par: me }); setSaving(false); if (ok) setAffectes(null); }}
-                      className="w-full py-2.5 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">Enregistrer l'affectation</button>
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm">Enregistrer l'affectation</button>
                   )}
                   <p className="text-[11px] text-slate-500">Chaque maintenancier affecté voit sa participation dans son dossier RH (trace de prise en charge, jamais une imputation).</p>
                 </div>
@@ -5148,7 +5148,7 @@ function PneusJournalTab({ journalPneus }) {
       <div className="flex items-center justify-between">
         <span className="text-xs text-slate-500 font-mono ">{lignes.length} ligne{lignes.length > 1 ? "s" : ""}</span>
         <button onClick={() => exportJournalPneusCSV(lignes)} disabled={!lignes.length}
-          className="px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm font-bold text-xs flex items-center gap-1.5 disabled:opacity-50">
+          className="px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow-sm font-bold text-xs flex items-center gap-1.5 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
           <Download className="w-3.5 h-3.5" /> Export CSV
         </button>
       </div>
@@ -5353,7 +5353,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
                 <div className="grid grid-cols-3 gap-1.5">
                   {PNEU_DESTINATIONS.map((d) => (
                     <button key={d} type="button" onClick={() => set("destination", d)}
-                      className={`py-2 rounded-full text-[11px] font-bold border-2 ${f.destination === d ? "bg-red-700 text-white border-red-700" : "bg-white text-slate-600 border-slate-200"}`}>
+                      className={`py-2 rounded-full text-[11px] font-bold border-2 ${f.destination === d ? "bg-gradient-to-r from-red-600 to-red-500 text-white border-red-700" : "bg-white text-slate-600 border-slate-200"}`}>
                       {d}
                     </button>
                   ))}
@@ -5369,7 +5369,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
               <div className="grid grid-cols-2 gap-1.5">
                 {[["stock", `Du stock (${stockDispo.length})`], ["nouveau", "Nouveau n°"]].map(([id, label]) => (
                   <button key={id} type="button" onClick={() => set("poseSource", id)}
-                    className={`py-2 rounded-full text-xs font-bold border-2 ${f.poseSource === id ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-600 border-slate-200"}`}>
+                    className={`py-2 rounded-full text-xs font-bold border-2 ${f.poseSource === id ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white border-emerald-700" : "bg-white text-slate-600 border-slate-200"}`}>
                     {label}
                   </button>
                 ))}
@@ -5401,7 +5401,7 @@ function PneuSheet({ sheet, pneus, entries, journalPneus, me, chauffeurs = [], o
               <div className="grid grid-cols-2 gap-1.5">
                 {[["place", "Réparé sur place"], ["envoye", "Envoyé en réparation"]].map(([id, label]) => (
                   <button key={id} type="button" onClick={() => set("mode", id)}
-                    className={`py-2.5 rounded-full text-xs font-bold border-2 ${f.mode === id ? "bg-purple-700 text-white border-purple-700" : "bg-white text-slate-600 border-slate-200"}`}>
+                    className={`py-2.5 rounded-full text-xs font-bold border-2 ${f.mode === id ? "bg-gradient-to-r from-purple-700 to-purple-500 text-white border-purple-700" : "bg-white text-slate-600 border-slate-200"}`}>
                     {label}
                   </button>
                 ))}
@@ -5870,15 +5870,15 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
   return (
     <div className="p-4 space-y-4">
       <div className="grid grid-cols-3 gap-2">
-        <button onClick={() => setFiltre("tous")} className="bg-emerald-600 rounded-xl p-3 text-white text-left">
+        <button onClick={() => setFiltre("tous")} className="bg-gradient-to-r from-emerald-600 to-emerald-500 rounded-xl p-3 text-white text-left">
           <div className="text-2xl font-black">{nbOk}<span className="text-sm opacity-80">/{lignes.length}</span></div>
           <div className="text-[11px] opacity-90 mt-1">Relevés &lt; {RELEVE_OK_JOURS} j</div>
         </button>
-        <button onClick={() => setFiltre("a_relever")} className={`rounded-xl p-3 text-white text-left ${nbRetard ? "bg-red-600" : "bg-slate-400"}`}>
+        <button onClick={() => setFiltre("a_relever")} className={`rounded-xl p-3 text-white text-left ${nbRetard ? "bg-gradient-to-r from-red-600 to-red-500" : "bg-slate-400"}`}>
           <div className="text-2xl font-black">{nbRetard}</div>
           <div className="text-[11px] opacity-90 mt-1">Sans relevé &gt; {RELEVE_RETARD_JOURS} j</div>
         </button>
-        <button onClick={() => setFiltre("vidange")} className={`rounded-xl p-3 text-white text-left ${nbVidange ? "bg-amber-500" : "bg-slate-400"}`}>
+        <button onClick={() => setFiltre("vidange")} className={`rounded-xl p-3 text-white text-left ${nbVidange ? "bg-gradient-to-r from-amber-500 to-amber-400" : "bg-slate-400"}`}>
           <div className="text-2xl font-black">{nbVidange}</div>
           <div className="text-[11px] opacity-90 mt-1">Vidanges dépassées</div>
         </button>
@@ -5887,7 +5887,7 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
       <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
         {[["tous", "Tous"], ["a_relever", "À relever"], ["vidange", "Vidange à faire"]].map(([id, label]) => (
           <button key={id} onClick={() => setFiltre(id)}
-            className={`py-2 rounded-lg font-bold text-xs ${filtre === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+            className={`py-2 rounded-xl font-bold text-xs ${filtre === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
             {label}
           </button>
         ))}
@@ -5997,11 +5997,11 @@ function ParcCard({ ligne: l, badge, onQuickReleve, onNewReleve }) {
           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs font-mono pointer-events-none">{unit}</span>
         </div>
         <button onClick={save} disabled={toNum(val) == null || saving}
-          className="px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-300 text-white font-bold text-sm flex items-center gap-1">
+          className="px-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-300 text-white font-bold text-sm flex items-center gap-1">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} OK
         </button>
         <button onClick={() => onNewReleve(l.eng.id)} title="Relevé avec photo"
-          className="px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600">
+          className="px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">
           <Camera className="w-4 h-4" />
         </button>
       </div>
@@ -6149,7 +6149,7 @@ function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif
 
       <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
         <button onClick={() => setGroupe("")}
-          className={`rounded-2xl p-2 border-2 flex flex-col items-center justify-center gap-1 min-h-[72px] text-center transition ${!groupe ? "bg-ls-blue-700 border-ls-blue-700 text-white shadow-md" : "bg-white border-slate-200 text-slate-700"}`}>
+          className={`rounded-2xl p-2 border-2 flex flex-col items-center justify-center gap-1 min-h-[72px] text-center transition ${!groupe ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white shadow-md" : "bg-white border-slate-200 text-slate-700"}`}>
           <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${!groupe ? "bg-white/20" : "bg-ls-blue-100 text-ls-blue-700"}`}><Bell className="w-4 h-4" /></span>
           <span className="text-[11px] font-bold leading-tight">Toutes ({alertes.length})</span>
         </button>
@@ -6157,7 +6157,7 @@ function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif
           const [I, teinte] = ALERTE_ICONES[g] || [Bell, "bg-slate-100 text-slate-600"];
           return (
             <button key={g} onClick={() => setGroupe(g)}
-              className={`rounded-2xl p-2 border-2 flex flex-col items-center justify-center gap-1 min-h-[72px] text-center transition ${groupe === g ? "bg-ls-blue-700 border-ls-blue-700 text-white shadow-md" : "bg-white border-slate-200 text-slate-700"}`}>
+              className={`rounded-2xl p-2 border-2 flex flex-col items-center justify-center gap-1 min-h-[72px] text-center transition ${groupe === g ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white shadow-md" : "bg-white border-slate-200 text-slate-700"}`}>
               <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${groupe === g ? "bg-white/20" : teinte}`}><I className="w-4 h-4" /></span>
               <span className="text-[11px] font-bold leading-tight break-words">{g} ({parGroupe(g)})</span>
             </button>
@@ -6232,7 +6232,7 @@ function AjustementStock({ item, onAdjust, onClose }) {
       <div className="flex gap-2">
         <button onClick={onClose} className="flex-1 py-2.5 rounded-xl bg-white border-2 border-slate-200 font-bold text-sm text-slate-700">Annuler</button>
         <button disabled={!ok} onClick={() => { onAdjust(item, n, [motif, precision.trim()].filter(Boolean).join(" — ")); onClose(); }}
-          className="flex-[2] py-2 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">
+          className="flex-[2] py-2 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm">
           Enregistrer l'ajustement
         </button>
       </div>
@@ -6586,14 +6586,14 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             </label>
             <div className="flex items-center gap-2">
               <button onClick={() => set("quantity", Math.max(0, Number(form.quantity) - 1))}
-                className="w-11 h-11 rounded-lg bg-slate-200 font-bold flex items-center justify-center">
+                className="w-11 h-11 rounded-xl bg-slate-200 font-bold flex items-center justify-center">
                 <Minus className="w-5 h-5" />
               </button>
               <input type="number" value={form.quantity} min={0}
                 onChange={(e) => set("quantity", e.target.value)}
                 className="w-24 px-2 py-2 text-center rounded-lg border-2 border-slate-200 font-bold text-lg" />
               <button onClick={() => set("quantity", Number(form.quantity) + 1)}
-                className="w-11 h-11 rounded-lg bg-ls-blue-100 text-ls-blue-700 font-bold flex items-center justify-center">
+                className="w-11 h-11 rounded-xl bg-ls-blue-100 text-ls-blue-700 font-bold flex items-center justify-center">
                 <Plus className="w-5 h-5" />
               </button>
             </div>
@@ -6648,7 +6648,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
               <div className="relative inline-block">
                 <img src={photoPreview} alt="" className="h-28 rounded-lg border-2 border-slate-200 object-cover" />
                 <button onClick={() => { setPhotoFile(null); setPhotoPreview(null); }}
-                  className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center">
+                  className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-gradient-to-r from-red-600 to-red-500 text-white flex items-center justify-center">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -6739,7 +6739,7 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
             <div className="flex items-center gap-1">
               {ajuste !== it.id && <button onClick={() => setAjuste(it.id)} className="px-2.5 py-1 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-700 text-[11px] font-bold inline-flex items-center gap-1"><Pencil className="w-3 h-3" />Ajuster</button>}
               <button onClick={() => { if (confirm(`Retirer "${it.part}" du stock ? La suppression sera tracée dans les entrées / sorties.`)) onDelete(it); }} aria-label={`Retirer ${it.part}`}
-                className="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
+                className="w-7 h-7 rounded-xl hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
             </div>
           ) }] : []),
         ]} />
@@ -7049,7 +7049,7 @@ function RapportMensuel({ entries, stock, journalPneus, me, onClose }) {
                   </table>
                 </div>
                 <button onClick={() => exportCoutsEnginsCSV(r, mois)}
-                  className="no-print px-3 py-1.5 rounded-lg bg-ls-blue-700 text-ls-orange-400 font-bold text-xs flex items-center gap-1.5">
+                  className="no-print px-3 py-1.5 rounded-xl bg-ls-blue-700 text-ls-orange-400 font-bold text-xs flex items-center gap-1.5">
                   <Download className="w-3.5 h-3.5" /> Export CSV
                 </button>
               </>

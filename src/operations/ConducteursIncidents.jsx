@@ -30,7 +30,7 @@ export function ConducteursIncidents({ u, cfg, onToast }) {
           <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-slate-100">
             {(i.attribution.candidats || []).map((c) => (
               <button key={c.matricule} onClick={() => lancer(onToast, "confirmerConducteurIncident", { id: i.id, matricule: c.matricule }, "Conducteur confirmé")}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-ls-blue-700 text-white text-xs font-bold shadow-sm"><Check className="w-3.5 h-3.5" />Confirmer {c.nom} (déclaré au Pointage)</button>
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold shadow-sm"><Check className="w-3.5 h-3.5" />Confirmer {c.nom} (déclaré au Pointage)</button>
             ))}
             <button onClick={() => setChoix({ incident: i, mode: "autre" })} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"><UserCheck className="w-3.5 h-3.5" />Autre conducteur</button>
             <button onClick={() => setChoix({ incident: i, mode: "nd" })} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"><HelpCircle className="w-3.5 h-3.5" />Non déterminé</button>

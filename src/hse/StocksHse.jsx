@@ -394,7 +394,7 @@ function EtatStock({ rubrique, stocks, mouvements, sites, gere, onToast }) {
       <Carte titre={`État du stock — ${RUBRIQUES[rubrique].court}`} Icone={Warehouse} classe={TEINTE.bleu}>
         <div className="flex gap-2 items-end">
           <div className="flex-1 min-w-0"><Champ label="Site"><SelectSite value={site} onChange={setSite} sites={sites} vide="Tous les sites" /></Champ></div>
-          <button onClick={exporter} className="px-3 py-2.5 rounded-xl bg-emerald-700 text-white shadow-sm text-sm font-bold flex items-center gap-1 shrink-0"><Download className="w-4 h-4" /> Excel</button>
+          <button onClick={exporter} className="px-3 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm text-sm font-bold flex items-center gap-1 shrink-0"><Download className="w-4 h-4" /> Excel</button>
         </div>
         <Tableau lignes={liste} cle={(s) => s.id} vide="Aucun article en stock : enregistrez une entrée ou le stock initial." largeurMin={760}
           onLigne={gere ? (s) => setSeuil({ id: s.id, libelle: `${libelleArticle(s)} · ${s.site}`, valeur: String(s.seuil ?? 2) }) : undefined}

@@ -50,11 +50,11 @@ export default function Etiquettes({ stock, onClose }) {
       <div onClick={(e) => e.stopPropagation()} className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-4 space-y-3 max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between">
           <h3 className="font-black text-ls-blue-700 flex items-center gap-2"><QrCode className="w-5 h-5" /> Étiquettes QR à imprimer</h3>
-          <button onClick={onClose} aria-label="Fermer" className="p-2 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} aria-label="Fermer" className="p-2 rounded-xl hover:bg-slate-100"><X className="w-5 h-5" /></button>
         </div>
         <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
           {[["articles", `Articles (${choixA.length})`], ["localisations", `Localisations (${choixL.length})`]].map(([k, l]) => (
-            <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-lg font-bold text-sm ${onglet === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
+            <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-xl font-bold text-sm ${onglet === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
           ))}
         </div>
         {onglet === "articles" ? (
@@ -66,7 +66,7 @@ export default function Etiquettes({ stock, onClose }) {
             vide="Aucune localisation : renseignez la « Localisation de la pièce » des articles du stock." />
         )}
         <button disabled={!nb || prepa} onClick={preparer}
-          className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold flex items-center justify-center gap-2">
+          className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold flex items-center justify-center gap-2">
           {prepa ? <Loader2 className="w-5 h-5 animate-spin" /> : <Printer className="w-5 h-5" />} {prepa ? "Préparation…" : `Préparer ${nb} étiquette${nb > 1 ? "s" : ""}`}
         </button>
       </div>
@@ -104,8 +104,8 @@ function Planche({ etiquettes, onRetour }) {
   return createPortal(
     <div className="ot-portal fixed inset-0 z-[70] bg-slate-100 overflow-y-auto">
       <div className="no-print sticky top-0 bg-white border-b-2 border-slate-200 p-3 flex gap-2">
-        <button onClick={onRetour} className="flex-1 py-2.5 rounded-lg bg-slate-100 font-bold text-slate-700">Retour</button>
-        <button onClick={() => window.print()} className="flex-[2] py-2.5 rounded-lg bg-ls-blue-700 text-white font-bold flex items-center justify-center gap-2">
+        <button onClick={onRetour} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-bold text-slate-700">Retour</button>
+        <button onClick={() => window.print()} className="flex-[2] py-2.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold flex items-center justify-center gap-2">
           <Printer className="w-5 h-5" /> Imprimer ({etiquettes.length})
         </button>
       </div>

@@ -41,7 +41,7 @@ export default function AlerteChargement({ actif = true }) {
           <p>{refuse
             ? "Déconnectez-vous puis reconnectez-vous. Si le message revient, prévenez le support."
             : `${!enLigne ? "Le téléphone n'a pas de connexion." : "Le réseau est trop faible ou coupé."} Des modules (Pointage…) et des listes (personnel, chauffeurs) peuvent manquer ou ne pas être à jour. Mettez-vous sur un meilleur réseau, puis touchez « Réessayer ».`}</p>
-          <button type="button" onClick={() => window.location.reload()} className={`mt-1 px-3 py-1.5 rounded-lg text-white font-bold text-xs inline-flex items-center gap-1 ${refuse ? "bg-red-700" : "bg-amber-700"}`}>
+          <button type="button" onClick={() => window.location.reload()} className={`mt-1 px-3 py-1.5 rounded-xl text-white font-bold text-xs inline-flex items-center gap-1 ${refuse ? "bg-gradient-to-r from-red-600 to-red-500" : "bg-gradient-to-r from-amber-500 to-amber-400"}`}>
             <RefreshCw className="w-3.5 h-3.5" /> Réessayer
           </button>
         </div>

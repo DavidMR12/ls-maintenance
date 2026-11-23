@@ -361,7 +361,7 @@ function EditeurListe({ valeur, onChange, Icone, teinte, placeholder, vide }) {
               <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-3.5 h-3.5" /></span>
               <span className="flex-1 min-w-0 text-sm font-bold text-slate-800 break-words">{x}</span>
               <button type="button" onClick={() => retirer(i)} aria-label={`Retirer ${x}`} title="Retirer"
-                className="shrink-0 p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button>
+                className="shrink-0 p-1.5 rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button>
             </div>
           ))}
           {affiches.length === 0 && <p className="sm:col-span-2 text-center text-xs text-slate-400 py-2">Aucun résultat</p>}
@@ -371,7 +371,7 @@ function EditeurListe({ valeur, onChange, Icone, teinte, placeholder, vide }) {
         <input value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ajouter(); } }}
           placeholder={placeholder} className={`${classeChamp} flex-1 min-w-0`} />
         <button type="button" onClick={ajouter} disabled={!saisie.trim() || existe}
-          className="shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-ls-blue-700 disabled:bg-slate-300 text-white text-sm font-bold"><Plus className="w-4 h-4" /> Ajouter</button>
+          className="shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white text-sm font-bold"><Plus className="w-4 h-4" /> Ajouter</button>
       </div>
       {existe && <p className="text-[11px] font-bold text-amber-700">Déjà dans la liste.</p>}
     </div>
@@ -798,7 +798,7 @@ function RelevesMensuels({ banque, cfg, ops, releves, onToast }) {
             <span className="flex-1 capitalize font-bold text-slate-800">{libelleMois(r.mois)}</span>
             {r.recu ? <button onClick={() => ouvrir(releve.piece)} className="text-xs font-bold text-emerald-700 flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Relevé joint</button>
               : <span className={`text-xs font-bold ${r.enRetard ? "text-red-700" : "text-amber-700"}`}>{r.enRetard ? "Manquant (en retard)" : `À joindre avant le ${jourFr(r.echeance)}`}</span>}
-            <button onClick={() => { setJoindre(r); setPieces([]); }} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">{r.recu ? "Remplacer" : "Joindre"}</button>
+            <button onClick={() => { setJoindre(r); setPieces([]); }} className="px-2 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">{r.recu ? "Remplacer" : "Joindre"}</button>
           </div>
         );
       })}

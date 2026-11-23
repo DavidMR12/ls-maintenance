@@ -110,7 +110,7 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
                   <input type="checkbox" checked={!!s.photo} onChange={(e) => maj((y) => { y.seuils[i].photo = e.target.checked; })} className="w-4 h-4" /> Photo du justificatif obligatoire
                 </label>
                 {c.seuils.length > 1 && !ro && (
-                  <button type="button" onClick={() => maj((y) => { y.seuils.splice(i, 1); y.seuils[y.seuils.length - 1].max = null; })} aria-label="Supprimer le palier" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><Trash2 className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => maj((y) => { y.seuils.splice(i, 1); y.seuils[y.seuils.length - 1].max = null; })} aria-label="Supprimer le palier" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><Trash2 className="w-4 h-4" /></button>
                 )}
               </div>
             </div>
@@ -141,7 +141,7 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
                 Accord préalable du responsable avant la validation financière
               </label>
             </div>
-            {!ro && <button type="button" onClick={() => maj((y) => { y.services.splice(i, 1); })} aria-label="Supprimer le service" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><Trash2 className="w-4 h-4" /></button>}
+            {!ro && <button type="button" onClick={() => maj((y) => { y.services.splice(i, 1); })} aria-label="Supprimer le service" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><Trash2 className="w-4 h-4" /></button>}
           </div>
         ))}
         {!ro && <button type="button" onClick={() => maj((y) => { y.services.push({ nom: "", prealable: false, role: "RAF" }); })} className="flex items-center gap-1 px-3 py-2 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-ls-blue-700 font-bold text-sm"><Plus className="w-4 h-4" /> Ajouter un service</button>}
@@ -163,7 +163,7 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!t.photo || t.k === "ration"} disabled={t.k === "ration"} onChange={(e) => maj((y) => { y.types[i].photo = e.target.checked; })} className="w-4 h-4" /> Photo obligatoire{t.k === "ration" ? " (imposée)" : ""}</label>
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!t.camion} onChange={(e) => maj((y) => { y.types[i].camion = e.target.checked; })} className="w-4 h-4" /> Camion recommandé</label>
               {!ro && !["pieces", "pneu"].includes(t.k) && i !== c.types.length - 1 && (
-                <button type="button" onClick={() => maj((y) => { y.types.splice(i, 1); })} aria-label="Supprimer le type" className="ml-auto p-2 rounded-lg text-slate-500 hover:bg-slate-100"><Trash2 className="w-4 h-4" /></button>
+                <button type="button" onClick={() => maj((y) => { y.types.splice(i, 1); })} aria-label="Supprimer le type" className="ml-auto p-2 rounded-xl text-slate-500 hover:bg-slate-100"><Trash2 className="w-4 h-4" /></button>
               )}
             </div>
           </div>
@@ -227,7 +227,7 @@ export default function Parametres({ config, utilisateurs, personnel, sitesAjout
           )}
           <div className="flex gap-2">
             <button type="button" onClick={enregistrer} disabled={!modifie || enCours}
-              className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-lg disabled:opacity-40">
+              className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-lg disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
               {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />} Enregistrer les paramètres
             </button>
             {modifie && <button type="button" onClick={() => { setModifie(false); setC(copie(config)); }} className="px-4 py-3 rounded-xl border-2 border-slate-200 bg-white font-bold text-slate-700 shadow-lg">Annuler</button>}
@@ -348,8 +348,8 @@ function CartePersonnel({ personnel, sites, onToast, lectureSeule, ajoutPersonne
               { titre: "Site", rendu: (p) => <span className="text-xs">{siteDuPersonnel(p.site) || "—"}</span> },
               ...(!lectureSeule ? [{ titre: "", rendu: (p) => (
                 <span className="flex gap-1 justify-end">
-                  <button type="button" onClick={() => setEdition(p)} title="Modifier" className="p-1.5 rounded-lg bg-ls-blue-50 text-ls-blue-700"><Pencil className="w-4 h-4" /></button>
-                  <button type="button" onClick={() => retirer(p)} title="Retirer" className="p-1.5 rounded-lg bg-red-50 text-red-700"><Trash2 className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => setEdition(p)} title="Modifier" className="p-1.5 rounded-xl bg-ls-blue-50 text-ls-blue-700"><Pencil className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => retirer(p)} title="Retirer" className="p-1.5 rounded-xl bg-red-50 text-red-700"><Trash2 className="w-4 h-4" /></button>
                 </span>
               ) }] : []),
             ]} />

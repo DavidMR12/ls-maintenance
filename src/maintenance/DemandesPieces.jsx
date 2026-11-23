@@ -235,7 +235,7 @@ function FicheDeLaLigne({ l, articles, materiel, onChoisir, onRetirer, onVoir, o
   return (
     <div className="space-y-2.5">
       {c && <div className="flex items-center gap-2 flex-wrap text-xs"><PastilleCompat c={c} /><span className={c.niveau === "incompatible" ? "text-red-800 font-bold" : "text-slate-600"}>{c.raison}</span>
-        {onConfirmer && !niveauConfirme(c.niveau) && c.niveau !== "incompatible" && <button type="button" onClick={() => onConfirmer(a || auto)} className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Confirmer pour {materiel.modele || materiel.id}</button>}</div>}
+        {onConfirmer && !niveauConfirme(c.niveau) && c.niveau !== "incompatible" && <button type="button" onClick={() => onConfirmer(a || auto)} className="px-2 py-0.5 rounded bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold">Confirmer pour {materiel.modele || materiel.id}</button>}</div>}
       {a ? (
         <div className="flex items-center gap-2 flex-wrap rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-sm">
           <button type="button" onClick={() => onVoir(a)} className="font-mono font-bold text-ls-blue-700 underline">{a.code}</button><PastilleArticle a={a} />
@@ -579,7 +579,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
         {ticketVu ? (
           <div className="flex items-start gap-2 rounded-2xl border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50/70 px-3 py-2.5 text-sm text-slate-800">
             <Ticket className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" /><span className="flex-1 min-w-0 break-words font-bold">{resumeTicket(ticketEntree || { ...ticketVu, camion: ticketVu.immat, ticket_numero: ticketVu.numero }).texte}</span>
-            <button type="button" onClick={() => maj({ ticketId: null, ticket: null, lien: null })} aria-label="Retirer le ticket" className="shrink-0 p-1 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button></div>
+            <button type="button" onClick={() => maj({ ticketId: null, ticket: null, lien: null })} aria-label="Retirer le ticket" className="shrink-0 p-1 rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button></div>
         ) : (<>
           <Select value={d.motifSansTicket?.code || ""} onChange={(e) => maj({ motifSansTicket: e.target.value ? { code: e.target.value, precision: d.motifSansTicket?.precision || "" } : null })} className={classeA} recherche={false}>
             <option value="">Sans ticket : motif…</option>{Object.entries(MOTIFS_SANS_TICKET).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -678,7 +678,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
             )}
             {dispos.some((x) => x.reserve > 0) && <p className="text-xs text-slate-600">Réservé (reçu pour une autre demande, pas encore posé) : {dispos.filter((x) => x.reserve).map((x) => `${x.site} ${x.reserve}`).join(" · ")} — disponible : {dispos.map((x) => `${x.site} ${x.disponible}`).join(" · ")}</p>}
             {peutTransferer && transferts.length > 0 && <div className="flex flex-wrap gap-1.5">{transferts.map((x) => (
-              <button key={x.site} type="button" onClick={() => setTransfert({ dispo: x, ligne: l })} className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold">↪ Faire venir de {x.site} ({x.disponible} dispo.)</button>
+              <button key={x.site} type="button" onClick={() => setTransfert({ dispo: x, ligne: l })} className="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold">↪ Faire venir de {x.site} ({x.disponible} dispo.)</button>
             ))}</div>}
             <div className="grid grid-cols-2 gap-3 items-end">
               <ChampA label="Référence fabricant / compatible" Icone={Barcode} requis={refExigee(l, d)}><input value={l.ref} onChange={(e) => majLigne(i, { ref: e.target.value, ...(l.articleId ? { articleId: null, articleCode: null, articleStatut: null } : {}) })} className={classeA} placeholder="Réf. : OEM vérifiée" /></ChampA>
@@ -959,7 +959,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       {ecarts.length > 0 && (
         <div className="rounded-2xl border border-amber-200 border-l-[5px] border-l-amber-500 bg-amber-50 p-3 mb-2 text-xs text-amber-900 space-y-1">
           <b className="flex items-center gap-1.5 text-sm"><AlertTriangle className="w-4 h-4 shrink-0" />Écarts de réception à traiter (la demande ne se clôture pas avant)</b>
-          {ecarts.map((x) => <div key={`${x.reception}-${x.anomalie}`}>• {x.quantite} × {d.lignes[x.ligne]?.designation} : {x.motif}{gereEcarts && <button onClick={() => setEcart(x)} className="ml-2 px-2.5 py-0.5 rounded-full bg-amber-600 text-white font-bold shadow-sm">Traiter</button>}</div>)}
+          {ecarts.map((x) => <div key={`${x.reception}-${x.anomalie}`}>• {x.quantite} × {d.lignes[x.ligne]?.designation} : {x.motif}{gereEcarts && <button onClick={() => setEcart(x)} className="ml-2 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-400 text-white font-bold shadow-sm">Traiter</button>}</div>)}
         </div>
       )}
       {(d.alertes || []).length > 0 && (
@@ -970,7 +970,7 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       {aRegulariser.length > 0 && (
         <div className="rounded-2xl border border-red-200 border-l-[5px] border-l-red-500 bg-red-50 p-3 mb-2 text-xs text-red-900">
           <Siren className="w-4 h-4 inline -mt-0.5 mr-1" /><b>Urgence incomplète</b> — {d.justificationIncomplet} · à régulariser avant l'accord final : {aRegulariser.map(({ l, i }) => `ligne ${i + 1} (${l.designation})`).join(", ")}
-          <button onClick={() => setRegul(true)} className="ml-2 px-2.5 py-0.5 rounded-full bg-red-700 text-white font-bold shadow-sm">Régulariser</button>
+          <button onClick={() => setRegul(true)} className="ml-2 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-red-600 to-red-500 text-white font-bold shadow-sm">Régulariser</button>
         </div>
       )}
       {(d.reachats || []).length > 0 && (
@@ -1012,15 +1012,15 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
                         : <div className="text-xs text-amber-900">{valideurArt ? "La fiche est complète : validez-la pour l'ajouter au référentiel (le visa technique la valide aussi automatiquement)." : "À valider par M. Boris (ou son suppléant) ; son visa technique la valide automatiquement."}</div>}
                       {valideurArt && (
                         <div className="grid grid-cols-2 gap-2">
-                          {!manques.length && ["a_valider", "brouillon"].includes(a.statut) && <button onClick={() => lancer(onToast, "changerStatutArticle", { id: a.id, action: "valider" }, "Fiche validée")} className="py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-black">✅ Valider la fiche</button>}
-                          <button onClick={() => setFicheVue(l.articleId)} className={`py-2.5 rounded-lg bg-ls-blue-700 text-white text-sm font-black ${manques.length ? "col-span-2" : ""}`}>{manques.length ? "✏️ Ouvrir et compléter la fiche" : "Voir la fiche"}</button>
+                          {!manques.length && ["a_valider", "brouillon"].includes(a.statut) && <button onClick={() => lancer(onToast, "changerStatutArticle", { id: a.id, action: "valider" }, "Fiche validée")} className="py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-sm font-black">✅ Valider la fiche</button>}
+                          <button onClick={() => setFicheVue(l.articleId)} className={`py-2.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-sm font-black ${manques.length ? "col-span-2" : ""}`}>{manques.length ? "✏️ Ouvrir et compléter la fiche" : "Voir la fiche"}</button>
                         </div>
                       )}
                     </div>
                   );
                 })()}
                 {c && <div className="mt-0.5 flex items-center gap-1 flex-wrap"><PastilleCompat c={c} /><span className="text-slate-500">{c.raison}</span>
-                  {valideurArt && !niveauConfirme(c.niveau) && c.niveau !== "incompatible" && <button onClick={() => setConfirmer(a)} className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Confirmer pour {materiel.modele || materiel.id}</button>}</div>}
+                  {valideurArt && !niveauConfirme(c.niveau) && c.niveau !== "incompatible" && <button onClick={() => setConfirmer(a)} className="px-2 py-0.5 rounded bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold">Confirmer pour {materiel.modele || materiel.id}</button>}</div>}
               </>;
             })()}{l.motifMalgreStock ? <div className="text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}<div className="mt-1 flex flex-wrap gap-1">{(() => { const q = quantitesLigne(l, d); return [["Demandé", q.demandee, "bg-slate-100 text-slate-700"], ["Commandé", q.commandee, "bg-ls-blue-50 text-ls-blue-800"], ["Reçu", q.recue, "bg-emerald-50 text-emerald-800"], ["Refusé", q.refusee, "bg-red-50 text-red-700"], ["Réservé", q.reservee, "bg-amber-50 text-amber-800"], ["Posé", q.posee, "bg-violet-50 text-violet-800"], ["Abandonné", q.abandonnee, "bg-slate-100 text-slate-500"]]
                 .filter(([lib, n]) => n || ["Demandé", "Reçu", "Posé"].includes(lib)).map(([lib, n, c]) => <span key={lib} className={`text-[10.5px] font-bold rounded-full px-2 py-0.5 ${c}`}>{lib} {n}</span>); })()}</div>
@@ -1256,7 +1256,7 @@ function FenetreLien({ d, entries, sites, onToast, onClose }) {
   return (
     <Fenetre titre="Corriger le ticket lié" onClose={onClose}>
       <p className="text-xs text-slate-600">L'ancien lien reste dans l'historique (ancienne et nouvelle valeur, auteur, motif). Un achat d'entretien se reclasse en « Sans ticket : entretien préventif » : il sort alors des coûts de panne.</p>
-      <button onClick={() => setChoix(true)} className="w-full text-left rounded-lg border-2 border-slate-200 p-2 text-sm">{t ? `🎫 ${resumeTicket(t).texte}` : "Choisir le ticket…"}</button>
+      <button onClick={() => setChoix(true)} className="w-full text-left rounded-xl border-2 border-slate-200 p-2 text-sm">{t ? `🎫 ${resumeTicket(t).texte}` : "Choisir le ticket…"}</button>
       {t && <button onClick={() => setT(null)} className="text-xs text-slate-500 underline">Pas de ticket</button>}
       {!t && <Select value={sans?.code || ""} onChange={(e) => setSans(e.target.value ? { code: e.target.value, precision: sans?.precision || "" } : null)} className={classeChamp} recherche={false}>
         <option value="">Sans ticket : motif…</option>{Object.entries(MOTIFS_SANS_TICKET).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}

@@ -62,7 +62,7 @@ export default function EditeurListe({ titre, aide, Icone, valeurs, onChange, le
             <input autoFocus value={edition.texte} onChange={(e) => setEdition({ i, texte: e.target.value })}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); valider(); } if (e.key === "Escape") setEdition(null); }}
               onBlur={valider} className="text-xs font-semibold w-36 focus:outline-none" />
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={valider} className="w-5 h-5 rounded-full bg-ls-blue-600 text-white flex items-center justify-center" aria-label="Valider"><Check className="w-3 h-3" /></button>
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={valider} className="w-5 h-5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center" aria-label="Valider"><Check className="w-3 h-3" /></button>
           </span>
         ) : (
           <span key={i} className="group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white shadow-sm pl-1 pr-1 py-0.5 text-xs font-semibold text-slate-800">
@@ -108,7 +108,7 @@ function CollerPlusieurs({ onAjouter }) {
       <textarea value={t} onChange={(e) => setT(e.target.value)} rows={4} placeholder="Une valeur par ligne"
         className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs" />
       <button type="button" onClick={() => onAjouter(t)} disabled={!t.trim()}
-        className="w-full py-2 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold disabled:opacity-40">Ajouter ces valeurs</button>
+        className="w-full py-2 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">Ajouter ces valeurs</button>
     </div>
   );
 }

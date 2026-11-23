@@ -173,7 +173,7 @@ export default function Connexion({ annuaire, version }) {
         ) : !p.motDePasse ? (
           <div className="text-center py-4 text-slate-600 text-sm">
             {enCours ? <><Loader2 className="w-6 h-6 animate-spin text-ls-orange-500 mx-auto mb-2" />Connexion…</> : erreur ? (
-              <button onClick={() => executer(() => connexionSansMotDePasse(p))} className="px-4 py-2 rounded-lg bg-ls-orange-500 text-white font-bold">Réessayer</button>
+              <button onClick={() => executer(() => connexionSansMotDePasse(p))} className="px-4 py-2 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-bold">Réessayer</button>
             ) : null}
           </div>
         ) : (
@@ -265,7 +265,7 @@ function AccesSupport({ version, onRetour }) {
           placeholder="Identifiant" className="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-lg font-bold focus:border-ls-blue-500 focus:bg-white focus:outline-none" />
         <ChampMotDePasse value={mdp} onChange={setMdp} onEnter={entrer} />
         <button onClick={entrer} disabled={!identifiant || !mdp || enCours}
-          className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-black flex items-center justify-center gap-2">
+          className="w-full py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black flex items-center justify-center gap-2">
           {enCours ? <Loader2 className="w-5 h-5 animate-spin" /> : <Lock className="w-5 h-5" />} Se connecter
         </button>
         {enCours && etape && <p className="text-sm text-slate-600">{etape}</p>}

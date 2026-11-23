@@ -73,7 +73,7 @@ export default function SignaturePad({ value, onChange, label = "Signature", nom
           <PenLine className="w-4 h-4" /> {label} <span className="text-red-600">*</span>
         </span>
         {!vide && (
-          <button type="button" onClick={effacer} className="flex items-center gap-1 text-xs font-bold text-slate-600 px-2 py-1 rounded-lg bg-slate-100">
+          <button type="button" onClick={effacer} className="flex items-center gap-1 text-xs font-bold text-slate-600 px-2 py-1 rounded-xl bg-slate-100">
             <Eraser className="w-3.5 h-3.5" /> Effacer
           </button>
         )}

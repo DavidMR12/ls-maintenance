@@ -264,7 +264,7 @@ function LigneAbsence({ l, onAgent, onSupprimer }) {
         {l.piece && <a href={l.piece.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-ls-blue-700 underline inline-flex items-center gap-1"><Paperclip className="w-3 h-3" /> {l.piece.nom}</a>}
       </div>
       {onSupprimer && l.source === "absence" && (
-        <button onClick={() => onSupprimer(l)} aria-label="Retirer ce pointage" className="p-2 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+        <button onClick={() => onSupprimer(l)} aria-label="Retirer ce pointage" className="p-2 rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
       )}
     </div>
   );
@@ -532,7 +532,7 @@ function FormConge({ nature, agents, absences, conges, onToast, onFin }) {
       <div className="grid grid-cols-2 gap-2">
         <button onClick={onFin} className="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Annuler</button>
         <button disabled={!!erreur || envoi} onClick={envoyer}
-          className="py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer"}</button>
+          className="py-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer"}</button>
       </div>
     </Carte>
   );
@@ -569,18 +569,18 @@ function CarteConge({ c, u, config, onToast }) {
       {c.piece && <a href={c.piece.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-ls-blue-700 underline inline-flex items-center gap-1"><Paperclip className="w-3 h-3" /> {c.piece.nom}</a>}
       <div className="flex flex-wrap gap-2 pt-1">
         {c.nature === "exceptionnel" && c.statut === "attente" && peutAccorderConge(u) && (<>
-          <button onClick={() => setAction("accorder")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Accorder</button>
-          <button onClick={() => setAction("refuser")} className="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold text-xs flex items-center gap-1"><X className="w-3.5 h-3.5" /> Refuser</button>
+          <button onClick={() => setAction("accorder")} className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold text-xs flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Accorder</button>
+          <button onClick={() => setAction("refuser")} className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white font-bold text-xs flex items-center gap-1"><X className="w-3.5 h-3.5" /> Refuser</button>
         </>)}
         {c.nature === "maladie" && c.certificat && peutVoirCertificat(u) && (
-          <button onClick={ouvrirCertificat} className="px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 font-bold text-xs flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Voir le certificat</button>
+          <button onClick={ouvrirCertificat} className="px-3 py-1.5 rounded-xl bg-sky-50 text-sky-800 font-bold text-xs flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Voir le certificat</button>
         )}
         {c.nature === "maladie" && c.certificat && !peutVoirCertificat(u) && <span className="text-xs text-slate-500">Certificat joint (visible par la RAF et la Direction)</span>}
         {c.nature === "maladie" && c.statut === "justificatif_attente" && peutSaisirRH(u, config) && (
-          <button onClick={() => setAction("certificat")} className="px-3 py-1.5 rounded-lg bg-orange-100 text-orange-800 font-bold text-xs flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" /> Joindre le certificat</button>
+          <button onClick={() => setAction("certificat")} className="px-3 py-1.5 rounded-xl bg-orange-100 text-orange-800 font-bold text-xs flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" /> Joindre le certificat</button>
         )}
         {ouvert && peutSaisirRH(u, config) && (
-          <button onClick={() => setAction("annuler")} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs">Annuler le congé</button>
+          <button onClick={() => setAction("annuler")} className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Annuler le congé</button>
         )}
       </div>
       {action === "accorder" && <Confirmation titre="Accorder ce congé ?" texte={`${c.agent} — ${formatJours(c.nb)} (${motif})`} onClose={() => setAction(null)} onToast={onToast}

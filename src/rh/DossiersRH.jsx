@@ -594,7 +594,7 @@ export function ReferentielPieces({ u, dossiers, onToast }) {
           </div>
           <div className="flex flex-wrap gap-1">{Object.entries(GROUPES_RH).map(([g, l]) => (
             <button key={g} type="button" onClick={() => maj(i, { obligatoirePour: t.obligatoirePour.includes(g) ? t.obligatoirePour.filter((x) => x !== g) : [...t.obligatoirePour, g] })}
-              className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${t.obligatoirePour.includes(g) ? "bg-ls-blue-700 text-white" : "bg-slate-100 text-slate-600"}`}>{l}</button>
+              className={`px-2 py-0.5 rounded-xl text-[11px] font-bold ${t.obligatoirePour.includes(g) ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white" : "bg-slate-100 text-slate-600"}`}>{l}</button>
           ))}</div>
         </div>
       ))}

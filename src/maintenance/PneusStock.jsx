@@ -99,7 +99,7 @@ function EditeurLignes({ lignes, setLignes, pneus }) {
               {ENGINS_SCHEMA.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}
             </Select>
             <button type="button" disabled={!l.immat} onClick={() => setSchema(i)}
-              className={`py-2 rounded-xl text-xs font-bold ${l.position ? "bg-emerald-600 text-white shadow-sm" : l.immat ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-slate-100 text-slate-400"}`}>
+              className={`py-2 rounded-xl text-xs font-bold ${l.position ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm" : l.immat ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-slate-100 text-slate-400"}`}>
               {l.position || (l.immat ? "Choisir" : "—")}
             </button>
           </div>
@@ -364,7 +364,7 @@ export function SeparerFiche({ fiche, stock = [], sites = [], onToast }) {
   useEffect(() => { setStockId(articles.find((a) => Number(a.quantity) === series.length)?.id || ""); }, [site]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <button onClick={(e) => { e.stopPropagation(); setOuvert(true); }} className="mt-1 px-2.5 py-1 rounded-full bg-red-600 text-white text-[11px] font-bold whitespace-nowrap inline-flex items-center gap-1 shadow-sm"><Scissors className="w-3 h-3" />Séparer en {series.length} pneus</button>
+      <button onClick={(e) => { e.stopPropagation(); setOuvert(true); }} className="mt-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-red-600 to-red-500 text-white text-[11px] font-bold whitespace-nowrap inline-flex items-center gap-1 shadow-sm"><Scissors className="w-3 h-3" />Séparer en {series.length} pneus</button>
       {ouvert && (
         <Fenetre titre={`Séparer en ${series.length} pneus`} onClose={() => setOuvert(false)}>
           <p className="text-sm text-slate-700 mb-2">Cette fiche contient <b>{series.length} numéros de série</b> dans un seul pneu. Chaque numéro devient un pneu ({fiche.etat || "NEUF"} {fiche.marque || ""}), en stock sur le site choisi ; la fiche erronée est supprimée et la correction est tracée.</p>

@@ -287,7 +287,7 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
       <div className="flex flex-wrap gap-1.5 empty:hidden">
         {(valideur || createur) && onModifier && <button onClick={onModifier} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold inline-flex items-center gap-1 shadow-sm"><Pencil className="w-3.5 h-3.5" />Modifier</button>}
         {valideur && Object.entries(ACTIONS_STATUT).filter(([, x]) => x.de.includes(a.statut)).map(([k, x]) => (
-          <button key={k} onClick={() => setAction(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold shadow-sm ${k === "valider" || k === "reactiver" ? "bg-emerald-600 text-white" : "bg-white border border-slate-200 text-slate-800"}`}>{x.libelle}</button>
+          <button key={k} onClick={() => setAction(k)} className={`px-3 py-1.5 rounded-full text-xs font-bold shadow-sm ${k === "valider" || k === "reactiver" ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white" : "bg-white border border-slate-200 text-slate-800"}`}>{x.libelle}</button>
         ))}
         {valideur && !["remplacee"].includes(a.statut) && <button onClick={() => setAction("fusionner")} className="px-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-slate-800 text-xs font-bold inline-flex items-center gap-1"><GitCompare className="w-3.5 h-3.5" />Fusionner un doublon dans cette fiche</button>}
       </div>
@@ -502,7 +502,7 @@ export function EditeurArticle({ initial, articles = [], gabarits, session, cfgO
       </Bloc>
       <Bloc titre="Photos (face, référence, raccord, emballage)">
         <div className="flex flex-wrap items-center gap-2">
-          {(a.photos || []).map((p, i) => <span key={i} className="relative"><img src={p.url} alt="" className="w-16 h-16 object-cover rounded-xl border-2 border-white shadow-md" /><button onClick={() => maj({ photos: a.photos.filter((_, j) => j !== i) })} className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-600 rounded-full text-white flex items-center justify-center shadow"><X className="w-3.5 h-3.5" /></button></span>)}
+          {(a.photos || []).map((p, i) => <span key={i} className="relative"><img src={p.url} alt="" className="w-16 h-16 object-cover rounded-xl border-2 border-white shadow-md" /><button onClick={() => maj({ photos: a.photos.filter((_, j) => j !== i) })} className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-gradient-to-r from-red-600 to-red-500 rounded-full text-white flex items-center justify-center shadow"><X className="w-3.5 h-3.5" /></button></span>)}
           <label className="w-16 h-16 rounded-xl border-2 border-dashed border-ls-blue-200 bg-ls-blue-50/40 text-ls-blue-700 text-[10px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer text-center leading-tight"><Camera className="w-5 h-5" /> {photoEnCours ? "Envoi…" : "Ajouter"}
             <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && ajouterPhoto(e.target.files[0])} /></label>
         </div>
@@ -512,7 +512,7 @@ export function EditeurArticle({ initial, articles = [], gabarits, session, cfgO
       {pb.length > 0 && <p className="text-xs text-red-700">{pb[0]}</p>}
       <div className="grid grid-cols-2 gap-2">
         <button disabled={envoi || pb.length > 0 || (fortes.length > 0 && !different) || (motifRequis && motif.trim().length < 4)} onClick={() => enregistrer(false)}
-          className={`py-3.5 rounded-xl font-bold text-sm disabled:opacity-50 ${valideur ? "bg-white border-2 border-slate-200 text-slate-800" : "bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md col-span-2"}`}>{envoi ? "Envoi…" : existant ? "Enregistrer" : "Enregistrer (à valider)"}</button>
+          className={`py-3.5 rounded-xl font-bold text-sm disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none ${valideur ? "bg-white border-2 border-slate-200 text-slate-800" : "bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md col-span-2"}`}>{envoi ? "Envoi…" : existant ? "Enregistrer" : "Enregistrer (à valider)"}</button>
         {valideur && <button disabled={envoi || pb.length > 0 || manques.length > 0 || (fortes.length > 0 && !different) || (motifRequis && motif.trim().length < 4)} onClick={() => enregistrer(true)}
           className="py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-black text-sm shadow-md flex items-center justify-center gap-1"><Check className="w-4 h-4" /> Enregistrer et valider</button>}
       </div>
@@ -606,7 +606,7 @@ function RetraitCompat({ onConfirmer }) {
   const [motif, setMotif] = useState("");
   return <>
     <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
-    <button disabled={motif.trim().length < 4} onClick={() => onConfirmer(motif)} className="w-full py-3 rounded-xl bg-red-600 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" /> Retirer</button>
+    <button disabled={motif.trim().length < 4} onClick={() => onConfirmer(motif)} className="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-500 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-bold text-sm flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" /> Retirer</button>
   </>;
 }
 export function EditeurCompat({ a, initial = {}, valideur, materiels = {}, onToast, onClose }) {

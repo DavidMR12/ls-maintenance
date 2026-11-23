@@ -103,7 +103,7 @@ export function TableauBord({ u, contextes, actives, onToast }) {
             <p className="text-xs text-slate-600 mb-2">{resumeExport(filtre, table.lignes.length)}</p>
             <div className="flex flex-wrap gap-2">
               <button onClick={() => telechargerCsv(nomFichier("csv"), lignesCsv(table, filtre))}
-                className="px-3 py-2.5 rounded-xl bg-ls-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"><Download className="w-4 h-4" /> Télécharger en CSV (Excel)</button>
+                className="px-3 py-2.5 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"><Download className="w-4 h-4" /> Télécharger en CSV (Excel)</button>
               <BoutonPdf onExporter={exporterPdf} onToast={onToast} />
             </div>
           </Carte>
