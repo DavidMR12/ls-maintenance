@@ -7,6 +7,7 @@ import { ValeurAjustee, nomAffiche } from "./habillage";
 import React from "react";
 import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
+import { iconeDuTitre } from "./caisse/ui";
 
 /**
  * En-tête d'une fiche : bandeau bleu (icône, numéro, montant), liseré de la couleur de l'état, titre, informations en
@@ -130,15 +131,19 @@ export function HistoriqueFiche({ lignes = [] }) {
   );
 }
 
-/** Titre de section d'une fiche (trait orange, ou icône de couleur si `Icone` est donnée ; compteur) */
-export const TitreSection = ({ children, compteur, Icone, classe = "" }) => (
-  <h4 className="flex items-center gap-2 text-xs font-black text-ls-blue-700 mb-2">
-    {Icone ? <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${classe}`}><Icone className="w-4 h-4" /></span>
-      : <span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />}
-    <span className="flex-1">{children}</span>
-    {compteur != null && <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]">{compteur}</span>}
-  </h4>
-);
+/** Titre de section d'une fiche (v349 : au modèle des fiches — pastille d'icône de couleur, donnée ou devinée du titre ; compteur) */
+export const TitreSection = ({ children, compteur, Icone, classe = "", grand = false }) => {
+  const [IcD, teinteD] = iconeDuTitre(typeof children === "string" ? children : "");
+  const I = Icone || IcD;
+  const teinte = Icone ? classe || teinteD : teinteD;
+  return (
+    <h4 className={`flex items-center gap-2.5 font-black text-[#0B1E45] leading-tight ${grand ? "text-[15px] mb-3" : "text-[13px] mb-2"}`}>
+      <span aria-hidden className={`${grand ? "w-10 h-10" : "w-8 h-8"} rounded-xl flex items-center justify-center shrink-0 ${teinte}`}><I className={grand ? "w-5 h-5" : "w-4 h-4"} /></span>
+      <span className="flex-1 min-w-0 break-words">{children}</span>
+      {compteur != null && <span className="px-2 py-0.5 rounded-full bg-ls-blue-50 text-ls-blue-800 text-[11px] font-black font-chiffres">{compteur}</span>}
+    </h4>
+  );
+};
 
 /** Fenêtre d'une fiche (grande sur ordinateur, plein bas d'écran sur téléphone) avec en-tête bleu fixe */
 export function PanneauFiche({ titre, sousTitre, Icone, onClose, actions, children, z = "z-[45]" }) {
@@ -168,8 +173,8 @@ export const BoutonEnTete = ({ children, ...p }) => (
 
 /** Section d'une fiche (carte blanche, titre au trait orange) */
 export const CarteFiche = ({ titre, compteur, children, Icone, classe }) => (
-  <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5">
-    {titre && <TitreSection compteur={compteur} Icone={Icone} classe={classe}>{titre}</TitreSection>}
+  <section className="bg-white rounded-3xl border border-slate-100 shadow-[0_4px_18px_rgba(15,40,90,0.08)] p-4">
+    {titre && <TitreSection compteur={compteur} Icone={Icone} classe={classe} grand>{titre}</TitreSection>}
     {children}
   </section>
 );

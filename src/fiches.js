@@ -82,7 +82,9 @@ export function ficheEntree(e, { types = [], statuts = [], checklists = {} } = {
     L("accident_immobilise", "Immobilisation"), L("etat_resultant", "État résultant"), L("accident_hse", "Déclaration HSE"), L("accident_temoins", "Témoins"), L("accident_mesures", "Mesures prises"),
   ] });
   sections.push({ titre: "Incident pneu", lignes: [L("incident_type", "Type"), L("position_pneu", "Position"), L("serie_pneu", "N° de série"), L("date_incident", "Date", e.date_incident ? dateLisible(e.date_incident) : ""), L("panne_liee", "Panne liée"),
-    L("chauffeur_nom", "Chauffeur concerné"), L("intervenant_pneu", "Maintenancier intervenant")] });
+    e.type === "incident_pneu" ? L("chauffeur_nom", "Chauffeur concerné") : null, L("intervenant_pneu", "Maintenancier intervenant")].filter(Boolean) });
+  // v349 : le chauffeur d'une panne n'est pas un « incident pneu »
+  if (e.type !== "incident_pneu") sections.push({ titre: "Chauffeur", lignes: [L("chauffeur_nom", "Chauffeur présent sur le camion")] });
   // Formation du 19/10/2026 (point 13) : types de dépannage, prestations du jour, saisie groupée
   consommes.add("groupe_saisie");
   const liste = (k, l) => (Array.isArray(e[k]) && e[k].length ? (consommes.add(k), [l, e[k].join(", ")]) : null);

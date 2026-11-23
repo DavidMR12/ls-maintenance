@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import {
   Soup, Route, Fuel, Bus, Wrench, CircleDot, HardHat, BedDouble, Home, FileText, Brush, MoreHorizontal, X,
   Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse, FileDown, Loader2, Handshake,
-  AlertTriangle, BarChart3, LineChart, Wallet, Calendar, Coins, Hash, Barcode, Store, UserRound, Phone, Smartphone, CreditCard, MessageSquareText, Package, Layers, Tag, PenLine, Gauge, Timer, Percent, Mail, Building2, Clock3, LogOut, Activity, Plus, Undo2, XCircle, Ban, PackageCheck, MessageSquare, Send, Scale, Receipt, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
+  AlertTriangle, BarChart3, LineChart, Wallet, Calendar, Coins, Hash, Barcode, Store, UserRound, Phone, Smartphone, CreditCard, MessageSquareText, Package, Layers, Tag, PenLine, Gauge, Timer, Percent, Mail, Building2, Clock3, LogOut, Activity, Plus, Undo2, XCircle, Ban, PackageCheck, MessageSquare, Send, Scale, Receipt, Stethoscope, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
 } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
@@ -168,6 +168,10 @@ const ICONES_TITRE = [
   [/signature|valid|visa|approb|confirm/i, BadgeCheck, "vert"],
   [/information|général|détail/i, Info, "bleu"],
   [/paramètre|réglage|config|liste|seuil|circuit|service|type|nature|filtre|mise en service/i, Settings, "ardoise"],
+  // v349 : sections des fiches d'activité
+  [/compteur|kilom|relevé/i, Gauge, "ciel"],
+  [/description|observation|commentaire|notes?|motif/i, MessageSquareText, "violet"],
+  [/diagnostic/i, Stethoscope, "orange"],
 ];
 export function iconeDuTitre(titre) {
   const [, I, t] = ICONES_TITRE.find(([r]) => r.test(String(titre || ""))) || [null, ClipboardList, "ardoise"];
