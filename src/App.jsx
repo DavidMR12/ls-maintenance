@@ -1248,7 +1248,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 364 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 365 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)

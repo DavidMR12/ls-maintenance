@@ -20,6 +20,32 @@ export const t = (s) => String(s ?? "")
   .replace(/\u0152/g, "OE").replace(/\u0153/g, "oe")
   .replace(/[^\x20-\x7E\u00A1-\u00FF\n]/g, "");
 
+// v365 (demande de David du 23/11/2026) : le petit pingouin de Wave (même dessin que src/IconeWave.jsx)
+// devant toute cellule de tableau qui parle de Wave ou de mobile money.
+export const estTexteWave = (s) => /\bwave\b|mobile\s*money/i.test(String(s ?? ""));
+const BLEU_WAVE = [29, 196, 245];
+const ORANGE_WAVE = [247, 162, 27];
+/** Pingouin de Wave dessiné en vecteurs, centré sur (cx, cy), haut de `h` mm, dans une pastille blanche */
+export function dessinerPingouin(doc, cx, cy, h = 3.2) {
+  const k = h / 24;
+  const X = (v) => cx + (v - 12) * k;
+  const Y = (v) => cy + (v - 11.6) * k;
+  doc.setFillColor(255, 255, 255);
+  doc.circle(cx, cy, h * 0.56, "F");
+  doc.setFillColor(...BLEU_WAVE);
+  doc.ellipse(X(12), Y(14.2), 6.6 * k, 6.5 * k, "F");
+  doc.circle(X(12), Y(7.4), 5.4 * k, "F");
+  doc.setFillColor(255, 255, 255);
+  doc.ellipse(X(12), Y(14.3), 3.6 * k, 5 * k, "F");
+  doc.circle(X(10.2), Y(6.55), 0.95 * k, "F");
+  doc.circle(X(13.8), Y(6.55), 0.95 * k, "F");
+  doc.setFillColor(...ORANGE_WAVE);
+  doc.triangle(X(10.9), Y(7.9), X(13.1), Y(7.9), X(12), Y(9.3), "F");
+  doc.ellipse(X(9.6), Y(21.4), 1.6 * k, 0.75 * k, "F");
+  doc.ellipse(X(14.4), Y(21.4), 1.6 * k, 0.75 * k, "F");
+}
+const PLACE_PINGOUIN = 5;
+
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 /** Document A4 avec en-tête (titre, date d'édition, auteur) et pieds de page numérotés */
@@ -67,7 +93,7 @@ export async function nouveauDocument(titre, sousTitre, auteur, paysage = false,
           doc.setFont("helvetica", g ? "bold" : "normal");
           doc.setFontSize(taille);
           const mot = Math.max(0, ...txt.split(/\s+/).map((m) => doc.getTextWidth(m)));
-          min[col] = Math.max(min[col] || 0, mot + 1.6 * 2 + 0.6);
+          min[col] = Math.max(min[col] || 0, mot + 1.6 * 2 + 0.6 + (estTexteWave(txt) ? PLACE_PINGOUIN : 0));
         }
         col += span;
       }
@@ -104,6 +130,24 @@ export async function nouveauDocument(titre, sousTitre, auteur, paysage = false,
       alternateRowStyles: { fillColor: [244, 247, 251], ...(options.alternateRowStyles || {}) },
       columnStyles: colonnes,
       head, body,
+      didParseCell: (d) => {
+        if (estTexteWave(d.cell.raw && typeof d.cell.raw === "object" ? d.cell.raw.content : d.cell.raw)) {
+          const pad = d.cell.styles.cellPadding;
+          const o = typeof pad === "number" ? { top: pad, right: pad, bottom: pad, left: pad } : { ...pad };
+          o.left = (o.left ?? 1.6) + PLACE_PINGOUIN;
+          d.cell.styles.cellPadding = o;
+          d.cell.wave = true;
+        }
+        options.didParseCell?.(d);
+      },
+      didDrawCell: (d) => {
+        if (d.cell.wave) {
+          const ligne = d.cell.styles.fontSize * 0.3528 * (doc.getLineHeightFactor?.() || 1.15);
+          const h = Math.min(4.4, ligne + 1.4);
+          dessinerPingouin(doc, d.cell.x + d.cell.padding("left") - PLACE_PINGOUIN / 2 - 0.2, d.cell.y + d.cell.padding("top") + ligne / 2, h);
+        }
+        options.didDrawCell?.(d);
+      },
     });
   };
   const section = (titreSection) => {
