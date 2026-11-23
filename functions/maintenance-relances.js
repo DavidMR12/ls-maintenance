@@ -17,6 +17,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { fusionnerConfigRelances, creneauDu, personnelAttendu, sitesControles, statutSite, derniereSaisie, jourDe, estServiceMaintenance } from "./shared/maintenance/relances.js";
 import { etapeCycle } from "./shared/maintenance/cycle.js";
 import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
+import { couperAuMot } from "./shared/texte.js";
 
 const db = () => getFirestore();
 class ErreurRelance extends Error {
@@ -149,7 +150,7 @@ export async function tournerRelancesMaintenance(maintenant = Date.now()) {
     if (st.statut !== "aucune") continue;
     silencieux++;
     const depuis = der ? `dernière saisie il y a ${Math.round((maintenant - der) / 3600000)} h` : "aucune saisie connue";
-    await prevenir([...dg, ...resp], { titre: `🔕 Site silencieux : ${site}`, corps: `Aucune information ni RAS aujourd'hui · ${depuis}${equipe.length ? ` · attendus : ${equipe.join(", ")}` : ""}`.slice(0, 230),
+    await prevenir([...dg, ...resp], { titre: `🔕 Site silencieux : ${site}`, corps: couperAuMot(`Aucune information ni RAS aujourd'hui · ${depuis}${equipe.length ? ` · attendus : ${equipe.join(", ")}` : ""}`, 230),
       tag: `mnt-silence-${site}-${date}` }, "/?module=maintenance&vue=sites").catch(() => {});
   }
   await refJour.update({ sites: sites.length, silencieux });

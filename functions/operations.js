@@ -31,6 +31,7 @@ import {
 } from "./shared/operations/index.js";
 import { tousLesSites } from "./shared/sites.js";
 import { bloquerSiSanction } from "./sanctions-blocage.js";
+import { couperAuMot } from "./shared/texte.js";
 
 const db = () => getFirestore();
 
@@ -1013,7 +1014,7 @@ export async function tournerAlertesOps(maintenant = Date.now()) {
     const heures = Math.floor((maintenant - debutPanne) / 3600000);
     const ok = await creerAlerte(cleAlerte("PAN-001", p.id, "rouge"), {
       regle: "PAN-001", niveau: "rouge", contexte: p.site || "", ressource: p.camion || "", episode: p.id,
-      titre: `🔴 Panne de plus de 48 h : ${p.camion || "engin"}`, corps: `${p.ot_numero ? `${p.ot_numero} · ` : ""}${p.site || ""} · depuis ${heures} h · ${String(p.description || "").slice(0, 80)}`,
+      titre: `🔴 Panne de plus de 48 h : ${p.camion || "engin"}`, corps: `${p.ot_numero ? `${p.ot_numero} · ` : ""}${p.site || ""} · depuis ${heures} h · ${couperAuMot(p.description, 80)}`,
       panne: p.id, ot: p.ot_numero || null,
     }, [...maint, ...responsablesDe(cfg, [p.site]), ...dg]);
     if (ok) bilan.pannes++;

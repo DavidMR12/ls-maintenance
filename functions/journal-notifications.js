@@ -8,9 +8,10 @@
 // lecture : destinataires, Direction, support).
 // =============================================================
 import { getFirestore } from "firebase-admin/firestore";
+import { couperAuMot } from "./shared/texte.js";
 
 const db = () => getFirestore();
-const texte = (s, max = 300) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const texte = (s, max = 300) => couperAuMot(s, max);
 
 /** Enregistre la notification (jamais bloquant : une erreur n'empêche pas l'envoi) */
 export async function journaliser(uids, message = {}, module = "") {

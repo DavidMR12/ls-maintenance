@@ -15,6 +15,7 @@ import { comparerAnomalie, NATURES_ANOMALIE } from "./shared/maintenance/rapport
 import { cleMateriel, GRAVITES } from "./shared/maintenance/etats.js";
 import { FAMILLES_PIECES, UNITES } from "./shared/maintenance/pieces.js";
 import { fusionnerConfigOps, peutEcrireSur, HORS_SITE } from "./shared/operations/index.js";
+import { couperAuMot } from "./shared/texte.js";
 
 const db = () => getFirestore();
 class ErreurPil extends Error {
@@ -76,7 +77,7 @@ async function signalerAnomalieMateriel(request) {
   await ref.set({ ...a, id: ref.id, comparaison, maintenanceAuSignalement: m ? { etat: comparaison.etat, depuis: m.depuis || null, confirmeLe: m.confirmeLe || null, site: m.site || null, panneActive: m.panneActive || null } : null,
     resoluLe: null, relances: [], histo: [{ at: now, par: signature(u), action: "Signalée" }] });
   const dest = [...superviseursDuSite(cfg, site || HORS_SITE), ...(await responsablesMaintenance(cfg)), ...(comparaison.niveau === "rouge" ? await uidsDG() : [])];
-  await prevenir(dest, { titre: `${comparaison.niveau === "rouge" ? "🔴 Divergence" : "⚠️ Anomalie"} Opérations : ${immat}`, corps: `${site} · ${NATURES_ANOMALIE[nature]} · ${description}`.slice(0, 180), tag: `anomalie-${ref.id}` }).catch(() => {});
+  await prevenir(dest, { titre: `${comparaison.niveau === "rouge" ? "🔴 Divergence" : "⚠️ Anomalie"} Opérations : ${immat}`, corps: couperAuMot(`${site} · ${NATURES_ANOMALIE[nature]} · ${description}`, 180), tag: `anomalie-${ref.id}` }).catch(() => {});
   return { ok: true, id: ref.id, niveau: comparaison.niveau };
 }
 

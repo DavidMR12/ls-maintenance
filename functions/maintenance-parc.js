@@ -27,6 +27,7 @@ import { fusionnerConfigOps, peutEcrireSur, cleVehiculeOps, HORS_SITE } from "./
 import { etapeCycle, intervenantsDe, otSuivant, ORIGINES_PANNE } from "./shared/maintenance/cycle.js";
 import { TYPES_TICKET, cleCompteurTicket, formatTicket } from "./shared/maintenance/tickets.js";
 import { GRAVITES } from "./shared/maintenance/etats.js";
+import { couperAuMot } from "./shared/texte.js";
 
 const db = () => getFirestore();
 class ErreurMnt extends Error {
@@ -362,9 +363,9 @@ async function declarerPanneTerrain(request) {
   const now = Date.now();
   if (m?.panneActive) {
     await db().doc(`entries/${m.panneActive}`).update({ signalements: FieldValue.arrayUnion({ at: now, par: signature(u), description, gravite, photo, origine: "pointage", chauffeur }),
-      cycle: FieldValue.arrayUnion(etapeCycle("declaration", { at: now, par: signature(u), note: `Nouveau signalement (Pointage) : ${description.slice(0, 120)}` })) });
+      cycle: FieldValue.arrayUnion(etapeCycle("declaration", { at: now, par: signature(u), note: `Nouveau signalement (Pointage) : ${couperAuMot(description, 120)}` })) });
     const cfg = await lireCfgOps();
-    await prevenir(await uidsResponsablesMaintenance(cfg), { titre: `🛠️ ${immat} : nouveau signalement`, corps: `${u.nom} · ${description.slice(0, 100)}`, tag: `mnt-signal-${m.panneActive}` }, "/").catch(() => {});
+    await prevenir(await uidsResponsablesMaintenance(cfg), { titre: `🛠️ ${immat} : nouveau signalement`, corps: couperAuMot(`${u.nom} · ${description}`, 140), tag: `mnt-signal-${m.panneActive}` }, "/").catch(() => {});
     return { ok: true, id: m.panneActive, existant: true };
   }
   const ref = db().collection("entries").doc();
@@ -477,7 +478,7 @@ export async function tournerPhotosMaintenance(maintenant = Date.now()) {
       if (!suivi.rougeLe) {
         await ref.set({ entree: e.id, t0: e.t0, rougeLe: maintenant }, { merge: true });
         await db().doc(`entries/${e.id}`).update({ photoRouge: true }).catch(() => {});
-        await prevenir([...dg, ...resp], { titre: `🔴 Photos manquantes (7 jours) : ${quoi}`, corps: `${e.site || ""} · ${e.description || ""}`.slice(0, 180), tag: `mnt-photo-${e.id}-rouge` }).catch(() => {});
+        await prevenir([...dg, ...resp], { titre: `🔴 Photos manquantes (7 jours) : ${quoi}`, corps: couperAuMot(`${e.site || ""} · ${e.description || ""}`, 180), tag: `mnt-photo-${e.id}-rouge` }).catch(() => {});
         rouges++;
       }
     }

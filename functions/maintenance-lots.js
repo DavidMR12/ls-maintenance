@@ -20,6 +20,7 @@ import { estPneu } from "./shared/maintenance/pieces.js";
 import { cleSerie, extraireSeries } from "./shared/caisse/pneus.js";
 import { cleCompteur, formaterNumero, moisDe } from "./shared/caisse/index.js";
 import { fusionnerConfigOps } from "./shared/operations/index.js";
+import { couperAuMot } from "./shared/texte.js";
 
 const db = () => getFirestore();
 class ErreurLot extends Error {
@@ -269,7 +270,7 @@ export async function tournerRelanceSeries(maintenant = Date.now()) {
   for (const r of relancesSeries(lots)) {
     const ref = db().doc(`mnt_relances_series/${jour(maintenant)}_${String(r.site).replace(/[^A-Za-z0-9_-]/g, "_")}`);
     try { await ref.create({ site: r.site, reste: r.reste, lots: r.lots.map((x) => x.num), at: maintenant }); } catch { continue; }
-    await prevenir([...destinatairesLots(cfg, r.site), ...resp], { titre: `🛞 Séries de pneus à compléter : ${r.site} (${r.reste})`, corps: r.texte.slice(0, 220), tag: `series-${r.site}-${jour(maintenant)}` }).catch(() => {});
+    await prevenir([...destinatairesLots(cfg, r.site), ...resp], { titre: `🛞 Séries de pneus à compléter : ${r.site} (${r.reste})`, corps: couperAuMot(r.texte, 220), tag: `series-${r.site}-${jour(maintenant)}` }).catch(() => {});
     n++;
   }
   return n;
