@@ -301,7 +301,7 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
               {valideur && <button onClick={() => setRetrait(e)} className="text-slate-500">retirer</button>}
             </div>
           ))}
-          {!compats.length && <p className="text-xs text-slate-500 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center">Aucune compatibilité enregistrée : la pièce ne sera proposée d'office pour aucun matériel.</p>}
+          {!compats.length && <p className="text-xs text-slate-500 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune compatibilité enregistrée : la pièce ne sera proposée d'office pour aucun matériel.</p>}
         </div>
         {creer && <button onClick={() => setCompatEdit({})} className="mt-1.5 px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs font-bold text-ls-blue-700 inline-flex items-center gap-1"><Link2 className="w-3.5 h-3.5" /> Ajouter une compatibilité</button>}
         <div className="mt-2 flex items-center gap-2 flex-wrap text-xs rounded-xl bg-slate-50 border border-slate-200 p-2">
@@ -321,12 +321,12 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
             </>}
           </div>
         ))}
-        {!equivs.length && <p className="text-xs text-slate-500 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center">Aucune équivalence. Une équivalence non validée n'est jamais proposée comme compatible.</p>}
+        {!equivs.length && <p className="text-xs text-slate-500 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune équivalence. Une équivalence non validée n'est jamais proposée comme compatible.</p>}
         {creer && <button onClick={() => setEquivEdit(true)} className="mt-1.5 px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs font-bold text-ls-blue-700 inline-flex items-center gap-1"><GitCompare className="w-3.5 h-3.5" /> Proposer une pièce équivalente</button>}
       </CarteFiche>
       {sections.filter((s) => !["Compatibilités", "Équivalences"].includes(s.titre)).map((s) => {
         const deco = decoArt(s.titre);
-        const vide = <p className="text-xs text-slate-400 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center">Rien pour l'instant.</p>;
+        const vide = <p className="text-xs text-slate-400 rounded-xl border-2 border-dashed border-slate-200 p-3 text-center flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Rien pour l'instant.</p>;
         if (s.lignes) {
           const l = s.lignes.filter(([k, v]) => v && !(s.titre === "Identité" && EN_TETE_ART.has(k)));
           return l.length ? (

@@ -12,8 +12,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { IllustrationOperations } from "../IllustrationsModules";
 import {
   User, Loader2, LayoutDashboard, Send, Users, Settings, AlertTriangle, Truck, LogOut, ArrowRightLeft, Check, X, Plus, FileCheck2, Bell, BarChart3,
-  Home, MapPin, Route, Wrench, Boxes, Wallet, Ellipsis, CalendarDays, ChevronLeft, ShieldCheck, FileText, Fuel, LineChart, MapPinned, Flag,
-} from "lucide-react";
+  Home, MapPin, Route, Wrench, Boxes, Wallet, Ellipsis, CalendarDays, ChevronLeft, ShieldCheck, FileText, Fuel, LineChart, MapPinned, Flag, Inbox } from "lucide-react";
 import Logo from "../Logo";
 import { suivreUtilisateurs, suivreSitesAjoutes } from "../session";
 import { suivrePersonnel } from "../caisse/caisse-service";
@@ -322,7 +321,7 @@ function Departs({ u, cfg, contextes, personnes, pres, actives, onToast }) {
               </div>
             )}
           </div>
-        )) : <p className="text-sm text-slate-500">Aucun chauffeur prévu.</p>}
+        )) : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun chauffeur prévu.</p>}
       </Carte>
       {action?.sorte === "depart" && (
         <FenetreHeure titre={`Départ réel — ${action.p.nom}`} libelle="Date et heure réelles du départ" onClose={() => setAction(null)}
@@ -487,7 +486,7 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
               {peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>}
             </>} />
         ))}
-        {!ici.some((a) => a.type === "personne") && <p className="text-sm text-slate-500">Personne d'affecté.</p>}
+        {!ici.some((a) => a.type === "personne") && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Personne d'affecté.</p>}
       </Carte>
       <Carte Icone={Truck} teinte="bleu" titre={`Véhicules et engins — ${contexte} (${ici.filter((a) => a.type === "vehicule").length}${ici.some((a) => a.type === "vehicule" && a.sousTraitant) ? `, dont ${ici.filter((a) => a.type === "vehicule" && a.sousTraitant).length} sous-traitant(s)` : ""})`}>
         <p className="text-[11px] text-slate-500 mb-1">Formation du 19/10/2026 : les Opérations déclarent ici tous les camions et engins présents sur le site (sous-traitants compris) ; la Maintenance compte le parc du site à partir de cette liste.</p>
@@ -495,7 +494,7 @@ function Affectations({ u, cfg, contextes, personnes, actives, ecriture, onToast
           <LigneRessource key={a.cle} carte a={a}
             actions={peut && <button onClick={() => setAction({ sorte: "sortie", a })} aria-label="Sortie" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><LogOut className="w-4 h-4" /></button>} />
         ))}
-        {!ici.some((a) => a.type === "vehicule") && <p className="text-sm text-slate-500">Aucun véhicule.</p>}
+        {!ici.some((a) => a.type === "vehicule") && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun véhicule.</p>}
       </Carte>
       {action?.sorte === "affecter" && <FenetreAffecter type={action.type} st={!!action.st} contexte={contexte} u={u} cfg={cfg} personnes={personnes} actives={actives} onToast={onToast} onClose={() => setAction(null)} />}
       {action?.sorte === "sortie" && <FenetreSortie a={action.a} onToast={onToast} onClose={() => setAction(null)} />}
@@ -800,7 +799,7 @@ function PresentsDuSite({ site, uid, onClose }) {
     <Fenetre titre={`${site} — pointés aujourd'hui${jours ? ` (${ici.length})` : ""}`} onClose={onClose}>
       {jours === undefined && <p className="text-sm text-slate-500">Chargement…</p>}
       {jours === null && <p className="text-sm text-slate-500">Les noms ne sont visibles que pour les comptes qui lisent les pointages (Direction, Opérations, RH, service financier, superviseurs de l'équipe).</p>}
-      {jours && !ici.length && <p className="text-sm text-slate-500">Aucune journée visible pour ce site.</p>}
+      {jours && !ici.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune journée visible pour ce site.</p>}
       {ici.map((j) => (
         <div key={j.id} className="flex items-center gap-2 rounded-lg border border-slate-200 px-2 py-1.5 text-[13px]">
           <span className={`rounded-md px-1.5 py-0.5 text-[10.5px] font-black ${AU_TRAVAIL.includes(j.situation) ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{libelle(j.situation)}</span>

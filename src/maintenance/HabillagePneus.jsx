@@ -9,8 +9,7 @@ import React from "react";
 import {
   CircleDot, ArrowRightLeft, Wrench, Truck, MapPin, User, UserCheck, Hash, MessageSquare, Repeat, PackagePlus, Warehouse,
   Pencil, Calendar, Store, Banknote, Receipt, History, Layers, ArrowDownToLine, ArrowUpFromLine, ArrowRight, Users, Tag, Boxes,
-  Hourglass, CheckCircle2, Trash2,
-} from "lucide-react";
+  Hourglass, CheckCircle2, Trash2, Inbox } from "lucide-react";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { CarteFiche } from "../vuesFiche";
 import { formatF } from "../../functions/shared/caisse/outils.js";
@@ -191,7 +190,7 @@ export function habillageLotPneus(x) {
               </div>
             )}
           </div>
-        ) : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Aucun numéro.</p>}
+        ) : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun numéro.</p>}
       </CarteFiche>
       {histo.length > 0 && (
         <CarteFiche titre="Historique du lot" compteur={histo.length} Icone={History} classe={TEINTE.ardoise}>

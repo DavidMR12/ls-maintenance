@@ -7,7 +7,7 @@
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { IllustrationDossier } from "../IllustrationsModules";
-import { Loader2, Plus, Search, FileText, Eye, Check, X, Upload, History, Archive, ChevronLeft, AlertTriangle, User, Download } from "lucide-react";
+import { Loader2, Plus, Search, FileText, Eye, Check, X, Upload, History, Archive, ChevronLeft, AlertTriangle, User, Download, Inbox } from "lucide-react";
 import {
   FileSignature, ClipboardCheck, FolderOpen, GraduationCap, ShieldCheck, Briefcase, Phone, CalendarCheck, Hourglass, CircleCheck, CircleAlert, Users,
 } from "lucide-react";
@@ -199,7 +199,7 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
             </button>
             </div>
           ))}
-          {!lignes.length && <p className="text-sm text-slate-500">Aucun salarié.</p>}
+          {!lignes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun salarié.</p>}
         </Carte>
       </>)}
       {importContrats && <FenetreImportContrats salaries={salaries} onToast={onToast} onClose={() => setImportContrats(false)} />}
@@ -564,7 +564,7 @@ function FicheSalarie({ u, salarie: s, pieces, referentiel, personnes, onToast, 
         {journal === null ? <button onClick={() => setJournal([])} className="mt-2 text-xs font-bold text-ls-blue-700">Afficher le journal d'audit (consultations, dépôts…)</button> : (
           <div className="mt-2 pt-2 border-t-2 border-slate-100">
             {journal.map((a) => <div key={a.id} className="text-xs py-1"><span className="text-slate-500">{formatDateHeure(a.at)}</span> · <b>{ACTIONS_AUDIT[a.action] || a.action}</b> · {a.par?.nom} ({a.role}){a.motif ? ` · ${a.motif}` : ""}</div>)}
-            {!journal.length && <p className="text-xs text-slate-500">Aucune entrée.</p>}
+            {!journal.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune entrée.</p>}
           </div>
         )}
       </Carte>

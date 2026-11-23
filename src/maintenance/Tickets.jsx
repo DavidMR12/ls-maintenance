@@ -208,7 +208,7 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
                 </li>
               ))}
             </ol>
-          ) : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Rien pour l'instant.</p>}
+          ) : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Rien pour l'instant.</p>}
         </CarteFiche>
       ) : s.titre === "Demandes d'achat liées" ? (
         <CarteFiche key={s.titre} titre={s.titre} compteur={liees.length || null} {...decoSection(s.titre)}>
@@ -228,7 +228,7 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
                 <div className="text-right shrink-0"><b className="text-sm text-slate-900 whitespace-nowrap">{formatF(totalDemande(d))}</b>{onOuvrirDemande && <ChevronRight className="w-4 h-4 text-slate-400 ml-auto" />}</div>
               </Contenu>
             );
-          })}</div> : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Aucune demande d'achat liée.</p>}
+          })}</div> : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune demande d'achat liée.</p>}
         </CarteFiche>
       ) : s.titre === "Interventions rattachées" ? (
         <CarteFiche key={s.titre} titre={s.titre} compteur={inter.length || null} {...decoSection(s.titre)}>
@@ -241,7 +241,7 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
                 {(e.piece || e.description) && <div className="mt-0.5 text-xs text-slate-700 break-words">{e.piece || e.description}</div>}
               </div>
             </div>
-          ))}</div> : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Aucune intervention rattachée.</p>}
+          ))}</div> : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune intervention rattachée.</p>}
         </CarteFiche>
       ) : s.lignes ? (
         (() => {
@@ -252,7 +252,7 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
         <CarteFiche key={s.titre} titre={s.titre} compteur={s.tableau.body.length || null} {...decoSection(s.titre)}>
           {s.tableau.body.length ? <TableauFiche head={s.tableau.head} body={s.tableau.body}
             cellule={(x, i, j) => (j === 0 && s.titre.startsWith("Demandes") && onOuvrirDemande ? <button onClick={() => onOuvrirDemande(x)} className="font-mono font-bold text-ls-blue-700 underline">{x}</button> : x === "" || x == null ? "—" : x)} />
-            : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Rien pour l'instant.</p>}
+            : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Rien pour l'instant.</p>}
         </CarteFiche>
       ))}
     </Panneau>

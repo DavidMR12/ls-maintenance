@@ -4,7 +4,7 @@
 // Dépenses = demandes de la Caisse (en attente, validées, payées). Logique : functions/shared/financier/depenses.js.
 // =============================================================
 import React, { useEffect, useState } from "react";
-import { Loader2, AlertTriangle, ChevronLeft, Eye, PieChart, Wrench, Truck, Tags, FileText } from "lucide-react";
+import { Loader2, AlertTriangle, ChevronLeft, Eye, PieChart, Wrench, Truck, Tags, FileText, Inbox } from "lucide-react";
 import { EnTetePage, Bandeau, ValeurAjustee } from "../habillage";
 import { Carte, Fenetre, classeChamp, BoutonPdf, EtiquetteEtat, Visionneuse } from "../caisse/ui";
 import { nouveauDocument } from "../caisse/pdf";
@@ -64,7 +64,7 @@ function ListeDepenses({ titre, demandes, onClose }) {
           <div className="text-xs text-slate-500 flex items-center gap-2">{d.num} · {jourFr(dateDepense(d))} · {d.objet || d.benef || ""} <EtiquetteEtat d={d} complet={false} /></div>
         </button>
       ))}
-      {!demandes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">Aucune dépense.</p>}
+      {!demandes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune dépense.</p>}
       {fiche && <FicheDepense d={fiche} onClose={() => setFiche(null)} />}
     </Fenetre>
   );
@@ -98,7 +98,7 @@ function FicheDepense({ d, onClose }) {
       {pieces.map((p, i) => (
         <button key={i} onClick={() => (p.pdf ? window.open(p.url, "_blank", "noopener") : setZoom(p.url))} className="mb-1.5 mr-1.5 inline-flex px-3 py-1.5 rounded-full bg-ls-blue-50 border border-ls-blue-200 text-xs text-ls-blue-700 font-bold items-center gap-1"><Eye className="w-4 h-4" /> {p.label}</button>
       ))}
-      {!pieces.length && <p className="text-xs text-slate-500">Aucun justificatif joint pour l'instant.</p>}
+      {!pieces.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun justificatif joint pour l'instant.</p>}
       {zoom && <Visionneuse url={zoom} onClose={() => setZoom(null)} />}
     </Fenetre>
   );

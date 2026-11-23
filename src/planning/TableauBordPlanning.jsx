@@ -3,7 +3,7 @@
 // flotte, chauffeurs et camions sur site / hors site, profil d'un chauffeur et fiche d'un camion.
 // =============================================================
 import React, { useMemo, useState } from "react";
-import { ChevronRight, Truck, MapPin, AlertTriangle, Users, CalendarDays, X } from "lucide-react";
+import { ChevronRight, Truck, MapPin, AlertTriangle, Users, CalendarDays, X, Inbox } from "lucide-react";
 import { Fenetre } from "../caisse/ui";
 import { CODES_GRILLE, MAX_JOURS_AFFILEE, ajouterJours, estTravail, joursDuMois, serieA } from "../../functions/shared/planning/grille.js";
 import {
@@ -38,8 +38,8 @@ function DetailTuile({ cle, lignes, jour, onClose, onPersonne, onChauffeur, onCa
   lignes.forEach((l) => { const s = l.site || SANS_SITE_AFFICHE; if (!parSite.has(s)) parSite.set(s, []); parSite.get(s).push(l); });
   return (
     <Fenetre titre={`${TITRES_DETAIL[cle]} — ${dateLongue(jour)} (${lignes.length})`} Icone={Users} onClose={onClose}>
-      {!lignes.length && <p className="text-sm text-slate-500">Personne ce jour.</p>}
-      {cle === "nonPlanifies" && lignes.length > 0 && <p className="text-xs text-slate-500">Personnes inscrites au planning sans case remplie ce jour (onglet « Planning du mois »).</p>}
+      {!lignes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Personne ce jour.</p>}
+      {cle === "nonPlanifies" && lignes.length > 0 && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Personnes inscrites au planning sans case remplie ce jour (onglet « Planning du mois »).</p>}
       {[...parSite.entries()].map(([s, l]) => (
         <div key={s} className="space-y-1">
           <div className="flex items-center gap-1.5 text-[11px] font-black text-ls-blue-700"><MapPin className="w-3.5 h-3.5 text-ls-orange-500" />{s} <span className="px-1.5 rounded-full bg-ls-blue-50">{l.length}</span></div>
@@ -71,7 +71,7 @@ export function FenetreListeTuile({ titre, lignes, unite = "", onLigne, onClose 
   lignes.forEach((l) => { const s = l.site || SANS_SITE_AFFICHE; if (!parSite.has(s)) parSite.set(s, []); parSite.get(s).push(l); });
   return (
     <Fenetre titre={`${titre} (${lignes.length})`} Icone={Users} onClose={onClose}>
-      {!lignes.length && <p className="text-sm text-slate-500">Personne.</p>}
+      {!lignes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Personne.</p>}
       {[...parSite.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([s, l]) => (
         <div key={s} className="space-y-1">
           <div className="flex items-center gap-1.5 text-[11px] font-black text-ls-blue-700"><MapPin className="w-3.5 h-3.5 text-ls-orange-500" />{s} <span className="px-1.5 rounded-full bg-ls-blue-50">{l.length}</span></div>
@@ -131,7 +131,7 @@ function EffectifMinimum({ lignes, jour, onSite }) {
             </tbody>
           </table>
         </div>
-      ) : <p className="text-sm text-slate-500">Aucun camion ni engin enregistré la veille.</p>}
+      ) : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun camion ni engin enregistré la veille.</p>}
       <p className="text-[11.5px] text-slate-500">Ligne « Toute la flotte » : somme des sites ; un surplus sur un site ne compense pas un manque sur un autre. Les camions au garage (code M) la veille ne sont pas comptés. Un véhicule utilisé par un opérateur compte comme engin, par un chauffeur comme camion, sauf si le parc précise le type.</p>
     </section>
   );
@@ -210,7 +210,7 @@ export default function TableauBordPlanning({ plan, personnes, jour, sites, flot
             </button>
           ))}
         </div>
-      ) : <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">Aucun camion hors site ce jour.</p>}
+      ) : <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun camion hors site ce jour.</p>}
     </div>
   );
 }
@@ -233,7 +233,7 @@ export function FicheChauffeur({ e, plan, personnes, jour, flotte, libelleMois, 
       </div>
       <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <div className="flex items-center gap-1 text-[11px] font-black text-slate-500"><CalendarDays className="w-3.5 h-3.5" />Le {dateLongue(jour)}</div>
-        {c ? <div className="flex items-center gap-2"><BadgeCode c={c.c} /><b>{CODES_GRILLE[c.c]?.libelle}</b><span>· {siteDeCase(e, c) || "—"}</span></div> : <p className="text-sm text-slate-500">Rien de planifié ce jour.</p>}
+        {c ? <div className="flex items-center gap-2"><BadgeCode c={c.c} /><b>{CODES_GRILLE[c.c]?.libelle}</b><span>· {siteDeCase(e, c) || "—"}</span></div> : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Rien de planifié ce jour.</p>}
         {camion && (
           <button onClick={() => onCamion(camion.immat)} className="flex w-full items-center justify-between rounded-xl p-3 text-left text-white shadow-sm" style={{ background: camion.horsSite ? ORANGE : VERT }}>
             <span><b className="flex items-center gap-1.5"><Truck className="w-4 h-4" />{camion.immat}</b><span className="block text-xs">{camion.horsSite ? "Hors site" : "Sur site"}{camion.habituel ? ` (site habituel : ${camion.habituel})` : ""}</span></span><ChevronRight className="w-4 h-4" />
@@ -280,7 +280,7 @@ export function FicheCamion({ immat, plan, personnes, jour, flotte, libelleMois,
               <span className="min-w-0 flex-1"><b>{e.nom}</b> · {CODES_GRILLE[c.c]?.libelle} · {site} <span className="ml-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-black text-white" style={{ background: hors ? ORANGE : VERT }}>{hors ? "hors site" : "sur site"}</span></span><ChevronRight className="w-4 h-4 shrink-0" />
             </button>
           );
-        }) : <p className="text-sm text-slate-500">Aucun chauffeur planifié ce jour.</p>}
+        }) : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun chauffeur planifié ce jour.</p>}
         {ceJour.length > 1 && <p className="text-sm font-bold text-red-700 rounded-xl bg-red-50 px-3 py-2 flex items-start gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />Attention : {ceJour.length} chauffeurs sur ce camion le même jour.</p>}
       </div>
       <div className="text-[11px] font-black text-slate-500">Historique de {libelleMois}</div>
@@ -291,7 +291,7 @@ export function FicheCamion({ immat, plan, personnes, jour, flotte, libelleMois,
             <span className="min-w-0 truncate"><b>{e.nom}</b> · {site}</span>
           </div>
         ))}
-        {!histo.length && <p className="text-sm text-slate-500">Rien ce mois-ci.</p>}
+        {!histo.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Rien ce mois-ci.</p>}
       </div>
     </Fenetre>
   );

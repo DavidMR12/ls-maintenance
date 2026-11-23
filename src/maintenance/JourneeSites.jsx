@@ -158,8 +158,15 @@ export function ControleSites({ session, sites, entries, onBack, onToast }) {
           {!duJour.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucune saisie ni RAS.</p>}
         </Carte>
         <Carte titre={`Pannes ouvertes (${pannes.length})`}>
-          {pannes.slice(0, 60).map((p) => <div key={p.id} className="text-xs py-1.5 border-b border-slate-100 last:border-0"><Wrench className="w-3.5 h-3.5 inline text-red-500 mr-1" /><b>{p.camion}</b> · {p.site} · {p.ot_numero || ""}{(p.gravite || p.diag_gravite) ? ` · ${GRAVITES[p.gravite || p.diag_gravite] || ""}` : ""} · {String(p.description || "").slice(0, 60)}</div>)}
-          {!pannes.length && <p className="text-sm text-slate-500">Aucune.</p>}
+          {pannes.length > 0 && <div className="space-y-2">{pannes.slice(0, 60).map((p) => (
+            <div key={p.id} className="flex items-start gap-2.5 rounded-2xl border border-slate-100 bg-white p-2.5 shadow-sm">
+              <span aria-hidden className="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0"><Wrench className="w-4 h-4" /></span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-x-1.5 gap-y-0.5 flex-wrap"><b className="text-[13px] text-[#0B1E45] whitespace-nowrap">{p.camion}</b><span className="text-[11px] text-slate-500">{[p.site, p.ticket_numero || p.ot_numero, GRAVITES[p.gravite || p.diag_gravite]].filter(Boolean).join(" · ")}</span></div>
+                {p.description && <p className="text-xs text-slate-600 break-words">{String(p.description).slice(0, 90)}</p>}
+              </div>
+            </div>))}</div>}
+          {!pannes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune.</p>}
         </Carte>
       </div>
       {reglages && <ReglagesRelances cfg={cfg} onToast={onToast} onClose={() => setReglages(false)} />}

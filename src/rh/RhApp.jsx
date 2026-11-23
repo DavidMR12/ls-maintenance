@@ -12,8 +12,7 @@ import TableauCommun from "../Tableau";
 import {
   User, Loader2, LayoutDashboard, CalendarX, CalendarDays, Users, Settings, AlertTriangle, Paperclip, Trash2, Check, X, ChevronLeft, FileText, FolderOpen, Flag, Wallet,
   ChevronRight, Plus, HeartPulse, Stethoscope, ClipboardCheck,
-  Filter, ListChecks, Hourglass, CheckCircle2, BellRing, ShieldCheck, Clock, Tag,
-} from "lucide-react";
+  Filter, ListChecks, Hourglass, CheckCircle2, BellRing, ShieldCheck, Clock, Tag, Inbox } from "lucide-react";
 import { Champ as ChampI, Bloc, ChoixBoutons, Tuile, Recherche } from "../hse/habillageHse";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import Logo from "../Logo";
@@ -344,7 +343,7 @@ function Pointage({ u, config, agents, absences, conges, lignes, onToast, ouvrir
         <p className="text-[11px] text-slate-500">{resume(f, agents)}</p>
         <div className="space-y-2">
           {liste.length ? liste.map((l) => <LigneAbsence key={l.id} l={l} onAgent={ouvrirAgent} onSupprimer={saisie ? setASupprimer : null} />)
-            : <p className="text-sm text-slate-500">Aucune ligne avec ces filtres.</p>}
+            : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune ligne avec ces filtres.</p>}
         </div>
         <div className="flex justify-end"><div className="w-full sm:w-56"><BoutonPdf onToast={onToast} disabled={!liste.length} onExporter={() => exporterAbsences(liste, { filtres: resume(f, agents), auteur: u.nom })} /></div></div>
       </Carte>
@@ -466,7 +465,7 @@ function Conges({ u, config, agents, absences, conges, onToast }) {
       <Carte titre={`Congés (${liste.length})`} Icone={CalendarDays} classe={TEINTE.indigo}>
         <ChoixBoutons options={[["ouverts", "En cours", Clock], ["tous", "Tous (refusés, annulés)", ListChecks]]} value={filtre} onChange={setFiltre} colonnes={2} />
         {liste.length ? liste.map((c) => <CarteConge key={c.id} c={c} u={u} config={config} onToast={onToast} />)
-          : <p className="text-sm text-slate-500">Aucun congé.</p>}
+          : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun congé.</p>}
       </Carte>
     </div>
   );
@@ -632,7 +631,7 @@ function ListeAgents({ agents, absences, lignes, config, ouvrirAgent }) {
     <Carte titre={`Agents (${agents.length})`} Icone={Users} classe={TEINTE.bleu}>
       <Recherche value={q} onChange={setQ} placeholder="Rechercher un nom, un poste…" />
       {visibles.some((x) => x.alerte) && <p className="flex items-center gap-1.5 text-xs font-bold text-red-700 rounded-xl bg-red-50 border border-red-200 px-2.5 py-1.5"><AlertTriangle className="w-3.5 h-3.5" />{visibles.filter((x) => x.alerte).length} agent(s) en alerte « Absences répétées » (en tête de liste)</p>}
-      {!visibles.length && <p className="text-sm text-slate-500">Aucun agent ne correspond.</p>}
+      {!visibles.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun agent ne correspond.</p>}
       {visibles.map(({ a, alerte }) => {
         const t = totauxAgent(lignes.filter((l) => l.cle === a.cle)).annees[annee];
         return (
@@ -685,8 +684,8 @@ function FicheAgent({ cle, agents, absences, lignes, config, u, onToast, onRetou
         </div>
       </EnTeteFiche>
       {alerte && <BandeauAlerte alerte={alerte} />}
-      <Carte titre="Totaux par année (jours)">{Object.keys(annees).length ? <Totaux table={annees} libelle={(k) => k} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
-      <Carte titre="Totaux par mois (jours)">{Object.keys(mois).length ? <Totaux table={mois} libelle={libelleMoisRH} /> : <p className="text-sm text-slate-500">Aucune absence.</p>}</Carte>
+      <Carte titre="Totaux par année (jours)">{Object.keys(annees).length ? <Totaux table={annees} libelle={(k) => k} /> : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune absence.</p>}</Carte>
+      <Carte titre="Totaux par mois (jours)">{Object.keys(mois).length ? <Totaux table={mois} libelle={libelleMoisRH} /> : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune absence.</p>}</Carte>
       <Carte titre={`Historique (${siennes.length})`}>
         {siennes.map((l) => <LigneAbsence key={l.id} l={l} />)}
         <BoutonPdf onToast={onToast} onExporter={() => exporterFicheAgent(agent, siennes, { alerte, auteur: u.nom })} />

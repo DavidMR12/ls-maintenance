@@ -11,8 +11,7 @@ import {
   LayoutDashboard, ClipboardCheck, AlertTriangle, ShieldAlert, CircleDot, Droplets, ShoppingCart, ClipboardList, PackageCheck, Bell, History,
   ChevronLeft, Loader2, Check, X, Plus, Camera, Gauge, FileText, UserX, Truck,
   Clock, MessageSquare, Stethoscope, RefreshCw, BadgeCheck, LogOut, Hourglass, UserCheck, Wrench,
-  Filter, Layers, Building2, Activity, Users, ListChecks, PenLine, History as Releve, CalendarDays, MapPin, Siren,
-} from "lucide-react";
+  Filter, Layers, Building2, Activity, Users, ListChecks, PenLine, History as Releve, CalendarDays, MapPin, Siren, Inbox } from "lucide-react";
 import { EnTetePage, Bandeau, ChiffreBandeau } from "../habillage";
 import { Champ as ChampI, Banniere, Bloc, ChoixBoutons, CaseConfirmation, initiales } from "../hse/habillageHse";
 import { messageErreur } from "../session";
@@ -322,7 +321,7 @@ function DetailSite({ site, parc, session, cfgOps, entries, onToast, onOuvrirEnt
         );
       })}
       </div>
-      {!lignes.length && <p className="text-sm text-slate-500">Aucun matériel.</p>}
+      {!lignes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun matériel.</p>}
       {changer && <FenetreEtat m={changer} onToast={onToast} onClose={() => setChanger(null)} />}
       {attester && <FenetreRetour m={attester} session={session} cfgOps={cfgOps} onToast={onToast} onClose={() => setAttester(null)} />}
       {sortir && <FenetreSortie m={sortir} site={site} onToast={onToast} onClose={() => setSortir(null)} />}
@@ -570,7 +569,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
             })()}
           </div>
         ))}
-        {!lignes.length && <p className="text-sm text-slate-500">Aucun matériel affecté à ce site dans les Opérations.</p>}
+        {!lignes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun matériel affecté à ce site dans les Opérations.</p>}
       </Bloc>
       <Bloc Icone={PenLine} titre="6. Récapitulatif et signature" teinte="vert">
         <div className="grid grid-cols-2 gap-2">

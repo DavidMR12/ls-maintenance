@@ -7,7 +7,7 @@ import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { IllustrationFinancier } from "../IllustrationsModules";
-import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, PieChart, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft } from "lucide-react";
+import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, PieChart, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft, Inbox } from "lucide-react";
 import {
   CalendarCheck, CalendarClock, Hash, Building2, FileText, ArrowDownToLine, CheckCircle2, Ban, XCircle, Tag, Layers, Wallet, Pencil, History, Check,
   Banknote, Save, Upload, Bell, X,
@@ -267,7 +267,7 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
             </div>
           );
         })}
-        {!liste.length && <p className="text-sm text-slate-500">Aucune opération sur cette période.</p>}
+        {!liste.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune opération sur cette période.</p>}
       </Carte>
       {creation && <FenetreOperation u={u} categorie={categorie} cfg={cfg} ops={ops} onClose={() => setCreation(false)} onToast={onToast} />}
     </div>
@@ -593,7 +593,7 @@ export function FicheOperation({ op, u, cfg, ops, onToast, onClose }) {
           <div className="flex flex-wrap gap-2">
             {(op.pieces || []).map((p) => <button key={p.path} onClick={() => ouvrir(p)} className="px-3 py-2 rounded-xl bg-ls-blue-50 hover:bg-ls-blue-100 text-sm text-ls-blue-800 font-bold flex items-center gap-1.5"><Paperclip className="w-4 h-4" /> {p.nom}</button>)}
             {op.origine?.photo && <a href={op.origine.photo} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-ls-blue-50 hover:bg-ls-blue-100 text-sm text-ls-blue-800 font-bold flex items-center gap-1.5"><Eye className="w-4 h-4" /> Preuve de paiement (Caisse)</a>}
-            {!op.pieces?.length && !op.origine?.photo && <p className="w-full rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Aucune pièce.</p>}
+            {!op.pieces?.length && !op.origine?.photo && <p className="w-full rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune pièce.</p>}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -765,7 +765,7 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
               <b>{formatF(o.montant)}</b><Pastille op={o} />
             </button>
           ))}
-          {!detail.liste.length && <p className="text-sm text-slate-500">Aucune opération.</p>}
+          {!detail.liste.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune opération.</p>}
         </Fenetre>
       )}
     </div>
@@ -802,7 +802,7 @@ function RelevesMensuels({ banque, cfg, ops, releves, onToast }) {
           </div>
         );
       })}
-      {!liste.length && <p className="text-sm text-slate-500">Aucun mois terminé depuis le solde de départ.</p>}
+      {!liste.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucun mois terminé depuis le solde de départ.</p>}
       {joindre && (
         <Fenetre titre={`Relevé de ${libelleMois(joindre.mois)} — ${banque.nom}`} onClose={() => setJoindre(null)}>
           <ChampsPieces pieces={pieces} setPieces={(l) => setPieces(l.slice(-1))} onToast={onToast} />

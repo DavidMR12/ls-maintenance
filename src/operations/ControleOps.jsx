@@ -2,7 +2,7 @@
 // lecture du responsable des opérations (LCT-001) ; boîte d'alertes (AFF, SEJ, CAM, PAN) et tickets Maintenance.
 import Select from "../Select";
 import React, { useMemo, useState } from "react";
-import { FileCheck2, AlertTriangle, Check, Eye, Filter, Bell, BellOff, ListChecks, Clock, MapPin, FileText, Send } from "lucide-react";
+import { FileCheck2, AlertTriangle, Check, Eye, Filter, Bell, BellOff, ListChecks, Clock, MapPin, FileText, Send, Inbox } from "lucide-react";
 import { Bloc, ChoixBoutons, CaseConfirmation, Tuile } from "../hse/habillageHse";
 import { Fenetre, classeChamp } from "../caisse/ui";
 import { Champ } from "../hse/habillageHse";
@@ -66,7 +66,7 @@ export function Rapports({ u, cfg, contextes, ecriture, actives, convois, equipe
             <span className="flex-1 min-w-0"><b>{c}</b> · {dateFr(j)}</span><Etiquette classe={COULEUR_LECTURE.non_soumis}>Non soumis</Etiquette>
           </button>
         ))}
-        {!aLire.length && !nonSoumis.length && <p className="text-sm text-slate-500">Rien à lire.</p>}
+        {!aLire.length && !nonSoumis.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Rien à lire.</p>}
         </div>
       </Carte>
 

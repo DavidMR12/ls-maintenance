@@ -3,7 +3,7 @@
 // décompte de présence du mois pour la paie ; effectif du jour par site ; choix de son nom pour « Mon planning ».
 // =============================================================
 import React, { useEffect, useState } from "react";
-import { Copy, Download, MessageCircle, ChevronLeft, MapPin, Phone, UserRound, Info } from "lucide-react";
+import { Copy, Download, MessageCircle, ChevronLeft, MapPin, Phone, UserRound, Info, Inbox } from "lucide-react";
 import Select from "../Select";
 import Tableau from "../Tableau";
 import { Champ, Fenetre, classeChamp } from "../caisse/ui";
@@ -69,7 +69,7 @@ export function FichePersonne({ e, plan, mois, gere, onRetour, onPasMoi, onCase,
             </div>
           ))}
         </div>
-      ) : <p className="text-sm text-slate-500">Rien n'est encore planifié ce mois-ci.</p>}
+      ) : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Rien n'est encore planifié ce mois-ci.</p>}
       <button onClick={() => onPartage(e)} className="w-full py-3 rounded-xl bg-gradient-to-r from-green-700 to-green-600 text-white font-black text-sm flex items-center justify-center gap-1.5 shadow-md"><MessageCircle className="w-4 h-4" /> Envoyer ce planning (WhatsApp)</button>
       {gere && <p className="text-sm text-slate-500">Touchez un jour du calendrier pour le modifier.</p>}
     </div>
@@ -88,7 +88,7 @@ export function ChoixMonNom({ personnes, onChoix }) {
           {[...personnes].sort((a, b) => a.nom.localeCompare(b.nom)).map((p) => <option key={p.cle} value={p.cle}>{p.nom}{p.fonction ? ` — ${p.fonction}` : ""}</option>)}
         </Select>
       </Champ>
-      {!personnes.length && <p className="text-sm text-slate-500">Personne n'est encore inscrit au planning.</p>}
+      {!personnes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Personne n'est encore inscrit au planning.</p>}
     </div>
   );
 }
@@ -123,7 +123,7 @@ export function EffectifSites({ plan, personnes, jour, sites, site, onSite }) {
           {[r.J, r.N, r.A, r.R].map((n, i) => <b key={i} className="text-center tabular-nums">{n || "·"}</b>)}
         </button>
       ))}
-      {!lignes.length && <p className="text-sm text-slate-500">Personne n'est inscrit au planning.</p>}
+      {!lignes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Personne n'est inscrit au planning.</p>}
     </div>
   );
 }

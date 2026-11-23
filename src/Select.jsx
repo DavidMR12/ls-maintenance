@@ -30,8 +30,8 @@ export function lireOptions(children) {
 export default function Select({ value, onChange, children, className = "", disabled, recherche, ...reste }) {
   const options = useMemo(() => lireOptions(children), [children]);
   const choix = options.filter((o) => o.valeur !== "");
-  // Sécurité : aucune option lisible → liste native (comportement d'origine)
-  if (!choix.length) return <select value={value} onChange={onChange} className={className} disabled={disabled} {...reste}>{children}</select>;
+  // Sécurité : aucune option lisible → liste native ; une liste réduite à « Tous… » garde le même menu (v347)
+  if (!options.length) return <select value={value} onChange={onChange} className={className} disabled={disabled} {...reste}>{children}</select>;
   // 09/11/2026 (demande de David) : les petites listes ont le même menu, sans champ de recherche
   const avecRecherche = recherche === true || (recherche !== false && choix.length > SEUIL_RECHERCHE);
   return <ListeRecherche value={value} onChange={onChange} options={options} className={className} disabled={disabled} etiquette={reste["aria-label"]} id={reste.id} avecRecherche={avecRecherche} />;

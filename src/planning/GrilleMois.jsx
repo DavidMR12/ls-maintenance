@@ -4,7 +4,7 @@
 // serveur refuse un 23e jour d'affilée. Onglets Général et Par site ; le décompte de présence est dans PresenceRepos.jsx.
 // =============================================================
 import React, { useMemo, useState } from "react";
-import { CalendarDays, Copy, Download, Share2, Info, Users } from "lucide-react";
+import { CalendarDays, Copy, Download, Share2, Info, Users, Inbox } from "lucide-react";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import { messageErreur } from "../session";
@@ -312,7 +312,7 @@ export function FenetreCase({ e, jour, x, onClose, sanction }) {
           {x.src === "pointage" && <div className="text-xs font-bold text-ls-blue-700">Pointage confirmé par le superviseur.</div>}
           {x.src === "pointage" && <div className="text-xs text-slate-600">Prévu par la RH : {x.prevu ? `${CODES_GRILLE[x.prevu.c]?.libelle || x.prevu.c}${x.prevu.s ? ` · ${x.prevu.s}` : ""}` : "rien"}</div>}
         </div>
-      ) : <p className="text-sm text-slate-500">Rien de planifié ce jour.</p>}
+      ) : <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Rien de planifié ce jour.</p>}
     </Fenetre>
   );
 }
