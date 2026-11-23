@@ -141,7 +141,7 @@ export function habillageLotPneus(x) {
           </div>
           <div className="text-right shrink-0">
             <div className="text-[10.5px] font-bold text-white/75">Reçus</div>
-            <div className="text-2xl font-black leading-tight tabular-nums">{x.qte}</div>
+            <div className="text-2xl font-black leading-tight tabular-nums font-chiffres">{x.qte}</div>
             <div className="text-[10.5px] text-white/80">pneu(s)</div>
           </div>
         </div>

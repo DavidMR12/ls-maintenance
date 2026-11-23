@@ -250,7 +250,7 @@ function OngletPersonnel({ docs, cfg, personnes, listePersonnel, comptes, sites,
             {rubrique === k && <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-ls-orange-500 text-white flex items-center justify-center shadow"><Check className="w-3 h-3" /></span>}
             <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center mb-1">{k === "terrain" ? <HardHat className="w-4 h-4" /> : <Briefcase className="w-4 h-4" />}</span>
             <div className="text-xs font-bold text-slate-600 leading-tight">{r.libelle}</div>
-            <div className="text-2xl font-black text-ls-blue-800">{compte(k)}</div>
+            <div className="text-2xl font-black text-ls-blue-800 font-chiffres tabular-nums">{compte(k)}</div>
           </button>
         ))}
       </div>

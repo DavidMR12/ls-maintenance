@@ -109,7 +109,7 @@ export default function Rations({ session, sites, sitesPilotes, onToast }) {
         <>
           <div className="rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 text-white shadow-md px-4 py-3 flex items-center justify-between gap-2">
             <span className="text-sm text-white/90"><b className="text-white">{r.droits.length}</b> journée{r.droits.length > 1 ? "s" : ""} avec droit</span>
-            <b className="text-xl font-black whitespace-nowrap">{f(r.total)}</b>
+            <b className="text-xl font-black whitespace-nowrap font-chiffres tabular-nums">{f(r.total)}</b>
           </div>
           <Lignes titre="À payer" lignes={r.droits} montant baremes={r.baremes} onAction={avecMotif} />
           <Lignes titre="À confirmer (non compté)" lignes={r.aConfirmer} baremes={r.baremes} onAction={avecMotif} />

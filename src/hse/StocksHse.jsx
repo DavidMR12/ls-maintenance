@@ -380,7 +380,7 @@ function EtatStock({ rubrique, stocks, mouvements, sites, gere, onToast }) {
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[11px] font-bold text-white/75">Valeur du stock restant</div>
-            <div className="text-2xl font-black leading-tight">{fcfa(total)}</div>
+            <div className="text-2xl font-black leading-tight font-chiffres tabular-nums">{fcfa(total)}</div>
             <div className="text-xs text-white/80">{RUBRIQUES[rubrique].libelle} · {site || "tous les sites"}</div>
           </div>
           <span className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><Warehouse className="w-6 h-6" /></span>

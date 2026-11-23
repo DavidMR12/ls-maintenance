@@ -92,7 +92,7 @@ function Emargement({ lot, p, session, onFait, onClose, onToast }) {
         <span className="w-11 h-11 rounded-full bg-white/15 border border-white/20 text-sm font-black flex items-center justify-center shrink-0">{initiales(p.nom)}</span>
         <div className="min-w-0 flex-1">
           <div className="text-[10.5px] font-bold text-white/80">À remettre en main propre</div>
-          <div className="text-xl font-black leading-tight">{f(p.aRemettre)}</div>
+          <div className="text-xl font-black leading-tight font-chiffres tabular-nums">{f(p.aRemettre)}</div>
           <div className="text-[11px] text-white/80">{p.jours} jour{p.jours > 1 ? "s" : ""} : {p.dates.map(jourFr).join(", ")}</div>
         </div>
       </div>

@@ -67,3 +67,6 @@ input, select, textarea {
 /* v344 : bouton des champs fichier (photos, PDF) au style des boutons de l'application */
 input[type="file"]::file-selector-button { margin-right: 0.75rem; padding: 0.55rem 0.9rem; border-radius: 0.75rem; border: 1px solid #bfdbfe; background: #eff6ff; color: #1e4d8b; font-weight: 800; font-size: 0.8rem; cursor: pointer; }
 input[type="file"]::file-selector-button:hover { background: #dbeafe; }
+
+/* v358 : un nom ou un mot n'est jamais coupé en deux ; on passe à la ligne entre deux mots seulement */
+.mot-entier { overflow-wrap: normal; word-break: keep-all; hyphens: none; }

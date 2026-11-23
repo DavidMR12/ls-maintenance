@@ -170,7 +170,7 @@ export function EnTeteMouvementStock({ e }) {
           </div>
           <div className="text-right shrink-0">
             <div className="text-[10.5px] font-bold text-white/75">Quantité</div>
-            <div className="text-2xl font-black leading-none tabular-nums">{ajust ? nombreSigne(qte) : `${s.signe}${nombre(Math.abs(qte))}`}</div>
+            <div className="text-2xl font-black leading-none tabular-nums font-chiffres">{ajust ? nombreSigne(qte) : `${s.signe}${nombre(Math.abs(qte))}`}</div>
             {e.unite && <div className="text-[11px] text-white/80">{e.unite}</div>}
           </div>
         </div>
@@ -186,9 +186,9 @@ export function EnTeteMouvementStock({ e }) {
         </div>
         {ajust && (e.quantite_avant != null || e.quantite_apres != null) && (
           <div className="flex items-center justify-center gap-3 rounded-2xl bg-indigo-50 border border-indigo-100 px-3 py-3">
-            <div className="text-center"><div className="text-[10.5px] font-bold text-indigo-700">Avant</div><div className="text-xl font-black tabular-nums text-slate-900">{nombre(e.quantite_avant)}</div></div>
+            <div className="text-center"><div className="text-[10.5px] font-bold text-indigo-700">Avant</div><div className="text-xl font-black tabular-nums text-slate-900 font-chiffres">{nombre(e.quantite_avant)}</div></div>
             <ArrowRight className="w-5 h-5 text-indigo-400 shrink-0" />
-            <div className="text-center"><div className="text-[10.5px] font-bold text-indigo-700">Après comptage</div><div className="text-xl font-black tabular-nums text-indigo-800">{nombre(e.quantite_apres)}</div></div>
+            <div className="text-center"><div className="text-[10.5px] font-bold text-indigo-700">Après comptage</div><div className="text-xl font-black tabular-nums text-indigo-800 font-chiffres">{nombre(e.quantite_apres)}</div></div>
           </div>
         )}
         {(pu > 0 || valeur > 0 || e.fournisseur) && (

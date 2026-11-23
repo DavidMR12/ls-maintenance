@@ -203,7 +203,7 @@ function Recapitulatif({ v, t, sorte, nbPhotos, config, onAller }) {
           {estMobileMoney(v.mode) && <><span className="text-slate-600">Frais de transfert ({config.fraisPct} %)</span><span className="text-right font-bold">{formatF(v.frais)}</span></>}
         </div>
         <div className="flex items-center justify-between gap-3 px-4 py-3 bg-gradient-to-r from-violet-700 to-violet-500 text-white">
-          <span className="font-black flex items-center gap-2"><Coins className="w-5 h-5" /> Total à décaisser</span><span className="font-black text-xl whitespace-nowrap">{formatF(v.total)}</span>
+          <span className="font-black flex items-center gap-2"><Coins className="w-5 h-5" /> Total à décaisser</span><span className="font-black text-xl whitespace-nowrap font-chiffres tabular-nums">{formatF(v.total)}</span>
         </div>
       </div>
     </Section>
@@ -743,7 +743,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
             {estMobileMoney(f.mode) && <><span className="text-slate-600">Frais de transfert ({config.fraisPct} %)</span><span className="text-right font-bold">{formatF(v.frais)}</span></>}
           </div>
           <div className="flex items-center justify-between gap-3 px-4 py-3 bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white">
-            <span className="font-black flex items-center gap-2"><Coins className="w-5 h-5" /> Total à décaisser</span><span className="font-black text-xl whitespace-nowrap">{formatF(v.total)}</span>
+            <span className="font-black flex items-center gap-2"><Coins className="w-5 h-5" /> Total à décaisser</span><span className="font-black text-xl whitespace-nowrap font-chiffres tabular-nums">{formatF(v.total)}</span>
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

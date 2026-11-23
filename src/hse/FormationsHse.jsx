@@ -50,7 +50,7 @@ function useDonnees() {
 const Chiffre = ({ libelle, valeur }) => (
   <div className="rounded-2xl p-3 border bg-white/10 border-white/15 text-center min-w-0">
     <div className="text-[10.5px] font-bold text-white/80 leading-tight">{libelle}</div>
-    <div className="text-xl font-black leading-tight">{valeur}</div>
+    <div className="text-xl font-black leading-tight font-chiffres tabular-nums">{valeur}</div>
   </div>
 );
 

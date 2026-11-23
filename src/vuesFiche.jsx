@@ -71,13 +71,17 @@ export function GrilleInfos({ items = [] }) {
   return (
     <dl className="grid grid-cols-2 gap-2">
       {l.map(([k, v, deco]) => {
-        const long = deco?.large || (typeof v === "string" ? v.length > 34 : false);
+        // v358 : un mot de plus de 10 lettres (nom, plaque) passe sur toute la largeur plutôt que d'être coupé en deux
+        const motMax = typeof v === "string" ? Math.max(0, ...v.split(/\s+/).map((m) => m.length)) : 0;
+        // un montant ou une quantité reste sur une ligne ; un texte de plus de 16 caractères (nom complet) prend toute la largeur
+        const nombre = typeof v === "string" && /^[-+]?[\d\s.,]+\s*[\p{L}%/]{0,6}$/u.test(v.trim()) && /\d/.test(v);
+        const long = deco?.large || v?.type === ListePastilles || (typeof v === "string" && !nombre ? v.length > 16 || motMax > 10 : false);
         return (
           <div key={k} className={`min-w-0 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 ${long ? "col-span-2" : ""} ${deco?.Icone ? "flex gap-2.5" : ""}`}>
             {deco?.Icone && <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${deco.classe || ""}`}><deco.Icone className="w-4 h-4" /></span>}
             <div className="min-w-0">
               <dt className="text-[10.5px] font-bold text-slate-500">{k}</dt>
-              <dd className="text-sm font-semibold text-slate-900 break-words whitespace-pre-wrap">{v}</dd>
+              <dd className={`text-sm font-semibold text-slate-900 ${nombre ? "font-chiffres tabular-nums whitespace-nowrap" : `whitespace-pre-wrap ${motMax > 28 ? "break-words" : "mot-entier"}`}`}>{v}</dd>
             </div>
           </div>
         );
@@ -87,7 +91,14 @@ export function GrilleInfos({ items = [] }) {
 }
 
 /** Texte en capitales ramené à une majuscule initiale (« CHAUFFEUR POIDS LOURD » → « Chauffeur poids lourd ») */
-export const enPhrase = (t) => { const x = String(t || "").trim().toLowerCase(); return x ? x[0].toUpperCase() + x.slice(1) : ""; };
+// v358 : les sigles restent en capitales (« RHSE », « HSE », « RH », « RAF »…) : mot de la liste, ou mot sans voyelle (« PL », « DG »)
+const SIGLES = /^(r?q?hse|rh|raf|daf|saf|dg|dga|dt|ops|ot|cnps|btp|tp|it|si|sg|n1|lt|ls|cml|pfo)$/i;
+export const enPhrase = (t) => {
+  const x = String(t || "").trim().toLowerCase();
+  if (!x) return "";
+  const y = x.replace(/[\p{L}\d]+/gu, (m) => (SIGLES.test(m) || (m.length >= 2 && m.length <= 4 && /^\p{L}+$/u.test(m) && !/[aeiouyàâäéèêëîïôöùûü]/.test(m)) ? m.toUpperCase() : m));
+  return y[0].toUpperCase() + y.slice(1);
+};
 
 /**
  * Liste lisible (demande de David du 13/11/2026 : les longues énumérations séparées par des virgules sont illisibles) :
@@ -99,11 +110,11 @@ export function ListePastilles({ elements = [] }) {
   return (
     <ul className="mt-1 flex flex-wrap gap-1.5 whitespace-normal">
       {elements.map((e, i) => (
-        <li key={`${e.titre}-${i}`} className="min-w-0 max-w-full inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-2.5 py-1.5 shadow-sm">
+        <li key={`${e.titre}-${i}`} className="shrink-0 max-w-full inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-2.5 py-1.5 shadow-sm">
           {e.Icone && <e.Icone className="w-3.5 h-3.5 shrink-0 text-slate-400" />}
           <span className="min-w-0 leading-tight">
-            <span className="block text-[13px] font-bold text-slate-900 break-words">{e.titre}</span>
-            {e.sous && <span className="block text-[11px] font-medium text-slate-500 break-words">{e.sous}</span>}
+            <span className="block text-[13px] font-bold text-slate-900 mot-entier">{e.titre}</span>
+            {e.sous && <span className="block text-[11px] font-medium text-slate-500 mot-entier">{e.sous}</span>}
           </span>
         </li>
       ))}

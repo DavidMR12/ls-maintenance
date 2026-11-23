@@ -1248,7 +1248,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 357 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 358 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -4464,11 +4464,11 @@ function Stats({ entries }) {
         </h3>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <div className="text-3xl font-black">{fmtDuration(avgDurationMs)}</div>
+            <div className="text-3xl font-black font-chiffres tabular-nums">{fmtDuration(avgDurationMs)}</div>
             <div className="text-xs opacity-80 mt-1">Durée moyenne (sur {closedTasks.length} tâches fermées)</div>
           </div>
           <div>
-            <div className="text-3xl font-black">{openTasksCount}</div>
+            <div className="text-3xl font-black font-chiffres tabular-nums">{openTasksCount}</div>
             <div className="text-xs opacity-80 mt-1">Tâches encore ouvertes</div>
           </div>
         </div>
@@ -5824,15 +5824,15 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
     <div className="p-4 space-y-4">
       <div className="grid grid-cols-3 gap-2">
         <button onClick={() => setFiltre("tous")} className="bg-gradient-to-r from-emerald-600 to-emerald-500 rounded-xl p-3 text-white text-left">
-          <div className="text-2xl font-black">{nbOk}<span className="text-sm opacity-80">/{lignes.length}</span></div>
+          <div className="text-2xl font-black font-chiffres tabular-nums">{nbOk}<span className="text-sm opacity-80">/{lignes.length}</span></div>
           <div className="text-[11px] opacity-90 mt-1">Relevés &lt; {RELEVE_OK_JOURS} j</div>
         </button>
         <button onClick={() => setFiltre("a_relever")} className={`rounded-xl p-3 text-white text-left ${nbRetard ? "bg-gradient-to-r from-red-600 to-red-500" : "bg-slate-400"}`}>
-          <div className="text-2xl font-black">{nbRetard}</div>
+          <div className="text-2xl font-black font-chiffres tabular-nums">{nbRetard}</div>
           <div className="text-[11px] opacity-90 mt-1">Sans relevé &gt; {RELEVE_RETARD_JOURS} j</div>
         </button>
         <button onClick={() => setFiltre("vidange")} className={`rounded-xl p-3 text-white text-left ${nbVidange ? "bg-gradient-to-r from-amber-500 to-amber-400" : "bg-slate-400"}`}>
-          <div className="text-2xl font-black">{nbVidange}</div>
+          <div className="text-2xl font-black font-chiffres tabular-nums">{nbVidange}</div>
           <div className="text-[11px] opacity-90 mt-1">Vidanges dépassées</div>
         </button>
       </div>
@@ -7717,7 +7717,7 @@ function ControlView({ entries, me, isAdmin, onUnlock, onValidate, onReject, onT
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-bold text-white/80">Pièces vérifiées</div>
-                <div className="text-3xl font-black leading-tight">{controlledCount} <span className="text-white/60 text-xl">/ {controlList.length}</span></div>
+                <div className="text-3xl font-black leading-tight font-chiffres tabular-nums">{controlledCount} <span className="text-white/60 text-xl">/ {controlList.length}</span></div>
               </div>
               <span className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center"><ClipboardCheck className="w-6 h-6 text-ls-orange-300" /></span>
             </div>

@@ -158,7 +158,7 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
               {duree != null && (
                 <div className="text-right shrink-0">
                   <div className="text-[10.5px] font-bold text-white/75">Immobilisation</div>
-                  <div className="text-xl font-black leading-tight tabular-nums">{Math.floor(duree / 24)} j {duree % 24} h</div>
+                  <div className="text-xl font-black leading-tight tabular-nums font-chiffres">{Math.floor(duree / 24)} j {duree % 24} h</div>
                   {ticket.statut !== "termine" && <div className="text-[10.5px] text-white/80">en cours</div>}
                 </div>
               )}

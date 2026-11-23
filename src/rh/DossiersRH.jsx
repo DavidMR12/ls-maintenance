@@ -73,9 +73,9 @@ export function AlertesEcheances({ dossiers, onOuvrir, onToast }) {
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-2xl p-3 bg-white border border-slate-200 shadow-sm"><div className="text-2xl font-black text-ls-blue-800">{conformite.total ? Math.round((conformite.complets / conformite.total) * 100) : 0} %</div><div className="text-[11px] font-bold">Dossiers complets</div><div className="text-[10px] text-slate-500">{conformite.complets} / {conformite.total}</div></div>
-        <div className={`rounded-2xl p-3 shadow-sm ${conformite.aVerifier ? "bg-gradient-to-br from-amber-500 to-amber-400 text-white" : "bg-white border border-slate-200"}`}><div className="text-2xl font-black">{conformite.aVerifier}</div><div className="text-[11px] font-bold">Pièces à vérifier</div></div>
-        <div className={`rounded-2xl p-3 shadow-sm ${actives.length ? "bg-gradient-to-br from-red-600 to-red-500 text-white" : "bg-white border border-slate-200"}`}><div className="text-2xl font-black">{actives.length}</div><div className="text-[11px] font-bold">Échéances à traiter</div></div>
+        <div className="rounded-2xl p-3 bg-white border border-slate-200 shadow-sm"><div className="text-2xl font-black text-ls-blue-800 font-chiffres tabular-nums">{conformite.total ? Math.round((conformite.complets / conformite.total) * 100) : 0} %</div><div className="text-[11px] font-bold">Dossiers complets</div><div className="text-[10px] text-slate-500">{conformite.complets} / {conformite.total}</div></div>
+        <div className={`rounded-2xl p-3 shadow-sm ${conformite.aVerifier ? "bg-gradient-to-br from-amber-500 to-amber-400 text-white" : "bg-white border border-slate-200"}`}><div className="text-2xl font-black font-chiffres tabular-nums">{conformite.aVerifier}</div><div className="text-[11px] font-bold">Pièces à vérifier</div></div>
+        <div className={`rounded-2xl p-3 shadow-sm ${actives.length ? "bg-gradient-to-br from-red-600 to-red-500 text-white" : "bg-white border border-slate-200"}`}><div className="text-2xl font-black font-chiffres tabular-nums">{actives.length}</div><div className="text-[11px] font-bold">Échéances à traiter</div></div>
       </div>
       <SignauxRouges onOuvrir={onOuvrir} onToast={onToast} />
       <PointagesARegulariser onOuvrir={onOuvrir} onToast={onToast} />

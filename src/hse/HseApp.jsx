@@ -61,7 +61,7 @@ function SyntheseMois({ demandes }) {
       </div>
       <div className={`rounded-3xl p-4 text-white shadow-lg bg-gradient-to-br ${atteint ? "from-red-700 to-red-500" : "from-ls-blue-700 via-ls-blue-700 to-ls-blue-500"}`}>
         <div className="text-[11px] font-bold text-white/75">Total HSE du mois</div>
-        <div className="text-3xl font-black leading-tight">{fcfa(s.total)}</div>
+        <div className="text-3xl font-black leading-tight font-chiffres tabular-nums">{fcfa(s.total)}</div>
         <div className="text-xs font-bold text-white/85">{atteint ? "⚠ Seuil mensuel atteint" : "Seuil mensuel"} : {fcfa(seuils.mois)}</div>
         <div className="mt-2 h-2 rounded-full bg-white/20 overflow-hidden"><div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, seuils.mois ? (s.total / seuils.mois) * 100 : 0)}%` }} /></div>
       </div>
