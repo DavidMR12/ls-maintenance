@@ -610,9 +610,9 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
 
       <section className="rounded-3xl bg-white border border-slate-200 shadow-sm p-3 space-y-3">
         <div className="relative">
-          <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input type="search" value={filtre.q} onChange={(e) => setFiltre((f) => ({ ...f, q: e.target.value }))}
-            placeholder="Rechercher (n°, objet, bénéficiaire, caissier…)" className="w-full pl-11 pr-4 py-3 rounded-full border-2 border-slate-200 bg-white text-sm focus:border-ls-blue-500 focus:outline-none" />
+            placeholder="Rechercher (n°, objet, bénéficiaire, caissier…)" className="w-full pl-9 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none py-2.5 pr-3" />
         </div>
         <div className="-mx-3 px-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {FILTRES.map(([s, l]) => {

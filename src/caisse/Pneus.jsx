@@ -102,7 +102,7 @@ export default function Pneus({ config, utilisateur, personnes = [], toutes, onT
           ))}
         </div>
         <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input type="search" value={filtre.q} onChange={(e) => { setFiltre((f) => ({ ...f, q: e.target.value })); setPage(1); }}
             placeholder="N° de série, marque, lot, camion…" className={`${classeChamp} pl-9`} />
         </div>

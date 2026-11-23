@@ -8,7 +8,7 @@ import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 import React, { useMemo, useRef, useState } from "react";
 import { ChevronRight, ArrowLeft, Loader2, Lock, Search, ShieldCheck, Eye, EyeOff, KeyRound, UserRound } from "lucide-react";
 import Logo from "./Logo";
-import { seConnecter, connexionSansMotDePasse, definirPremierMotDePasse, connexionSupport, appeler, messageErreur, LONGUEUR_MIN_MDP } from "./session";
+import { seConnecter, connexionSansMotDePasse, definirPremierMotDePasse, connexionSupport, appeler, messageErreur, LONGUEUR_MIN_MDP } from "./session";
 import { BoutonRetour, ChargementZone } from "./habillage";
 
 const ORDRE_CATEGORIES = ["ADMINISTRATION", "DIRECTION DE SITE", "MAINTENANCE"];
@@ -205,10 +205,10 @@ export default function Connexion({ annuaire, version }) {
         </div>
       </div>
       <div className="relative mb-4">
-        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input type="text" value={recherche} onChange={(e) => setRecherche(e.target.value)}
           placeholder="Rechercher un nom…"
-          className="w-full pl-10 pr-3 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-ls-blue-500 focus:outline-none" />
+          className="w-full pl-9 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none py-2.5 pr-3" />
       </div>
       <div className="space-y-5">
         {groupes.map(([cat, membres]) => (

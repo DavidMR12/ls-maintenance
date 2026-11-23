@@ -41,8 +41,8 @@ function FiltresTickets({ f, setF, sites }) {
   return (
     <div className="space-y-2">
       <div className="relative">
-        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input autoFocus value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="N° (complet ou partiel), immatriculation, description…" className="w-full pl-10 pr-3 py-2.5 rounded-full border border-slate-200 bg-white shadow-sm text-sm focus:outline-none focus:ring-2 focus:ring-ls-blue-200" />
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input autoFocus value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="N° (complet ou partiel), immatriculation, description…" className="w-full pl-9 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none py-2.5 pr-3" />
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={classeChamp} recherche={false}><option value="">Tous les types</option>{Object.entries(TYPES_TICKET).map(([k, x]) => <option key={k} value={k}>{x.nom}</option>)}</Select>

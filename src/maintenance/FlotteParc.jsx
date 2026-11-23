@@ -89,7 +89,7 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
           </button>
         )}
         <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher une immatriculation, une marque…"
             aria-label="Rechercher un matériel" className={`${classeChamp} pl-9 pr-9`} />
           {recherche && <button onClick={() => setRecherche("")} aria-label="Effacer la recherche" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><X className="w-4 h-4" /></button>}

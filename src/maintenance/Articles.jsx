@@ -154,7 +154,7 @@ export function Referentiel({ session, cfgOps, stock = [], demandes = [], onBack
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
       <div className="flex items-center gap-2 text-xs font-black text-ls-blue-700"><SlidersHorizontal className="w-4 h-4 text-ls-orange-500" /> Recherche</div>
       <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Code LS, référence (exacte ou partielle), désignation, marque, fournisseur…" className={`${classeChamp} pl-9`} />
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -532,7 +532,7 @@ export function ChoixArticle({ articles = [], titre = "Choisir une pièce du ré
   return (
     <Panneau titre={titre} onClose={onClose}>
       <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Code LS, référence, désignation, marque…" className={`${classeChamp} pl-9`} />
       </div>
       {materiel && (

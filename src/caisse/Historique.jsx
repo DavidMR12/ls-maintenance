@@ -57,7 +57,7 @@ export default function Historique({ utilisateur, onOuvrir, onRetour, onToast })
       <Carte>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div className="relative sm:col-span-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} className={`${classeChamp} pl-9`}
               placeholder={onglet === "pieces" ? "Pièce (ex. filtre à huile)" : "Fournisseur"} />
           </div>

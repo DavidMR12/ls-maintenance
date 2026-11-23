@@ -348,7 +348,7 @@ function EditeurListe({ valeur, onChange, Icone, teinte, placeholder, vide }) {
     <div className="space-y-2.5">
       {recherche && (
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder={`Rechercher parmi ${elements.length}…`} className={`${classeChamp} pl-9`} />
         </div>
       )}

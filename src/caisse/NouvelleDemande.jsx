@@ -1277,7 +1277,7 @@ function ChoixSites({ valeurs, sites, onChange }) {
         <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
           <div className="p-2 border-b border-slate-200">
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un site…" className={`${classeChamp} pl-9`} />
             </div>
           </div>
@@ -1346,7 +1346,7 @@ function ChoixEngins({ valeurs, cas, onChange }) {
         <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
           <div className="p-2 border-b border-slate-200">
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher (plaque, marque…)"
                 className={`${classeChamp} pl-9`} />
             </div>
@@ -1439,7 +1439,7 @@ function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, 
         <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
           <div className="p-2 border-b border-slate-200">
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher…" autoFocus
                 className={`${classeChamp} pl-9`} />
             </div>
@@ -1510,7 +1510,7 @@ function ChoixBeneficiaires({ choisis, personnes, onChange }) {
         <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
           <div className="p-2 space-y-2 border-b border-slate-200">
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher (nom, poste, site)…"
                 className={`${classeChamp} pl-9`} />
             </div>

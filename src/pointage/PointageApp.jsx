@@ -842,9 +842,9 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
       {filtreSite && filtreSite !== "__aucun" && <p className="text-xs text-slate-600">Les personnes <b>pas encore pointées</b> restent dans la liste, quel que soit leur site : celles que le planning met à {filtreSite} d'abord, puis les autres.</p>}
       <div className="flex items-center gap-2 scroll-mt-24" id="liste-equipe">
         <div className="relative flex-1 min-w-0">
-          <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un nom…"
-            aria-label="Rechercher une personne par son nom" className={`${classeChamp} !rounded-2xl !py-3 !pl-12 !pr-10 shadow-sm`} />
+            aria-label="Rechercher une personne par son nom" className={`${classeChamp} pl-9 pr-9`} />
           {recherche && <button onClick={() => setRecherche("")} aria-label="Effacer la recherche" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><X className="w-5 h-5" /></button>}
         </div>
         <button type="button" onClick={() => { const z = document.getElementById("filtre-site-pointage"); z?.scrollIntoView({ behavior: "smooth", block: "center" }); z?.querySelector("button, input")?.focus(); }}
@@ -1228,7 +1228,7 @@ function EditeurEquipe({ participants, utilisateurs, personnel, onToast }) {
         <div className="text-xs font-bold text-slate-600 mb-1">Personnes attendues au pointage ({membres.length})</div>
         {membres.length > 0 && (
           <div className="relative mb-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher dans la liste par nom"
               aria-label="Rechercher une personne attendue" className={`${classeChamp} pl-9 pr-9`} />
             {recherche && <button onClick={() => setRecherche("")} aria-label="Effacer la recherche" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><X className="w-4 h-4" /></button>}

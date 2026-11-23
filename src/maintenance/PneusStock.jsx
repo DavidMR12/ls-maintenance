@@ -306,7 +306,7 @@ function PneusEnAttente({ pneus, registre, site, onToast }) {
   };
   return (
     <Carte titre={`Pneus en attente de pose (${liste.length})`}>
-      <div className="relative mb-2"><Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="N° de série, dimension, lot" className={`${classeChamp} pl-9`} /></div>
+      <div className="relative mb-2"><Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="N° de série, dimension, lot" className={`${classeChamp} pl-9`} /></div>
       <Tableau lignes={liste.slice(0, 100)} cle={(p) => p.serial} vide={`Aucun pneu en attente${site ? ` à ${site}` : ""}.`} largeurMin={560} hauteurMax="55vh"
         onLigne={(p) => setChoix({ p, immat: "" })}
         colonnes={[

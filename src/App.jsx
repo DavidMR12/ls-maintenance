@@ -1248,7 +1248,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 355 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 356 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -3973,7 +3973,7 @@ function StockPicker({ stock, value, onChange, preferSite }) {
   return (
     <div className="rounded-xl border-2 border-red-300 bg-white overflow-hidden">
       <div className="relative border-b border-slate-200">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Chercher une pièce dans tous les magasins…"
           className="w-full pl-9 pr-24 py-3 bg-white" />
@@ -4361,10 +4361,10 @@ function HistoryView({ entries, onDelete, onCloseTask, isAdmin, onOpenOt, onAddJ
         </button>} />
 
       <div className="relative">
-        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Rechercher : engin, pièce, OT, ticket, description…"
-          className="w-full pl-10 pr-3 py-2.5 rounded-full border border-slate-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-ls-blue-200" />
+          className="w-full pl-9 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none py-2.5 pr-3" />
       </div>
 
       <details className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
@@ -5044,10 +5044,10 @@ function PneusStockTab({ pneus, openSheet, admin, lots }) {
         ))}
       </div>
       <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="N° de série, marque, dimension, lieu…"
-          className="w-full pl-9 pr-3 py-2.5 rounded-full border border-slate-200 bg-white shadow-sm" />
+          className="w-full pl-9 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none py-2.5 pr-3" />
       </div>
       <Tableau lignes={liste} cle={(t) => t.serial} vide={`Aucun pneu « ${PNEU_LIEU_LABEL[lieu]} ».`} largeurMin={760}
         classeLigne={(t) => (plusieursSeries(t.serial) ? "!bg-red-50" : "")}
@@ -5094,8 +5094,11 @@ function PneusJournalTab({ journalPneus }) {
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <EnginSelect value={immat} onChange={setImmat} compact emptyLabel="Tous les engins" />
-        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-          placeholder="Rechercher…" className="px-3 py-2 rounded-full border border-slate-200 text-sm bg-white shadow-sm" />
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Rechercher…" className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
+        </div>
       </div>
       <div className="flex items-center justify-between">
         <span className="text-xs text-slate-500 font-mono ">{lignes.length} ligne{lignes.length > 1 ? "s" : ""}</span>
@@ -5605,10 +5608,10 @@ function FichesView({ entries, pneus, onMaj }) {
           {FAMILLES.map((f) => <option key={f.id} value={f.id}>{familleLabel(f)}</option>)}
         </Select>
         <div className="relative">
-          <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="Immat., marque, VIN…"
-            className="w-full pl-8 pr-2 py-2.5 rounded-full border border-slate-200 bg-white shadow-sm text-sm" />
+            className="w-full pl-9 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none py-2.5 pr-3" />
         </div>
       </div>
 
@@ -5850,10 +5853,10 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
           {FAMILLES.filter((f) => f.id !== "ATTELAGES").map((f) => <option key={f.id} value={f.id}>{familleLabel(f)}</option>)}
         </Select>
         <div className="relative">
-          <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="Immat., marque…"
-            className="w-full pl-8 pr-2 py-2.5 rounded-lg border border-slate-200 bg-white text-sm" />
+            className="w-full pl-9 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none py-2.5 pr-3" />
         </div>
       </div>
 
@@ -6384,10 +6387,10 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
 
       {/* Recherche (pièce, emplacement, magasin…) */}
       <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Où se trouve une pièce ? Rechercher…"
-          className="w-full pl-9 pr-3 py-2.5 rounded-xl border-2 border-slate-200 bg-white" />
+          className="w-full pl-9 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none py-2.5 pr-3" />
       </div>
       </div>
 
