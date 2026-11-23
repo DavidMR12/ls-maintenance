@@ -84,13 +84,14 @@ export function nomsDesRoles(etapeOuRoles, utilisateurs) {
 }
 
 /** Champ de saisie sans largeur imposée (lignes de montants) */
-export const classeSaisie = "px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white text-sm focus:border-ls-blue-500 focus:outline-none";
+// v340 : même champ que le formulaire de demande d'achat (bord fin, coins arrondis, légère ombre), dans tous les modules
+export const classeSaisie = "px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none";
 export const classeChamp = `w-full ${classeSaisie}`;
 
 export function Champ({ label, requis, children, className = "" }) {
   return (
-    <label className={`block text-xs font-bold text-slate-600 space-y-1 ${className}`}>
-      <span>{label}{requis && <span className="text-red-600"> *</span>}</span>
+    <label className={`block text-xs text-slate-700 space-y-1.5 ${className}`}>
+      <span className="font-black text-[#0B1E45]">{label}{requis && <span className="text-red-600"> *</span>}</span>
       {children}
     </label>
   );
@@ -135,9 +136,10 @@ export function Carte({ titre, children, className = "", Icone: IconeDonnee, cla
   const Icone = IconeDonnee || I0;
   const classe = IconeDonnee ? classeDonnee : (classeDonnee || c0);
   return (
-    <section className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3 ${className}`}>
-      {titre && <h3 className="flex items-center gap-2 text-xs font-black text-ls-blue-700">
-        {Icone ? <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${classe}`}><Icone className="w-4 h-4" /></span>
+    // v340 : carte du formulaire de demande d'achat (grande pastille, titre bleu nuit), dans tous les modules ; `sobre` inchangé
+    <section className={sobre ? `bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3 ${className}` : `bg-white rounded-3xl border border-slate-100 shadow-[0_4px_18px_rgba(15,40,90,0.08)] p-4 space-y-3 ${className}`}>
+      {titre && <h3 className={sobre ? "flex items-center gap-2 text-xs font-black text-ls-blue-700" : "flex items-center gap-2.5 text-[15px] font-black text-[#0B1E45] leading-tight"}>
+        {Icone ? <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${classe}`}><Icone className="w-5 h-5" /></span>
           : <span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />}{titre}</h3>}
       {children}
     </section>
