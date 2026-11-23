@@ -80,7 +80,7 @@ import {
   Download, Search, ListChecks, BarChart3, User, Calendar,
   Truck as TruckIcon, MapPin, Plus, Save, History as HistoryIcon,
   Camera, WifiOff, Wifi, X, Loader2, Lock, AlertCircle, Timer, QrCode, ScanLine,
-  Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck, Pencil,
+  Boxes, Minus, Warehouse, ShieldCheck, Check, ClipboardCheck, Pencil, ChevronLeft,
   TrendingUp, TrendingDown, ArrowLeft, Layers,
   CalendarCheck, Droplet, PackageX, Gauge, FileText, Bell, LogOut, KeyRound, Users, Wallet, LayoutGrid,
   CircleDot, ArrowLeftRight, Lightbulb, Sparkles, Flag, UserCheck, Activity,
@@ -1246,7 +1246,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 340 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 341 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -3002,20 +3002,33 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
   };
 
   return (
-    <div className="p-4 space-y-4 [&>section]:bg-white [&>section]:rounded-2xl [&>section]:border [&>section]:border-slate-200 [&>section]:shadow-sm [&>section]:p-4">
-      <div className="flex items-center gap-3">
-        <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white flex items-center justify-center shadow-md shrink-0"><ClipboardCheck className="w-5 h-5" /></span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-black text-slate-900 leading-tight">Nouvelle saisie</h2>
-          <p className="text-xs text-slate-500 truncate">Maintenance · {String(me || "").split(" (")[0]}</p>
+    <div className="saisie-v341 p-4 space-y-3 max-w-3xl mx-auto [&>section]:bg-white [&>section]:rounded-3xl [&>section]:border [&>section]:border-slate-100 [&>section]:shadow-[0_4px_18px_rgba(15,40,90,0.08)] [&>section]:p-4">
+      {/* Habillage v341 (même style que la demande d'achat, demande de David du 23/11/2026) */}
+      <button type="button" onClick={onCancel} className="block text-left group">
+        <span className="flex items-center gap-1 text-xl font-black text-[#0B1E45] leading-tight"><ChevronLeft className="w-5 h-5 -ml-1 text-slate-500 group-hover:text-[#0B1E45]" />Nouvelle saisie</span>
+        <span className="block text-xs text-slate-600">Déclarer une intervention, une panne ou un mouvement de stock</span>
+      </button>
+      <section className="!p-0 relative !rounded-3xl overflow-hidden !shadow-lg !border-0 bg-gradient-to-r from-ls-blue-800 via-ls-blue-700 to-ls-blue-600 text-white">
+        <img src="/camion-entete.jpg" alt="" aria-hidden className="pointer-events-none absolute right-0 top-0 h-full w-auto max-w-[50%] object-cover object-left opacity-80 [mask-image:linear-gradient(to_right,transparent,black_45%)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_45%)]" />
+        <svg aria-hidden viewBox="0 0 160 60" preserveAspectRatio="none" className="absolute right-0 bottom-0 w-32 h-9">
+          <defs><linearGradient id="saisie-vague" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#FF9A3C" stopOpacity="0" /><stop offset="0.35" stopColor="#FF8A2B" /><stop offset="1" stopColor="#F57A1C" /></linearGradient></defs>
+          <path d="M0 60 C55 58 115 42 160 6 L160 60 Z" fill="url(#saisie-vague)" />
+        </svg>
+        <div className="relative flex items-center gap-3 px-4 py-4 min-h-[96px]">
+          <span className="w-14 h-14 rounded-2xl bg-white shadow-md flex items-center justify-center shrink-0"><ClipboardCheck className="w-7 h-7 text-ls-orange-500" strokeWidth={2.4} /></span>
+          <span aria-hidden className="w-px self-stretch bg-white/25 shrink-0" />
+          <div className="min-w-0 [text-shadow:0_1px_6px_rgba(11,30,69,0.6)]">
+            <h2 className="text-xl font-black leading-tight">Saisie Maintenance</h2>
+            <p className="text-xs text-white/90 truncate">{String(me || "").split(" (")[0]}</p>
+            {typeObj && (() => { const Icon = typeObj.icon; return <span className={`mt-1.5 inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full text-white text-xs font-black shadow ${typeObj.bg} [text-shadow:none]`}><Icon className="w-3.5 h-3.5" />{typeObj.label}</span>; })()}
+          </div>
         </div>
-        {typeObj && (() => { const Icon = typeObj.icon; return <span className={`shrink-0 inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full text-white text-xs font-black ${typeObj.bg}`}><Icon className="w-3.5 h-3.5" />{typeObj.label}</span>; })()}
-      </div>
+      </section>
       {enEtapes && <BarreEtapes etapes={ETAPES_SAISIE} etape={etape} ko={koEtapes} vus={vus} onAller={allerA} />}
       {/* Type */}
       {vis(1) && (
       <section>
-        <SectionLabel icone={LayoutGrid} teinte="bleu">Type de tâche</SectionLabel>
+        <SectionLabel icone={LayoutGrid} teinte="bleu" sous="Choisissez ce que vous déclarez">Type de tâche</SectionLabel>
         <div className="space-y-3" role="radiogroup" aria-label="Type de tâche">
           {GROUPES_TYPES.map((g, gi) => {
             const visibles = EVENT_TYPES.filter((t) => !t.cache);
@@ -3035,7 +3048,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                     return (
                       <button key={t.id} type="button" role="radio" aria-checked={pris} onClick={() => setType(t.id)}
                         className={`relative flex flex-col items-center justify-center gap-1.5 p-2 min-h-[78px] rounded-2xl border-2 text-[11px] font-bold text-center leading-tight transition-all ${
-                          pris ? `${t.border} bg-gradient-to-br ${t.bgGradient} ${t.text} shadow-md` : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:shadow-sm"}`}>
+                          pris ? `${t.border} bg-gradient-to-br ${t.bgGradient} ${t.text} shadow-md` : "border-slate-100 bg-white text-slate-700 shadow-sm hover:border-slate-300"}`}>
                         <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${pris ? "bg-white/20" : `${t.bg} text-white`}`}><Icon className="w-5 h-5" strokeWidth={2.4} /></span>
                         {t.label}
                         {pris && <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-white text-slate-900 flex items-center justify-center"><Check className="w-2.5 h-2.5" /></span>}
@@ -3067,7 +3080,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           {/* Camion */}
           {vis(2) && (
           <section>
-            <SectionLabel icone={TruckIcon} teinte="bleu">
+            <SectionLabel icone={TruckIcon} teinte="bleu" sous="Matériel concerné par la saisie">
               Immatriculation {type === "piece_recue" || type === "rebut" ? "(optionnel)" : ""}
             </SectionLabel>
             {groupable && (
@@ -3114,21 +3127,21 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               {isRecue ? <>Magasin (site) qui reçoit la pièce <span className="text-red-600">*</span></> : "Site"}
             </SectionLabel>
             <Select value={site} onChange={(e) => setSite(e.target.value)}
-              className={`w-full px-4 py-4 rounded-xl border-2 bg-white font-medium ${
+              className={`w-full px-3 py-2.5 rounded-xl border bg-white ${
                 isRecue && !site ? "border-red-300" : "border-slate-200"
-              }`}>
+              } text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`}>
               <option value="">— Sélectionner un site —</option>
               {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
             </Select>
             {site === "Hors site" && <input value={lieuHorsSite} onChange={(e) => setLieuHorsSite(e.target.value)} placeholder="Lieu (ville, axe) — ex. entre Abidjan et Bouaké"
-              className="mt-2 w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-white text-sm" />}
+              className="mt-2 w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />}
           </section>
           )}
 
           {/* Compteurs : kilométrage + heures moteur */}
           {showCounters && vis(2) && (
             <section>
-              <SectionLabel icone={Gauge} teinte="ambre">
+              <SectionLabel icone={Gauge} teinte="ambre" sous="Kilométrage et / ou heures moteur relevés">
                 Compteurs {counterRequired
                   ? <span className="text-red-600">*</span>
                   : <span className="text-slate-400 normal-case font-normal">(optionnel)</span>}
@@ -3169,19 +3182,19 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
               <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={accidentImmobilise} onChange={(e) => setAccidentImmobilise(e.target.checked)} /> Le matériel ne peut plus travailler (immobilisé)</label>
               {accidentImmobilise && (
-                <Select value={accidentEtat} onChange={(e) => setAccidentEtat(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
+                <Select value={accidentEtat} onChange={(e) => setAccidentEtat(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none">
                   <option value="panne">En panne (réparation nécessaire)</option><option value="arret">À l'arrêt complet (expertise, immobilisation administrative…)</option>
                 </Select>
               )}
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={accidentHse} onChange={(e) => setAccidentHse(e.target.checked)} /> Déclaration HSE faite / à faire</label>
-              <input value={accidentTemoins} onChange={(e) => setAccidentTemoins(e.target.value)} placeholder="Conducteur et témoins concernés (si connus)" className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
-              <input value={accidentMesures} onChange={(e) => setAccidentMesures(e.target.value)} placeholder="Mesures immédiates prises" className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+              <input value={accidentTemoins} onChange={(e) => setAccidentTemoins(e.target.value)} placeholder="Conducteur et témoins concernés (si connus)" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
+              <input value={accidentMesures} onChange={(e) => setAccidentMesures(e.target.value)} placeholder="Mesures immédiates prises" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
               <p className="text-xs text-rose-900 italic">En cas de danger ou de blessure : protéger les personnes d'abord (procédure HSE). Les photos peuvent être ajoutées plus tard ; aucun diagnostic médical ici.</p>
             </section>
           )}
           {(isLavage || isDaily) && vis(3) && (
             <section className="!border-l-4 !border-l-sky-500 space-y-2">
-              {isLavage && <input value={lavageType} onChange={(e) => setLavageType(e.target.value)} placeholder="Type de lavage (complet, châssis, cabine…)" className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />}
+              {isLavage && <input value={lavageType} onChange={(e) => setLavageType(e.target.value)} placeholder="Type de lavage (complet, châssis, cabine…)" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />}
               <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={indisponible} onChange={(e) => setIndisponible(e.target.checked)} /> Le matériel est indisponible pendant {isLavage ? "le lavage" : "l'entretien"}</label>
               <p className="text-xs text-sky-900">Sinon le matériel reste opérationnel (événement parallèle). La fin se déclare dans le Tableau de bord (« Changer l'état »).</p>
             </section>
@@ -3203,25 +3216,25 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <div>
                   <SectionLabel icone={CircleDot} teinte="ardoise">Position du pneu <span className="text-red-600">*</span></SectionLabel>
                   <input value={positionPneu} onChange={(e) => setPositionPneu(e.target.value)} placeholder="Ex. E1G, R2DE…"
-                    className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!positionPneu.trim() ? "border-red-300" : "border-slate-200"}`} />
+                    className={`w-full px-3 py-2.5 rounded-xl border bg-white ${!positionPneu.trim() ? "border-red-300" : "border-slate-200"} text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`} />
                 </div>
                 <div>
                   <SectionLabel icone={Hash} teinte="ardoise">N° de série (si connu)</SectionLabel>
-                  <input value={seriePneu} onChange={(e) => setSeriePneu(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                  <input value={seriePneu} onChange={(e) => setSeriePneu(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
                 </div>
                 <div>
                   <SectionLabel icone={CalendarClock} teinte="ciel">Date et heure de l'incident</SectionLabel>
-                  <input type="datetime-local" value={dateIncident} onChange={(e) => setDateIncident(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                  <input type="datetime-local" value={dateIncident} onChange={(e) => setDateIncident(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
                 </div>
                 <div>
                   <SectionLabel icone={Banknote} teinte="vert">Coût (FCFA)</SectionLabel>
-                  <input value={coutIncident} inputMode="numeric" onChange={(e) => setCoutIncident(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                  <input value={coutIncident} inputMode="numeric" onChange={(e) => setCoutIncident(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
                 </div>
               </div>
               {pannesEngin.length > 0 && (
                 <div>
                   <SectionLabel icone={AlertTriangle} teinte="rose">Panne causée par cet incident (facultatif)</SectionLabel>
-                  <Select value={panneLiee} onChange={(e) => setPanneLiee(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
+                  <Select value={panneLiee} onChange={(e) => setPanneLiee(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none">
                     <option value="">Aucune</option>
                     {pannesEngin.map((p) => <option key={p.id} value={p.id}>{fmtJour(String(p.ts).slice(0, 10))} — {p.description || "Panne"}</option>)}
                   </Select>
@@ -3231,12 +3244,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <div>
                   <SectionLabel icone={UserCheck} teinte="sarcelle">Chauffeur concerné <span className="text-red-600">*</span></SectionLabel>
                   <ChoixChauffeur value={chauffeurPneu} onChange={setChauffeurPneu} chauffeurs={chauffeurs}
-                    className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!chauffeurPneu.trim() ? "border-red-300" : "border-slate-200"}`} />
+                    className={`w-full px-3 py-2.5 rounded-xl border bg-white ${!chauffeurPneu.trim() ? "border-red-300" : "border-slate-200"} text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`} />
                 </div>
                 <div>
                   <SectionLabel icone={Wrench} teinte="orange">Maintenancier intervenant <span className="text-red-600">*</span></SectionLabel>
                   <Select value={intervenantPneu} onChange={(e) => setIntervenantPneu(e.target.value)}
-                    className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!intervenantPneu ? "border-red-300" : "border-slate-200"}`}>
+                    className={`w-full px-3 py-2.5 rounded-xl border bg-white ${!intervenantPneu ? "border-red-300" : "border-slate-200"} text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`}>
                     <option value="">—</option>
                     {MAINTENANCIERS_GROUPES.map((g) => <optgroup key={g.categorie} label={g.categorie}>{g.membres.map((m) => <option key={m} value={m}>{m.split(" (")[0]}</option>)}</optgroup>)}
                   </Select>
@@ -3266,12 +3279,12 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <div>
                   <SectionLabel icone={Calendar} teinte="ciel">Date d'effet</SectionLabel>
                   <input type="date" value={dateEffet} onChange={(e) => setDateEffet(e.target.value)}
-                    className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
                 </div>
                 <div>
                   <SectionLabel icone={CalendarClock} teinte="rose">Expiration <span className="text-red-600">*</span></SectionLabel>
                   <input type="date" value={dateExpiration} onChange={(e) => setDateExpiration(e.target.value)}
-                    className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!dateExpiration ? "border-red-300" : "border-slate-200"}`} />
+                    className={`w-full px-3 py-2.5 rounded-xl border bg-white ${!dateExpiration ? "border-red-300" : "border-slate-200"} text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`} />
                 </div>
               </div>
               {camion && (() => {
@@ -3315,16 +3328,16 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                     {isAttente ? <>Pièce attendue <span className="text-red-600">*</span></> : "Pièce"}
                   </SectionLabel>
                   <Select value={piece} onChange={(e) => setPiece(e.target.value)}
-                    className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
+                    className={`w-full px-3 py-2.5 rounded-xl border bg-white ${
                       isAttente && !finalPiece ? "border-red-300" : "border-slate-200"
-                    }`}>
+                    } text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`}>
                     <option value="">— Sélectionner une pièce —</option>
                     {COMMON_PARTS.map((p) => <option key={p} value={p}>{p}</option>)}
                   </Select>
                   {piece === "Autre pièce" && (
                     <input type="text" value={pieceCustom} onChange={(e) => setPieceCustom(e.target.value)}
                       placeholder="Préciser le nom de la pièce"
-                      className="w-full mt-2 px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium" />
+                      className="w-full mt-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
                   )}
                 </>
               )}
@@ -3380,7 +3393,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <div>
                 <SectionLabel icone={ClipboardCheck} teinte="bleu">Ordre de travail <span className="text-slate-400 normal-case font-normal">(optionnel)</span></SectionLabel>
                 <Select value={otLink} onChange={(e) => setOtLink(e.target.value)}
-                  className="w-full px-3 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium">
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none">
                   <option value="">— Aucun —</option>
                   {otChoices.map((e) => (
                     <option key={e.id} value={e.ot_numero}>
@@ -3399,7 +3412,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
             <section>
               <SectionLabel icone={UserCheck} teinte="sarcelle">Chauffeur présent sur le camion <span className="text-red-600">*</span></SectionLabel>
               <ChoixChauffeur value={chauffeurPneu} onChange={setChauffeurPneu} chauffeurs={chauffeurs}
-                className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${!chauffeurPneu.trim() ? "border-red-300" : "border-slate-200"}`} />
+                className={`w-full px-3 py-2.5 rounded-xl border bg-white ${!chauffeurPneu.trim() ? "border-red-300" : "border-slate-200"} text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`} />
               {!chauffeurPneu.trim() && <p className="text-xs text-red-700 mt-1">Obligatoire : la panne ne peut pas être déclarée sans le chauffeur.</p>}
             </section>
           )}
@@ -3427,16 +3440,16 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <div>
                   <SectionLabel icone={Layers} teinte="violet">Nature</SectionLabel>
                   <Select value={otNature} onChange={(e) => setOtNature(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
+                    className="w-full px-3 py-2.5.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none">
                     {OT_NATURES.map((n) => <option key={n} value={n}>{n}</option>)}
                   </Select>
                 </div>
                 <div>
                   <SectionLabel icone={Flag} teinte="rose">Priorité</SectionLabel>
                   <Select value={otPriorite} onChange={(e) => setOtPriorite(e.target.value)}
-                    className={`w-full px-3 py-2.5 rounded-lg border-2 bg-white font-medium ${
+                    className={`w-full px-3 py-2.5.5 rounded-xl border bg-white ${
                       otPriorite === "Urgente" ? "border-red-400 text-red-700" : "border-slate-200"
-                    }`}>
+                    } text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`}>
                     {OT_PRIORITES.map((n) => <option key={n} value={n}>{n}</option>)}
                   </Select>
                 </div>
@@ -3456,16 +3469,16 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <SectionLabel icone={Store} teinte="ambre">Fournisseur <span className="text-red-600">*</span></SectionLabel>
                 <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
                   placeholder="Ex : SOCIDA, ORYX, fournisseur Abidjan…"
-                  className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
+                  className={`w-full px-3 py-2.5 rounded-xl border bg-white ${
                     !fournisseur.trim() ? "border-red-300" : "border-slate-200"
-                  }`} />
+                  } text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`} />
               </div>
               <div>
                 <SectionLabel icone={CalendarClock} teinte="ambre">Date prévue de réception <span className="text-red-600">*</span></SectionLabel>
                 <input type="date" value={datePrevue} onChange={(e) => setDatePrevue(e.target.value)}
-                  className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-medium ${
+                  className={`w-full px-3 py-2.5 rounded-xl border bg-white ${
                     !datePrevue ? "border-red-300" : "border-slate-200"
-                  }`} />
+                  } text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`} />
               </div>
               <p className="text-xs text-yellow-800 italic">
                 ⚠ Pensez à <b>fermer cette tâche</b> dès que les pièces arrivent — la durée d'immobilisation sera calculée automatiquement.
@@ -3491,9 +3504,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               )}
               <input type="text" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)}
                 placeholder="Fournisseur *"
-                className={`w-full mt-2 px-3 py-3 rounded-xl border-2 bg-white font-medium ${
+                className={`w-full mt-2 px-3 py-2.5 rounded-xl border bg-white ${
                   !fournisseur.trim() ? "border-red-300" : "border-slate-200"
-                }`} />
+                } text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`} />
             </section>
           )}
 
@@ -3505,7 +3518,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               <SectionLabel icone={Repeat} teinte="orange">Motif de ce nouvel achat <span className="text-red-600">*</span></SectionLabel>
               <textarea rows={2} value={motifRepetition} onChange={(e) => setMotifRepetition(e.target.value)}
                 placeholder="ex. Pièce défectueuse, casse sur le chantier…"
-                className={`w-full px-3 py-2.5 rounded-lg border-2 bg-white ${motifRepetition.trim().length >= 4 ? "border-slate-200" : "border-red-300"}`} />
+                className={`w-full px-3 py-2.5.5 rounded-xl border bg-white ${motifRepetition.trim().length >= 4 ? "border-slate-200" : "border-red-300"} text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`} />
               <p className="text-xs text-orange-800">La Direction technique et le HSE seront prévenus.</p>
             </section>
           )}
@@ -3517,7 +3530,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <div>
                   <SectionLabel icone={Wallet} teinte="violet">Mode</SectionLabel>
                   <Select value={modePaiement} onChange={(e) => setModePaiement(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
+                    className="w-full px-3 py-2.5.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none">
                     <option value="">—</option>
                     {MODES_PAIEMENT.map((m) => <option key={m}>{m}</option>)}
                   </Select>
@@ -3525,7 +3538,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 <div>
                   <SectionLabel icone={User} teinte="violet">Payé par</SectionLabel>
                   <Select value={payePar} onChange={(e) => setPayePar(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 bg-white font-medium">
+                    className="w-full px-3 py-2.5.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none">
                     <option value="">—</option>
                     {MAINTENANCIERS_GROUPES.map((g) => (
                       <optgroup key={g.categorie} label={g.categorie}>
@@ -3561,7 +3574,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
               </div>
               <input type="number" value={duree} onChange={(e) => setDuree(e.target.value)}
                 placeholder="Autre (en minutes)"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white" />
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
             </section>
           )}
 
@@ -3571,7 +3584,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
           {vis(4) && (
           <section>
             <SectionLabel icone={Camera} teinte="ciel">Photo {type === "panne" || type === "piece_changee" ? "(recommandé)" : type === "releve_compteur" ? "du tableau de bord (recommandé)" : isDocAdmin ? "du justificatif (recommandé)" : estAchat ? "de la facture / du reçu (exigée pour la validation)" : "(optionnel)"}</SectionLabel>
-            <label className="flex flex-col items-center justify-center w-full px-4 py-6 rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-slate-400 cursor-pointer">
+            <label className="flex flex-col items-center justify-center w-full px-3 py-6 rounded-xl border border-dashed border-slate-300 bg-white hover:border-slate-400 cursor-pointer text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none">
               {photoPreview ? (
                 <div className="relative w-full">
                   <img src={photoPreview} alt="Aperçu"
@@ -3697,7 +3710,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
 
           {vis(3) && (
           <section>
-            <SectionLabel icone={FileText} teinte="violet">
+            <SectionLabel icone={FileText} teinte="violet" sous="Ce qui a été constaté ou fait">
               {isDaily
                 ? <>Détail de ce que vous avez fait <span className="text-red-600">*</span></>
                 : isVidange
@@ -3719,9 +3732,9 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
                 : "Notes complémentaires"
               }
               rows={hasChecklist ? 4 : 3}
-              className={`w-full px-3 py-2 rounded-xl border-2 bg-white resize-none ${
+              className={`w-full px-3 py-2.5 rounded-xl border bg-white resize-none ${
                 (hasChecklist || isRebut) && !description.trim() ? "border-red-300" : "border-slate-200"
-              }`} />
+              } text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none`} />
             {hasChecklist && !description.trim() && (
               <div className="mt-1 text-xs text-red-600 font-medium px-1">
                 {isDaily
@@ -3744,7 +3757,7 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
 
           {vis(3) && (
           <section>
-            <SectionLabel icone={Activity} teinte="indigo">Statut initial</SectionLabel>
+            <SectionLabel icone={Activity} teinte="indigo" sous="Où en est l'intervention maintenant ?">Statut initial</SectionLabel>
             <div className="grid grid-cols-3 gap-2">
               {STATUSES.map((s) => {
                 const Icon = s.icon;
@@ -3812,15 +3825,15 @@ function NewEntry({ me, entries, stock, preset, onSave, onCancel, onDemandeAchat
 }
 
 // Habillage du 09/11/2026 : « 2. Immatriculation » → pastille numérotée ; sinon petit trait orange (apparence seulement)
-function SectionLabel({ children, icone: Icone, teinte = "bleu" }) {
+function SectionLabel({ children, icone: Icone, teinte = "bleu", sous }) {
   const kids = React.Children.toArray(children);
   const m = typeof kids[0] === "string" ? kids[0].match(/^(\d+)\.\s*/) : null;
   return (
-    <label className="flex items-center gap-2 text-[13px] font-black text-slate-800 mb-2 px-0.5">
-      {Icone ? <span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${TEINTES_ETAPES[teinte] || TEINTES_ETAPES.bleu}`}><Icone className="w-3.5 h-3.5" /></span>
-        : m ? <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white text-[11px] font-black flex items-center justify-center shrink-0 shadow-sm">{m[1]}</span>
+    <label className="ls-label flex items-center gap-2 text-[13px] font-black text-[#0B1E45] mb-2 px-0.5">
+      {Icone ? <span aria-hidden className={`ls-label-pastille w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTES_ETAPES[teinte] || TEINTES_ETAPES.bleu}`}><Icone className="w-4 h-4" /></span>
+        : m ? <span className="ls-label-pastille w-7 h-7 rounded-lg bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white text-[11px] font-black flex items-center justify-center shrink-0 shadow-sm">{m[1]}</span>
         : <span aria-hidden className="w-1 h-3.5 rounded-full bg-ls-orange-500 shrink-0" />}
-      <span className="min-w-0">{m ? [kids[0].slice(m[0].length), ...kids.slice(1)] : kids}</span>
+      <span className="min-w-0 leading-tight">{m ? [kids[0].slice(m[0].length), ...kids.slice(1)] : kids}{sous && <span className="block text-xs font-medium text-slate-500 mt-0.5">{sous}</span>}</span>
     </label>
   );
 }
@@ -3836,7 +3849,7 @@ function EnginSelect({ value, onChange, compact, emptyLabel = "— Sélectionner
       <Select value={enginId(value) || ""} onChange={(e) => onChange(e.target.value)}
         className={compact
           ? "w-full px-2 py-2 rounded-lg border border-slate-200 text-sm bg-white"
-          : "w-full px-4 py-4 pl-12 rounded-xl border-2 border-slate-200 bg-white font-mono font-bold text-slate-900 appearance-none cursor-pointer hover:border-slate-400 focus:border-ls-blue-500 focus:outline-none"}>
+          : "w-full px-3 py-2.5 pl-12 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-900 shadow-sm appearance-none cursor-pointer hover:border-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none"}>
         <option value="">{emptyLabel}</option>
         {FAMILLES.map((f) => (
           <optgroup key={f.id} label={familleLabel(f)}>
@@ -3874,7 +3887,7 @@ function CounterInput({ value, onChange, unit, label, last, required }) {
           value={n != null ? fmtNum(n) : ""}
           onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
           placeholder={last ? fmtNum(last.value) : "0"}
-          className={`w-full px-3 py-3 rounded-xl border-2 bg-white font-bold text-slate-900 pr-10 ${
+          className={`w-full px-3 py-2.5 rounded-xl border bg-white text-sm font-bold text-slate-900 shadow-sm pr-10 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none ${
             required ? "border-red-300" : lower ? "border-amber-400" : "border-slate-200"
           }`} />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-mono pointer-events-none">{unit}</span>
