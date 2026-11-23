@@ -8,6 +8,7 @@ import { messageErreur } from "../session";
 import { Carte, Champ, classeChamp } from "../caisse/ui";
 import { commandePointage } from "./pointage-service";
 import Tableau from "../Tableau";
+import { ChargementZone } from "../habillage";
 
 const jourFr = (d) => String(d || "").split("-").reverse().join("/");
 const f = (n) => `${Number(n || 0).toLocaleString("fr-FR")} F`;
@@ -28,7 +29,7 @@ export default function Bareme({ onToast }) {
     catch (e) { onToast("❌ " + messageErreur(e), "err"); }
     finally { setEnCours(false); }
   };
-  if (!d) return <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (!d) return <ChargementZone />;
   const enVigueur = [...d.baremes].reverse().find((b) => b.depuis <= d.aujourdhui);
   const annulable = (b) => d.peutModifier && b.at && b.depuis > d.aujourdhui;
   const colonnes = [

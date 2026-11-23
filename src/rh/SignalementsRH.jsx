@@ -29,7 +29,7 @@ import {
   peutDeciderSanction, executionSanction, compteursSanctions,
 } from "../../functions/shared/rh/sanctions.js";
 import { envoyerPieceRH, suivreMesSignalements, suivreMesCourriers, suivreSignalementsRH, suivreCourriersRH, suivreSanctionsRH } from "./rh-service";
-import { BoutonRetour, EnTetePage } from "../habillage";
+import { BoutonRetour, EnTetePage, ChargementZone } from "../habillage";
 
 export { peutSignalerRH };
 const auj = () => new Date().toISOString().slice(0, 10);
@@ -175,7 +175,7 @@ export function SignalementsRH({ personnes, onToast, session }) {
   const [nouvelleSanction, setNouvelleSanction] = useState(null); // { courrier? }
   const [fiche, setFiche] = useState(null); // { col, x }
   const [nouveau, setNouveau] = useState(null); // { sorte, signalement? }
-  if (sigs === null || cous === null || sans === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (sigs === null || cous === null || sans === null) return <ChargementZone />;
   const ouverts = sigs.filter((s) => s.statut !== "clos").length;
   const aDecider = sans.filter((s) => s.statut === "proposee").length;
   const attendues = cous.filter((c) => !c.annule && c.sorte === "explication" && c.statut === "emise").length;

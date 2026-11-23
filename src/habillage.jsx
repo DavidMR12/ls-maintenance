@@ -4,7 +4,7 @@
 // Uniquement l'apparence : aucun calcul ni aucune donnée ici.
 // =============================================================
 import React, { useLayoutEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, Headphones, User } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Headphones, Info, Loader2, User } from "lucide-react";
 import Logo from "./Logo";
 
 /** Pastille de l'en-tête (alertes, hors ligne, envois en attente…) : même forme partout */
@@ -121,6 +121,30 @@ export function EnTetePage({ Icone, titre, sousTitre, action = null, decor = nul
       <div className={ACTION_LARGE}>{action}</div>
     </div>
   ) : bande;
+}
+
+/** Chargement d'une partie de page (liste, fiche…) : même roue partout (v354) */
+export function ChargementZone({ texte = "", className = "" }) {
+  return (
+    <div role="status" aria-label={texte || "Chargement"} className={`flex flex-col items-center justify-center gap-2 py-10 text-sm font-semibold text-slate-500 ${className}`}>
+      <span className="w-11 h-11 rounded-full bg-white shadow-md flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-600" /></span>
+      {texte && <span>{texte}</span>}
+    </div>
+  );
+}
+
+/** Message flash du bas de l'écran, commun à tous les modules (v354) : { msg, type: ok | err | info } */
+export function Toast({ toast }) {
+  if (!toast) return null;
+  const type = toast.type === "err" ? "err" : toast.type === "info" ? "info" : "ok";
+  const [Icone, fond] = { ok: [CheckCircle2, "from-emerald-600 to-emerald-500"], err: [AlertTriangle, "from-red-600 to-red-500"], info: [Info, "from-ls-blue-700 to-ls-blue-500"] }[type];
+  const msg = String(toast.msg ?? "").replace(/^\s*(?:❌|✅|⚠️|⚠|✓|✔️?)\s*/u, "");
+  return (
+    <div role={type === "err" ? "alert" : "status"} className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-[90] w-max max-w-[92%] pl-2.5 pr-4 py-2.5 rounded-2xl shadow-xl bg-gradient-to-r ${fond} text-white text-sm font-bold flex items-center gap-2.5`}>
+      <span aria-hidden className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0"><Icone className="w-5 h-5" /></span>
+      <span className="leading-snug">{msg}</span>
+    </div>
+  );
 }
 
 /** Bouton retour commun à tous les modules (demande de David du 23/11/2026 : « un bouton ovale et très beau », identique partout) */

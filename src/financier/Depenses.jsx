@@ -5,7 +5,7 @@
 // =============================================================
 import React, { useEffect, useState } from "react";
 import { Loader2, AlertTriangle, ChevronLeft, Eye, PieChart, Wrench, Truck, Tags, FileText, Inbox } from "lucide-react";
-import { EnTetePage, Bandeau, ValeurAjustee, BoutonRetour } from "../habillage";
+import { EnTetePage, Bandeau, ValeurAjustee, BoutonRetour, ChargementZone } from "../habillage";
 import { Carte, Fenetre, classeChamp, BoutonPdf, EtiquetteEtat, Visionneuse } from "../caisse/ui";
 import { nouveauDocument } from "../caisse/pdf";
 import { suivreDemandesParPlage } from "../caisse/caisse-service";
@@ -109,7 +109,7 @@ export function TableauDepenses({ u, cfg, onToast }) {
   const p = usePeriode();
   const seuil = cfg.seuilsDepenses[p.type];
   const [liste, setListe] = useState(null);
-  if (p.demandes === null) return <div className="space-y-3"><ChoixPeriode p={p} /><div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-ls-blue-700 animate-spin" /></div></div>;
+  if (p.demandes === null) return <div className="space-y-3"><ChoixPeriode p={p} /><ChargementZone /></div>;
   const t = tableauDepenses(p.demandes, { du: p.du, au: p.au, seuil });
   const exporter = async () => {
     const { tableau, enregistrer } = await nouveauDocument("Dépenses par service", `${PERIODES_DEPENSES[p.type].nom} · du ${jourFr(p.du)} au ${jourFr(p.au)} · seuil ${formatF(seuil)} par service`, u.nom, false, "FINANCIER");
@@ -167,7 +167,7 @@ export function DepensesMaintenance({ onBack }) {
   const seuils = useSeuils();
   const [liste, setListe] = useState(null);
   const seuil = seuils[p.type];
-  if (p.demandes === null) return <div className="p-4 space-y-3"><ChoixPeriode p={p} /><div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-ls-blue-700 animate-spin" /></div></div>;
+  if (p.demandes === null) return <div className="p-4 space-y-3"><ChoixPeriode p={p} /><ChargementZone /></div>;
   const s = tableauDepenses(p.demandes, { du: p.du, au: p.au, seuil }).services.find((x) => x.service === "Maintenance");
   const { parEngin, parNature } = detailMaintenance(s.demandes);
   const Ligne = ({ x }) => (

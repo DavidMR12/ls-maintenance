@@ -3,7 +3,7 @@
 // RAF, Direction et caisse voient tout ; le valideur N1 seulement le transport et les rations.
 // Chaque ligne ouvre la fiche de l'opération (point 14).
 import Select from "../Select";
-import { EnTetePage, BoutonRetour } from "../habillage";
+import { EnTetePage, BoutonRetour, ChargementZone } from "../habillage";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, CalendarDays, ArrowDownCircle, ArrowUpCircle, Scale, Loader2, ClipboardCopy, FileSpreadsheet, Inbox } from "lucide-react";
 import { Bandeau, ChiffreBandeau } from "../habillage";
@@ -152,7 +152,7 @@ export default function Operations({ config, utilisateur, personnes = [], toutes
       </Carte>
 
       <Carte titre={`Opérations (${liste.length})`}>
-        {mouvements === null ? <Loader2 className="w-6 h-6 animate-spin text-slate-400" /> : !liste.length ? (
+        {mouvements === null ? <ChargementZone /> : !liste.length ? (
           <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucune opération sur cette période avec ces filtres.</p>
         ) : (
           <ul className="divide-y divide-slate-100">

@@ -3,7 +3,7 @@
 // habilitée avec son code), recomptage (RAF, Direction), récapitulatif des mouvements cliquables (point 14).
 // La caisse en consultation (Mme Koné) voit tout sans rien modifier.
 import Select from "../Select";
-import { EnTetePage, BoutonRetour } from "../habillage";
+import { EnTetePage, BoutonRetour, ChargementZone } from "../habillage";
 import React, { useState } from "react";
 import { ChevronLeft, Wallet, Plus, Calculator, Loader2, AlertTriangle, CalendarDays, Smartphone, Banknote, Info, Inbox } from "lucide-react";
 import {
@@ -69,7 +69,7 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
       <p className="text-xs text-slate-500 flex items-start gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-px text-ls-blue-500" />Le solde bancaire est suivi dans le module Financier : les paiements par chèque ou par virement y sont repris automatiquement.</p>
 
       <div className={`rounded-3xl p-5 border shadow-lg ${bas ? "bg-red-50 border-red-300" : "bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white"}`}>
-        {s === undefined ? <Loader2 className="w-6 h-6 animate-spin text-slate-400" /> : !s ? (
+        {s === undefined ? <ChargementZone /> : !s ? (
           <p className={`text-sm ${bas ? "text-slate-700" : "text-white/90"}`}>
             Aucun solde enregistré pour le compte <b>{COMPTES[compte].nom}</b>. Commencez par <b>« Définir le solde »</b> avec le montant
             réellement disponible aujourd’hui : les paiements suivants seront déduits automatiquement.

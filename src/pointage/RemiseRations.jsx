@@ -19,7 +19,7 @@ import { ETATS_REMISE, ficheAvecAttente } from "../../functions/shared/rations/r
 import { erreurReseau } from "../../functions/shared/pointage/attente.js";
 import { pointer, suivreAttente, synchroniserPointage } from "./attente-service";
 import CorrectionsRations from "./CorrectionsRations";
-import { BoutonRetour } from "../habillage";
+import { BoutonRetour, ChargementZone } from "../habillage";
 
 const jourFr = (d) => String(d || "").split("-").reverse().join("/");
 const f = (n) => `${Number(n || 0).toLocaleString("fr-FR")} F`;
@@ -141,7 +141,7 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
       </div>
     );
   }
-  if (!fiche) return <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (!fiche) return <ChargementZone />;
   const lot = ficheAvecAttente(fiche, attentes);
   const { bilan: b, peut, remise } = lot;
   const servis = lot.personnes.filter((p) => p.emargement).length;
@@ -325,7 +325,7 @@ export default function RemiseRations({ session, enLigne, sites, sitesPilotes, o
           {sites.map((s) => <option key={s}>{s}</option>)}
         </Select>
       </Champ>
-      {site && lots === null && <div className="flex justify-center py-6"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>}
+      {site && lots === null && <ChargementZone />}
       {lots?.length === 0 && <div className="rounded-2xl border-2 border-dashed border-slate-200 p-5 text-center text-sm text-slate-500 space-y-1"><HandCoins className="w-8 h-8 mx-auto text-slate-300" /><div className="font-bold">{enLigne ? "Aucun lot pour ce site." : "Aucun lot gardé sur ce téléphone pour ce site."}</div></div>}
       {lots?.length > 0 && <Tableau colonnes={colonnes} lignes={lots} cle={(l) => l.id} onLigne={(l) => setOuvert(l.id)} />}
     </Carte>

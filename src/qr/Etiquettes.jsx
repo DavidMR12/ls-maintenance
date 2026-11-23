@@ -52,9 +52,9 @@ export default function Etiquettes({ stock, onClose }) {
           <h3 className="font-black text-ls-blue-700 flex items-center gap-2"><QrCode className="w-5 h-5" /> Étiquettes QR à imprimer</h3>
           <button onClick={onClose} aria-label="Fermer" className="p-2 rounded-xl hover:bg-slate-100"><X className="w-5 h-5" /></button>
         </div>
-        <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+        <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
           {[["articles", `Articles (${choixA.length})`], ["localisations", `Localisations (${choixL.length})`]].map(([k, l]) => (
-            <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-xl font-bold text-sm ${onglet === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>{l}</button>
+            <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-full font-bold text-sm transition ${onglet === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>{l}</button>
           ))}
         </div>
         {onglet === "articles" ? (

@@ -9,7 +9,7 @@ import Tableau, { Pastille } from "../Tableau";
 import FicheActivite from "../FicheActivite";
 import { habillageLotPneus } from "../maintenance/HabillagePneus";
 import { etatLot, ORIGINES_LOT } from "../../functions/shared/maintenance/lots-pneus.js";
-import { EnTetePage, BoutonRetour } from "../habillage";
+import { EnTetePage, BoutonRetour, ChargementZone } from "../habillage";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft, Plus, Search, Download, Send, Undo2, Loader2, Check, X, AlertTriangle, ImagePlus, CircleDot, Package, Inbox, Info, SlidersHorizontal,
@@ -129,7 +129,7 @@ export default function Pneus({ config, utilisateur, personnes = [], toutes, onT
       )}
 
       {pneus === null ? (
-        <div className="text-center py-10 text-slate-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement des pneus…</div>
+        <ChargementZone texte="Chargement des pneus…" />
       ) : !filtres.length ? (
         <p className="rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />{pneus.length ? "Aucun pneu avec ces filtres." : "Aucun pneu enregistré. Commencez par une réception de lot."}</p>
       ) : (

@@ -9,7 +9,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { ChevronRight, ArrowLeft, Loader2, Lock, Search, ShieldCheck, Eye, EyeOff, KeyRound, UserRound } from "lucide-react";
 import Logo from "./Logo";
 import { seConnecter, connexionSansMotDePasse, definirPremierMotDePasse, connexionSupport, appeler, messageErreur, LONGUEUR_MIN_MDP } from "./session";
-import { BoutonRetour } from "./habillage";
+import { BoutonRetour, ChargementZone } from "./habillage";
 
 const ORDRE_CATEGORIES = ["ADMINISTRATION", "DIRECTION DE SITE", "MAINTENANCE"];
 
@@ -114,7 +114,7 @@ export default function Connexion({ annuaire, version }) {
 
   if (support) return <AccesSupport version={version} onRetour={() => setSupport(false)} />;
   if (annuaire === undefined) {
-    return <Cadre version={version}><div className="text-center py-6"><Loader2 className="w-6 h-6 animate-spin text-ls-orange-500 mx-auto" /></div></Cadre>;
+    return <Cadre version={version}><ChargementZone /></Cadre>;
   }
   if (annuaire === null) {
     return (

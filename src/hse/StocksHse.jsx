@@ -7,7 +7,7 @@
 import { useVuePersistante } from "../vuePersistante";
 import React, { useEffect, useMemo, useState } from "react";
 import { Loader2, Download, PackagePlus, PackageMinus, Undo2, ArrowLeftRight, AlertTriangle, HardHat, BedDouble, Warehouse, History, Users, LayoutDashboard, Info, MapPin, Package, Receipt, Hash as Hash0, User, Sparkles, RefreshCw, Repeat, HelpCircle, CheckCircle2, XCircle, Boxes, Filter, Banknote, ClipboardCheck, ArrowRight } from "lucide-react";
-import { Bandeau, ChiffreBandeau } from "../habillage";
+import { Bandeau, ChiffreBandeau, ChargementZone } from "../habillage";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
@@ -661,7 +661,7 @@ export default function StocksHse({ session, gere, onToast }) {
   const d = useDonneesHse();
   const [rubrique, setRubrique] = useState("epi");
   const [onglet, setOnglet] = useVuePersistante("hse-stocks", "etat");
-  if (!d.stocks || !d.mouvements) return <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (!d.stocks || !d.mouvements) return <ChargementZone />;
   if (d.erreur) return <p className="text-sm text-red-700">Lecture impossible : {String(d.erreur.message || d.erreur)}</p>;
   const onglets = ONGLETS.filter(([k]) => gere || !ECRITURE.includes(k));
   const aConfirmer = mouvementsValides(d.mouvements).filter((m) => m.sorte === "retour" && m.decision === "a_confirmer").length;

@@ -26,7 +26,7 @@ import { exporterFicheDemande } from "./pdf";
 import EncadreRefus from "../EncadreRefus";
 import { EncadreAValider, BoutonDecision } from "../EncadreValidation";
 import { NATURES_JUSTIFICATIF, MESSAGE_NATURE_JUSTIFICATIF, libelleNatureJustificatif } from "../../functions/shared/caisse/transitions.js";
-import { BoutonRetour } from "../habillage";
+import { BoutonRetour, ChargementZone } from "../habillage";
 import { demanderTexte } from "../Dialogues";
 
 export default function DetailDemande({ id, config, utilisateur, utilisateurs, personnes = [], toutes, onToast, online, onRetour, onModifier, soldeWave, libelleRetour = "Demandes" }) {
@@ -39,7 +39,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
   const d = chargee || seule;
 
   const retour = <BoutonRetour onClick={onRetour}>{libelleRetour}</BoutonRetour>;
-  if (d === undefined) return <div className="space-y-4">{retour}<div className="text-center py-10"><Loader2 className="w-6 h-6 animate-spin mx-auto text-slate-400" /></div></div>;
+  if (d === undefined) return <div className="space-y-4">{retour}<ChargementZone /></div>;
   if (!d) return <div className="space-y-4">{retour}<p className="text-center text-slate-500 py-10">Demande introuvable.</p></div>;
 
   const t = typeDe(d.type, config);

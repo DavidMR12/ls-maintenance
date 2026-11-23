@@ -6,7 +6,7 @@
 // =============================================================
 import React, { useEffect, useState } from "react";
 import { ChevronLeft, AlertTriangle, Loader2, PackageSearch, Settings, SlidersHorizontal } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour, ChargementZone } from "../habillage";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import Select from "../Select";
@@ -74,7 +74,7 @@ export function PiecesDirection({ session, entries = [], stock = [], sites = [],
   const [reclasser, setReclasser] = useState(null);
   const [vue, setVue] = useState(null); // fiche ouverte : { fiche } ou { ticket }
   const direction = session?.support || session?.roleCaisse === "DG";
-  if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (demandes === null) return <ChargementZone />;
   const now = Date.now();
   const du = now - periode * J;
   const ds = demandes.filter((d) => !site || d.site === site);

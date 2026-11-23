@@ -16,7 +16,7 @@ import {
   User, Loader2, Camera, MapPin, Check, X, Users, Settings, CalendarCheck, Bell, Undo2, UserCheck, AlertTriangle, ClipboardList, Coins, Search,
   Truck, HardHat, Clock, Shuffle, Gauge, MessageSquare, ArrowRightLeft, CalendarDays, ChevronLeft, ChevronRight, ChevronDown,
   Pencil, Trash2, CheckCircle2, AlertCircle, SlidersHorizontal, Headphones, ClipboardCheck, Coffee, Thermometer, Palmtree, Plane, HelpCircle, Sun, Moon, Power, ShieldCheck, UserPlus, Save, Inbox } from "lucide-react";
-import { Bandeau, ChiffreBandeau, Chargement } from "../habillage";
+import { Bandeau, ChiffreBandeau, Chargement, ChargementZone } from "../habillage";
 import { CaseConfirmation } from "../hse/habillageHse";
 import MesActivites from "./MesActivites";
 import Rations from "./Rations";
@@ -851,7 +851,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
           title="Filtrer par site" className="shrink-0 flex items-center gap-1.5 px-3.5 py-3 rounded-2xl bg-white border border-slate-200 shadow-sm text-sm font-bold text-[#0B1E45]"><SlidersHorizontal className="w-5 h-5 text-ls-blue-700" /> Filtres</button>
       </div>
       {recherche.trim() && <p className="text-xs text-slate-600">{trouves.length ? `${trouves.length} personne(s) trouvée(s)` : `Aucun nom ne correspond à « ${recherche.trim()} »${filtreSite ? " pour ce filtre de site" : ""}.`}</p>}
-      {jours === null ? <Loader2 className="w-6 h-6 animate-spin text-slate-400 mx-auto" /> : (
+      {jours === null ? <ChargementZone /> : (
         <ul className="space-y-2.5">
           {trouves.map((m) => {
             const j = parCle.get(m.cle);

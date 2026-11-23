@@ -9,7 +9,7 @@ import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, Plus, Search, X, Camera, Trash2, Loader2, Download, Check, BookOpen, Cpu, Layers, SlidersHorizontal, Link2, GitCompare, Package, Inbox, AlertTriangle, Pencil } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour, ChargementZone } from "../habillage";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import Select from "../Select";
@@ -124,7 +124,7 @@ export function Referentiel({ session, cfgOps, stock = [], demandes = [], onBack
   useEffect(() => onSnapshot(doc(db, "mnt_referentiels", "catalogue"), (s) => setCatalogue(s.data()?.items || []), () => {}), []);
   const valideur = peutValiderArticle(session, cfgOps);
   const createur = peutCreerArticle(session, cfgOps);
-  if (articles === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (articles === null) return <ChargementZone />;
   const liste = rechercherArticles(articles, q, { famille, statuts: statut ? [statut] : null });
   const aValider = articles.filter((a) => a.statut === "a_valider").length;
   const fiche = ouverte && articles.find((a) => a.id === ouverte);

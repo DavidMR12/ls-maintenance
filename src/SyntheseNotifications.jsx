@@ -9,7 +9,8 @@ import { collection, onSnapshot, orderBy, query, where, limit } from "firebase/f
 import { X, Loader2, Check, CheckCheck, Bell, Wrench, Wallet, Truck, Users, Landmark, CalendarCheck, Clock, ExternalLink, ChevronDown, ChevronUp, Inbox, SlidersHorizontal } from "lucide-react";
 import { db } from "./firebase";
 import { appeler, messageErreur, suivreUtilisateurs } from "./session";
-import Select from "./Select";
+import Select from "./Select";
+import { ChargementZone } from "./habillage";
 
 const MODULES = { maintenance: "Maintenance", caisse: "Caisse", operations: "Opérations", rh: "RH", financier: "Financier", pointage: "Pointage" };
 const COULEURS = { maintenance: "bg-ls-blue-100 text-ls-blue-800", caisse: "bg-orange-100 text-orange-800", operations: "bg-slate-200 text-slate-800",
@@ -112,7 +113,7 @@ export default function SyntheseNotifications({ session, onToast, onClose }) {
             <CheckCheck className="w-4 h-4" /> J'ai pris connaissance de tout ce qui est affiché ({Math.min(aMoi.length, 200)})
           </button>
         )}
-        {liste === null ? <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>
+        {liste === null ? <ChargementZone />
           : !visibles.length ? <div className="bg-white rounded-2xl p-8 text-center border-2 border-dashed border-slate-200 text-slate-500 text-sm space-y-2"><Inbox className="w-10 h-10 mx-auto text-slate-300" /><div className="font-bold">Aucune notification{filtre === "a_lire" ? " en attente" : ""} sur la période.</div></div>
           : (
             <div className="space-y-2">

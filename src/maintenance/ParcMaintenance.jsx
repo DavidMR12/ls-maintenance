@@ -12,7 +12,7 @@ import {
   ChevronLeft, Loader2, Check, X, Plus, Camera, Gauge, FileText, UserX, Truck,
   Clock, MessageSquare, Stethoscope, RefreshCw, BadgeCheck, LogOut, Hourglass, UserCheck, Wrench,
   Filter, Layers, Building2, Activity, Users, ListChecks, PenLine, History as Releve, CalendarDays, MapPin, Siren, Inbox } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour, ChargementZone } from "../habillage";
 import { Champ as ChampI, Banniere, Bloc, ChoixBoutons, CaseConfirmation, initiales } from "../hse/habillageHse";
 import { messageErreur } from "../session";
 import { Carte, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
@@ -142,7 +142,7 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
   const [categorie, setCategorie] = useState("");
   const [detail, setDetail] = useState(null);
   const [init, setInit] = useState(false);
-  if (parc === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (parc === null) return <ChargementZone />;
   const maintenant = Date.now();
   const cartes = tableauDisponibilite(parc.filter((m) => m.categorie !== "attelage"), { site, categorie, maintenant });
   // Formation du 19/10/2026 (point 8) : le parc d'un site est celui que les Opérations y déclarent (affectations) ;
@@ -439,7 +439,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
   const [ajout, setAjout] = useState("");
   const [panneACompleter, setPanneACompleter] = useState(null);
   if (!mesSites.length) return <div className="p-4"><BoutonRetour onClick={onBack}>Accueil</BoutonRetour><p className="mt-4 text-sm text-slate-600">Le journal est tenu par les superviseurs de site (désignés dans Opérations &gt; Réglages), les responsables des opérations et le responsable Maintenance.</p></div>;
-  if (parc === null || !etat) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (parc === null || !etat) return <ChargementZone />;
   const maj = (champs) => setEtatJ((x) => ({ ...x, ...champs }));
   const majLigne = (immat, champs) => setEtatJ((x) => {
     const k = x.lignes.findIndex((l) => l.immat === immat);

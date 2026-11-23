@@ -18,7 +18,7 @@ import {
 import { Carte, Fenetre, classeChamp, telechargerCsv } from "../caisse/ui";
 import { Champ, Bloc, ChoixBoutons, CartePersonne, Recherche, Tuile, initiales } from "./habillageHse";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
-import { Bandeau } from "../habillage";
+import { Bandeau, ChargementZone } from "../habillage";
 import Tableau, { Pastille } from "../Tableau";
 import Select from "../Select";
 import ListeCoches from "../ListeCoches";
@@ -200,7 +200,7 @@ export default function FormationsHse({ session, gere, onToast }) {
   const s = syntheseFormations(liste);
   const fiche = ouverte ? (formations || []).find((x) => x.id === ouverte) : null;
   const historique = useMemo(() => (personne ? formationsDe(formations || [], personne) : []), [formations, personne]);
-  if (formations === null) return <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-600" /></div>;
+  if (formations === null) return <ChargementZone />;
   return (
     <div className="space-y-4">
       {erreur && <Carte titre="Lecture impossible"><p className="text-sm text-red-700">{erreur.message}</p></Carte>}
@@ -219,9 +219,9 @@ export default function FormationsHse({ session, gere, onToast }) {
           <Chiffre libelle="À revoir" valeur={s.aRevoir} />
         </div>
       </Bandeau>
-      <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-200/70">
+      <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         {[["liste", "Formations", GraduationCap], ["personne", "Par personne", Users]].map(([k, l, I]) => (
-          <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 ${onglet === k ? "bg-white text-ls-blue-700 shadow" : "text-slate-600"}`}><I className="w-4 h-4" /> {l}</button>
+          <button key={k} onClick={() => setOnglet(k)} className={`py-2 rounded-full text-sm font-bold flex items-center justify-center gap-1.5 transition ${onglet === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}><I className="w-4 h-4" /> {l}</button>
         ))}
       </div>
       {onglet === "liste" ? (

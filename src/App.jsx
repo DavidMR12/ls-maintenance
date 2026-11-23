@@ -15,7 +15,7 @@ import Scanner, { lireQr } from "./qr/Scanner";
 import Etiquettes from "./qr/Etiquettes";
 import { tousLesSites } from "../functions/shared/sites.js";
 import Logo from "./Logo";
-import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage, ValeurAjustee, EnTeteModule, PASTILLE_ENTETE, PASTILLE_CLAIRE, Chargement, BoutonRetour } from "./habillage";
+import { Bandeau, ChiffreBandeau, BarreBas, EnTetePage, ValeurAjustee, EnTeteModule, PASTILLE_ENTETE, PASTILLE_CLAIRE, Chargement, BoutonRetour, Toast } from "./habillage";
 import Connexion from "./Connexion";
 import Comptes from "./Comptes";
 const CaisseApp = lazy(() => import("./caisse/CaisseApp"));
@@ -1248,7 +1248,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 353 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 354 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -1340,13 +1340,7 @@ export default function App() {
           <SyntheseNotifications session={session} onToast={showToast} onClose={() => setNotifsOuvert(false)} />
         )}
         {refus !== null && <AvisRefus message={refus} onClose={() => setRefus(null)} />}
-        {toast && (
-          <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-xl shadow-xl font-medium text-sm z-[90] max-w-[90%] text-center ${
-            toast.type === "err" ? "bg-red-600 text-white" : "bg-emerald-600 text-white"
-          }`}>
-            {toast.msg}
-          </div>
-        )}
+        <Toast toast={toast} />
       </>
     );
   }
@@ -1547,15 +1541,7 @@ export default function App() {
       )}
 
       {refus !== null && <AvisRefus message={refus} onClose={() => setRefus(null)} />}
-      {toast && (
-        <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-xl shadow-xl font-medium text-sm z-[90] max-w-[90%] text-center ${
-          toast.type === "err" ? "bg-red-600 text-white"
-          : toast.type === "info" ? "bg-ls-blue-600 text-white"
-          : "bg-emerald-600 text-white"
-        }`}>
-          {toast.msg}
-        </div>
-      )}
+      <Toast toast={toast} />
     </div>
   );
 }
@@ -5871,10 +5857,10 @@ function ParcView({ entries, journalPneus = [], onQuickReleve, onNewReleve }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+      <div className="grid grid-cols-3 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         {[["tous", "Tous"], ["a_relever", "À relever"], ["vidange", "Vidange à faire"]].map(([id, label]) => (
           <button key={id} onClick={() => setFiltre(id)}
-            className={`py-2 rounded-xl font-bold text-xs ${filtre === id ? "bg-white text-ls-blue-700 shadow" : "text-slate-500"}`}>
+            className={`py-2 rounded-full font-bold text-xs transition ${filtre === id ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>
             {label}
           </button>
         ))}
@@ -7503,7 +7489,7 @@ function AchatsAValider({ entries, me, onValidate, onReject, onAddJustificatif }
       <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         {[["attente", `En attente (${attente.length})`], ["traites", "Déjà traités"]].map(([id, label]) => (
           <button key={id} onClick={() => setVue(id)}
-            className={`py-2 rounded-full font-bold text-xs ${vue === id ? "bg-gradient-to-r from-purple-600 to-purple-500 text-white shadow-md" : "text-slate-500"}`}>
+            className={`py-2 rounded-full font-bold text-xs ${vue === id ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}>
             {label}
           </button>
         ))}

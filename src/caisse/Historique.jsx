@@ -4,7 +4,7 @@ import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronDown, Loader2, Search, RefreshCw, History, Inbox } from "lucide-react";
-import { Bandeau, ChiffreBandeau, EnTetePage, BoutonRetour } from "../habillage";
+import { Bandeau, ChiffreBandeau, EnTetePage, BoutonRetour, ChargementZone } from "../habillage";
 import { formatF, formatDate, achatsDePieces, grouperAchats, listeFournisseurs, ETATS, correspondRecherche } from "../../functions/shared/caisse/index.js";
 import { lireToutesLesDemandes } from "./caisse-service";
 import { messageErreur } from "../session";
@@ -72,7 +72,7 @@ export default function Historique({ utilisateur, onOuvrir, onRetour, onToast })
       </Carte>
 
       {demandes === null ? (
-        <div className="text-center py-10 text-slate-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement de toutes les demandes…</div>
+        <ChargementZone texte="Chargement de toutes les demandes…" />
       ) : onglet === "pieces" ? (
         <>
           <Bandeau>

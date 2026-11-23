@@ -8,7 +8,7 @@ import { useVuePersistante } from "../vuePersistante";
 import Select from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Loader2, Download, AlertTriangle, BarChart3, Gauge, Timer, ListChecks, Camera, Activity, History, Inbox } from "lucide-react";
-import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour } from "../habillage";
+import { EnTetePage, Bandeau, ChiffreBandeau, BoutonRetour, ChargementZone } from "../habillage";
 import { collection, getDocs, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
@@ -46,7 +46,7 @@ export function RapportsMaintenance({ session, sites, entries, journalPneus = []
     Promise.all(["mnt_parc", "mnt_episodes", "mnt_historique", "mnt_journaux", "mnt_demandes", "ops_anomalies_materiel", "mnt_photos"].map(lire))
       .then(([parc, episodes, historique, journaux, demandes, anomalies, photos]) => setDonnees({ parc, episodes, historique, journaux, demandes, anomalies, suivis: Object.fromEntries(photos.map((p) => [p.id, p])) }));
   }, []);
-  if (!donnees) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (!donnees) return <ChargementZone />;
   const filtre = { du, au, site };
   const sitesListe = site ? [site] : [...new Set([...sites, HORS_SITE].filter((s) => donnees.parc.some((m) => m.site === s) || donnees.journaux.some((j) => j.site === s)))];
   const ind = indicateursSite({ ...donnees, entries, ...filtre });

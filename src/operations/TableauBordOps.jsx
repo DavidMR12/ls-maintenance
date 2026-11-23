@@ -10,7 +10,8 @@ import { nouveauDocument } from "../caisse/pdf";
 import { indicateursOps, ETATS_CAMION } from "../../functions/shared/operations/index.js";
 import { lirePeriodeOps } from "./operations-service";
 import { aujourdhuiLocal } from "./ui-ops";
-import { SUJETS_EXPORT, tableExport, lignesCsv, resumeExport } from "./exports-ops";
+import { SUJETS_EXPORT, tableExport, lignesCsv, resumeExport } from "./exports-ops";
+import { ChargementZone } from "../habillage";
 
 const decaler = (iso, jours) => new Date(Date.parse(`${iso}T00:00:00Z`) + jours * 86400000).toISOString().slice(0, 10);
 const PERIODES = {
@@ -73,7 +74,7 @@ export function TableauBord({ u, contextes, actives, onToast }) {
         </div>
       </Bloc>
 
-      {!k ? <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-ls-blue-700 animate-spin" /></div> : (
+      {!k ? <ChargementZone /> : (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <TuileHse valeur={k.convois.total} libelle="Convois" sous={`${k.convois.arrive} arrivé(s) · ${k.convois.en_route} en route`} Icone={Route} teinte="bleu" />

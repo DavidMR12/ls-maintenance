@@ -21,6 +21,7 @@ import { Carte, EtiquetteEtat } from "../caisse/ui";
 import Tableau from "../Tableau";
 import NouvelleDemande from "../caisse/NouvelleDemande";
 import DetailDemande from "../caisse/DetailDemande";
+import { ChargementZone } from "../habillage";
 
 const jour = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "—");
 const fcfa = (n) => `${Number(n || 0).toLocaleString("fr-FR")} F`;
@@ -68,7 +69,7 @@ export default function PaiementsRH({ session, onToast, serviceImpose = "Adminis
   }
   if (!config || mes === null) {
     return erreur ? <p className="text-sm text-red-700">Lecture impossible : {String(erreur.message || erreur)}</p>
-      : <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+      : <ChargementZone />;
   }
   const contexte = { config, utilisateur, utilisateurs, personnes, toutes: mes, onToast };
   const ouvrir = (id) => { setDetailId(id); setVue("detail"); window.scrollTo(0, 0); };

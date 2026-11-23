@@ -11,7 +11,7 @@ import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2, ScanLine, ShoppingCart, MapPin, User, Download } from "lucide-react";
 import { EnTeteFiche, EtapeFrise, Frise, HistoriqueFiche } from "../vuesFiche";
-import { EnTetePage, Bandeau, ValeurAjustee, BoutonRetour } from "../habillage";
+import { EnTetePage, Bandeau, ValeurAjustee, BoutonRetour, ChargementZone } from "../habillage";
 import { Send, Save, ClipboardList, Users, Siren, Lock, ArrowRight, Calendar, Tag, Layers, XCircle, Ban, CircleDollarSign } from "lucide-react";
 import { BookOpen, Info, Hammer } from "lucide-react";
 import { Settings, Factory, Zap, CheckCircle2, CloudUpload, Handshake, Minus, ChevronRight, Pencil, CalendarDays, CreditCard, ScanBarcode, ShieldCheck, BadgeCheck, Link2, Barcode, Coins, Clock, SquarePen, Paperclip } from "lucide-react";
@@ -126,7 +126,7 @@ export function DemandesPieces({ session, cfgOps, sites, entries, stock = [], pr
   // Lien direct vers une demande (« /?module=maintenance&vue=pieces&pdr=PDR-… », depuis la fiche Caisse)
   const [ouverte, setOuverte] = useState(() => ouvrir || LIEN_ENTRANT.get("pdr"));
   const [referentiel, setReferentiel] = useState(false);
-  if (demandes === null) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ls-blue-700" /></div>;
+  if (demandes === null) return <ChargementZone />;
   const tous = demandes;
   const duType = (t) => tous.filter((d) => (estPrestation(d) ? "prestation" : "pieces") === t);
   const compteurs = (t) => { const l = duType(t); return { aMoi: l.filter((d) => peutDecider(d, session)).length, enCours: l.filter((d) => !["cloturee", "annulee", "refusee", "brouillon"].includes(d.statut) && !d.paiement).length,

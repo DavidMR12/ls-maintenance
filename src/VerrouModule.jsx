@@ -7,7 +7,8 @@ import { db } from "./firebase";
 import { appeler, messageErreur } from "./session";
 import { codeCaisseValide } from "../functions/shared/caisse/index.js";
 import { ChampCode } from "./caisse/CodeCaisse";
-import { Carte } from "./caisse/ui";
+import { Carte } from "./caisse/ui";
+import { ChargementZone } from "./habillage";
 
 export default function VerrouModule({ session, module, titre, onOuvert, onToast }) {
   const [aUnCode, setAUnCode] = useState(null);
@@ -37,7 +38,7 @@ export default function VerrouModule({ session, module, titre, onOuvert, onToast
     }
   };
 
-  if (aUnCode === null) return <div className="text-center py-10"><Loader2 className="w-6 h-6 animate-spin mx-auto text-slate-400" /></div>;
+  if (aUnCode === null) return <ChargementZone />;
   return (
     <Carte titre={titre}>
       <div className="flex items-start gap-2 text-sm text-slate-700">

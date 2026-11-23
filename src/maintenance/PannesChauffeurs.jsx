@@ -59,7 +59,7 @@ export function PannesChauffeurs({ entries, sites, onBack, onDetail, onOuvrirDem
       </Carte>
       <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 shadow-sm p-1 rounded-full">
         {[["pannes", `Pannes (${total})`, Wrench], ["achats", `Demandes d'achat (${nbAchats})`, ShoppingCart]].map(([k, l, I]) => (
-          <button key={k} onClick={() => { setVue(k); setOuvert(null); }} className={`py-2 rounded-full text-sm font-bold inline-flex items-center justify-center gap-1.5 ${vue === k ? "bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white shadow-md" : "text-slate-600"}`}><I className="w-4 h-4" />{l}</button>
+          <button key={k} onClick={() => { setVue(k); setOuvert(null); }} className={`py-2 rounded-full text-sm font-bold inline-flex items-center justify-center gap-1.5 ${vue === k ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white shadow" : "text-slate-500"}`}><I className="w-4 h-4" />{l}</button>
         ))}
       </div>
       {vue === "achats" && (

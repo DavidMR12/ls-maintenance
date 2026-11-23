@@ -11,7 +11,7 @@ import {
   Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell, CheckSquare, Square, History,
   CheckCircle2, FileWarning, CreditCard, X, MapPin, Layers, RotateCcw, Truck, User, Hourglass, ChevronDown,
 } from "lucide-react";
-import { EnTeteModule, EnTetePageModerne, BarreBas, ValeurAjustee, Chargement } from "../habillage";
+import { EnTeteModule, EnTetePageModerne, BarreBas, ValeurAjustee, Chargement, ChargementZone } from "../habillage";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
 import {
@@ -664,7 +664,7 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
         </section>
       )}
       {duMois === null ? (
-        <div className="text-center py-10 text-slate-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement des demandes…</div>
+        <ChargementZone texte="Chargement des demandes…" />
       ) : !items.length ? (
         <div className="text-center py-10 text-slate-500 space-y-2">
           <p><b>Aucune demande</b> {parDates || TOUS_LES_MOIS.includes(filtre.statut) ? "" : `pour ${libelleMois(mois)}`}{filtre.statut !== "tous" || filtre.site || filtre.service || filtre.q || filtreActif(filtre.dm) ? " avec ces filtres" : ""}.</p>
