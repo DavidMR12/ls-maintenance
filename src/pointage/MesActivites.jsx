@@ -80,7 +80,7 @@ function ListeLignes({ titre, lignes, onCorriger, onContester }) {
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500"><CalendarDays className="w-3.5 h-3.5" />{jourFr(x.date)}{x.saisiePar ? ` · ${x.nom}` : ""}</div>
-              <b className="block text-sm text-slate-900 break-words">{x.libelle}</b>
+              <b className="block text-sm text-slate-900 mot-entier">{x.libelle}</b>
             </div>
             <Etat etat={x.etat} />
           </div>
@@ -128,7 +128,7 @@ function AidesSaisie({ aides, setV, onChange, onToast }) {
           <div className="space-y-1.5">
           {suggestions.map((s) => (
             <button key={s.source} onClick={() => setV({ ...VIDE, code: s.code, source: s.source, application: s.application, debut: s.debut, champs: s.verrou, verrouCles: Object.keys(s.verrou), resultat: s.resultat })} className="w-full text-left px-3 py-2 rounded-xl border border-ls-blue-100 bg-ls-blue-50/60 text-sm text-ls-blue-800 font-bold flex items-center gap-2">
-              {s.debut && <span className="px-2 py-0.5 rounded-full bg-white text-[11px] text-ls-blue-700 border border-ls-blue-100 shrink-0">{s.debut}</span>}<span className="min-w-0 break-words">{s.application}</span>
+              {s.debut && <span className="px-2 py-0.5 rounded-full bg-white text-[11px] text-ls-blue-700 border border-ls-blue-100 shrink-0">{s.debut}</span>}<span className="min-w-0 mot-entier">{s.application}</span>
             </button>
           ))}
           </div>
@@ -162,7 +162,7 @@ function LigneTache({ t, aujourdhui, personne, action, children }) {
       <div className="flex items-start justify-between gap-2">
         <span className="flex items-start gap-2 min-w-0">
           <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-white ${retard ? "bg-red-500" : "bg-gradient-to-br from-ls-blue-700 to-ls-blue-500"}`}><ClipboardList className="w-4 h-4" /></span>
-          <b className="text-sm text-slate-900 break-words pt-1">{t.titre}</b>
+          <b className="text-sm text-slate-900 mot-entier pt-1">{t.titre}</b>
         </span>
         {action || <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${ETATS_TACHE[t.etat]?.classe || ""}`}>{ETATS_TACHE[t.etat]?.libelle || t.etat}</span>}
       </div>
@@ -446,7 +446,7 @@ function ActivitesAValider({ lignes, onDecision, onToast }) {
           <div className="flex items-start gap-2">
             <span className="w-9 h-9 rounded-full bg-ls-blue-50 text-ls-blue-800 text-xs font-black flex items-center justify-center shrink-0">{initiales(x.nom)}</span>
             <div className="min-w-0">
-              <div className="text-sm font-black text-slate-900 leading-tight break-words">{x.nom}</div>
+              <div className="text-sm font-black text-slate-900 leading-tight mot-entier">{x.nom}</div>
               <div className="text-xs text-slate-500 flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5" />{jourFr(x.date)} · <b className="text-slate-700">{x.libelle}</b></div>
             </div>
           </div>

@@ -81,7 +81,7 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
       <button type="button" id={id} disabled={disabled} aria-label={etiquette} aria-haspopup="listbox" aria-expanded={ouvert}
         onClick={() => setOuvert((o) => !o)}
         className={`${className} w-full flex items-center justify-between gap-1 text-left disabled:opacity-50`}>
-        <span className={`truncate ${choisi && choisi.valeur !== "" ? "" : "opacity-60"}`}>{choisi?.libelle || vide?.libelle || "Choisir…"}</span>
+        <span className={`mot-entier ${choisi && choisi.valeur !== "" ? "" : "opacity-60"}`}>{choisi?.libelle || vide?.libelle || "Choisir…"}</span>
         <ChevronDown className={`w-4 h-4 shrink-0 opacity-70 transition-transform ${ouvert ? "rotate-180" : ""}`} />
       </button>
       {ouvert && (
@@ -115,8 +115,8 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
                       {genre === "personne" && <span aria-hidden className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${teinte(principal)}`}>{initiales(principal)}</span>}
                       {genre === "engin" && <span aria-hidden className="w-8 h-8 rounded-xl bg-ls-blue-50 text-ls-blue-700 flex items-center justify-center shrink-0"><Truck className="w-4 h-4" /></span>}
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate ${pris ? "font-black text-ls-blue-800" : "font-semibold text-slate-900"} ${genre === "engin" ? "font-mono" : ""}`}>{principal}</span>
-                        {detail && <span className="block truncate text-xs text-slate-500">{adoucir(detail)}</span>}
+                        <span className={`block mot-entier ${pris ? "font-black text-ls-blue-800" : "font-semibold text-slate-900"} ${genre === "engin" ? "font-mono" : ""}`}>{principal}</span>
+                        {detail && <span className="block mot-entier text-xs text-slate-500">{adoucir(detail)}</span>}
                       </span>
                       {pris && <Check className="w-4 h-4 text-ls-blue-700 shrink-0" />}
                     </button>

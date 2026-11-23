@@ -1240,7 +1240,7 @@ function EditeurEquipe({ participants, utilisateurs, personnel, onToast }) {
             <li key={m.nom} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50">
               <span className="w-8 h-8 rounded-full bg-ls-blue-50 text-ls-blue-800 text-[11px] font-black flex items-center justify-center shrink-0">{initialesNom(m.nom)}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold text-slate-900">{m.nom}</span>
+                <span className="block mot-entier font-semibold text-slate-900">{m.nom}</span>
                 <span className="block truncate text-xs text-slate-500">{m.fonction || "—"}</span>
               </span>
               <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${m.uid ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{m.uid ? "compte" : "sans compte"}</span>

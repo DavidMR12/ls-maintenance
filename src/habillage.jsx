@@ -36,7 +36,7 @@ export function EnTeteModule({ module, session, onMenu, children = null, largeur
           <button onClick={onMenu} title={titreCompte}
             className="flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-sm border border-white/25 min-w-0 max-w-[40vw] sm:max-w-[45vw]">
             {session.support ? <Headphones className="w-4 h-4 shrink-0" /> : <User className="w-4 h-4 shrink-0" />}
-            <span className={`truncate ${nomMasqueMobile ? "hidden min-[440px]:inline" : ""}`}>{nomAffiche(session.nom)}</span>
+            <span className={`mot-entier text-left text-[12.5px] leading-tight ${nomMasqueMobile ? "hidden min-[440px]:inline" : ""}`}>{nomAffiche(session.nom)}</span>
             <ChevronRight className="w-4 h-4 text-white/70 shrink-0" />
           </button>
         </div>

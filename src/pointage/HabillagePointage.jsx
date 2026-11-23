@@ -43,7 +43,7 @@ function Moment({ Icone, titre, teinte, bord, lignes, vide }) {
       </div>
       <div className="mt-2 space-y-1.5">
         {l.length ? l.map(([Ic, texte, cl], k) => (
-          <div key={k} className={`flex items-start gap-1.5 text-[12px] ${cl || "text-slate-800"}`}><Ic className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-70" /><span className="min-w-0 break-words">{texte}</span></div>
+          <div key={k} className={`flex items-start gap-1.5 text-[12px] ${cl || "text-slate-800"}`}><Ic className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-70" /><span className="min-w-0 mot-entier">{texte}</span></div>
         )) : <div className="text-xs text-slate-400">{vide}</div>}
       </div>
     </div>

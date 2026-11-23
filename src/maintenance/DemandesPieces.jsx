@@ -75,7 +75,7 @@ function CarteAchat({ d, session, onOuvrir }) {
           <div className="min-w-0">
             <div className="font-black text-base text-slate-900 truncate">{estPrestation(d) ? "🛠 " : "🚚 "}{libelleMateriel(d)}{d.urgence !== "normale" ? <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[11px] align-middle">{URGENCES[d.urgence]}</span> : null}</div>
             <div className="text-xs text-slate-600 truncate">{d.id} · {d.site} · {d.lignes?.length || 0} ligne(s) · {d.demandeur?.nom}</div>
-            <div className="text-xs truncate">{chauffeursDe(d).length > 1 ? "Chauffeurs" : "Chauffeur"} : {d.chauffeur ? <b>{d.chauffeur}</b> : <span className="text-slate-400 italic">non renseigné</span>}</div>
+            <div className="text-xs mot-entier">{chauffeursDe(d).length > 1 ? "Chauffeurs" : "Chauffeur"} : {d.chauffeur ? <b>{d.chauffeur}</b> : <span className="text-slate-400 italic">non renseigné</span>}</div>
           </div>
           <div className="text-right shrink-0"><div className="text-lg font-black text-slate-900 whitespace-nowrap">{formatF(totalDemande(d))}</div></div>
         </div>
@@ -265,7 +265,7 @@ function BlocA({ titre, sous, Icone, teinte = "bleu", accent = false, action = n
       <div className="flex items-center gap-3">
         <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-5 h-5" /></span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-[15px] font-black text-[#0B1E45] leading-tight break-words">{titre}</h3>
+          <h3 className="text-[15px] font-black text-[#0B1E45] leading-tight mot-entier">{titre}</h3>
           {sous && <p className="text-xs text-slate-500 leading-snug">{sous}</p>}
         </div>
         {action}
@@ -459,7 +459,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
           <span className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-ls-blue-500 to-ls-blue-800 ring-1 ring-white/25 shadow-lg flex items-center justify-center shrink-0">{presta ? <Hammer className="w-8 h-8" /> : <PanierCouleur />}</span>
           <div className="min-w-0 flex-1">
             <div className="text-[11.5px] sm:text-xs font-bold text-white/80">{presta ? "Règlement de prestation" : "Achat de pièces"} • {d.id ? "Modification" : "Nouvelle demande"}</div>
-            <h2 className="text-xl font-black leading-tight break-words">{d.id ? `Demande ${d.id}` : "Nouvelle demande d'achat"}</h2>
+            <h2 className="text-xl font-black leading-tight mot-entier">{d.id ? `Demande ${d.id}` : "Nouvelle demande d'achat"}</h2>
           </div>
           <div className="hidden sm:block text-right min-w-0 max-w-[40%] border-l border-white/25 pl-4">
             <div className="text-xs font-bold text-white/80">Total estimé</div>
@@ -578,7 +578,7 @@ function FormulairePieces({ initial, session, cfgOps, sites, entries, stock, dem
       <BlocA titre="Ticket lié (panne, incident, accident)" sous="Associez un ticket existant (facultatif)" Icone={Ticket} teinte="orange">
         {ticketVu ? (
           <div className="flex items-start gap-2 rounded-2xl border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50/70 px-3 py-2.5 text-sm text-slate-800">
-            <Ticket className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" /><span className="flex-1 min-w-0 break-words font-bold">{resumeTicket(ticketEntree || { ...ticketVu, camion: ticketVu.immat, ticket_numero: ticketVu.numero }).texte}</span>
+            <Ticket className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" /><span className="flex-1 min-w-0 mot-entier font-bold">{resumeTicket(ticketEntree || { ...ticketVu, camion: ticketVu.immat, ticket_numero: ticketVu.numero }).texte}</span>
             <button type="button" onClick={() => maj({ ticketId: null, ticket: null, lien: null })} aria-label="Retirer le ticket" className="shrink-0 p-1 rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button></div>
         ) : (<>
           <Select value={d.motifSansTicket?.code || ""} onChange={(e) => maj({ motifSansTicket: e.target.value ? { code: e.target.value, precision: d.motifSansTicket?.precision || "" } : null })} className={classeA} recherche={false}>
@@ -851,7 +851,7 @@ function ParcoursPdr({ d, valables }) {
     </ol>
   );
 }
-const Puce = ({ Icone, cls, children }) => <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold max-w-full ${cls}`}><Icone className="w-3.5 h-3.5 shrink-0" /><span className="min-w-0 break-words">{children}</span></span>;
+const Puce = ({ Icone, cls, children }) => <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold max-w-full ${cls}`}><Icone className="w-3.5 h-3.5 shrink-0" /><span className="min-w-0 mot-entier">{children}</span></span>;
 function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = [], gabarits, materiels = {}, stock = [], demandes = [], onToast, onModifier, onClose }) {
   const [ticketVu, setTicketVu] = useState(false);
   const [lien, setLien] = useState(false);
@@ -1196,7 +1196,7 @@ function FenetreAction({ d, action, onToast, onClose }) {
       {action === "reception" && (<>
         {d.lignes.map((l, i) => (l.recue || 0) < l.qte && (
           <div key={i} className="rounded-2xl border border-slate-100 border-l-4 border-l-ls-orange-400 bg-slate-50/60 p-3 text-xs space-y-2">
-            <div className="flex items-center gap-2"><Package aria-hidden className="w-4 h-4 text-ls-orange-600 shrink-0" /><b className="text-[13px] text-[#0B1E45] min-w-0 break-words">{l.designation}</b><span className="ml-auto shrink-0 text-slate-500">reste {l.qte - (l.recue || 0)} {l.unite}</span></div>
+            <div className="flex items-center gap-2"><Package aria-hidden className="w-4 h-4 text-ls-orange-600 shrink-0" /><b className="text-[13px] text-[#0B1E45] min-w-0 mot-entier">{l.designation}</b><span className="ml-auto shrink-0 text-slate-500">reste {l.qte - (l.recue || 0)} {l.unite}</span></div>
             <div className="grid grid-cols-3 gap-1.5 text-[10.5px] font-bold text-slate-500"><span>Conformes</span><span>Non conformes</span><span>Anomalie</span></div>
             <div className="grid grid-cols-3 gap-1.5">
               <input value={lignes[i].conforme} inputMode="decimal" onChange={(e) => setLignes(lignes.map((x, j) => (j === i ? { ...x, conforme: e.target.value } : x)))} className={classeChamp} placeholder="Conformes" />

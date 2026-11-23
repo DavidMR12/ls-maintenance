@@ -216,7 +216,7 @@ export function AnomaliesDG({ parc, onToast, dg = false, peutResoudre = () => fa
               <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${c.niveau === "rouge" ? "bg-red-500" : c.niveau === "a_verifier" ? "bg-amber-400" : "bg-emerald-500"}`} />
               <b className="w-20 shrink-0">{a.immat}</b>
               <span className="w-20 shrink-0 truncate">{a.site}{c.siteDivergent ? ` ≠ ${m?.site}` : ""}</span>
-              <span className="flex-1 truncate">{NATURES_ANOMALIE[a.nature]} · {a.par?.nom} · {formatDateHeure(a.at)}</span>
+              <span className="flex-1 mot-entier">{NATURES_ANOMALIE[a.nature]} · {a.par?.nom} · {formatDateHeure(a.at)}</span>
               <span className="shrink-0 font-bold">{ETATS[c.etat]?.nom}</span>
             </button>
           );

@@ -84,7 +84,7 @@ export function AlertesEcheances({ dossiers, onOuvrir, onToast }) {
           {actives.map((a) => (
             <div key={a.id} className="py-2 border-b border-slate-100 last:border-0 text-sm flex items-start gap-2">
               <button onClick={() => onOuvrir(a.matricule)} className="flex-1 min-w-0 text-left">
-                <div className="font-bold truncate">{a.nom} <span className="text-slate-500 font-normal">· {a.matricule}</span></div>
+                <div className="font-bold mot-entier">{a.nom} <span className="text-slate-500 font-normal">· {a.matricule}</span></div>
                 <div className="text-xs text-slate-600">{a.libelleType} · fin {formatJour(a.fin)} · <b className={a.palier === 0 ? "text-red-700" : "text-amber-700"}>{libellePalier(a.palier)}</b></div>
               </button>
               <button onClick={() => lancer(onToast, "acquitterAlerteRH", { id: a.id, clore: true, note: "Prise en charge" }, "Alerte close")}
@@ -189,7 +189,7 @@ export function Dossiers({ u, dossiers, onToast, ouvert, setOuvert, personnes })
             )}
             <button onClick={() => setOuvert(s.matricule)} className="flex-1 min-w-0 text-left py-2 flex items-center gap-2">
               <div className="flex-1 min-w-0">
-                <div className="font-bold text-sm text-slate-900 truncate">{s.nom}</div>
+                <div className="font-bold text-sm text-slate-900 mot-entier">{s.nom}</div>
                 <div className="text-xs text-slate-500 truncate">{s.matricule} · {GROUPES_RH[s.groupe] || s.groupe}{s.poste ? ` · ${s.poste}` : ""}</div>
               </div>
               {c.expirees.length > 0 && <Etiquette classe="bg-red-600 text-white">Expirée</Etiquette>}
@@ -231,7 +231,7 @@ function BlocContrat({ s, onToast }) {
               <div className="min-w-0"><div className="text-[10.5px] font-bold text-slate-500">Fin</div><div className="font-bold text-slate-900">{k.fin ? jourFr(k.fin) : "Sans fin"}</div>
                 {k.fin && j != null && <div className={`text-[11px] font-bold ${j < 0 ? "text-red-700" : j <= 30 ? "text-amber-800" : "text-slate-500"}`}>{j >= 0 ? `dans ${j} jour${j > 1 ? "s" : ""}` : `échu depuis ${-j} jour${-j > 1 ? "s" : ""}`}</div>}</div></div>
             {k.fonction && <div className="col-span-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 flex gap-2"><span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE.indigo}`}><Briefcase className="w-4 h-4" /></span>
-              <div className="min-w-0"><div className="text-[10.5px] font-bold text-slate-500">Fonction au contrat</div><div className="font-bold text-slate-900 break-words">{k.fonction}</div></div></div>}
+              <div className="min-w-0"><div className="text-[10.5px] font-bold text-slate-500">Fonction au contrat</div><div className="font-bold text-slate-900 mot-entier">{k.fonction}</div></div></div>}
           </div>
           {k.observation && <div className="flex gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900"><AlertTriangle className="w-4 h-4 shrink-0" /><span className="min-w-0">{k.observation}</span></div>}
           <div className="text-[11px] text-slate-500">La Direction et les RH sont prévenus 5 jours avant la fin du contrat.</div>

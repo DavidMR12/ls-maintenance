@@ -41,7 +41,7 @@ function Tuile({ Icone, teinte, libelle, valeur, detail }) {
     <div className="rounded-2xl border border-slate-200 bg-white p-2.5 flex items-start gap-2 min-w-0">
       <span aria-hidden className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-4 h-4" /></span>
       <div className="min-w-0"><div className="text-[10px] font-bold text-slate-500 leading-tight">{libelle}</div>
-        <div className="text-sm font-black text-slate-900 leading-tight break-words">{valeur}</div>{detail && <div className="text-[10.5px] text-slate-500 leading-tight">{detail}</div>}</div>
+        <div className="text-sm font-black text-slate-900 leading-tight mot-entier">{valeur}</div>{detail && <div className="text-[10.5px] text-slate-500 leading-tight">{detail}</div>}</div>
     </div>
   );
 }
@@ -75,7 +75,7 @@ export function habillageMouvementPneu(l) {
           <span aria-hidden className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner"><s.Icone className="w-6 h-6" /></span>
           <div className="flex-1 min-w-0">
             <div className="text-[11px] font-black text-white/80">{s.nom}</div>
-            <div className="font-black text-base leading-tight break-words">{l.type || "Opération pneu"}</div>
+            <div className="font-black text-base leading-tight mot-entier">{l.type || "Opération pneu"}</div>
             <div className="text-[11px] text-white/85">{[dateFr(l.date), l.heure].filter(Boolean).join(" à ")}</div>
           </div>
           {l.km != null && (

@@ -73,7 +73,7 @@ export function PannesChauffeurs({ entries, sites, onBack, onDetail, onOuvrirDem
                     {g.chauffeur === SANS_CHAUFFEUR ? <span className="w-7 h-7 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-xs shrink-0">?</span> : <span className={`w-7 h-7 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 ${rang(i)}`}>{i + 1}</span>}
                     {g.chauffeur !== SANS_CHAUFFEUR && <span className="hidden sm:flex w-8 h-8 rounded-full bg-ls-blue-50 text-ls-blue-800 text-[10px] font-black items-center justify-center shrink-0">{initiales(g.chauffeur)}</span>}
                     <span className="flex-1 min-w-0">
-                      <span className={`block text-sm font-bold truncate ${g.chauffeur === SANS_CHAUFFEUR ? "text-slate-500 italic" : ""}`}>{g.chauffeur}</span>
+                      <span className={`block text-sm font-bold mot-entier ${g.chauffeur === SANS_CHAUFFEUR ? "text-slate-500 italic" : ""}`}>{g.chauffeur}</span>
                       <span className="block text-[11px] text-slate-500">{formatF(g.montant)}{g.chauffeur !== SANS_CHAUFFEUR ? ` · ${pannesDe.get(g.chauffeur) || 0} panne(s)` : ""}</span>
                     </span>
                     <span className="min-w-[2rem] text-center px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-black shadow-sm">{g.nombre}</span>
@@ -107,7 +107,7 @@ export function PannesChauffeurs({ entries, sites, onBack, onDetail, onOuvrirDem
                   {ouvert === g.chauffeur ? <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />}
                   {g.chauffeur === SANS_CHAUFFEUR ? <span className="w-7 h-7 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-xs shrink-0">?</span> : <span className={`w-7 h-7 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 ${rang(i)}`}>{i + 1}</span>}
                     {g.chauffeur !== SANS_CHAUFFEUR && <span className="hidden sm:flex w-8 h-8 rounded-full bg-ls-blue-50 text-ls-blue-800 text-[10px] font-black items-center justify-center shrink-0">{initiales(g.chauffeur)}</span>}
-                  <span className={`flex-1 min-w-0 text-sm font-bold truncate ${g.chauffeur === SANS_CHAUFFEUR ? "text-slate-500 italic" : ""}`}>{g.chauffeur}</span>
+                  <span className={`flex-1 min-w-0 text-sm font-bold mot-entier ${g.chauffeur === SANS_CHAUFFEUR ? "text-slate-500 italic" : ""}`}>{g.chauffeur}</span>
                   {g.chauffeur !== SANS_CHAUFFEUR && <span className="w-16 sm:w-28 h-2 rounded-full bg-slate-100 overflow-hidden shrink-0"><span className="block h-full rounded-full bg-gradient-to-r from-red-400 to-red-600" style={{ width: `${(g.nombre / max) * 100}%` }} /></span>}
                   <span className="min-w-[2rem] text-center px-2.5 py-1 rounded-full bg-gradient-to-r from-red-600 to-red-500 text-white text-xs font-black shadow-sm">{g.nombre}</span>
                 </button>

@@ -103,8 +103,8 @@ function EditeurFormation({ initial, personnes, sites, onFermer, onToast }) {
       <div className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-3.5 shadow-lg flex items-center gap-3">
         <span className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><GraduationCap className="w-6 h-6" /></span>
         <div className="min-w-0">
-          <div className="font-black leading-tight break-words">{v.theme || "Thème à choisir"}</div>
-          <div className="text-xs text-white/80 break-words">{[jour(v.date), v.site, v.duree].filter((x) => x && x !== "—").join(" · ") || "Date, site, durée"}</div>
+          <div className="font-black leading-tight mot-entier">{v.theme || "Thème à choisir"}</div>
+          <div className="text-xs text-white/80 mot-entier">{[jour(v.date), v.site, v.duree].filter((x) => x && x !== "—").join(" · ") || "Date, site, durée"}</div>
           <div className="text-xs text-white/80">{v.participants.filter((p) => p.present).length} présent(s) sur {v.participants.length} participant(s)</div>
         </div>
       </div>
@@ -140,8 +140,8 @@ function EditeurFormation({ initial, personnes, sites, onFermer, onToast }) {
                   <div className="flex items-center gap-2.5">
                     <span className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${p.present ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>{initiales(n?.nom || p.cle)}</span>
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-bold text-slate-800 leading-tight break-words">{n?.nom || p.cle}</div>
-                      <div className="text-[11px] text-slate-500 break-words">{n?.poste || "Fonction non renseignée"}</div>
+                      <div className="text-sm font-bold text-slate-800 leading-tight mot-entier">{n?.nom || p.cle}</div>
+                      <div className="text-[11px] text-slate-500 mot-entier">{n?.poste || "Fonction non renseignée"}</div>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 rounded-xl overflow-hidden border-2 border-slate-200 text-xs font-bold">

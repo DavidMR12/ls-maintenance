@@ -211,7 +211,7 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
             <button key={c.site} onClick={() => setDetail(c.site)} className="text-left rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-md hover:border-ls-blue-200 transition-shadow p-3 space-y-2">
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-xl bg-ls-blue-100 text-ls-blue-700 flex items-center justify-center shrink-0"><Building2 className="w-5 h-5" /></span>
-                <b className="flex-1 min-w-0 text-ls-blue-800 break-words leading-tight">{c.site}</b>
+                <b className="flex-1 min-w-0 text-ls-blue-800 mot-entier leading-tight">{c.site}</b>
                 <span className={`text-lg font-black whitespace-nowrap ${texteTaux(c.taux)}`}>{String(c.taux).replace(".", ",")} %</span>
               </div>
               <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${couleurTaux(c.taux)}`} style={{ width: `${Math.min(100, c.taux || 0)}%` }} /></div>
@@ -291,7 +291,7 @@ function DetailSite({ site, parc, session, cfgOps, entries, onToast, onOuvrirEnt
             </div>
             {m.motif && (
               <div className="flex gap-2 rounded-xl bg-slate-50 border border-slate-100 px-2.5 py-2 text-[12px] text-slate-700">
-                <MessageSquare className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" /><span className="min-w-0 break-words">{m.motif}</span>
+                <MessageSquare className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" /><span className="min-w-0 mot-entier">{m.motif}</span>
               </div>
             )}
             {panne && (
@@ -391,7 +391,7 @@ function FenetreRetour({ m, session, cfgOps, onToast, onClose }) {
           return (
             <div key={k} className={`rounded-xl border px-2.5 py-2 text-[11px] ${v ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-amber-50 border-amber-200 text-amber-800"}`}>
               <div className="flex items-center gap-1 font-bold">{v ? <UserCheck className="w-3.5 h-3.5" /> : <Hourglass className="w-3.5 h-3.5" />}{l}</div>
-              <div className="break-words">{v ? v.par?.nom : "en attente"}</div>
+              <div className="mot-entier">{v ? v.par?.nom : "en attente"}</div>
             </div>
           );
         })}
@@ -520,7 +520,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
             <div key={i} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-2.5 space-y-2">
               <div className="flex items-center gap-2">
                 <span className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${p.presence === "present" ? "bg-emerald-100 text-emerald-700" : p.presence === "absent" ? "bg-red-100 text-red-700" : "bg-slate-200 text-slate-600"}`}>{initiales(p.nom)}</span>
-                <span className="flex-1 min-w-0 text-xs"><b className="block text-slate-800 break-words leading-tight">{p.nom}</b><span className="text-slate-500">{p.fonction}</span></span>
+                <span className="flex-1 min-w-0 text-xs"><b className="block text-slate-800 mot-entier leading-tight">{p.nom}</b><span className="text-slate-500">{p.fonction}</span></span>
                 <button onClick={() => maj({ equipe: etat.equipe.filter((_, j) => j !== i), equipeConfirmee: false })} aria-label="Retirer" className="p-1.5 rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button>
               </div>
               <div className="grid grid-cols-3 gap-1.5 text-xs">
@@ -544,7 +544,7 @@ export function JournalJour({ session, cfgOps, sites, personnes, onBack, onToast
           <div key={l.immat} className={`rounded-2xl border p-2.5 space-y-2 ${l.confirme === true ? "border-emerald-200 bg-emerald-50/50" : l.confirme === false ? "border-amber-200 bg-amber-50/50" : "border-slate-200 bg-white"}`}>
             <div className="flex items-center gap-2 text-sm">
               <span aria-hidden className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${ETATS[l.ancien]?.couleur || "#94a3b8"}1A`, color: ETATS[l.ancien]?.couleur || "#94a3b8" }}><Truck className="w-4 h-4" /></span>
-              <b className="flex-1 min-w-0 break-words">{l.immat}</b>
+              <b className="flex-1 min-w-0 mot-entier">{l.immat}</b>
               <Pastille etat={l.ancien} petit />
             </div>
             {l.depuis && estIndisponible(l.ancien) ? <div className="flex items-center gap-1 text-[11px] text-red-700 font-bold"><Clock className="w-3.5 h-3.5" />Immobilisé : {dureeImmobilisation(l.depuis).libelle}</div> : null}
@@ -613,7 +613,7 @@ export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onDeman
       )}
       {entree.type !== "panne" && <p className="text-sm text-slate-700 mb-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">{entree.description}</p>}
       {entree.type === "panne" && (<div className="space-y-3 mb-3">
-      {entree.description && <div className="flex gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-700"><MessageSquare className="w-4 h-4 text-slate-400 shrink-0 mt-px" /><span className="min-w-0 break-words">{entree.description}</span></div>}
+      {entree.description && <div className="flex gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-700"><MessageSquare className="w-4 h-4 text-slate-400 shrink-0 mt-px" /><span className="min-w-0 mot-entier">{entree.description}</span></div>}
       <Bloc Icone={Stethoscope} titre="Diagnostic" teinte="rose">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <ChampI label="Système" Icone={Layers} teinte="bleu"><Select value={v.diag_systeme} onChange={(e) => setV((y) => ({ ...y, diag_systeme: e.target.value, diag_sous_systeme: "" }))} className={classeChamp}><option value="">Choisir…</option>{Object.keys(SYSTEMES).map((k) => <option key={k} value={k}>{NOMS_SYSTEMES[k]}</option>)}</Select></ChampI>

@@ -73,7 +73,7 @@ export function Recapitulatif({ lignes, onAller }) {
             <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${TEINTES_ETAPES[x.teinte] || TEINTES_ETAPES.bleu}`}><x.Icone className="w-4 h-4" /></span>
             <span className="min-w-0 flex-1">
               <span className="block text-[10.5px] font-bold text-slate-500">{x.lib}</span>
-              <span className={`block text-sm font-bold break-words ${x.manque ? "text-red-600" : "text-slate-900"}`}>{x.val || <span className={x.manque ? "" : "text-slate-400 font-medium"}>{x.manque ? "À compléter" : "—"}</span>}</span>
+              <span className={`block text-sm font-bold mot-entier ${x.manque ? "text-red-600" : "text-slate-900"}`}>{x.val || <span className={x.manque ? "" : "text-slate-400 font-medium"}>{x.manque ? "À compléter" : "—"}</span>}</span>
             </span>
             <Pencil className="w-4 h-4 text-slate-300 shrink-0" />
           </button>

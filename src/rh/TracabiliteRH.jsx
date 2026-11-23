@@ -184,7 +184,7 @@ export function SignauxRouges({ onOuvrir, onToast }) {
       {actifs.map((x) => (
         <div key={x.id} className="p-2.5 my-1.5 rounded-xl border border-slate-200 border-l-[5px] border-l-red-500 bg-white text-sm flex items-start gap-2 flex-wrap">
           <button onClick={() => onOuvrir(x.matricule)} className="flex-1 min-w-[12rem] text-left">
-            <div className="font-bold truncate">{x.nom} <span className="text-slate-500 font-normal">· {x.matricule}</span></div>
+            <div className="font-bold mot-entier">{x.nom} <span className="text-slate-500 font-normal">· {x.matricule}</span></div>
             <div className="text-xs"><b className="text-red-700 inline-flex items-center gap-1"><Siren className="w-3.5 h-3.5" />{x.texte}</b> · {INDICATEURS[x.indicateur]?.nom} · {x.trimestre}{x.acquittements ? " · pris en charge" : ""}</div>
           </button>
           <button onClick={() => lancer(onToast, "traiterSignalRH", { id: x.id }, "Pris en charge")} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-bold whitespace-nowrap shadow-sm">Prendre en charge</button>
@@ -210,7 +210,7 @@ export function PointagesARegulariser({ onOuvrir, onToast }) {
       {liste.lignes.map((l) => (
         <div key={l.id} className="p-2.5 my-1.5 rounded-xl border border-slate-200 border-l-[5px] border-l-amber-400 bg-white text-sm flex items-start gap-2">
           <button disabled={!l.matricule} onClick={() => onOuvrir(l.matricule)} className="flex-1 min-w-0 text-left">
-            <div className="font-bold truncate">{l.nom}{l.matricule ? <span className="text-slate-500 font-normal"> · {l.matricule}</span> : ""}</div>
+            <div className="font-bold mot-entier">{l.nom}{l.matricule ? <span className="text-slate-500 font-normal"> · {l.matricule}</span> : ""}</div>
             <div className="text-xs text-slate-600">{jourFr(l.date)}{l.conduite ? <b className="text-amber-800"> · conduite prouvée par un convoi</b> : ""}</div>
           </button>
           <button onClick={() => setClasse(l)} className="px-2.5 py-1 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white text-xs font-bold shadow-sm">Classer</button>

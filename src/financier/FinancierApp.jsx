@@ -78,7 +78,7 @@ function Repartition({ lignes, total, onChoisir, actif }) {
               className={`w-full text-left rounded-2xl border px-3 py-2 space-y-1.5 ${actif === x.nom ? "border-ls-orange-400 bg-ls-orange-50" : "border-slate-200 bg-slate-50/60"} ${Balise === "button" ? "hover:border-ls-blue-200" : ""}`}>
               <div className="flex items-center gap-2 text-sm">
                 <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${c}`} />
-                <span className="flex-1 min-w-0 break-words font-bold text-slate-800">{x.nom}</span>
+                <span className="flex-1 min-w-0 mot-entier font-bold text-slate-800">{x.nom}</span>
                 <b className="whitespace-nowrap">{formatF(x.total)}</b>
               </div>
               <div className="flex items-center gap-2">
@@ -244,7 +244,7 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
                       {C.tiers ? (tiersOp(o) || "?").trim().slice(0, 2).toUpperCase() : React.createElement(ICONES[categorie], { className: "w-5 h-5" })}
                     </span>
                     <div className="flex-1 min-w-0 space-y-1">
-                      <div className="font-bold text-sm text-slate-900 break-words leading-tight">{tiersOp(o) || "—"}{o.numero ? <span className="text-slate-500 font-normal"> · n° {o.numero}</span> : null}</div>
+                      <div className="font-bold text-sm text-slate-900 mot-entier leading-tight">{tiersOp(o) || "—"}{o.numero ? <span className="text-slate-500 font-normal"> · n° {o.numero}</span> : null}</div>
                       <div className="flex flex-wrap gap-1 text-[11px]">
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600"><CalendarDays className="w-3 h-3" />{jourFr(dateOp(o))}</span>
                         {o.periode && <span className="px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700">{o.periode}</span>}
@@ -359,7 +359,7 @@ function EditeurListe({ valeur, onChange, Icone, teinte, placeholder, vide }) {
           {affiches.map(([x, i]) => (
             <div key={i} className="group flex items-center gap-2 rounded-xl border border-slate-200 bg-white pl-1.5 pr-1 py-1.5 shadow-sm hover:border-slate-300">
               <span aria-hidden className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-3.5 h-3.5" /></span>
-              <span className="flex-1 min-w-0 text-sm font-bold text-slate-800 break-words">{x}</span>
+              <span className="flex-1 min-w-0 text-sm font-bold text-slate-800 mot-entier">{x}</span>
               <button type="button" onClick={() => retirer(i)} aria-label={`Retirer ${x}`} title="Retirer"
                 className="shrink-0 p-1.5 rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="w-4 h-4" /></button>
             </div>
@@ -724,7 +724,7 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
               {soldes.map(({ b, t: tb }) => (
                 <button key={b.id} onClick={() => setBanqueId(b.id)}
                   className={`rounded-2xl border-2 p-3 text-left min-w-0 transition ${b.id === banque.id ? "border-ls-orange-500 bg-ls-orange-50" : "border-slate-200 bg-white hover:border-ls-blue-200"}`}>
-                  <div className="flex items-center gap-2"><Landmark className="w-4 h-4 text-teal-600 shrink-0" /><span className="text-xs font-black text-slate-700 break-words min-w-0">{b.nom}</span></div>
+                  <div className="flex items-center gap-2"><Landmark className="w-4 h-4 text-teal-600 shrink-0" /><span className="text-xs font-black text-slate-700 mot-entier min-w-0">{b.nom}</span></div>
                   <ValeurAjustee className={`text-base font-black ${tb.actuel < 0 ? "text-red-700" : "text-slate-900"}`}>{formatF(tb.actuel)}</ValeurAjustee>
                   <div className="text-[10.5px] text-slate-500">Prévisionnel {formatF(tb.previsionnel)}</div>
                 </button>
@@ -761,7 +761,7 @@ export function TableauBord({ u, cfg, ops, releves = [], onToast, ouvrirFiche, o
         <Fenetre titre={detail.titre} onClose={() => setDetail(null)}>
           {detail.liste.map((o) => (
             <button key={o.id} onClick={() => { setDetail(null); ouvrirFiche(o.id); }} style={{ borderLeftColor: statutDe(o).couleur }} className="w-full text-left p-2.5 my-1 rounded-xl border border-slate-200 border-l-4 hover:bg-slate-50 flex items-center gap-2 text-sm">
-              <div className="flex-1 min-w-0"><b className="break-words block">{tiersOp(o)}{o.numero ? ` · n° ${o.numero}` : ""}</b><span className="text-xs text-slate-500 inline-flex items-center gap-1"><CalendarDays className="w-3 h-3" />{jourFr(dateOp(o))}</span></div>
+              <div className="flex-1 min-w-0"><b className="mot-entier block">{tiersOp(o)}{o.numero ? ` · n° ${o.numero}` : ""}</b><span className="text-xs text-slate-500 inline-flex items-center gap-1"><CalendarDays className="w-3 h-3" />{jourFr(dateOp(o))}</span></div>
               <b>{formatF(o.montant)}</b><Pastille op={o} />
             </button>
           ))}

@@ -74,7 +74,7 @@ function SyntheseMois({ demandes }) {
               <li key={p.poste} className="rounded-2xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm space-y-1.5">
                 <div className="flex items-center gap-2">
                   <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${couleurs[i % couleurs.length]}`} />
-                  <span className="flex-1 min-w-0 break-words font-bold text-slate-800">{p.poste}</span>
+                  <span className="flex-1 min-w-0 mot-entier font-bold text-slate-800">{p.poste}</span>
                   <b className="text-right whitespace-nowrap">{fcfa(p.total)}</b>
                 </div>
                 <div className="flex items-center gap-2">

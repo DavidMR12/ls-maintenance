@@ -94,7 +94,7 @@ function LigneCompte({ u, moi, droits, onOuvrir }) {
       <div className="flex items-start justify-between gap-2">
         <span className="w-10 h-10 rounded-full bg-gradient-to-br from-ls-blue-700 to-ls-blue-500 text-white text-xs font-black flex items-center justify-center shrink-0">{initiales(u.nom)}</span>
         <div className="min-w-0 flex-1">
-          <div className="font-bold text-slate-900 break-words">
+          <div className="font-bold text-slate-900 mot-entier">
             {u.nom}{u.uid === moi ? <span className="text-xs text-emerald-700"> (vous)</span> : null}
             {u.actif === false && <span className="ml-1.5 text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">DÉSACTIVÉ</span>}
             <span className={`ml-1.5 text-[10px] font-black px-2 py-0.5 rounded-full ${BADGES_MDP[sorte(u)][1]}`}>{BADGES_MDP[sorte(u)][0]}</span>
@@ -104,7 +104,7 @@ function LigneCompte({ u, moi, droits, onOuvrir }) {
         <span className="shrink-0 text-xs font-bold text-ls-blue-700 flex items-center gap-0.5 rounded-full bg-ls-blue-50 pl-2 pr-1 py-1"><ShieldCheck className="w-4 h-4" /> Droits<ChevronRight className="w-3.5 h-3.5" /></span>
       </div>
       <div className="flex flex-wrap gap-1 mt-2 pl-12 min-w-0">
-        {resume.length ? resume.map((r) => <span key={r} className="max-w-full min-w-0 break-words whitespace-normal text-[11px] leading-snug px-2 py-0.5 rounded-xl bg-ls-blue-50 text-ls-blue-800 font-medium">{r}</span>)
+        {resume.length ? resume.map((r) => <span key={r} className="max-w-full min-w-0 mot-entier whitespace-normal text-[11px] leading-snug px-2 py-0.5 rounded-xl bg-ls-blue-50 text-ls-blue-800 font-medium">{r}</span>)
           : <span className="text-[11px] text-slate-400">Aucun droit</span>}
       </div>
     </button>

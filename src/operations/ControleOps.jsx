@@ -177,7 +177,7 @@ export function Alertes({ u, cfg, alertes, tickets, onToast }) {
           <div key={a.id} className={`rounded-2xl border-2 p-3 space-y-1.5 shadow-sm ${a.statut === "active" ? COULEUR_NIVEAU[a.niveau] || "border-slate-200 bg-white" : "border-slate-200 bg-white opacity-70"}`}>
             <div className="flex items-start gap-2.5">
               <span className="w-8 h-8 rounded-lg bg-white/80 border border-slate-200 text-red-600 flex items-center justify-center shrink-0"><AlertTriangle className="w-4 h-4" /></span>
-              <b className="flex-1 min-w-0 text-sm text-slate-900 break-words">{a.titre}</b>
+              <b className="flex-1 min-w-0 text-sm text-slate-900 mot-entier">{a.titre}</b>
               {!lu && a.statut === "active" && <span className="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0 mt-1" title="Non lue" />}
             </div>
             <div className="text-xs text-slate-700">{a.corps}</div>

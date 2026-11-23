@@ -163,7 +163,7 @@ export function ControleSites({ session, sites, entries, onBack, onToast }) {
               <span aria-hidden className="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0"><Wrench className="w-4 h-4" /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-x-1.5 gap-y-0.5 flex-wrap"><b className="text-[13px] text-[#0B1E45] whitespace-nowrap">{p.camion}</b><span className="text-[11px] text-slate-500">{[p.site, p.ticket_numero || p.ot_numero, GRAVITES[p.gravite || p.diag_gravite]].filter(Boolean).join(" · ")}</span></div>
-                {p.description && <p className="text-xs text-slate-600 break-words">{String(p.description).slice(0, 90)}</p>}
+                {p.description && <p className="text-xs text-slate-600 mot-entier">{String(p.description).slice(0, 90)}</p>}
               </div>
             </div>))}</div>}
           {!pannes.length && <p className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune.</p>}

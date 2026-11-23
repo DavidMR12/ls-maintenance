@@ -148,7 +148,7 @@ export default function TableauBordPlanning({ plan, personnes, jour, sites, flot
     <div key={e.cle} className="flex items-center gap-2 text-[13px]">
       <Avatar nom={e.nom} />
       <BadgeCode c={c.c} petit />
-      <button className="min-w-0 flex-1 truncate text-left font-bold" onClick={() => onChauffeur(e.cle)}>{e.nom}</button>
+      <button className="min-w-0 flex-1 mot-entier text-left font-bold" onClick={() => onChauffeur(e.cle)}>{e.nom}</button>
       {camion ? <button onClick={() => onCamion(camion.immat)} className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-black text-white shadow-sm" style={{ background: camion.horsSite ? ORANGE : VERT }}>{camion.immat}{camion.horsSite ? " · hors site" : ""}</button>
         : estTravail(c.c) ? <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500">sans camion</span> : null}
     </div>
@@ -229,7 +229,7 @@ export function FicheChauffeur({ e, plan, personnes, jour, flotte, libelleMois, 
     <Fenetre titre={e.nom} onClose={onClose}>
       <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 p-3 text-white shadow-sm">
         <span className="w-11 h-11 rounded-full bg-white/15 border border-white/20 text-sm font-black flex items-center justify-center shrink-0">{initiales(e.nom)}</span>
-        <div className="min-w-0"><div className="font-black leading-tight break-words">{e.fonction || "—"}</div><div className="flex items-center gap-1 text-xs text-white/80"><MapPin className="w-3 h-3" />{e.site || "aucun site"}</div></div>
+        <div className="min-w-0"><div className="font-black leading-tight mot-entier">{e.fonction || "—"}</div><div className="flex items-center gap-1 text-xs text-white/80"><MapPin className="w-3 h-3" />{e.site || "aucun site"}</div></div>
       </div>
       <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <div className="flex items-center gap-1 text-[11px] font-black text-slate-500"><CalendarDays className="w-3.5 h-3.5" />Le {dateLongue(jour)}</div>

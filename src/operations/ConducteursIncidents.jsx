@@ -25,7 +25,7 @@ export function ConducteursIncidents({ u, cfg, onToast }) {
       <p className="text-xs text-slate-600 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">Pannes et incidents de pneus sans convoi qui prouve le conducteur. Confirmez seulement si vous en êtes sûr : le nombre d'incidents n'établit jamais une faute.</p>
       {donnees.liste.map((i) => (
         <div key={i.id} className="rounded-xl border border-slate-200 bg-white p-2.5 text-sm space-y-1">
-          <div className="flex items-center gap-2.5"><span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${i.type === "pneu" ? "bg-slate-200 text-slate-700" : "bg-orange-100 text-orange-700"}`}>{i.type === "pneu" ? <CircleDot className="w-4 h-4" /> : <Wrench className="w-4 h-4" />}</span><div className="font-bold min-w-0 break-words">{i.type === "pneu" ? `Pneu : ${TYPES_INCIDENT_PNEU[i.nature] || "incident"}` : "Panne"} · {i.immatAffichee} · {fmt(i.at)}</div></div>
+          <div className="flex items-center gap-2.5"><span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${i.type === "pneu" ? "bg-slate-200 text-slate-700" : "bg-orange-100 text-orange-700"}`}>{i.type === "pneu" ? <CircleDot className="w-4 h-4" /> : <Wrench className="w-4 h-4" />}</span><div className="font-bold min-w-0 mot-entier">{i.type === "pneu" ? `Pneu : ${TYPES_INCIDENT_PNEU[i.nature] || "incident"}` : "Panne"} · {i.immatAffichee} · {fmt(i.at)}</div></div>
           {i.description && <div className="text-xs text-slate-600">{i.description}</div>}
           <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-slate-100">
             {(i.attribution.candidats || []).map((c) => (

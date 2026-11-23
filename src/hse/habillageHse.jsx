@@ -66,7 +66,7 @@ export function Banniere({ Icone, titre, sousTitre, couleur = "bleu", pastilles 
       </div>
       {pastilles.filter(Boolean).length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {pastilles.filter(Boolean).map((p, i) => <span key={i} className="px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-bold max-w-full break-words">{p}</span>)}
+          {pastilles.filter(Boolean).map((p, i) => <span key={i} className="px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-bold max-w-full mot-entier">{p}</span>)}
         </div>
       )}
       {children}
@@ -99,7 +99,7 @@ export function ChoixBoutons({ options, value, onChange, couleur = "bleu", colon
       {options.map(([v, l, I]) => (
         <button key={v} type="button" onClick={() => onChange(v)}
           className={`min-h-[42px] px-2 py-2 rounded-xl border-2 text-xs font-bold flex items-center justify-center gap-1.5 text-center leading-tight transition ${value === v ? `${actifs[couleur]} shadow-sm` : "bg-white border-slate-200 text-slate-700 hover:border-ls-blue-200"}`}>
-          {I && <I className="w-4 h-4 shrink-0" />}<span className="break-words">{l}</span>
+          {I && <I className="w-4 h-4 shrink-0" />}<span className="mot-entier">{l}</span>
         </button>
       ))}
     </div>
@@ -131,9 +131,9 @@ export function CartePersonne({ nom, fonction, infos, couleur = "rose" }) {
     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 flex items-center gap-3">
       <span className={`w-11 h-11 rounded-full flex items-center justify-center font-black text-sm shrink-0 ${fonds[couleur] || fonds.rose}`}>{initiales(nom)}</span>
       <div className="min-w-0">
-        <div className="font-black text-sm text-slate-800 leading-tight break-words">{nom}</div>
-        <div className="text-xs text-slate-600 break-words">{fonction || "Fonction non renseignée"}</div>
-        {infos && <div className="text-[11px] text-slate-500 break-words">{infos}</div>}
+        <div className="font-black text-sm text-slate-800 leading-tight mot-entier">{nom}</div>
+        <div className="text-xs text-slate-600 mot-entier">{fonction || "Fonction non renseignée"}</div>
+        {infos && <div className="text-[11px] text-slate-500 mot-entier">{infos}</div>}
       </div>
     </div>
   );
@@ -160,7 +160,7 @@ export function GrilleOnglets({ onglets, actif, onChange, colonnes = 4 }) {
           <button key={id} onClick={() => onChange(id)}
             className={`relative min-h-[78px] rounded-2xl border-2 p-2 flex flex-col items-center justify-center gap-1.5 text-center shadow-sm transition ${on ? "border-ls-orange-500 bg-gradient-to-br from-ls-orange-500 to-ls-orange-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-ls-blue-200"}`}>
             <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${on ? "bg-white/20" : TEINTE[teinte]}`}><Icone className="w-5 h-5" /></span>
-            <span className="text-[11px] font-black leading-tight break-words">{libelle}</span>
+            <span className="text-[11px] font-black leading-tight mot-entier">{libelle}</span>
             {badge > 0 && <span className="absolute top-1.5 right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center">{badge}</span>}
           </button>
         );

@@ -29,7 +29,7 @@ function Chiffre({ Icone, teinte, libelle, valeur }) {
         <span aria-hidden className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${TEINTES_ETAPES[teinte]}`}><Icone className="w-3 h-3" /></span>
         <span className="min-w-0">{libelle}</span>
       </div>
-      <div className="mt-1 text-lg font-black text-slate-900 leading-tight tabular-nums break-words">{valeur}</div>
+      <div className="mt-1 text-lg font-black text-slate-900 leading-tight tabular-nums mot-entier">{valeur}</div>
     </div>
   );
 }
@@ -44,7 +44,7 @@ function CarteCamion({ l }) {
         <span aria-hidden className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${TEINTES_ETAPES.bleu}`}><Truck className="w-5 h-5" /></span>
         <div className="flex-1 min-w-0">
           <div className="font-mono font-black text-slate-900 leading-tight">{l.immat}</div>
-          {cond.nom && <div className="text-xs text-slate-600 flex items-center gap-1"><UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" /><span className="truncate">{cond.nom}</span></div>}
+          {cond.nom && <div className="text-xs text-slate-600 flex items-center gap-1"><UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" /><span className="mot-entier">{cond.nom}</span></div>}
         </div>
         {l.bl ? <span className={`${puce} bg-emerald-50 text-emerald-800 shrink-0`}><FileText className="w-3 h-3" />{/^BL/i.test(String(l.bl)) ? l.bl : `BL ${l.bl}`}</span>
           : <span className={`${puce} bg-amber-50 text-amber-800 shrink-0`}><FileText className="w-3 h-3" />BL à saisir</span>}
@@ -81,7 +81,7 @@ export function EnTeteConvoi({ c }) {
       <span aria-hidden className={`mt-1 w-3.5 h-3.5 rounded-full border-[3px] shrink-0 bg-white ${couleur}`} />
       <div className="min-w-0">
         <div className="text-[10px] font-bold text-slate-500">{libelle}</div>
-        <div className="text-sm font-black text-slate-900 break-words">{lieu || "—"}</div>
+        <div className="text-sm font-black text-slate-900 mot-entier">{lieu || "—"}</div>
         {quand && <div className="text-[11px] text-slate-500 inline-flex items-center gap-1"><Clock className="w-3 h-3" />{quand}</div>}
       </div>
     </div>

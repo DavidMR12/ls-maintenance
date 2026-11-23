@@ -29,7 +29,7 @@ export function FichePersonne({ e, plan, mois, gere, onRetour, onPasMoi, onCase,
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center gap-3 bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 p-3 text-white">
           <span className="w-12 h-12 rounded-full bg-white/15 border border-white/20 text-base font-black flex items-center justify-center shrink-0">{initiales(e.nom)}</span>
-          <div className="min-w-0 flex-1"><div className="text-[17px] font-black leading-tight break-words">{e.nom}</div><div className="text-xs text-white/80">{e.fonction}</div></div>
+          <div className="min-w-0 flex-1"><div className="text-[17px] font-black leading-tight mot-entier">{e.nom}</div><div className="text-xs text-white/80">{e.fonction}</div></div>
           {onPasMoi && <button onClick={onPasMoi} className="px-3 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs font-bold shrink-0">Ce n'est pas moi</button>}
         </div>
         <div className="space-y-2 p-3">

@@ -238,7 +238,7 @@ export function FicheTicket({ ticket, entries = [], demandes = [], session, onCl
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-bold text-slate-900">{LIBELLES_SAISIE[e.type] || e.type}</div>
                 <div className="text-[11px] text-slate-500">{dh(msDe(e.ts))}{e.maintenancier ? ` · ${String(e.maintenancier).split(" (")[0]}` : ""}</div>
-                {(e.piece || e.description) && <div className="mt-0.5 text-xs text-slate-700 break-words">{e.piece || e.description}</div>}
+                {(e.piece || e.description) && <div className="mt-0.5 text-xs text-slate-700 mot-entier">{e.piece || e.description}</div>}
               </div>
             </div>
           ))}</div> : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 flex items-center justify-center gap-2"><Inbox aria-hidden className="w-4 h-4 text-slate-400 shrink-0" />Aucune intervention rattachée.</p>}

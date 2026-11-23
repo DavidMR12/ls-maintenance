@@ -133,8 +133,8 @@ export default function SyntheseNotifications({ session, onToast, onClose }) {
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${COULEURS[n.module] || "bg-slate-100"}`}>{MODULES[n.module] || n.module || "—"}</span>
                           <span className="text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" />{quand(n.at)}</span>
                         </div>
-                        <div className="font-black text-sm text-slate-900 mt-0.5 break-words">{n.titre}</div>
-                        <div className="text-xs text-slate-600 break-words">{n.corps}</div>
+                        <div className="font-black text-sm text-slate-900 mt-0.5 mot-entier">{n.titre}</div>
+                        <div className="text-xs text-slate-600 mot-entier">{n.corps}</div>
                         <div className="flex items-center gap-2 flex-wrap mt-2">
                           {n.url && n.url !== "/" && <a href={n.url} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-ls-blue-50 text-ls-blue-700 text-[11px] font-bold"><ExternalLink className="w-3 h-3" /> Ouvrir</a>}
                           {lue(n) ? <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold"><Check className="w-3.5 h-3.5" /> Vu le {quand(n.lus[session.uid])}</span>
@@ -156,7 +156,7 @@ export default function SyntheseNotifications({ session, onToast, onClose }) {
                         {dest.map((u) => (
                           <div key={u} className={`text-[11px] px-2 py-1.5 rounded-xl flex items-center gap-2 ${n.lus?.[u] ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
                             <span className={`w-6 h-6 rounded-full text-[9px] font-black flex items-center justify-center shrink-0 text-white ${n.lus?.[u] ? "bg-emerald-600" : "bg-amber-500"}`}>{initiales(noms.get(u) || "Compte")}</span>
-                            <span className="min-w-0"><b className="block leading-tight break-words">{noms.get(u) || "Compte"}</b>{n.lus?.[u] ? `pris connaissance le ${quand(n.lus[u])}` : "pas encore"}</span>
+                            <span className="min-w-0"><b className="block leading-tight mot-entier">{noms.get(u) || "Compte"}</b>{n.lus?.[u] ? `pris connaissance le ${quand(n.lus[u])}` : "pas encore"}</span>
                           </div>
                         ))}
                       </div>

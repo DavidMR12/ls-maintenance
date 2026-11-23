@@ -136,7 +136,7 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
             <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 p-3 text-white shadow-sm">
               <span className="w-11 h-11 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><Truck className="w-5 h-5" /></span>
               <div className="min-w-0">
-                <div className="font-black leading-tight break-words">{ouverte.marque || "—"}</div>
+                <div className="font-black leading-tight mot-entier">{ouverte.marque || "—"}</div>
                 <div className="flex flex-wrap gap-1 mt-0.5 text-[11px] font-bold">
                   <span className="px-2 py-0.5 rounded-full bg-white/15">{familleDe(ouverte.famille)}</span>
                   <span className="px-2 py-0.5 rounded-full bg-white/15 inline-flex items-center gap-1"><Gauge className="w-3 h-3" />{ouverte.compteur ? COMPTEURS[ouverte.compteur] : "sans compteur"}</span>

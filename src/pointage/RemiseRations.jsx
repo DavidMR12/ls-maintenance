@@ -156,7 +156,7 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
       <section className="rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white p-4 shadow-lg space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-lg font-black leading-tight break-words">{lot.num}</div>
+            <div className="text-lg font-black leading-tight mot-entier">{lot.num}</div>
             <div className="flex flex-wrap gap-1.5 mt-1">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold"><MapPin className="w-3 h-3" />{lot.site}</span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold"><CalendarDays className="w-3 h-3" />{jourFr(lot.du)} – {jourFr(lot.au)}</span>
@@ -190,7 +190,7 @@ function FicheLot({ id, session, enLigne, attentes, onRetour, onToast }) {
                 {!p.emargement && p.bloquee && <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-red-500 text-white flex items-center justify-center border-2 border-white"><Lock className="w-2 h-2" /></span>}
               </span>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-black text-slate-900 leading-tight break-words">{p.nom}</div>
+                <div className="text-sm font-black text-slate-900 leading-tight mot-entier">{p.nom}</div>
                 <div className="text-xs text-slate-600">{p.jours} jour{p.jours > 1 ? "s" : ""} · {f(p.emargement?.montant ?? p.aRemettre)}{!p.emargement && p.aRemettre !== p.montant ? ` (au lieu de ${f(p.montant)})` : ""}</div>
                 {!p.emargement && p.bloquee && <div className="text-xs font-bold text-red-700">Correction en cours : remise bloquée</div>}
                 {p.emargement && <SignatureAffichee titre="Remis par" s={{ image: p.emargement.signature, nom: p.emargement.par?.nom, at: p.emargement.at }} />}

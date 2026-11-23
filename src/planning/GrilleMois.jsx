@@ -98,7 +98,7 @@ export default function GrilleMois({ affichees, plan, jours, semaineAffichee, si
       <tr key={e.cle}>
         <td className="sticky left-0 z-[1] w-[150px] min-w-[150px] max-w-[150px] border-b border-r border-slate-200 bg-white p-0">
           <button onClick={() => onFiche(e.cle)} className="block w-full min-h-[34px] px-2 py-1 text-left">
-            <b className="block truncate text-xs">{e.nom}</b>
+            <b className="block mot-entier text-xs">{e.nom}</b>
             <span className="block truncate text-[10.5px] text-slate-500">
               {rappel && <em className="font-black not-italic text-red-700">⛔ {rappel.type === "mise_a_pied" ? "Mise à pied" : "Licencié(e)"} · </em>}
               {serie > MAX_JOURS_AFFILEE ? <em className="font-black not-italic text-red-700">⛔ {serie} j d'affilée · </em> : reposDu(cases, jours) ? <em className="font-black not-italic text-orange-700">22 j : repos dû · </em> : null}

@@ -308,7 +308,7 @@ function Departs({ u, cfg, contextes, personnes, pres, actives, onToast }) {
           <div key={p.id} className="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1">
             <div className="flex items-center gap-2.5">
               <span className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${p.etat === "parti" ? "bg-amber-100 text-amber-800" : "bg-ls-blue-100 text-ls-blue-700"}`}>{initiales(p.nom)}</span>
-              <b className="flex-1 min-w-0 text-sm text-slate-900 break-words">{p.nom}</b>
+              <b className="flex-1 min-w-0 text-sm text-slate-900 mot-entier">{p.nom}</b>
               <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${p.etat === "parti" ? "bg-amber-100 text-amber-900" : "bg-ls-blue-50 text-ls-blue-800"}`}>{ETATS_PRE[p.etat]}</span>
             </div>
             <div className="text-xs text-slate-600">{p.origine || "?"} → <b>{p.destination}</b> · départ prévu {fmt(p.departPrevu)}{p.departAt ? ` · parti ${fmt(p.departAt)}` : ""}{p.vehicule ? ` · ${p.vehicule}` : ""}</div>
@@ -679,7 +679,7 @@ function Reglages({ cfg, contextes, utilisateurs, onToast }) {
             <button key={x.uid} type="button" onClick={() => bascule(role, x)} aria-pressed={on}
               className={`w-full text-left rounded-xl border-2 px-2.5 py-1.5 flex items-center gap-2.5 transition ${on ? "border-emerald-400 bg-emerald-50" : "border-slate-200 bg-white"}`}>
               <span className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${on ? "bg-emerald-600 border-emerald-600 text-white" : "border-slate-300 bg-white"}`}>{on && <Check className="w-3.5 h-3.5" />}</span>
-              <span className="flex-1 min-w-0"><span className="block text-sm font-bold text-slate-800 break-words leading-tight">{x.nom}</span>{x.poste && <span className="block text-[11px] text-slate-500">{x.poste}</span>}</span>
+              <span className="flex-1 min-w-0"><span className="block text-sm font-bold text-slate-800 mot-entier leading-tight">{x.nom}</span>{x.poste && <span className="block text-[11px] text-slate-500">{x.poste}</span>}</span>
             </button>
           );
         })}

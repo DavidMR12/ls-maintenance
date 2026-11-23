@@ -58,7 +58,7 @@ function Chiffre({ Icone, teinte, libelle, valeur, accent }) {
         <span aria-hidden className={`w-5 h-5 rounded-md flex items-center justify-center ${TEINTES_ETAPES[teinte]}`}><Icone className="w-3 h-3" /></span>
         <span className="truncate">{libelle}</span>
       </div>
-      <div className="mt-1 text-lg font-black text-slate-900 leading-tight tabular-nums break-words">{valeur}</div>
+      <div className="mt-1 text-lg font-black text-slate-900 leading-tight tabular-nums mot-entier">{valeur}</div>
     </div>
   );
 }
@@ -166,7 +166,7 @@ export function EnTeteMouvementStock({ e }) {
           <span className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner"><s.Icone className="w-6 h-6" strokeWidth={2.4} /></span>
           <div className="min-w-0 flex-1">
             <div className="text-[11px] font-black text-white/80">{s.libelle}</div>
-            <div className="font-black text-lg leading-tight break-words">{e.piece || "Pièce non précisée"}</div>
+            <div className="font-black text-lg leading-tight mot-entier">{e.piece || "Pièce non précisée"}</div>
           </div>
           <div className="text-right shrink-0">
             <div className="text-[10.5px] font-bold text-white/75">Quantité</div>

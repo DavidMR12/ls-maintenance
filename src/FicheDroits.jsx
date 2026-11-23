@@ -180,7 +180,7 @@ export default function FicheDroits({ u, session, configs, sites, sorte, onClose
       <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 p-3 text-white shadow-sm">
         <span className="w-12 h-12 rounded-full bg-white/15 border border-white/20 text-base font-black flex items-center justify-center shrink-0">{initiales(u.nom)}</span>
         <div className="min-w-0">
-          <div className="font-black leading-tight break-words">{u.nom}</div>
+          <div className="font-black leading-tight mot-entier">{u.nom}</div>
           <div className="text-xs text-white/80">{[u.poste, u.categorie, u.site].filter(Boolean).join(" · ") || "Poste non renseigné"}</div>
           <span className={`inline-block mt-1 text-[10px] font-black px-2 py-0.5 rounded-full ${compte.actif ? "bg-emerald-500" : "bg-slate-500"}`}>{compte.actif ? "Compte actif" : "Compte désactivé"}</span>
         </div>

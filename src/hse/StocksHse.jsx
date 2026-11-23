@@ -316,9 +316,9 @@ function FormTransfert({ rubrique, stocks, sites, onToast }) {
         pastilles={[st && `📦 ${libelleArticle(st)}`, Number(f.quantite) > 0 && `× ${f.quantite}`]}>
         {(f.site || f.siteDestination) && (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <div className="rounded-2xl bg-white/10 border border-white/15 p-2 text-center min-w-0"><div className="text-[10px] font-bold text-white/70">Départ</div><div className="text-sm font-black break-words">{f.site || "—"}</div></div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-2 text-center min-w-0"><div className="text-[10px] font-bold text-white/70">Départ</div><div className="text-sm font-black mot-entier">{f.site || "—"}</div></div>
             <ArrowRight className="w-5 h-5 text-white/80" />
-            <div className="rounded-2xl bg-white/10 border border-white/15 p-2 text-center min-w-0"><div className="text-[10px] font-bold text-white/70">Arrivée</div><div className="text-sm font-black break-words">{f.siteDestination || "—"}</div></div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 p-2 text-center min-w-0"><div className="text-[10px] font-bold text-white/70">Arrivée</div><div className="text-sm font-black mot-entier">{f.siteDestination || "—"}</div></div>
           </div>
         )}
       </Banniere>
@@ -412,7 +412,7 @@ function EtatStock({ rubrique, stocks, mouvements, sites, gere, onToast }) {
       </Carte>
       {seuil && (
         <Fenetre titre="Seuil d'alerte" onClose={() => setSeuil(null)}>
-          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 flex items-center gap-2 text-sm text-amber-900"><AlertTriangle className="w-5 h-5 shrink-0" /><b className="min-w-0 break-words">{seuil.libelle}</b></div>
+          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 flex items-center gap-2 text-sm text-amber-900"><AlertTriangle className="w-5 h-5 shrink-0" /><b className="min-w-0 mot-entier">{seuil.libelle}</b></div>
           <Champ label="Alerte quand le stock restant est inférieur ou égal à"><input type="number" min="0" value={seuil.valeur} onChange={(e) => setSeuil({ ...seuil, valeur: e.target.value })} className={classeChamp} /></Champ>
           <BoutonValider occupe={occupe} onClick={async () => { if (await envoyer("reglerSeuilHse", { id: seuil.id, seuil: Number(seuil.valeur) }, "Seuil enregistré.")) setSeuil(null); }}>Enregistrer</BoutonValider>
         </Fenetre>
@@ -425,14 +425,14 @@ function EtatStock({ rubrique, stocks, mouvements, sites, gere, onToast }) {
 function DetailMouvement({ m, gere, onClose, onToast }) {
   const [motif, setMotif] = useState("");
   const [occupe, envoyer] = useEnvoi(onToast);
-  const ligne = (l, v) => (v || v === 0 ? <div className="flex justify-between gap-3 text-sm py-1.5"><span className="text-slate-500">{l}</span><span className="text-right font-bold break-words min-w-0">{v}</span></div> : null);
+  const ligne = (l, v) => (v || v === 0 ? <div className="flex justify-between gap-3 text-sm py-1.5"><span className="text-slate-500">{l}</span><span className="text-right font-bold mot-entier min-w-0">{v}</span></div> : null);
   return (
     <Fenetre titre={SORTES[m.sorte]} onClose={onClose}>
       {m.annule && <p className="text-xs rounded-xl bg-red-50 border border-red-200 text-red-800 p-2">Corrigé le {heure(m.annule.at)} par {m.annule.par?.nom} : {m.annule.motif}</p>}
       <div className={`rounded-2xl p-3 flex items-center gap-3 ${COULEUR_SORTE[m.sorte]}`}>
         <span className="w-11 h-11 rounded-xl bg-white/70 flex items-center justify-center shrink-0">{React.createElement(ICONES_SORTE[m.sorte] || Boxes, { className: "w-5 h-5" })}</span>
         <div className="min-w-0">
-          <div className="font-black leading-tight break-words">{libelleArticle(m)}</div>
+          <div className="font-black leading-tight mot-entier">{libelleArticle(m)}</div>
           <div className="text-xs opacity-80">{jour(m.date)} · {m.siteDestination ? `${m.site} → ${m.siteDestination}` : m.site}</div>
         </div>
       </div>
@@ -548,7 +548,7 @@ function DotationsSalarie({ mouvements, personnes }) {
           <Bandeau className="!p-3">
             <div className="flex items-center gap-3">
               <span className="w-11 h-11 rounded-full bg-white/15 border border-white/20 text-sm font-black flex items-center justify-center shrink-0">{String(p?.nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase()}</span>
-              <div className="min-w-0"><div className="font-black leading-tight break-words">{p?.nom}</div><div className="text-xs text-white/80">{[p?.poste, fiche.dotations[0]?.beneficiaire?.matricule ? `matricule ${fiche.dotations[0].beneficiaire.matricule}` : ""].filter(Boolean).join(" · ")}</div></div>
+              <div className="min-w-0"><div className="font-black leading-tight mot-entier">{p?.nom}</div><div className="text-xs text-white/80">{[p?.poste, fiche.dotations[0]?.beneficiaire?.matricule ? `matricule ${fiche.dotations[0].beneficiaire.matricule}` : ""].filter(Boolean).join(" · ")}</div></div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <ChiffreBandeau libelle="Valeur reçue" valeur={fcfa(fiche.valeurTotale)} />

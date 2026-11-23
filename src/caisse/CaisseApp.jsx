@@ -425,7 +425,7 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
       <div className="flex-1 min-w-0 space-y-1">
         <div className="text-[11px] font-mono text-slate-500 truncate">{d.num} · {formatDate(d.date)} · {d.typeNom || t.nom}</div>
         <div className="font-bold text-slate-900 text-sm leading-snug">{d.objet}</div>
-        <div className="text-xs text-slate-600 truncate">{d.site} · {d.benef}{d.camion ? ` · ${d.camion}` : ""}</div>
+        <div className="text-xs text-slate-600 mot-entier">{d.site} · {d.benef}{d.camion ? ` · ${d.camion}` : ""}</div>
         {chauffeursDemande(d).length > 0 && <div className="text-xs text-slate-700 truncate">{/^hse\b/i.test(String(d.service || "").trim()) ? "👤" : "🚚"} {libelleConcernes(d, chauffeursDemande(d).length)} : <b>{chauffeursDemande(d).join(", ")}</b></div>}
         <EtiquetteEtat d={d} />
         {e && (

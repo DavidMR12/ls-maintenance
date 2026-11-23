@@ -1248,7 +1248,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 358 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 359 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -1637,7 +1637,7 @@ function Portail({ session, modules, onChoisir, onDeconnexion, version, onNotifi
           <Logo size={48} />
           <div className="flex-1 min-w-0">
             <div className="text-xs text-slate-400 font-bold ">Bonjour</div>
-            <div className="font-black text-ls-blue-700 truncate">{session.nom}</div>
+            <div className="font-black text-ls-blue-700 mot-entier">{session.nom}</div>
           </div>
           <button onClick={onDeconnexion} title="Se déconnecter" className="p-2 rounded-xl hover:bg-slate-100 text-slate-500">
             <LogOut className="w-5 h-5" />
@@ -1733,9 +1733,9 @@ function MenuUtilisateur({ session, poste, motDePassePersonnel = false, onPortai
         <div className="relative rounded-3xl bg-gradient-to-br from-ls-blue-700 via-ls-blue-700 to-ls-blue-500 text-white px-10 pt-4 pb-4 shadow-lg flex flex-col items-center text-center gap-2">
           <span className="w-14 h-14 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-black text-xl shrink-0">{initialesCompte}</span>
           <div className="min-w-0 max-w-full">
-            <div className="font-black text-lg leading-tight break-words">{session?.nom}</div>
+            <div className="font-black text-lg leading-tight mot-entier">{session?.nom}</div>
             {(poste || session?.support) && (
-              <div className="mt-1 text-sm font-semibold text-white/80 break-words">{poste || "Support technique"}</div>
+              <div className="mt-1 text-sm font-semibold text-white/80 mot-entier">{poste || "Support technique"}</div>
             )}
           </div>
           <button onClick={onClose} className="absolute top-3 right-3 p-1.5 rounded-full hover:bg-white/15" aria-label="Fermer"><X className="w-5 h-5" /></button>
@@ -4075,7 +4075,7 @@ function OtModal({ entry, entries, me, isAdmin, onUpdate, onClose }) {
       {Icone && <span aria-hidden className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${TEINTES_ETAPES[teinte]}`}><Icone className="w-3.5 h-3.5" /></span>}
       <div className="min-w-0">
         <div className="text-[10px] font-bold text-slate-400">{label}</div>
-        <div className="text-sm font-bold text-slate-900 break-words">{children || "—"}</div>
+        <div className="text-sm font-bold text-slate-900 mot-entier">{children || "—"}</div>
       </div>
     </div>
   );
@@ -6112,7 +6112,7 @@ function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif
             <button key={g} onClick={() => setGroupe(g)}
               className={`rounded-2xl p-2 border-2 flex flex-col items-center justify-center gap-1 min-h-[72px] text-center transition ${groupe === g ? "bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 border-ls-blue-700 text-white shadow-md" : "bg-white border-slate-200 text-slate-700"}`}>
               <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${groupe === g ? "bg-white/20" : teinte}`}><I className="w-4 h-4" /></span>
-              <span className="text-[11px] font-bold leading-tight break-words">{g} ({parGroupe(g)})</span>
+              <span className="text-[11px] font-bold leading-tight mot-entier">{g} ({parGroupe(g)})</span>
             </button>
           );
         })}
@@ -6138,7 +6138,7 @@ function AlertesView({ alertes, onAction, notifStatut, onActiverNotif, pushActif
                     <span className="text-[10px] font-black text-slate-400">{x.groupe}</span>
                     <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${rouge ? "bg-red-600 text-white" : "bg-amber-100 text-amber-800"}`}>{rouge ? "À traiter" : "À surveiller"}</span>
                   </div>
-                  <div className="font-bold text-slate-900 text-sm break-words">{x.titre}</div>
+                  <div className="font-bold text-slate-900 text-sm mot-entier">{x.titre}</div>
                   {x.detail && <div className="text-xs text-slate-500 line-clamp-2">{x.detail}</div>}
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-2.5" />

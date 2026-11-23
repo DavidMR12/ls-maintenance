@@ -222,7 +222,7 @@ export default function Connexion({ annuaire, version }) {
                 <button key={p.uid} onClick={() => choisir(p)}
                   className="group w-full text-left pl-2 pr-3 py-2 rounded-2xl bg-white hover:bg-ls-orange-50 text-slate-800 font-semibold transition-colors border border-slate-200 hover:border-ls-orange-300 hover:shadow-sm flex items-center gap-3">
                   <Avatar nom={p.nom} />
-                  <span className="flex-1 min-w-0 leading-tight break-words">{p.nom}</span>
+                  <span className="flex-1 min-w-0 leading-tight mot-entier">{p.nom}</span>
                   {p.motDePasse && <Lock className="w-3.5 h-3.5 text-slate-300 shrink-0" />}
                   <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-ls-orange-500 shrink-0" />
                 </button>

@@ -94,7 +94,7 @@ function Panneau({ titre, sousTitre, onClose, actions, children }) {
       <div className="bg-white w-full max-w-2xl max-h-[94vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 z-10 bg-gradient-to-r from-ls-blue-700 to-ls-blue-600 text-white px-4 py-3 flex items-center gap-2 shadow-md rounded-t-3xl">
           <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><BookOpen className="w-5 h-5" /></span>
-          <div className="flex-1 min-w-0"><h3 className="font-black text-base leading-tight break-words">{titre}</h3>{sousTitre && <p className="text-[11px] text-white/80">{sousTitre}</p>}</div>
+          <div className="flex-1 min-w-0"><h3 className="font-black text-base leading-tight mot-entier">{titre}</h3>{sousTitre && <p className="text-[11px] text-white/80">{sousTitre}</p>}</div>
           {actions}
           <button onClick={onClose} className="p-2 rounded-xl bg-white/10 hover:bg-white/20 shrink-0" aria-label="Fermer"><X className="w-5 h-5" /></button>
         </div>
@@ -197,7 +197,7 @@ function ChiffreArt({ Icone, teinte, libelle, valeur, detail }) {
     <div className="rounded-2xl border border-slate-200 bg-white p-2.5 flex items-start gap-2 min-w-0">
       <span aria-hidden className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${TEINTE[teinte]}`}><Icone className="w-4 h-4" /></span>
       <div className="min-w-0"><div className="text-[10px] font-bold text-slate-500 leading-tight">{libelle}</div>
-        <div className="text-base font-black text-slate-900 leading-tight break-words">{valeur}</div>{detail && <div className="text-[10.5px] text-slate-500 leading-tight">{detail}</div>}</div>
+        <div className="text-base font-black text-slate-900 leading-tight mot-entier">{valeur}</div>{detail && <div className="text-[10.5px] text-slate-500 leading-tight">{detail}</div>}</div>
     </div>
   );
 }
@@ -258,8 +258,8 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
             <div className="p-4 space-y-3">
               <div className="flex flex-wrap items-center gap-2"><PastilleArticle a={a} /></div>
               <div>
-                <h2 className="text-lg font-black text-slate-900 leading-snug break-words">{a.designation}</h2>
-                {a.designationDetaillee && <p className="text-sm text-slate-600 break-words">{a.designationDetaillee}</p>}
+                <h2 className="text-lg font-black text-slate-900 leading-snug mot-entier">{a.designation}</h2>
+                {a.designationDetaillee && <p className="text-sm text-slate-600 mot-entier">{a.designationDetaillee}</p>}
               </div>
               <div className="flex flex-wrap gap-1.5 text-xs font-bold">
                 {refPrincipale(a) && <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 font-mono"><Hash className="w-3.5 h-3.5" />{refPrincipale(a)}{(a.references || []).length > 1 ? ` +${a.references.length - 1}` : ""}</span>}
@@ -333,7 +333,7 @@ export function FicheArticle({ a, articles = [], gabarits, materiels = {}, sessi
           return l.length ? (
             <CarteFiche key={s.titre} titre={s.titre} {...deco}>
               <dl className="rounded-xl border border-slate-100 divide-y divide-slate-100 text-sm overflow-hidden">
-                {l.map(([k, v]) => <div key={k} className="grid grid-cols-[minmax(7rem,38%)_1fr] gap-2 px-3 py-2 even:bg-slate-50/60"><dt className="text-slate-500 text-xs font-bold">{k}</dt><dd className="font-bold text-slate-800 break-words">{v}</dd></div>)}
+                {l.map(([k, v]) => <div key={k} className="grid grid-cols-[minmax(7rem,38%)_1fr] gap-2 px-3 py-2 even:bg-slate-50/60"><dt className="text-slate-500 text-xs font-bold">{k}</dt><dd className="font-bold text-slate-800 mot-entier">{v}</dd></div>)}
               </dl>
             </CarteFiche>
           ) : null;
