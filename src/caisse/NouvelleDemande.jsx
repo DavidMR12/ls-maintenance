@@ -26,7 +26,7 @@ import {
 import { messageErreur } from "../session";
 import { ENGINS, FAMILLES, getEngin } from "../data/parc";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
-import { IconeType, Carte, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
+import { IconeType, Carte, iconeDuChamp, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
 import { corrigerChamps } from "../correction.js";
 import { EnTetePage, ValeurAjustee } from "../habillage";
 
@@ -48,27 +48,29 @@ const PALETTE_TYPES = ["bg-ls-blue-50 text-ls-blue-700", "bg-ls-orange-50 text-l
   "bg-amber-50 text-amber-700", "bg-rose-50 text-rose-700", "bg-sky-50 text-sky-700", "bg-teal-50 text-teal-700", "bg-indigo-50 text-indigo-700"];
 
 function Section({ n, Icone, teinte = "bleu", titre, sous, children }) {
+  // v342 : même carte que la demande d'achat de la Maintenance (grande pastille claire, titre bleu nuit, sous-titre)
   return (
-    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm">
-      <header className={`flex items-center gap-3 px-4 py-3 rounded-t-2xl bg-gradient-to-r ${FONDS[teinte] || FONDS.bleu} to-white border-b border-slate-100`}>
-        <span className={`w-8 h-8 rounded-xl bg-gradient-to-br ${DEGRADES[teinte] || DEGRADES.bleu} text-white text-sm font-black flex items-center justify-center shadow-sm shrink-0`}>{Icone ? <Icone className="w-4 h-4" /> : n}</span>
+    <section className="bg-white rounded-3xl border border-slate-100 shadow-[0_4px_18px_rgba(15,40,90,0.08)] p-4 space-y-3">
+      <header className="flex items-center gap-3">
+        <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-black ${TEINTES[teinte] || TEINTES.bleu}`}>{Icone ? <Icone className="w-5 h-5" /> : n}</span>
         <div className="min-w-0">
-          <h3 className="text-sm font-black text-slate-900 leading-tight">{titre}</h3>
-          {sous && <p className="text-[11px] text-slate-500 leading-snug">{sous}</p>}
+          <h3 className="text-[15px] font-black text-[#0B1E45] leading-tight break-words">{titre}</h3>
+          {sous && <p className="text-xs text-slate-500 leading-snug">{sous}</p>}
         </div>
       </header>
-      <div className="p-4 space-y-3">{children}</div>
+      {children}
     </section>
   );
 }
 
 /** Champ avec son icône de couleur ; `manque` (texte) : cadre rouge et message sous le champ ; `bloc` : pas de <label> (groupe de boutons) */
-function Champ({ label, requis, children, className = "", icone: Icone, teinte = "bleu", manque, bloc }) {
+function Champ({ label, requis, children, className = "", icone, teinte = "bleu", manque, bloc }) {
   const Balise = bloc ? "div" : "label";
+  const Icone = icone || iconeDuChamp(label);
   return (
-    <Balise className={`block text-xs font-bold text-slate-600 space-y-1 ${className}`}>
-      <span className="flex items-center gap-1.5 min-w-0">
-        {Icone && <span aria-hidden className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${TEINTES[teinte] || TEINTES.bleu}`}><Icone className="w-3 h-3" /></span>}
+    <Balise className={`block text-xs text-slate-700 space-y-1.5 ${className}`}>
+      <span className="flex items-center gap-1.5 min-w-0 font-black text-[#0B1E45] leading-tight">
+        <span aria-hidden className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${TEINTES[teinte] || TEINTES.bleu}`}><Icone className="w-3 h-3" /></span>
         <span className="min-w-0">{label}{requis && <span className="text-red-600"> *</span>}</span>
       </span>
       {manque ? <div className="rounded-xl ring-2 ring-red-400 ring-offset-2">{children}</div> : children}

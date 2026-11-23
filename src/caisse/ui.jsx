@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import {
   Soup, Route, Fuel, Bus, Wrench, CircleDot, HardHat, BedDouble, Home, FileText, Brush, MoreHorizontal, X,
   Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse, FileDown, Loader2, Handshake,
-  AlertTriangle, BarChart3, LineChart, Wallet, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
+  AlertTriangle, BarChart3, LineChart, Wallet, Calendar, Coins, Hash, Barcode, Store, UserRound, Phone, Smartphone, CreditCard, MessageSquareText, Package, Layers, Tag, PenLine, Gauge, Timer, Percent, Mail, Building2, Clock3, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
 } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
@@ -88,10 +88,48 @@ export function nomsDesRoles(etapeOuRoles, utilisateurs) {
 export const classeSaisie = "px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none";
 export const classeChamp = `w-full ${classeSaisie}`;
 
-export function Champ({ label, requis, children, className = "" }) {
+/**
+ * Icône d'un champ devinée d'après son libellé (v342, demande de David du 23/11/2026 : tous les champs iconés comme la
+ * demande d'achat). L'ordre compte : la première règle qui correspond l'emporte ; à défaut, un crayon.
+ */
+const ICONES_CHAMP = [
+  [/wave|mobile money/i, Smartphone],
+  [/t[ée]l[ée]phone|contact|whatsapp/i, Phone],
+  [/e-?mail|courriel/i, Mail],
+  [/heure|horaire|durée/i, Clock3],
+  [/date|jour|mois|période|échéance|début|\bfin\b|expiration|semaine|année/i, Calendar],
+  [/montant|prix|coût|total|solde|tarif|\(f\)|\bfcfa\b|frais|budget|seuil|reliquat|acompte|somme/i, Coins],
+  [/pourcent|taux|%/i, Percent],
+  [/mode|paiement|règlement|moyen/i, CreditCard],
+  [/fournisseur|prestataire|magasin|boutique|vendeur/i, Store],
+  [/banque|entreprise|société|client|agence/i, Building2],
+  [/immat|camion|engin|véhicule|matériel|plaque/i, Truck],
+  [/compteur|kilom|km\b/i, Gauge],
+  [/site|lieu|localisation|adresse|ville|destination|provenance|trajet|livraison/i, MapPin],
+  [/référence|\bn°|numéro|code|matricule|série|\bbl\b|ticket/i, Hash],
+  [/quantit|nombre|qté|effectif|unité/i, Package],
+  [/famille|catégorie|type|nature|service|poste|fonction|rôle|groupe/i, Layers],
+  [/pièce|article|désignation|libellé|produit|qualité|marque|modèle/i, Tag],
+  [/photo|image|scan/i, Camera],
+  [/nom|personne|chauffeur|bénéficiaire|demandeur|valideur|responsable|agent|salarié|réceptionnaire|maintenancier|superviseur|payé par|qui/i, UserRound],
+  [/motif|raison|observation|note|commentaire|description|précision|justification|objet|message|réponse|question|détail|conclusion|décision/i, MessageSquareText],
+  [/temps|délai/i, Timer],
+];
+export function iconeDuChamp(label) {
+  if (typeof label !== "string") return PenLine;
+  const r = ICONES_CHAMP.find(([x]) => x.test(label));
+  return r ? r[1] : PenLine;
+}
+
+/** Libellé de champ ; icône devinée d'après le libellé (`Icone` pour la choisir, `Icone={false}` pour l'ôter) */
+export function Champ({ label, requis, children, className = "", Icone }) {
+  const I = Icone === false ? null : Icone || iconeDuChamp(label);
   return (
     <label className={`block text-xs text-slate-700 space-y-1.5 ${className}`}>
-      <span className="font-black text-[#0B1E45]">{label}{requis && <span className="text-red-600"> *</span>}</span>
+      <span className="flex items-start gap-1.5 font-black text-[#0B1E45] leading-tight">
+        {I && <I aria-hidden className="w-3.5 h-3.5 shrink-0" />}
+        <span className="min-w-0">{label}{requis && <span className="text-red-600"> *</span>}</span>
+      </span>
       {children}
     </label>
   );
