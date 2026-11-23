@@ -51,7 +51,7 @@ export default function VerrouModule({ session, module, titre, onOuvert, onToast
         {!aUnCode && <ChampCode label="Confirmer le code" valeur={confirmation} onChange={setConfirmation} />}
         {!aUnCode && confirmation && code !== confirmation && <p className="text-xs text-red-700 font-bold">Les deux codes ne sont pas identiques.</p>}
         <button type="submit" disabled={!pret || enCours}
-          className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
+          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md flex items-center justify-center gap-2">
           {enCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />} Ouvrir
         </button>
         <p className="text-xs text-slate-500">Après 5 erreurs, le code est bloqué : la Direction le réinitialise dans Comptes.</p>

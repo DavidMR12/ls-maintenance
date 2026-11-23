@@ -1159,7 +1159,7 @@ function FenetreJustificatif({ d, onToast, onClose }) {
         <Champ label="Photo ou PDF du document" requis><input type="file" accept="image/*,application/pdf" onChange={(e) => setFichier(e.target.files?.[0] || null)} className="block w-full text-sm" /></Champ>
         <Champ label="Note"><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} placeholder="ex. Facture n° 0245 ETS SENE" /></Champ>
       </>}
-      <button disabled={envoi || !ok} onClick={go} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+      <button disabled={envoi || !ok} onClick={go} className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-orange-500 to-ls-orange-400 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-sm">{envoi ? "Envoi…" : "Enregistrer la pièce justificative"}</button>
     </Fenetre>
   );
 }
@@ -1188,13 +1188,22 @@ function FenetreAction({ d, action, onToast, onClose }) {
     if (ok) onClose();
   };
   const motifRequis = ["renvoyer", "refuser", "annuler"].includes(action);
+  // v344 : bouton de confirmation coloré selon l'action (même principe que la Caisse)
+  const BOUTONS = {
+    valider: ["Valider la demande", Check, "from-emerald-600 to-emerald-500"], renvoyer: ["Renvoyer au demandeur", Undo2, "from-ls-orange-500 to-ls-orange-400"],
+    refuser: ["Refuser la demande", X, "from-red-600 to-red-500"], annuler: ["Annuler la demande", Ban, "from-red-600 to-red-500"],
+    reception: ["Enregistrer la réception", PackageCheck, "from-emerald-600 to-emerald-500"], montage: ["Enregistrer le montage", Wrench, "from-ls-blue-800 to-ls-blue-600"],
+    livraison: ["Enregistrer la livraison", Truck, "from-ls-blue-800 to-ls-blue-600"],
+  };
+  const [libBouton, IcBouton, degrade] = BOUTONS[action] || ["Confirmer", Check, "from-ls-blue-800 to-ls-blue-600"];
   return (
-    <Fenetre titre={titres[action]} onClose={onClose}>
+    <Fenetre titre={titres[action]} sous={`${d.id} · ${libelleMateriel(d)} · ${formatF(totalDemande(d))}`} onClose={onClose}>
       <EncadreRefus message={erreur} />
       {action === "reception" && (<>
         {d.lignes.map((l, i) => (l.recue || 0) < l.qte && (
-          <div key={i} className="py-1.5 border-b border-slate-100 text-xs space-y-1">
-            <b>{l.designation}</b> (reste {l.qte - (l.recue || 0)} {l.unite})
+          <div key={i} className="rounded-2xl border border-slate-100 border-l-4 border-l-ls-orange-400 bg-slate-50/60 p-3 text-xs space-y-2">
+            <div className="flex items-center gap-2"><Package aria-hidden className="w-4 h-4 text-ls-orange-600 shrink-0" /><b className="text-[13px] text-[#0B1E45] min-w-0 break-words">{l.designation}</b><span className="ml-auto shrink-0 text-slate-500">reste {l.qte - (l.recue || 0)} {l.unite}</span></div>
+            <div className="grid grid-cols-3 gap-1.5 text-[10.5px] font-bold text-slate-500"><span>Conformes</span><span>Non conformes</span><span>Anomalie</span></div>
             <div className="grid grid-cols-3 gap-1.5">
               <input value={lignes[i].conforme} inputMode="decimal" onChange={(e) => setLignes(lignes.map((x, j) => (j === i ? { ...x, conforme: e.target.value } : x)))} className={classeChamp} placeholder="Conformes" />
               <input value={lignes[i].nonConforme} inputMode="decimal" onChange={(e) => setLignes(lignes.map((x, j) => (j === i ? { ...x, nonConforme: e.target.value } : x)))} className={classeChamp} placeholder="Non conformes" />
@@ -1203,7 +1212,7 @@ function FenetreAction({ d, action, onToast, onClose }) {
           </div>
         ))}
         <Champ label="N° du bon de livraison" requis><input value={bl} onChange={(e) => setBl(e.target.value)} className={classeChamp} /></Champ>
-        <label className="inline-flex px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer mb-2"><Camera className="w-4 h-4 mr-1" /> {photo ? "Photo jointe ✓" : "Photo du colis / BL"}<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { setPhoto(await envoyerPhotoCaisse(await compresserImage(f), "Réception")); } catch (er) { onToast("❌ " + messageErreur(er), "err"); } }} /></label>
+        <label className={`flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-3 py-3 text-sm font-black cursor-pointer ${photo ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-sky-300 bg-sky-50/40 text-ls-blue-700"}`}><Camera className="w-5 h-5" /> {photo ? "Photo jointe ✓" : "Photo du colis / BL"}<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { setPhoto(await envoyerPhotoCaisse(await compresserImage(f), "Réception")); } catch (er) { onToast("❌ " + messageErreur(er), "err"); } }} /></label>
       </>)}
       {action === "montage" && (<>
         <Champ label="Pièce"><Select value={mont.index} onChange={(e) => setMont({ ...mont, index: Number(e.target.value) })} className={classeChamp}>{d.lignes.map((l, i) => (l.recue || 0) > (l.montee || 0) && <option key={i} value={i}>{l.designation} (reçu {l.recue}, monté {l.montee || 0})</option>)}</Select></Champ>
@@ -1231,8 +1240,11 @@ function FenetreAction({ d, action, onToast, onClose }) {
         </div>
       </>)}
       {!["montage", "livraison"].includes(action) && <Champ label={motifRequis ? "Motif" : "Commentaire"} requis={motifRequis}><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} /></Champ>}
-      <button disabled={envoi || (motifRequis && note.trim().length < 4) || (action === "reception" && !bl.trim())} onClick={go}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+      <div className="flex gap-2 pt-1">
+        <button disabled={envoi || (motifRequis && note.trim().length < 4) || (action === "reception" && !bl.trim())} onClick={go}
+          className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gradient-to-r ${degrade} disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md`}>{envoi ? <Loader2 className="w-5 h-5 animate-spin" /> : <IcBouton className="w-5 h-5" />}{envoi ? "Envoi…" : libBouton}</button>
+        <button onClick={onClose} disabled={envoi} className="px-4 py-3 rounded-2xl bg-white border border-slate-200 shadow-sm font-bold text-slate-700 text-sm">Fermer</button>
+      </div>
     </Fenetre>
   );
 }
@@ -1258,7 +1270,7 @@ function FenetreLien({ d, entries, sites, onToast, onClose }) {
       {div.length > 0 && <><p className="text-xs font-bold text-red-800">⚠ {div.join(" ; ")}</p><input value={just} onChange={(e) => setJust(e.target.value)} className={classeChamp} placeholder="Justifier l'écart *" /></>}
       {d.statut !== "brouillon" && <Champ label="Motif de la correction" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
       <button disabled={envoi || !ok} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "lierTicketDemande", { id: d.id, ticketId: t?.id || null, motifSansTicket: t ? null : sans, justificationDivergence: just, motif }, "Lien corrigé")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md">{envoi ? "Envoi…" : "Enregistrer"}</button>
       {choix && <SelecteurTicket entries={entries} sites={sites} immat={d.immat} onClose={() => setChoix(false)} onChoisir={(e) => { setT(e); setChoix(false); }} />}
     </Fenetre>
   );
@@ -1275,11 +1287,11 @@ function FenetreRegularisation({ d, lignes, onToast, onClose }) {
         <div key={x.index} className="border-b border-slate-100 pb-2 space-y-1">
           <b className="text-sm">Ligne {x.index + 1} : {x.designation}</b>
           <input value={x.ref} onChange={(e) => maj(k, { ref: e.target.value })} className={classeChamp} placeholder="Référence fabricant / compatible" />
-          <label className="inline-flex px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"><Camera className="w-4 h-4 mr-1" /> {x.photos.length ? `${x.photos.length} photo(s) ✓` : x.manquePhoto ? "Photo de la pièce *" : "Ajouter une photo"}<input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && photo(k, e.target.files[0])} /></label>
+          <label className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/40 px-3 py-2.5 text-xs font-black text-ls-blue-700 cursor-pointer"><Camera className="w-4 h-4" /> {x.photos.length ? `${x.photos.length} photo(s) ✓` : x.manquePhoto ? "Photo de la pièce *" : "Ajouter une photo"}<input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && photo(k, e.target.files[0])} /></label>
         </div>
       ))}
       <button disabled={envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "regulariserLignesPieces", { id: d.id, lignes: v.map(({ index, ref, photos }) => ({ index, ref, photos })) }, "Régularisation enregistrée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -1297,7 +1309,7 @@ function FenetreTransfert({ dispo, versSite, demande, onToast, onClose }) {
       <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <p className="text-[11px] text-slate-500">Le stock de {dispo.site} diminue, celui de {versSite} augmente ; le mouvement est signé et gardé. Si la quantité suffit, la ligne de la demande n'a plus besoin d'être achetée.</p>
       <button disabled={envoi || !(Number(q) > 0) || Number(q) > dispo.disponible || motif.trim().length < 4} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "transfererStock", { stockId: art.id, versSite, quantite: Number(q), motif, demande }, "Transfert enregistré")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Transférer"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md">{envoi ? "Envoi…" : "Transférer"}</button>
     </Fenetre>
   );
 }
@@ -1311,7 +1323,7 @@ function FenetreEcart({ d, ecart, onToast, onClose }) {
       <Champ label="Décision" requis><Select value={decision} onChange={(e) => setDecision(e.target.value)} className={classeChamp} recherche={false}><option value="">Choisir…</option>{Object.entries(DECISIONS_ECART).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Champ>
       <Champ label="Détail" requis><input value={note} onChange={(e) => setNote(e.target.value)} className={classeChamp} placeholder="ex. avoir n°, renvoi au fournisseur le…" /></Champ>
       <button disabled={envoi || !decision || note.trim().length < 4} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "traiterEcartPieces", { id: d.id, reception: ecart.reception, anomalie: ecart.anomalie, decision, note }, "Écart traité")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -1331,7 +1343,7 @@ function FenetreDefaillance({ d, ligne, montage, onToast, onClose }) {
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.retourFournisseur} onChange={(e) => setV({ ...v, retourFournisseur: e.target.checked })} /> Retour au fournisseur</label>
       <Champ label="Réclamation (n°, échanges)"><input value={v.reclamation} onChange={(e) => setV({ ...v, reclamation: e.target.value })} className={classeChamp} /></Champ>
       <button disabled={envoi || v.description.trim().length < 4} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "declarerDefaillancePiece", { id: d.id, ligne, montage, defaillance: v }, "Défaillance enregistrée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }

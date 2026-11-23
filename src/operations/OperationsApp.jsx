@@ -382,7 +382,7 @@ function FenetreHeure({ titre, libelle, onClose, onValider }) {
     <Fenetre titre={titre} onClose={onClose}>
       <Champ label={libelle} requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!at || envoi} onClick={async () => { setEnvoi(true); if (await onValider(versIso(at))) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Confirmer"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );
 }
@@ -395,7 +395,7 @@ function FenetreDestination({ p, contextes, onClose, onToast }) {
       <Champ label="Motif"><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <p className="text-xs text-slate-500">L'ancien et le nouveau site sont prévenus.</p>
       <button disabled={destination === p.destination} onClick={async () => { if (await lancer(onToast, "modifierPreenregistrement", { id: p.id, destination, motif }, "Destination modifiée")) onClose(); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />Enregistrer</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />Enregistrer</button>
     </Fenetre>
   );
 }
@@ -450,7 +450,7 @@ function ArriveeSans({ u, cfg, personnes, ecriture, onToast, onClose }) {
       <p className="text-[11px] text-slate-500">Confirmez seulement une personne que vous voyez sur le site : un pré-enregistrement ne vaut pas arrivée.</p>
       {exception && <Champ label="Motif (chauffeur non pré-enregistré)" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. monté plus tôt, présence constatée" className={classeChamp} /></Champ>}
       <button disabled={!cle || !site || (chauffeur && motif.trim().length < 4)} onClick={async () => { if (await valider()) onClose(); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />Confirmer l'arrivée</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />Confirmer l'arrivée</button>
     </Fenetre>
   );
 }
@@ -517,7 +517,7 @@ function FenetreDateAffectation({ a, onToast, onClose }) {
       <Champ label="Date et heure réelles d'arrivée" requis><input type="datetime-local" value={at} max={maintenantLocal()} onChange={(e) => setAt(e.target.value)} className={classeChamp} /></Champ>
       <Champ label="Motif" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!at || motif.trim().length < 4 || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "corrigerDateAffectation", { cle: a.cle, at: versIso(at), motif }, "Date corrigée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Corriger"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Corriger"}</button>
     </Fenetre>
   );
 }
@@ -533,7 +533,7 @@ function FenetreSortie({ a, onToast, onClose }) {
       <Champ label="Motif (repos, fin de mission, mutation…)" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>
       <button disabled={!at || motif.trim().length < 3 || envoi}
         onClick={async () => { setEnvoi(true); if (await lancer(onToast, "sortirRessource", { cle: a.cle, at: versIso(at), motif }, "Sortie enregistrée")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Confirmer la sortie"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Confirmer la sortie"}</button>
     </Fenetre>
   );
 }
@@ -623,7 +623,7 @@ function FenetreAffecter({ type, st = false, contexte, u, cfg, personnes, active
       )}
       {transfertPossible && <Champ label="Motif du transfert" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} /></Champ>}
       <button disabled={!cleRessource || (type === "vehicule" && immat.trim().length < 3) || (transfertPossible && motif.trim().length < 4) || (choisiChauffeur && motifChauffeur.trim().length < 4)} onClick={async () => { if (await envoyer(!!transfertPossible)) onClose(); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2">
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md flex items-center justify-center gap-2">
         {transfertPossible ? <><ArrowRightLeft className="w-4 h-4" /> Transférer</> : "Affecter"}
       </button>
     </Fenetre>

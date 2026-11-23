@@ -61,7 +61,7 @@ function FenetreChoix({ incident, mode, conducteurs, onToast, onClose }) {
         <Champ label="Pourquoi le conducteur ne peut pas être déterminé" requis><input value={motif} onChange={(e) => setMotif(e.target.value)} className={classeChamp} placeholder="Ex. camion partagé, aucune preuve" /></Champ>
       )}
       <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "confirmerConducteurIncident", mode === "nd" ? { id: incident.id, statut: "non_determine", motif } : { id: incident.id, matricule }, "Enregistré")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Confirmer"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md shadow-sm flex items-center justify-center gap-2"><Check className="w-4 h-4" />{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );
 }

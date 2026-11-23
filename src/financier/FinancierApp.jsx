@@ -632,7 +632,7 @@ function FenetreAction({ op, action, cfg, onToast, onClose }) {
       {t.piece && <p className="text-xs text-amber-800 mb-1">Photo du chèque déposé (ou du bordereau de dépôt) obligatoire.</p>}
       {action !== "annuler" && <ChampsPieces pieces={pieces} setPieces={(l) => setPieces(l.slice(-1))} onToast={onToast} />}
       <button disabled={!ok || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "changerStatutFin", { id: op.id, action, date, banque, motif, piece: pieces[0] || null }, t.libelle)) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Confirmer"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md">{envoi ? "Envoi…" : "Confirmer"}</button>
     </Fenetre>
   );
 }
@@ -644,7 +644,7 @@ function FenetrePiece({ op, onToast, onClose }) {
     <Fenetre titre="Joindre une pièce" onClose={onClose}>
       <ChampsPieces pieces={pieces} setPieces={(l) => setPieces(l.slice(-1))} onToast={onToast} />
       <button disabled={!pieces.length || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "joindrePieceFin", { id: op.id, piece: pieces[0] }, "Pièce jointe")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md">{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -807,7 +807,7 @@ function RelevesMensuels({ banque, cfg, ops, releves, onToast }) {
         <Fenetre titre={`Relevé de ${libelleMois(joindre.mois)} — ${banque.nom}`} onClose={() => setJoindre(null)}>
           <ChampsPieces pieces={pieces} setPieces={(l) => setPieces(l.slice(-1))} onToast={onToast} />
           <button disabled={!pieces.length || envoi} onClick={async () => { setEnvoi(true); if (await lancer(onToast, "deposerReleveFin", { banque: banque.id, mois: joindre.mois, piece: pieces[0] }, "Relevé enregistré")) setJoindre(null); setEnvoi(false); }}
-            className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{envoi ? "Envoi…" : "Enregistrer le relevé"}</button>
+            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md">{envoi ? "Envoi…" : "Enregistrer le relevé"}</button>
         </Fenetre>
       )}
     </Carte>

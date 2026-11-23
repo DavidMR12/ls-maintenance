@@ -182,7 +182,7 @@ export function TableauDispo({ session, cfgOps, sites, entries, onBack, onToast,
       {!parc.length ? (
         <Carte titre="Parc à initialiser">
           <p className="text-sm text-slate-600 mb-2">Aucun matériel enregistré. Le parc part du registre des engins, chaque matériel à l'état « à confirmer » ; son site est celui de son affectation dans les Opérations.</p>
-          {peutInit && <button disabled={init} onClick={initialiser} className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm">{init ? "Initialisation…" : "Initialiser le parc depuis le registre"}</button>}
+          {peutInit && <button disabled={init} onClick={initialiser} className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md">{init ? "Initialisation…" : "Initialiser le parc depuis le registre"}</button>}
         </Carte>
       ) : (
         <Bandeau>
@@ -369,7 +369,7 @@ function FenetreEtat({ m, onToast, onClose }) {
       </div>
       <button disabled={!etat || (estIndisponible(etat) && motif.trim().length < 3) || envoi}
         onClick={async () => { setEnvoi(true); if (await lancer(onToast, "changerEtatMateriel", { immat: m.immat, etat, motif, at: new Date(heure).toISOString() }, "État enregistré")) onClose(); else setEnvoi(false); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer"}</button>
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer"}</button>
     </Fenetre>
   );
 }
@@ -638,7 +638,7 @@ export function FicheDiagnostic({ entree, onEnregistrer, onAjouterPhoto, onDeman
       </div>)}
       {onDemanderPieces && <button onClick={() => onDemanderPieces(entree)} className="w-full mb-2 py-2.5 rounded-xl bg-purple-700 text-white font-bold text-sm flex items-center justify-center gap-2"><ShoppingCart className="w-4 h-4" />Demande d'achat pour cette {entree.type === "panne" ? "panne" : "intervention"}</button>}
       {entree.type === "panne" && <button disabled={envoi} onClick={async () => { setEnvoi(true); const ok = await onEnregistrer({ ...entree, ...v, diagnostic_a_completer: !diagnosticComplet(v) }); setEnvoi(false); if (ok) onClose(); }}
-        className="w-full py-3 rounded-xl bg-ls-blue-700 disabled:bg-slate-300 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer la fiche"}</button>}
+        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-ls-blue-800 to-ls-blue-600 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none text-white font-black text-sm shadow-md flex items-center justify-center gap-2 shadow-sm">{envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}{envoi ? "Envoi…" : "Enregistrer la fiche"}</button>}
     </Fenetre>
   );
 }

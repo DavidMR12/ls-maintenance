@@ -63,3 +63,7 @@ input, select, textarea {
 .saisie-v341 > section > .ls-label, .saisie-v341 > section > div.justify-between > .ls-label { font-size: 15px; gap: 0.625rem; margin-bottom: 0.75rem; }
 .saisie-v341 > section > .ls-label > .ls-label-pastille, .saisie-v341 > section > div.justify-between > .ls-label > .ls-label-pastille { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; }
 .saisie-v341 > section > .ls-label > .ls-label-pastille > svg, .saisie-v341 > section > div.justify-between > .ls-label > .ls-label-pastille > svg { width: 1.25rem; height: 1.25rem; }
+
+/* v344 : bouton des champs fichier (photos, PDF) au style des boutons de l'application */
+input[type="file"]::file-selector-button { margin-right: 0.75rem; padding: 0.55rem 0.9rem; border-radius: 0.75rem; border: 1px solid #bfdbfe; background: #eff6ff; color: #1e4d8b; font-weight: 800; font-size: 0.8rem; cursor: pointer; }
+input[type="file"]::file-selector-button:hover { background: #dbeafe; }
