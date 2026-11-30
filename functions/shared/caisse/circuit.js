@@ -85,6 +85,22 @@ export function ajouterValidationFinale(d, now) {
 }
 
 /**
+ * Rations déjà envoyées et encore en attente du N1 (demande de la Direction du 30/11/2026) : l'étape N1 en cours
+ * passe à Mme SORO (YTE FATIMAH KPILE, valideur RH). Les validations déjà données restent. Renvoie la demande modifiée, ou null.
+ */
+export const NOM_VALIDEUR_RH = "YTE FATIMAH KPILE";
+export function basculerRationVersRh(d, now) {
+  if (!d || d.type !== "ration" || d.statut !== "attente") return null;
+  const c = d.circuit || [];
+  const i = d.etape || 0;
+  const e = c[i];
+  if (!e || e.fait || e.finale || !(e.niveau === "N1" || (e.roles || []).includes("N1"))) return null;
+  const rh = { label: `Validation RH (${NOM_VALIDEUR_RH})`, roles: ["SUP"], nom: NOM_VALIDEUR_RH, niveau: "RH", strict: true, fait: null };
+  return { ...d, circuit: c.map((x, k) => (k === i ? rh : x)), updatedAt: now,
+    histo: [...(d.histo || []), { at: now, by: { uid: null, nom: "Application" }, action: "Valideur n° 1 des rations : Mme SORO (RH) à la place du N1", note: "Demande de la Direction du 30/11/2026" }] };
+}
+
+/**
  * Circuit complet, figé dans la demande à la création (ou à la ré-soumission).
  * @returns {{ palier: object, etapes: Array<{label, roles, fait: null}> }}
  */

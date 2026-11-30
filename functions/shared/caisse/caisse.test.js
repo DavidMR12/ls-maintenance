@@ -9,7 +9,7 @@ import {
   creerDemande, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler, ErreurMetier,
   ETATS, etatDe, libelleEtat, compteDuMode, compteDe, soldeWaveInsuffisant, libelleMouvement, periodeRaccourci, bornesPeriode,
   filtrerOperations, totauxOperations, peutVoirOperations, doublonsRations, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
-  alerteAchatMaintenance, nettoyerProformas, proformaRetenue, MESSAGE_SANS_PROFORMA, notificationValidation, CIRCUIT_TRANSPORT_RATION, CIRCUIT_RATION,
+  alerteAchatMaintenance, nettoyerProformas, proformaRetenue, MESSAGE_SANS_PROFORMA, notificationValidation, CIRCUIT_TRANSPORT_RATION, CIRCUIT_RATION, basculerRationVersRh,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
   fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, listeSites, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
 } from "./index.js";
@@ -855,6 +855,20 @@ describe("circuit des rations : Mme SORO (RH) → RAF → Direction (Direction, 
     expect(peutVoirDemande(d(), SORO)).toBe(true);
     expect(peutVoirDemande({ ...d(), type: "transport" }, SORO)).toBe(false);
     expect(peutVoirDemande(d(), N1)).toBe(true);
+  });
+  it("rations déjà envoyées : l'étape N1 en cours passe à Mme SORO, le reste ne bouge pas", () => {
+    const ancienne = { ...d(), circuit: [{ label: "Validation N1", roles: ["N1"], niveau: "N1", strict: true, fait: null }, ...d().circuit.slice(1)], etape: 0 };
+    expect(peutValider(ancienne, SORO, cfg)).toBe(false);
+    const x = basculerRationVersRh(ancienne, NOW);
+    expect(x.circuit[0]).toMatchObject({ roles: ["SUP"], nom: "YTE FATIMAH KPILE", niveau: "RH", fait: null });
+    expect(x.circuit.slice(1)).toEqual(ancienne.circuit.slice(1));
+    expect(peutValider(x, SORO, cfg)).toBe(true);
+    expect(peutValider(x, N1, cfg)).toBe(false);
+    expect(notificationValidation(ancienne, x)).toMatchObject({ nom: "YTE FATIMAH KPILE" });
+    expect(basculerRationVersRh(x, NOW)).toBeNull();
+    expect(basculerRationVersRh(valider(ancienne, N1, cfg, { now: NOW }), NOW)).toBeNull(); // N1 déjà donné : chez la RAF
+    expect(basculerRationVersRh({ ...ancienne, type: "transport" }, NOW)).toBeNull();
+    expect(basculerRationVersRh({ ...ancienne, statut: "valide" }, NOW)).toBeNull();
   });
   it("notification : Mme SORO à la création et au renvoi, puis la RAF", () => {
     const c = d();

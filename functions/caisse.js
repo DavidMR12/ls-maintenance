@@ -20,7 +20,7 @@ import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, refuserPaiement, payerAcompte, resteAPayer, acomptesDe, montantSaisi, demanderInfos, repondreInfos, deciderSansRecu, justificatifsEnRetard, texteRetardJustificatif, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
-  validerPersonnel, ajouterPersonne, droitAjoutPersonne, modifierPersonneListe, avecEtat, etatDe, ajouterValidationFinale, decalerJours, JOURS_REPETITION,
+  validerPersonnel, ajouterPersonne, droitAjoutPersonne, modifierPersonneListe, avecEtat, etatDe, ajouterValidationFinale, basculerRationVersRh, decalerJours, JOURS_REPETITION,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   COMPTES, compteDuMode, soldeWaveInsuffisant,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
@@ -448,6 +448,28 @@ async function migrerValidationFinale(request) {
 }
 
 /**
+ * Rations en attente du N1 passées à Mme SORO (valideur RH, demande de la Direction du 30/11/2026), une seule fois :
+ * lancé automatiquement par le premier compte DG qui ouvre la Caisse. Marqueur : caisse_config/migrations.rationsRh
+ */
+async function basculerRationsRh(request) {
+  const u = utilisateurCaisse(request);
+  if (!u.roles.includes("DG")) throw new ErreurCaisse("permission-denied", "Réservé à la Direction.");
+  const snap = await db().collection("demandes").where("type", "==", "ration").where("statut", "==", "attente").get();
+  const now = Date.now();
+  let n = 0;
+  let batch = db().batch();
+  for (const doc of snap.docs) {
+    const d = basculerRationVersRh(doc.data(), now);
+    if (!d) continue;
+    batch.set(doc.ref, avecEtat(d));
+    if (++n % 400 === 0) { await batch.commit(); batch = db().batch(); }
+  }
+  batch.set(db().doc("caisse_config/migrations"), { rationsRh: now }, { merge: true });
+  await batch.commit();
+  return { ok: true, n };
+}
+
+/**
  * Mouvements écrits avant la v57 : compte (tous sur le solde Wave) et résumé de la demande complétés
  * (filtres des opérations journalières, lecture par le N1). Une seule fois : migrations.mouvements
  */
@@ -728,7 +750,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
 
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, refuserPaiementDemande, payerAcompteDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande, joindreJustificatifPdr,
-  recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
+  recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, basculerRationsRh, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel, ajouterPersonne: ajouterPersonneCaisse, modifierPersonne: modifierPersonneCaisse,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites, presencesNourriture,
   receptionnerLotPneus, transfererPneus, retournerPneusAuDepot,

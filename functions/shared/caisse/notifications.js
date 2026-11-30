@@ -52,8 +52,10 @@ export function notificationRepetition(avant, apres, id = "") {
  */
 export function notificationValidation(avant, apres, id = "") {
   if (!apres || apres.statut !== "attente") return null;
-  if (avant && avant.statut === "attente" && avant.etape === apres.etape) return null;
   const e = (apres.circuit || [])[apres.etape];
+  // Même étape : rien, sauf si son valideur nommé a changé (rations passées du N1 à Mme SORO, 30/11/2026)
+  if (avant && avant.statut === "attente" && avant.etape === apres.etape
+    && (avant.circuit?.[avant.etape]?.nom || null) === (e?.nom || null)) return null;
   // Validation finale SOULAMA : M. et Mme SOULAMA sont prévenus pour toutes les demandes
   if (!e || (!TYPES_NOTIFIES.includes(apres.type) && !e.finale && !e.hse)) return null;
   // Étape décidée dans le module Maintenance (demande de pièces) : la Maintenance prévient elle-même le valideur
