@@ -91,6 +91,8 @@ service cloud.firestore {
       allow read: if (membreCaisse() && roleC() in ['DG', 'RAF', 'CAISSE', 'TECH', 'OPS'])
         || (membreCaisse() && resource.data.demandeur.uid == request.auth.uid)
         || (membreCaisse() && roleC() == 'N1' && resource.data.type in ['ration', 'transport', 'route', 'prestation'])
+        // Valideur n° 1 des rations (Mme SORO, 30/11/2026) : toutes les demandes de ration
+        || (membreCaisse() && request.auth.token.get('name', '') == 'YTE FATIMAH KPILE' && resource.data.type in ['ration'])
         || (membreCaisse() && resource.data.get('service', '') == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []))
         || (membreCaisse() && resource.data.get('service', '') == 'HSE' && get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data.get('nom', '') == 'ANKRA KOMET YVES EMMANUEL');
       allow write: if false;

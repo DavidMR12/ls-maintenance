@@ -54,6 +54,11 @@ export const onDemandeCaisseEcrite = onDocumentWritten(
       const uids = comptes.docs
         .filter((c) => c.data().actif !== false && (!n.nom || nomCle(c.data().nom) === nomCle(n.nom)))
         .map((c) => c.id);
+      // Étape nominative (valideur RH des rations, 30/11/2026) : la personne est prévenue même si son rôle Caisse a changé
+      if (n.nom) {
+        const parNom = await db.collection("utilisateurs").where("nom", "==", n.nom).get();
+        parNom.docs.filter((c) => c.data().actif !== false && !uids.includes(c.id)).forEach((c) => uids.push(c.id));
+      }
       await envoyer(db, uids, n);
     }
 

@@ -19,7 +19,7 @@ import {
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
   groupeAffichage, actionAttendue, classerParPriorite, titresGroupes, peutValider, peutValiderPdrEnCaisse, fournisseurManquant, infosEnAttente, peutRepondreInfos, sansRecuEnAttente,
   estDemandeMaintenance, estRepriseMaintenance, alerteAchatMaintenance, TEXTE_ALERTE_MAINTENANCE, COULEUR_ALERTE_MAINTENANCE,
-  voitToutesLesDemandes, TYPES_N1, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, montantPaye, resteAPayer, acomptesDe,
+  voitToutesLesDemandes, TYPES_N1, estValideurRations, TYPES_VALIDEUR_RATIONS, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, montantPaye, resteAPayer, acomptesDe,
   droitAjoutPersonne, chauffeursDemande, libelleConcernes,
 } from "../../functions/shared/caisse/index.js";
 import MonCodeCaisse from "./CodeCaisse";
@@ -68,7 +68,9 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   }), [session.uid, session.nom, session.roleCaisse, session.support, profil?.payeur, profil?.codeCaisse]);
   // Ce que la personne peut lire (point 9) : tout, ou ses demandes (+ transport et ration pour le N1)
   const tout = voitToutesLesDemandes(utilisateur);
-  const estN1 = utilisateur.roles.includes("N1");
+  // Types suivis hors de ses demandes : transport et rations pour le N1 ; rations pour le valideur RH (Mme SORO, 30/11/2026)
+  const typesSuivis = utilisateur.roles.includes("N1") ? TYPES_N1 : estValideurRations(utilisateur) ? TYPES_VALIDEUR_RATIONS : null;
+  const estN1 = !!typesSuivis;
 
   // Soldes : RAF, DG, caisse (et support) — les règles Firestore refusent les autres. `solde` = compte Wave
   const voitSolde = peutVoirSolde(utilisateur);
@@ -95,7 +97,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const [mes, setMes] = useState(null);
   useEffect(() => {
     if (tout) return suivreDemandesEnAttente(setEnAttente, setErreurLecture);
-    if (estN1) return suivreDemandesTypesEnAttente(TYPES_N1, setEnAttente, setErreurLecture);
+    if (estN1) return suivreDemandesTypesEnAttente(typesSuivis, setEnAttente, setErreurLecture);
     setEnAttente([]);
     return undefined;
   }, [tout, estN1]);
@@ -128,7 +130,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   useEffect(() => {
     setDuMois(null);
     if (tout) return suivreDemandesDuMois(mois, setDuMois, setErreurLecture);
-    if (estN1) return suivreDemandesTypesDuMois(TYPES_N1, mois, setDuMois, setErreurLecture);
+    if (estN1) return suivreDemandesTypesDuMois(typesSuivis, mois, setDuMois, setErreurLecture);
     setDuMois([]);
     return undefined;
   }, [mois, tout, estN1]);
@@ -156,7 +158,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   useEffect(() => {
     setDansPlage([]);
     if (!plage || (!tout && !estN1)) return undefined;
-    return suivreDemandesParPlage(plage, filtre.dm.champ, tout ? null : TYPES_N1, setDansPlage, setErreurLecture);
+    return suivreDemandesParPlage(plage, filtre.dm.champ, tout ? null : typesSuivis, setDansPlage, setErreurLecture);
   }, [plage?.de, plage?.a, filtre.dm.champ, tout, estN1]);
 
   const toutes = useMemo(() => {

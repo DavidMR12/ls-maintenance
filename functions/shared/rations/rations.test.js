@@ -73,9 +73,10 @@ describe("demande de caisse du lot", () => {
   const lot = { id: "L1", num: "LS-2611-001", site: "Tongon", du: "2026-11-03", au: "2026-11-04",
     lignes: [{ date: "2026-11-03", nom: "A", poste: "Chauffeur", engin: "1791LR01", montant: 5000 }, { date: "2026-11-03", nom: "B", poste: "Chauffeur", engin: "Pas de camion", montant: 2500 }] };
   const d = demandeDuLot(lot, { config, now: Date.UTC(2026, 10, 5), demandeur: { uid: "s", nom: "Superviseur" }, mode: "Espèces" });
-  it("type ration, circuit N1 puis RAF puis validation finale, argent au superviseur", () => {
+  it("type ration, circuit RH (Mme SORO) puis RAF puis validation finale, argent au superviseur", () => {
     expect(d).toMatchObject({ type: "ration", site: "Tongon", montant: 7500, total: 7500, benef: "Superviseur", statut: "attente", camions: ["1791LR01"] });
-    expect(d.circuit.map((e) => e.roles[0])).toEqual(["N1", "RAF", "DG"]);
+    expect(d.circuit.map((e) => e.roles[0])).toEqual(["SUP", "RAF", "DG"]);
+    expect(d.circuit[0].nom).toBe("YTE FATIMAH KPILE");
     expect(d.circuit.at(-1).finale).toBe(true);
     expect(d.objet).toContain("Rations Tongon");
   });

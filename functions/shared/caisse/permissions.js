@@ -17,12 +17,18 @@ export const rolesEtape = (e) => {
   return e?.niveau === "N1" && !r.includes("N1") ? [...r, "N1"] : r;
 };
 
+/** Valideur n° 1 des rations (Mme SORO, demande de la Direction du 30/11/2026), reconnu par son nom quel que soit son rôle Caisse */
+export const NOM_VALIDEUR_RATIONS = "YTE FATIMAH KPILE";
+export const TYPES_VALIDEUR_RATIONS = ["ration"];
+export const estValideurRations = (u) => nomCle(u?.nom) === nomCle(NOM_VALIDEUR_RATIONS);
+
 /** Voit toutes les demandes (listes, recherches, exports) */
 export const voitToutesLesDemandes = (u) => ROLES_VOIENT_TOUT.some((r) => a(u, r));
 
 /** Une demande précise est-elle visible ? Les siennes, celles de transport et ration pour le N1, tout pour les autres. */
 export function peutVoirDemande(d, u) {
-  return voitToutesLesDemandes(u) || estDemandeur(d, u) || (a(u, "N1") && TYPES_N1.includes(d?.type));
+  return voitToutesLesDemandes(u) || estDemandeur(d, u) || (a(u, "N1") && TYPES_N1.includes(d?.type))
+    || (estValideurRations(u) && TYPES_VALIDEUR_RATIONS.includes(d?.type));
 }
 
 /** Rôles qui peuvent être habilités à payer : la caisse, et la RAF qui la supplée (décision du 12/10/2026) */
@@ -89,6 +95,8 @@ export function peutValiderEtape(d, u, config) {
   const parRole = rolesEtape(e).some((r) => a(u, r));
   // Ancienne première étape des salaires (Caisse, KONE TILOKENI) : Mme Koné ne valide plus, la RAF la supplée
   if (e.nom && (e.roles || []).includes("CAISSE")) return a(u, "RAF");
+  // Étape RH des rations : la personne nommée, quel que soit son rôle Caisse (pas le compte support)
+  if (e.nom && e.niveau === "RH") return u?.support !== true && nomCle(u?.nom) === nomCle(e.nom);
   if (e.nom) return parRole && nomCle(u?.nom) === nomCle(e.nom); // étape réservée à une personne
   if (e.strict) return parRole; // ordre hiérarchique strict : pas de validation « partout »
   return parRole || (!!config.dgPartout && a(u, "DG"));

@@ -12,10 +12,15 @@ export const CIRCUIT_SALAIRE = [{ role: "RAF" }, { role: "DG" }];
 export const CIRCUIT_TRANSPORT_RATION = [{ role: "N1", niveau: "N1" }, { role: "RAF" }, { role: "DG" }];
 // Frais de route (demande du SAF du 26/10/2026) : même premier valideur N1 (TRAORE IBRAHIMA)
 // Prestations de service (David, 10/11/2026) : TRAORE IBRAHIMA (responsable opérations, N1) puis la RAF, plus Boris en 1er valideur
-const TYPES_CIRCUIT_N1 = ["ration", "transport", "route", "prestation"];
+// Rations (demande de la Direction du 30/11/2026) : Mme SORO (YTE FATIMAH KPILE, responsable RH, qui tient le planning
+// des chauffeurs) est le valideur n° 1 de toutes les demandes de paiement de ration, à la place du N1 ; puis RAF, puis Direction.
+export const VALIDEUR_RH_RATIONS = "YTE FATIMAH KPILE";
+export const CIRCUIT_RATION = [{ role: "SUP", nom: VALIDEUR_RH_RATIONS, niveau: "RH" }, { role: "RAF" }, { role: "DG" }];
+const TYPES_CIRCUIT_N1 = ["transport", "route", "prestation"];
 /** Circuit imposé d'un type (ou rien) */
 // Transport / ration du personnel administratif (demande du SAF du 13/10/2026) : RAF puis Direction, sans le N1
 const circuitImpose = (k) => (k === "salaire" || k === "transport_admin" ? CIRCUIT_SALAIRE
+  : k === "ration" ? CIRCUIT_RATION
   : TYPES_CIRCUIT_N1.includes(k) ? CIRCUIT_TRANSPORT_RATION : null);
 
 const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques", "postesRation", "postesHse", "destinatairesRepetition"];

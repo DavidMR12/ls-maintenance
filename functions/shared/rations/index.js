@@ -120,7 +120,7 @@ export function avancerException(e, action, u, { now, par, motif = "" }) {
 }
 
 // ---------------------------------------------------------------- Demande de caisse du lot (CAI-01)
-/** Demande de type ration ; elle suit le circuit de la Caisse : N1 (Opérations), RAF (Finance), validation finale */
+/** Demande de type ration ; elle suit le circuit de la Caisse : RH (Mme SORO, depuis le 30/11/2026), RAF (Finance), validation finale */
 export function demandeDuLot(lot, { config, now, demandeur, mode, wave = "" }) {
   const lignes = lot.lignes.map((l) => nettoyerLigne({ date: l.date, benef: l.nom, poste: l.poste, engin: l.engin, mt: l.montant }, "ration"));
   const { montant, frais, total } = calculerTotaux(lignes, mode, config.fraisPct);

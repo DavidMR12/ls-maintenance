@@ -9,7 +9,7 @@ import {
   creerDemande, valider, refuser, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler, ErreurMetier,
   ETATS, etatDe, libelleEtat, compteDuMode, compteDe, soldeWaveInsuffisant, libelleMouvement, periodeRaccourci, bornesPeriode,
   filtrerOperations, totauxOperations, peutVoirOperations, doublonsRations, FILTRE_DATE_VIDE, plageDuFiltre, filtreActif, filtrerParDateEtMontant, resumeFiltre, niveauAttendu, justificatifsManquants, groupePriorite, classerParPriorite, avecEtat, CONSTANTES,
-  alerteAchatMaintenance, nettoyerProformas, proformaRetenue, MESSAGE_SANS_PROFORMA, notificationValidation, CIRCUIT_TRANSPORT_RATION,
+  alerteAchatMaintenance, nettoyerProformas, proformaRetenue, MESSAGE_SANS_PROFORMA, notificationValidation, CIRCUIT_TRANSPORT_RATION, CIRCUIT_RATION,
   formaterNumero, cleCompteur, decalerMois, fusionnerConfig, validerConfig, nettoyerBeneficiaires, validerPersonnel,
   fournisseurManquant, POUR_STOCK, exigePhotoArticles, listeCamions, nettoyerCamions, listeSites, lireSaisieRapide, nettoyerGroupe, peutVoirSolde, soldeBas, montantMouvement, SEUIL_SOLDE_DEFAUT,
 } from "./index.js";
@@ -795,14 +795,14 @@ describe("proformas des demandes de maintenance (point 3)", () => {
   });
 });
 
-describe("circuit transport et ration : N1 TRAORE IBRAHIMA → RAF → Direction (point 7)", () => {
+describe("circuit transport : N1 TRAORE IBRAHIMA → RAF → Direction (point 7)", () => {
   const cfg = fusionnerConfig(null);
   const N1 = { uid: "n1", nom: "TRAORE IBRAHIMA", roles: ["N1"] };
   const KAMARA = { uid: "k", nom: "KAMARA JAMES IBRAHIM", roles: ["OPS"] };
-  const d = (o = {}) => creerDemande(form(o), SUP, cfg, { now: NOW, num: "LS-2610-009", photos: [PHOTO] });
-  it("rations et transport du personnel : trois niveaux, quel que soit le montant", () => {
+  const GROUPE = [{ lib: "Tongon → Abidjan", nom: "KOUAME YAO", wave: "0700000001", montant: 900000 }];
+  const d = (o = {}) => creerDemande(form({ type: "transport", groupe: GROUPE, ...o }), SUP, cfg, { now: NOW, num: "LS-2610-009", photos: [PHOTO] });
+  it("transport du personnel : trois niveaux, quel que soit le montant", () => {
     expect(d().circuit.map((e) => e.label)).toEqual(["Validation N1", "Validation RAF", "Validation finale M. ou Mme SOULAMA"]);
-    expect(d({ type: "transport", groupe: [{ lib: "Tongon → Abidjan", nom: "KOUAME YAO", wave: "0700000001", montant: 900000 }] }).circuit).toHaveLength(3);
     expect(libelleEtat(d())).toBe("En attente de validation – N1");
     expect(validerConfig({ ...CONFIG_DEFAUT }).config.types.find((t) => t.k === "transport").circuit).toEqual(CIRCUIT_TRANSPORT_RATION);
   });
@@ -818,28 +818,51 @@ describe("circuit transport et ration : N1 TRAORE IBRAHIMA → RAF → Direction
     x = valider(x, DG, cfg, { now: NOW });
     expect(libelleEtat(x)).toBe("Validée – à payer");
   });
-  it("rejet à n'importe quel niveau : motif obligatoire ; corrigée, elle repart du niveau 1", () => {
-    const x = valider(d(), N1, cfg, { now: NOW });
+  it("les autres types gardent leur circuit", () => {
+    expect(d({ type: "carburant", groupe: undefined, lignes: [{ lib: "Gasoil", mt: 5000 }] }).circuit.some((e) => e.niveau && !e.finale)).toBe(false);
+  });
+});
+
+describe("circuit des rations : Mme SORO (RH) → RAF → Direction (Direction, 30/11/2026)", () => {
+  const cfg = fusionnerConfig(null);
+  const SORO = { uid: "soro", nom: "YTE FATIMAH KPILE", roles: ["SUP"] };
+  const N1 = { uid: "n1", nom: "TRAORE IBRAHIMA", roles: ["N1"] };
+  const d = (o = {}) => creerDemande(form(o), SUP, cfg, { now: NOW, num: "LS-2611-009", photos: [PHOTO] });
+  it("trois niveaux, Mme SORO en premier, quel que soit le montant", () => {
+    expect(d().circuit.map((e) => e.label)).toEqual(["Validation RH (YTE FATIMAH KPILE)", "Validation RAF", "Validation finale M. ou Mme SOULAMA"]);
+    expect(libelleEtat(d())).toBe("En attente de validation – RH");
+    expect(validerConfig({ ...CONFIG_DEFAUT }).config.types.find((t) => t.k === "ration").circuit).toEqual(CIRCUIT_RATION);
+  });
+  it("seule Mme SORO valide le niveau 1 (pas le N1, ni la RAF, ni la Direction, ni le support), même avec un autre rôle Caisse", () => {
+    for (const u of [N1, RAF, DG, SUP, { ...SORO, support: true }]) expect(peutValider(d(), u, cfg)).toBe(false);
+    expect(peutValider(d(), SORO, cfg)).toBe(true);
+    expect(peutValider(d(), { ...SORO, roles: ["HSE"] }, cfg)).toBe(true);
+    let x = valider(d(), SORO, cfg, { now: NOW });
+    expect(libelleEtat(x)).toBe("En attente de validation – RAF");
+    expect(peutValider(x, SORO, cfg)).toBe(false);
+    x = valider(valider(x, RAF, cfg, { now: NOW }), DG, cfg, { now: NOW });
+    expect(libelleEtat(x)).toBe("Validée – à payer");
+  });
+  it("rejet : motif obligatoire ; corrigée, elle repart chez Mme SORO", () => {
+    const x = valider(d(), SORO, cfg, { now: NOW });
     expect(() => refuser(x, RAF, cfg, { now: NOW, motif: "" })).toThrow(/motif/);
-    const r = refuser(x, RAF, cfg, { now: NOW, motif: "Barème non respecté" });
-    expect(libelleEtat(r)).toBe("Rejetée");
+    const r = refuser(x, RAF, cfg, { now: NOW, motif: "Absent du planning" });
     const m = modifier(r, form(), SUP, cfg, { now: NOW });
     expect(m.etape).toBe(0);
-    expect(niveauAttendu(m)).toBe("N1");
+    expect(niveauAttendu(m)).toBe("RH");
   });
-  it("les autres types gardent leur circuit", () => {
-    expect(d({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }).circuit.some((e) => e.niveau && !e.finale)).toBe(false);
+  it("Mme SORO voit toutes les rations, pas les autres demandes", () => {
+    expect(peutVoirDemande(d(), SORO)).toBe(true);
+    expect(peutVoirDemande({ ...d(), type: "transport" }, SORO)).toBe(false);
+    expect(peutVoirDemande(d(), N1)).toBe(true);
   });
-  it("notification au valideur suivant : création, validation, renvoi ; rien pour les autres types", () => {
+  it("notification : Mme SORO à la création et au renvoi, puis la RAF", () => {
     const c = d();
-    expect(notificationValidation(undefined, c)).toMatchObject({ roles: ["N1"], nom: null });
-    const v1 = valider(c, N1, cfg, { now: NOW });
+    expect(notificationValidation(undefined, c)).toMatchObject({ roles: ["SUP"], nom: "YTE FATIMAH KPILE" });
+    const v1 = valider(c, SORO, cfg, { now: NOW });
     expect(notificationValidation(c, v1).roles).toEqual(["RAF"]);
-    expect(notificationValidation(v1, { ...v1, histo: [] })).toBeNull();
-    const fin = valider(valider(v1, RAF, cfg, { now: NOW }), DG, cfg, { now: NOW });
-    expect(notificationValidation(v1, fin)).toBeNull();
-    const r = refuser(v1, RAF, cfg, { now: NOW, motif: "Barème non respecté" });
-    expect(notificationValidation(r, modifier(r, form(), SUP, cfg, { now: NOW })).roles).toEqual(["N1"]);
+    const r = refuser(v1, RAF, cfg, { now: NOW, motif: "Absent du planning" });
+    expect(notificationValidation(r, modifier(r, form(), SUP, cfg, { now: NOW })).nom).toBe("YTE FATIMAH KPILE");
     expect(notificationValidation(undefined, d({ type: "carburant", lignes: [{ lib: "Gasoil", mt: 5000 }] }))).toBeNull();
   });
 });
