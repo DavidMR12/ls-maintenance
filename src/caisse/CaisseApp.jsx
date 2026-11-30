@@ -633,21 +633,16 @@ function ListeDemandes({ config, utilisateur, utilisateurs, toutes, mois, setMoi
           })}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div className="relative min-w-0">
-          <MapPin className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#0B1E45] pointer-events-none z-10" />
-          <Select value={filtre.site} onChange={(e) => setFiltre((f) => ({ ...f, site: e.target.value }))} className={`${classeChamp} pl-9 rounded-2xl`} aria-label="Site">
+          {/* v368 : icône dans la liste (alignée avec le texte) */}
+          <Select icone={MapPin} value={filtre.site} onChange={(e) => setFiltre((f) => ({ ...f, site: e.target.value }))} className={`${classeChamp} px-3 rounded-2xl text-sm`} aria-label="Site">
             <option value="">Tous les sites</option>
             {config.sites.map((s) => <option key={s}>{s}</option>)}
           </Select>
-          </div>
           {/* Service : « Maintenance » regroupe aussi les achats repris automatiquement du module Maintenance */}
-          <div className="relative min-w-0">
-          <Layers className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#0B1E45] pointer-events-none z-10" />
-          <Select value={filtre.service || ""} onChange={(e) => setFiltre((f) => ({ ...f, service: e.target.value }))} className={`${classeChamp} pl-9 rounded-2xl`} aria-label="Service">
+          <Select icone={Layers} value={filtre.service || ""} onChange={(e) => setFiltre((f) => ({ ...f, service: e.target.value }))} className={`${classeChamp} px-3 rounded-2xl text-sm`} aria-label="Service">
             <option value="">Tous les services</option>
             {(config.services || []).map((x) => <option key={x.nom}>{x.nom}</option>)}
           </Select>
-          </div>
         </div>
         <FiltresDateMontant dm={filtre.dm} paye={filtre.statut === "paye" || filtre.statut === "paye_attente"}
           onChange={(dm) => setFiltre((f) => ({ ...f, dm }))}

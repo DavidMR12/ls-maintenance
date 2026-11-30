@@ -6,7 +6,7 @@
 // onChange reçoit { target: { value } } comme un <select>.
 // =============================================================
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Search, X, Check, Truck } from "lucide-react";
+import { ChevronDown, Search, X, Check, Truck, MapPin, Layers, Wrench, HardHat, Building2, Calculator, ListFilter } from "lucide-react";
 import { correspondRecherche } from "../functions/shared/caisse/outils.js";
 
 export const SEUIL_RECHERCHE = 5;
@@ -27,17 +27,17 @@ export function lireOptions(children) {
   return res;
 }
 
-export default function Select({ value, onChange, children, className = "", disabled, recherche, ...reste }) {
+export default function Select({ value, onChange, children, className = "", disabled, recherche, icone, ...reste }) {
   const options = useMemo(() => lireOptions(children), [children]);
   const choix = options.filter((o) => o.valeur !== "");
   // Sécurité : aucune option lisible → liste native ; une liste réduite à « Tous… » garde le même menu (v347)
   if (!options.length) return <select value={value} onChange={onChange} className={className} disabled={disabled} {...reste}>{children}</select>;
   // 09/11/2026 (demande de David) : les petites listes ont le même menu, sans champ de recherche
   const avecRecherche = recherche === true || (recherche !== false && choix.length > SEUIL_RECHERCHE);
-  return <ListeRecherche value={value} onChange={onChange} options={options} className={className} disabled={disabled} etiquette={reste["aria-label"]} id={reste.id} avecRecherche={avecRecherche} />;
+  return <ListeRecherche value={value} onChange={onChange} options={options} className={className} disabled={disabled} etiquette={reste["aria-label"]} id={reste.id} avecRecherche={avecRecherche} Icone={icone} />;
 }
 
-function ListeRecherche({ value, onChange, options, className, disabled, etiquette, id, avecRecherche = true }) {
+function ListeRecherche({ value, onChange, options, className, disabled, etiquette, id, avecRecherche = true, Icone }) {
   const [aDroite, setADroite] = useState(false);
   const [ouvert, setOuvert] = useState(false);
   const [q, setQ] = useState("");
@@ -55,7 +55,7 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
     document.addEventListener("touchstart", fermer);
     // Menu aligné à droite s'il dépasserait de l'écran (liste dans la colonne de droite sur téléphone)
     const r = boite.current?.getBoundingClientRect();
-    setADroite(!!r && r.left + Math.max(r.width, avecRecherche ? 256 : 192) > window.innerWidth - 8);
+    setADroite(!!r && r.left + Math.max(r.width, avecRecherche ? 256 : 232) > window.innerWidth - 8);
     setTimeout(() => (avecRecherche ? champ.current : liste.current)?.focus(), 0);
     return () => { document.removeEventListener("mousedown", fermer); document.removeEventListener("touchstart", fermer); };
   }, [ouvert]);
@@ -74,22 +74,34 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
   let groupe = null;
   // Habillage du 09/11/2026 (demande de David : listes « trop simples ») : personnes avec initiales, engins avec icône,
   // détail (poste, marque…) en sous-titre, élément choisi coché. La recherche et les valeurs ne changent pas.
-  const genre = useMemo(() => genreListe(options), [options]);
+  const genre = useMemo(() => genreListe(options, etiquette), [options, etiquette]);
   const valeurChoisie = String(value ?? "");
   return (
-    <div ref={boite} className="relative min-w-0">
+    <div ref={boite} className={`relative min-w-0 ${Icone ? "h-full" : ""}`}>
       <button type="button" id={id} disabled={disabled} aria-label={etiquette} aria-haspopup="listbox" aria-expanded={ouvert}
         onClick={() => setOuvert((o) => !o)}
-        className={`${className} w-full flex items-center justify-between gap-1 text-left disabled:opacity-50`}>
-        <span className={`mot-entier ${choisi && choisi.valeur !== "" ? "" : "opacity-60"}`}>{choisi?.libelle || vide?.libelle || "Choisir…"}</span>
+        className={`${className} w-full flex items-center justify-between gap-1 text-left disabled:opacity-50 ${Icone ? "h-full" : ""}`}>
+        {/* v368 : icône dans le bouton (centrée avec le texte, même si la case voisine est plus haute) */}
+        {Icone && <Icone aria-hidden className="w-4 h-4 shrink-0 text-[#0B1E45] mr-1" />}
+        <span className={`mot-entier flex-1 min-w-0 ${choisi && choisi.valeur !== "" ? "" : "opacity-60"}`}>{choisi?.libelle || vide?.libelle || "Choisir…"}</span>
         <ChevronDown className={`w-4 h-4 shrink-0 opacity-70 transition-transform ${ouvert ? "rotate-180" : ""}`} />
       </button>
       {ouvert && (
-        <div className={`absolute ${aDroite ? "right-0" : "left-0"} z-50 mt-1.5 w-full ${avecRecherche ? "min-w-[16rem]" : "min-w-[12rem]"} rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-black/5 overflow-hidden`}>
+        <div className={`absolute ${aDroite ? "right-0" : "left-0"} z-50 mt-1.5 w-full ${avecRecherche ? "min-w-[16rem]" : "min-w-[14.5rem]"} max-w-[calc(100vw-1.5rem)] rounded-3xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-black/5 overflow-hidden`}>
+          {/* v368 (David : liste « trop simple ») : en-tête en dégradé avec l'objet de la liste et le nombre de choix */}
+          <div className="bg-gradient-to-r from-[#0B1E45] to-ls-blue-600 text-white px-3.5 py-2.5 flex items-center gap-2.5">
+            <span aria-hidden className="w-8 h-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+              {React.createElement(Icone || ICONES_GENRE[genre] || ListFilter, { className: "w-4 h-4 text-ls-orange-300" })}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-black leading-tight mot-entier">{etiquette ? `Choisir : ${etiquette.toLowerCase()}` : "Choisir dans la liste"}</span>
+              <span className="block text-[11px] text-white/75 font-chiffres">{options.filter((o) => o.valeur !== "").length} choix</span>
+            </span>
+          </div>
           {avecRecherche && <div className="p-2.5 border-b border-slate-100 bg-slate-50/80">
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input ref={champ} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={clavier} placeholder="Rechercher (nom, immatriculation…)"
+              <input ref={champ} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={clavier} placeholder={etiquette ? `Rechercher : ${etiquette.toLowerCase()}` : "Rechercher (nom, immatriculation…)"}
                 className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-ls-blue-200 focus:border-ls-blue-400" aria-label="Rechercher dans la liste" />
               {q && <button type="button" onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center" aria-label="Effacer"><X className="w-3.5 h-3.5" /></button>}
             </div>
@@ -97,9 +109,11 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
           </div>}
           <ul ref={liste} tabIndex={-1} onKeyDown={avecRecherche ? undefined : clavier} role="listbox" className="max-h-72 overflow-y-auto p-1.5 text-sm font-normal focus:outline-none">
             {vide && (
-              <li><button type="button" onClick={() => prendre(vide)} className="w-full text-left px-2.5 py-2 rounded-xl text-slate-500 italic hover:bg-slate-50 flex items-center gap-2.5">
-                {genre && <span className="w-8 h-8 rounded-full border-2 border-dashed border-slate-300 shrink-0" />}{vide.libelle}
-                {valeurChoisie === "" && <Check className="w-4 h-4 text-ls-blue-700 shrink-0 ml-auto not-italic" />}
+              <li className="pb-1 mb-1 border-b border-dashed border-slate-200"><button type="button" onClick={() => prendre(vide)}
+                className={`w-full text-left px-2.5 py-2 rounded-2xl flex items-center gap-2.5 transition-colors ${valeurChoisie === "" ? "bg-gradient-to-r from-ls-blue-50 to-white ring-1 ring-ls-blue-200 text-ls-blue-800 font-black" : "text-slate-600 font-semibold hover:bg-slate-50"}`}>
+                <span aria-hidden className="w-8 h-8 rounded-full border-2 border-dashed border-slate-300 bg-white flex items-center justify-center shrink-0"><Layers className="w-3.5 h-3.5 text-slate-400" /></span>
+                <span className="flex-1 mot-entier">{vide.libelle}</span>
+                {valeurChoisie === "" && <span aria-hidden className="w-5 h-5 rounded-full bg-gradient-to-br from-ls-blue-600 to-ls-blue-800 flex items-center justify-center shrink-0"><Check className="w-3 h-3 text-white" /></span>}
               </button></li>
             )}
             {visibles.map((o, i) => {
@@ -111,14 +125,16 @@ function ListeRecherche({ value, onChange, options, className, disabled, etiquet
                   {titre && <li className="sticky -top-1.5 z-10 bg-white/95 backdrop-blur px-2.5 pt-2.5 pb-1 text-[10.5px] font-black text-ls-blue-700 flex items-center gap-1.5"><span aria-hidden className="w-1 h-3 rounded-full bg-ls-orange-500" />{titre}</li>}
                   <li role="option" aria-selected={pris}>
                     <button type="button" disabled={o.desactive} onMouseEnter={() => setActif(i)} onClick={() => prendre(o)}
-                      className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-2.5 disabled:opacity-40 transition-colors ${pris ? "bg-ls-blue-50 ring-1 ring-ls-blue-200" : i === actif ? "bg-slate-100" : ""}`}>
+                      className={`w-full text-left px-2.5 py-2 rounded-2xl flex items-center gap-2.5 disabled:opacity-40 transition-colors ${pris ? "bg-gradient-to-r from-ls-blue-50 to-white ring-1 ring-ls-blue-200" : i === actif ? "bg-slate-100" : ""}`}>
                       {genre === "personne" && <span aria-hidden className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${teinte(principal)}`}>{initiales(principal)}</span>}
                       {genre === "engin" && <span aria-hidden className="w-8 h-8 rounded-xl bg-ls-blue-50 text-ls-blue-700 flex items-center justify-center shrink-0"><Truck className="w-4 h-4" /></span>}
+                      {/* v368 : sites, services et autres listes courtes ont aussi leur pastille de couleur */}
+                      {(genre === "site" || genre === "service" || genre === "simple") && <PastilleOption genre={genre} texte={principal} />}
                       <span className="min-w-0 flex-1">
                         <span className={`block mot-entier ${pris ? "font-black text-ls-blue-800" : "font-semibold text-slate-900"} ${genre === "engin" ? "font-mono" : ""}`}>{principal}</span>
                         {detail && <span className="block mot-entier text-xs text-slate-500">{adoucir(detail)}</span>}
                       </span>
-                      {pris && <Check className="w-4 h-4 text-ls-blue-700 shrink-0" />}
+                      {pris && <span aria-hidden className="w-5 h-5 rounded-full bg-gradient-to-br from-ls-blue-600 to-ls-blue-800 flex items-center justify-center shrink-0"><Check className="w-3 h-3 text-white" /></span>}
                     </button>
                   </li>
                 </React.Fragment>
@@ -159,15 +175,26 @@ function adoucir(t) {
 }
 const estPlaque = (t) => /\d/.test(t) && /^[A-Z0-9][A-Z0-9 -]{3,14}$/i.test(t.trim()) && !/\s{2}/.test(t);
 const estPersonne = (t) => /^[A-Za-zÀ-ÿ'’.-]+(\s+[A-Za-zÀ-ÿ'’.-]+)+$/.test(t.trim()) && t.trim().length <= 48;
-/** Genre de la liste : « personne » ou « engin » si la plupart des éléments le sont, sinon rien (pas d'icône) */
-function genreListe(options) {
+/** Genre de la liste : personne, engin, site, service ; « simple » pour une liste courte (pastille à l'initiale) ; sinon rien */
+function genreListe(options, etiquette = "") {
   const l = options.filter((o) => o.valeur !== "").map((o) => decouper(o.libelle)[0]);
-  if (l.length < 3) return "";
+  if (/^sites?$/i.test(String(etiquette || "").trim())) return "site";
+  if (/^services?$/i.test(String(etiquette || "").trim())) return "service";
+  if (l.length < 3) return l.length ? "simple" : "";
   const part = (f) => l.filter(f).length / l.length;
   if (part(estPlaque) >= 0.7) return "engin";
   if (part(estPersonne) >= 0.7 && l.some((t) => t === t.toUpperCase())) return "personne";
-  return "";
+  if (part((t) => !!iconeServiceConnu(t)) >= 0.6) return "service";
+  return l.length <= 12 ? "simple" : "";
+}
+const SERVICES = [[/op[ée]ration/i, Truck], [/maintenance/i, Wrench], [/hse|s[ée]curit/i, HardHat], [/administ|ressources humaines/i, Building2], [/compta|financ|caisse/i, Calculator]];
+const iconeServiceConnu = (t) => (SERVICES.find(([r]) => r.test(t)) || [])[1] || null;
+const ICONES_GENRE = { site: MapPin, service: Layers, engin: Truck };
+/** Pastille d'un élément : icône du site ou du service, sinon initiale, sur une teinte propre à l'élément */
+function PastilleOption({ genre, texte }) {
+  const I = genre === "site" ? MapPin : genre === "service" ? iconeServiceConnu(texte) || Layers : null;
+  return <span aria-hidden className={`w-8 h-8 rounded-xl flex items-center justify-center text-[12px] font-black shrink-0 ${teinte(texte)}`}>{I ? <I className="w-4 h-4" /> : String(texte || "?").trim().charAt(0).toUpperCase()}</span>;
 }
 const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
-const TEINTES = ["bg-sky-100 text-sky-800", "bg-emerald-100 text-emerald-800", "bg-amber-100 text-amber-800", "bg-indigo-100 text-indigo-800", "bg-rose-100 text-rose-800", "bg-teal-100 text-teal-800"];
+const TEINTES = ["bg-sky-100 text-sky-700", "bg-emerald-100 text-emerald-700", "bg-orange-100 text-orange-600", "bg-indigo-100 text-indigo-700", "bg-rose-100 text-rose-700", "bg-teal-100 text-teal-700"];
 const teinte = (nom) => TEINTES[[...String(nom || "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) % TEINTES.length];
