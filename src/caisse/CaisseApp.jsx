@@ -68,7 +68,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   }), [session.uid, session.nom, session.roleCaisse, session.support, profil?.payeur, profil?.codeCaisse]);
   // Ce que la personne peut lire (point 9) : tout, ou ses demandes (+ transport et ration pour le N1)
   const tout = voitToutesLesDemandes(utilisateur);
-  // Types suivis hors de ses demandes : transport et rations pour le N1 ; rations pour le valideur RH (Mme SORO, 30/11/2026)
+  // Types suivis hors de ses demandes : rations, transport, frais de route, prestations et carburant pour le N1 ; rations et transport pour le valideur RH (Mme SORO, 30/11/2026)
   const typesSuivis = utilisateur.roles.includes("N1") ? TYPES_N1 : estValideurRations(utilisateur) ? TYPES_VALIDEUR_RATIONS : null;
   const estN1 = !!typesSuivis;
 
@@ -118,7 +118,7 @@ export default function CaisseApp({ session, onMenu, onToast }) {
   const profilsLances = React.useRef(false);
   useEffect(() => {
     if (!migrations || profilsLances.current || !navigator.onLine) return;
-    if (migrations.profils && migrations.mouvements && migrations.finale && migrations.rationsRh) return;
+    if (migrations.profils && migrations.mouvements && migrations.finale && migrations.circuitN1Rh) return;
     if (session.roleCaisse !== "DG") return;
     profilsLances.current = true;
     if (!migrations.profils) commandeCaisse("migrerProfilsCaisse", {}).catch((e) => console.error("Profils Caisse :", e));
@@ -126,8 +126,8 @@ export default function CaisseApp({ session, onMenu, onToast }) {
     if (!migrations.mouvements) commandeCaisse("completerMouvements", {}).catch((e) => console.error("Mouvements :", e));
     // v67 : validation finale de M. ou Mme SOULAMA ajoutée aux demandes déjà en circuit
     if (!migrations.finale) commandeCaisse("migrerValidationFinale", {}).catch((e) => console.error("Validation finale :", e));
-    // v367 : rations encore en attente du N1 passées à Mme SORO (valideur RH, Direction, 30/11/2026)
-    if (!migrations.rationsRh) commandeCaisse("basculerRationsRh", {}).catch((e) => console.error("Rations RH :", e));
+    // v371 : rectification de la Direction (30/11/2026) : N1 valideur n° 1, Mme SORO n° 2 (rations, transport)
+    if (!migrations.circuitN1Rh) commandeCaisse("ajusterCircuitsN1Rh", {}).catch((e) => console.error("Circuit N1 / RH :", e));
   }, [migrations, session.roleCaisse]);
   useEffect(() => {
     setDuMois(null);

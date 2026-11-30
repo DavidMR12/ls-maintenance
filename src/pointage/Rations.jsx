@@ -124,7 +124,7 @@ export default function Rations({ session, sites, sitesPilotes, onToast }) {
                 </Select>
               </Champ>
               {estMobileMoney(mode) && <Champ label="Numéro Wave du superviseur" requis><input value={wave} inputMode="numeric" onChange={(e) => setWave(e.target.value)} className={classeChamp} /></Champ>}
-              <p className="text-xs text-slate-600">La demande de ration part à votre nom : validation RH (Mme SORO), RAF, puis Direction. Vous recevez les fonds et les remettez sur site.</p>
+              <p className="text-xs text-slate-600">La demande de ration part à votre nom : validation N1 (M. TRAORE), RH (Mme SORO), RAF, puis Direction. Vous recevez les fonds et les remettez sur site.</p>
               <button onClick={envoyer} disabled={!mode || enCours} className="w-full flex items-center justify-center gap-2 py-3 rounded-full bg-gradient-to-r from-ls-orange-500 to-ls-orange-600 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
                 <Send className="w-5 h-5" /> Envoyer {f(r.total)}
               </button>

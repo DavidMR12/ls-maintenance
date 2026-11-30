@@ -1,5 +1,6 @@
 // Circuit de validation d'une demande : accord préalable du service, puis palier selon le total.
 import { ROLES } from "./config-defaut.js";
+import { CIRCUIT_TRANSPORT_RATION, TYPES_N1_OPERATION } from "./config.js";
 
 export const ROLE_COURT = {
   DG: "DG", RAF: "RAF", TECH: "Resp. technique", OPS: "Resp. opérations", CAISSE: "Caisse", SUP: "Superviseur", COURSIER: "Coursier", N1: "N1", HSE: "HSE",
@@ -84,20 +85,43 @@ export function ajouterValidationFinale(d, now) {
     histo: [...(d.histo || []), note("Validation finale M. ou Mme SOULAMA ajoutée au circuit")] };
 }
 
-/**
- * Rations déjà envoyées et encore en attente du N1 (demande de la Direction du 30/11/2026) : l'étape N1 en cours
- * passe à Mme SORO (YTE FATIMAH KPILE, valideur RH). Les validations déjà données restent. Renvoie la demande modifiée, ou null.
- */
+// Valideur RH (Mme SORO) : n° 2 des rations et du transport des chauffeurs, après le N1 (Direction, 30/11/2026)
 export const NOM_VALIDEUR_RH = "YTE FATIMAH KPILE";
-export function basculerRationVersRh(d, now) {
-  if (!d || d.type !== "ration" || d.statut !== "attente") return null;
-  const c = d.circuit || [];
+const estEtapeN1 = (x) => x?.niveau === "N1" || (x?.roles || []).includes("N1");
+const estEtapeRh = (x) => x?.niveau === "RH";
+const etapeN1 = () => ({ label: "Validation N1", roles: ["N1"], niveau: "N1", strict: true, fait: null });
+const etapeRh = () => ({ label: `Validation RH (${NOM_VALIDEUR_RH})`, roles: ["SUP"], nom: NOM_VALIDEUR_RH, niveau: "RH", strict: true, fait: null });
+export const estServiceOperation = (service) => /^op/i.test(String(service || "").trim());
+
+/**
+ * Rectification de la Direction du 30/11/2026 : demandes en attente remises au nouveau circuit, sans perdre les
+ * validations déjà données. Rations et transport : le N1 (TRAORE IBRAHIMA) est replacé avant l'étape RH s'il manque
+ * (rations passées à Mme SORO par la v367), sinon à l'étape en cours ; l'étape RH (Mme SORO) est ajoutée après le N1,
+ * ou à l'étape en cours si le N1 a déjà validé. Carburant du service Opération pas encore validé : N1 en premier.
+ * Rien à la validation finale. Renvoie la demande modifiée ou null.
+ */
+export function ajusterCircuitN1Rh(d, now) {
+  if (!d || d.statut !== "attente") return null;
+  const rh = ["ration", "transport"].includes(d.type);
+  const carb = TYPES_N1_OPERATION.includes(d.type) && estServiceOperation(d.service);
+  if (!rh && !carb) return null;
+  const c = [...(d.circuit || [])];
   const i = d.etape || 0;
-  const e = c[i];
-  if (!e || e.fait || e.finale || !(e.niveau === "N1" || (e.roles || []).includes("N1"))) return null;
-  const rh = { label: `Validation RH (${NOM_VALIDEUR_RH})`, roles: ["SUP"], nom: NOM_VALIDEUR_RH, niveau: "RH", strict: true, fait: null };
-  return { ...d, circuit: c.map((x, k) => (k === i ? rh : x)), updatedAt: now,
-    histo: [...(d.histo || []), { at: now, by: { uid: null, nom: "Application" }, action: "Valideur n° 1 des rations : Mme SORO (RH) à la place du N1", note: "Demande de la Direction du 30/11/2026" }] };
+  if (!c[i] || c[i].finale) return null;
+  const notes = [];
+  if (!c.some(estEtapeN1)) {
+    if (carb && (i > 0 || c.some((x) => x.fait))) return null;
+    const k = c.findIndex((x, n) => n >= i && estEtapeRh(x));
+    c.splice(k < 0 ? i : k, 0, etapeN1());
+    notes.push("N1 (TRAORE IBRAHIMA) valideur n° 1");
+  }
+  if (rh && !c.some(estEtapeRh)) {
+    c.splice(Math.max(i, c.findIndex(estEtapeN1) + 1), 0, etapeRh());
+    notes.push("Mme SORO (RH) valideur n° 2");
+  }
+  if (!notes.length) return null;
+  return { ...d, circuit: c, updatedAt: now,
+    histo: [...(d.histo || []), { at: now, by: { uid: null, nom: "Application" }, action: `Circuit ajusté : ${notes.join(", ")}`, note: "Rectification de la Direction du 30/11/2026" }] };
 }
 
 /**
@@ -114,10 +138,12 @@ function circuitDeBase(service, total, config, typeK) {
   // Type à circuit imposé (salaire) : étapes dans cet ordre, sans accord de service ni palier,
   // et sans validation « partout » de la DG (ordre hiérarchique strict)
   const t = typeK ? (config.types || []).find((x) => x.k === typeK) : null;
-  if (t && Array.isArray(t.circuit) && t.circuit.length) {
+  const impose = TYPES_N1_OPERATION.includes(typeK) && estServiceOperation(service) ? CIRCUIT_TRANSPORT_RATION
+    : t && Array.isArray(t.circuit) && t.circuit.length ? t.circuit : null;
+  if (impose) {
     return {
       palier,
-      etapes: avecValidationFinale(t.circuit.filter((c) => ROLES[c.role]).map((c) => ({
+      etapes: avecValidationFinale(impose.filter((c) => ROLES[c.role]).map((c) => ({
         label: `Validation ${c.niveau || ROLE_COURT[c.role]}${c.nom ? ` (${c.nom})` : ""}`, roles: [c.role],
         ...(c.nom ? { nom: c.nom } : {}), ...(c.niveau ? { niveau: c.niveau } : {}), strict: true, fait: null,
       }))),

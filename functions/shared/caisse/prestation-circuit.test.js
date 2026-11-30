@@ -15,6 +15,6 @@ describe("circuit des prestations de service", () => {
   });
   it("le N1 voit les prestations", () => {
     expect(peutVoirDemande({ type: "prestation", demandeur: { uid: "x" } }, { uid: "n1", roles: ["N1"] })).toBe(true);
-    expect(peutVoirDemande({ type: "carburant", demandeur: { uid: "x" } }, { uid: "n1", roles: ["N1"] })).toBe(false);
+    expect(peutVoirDemande({ type: "mo", demandeur: { uid: "x" } }, { uid: "n1", roles: ["N1"] })).toBe(false);
   });
 });

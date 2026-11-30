@@ -20,7 +20,7 @@ import { verifierNouveauSite } from "./shared/sites.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, refuserPaiement, payerAcompte, resteAPayer, acomptesDe, montantSaisi, demanderInfos, repondreInfos, deciderSansRecu, justificatifsEnRetard, texteRetardJustificatif, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
-  validerPersonnel, ajouterPersonne, droitAjoutPersonne, modifierPersonneListe, avecEtat, etatDe, ajouterValidationFinale, basculerRationVersRh, decalerJours, JOURS_REPETITION,
+  validerPersonnel, ajouterPersonne, droitAjoutPersonne, modifierPersonneListe, avecEtat, etatDe, ajouterValidationFinale, ajusterCircuitN1Rh, decalerJours, JOURS_REPETITION,
   peutRecompterSolde, codeCaisseValide, montantMouvement, ROLES_PAYEURS,
   COMPTES, compteDuMode, soldeWaveInsuffisant,
   normaliserSerie, cleSerie, controlerReception, pneusDeReception, transfererVersSite, retourAuDepot,
@@ -448,23 +448,24 @@ async function migrerValidationFinale(request) {
 }
 
 /**
- * Rations en attente du N1 passées à Mme SORO (valideur RH, demande de la Direction du 30/11/2026), une seule fois :
- * lancé automatiquement par le premier compte DG qui ouvre la Caisse. Marqueur : caisse_config/migrations.rationsRh
+ * Rectification de la Direction du 30/11/2026 : rations, transport et carburant des opérations en attente remis au
+ * circuit N1 (TRAORE IBRAHIMA) → RH (Mme SORO, rations et transport) → RAF → SOULAMA, une seule fois : lancé
+ * automatiquement par le premier compte DG qui ouvre la Caisse. Marqueur : caisse_config/migrations.circuitN1Rh
  */
-async function basculerRationsRh(request) {
+async function ajusterCircuitsN1Rh(request) {
   const u = utilisateurCaisse(request);
   if (!u.roles.includes("DG")) throw new ErreurCaisse("permission-denied", "Réservé à la Direction.");
-  const snap = await db().collection("demandes").where("type", "==", "ration").where("statut", "==", "attente").get();
+  const snap = await db().collection("demandes").where("type", "in", ["ration", "transport", "carburant"]).where("statut", "==", "attente").get();
   const now = Date.now();
   let n = 0;
   let batch = db().batch();
   for (const doc of snap.docs) {
-    const d = basculerRationVersRh(doc.data(), now);
+    const d = ajusterCircuitN1Rh(doc.data(), now);
     if (!d) continue;
     batch.set(doc.ref, avecEtat(d));
     if (++n % 400 === 0) { await batch.commit(); batch = db().batch(); }
   }
-  batch.set(db().doc("caisse_config/migrations"), { rationsRh: now }, { merge: true });
+  batch.set(db().doc("caisse_config/migrations"), { circuitN1Rh: now }, { merge: true });
   await batch.commit();
   return { ok: true, n };
 }
@@ -750,7 +751,7 @@ const retournerPneusAuDepot = (request) => deplacerPneus(request, (pneu, config)
 
 export const COMMANDES_CAISSE = {
   creerDemande, validerDemande, validerDemandesGroupe, refuserDemande, refuserPaiementDemande, payerAcompteDemande, demanderInfosDemande, repondreInfosDemande, deciderSansRecuDemande, payerDemande, joindreRecuPaiementDemande, joindreJustificatifDemande, joindreJustificatifPdr,
-  recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, basculerRationsRh, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
+  recalculerEtatsDemandes, completerMouvements, migrerValidationFinale, ajusterCircuitsN1Rh, definirCodeCaisse: definirCodePersonnel, reinitialiserCodeCaisse, habiliterPayeur,
   modifierDemande, annulerDemande, enregistrerConfigCaisse, enregistrerPersonnel, ajouterPersonne: ajouterPersonneCaisse, modifierPersonne: modifierPersonneCaisse,
   approvisionnerCaisse, definirSoldeCaisse, modifierSites, presencesNourriture,
   receptionnerLotPneus, transfererPneus, retournerPneusAuDepot,

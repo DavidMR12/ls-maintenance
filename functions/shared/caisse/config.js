@@ -12,15 +12,20 @@ export const CIRCUIT_SALAIRE = [{ role: "RAF" }, { role: "DG" }];
 export const CIRCUIT_TRANSPORT_RATION = [{ role: "N1", niveau: "N1" }, { role: "RAF" }, { role: "DG" }];
 // Frais de route (demande du SAF du 26/10/2026) : même premier valideur N1 (TRAORE IBRAHIMA)
 // Prestations de service (David, 10/11/2026) : TRAORE IBRAHIMA (responsable opérations, N1) puis la RAF, plus Boris en 1er valideur
-// Rations (demande de la Direction du 30/11/2026) : Mme SORO (YTE FATIMAH KPILE, responsable RH, qui tient le planning
-// des chauffeurs) est le valideur n° 1 de toutes les demandes de paiement de ration, à la place du N1 ; puis RAF, puis Direction.
+// Rations et transport des chauffeurs (rectification de la Direction du 30/11/2026, annule la v366) : M. TRAORE IBRAHIMA
+// (N1) reste valideur n° 1 ; Mme SORO (YTE FATIMAH KPILE, responsable RH, qui tient le planning des chauffeurs) est
+// valideur n° 2 pour vérifier le planning et la présence sur site ; puis RAF, puis Direction.
 export const VALIDEUR_RH_RATIONS = "YTE FATIMAH KPILE";
-export const CIRCUIT_RATION = [{ role: "SUP", nom: VALIDEUR_RH_RATIONS, niveau: "RH" }, { role: "RAF" }, { role: "DG" }];
-const TYPES_CIRCUIT_N1 = ["transport", "route", "prestation"];
+export const CIRCUIT_RATION = [{ role: "N1", niveau: "N1" }, { role: "SUP", nom: VALIDEUR_RH_RATIONS, niveau: "RH" }, { role: "RAF" }, { role: "DG" }];
+const TYPES_CIRCUIT_RH = ["ration", "transport"];
+const TYPES_CIRCUIT_N1 = ["route", "prestation"];
+// Carburant du service Opération (même rectification : le N1 valide toutes les demandes de paiement des opérations) :
+// N1 → RAF → Direction ; le carburant des autres services garde le circuit par palier (circuit.js).
+export const TYPES_N1_OPERATION = ["carburant"];
 /** Circuit imposé d'un type (ou rien) */
 // Transport / ration du personnel administratif (demande du SAF du 13/10/2026) : RAF puis Direction, sans le N1
 const circuitImpose = (k) => (k === "salaire" || k === "transport_admin" ? CIRCUIT_SALAIRE
-  : k === "ration" ? CIRCUIT_RATION
+  : TYPES_CIRCUIT_RH.includes(k) ? CIRCUIT_RATION
   : TYPES_CIRCUIT_N1.includes(k) ? CIRCUIT_TRANSPORT_RATION : null);
 
 const LISTES = ["seuils", "services", "types", "modes", "modeles", "catalogue", "pneuDims", "pneuMarques", "postesRation", "postesHse", "destinatairesRepetition"];

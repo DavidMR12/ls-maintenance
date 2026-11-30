@@ -13,7 +13,7 @@ const RAF = u("raf", ["RAF"], { payeur: true });
 const SUP = u("sup", ["SUP"]);
 const AUTRE = u("autre", ["SUP"]);
 const form = (o = {}) => ({
-  type: "carburant", service: "Opération", site: "Tongon", sites: ["Tongon"], date: "2026-10-14", objet: "Frais de route Tongon",
+  type: "carburant", service: "Administration", site: "Tongon", sites: ["Tongon"], date: "2026-10-14", objet: "Frais de route Tongon",
   lignes: [{ lib: "Route", mt: 20000 }], benef: "KOUASSI JEAN", fournisseur: "Péage", mode: "Espèces",
   executant: "c", executantNom: "Caisse", demandeurNom: "Nom sup", camions: ["1791LR01"], ...o,
 });

@@ -59,9 +59,9 @@ service cloud.firestore {
     match /demandes/{id} {
       allow read: if voitToutesDemandes()
         || (membreCaisse() && resource.data.demandeur.uid == request.auth.uid)
-        || (membreCaisse() && request.auth.token.get('c', '') == 'N1' && resource.data.type in ['ration', 'transport', 'route', 'prestation'])
+        || (membreCaisse() && request.auth.token.get('c', '') == 'N1' && resource.data.type in ['ration', 'transport', 'route', 'prestation', 'carburant'])
         // Valideur n° 1 des rations (Mme SORO, 30/11/2026) : toutes les demandes de ration
-        || (membreCaisse() && request.auth.token.get('name', '') == 'YTE FATIMAH KPILE' && resource.data.type in ['ration'])
+        || (membreCaisse() && request.auth.token.get('name', '') == 'YTE FATIMAH KPILE' && resource.data.type in ['ration', 'transport'])
         || (membreCaisse() && resource.data.get('service', '') == 'HSE' && request.auth.uid in get(/databases/$(database)/documents/rh_config/config).data.get('habiliteUids', []))
         || (membreCaisse() && resource.data.get('service', '') == 'HSE' && get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data.get('nom', '') == 'ANKRA KOMET YVES EMMANUEL');
       allow write: if false;
@@ -90,7 +90,7 @@ service cloud.firestore {
     match /caisse_mouvements/{id} {
       allow read: if voitSolde()
         || (request.auth != null && request.auth.token.get('actif', false) == true && request.auth.token.get('c', '') == 'N1'
-            && resource.data.demande.type in ['ration', 'transport', 'route', 'prestation']);
+            && resource.data.demande.type in ['ration', 'transport', 'route', 'prestation', 'carburant']);
       allow write: if false;
     }
     match /caisse_config/{doc} {

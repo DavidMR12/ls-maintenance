@@ -9,7 +9,7 @@ const a = (u, role) => Array.isArray(u?.roles) && u.roles.includes(role);
 // Les responsables technique et opérations (profils Maintenance) gardent leur accès.
 export const ROLES_VOIENT_TOUT = ["DG", "RAF", "CAISSE", "TECH", "OPS"];
 /** Types suivis par le valideur N1 */
-export const TYPES_N1 = ["ration", "transport", "route", "prestation"]; // frais de route ajoutés le 26/10/2026, prestations le 10/11/2026
+export const TYPES_N1 = ["ration", "transport", "route", "prestation", "carburant"]; // frais de route ajoutés le 26/10/2026, prestations le 10/11/2026
 
 /** Rôles d'une étape. Une étape « N1 » créée avant le rôle N1 (rôle OPS + nom) accepte aussi le rôle N1. */
 export const rolesEtape = (e) => {
@@ -17,9 +17,9 @@ export const rolesEtape = (e) => {
   return e?.niveau === "N1" && !r.includes("N1") ? [...r, "N1"] : r;
 };
 
-/** Valideur n° 1 des rations (Mme SORO, demande de la Direction du 30/11/2026), reconnu par son nom quel que soit son rôle Caisse */
+/** Valideur n° 2 des rations et du transport des chauffeurs (Mme SORO, Direction, 30/11/2026), reconnue par son nom quel que soit son rôle Caisse */
 export const NOM_VALIDEUR_RATIONS = "YTE FATIMAH KPILE";
-export const TYPES_VALIDEUR_RATIONS = ["ration"];
+export const TYPES_VALIDEUR_RATIONS = ["ration", "transport"]; // valideur n° 2 des rations et du transport des chauffeurs (30/11/2026)
 export const estValideurRations = (u) => nomCle(u?.nom) === nomCle(NOM_VALIDEUR_RATIONS);
 
 /** Voit toutes les demandes (listes, recherches, exports) */
