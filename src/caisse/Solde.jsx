@@ -14,7 +14,7 @@ import { commandeCaisse } from "./caisse-service";
 import { ChampCode } from "./CodeCaisse";
 import { LigneMouvement, FicheMouvement } from "./Operations";
 import { Carte, Champ, Fenetre, classeChamp, BoutonPdf } from "./ui";
-import { exporterSolde } from "./pdf";
+import { exporterSolde } from "./pdf";
 import IconeWave from "../IconeWave";
 
 // Le compte « banque » est tenu dans le module Financier (solde bancaire unique, décision de David du 17/10/2026)
@@ -108,8 +108,12 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
         « Recompter » remplace le solde par le montant réellement constaté ; l’écart est conservé dans l’historique.
       </p>
       {onOperations && (
-        <button onClick={onOperations} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-ls-blue-200 bg-white shadow-sm text-ls-blue-700 font-bold text-sm">
-          <CalendarDays className="w-4 h-4" /> Opérations journalières (filtres par période, site, nature…)
+        <button onClick={onOperations} className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-2xl border-2 border-ls-blue-200 bg-white shadow-sm text-ls-blue-700">
+          <span className="w-10 h-10 shrink-0 rounded-xl bg-ls-blue-50 grid place-items-center"><CalendarDays className="w-5 h-5" /></span>
+          <span className="min-w-0 text-left leading-tight">
+            <span className="block font-bold text-sm mot-entier">Opérations journalières</span>
+            <span className="block text-xs text-slate-500 mot-entier">Filtres par période, site, nature…</span>
+          </span>
         </button>
       )}
 

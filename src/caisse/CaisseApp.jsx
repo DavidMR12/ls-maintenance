@@ -213,8 +213,12 @@ export default function CaisseApp({ session, onMenu, onToast }) {
         )}
         {vue === "liste" && voitToutesLesDemandes(utilisateur) && (
           <button onClick={() => aller("historique")}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl border border-slate-200 shadow-sm bg-white text-ls-blue-700 font-bold text-sm hover:border-ls-blue-300">
-            <History className="w-4 h-4" /> Historique des achats de pièces · Fournisseurs
+            className="w-full flex items-center justify-center gap-3 px-4 py-2.5 rounded-2xl border border-slate-200 shadow-sm bg-white text-ls-blue-700 hover:border-ls-blue-300">
+            <span className="w-10 h-10 shrink-0 rounded-xl bg-ls-blue-50 grid place-items-center"><History className="w-5 h-5" /></span>
+            <span className="min-w-0 text-left leading-tight">
+              <span className="block font-bold text-sm mot-entier">Historique des achats</span>
+              <span className="block text-xs text-slate-500 mot-entier">Pièces · Fournisseurs</span>
+            </span>
           </button>
         )}
         {vue === "historique" && voitToutesLesDemandes(utilisateur) && (
