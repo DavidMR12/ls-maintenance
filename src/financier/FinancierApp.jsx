@@ -4,7 +4,7 @@
 // banque. Code personnel à l'ouverture. Logique : functions/shared/financier ; écritures : functions/financier.js.
 // =============================================================
 import { useVuePersistante } from "../vuePersistante";
-import Select from "../Select";
+import Select, { CLASSE_PANNEAU, classeLigne, PastilleChoix, TexteChoix } from "../Select";
 import React, { useEffect, useMemo, useState } from "react";
 import { IllustrationFinancier } from "../IllustrationsModules";
 import { User, Loader2, Users, Truck, Landmark, Receipt, LayoutDashboard, PieChart, Plus, Search, Settings, Paperclip, Eye, AlertTriangle, ChevronLeft, Inbox } from "lucide-react";
@@ -285,9 +285,14 @@ function ChoixTiers({ valeur, options, onChange, placeholder }) {
       <input value={valeur} placeholder={placeholder} autoComplete="off" onFocus={() => setOuvert(true)} onBlur={() => setTimeout(() => setOuvert(false), 150)}
         onChange={(e) => { onChange(e.target.value); setOuvert(true); }} className={classeChamp} />
       {ouvert && (res.length > 0 || (q.trim() && !existe)) && (
-        <div className="absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-lg border-2 border-ls-blue-200 bg-white shadow-xl">
-          {res.map((o) => <button key={o} type="button" onMouseDown={(e) => { e.preventDefault(); onChange(o); setOuvert(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-ls-blue-50 border-b border-slate-100">{o}</button>)}
-          {q.trim() && !existe && <div className="px-3 py-2 text-xs text-slate-600">« {valeur.trim()} » sera ajouté à la liste.</div>}
+        <div className={`absolute z-30 left-0 right-0 mt-1.5 ${CLASSE_PANNEAU}`}>
+          {/* v369 : même habillage que les listes Select */}
+          <div className="max-h-56 overflow-y-auto p-1.5 text-sm">
+            {res.map((o) => <button key={o} type="button" onMouseDown={(e) => { e.preventDefault(); onChange(o); setOuvert(false); }} className={classeLigne(o.toUpperCase() === q.trim())}>
+              <PastilleChoix genre="simple" texte={o} /><TexteChoix libelle={o} detail="" pris={o.toUpperCase() === q.trim()} />
+            </button>)}
+          </div>
+          {q.trim() && !existe && <div className="px-3.5 py-2.5 border-t border-slate-100 bg-orange-50 text-xs font-bold text-orange-600">« {valeur.trim()} » sera ajouté à la liste.</div>}
         </div>
       )}
     </div>

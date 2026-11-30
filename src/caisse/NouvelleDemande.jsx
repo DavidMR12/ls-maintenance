@@ -5,7 +5,7 @@ import { TYPES_NOURRITURE, filtrerPersonnesPlanning, avecSitesPlanning } from ".
 import { refusNourriture, listeRefusNourriture } from "../../functions/shared/planning/grille.js";
 import { exigePresence, indexPresences, refusPresence, presentsLe, listeRefusPresence, explicationPresence, clePresence } from "../../functions/shared/rations/presence.js";
 import { droitDuJour } from "../../functions/shared/planning/grille.js";
-import Select from "../Select";
+import Select, { EnTeteMenu, ChampRechercheMenu, TitreGroupe, PastilleChoix, TexteChoix, CaseCoche, CocheRonde, CLASSE_PANNEAU, classeLigne, genreListe } from "../Select";
 import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronDown, Plus, Trash2, Camera, ImagePlus, Wrench, Check, X, AlertTriangle, Loader2, Search, Users, FileText, Wallet, ShieldCheck, Send,
@@ -1205,13 +1205,14 @@ function LigneRation({ n, l, personnes, config, waves, onChange, onRetirer, manq
  * correspondent à la saisie, se réduit à chaque lettre, affiche « Aucun résultat » ; la valeur retenue est
  * toujours un élément choisi dans la liste (un texte tapé sans choisir n'est pas gardé).
  */
-function ListeRecherche({ valeur, options, onChange, placeholder, className = "", toutSiVide = false, max = 40 }) {
+export function ListeRecherche({ valeur, options, onChange, placeholder, className = "", toutSiVide = false, max = 40 }) {
   const choisie = options.find((o) => o.valeur === valeur);
   const [texte, setTexte] = useState(null); // null : affiche la valeur choisie
   const [ouvert, setOuvert] = useState(false);
   const recherche = texte ?? "";
   const resultats = recherche.trim() ? options.filter((o) => correspondRecherche(o, recherche)) : toutSiVide ? (options.some((o) => o.ici) ? options.filter((o) => o.ici) : options) : [];
   const choisir = (o) => { onChange(o.valeur); setTexte(null); setOuvert(false); };
+  const genreRech = useMemo(() => genreListe(options.map((o) => ({ valeur: o.valeur, libelle: o.libelle })), placeholder), [options, placeholder]);
   return (
     <div className="relative">
       <input value={texte ?? (choisie?.libelle || valeur || "")} placeholder={placeholder} autoComplete="off"
@@ -1221,14 +1222,19 @@ function ListeRecherche({ valeur, options, onChange, placeholder, className = ""
         onKeyDown={(e) => { if (e.key === "Enter" && resultats.length === 1) { e.preventDefault(); choisir(resultats[0]); } }}
         className={`${classeSaisie} w-full ${className}`} />
       {ouvert && (recherche.trim() || toutSiVide) && (
-        <div className="absolute z-30 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg border-2 border-ls-blue-200 bg-white shadow-xl">
-          {resultats.length ? resultats.slice(0, max).map((o) => (
-            <button key={o.valeur} type="button" onMouseDown={(e) => { e.preventDefault(); choisir(o); }}
-              className="w-full text-left px-3 py-2 text-sm hover:bg-ls-blue-50 border-b border-slate-100 last:border-0">
-              <span className="font-bold text-slate-900">{o.libelle}</span>{o.detail && <span className="text-xs text-slate-500"> — {o.detail}</span>}
-            </button>
-          )) : <div className="px-3 py-2 text-sm text-slate-500">Aucun résultat</div>}
-          {resultats.length > max && <div className="px-3 py-1.5 text-xs text-slate-500">… {resultats.length - max} autres : précisez la recherche</div>}
+        <div className={`absolute z-30 left-0 right-0 mt-1.5 min-w-[15rem] ${CLASSE_PANNEAU}`}>
+          {/* v369 : même habillage que les listes Select (pastilles, détail en sous-titre, choix coché) */}
+          <div className="px-3.5 py-2 bg-gradient-to-r from-[#0B1E45] to-ls-blue-600 text-white text-[11px] font-black font-chiffres">{resultats.length} résultat{resultats.length > 1 ? "s" : ""}{recherche.trim() ? ` pour « ${recherche.trim()} »` : ""}</div>
+          <div className="max-h-64 overflow-y-auto p-1.5 text-sm">
+            {resultats.length ? resultats.slice(0, max).map((o) => (
+              <button key={o.valeur} type="button" onMouseDown={(e) => { e.preventDefault(); choisir(o); }} className={classeLigne(o.valeur === valeur)}>
+                <PastilleChoix genre={genreRech} texte={o.libelle} />
+                <TexteChoix libelle={o.libelle} detail={o.detail || ""} pris={o.valeur === valeur} />
+                {o.valeur === valeur && <CocheRonde />}
+              </button>
+            )) : <div className="px-3 py-5 text-center text-sm text-slate-500"><Search className="w-6 h-6 mx-auto mb-1.5 text-slate-300" />Aucun résultat</div>}
+            {resultats.length > max && <div className="px-3 py-1.5 text-xs font-bold text-slate-500">… {resultats.length - max} autres : précisez la recherche</div>}
+          </div>
         </div>
       )}
     </div>
@@ -1258,7 +1264,7 @@ const OPTIONS_ENGINS = ENGINS.map((e) => ({
 }));
 
 /** Sites : liste déroulante à cocher (plusieurs sites possibles), avec recherche */
-function ChoixSites({ valeurs, sites, onChange }) {
+export function ChoixSites({ valeurs, sites, onChange }) {
   const [ouvert, setOuvert] = useState(false);
   const [recherche, setRecherche] = useState("");
   const q = norm(recherche);
@@ -1275,21 +1281,19 @@ function ChoixSites({ valeurs, sites, onChange }) {
         <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${ouvert ? "rotate-180" : ""}`} />
       </button>
       {ouvert && (
-        <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
-          <div className="p-2 border-b border-slate-200">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un site…" className={`${classeChamp} pl-9`} />
-            </div>
-          </div>
-          <div className="max-h-72 overflow-y-auto p-2">
+        <div className={CLASSE_PANNEAU}>
+          <EnTeteMenu Icone={MapPin} titre="Site(s) de la demande" sous={`${valeurs.length} coché${valeurs.length > 1 ? "s" : ""} sur ${sites.length}`} />
+          <ChampRechercheMenu value={recherche} onChange={setRecherche} placeholder="Rechercher un site…" />
+          <div className="max-h-72 overflow-y-auto p-1.5 text-sm">
             {visibles.map((s) => (
-              <label key={s} className="flex items-center gap-2 py-1.5 px-1 rounded-lg hover:bg-slate-50 text-sm font-medium text-slate-800">
-                <input type="checkbox" checked={coche.has(s)} onChange={() => basculer(s)} className="w-4 h-4" />
-                {s}
+              <label key={s} className={`${classeLigne(coche.has(s))} cursor-pointer`}>
+                <input type="checkbox" checked={coche.has(s)} onChange={() => basculer(s)} className="sr-only" />
+                <CaseCoche actif={coche.has(s)} />
+                <PastilleChoix genre="site" texte={s} />
+                <TexteChoix libelle={s} detail="" pris={coche.has(s)} />
               </label>
             ))}
-            {!visibles.length && <p className="text-xs text-slate-500 p-1">Aucun site ne correspond.</p>}
+            {!visibles.length && <p className="px-3 py-5 text-center text-sm text-slate-500">Aucun site ne correspond.</p>}
           </div>
         </div>
       )}
@@ -1312,7 +1316,7 @@ function ChoixSites({ valeurs, sites, onChange }) {
  * avec recherche (plaque, ancienne plaque, marque) et saisie libre d'une plaque hors registre.
  * Les « cas » (Pas de camion, Malade, Pour le stock du site) sont exclusifs : cocher l'un décoche le reste.
  */
-function ChoixEngins({ valeurs, cas, onChange }) {
+export function ChoixEngins({ valeurs, cas, onChange }) {
   const [ouvert, setOuvert] = useState(false);
   const [recherche, setRecherche] = useState("");
   const [autre, setAutre] = useState("");
@@ -1344,42 +1348,39 @@ function ChoixEngins({ valeurs, cas, onChange }) {
       </button>
 
       {ouvert && (
-        <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
-          <div className="p-2 border-b border-slate-200">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher (plaque, marque…)"
-                className={`${classeChamp} pl-9`} />
-            </div>
-          </div>
-          <div className="max-h-72 overflow-y-auto p-2 space-y-3">
+        <div className={CLASSE_PANNEAU}>
+          <EnTeteMenu Icone={Truck} titre="Camion(s) / engin(s)" sous={`${valeurs.length} coché${valeurs.length > 1 ? "s" : ""} sur ${OPTIONS_ENGINS.length}`} />
+          <ChampRechercheMenu value={recherche} onChange={setRecherche} placeholder="Rechercher (plaque, marque…)" />
+          <div className="max-h-72 overflow-y-auto p-1.5 text-sm">
             {cas.length > 0 && !q && (
               <div>
-                <div className="text-[11px] font-black text-slate-400 mb-1">Autres cas</div>
+                <TitreGroupe>Autres cas</TitreGroupe>
                 {cas.map((o) => (
-                  <label key={o.valeur} className="flex items-center gap-2 py-1.5 px-1 rounded-lg hover:bg-slate-50 text-sm">
-                    <input type="checkbox" checked={coche.has(o.valeur)} onChange={() => basculerCas(o.valeur)} className="w-4 h-4" />
-                    <span className="font-medium text-slate-800">{o.libelle}</span>
-                    <span className="text-xs text-slate-500">· {o.detail}</span>
+                  <label key={o.valeur} className={`${classeLigne(coche.has(o.valeur))} cursor-pointer`}>
+                    <input type="checkbox" checked={coche.has(o.valeur)} onChange={() => basculerCas(o.valeur)} className="sr-only" />
+                    <CaseCoche actif={coche.has(o.valeur)} />
+                    <PastilleChoix genre="simple" texte={o.libelle} />
+                    <TexteChoix libelle={o.libelle} detail={o.detail || ""} pris={coche.has(o.valeur)} />
                   </label>
                 ))}
               </div>
             )}
             {Object.entries(groupes).map(([g, opts]) => (
               <div key={g}>
-                <div className="text-[11px] font-black text-slate-400 mb-1">{g}</div>
+                <TitreGroupe>{g}</TitreGroupe>
                 {opts.map((o) => (
-                  <label key={o.valeur} className="flex items-center gap-2 py-1.5 px-1 rounded-lg hover:bg-slate-50 text-sm">
-                    <input type="checkbox" checked={coche.has(o.valeur)} onChange={() => basculerEngin(o.valeur)} className="w-4 h-4" />
-                    <span className="font-medium text-slate-800">{o.libelle}</span>
-                    {o.detail && <span className="text-xs text-slate-500 truncate">· {o.detail}</span>}
+                  <label key={o.valeur} className={`${classeLigne(coche.has(o.valeur))} cursor-pointer`}>
+                    <input type="checkbox" checked={coche.has(o.valeur)} onChange={() => basculerEngin(o.valeur)} className="sr-only" />
+                    <CaseCoche actif={coche.has(o.valeur)} />
+                    <PastilleChoix genre="engin" texte={o.libelle} />
+                    <TexteChoix libelle={o.libelle} detail={o.detail || ""} pris={coche.has(o.valeur)} mono />
                   </label>
                 ))}
               </div>
             ))}
-            {!visibles.length && <p className="text-xs text-slate-500 p-1">Aucun engin trouvé : saisissez la plaque ci-dessous.</p>}
+            {!visibles.length && <p className="px-3 py-5 text-center text-sm text-slate-500">Aucun engin trouvé : saisissez la plaque ci-dessous.</p>}
           </div>
-          <div className="p-2 border-t border-slate-200 flex gap-2">
+          <div className="p-2.5 border-t border-slate-100 bg-slate-50/80 flex gap-2">
             <input value={autre} onChange={(e) => setAutre(e.target.value)} placeholder="Autre engin (plaque)" autoCapitalize="characters"
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ajouterAutre(); } }} className={`${classeSaisie} flex-1 min-w-0`} />
             <button type="button" onClick={ajouterAutre} className="px-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm shrink-0" aria-label="Ajouter"><Plus className="w-4 h-4" /></button>
@@ -1406,7 +1407,7 @@ function ChoixEngins({ valeurs, cas, onChange }) {
  * (« Autre ») pour une valeur absente de la liste.
  * options : [{ valeur, libelle, detail, groupe, cherche }]
  */
-function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, onChange }) {
+export function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, onChange }) {
   const [ouvert, setOuvert] = useState(false);
   const [recherche, setRecherche] = useState("");
   const [autre, setAutre] = useState("");
@@ -1414,6 +1415,7 @@ function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, 
   const visibles = options.filter((o) => !q || norm(`${o.libelle} ${o.detail || ""} ${o.cherche || ""}`).includes(q));
   const groupes = visibles.reduce((g, o) => { (g[o.groupe || ""] ||= []).push(o); return g; }, {});
   const choisi = options.find((o) => o.valeur === valeur);
+  const genreUnique = useMemo(() => genreListe(options.map((o) => ({ valeur: o.valeur, libelle: o.libelle })), vide), [options, vide]);
   const choisir = (v) => { onChange(v); setOuvert(false); setRecherche(""); setAutre(""); };
   const valider = () => {
     const v = autre.replace(/\s+/g, " ").trim();
@@ -1437,30 +1439,25 @@ function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, 
       </button>
 
       {ouvert && (
-        <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
-          <div className="p-2 border-b border-slate-200">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher…" autoFocus
-                className={`${classeChamp} pl-9`} />
-            </div>
-          </div>
-          <div className="max-h-72 overflow-y-auto p-2 space-y-3">
+        <div className={CLASSE_PANNEAU}>
+          <EnTeteMenu Icone={genreUnique === "personne" ? Users : Search} titre={vide} sous={`${options.length} choix`} />
+          <ChampRechercheMenu value={recherche} onChange={setRecherche} placeholder="Rechercher…" />
+          <div className="max-h-72 overflow-y-auto p-1.5 text-sm">
             {Object.entries(groupes).map(([g, opts]) => (
               <div key={g}>
-                {g && <div className="text-[11px] font-black text-slate-400 mb-1">{g}</div>}
+                {g && <TitreGroupe>{g}</TitreGroupe>}
                 {opts.map((o) => (
-                  <button key={o.valeur} type="button" onClick={() => choisir(o.valeur)}
-                    className={`w-full text-left px-2 py-1.5 rounded-xl text-sm hover:bg-ls-blue-50 ${o.valeur === valeur ? "bg-ls-blue-50 font-bold text-ls-blue-800" : "text-slate-800"}`}>
-                    <span className="font-medium">{o.libelle}</span>
-                    {o.detail && <span className="text-xs text-slate-500"> · {o.detail}</span>}
+                  <button key={o.valeur} type="button" onClick={() => choisir(o.valeur)} className={classeLigne(o.valeur === valeur)}>
+                    <PastilleChoix genre={genreUnique} texte={o.libelle} />
+                    <TexteChoix libelle={o.libelle} detail={o.detail || ""} pris={o.valeur === valeur} />
+                    {o.valeur === valeur && <CocheRonde />}
                   </button>
                 ))}
               </div>
             ))}
-            {!visibles.length && <p className="text-xs text-slate-500 p-1">Aucun résultat : utilisez la saisie libre ci-dessous.</p>}
+            {!visibles.length && <p className="px-3 py-5 text-center text-sm text-slate-500">Aucun résultat : utilisez la saisie libre ci-dessous.</p>}
           </div>
-          <div className="p-2 border-t border-slate-200 flex gap-2">
+          <div className="p-2.5 border-t border-slate-100 bg-slate-50/80 flex gap-2">
             <input value={autre} onChange={(e) => setAutre(e.target.value)} placeholder={libelleAutre}
               autoCapitalize={majuscules ? "characters" : "words"}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); valider(); } }}
@@ -1477,7 +1474,7 @@ function ChoixUnique({ valeur, options, vide, libelleAutre, majuscules = false, 
  * Bénéficiaires des rations : liste déroulante à cocher (tout le personnel), avec recherche,
  * « tout cocher », et ajout d'un nom hors liste (chauffeur, journalier…).
  */
-function ChoixBeneficiaires({ choisis, personnes, onChange }) {
+export function ChoixBeneficiaires({ choisis, personnes, onChange }) {
   const [ouvert, setOuvert] = useState(false);
   const [recherche, setRecherche] = useState("");
   const [autre, setAutre] = useState("");
@@ -1508,33 +1505,30 @@ function ChoixBeneficiaires({ choisis, personnes, onChange }) {
       </button>
 
       {ouvert && (
-        <div className="rounded-xl border-2 border-ls-blue-200 bg-white overflow-hidden">
-          <div className="p-2 space-y-2 border-b border-slate-200">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher (nom, poste, site)…"
-                className={`${classeChamp} pl-9`} />
-            </div>
-            <div className="flex gap-2 text-xs font-bold">
-              <button type="button" onClick={toutCocher} className="px-2.5 py-1.5 rounded-xl bg-ls-blue-50 text-ls-blue-700">Tout cocher{q ? " (résultats)" : ""}</button>
-              <button type="button" onClick={toutDecocher} className="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700">Tout décocher</button>
-            </div>
-          </div>
-          <div className="max-h-72 overflow-y-auto p-2 space-y-3">
+        <div className={CLASSE_PANNEAU}>
+          <EnTeteMenu Icone={Users} titre="Bénéficiaires" sous={`${choisis.length} coché${choisis.length > 1 ? "s" : ""} sur ${personnel.length}`} />
+          <ChampRechercheMenu value={recherche} onChange={setRecherche} placeholder="Rechercher (nom, poste, site)…"
+            enfants={<div className="flex flex-wrap gap-2 mt-2">
+              <button type="button" onClick={toutCocher} className="px-3 py-1.5 rounded-full text-xs font-black text-white bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 shadow-sm">Tout cocher{q ? " (résultats)" : ""}</button>
+              <button type="button" onClick={toutDecocher} className="px-3 py-1.5 rounded-full text-xs font-black text-slate-700 bg-white border border-slate-200">Tout décocher</button>
+            </div>} />
+          <div className="max-h-72 overflow-y-auto p-1.5 text-sm">
             {Object.entries(groupes).sort(([a], [b]) => a.localeCompare(b)).map(([cat, noms]) => (
               <div key={cat}>
-                <div className="text-[11px] font-black text-slate-400 mb-1">{cat}</div>
+                <TitreGroupe>{cat}</TitreGroupe>
                 {noms.map((n) => (
-                  <label key={n} className="flex items-center gap-2 py-1.5 px-1 rounded-lg hover:bg-slate-50 text-sm font-medium text-slate-800">
-                    <input type="checkbox" checked={pris.has(cle(n))} onChange={() => basculer(n)} className="w-4 h-4" />
-                    {n}
+                  <label key={n} className={`${classeLigne(pris.has(cle(n)))} cursor-pointer`}>
+                    <input type="checkbox" checked={pris.has(cle(n))} onChange={() => basculer(n)} className="sr-only" />
+                    <CaseCoche actif={pris.has(cle(n))} />
+                    <PastilleChoix genre="personne" texte={n} />
+                    <TexteChoix libelle={n} detail="" pris={pris.has(cle(n))} />
                   </label>
                 ))}
               </div>
             ))}
-            {!visibles.length && <p className="text-xs text-slate-500 p-1">Aucun nom ne correspond.</p>}
+            {!visibles.length && <p className="px-3 py-5 text-center text-sm text-slate-500">Aucun nom ne correspond.</p>}
           </div>
-          <div className="p-2 border-t border-slate-200 flex gap-2">
+          <div className="p-2.5 border-t border-slate-100 bg-slate-50/80 flex gap-2">
             <input value={autre} onChange={(e) => setAutre(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ajouterAutre(); } }}
               placeholder="Autre personne (chauffeur…)" className={`${classeSaisie} flex-1 min-w-0`} />
             <button type="button" onClick={ajouterAutre} className="px-3 rounded-xl bg-gradient-to-r from-ls-blue-700 to-ls-blue-500 text-white font-bold text-sm shrink-0" aria-label="Ajouter"><Plus className="w-4 h-4" /></button>
