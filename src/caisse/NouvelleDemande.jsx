@@ -1763,7 +1763,7 @@ function PourquoiPasPropose({ personnes, dates, sites, expliquer }) {
   const [date, setDate] = useState("");
   const jour = dates.includes(date) ? date : dates[dates.length - 1] || "";
   const mots = texte.trim().toUpperCase().normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/).filter(Boolean);
-  const trouves = mots.length ? personnes.filter((p) => { const n = String(p.nom).toUpperCase().normalize("NFD").replace(/\p{M}/gu, ""); return mots.every((m) => n.includes(m)); }).slice(0, 6) : [];
+  const trouves = mots.length ? personnes.filter((p) => { const n = String(p.nom).toUpperCase().normalize("NFD").replace(/\p{M}/gu, ""); return mots.every((m) => n.includes(m)); }).slice(0, 30) : []; // v373 : 30 au lieu de 6 (noms proches, homonymes)
   if (!ouvert) {
     return <button type="button" onClick={() => setOuvert(true)} className="text-xs font-bold text-ls-blue-700 underline">Pourquoi une personne n'est pas proposée ?</button>;
   }

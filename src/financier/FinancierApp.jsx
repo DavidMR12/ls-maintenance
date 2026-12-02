@@ -278,7 +278,8 @@ export function ListeOperations({ categorie, u, cfg, ops, onToast, ouvrirFiche }
 function ChoixTiers({ valeur, options, onChange, placeholder }) {
   const [ouvert, setOuvert] = useState(false);
   const q = String(valeur || "").toUpperCase();
-  const res = options.filter((o) => o.toUpperCase().includes(q)).slice(0, 30);
+  // v373 : plus de coupure à 30 (clients ou fournisseurs au-delà absents de la liste, sans le dire)
+  const res = options.filter((o) => o.toUpperCase().includes(q));
   const existe = options.some((o) => o.toUpperCase() === q.trim());
   return (
     <div className="relative">
