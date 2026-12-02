@@ -1148,7 +1148,7 @@ function LigneRation({ n, l, personnes, config, waves, onChange, onRetirer, manq
   const postes = postesRation(config);
   // « Autre » : le poste exact est saisi ; `poste` garde le texte final
   const [autre, setAutre] = useState(() => !!l.poste && !postes.includes(l.poste));
-  // Personnel du site de la demande proposé dès l'ouverture, en tête (07/11/2026, Fonondara) ; les autres en tapant le nom
+  // Personnel du site de la demande en tête (07/11/2026, Fonondara), puis toutes les autres personnes pointées et confirmées (v372)
   const optionsNoms = useMemo(() => personnes.map((p) => ({ valeur: p.nom, libelle: `${String(p.groupe || "").startsWith("📍") ? "📍 " : ""}${p.nom}`,
     detail: [p.poste, p.site].filter(Boolean).join(" · "), ici: String(p.groupe || "").startsWith("📍") })), [personnes]);
   const optionsPostes = [...postes, AUTRE_POSTE].map((x) => ({ valeur: x, libelle: x }));
@@ -1174,7 +1174,7 @@ function LigneRation({ n, l, personnes, config, waves, onChange, onRetirer, manq
           <input type="date" max={aujourdhui()} value={l.date || ""} onChange={(e) => onChange({ date: e.target.value })} className={`${classeSaisie} w-full ${manque(l.date)}`} />
         </Champ>
         <Champ label="1. Nom" requis icone={UserRound} teinte="indigo">
-          <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder={l.date ? "Tapez le nom ou le site…" : "Choisissez d’abord la date"} toutSiVide={optionsNoms.some((o) => o.ici)} className={manque(l.benef)} />
+          <ListeRecherche valeur={l.benef || ""} options={optionsNoms} onChange={choisirNom} placeholder={l.date ? "Tapez le nom ou le site…" : "Choisissez d’abord la date"} toutSiVide className={manque(l.benef)} />
         </Champ>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_10rem_8rem] gap-2 items-start">
@@ -1205,12 +1205,14 @@ function LigneRation({ n, l, personnes, config, waves, onChange, onRetirer, manq
  * correspondent à la saisie, se réduit à chaque lettre, affiche « Aucun résultat » ; la valeur retenue est
  * toujours un élément choisi dans la liste (un texte tapé sans choisir n'est pas gardé).
  */
-export function ListeRecherche({ valeur, options, onChange, placeholder, className = "", toutSiVide = false, max = 40 }) {
+// v372 (signalement d'un superviseur du 02/12/2026 : « sur 52 personnes pointées, il manque 2 noms ») : la liste s'arrêtait à 40
+// noms sans recherche et ne montrait que le personnel planifié sur le site ; désormais tous les noms proposés, ceux du site en tête.
+export function ListeRecherche({ valeur, options, onChange, placeholder, className = "", toutSiVide = false, max = 1000 }) {
   const choisie = options.find((o) => o.valeur === valeur);
   const [texte, setTexte] = useState(null); // null : affiche la valeur choisie
   const [ouvert, setOuvert] = useState(false);
   const recherche = texte ?? "";
-  const resultats = recherche.trim() ? options.filter((o) => correspondRecherche(o, recherche)) : toutSiVide ? (options.some((o) => o.ici) ? options.filter((o) => o.ici) : options) : [];
+  const resultats = recherche.trim() ? options.filter((o) => correspondRecherche(o, recherche)) : toutSiVide ? [...options.filter((o) => o.ici), ...options.filter((o) => !o.ici)] : [];
   const choisir = (o) => { onChange(o.valeur); setTexte(null); setOuvert(false); };
   const genreRech = useMemo(() => genreListe(options.map((o) => ({ valeur: o.valeur, libelle: o.libelle })), placeholder), [options, placeholder]);
   return (
