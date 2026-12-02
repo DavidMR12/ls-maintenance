@@ -10,11 +10,11 @@ import { Champ, Fenetre, classeChamp } from "../caisse/ui";
 import { compresserImage, suivrePersonnel } from "../caisse/caisse-service";
 import { personnesOps, estChauffeur } from "../../functions/shared/operations/index.js";
 import { envoyerPhotoPointage } from "../pointage/pointage-service";
-import { ENGINS, FAMILLES, getEngin } from "../data/parc";
+import { ENGINS, FAMILLES, getEngin, listeVivante } from "../data/parc";
 import { GRAVITES } from "../../functions/shared/maintenance/etats.js";
 import { corrigerTexte } from "../correction.js";
 
-const OPTIONS_ENGINS = FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.filter((e) => e.famille === f.id && e.compteur) })).filter((g) => g.engins.length);
+const OPTIONS_ENGINS = listeVivante(() => FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.filter((e) => e.famille === f.id && e.compteur) })).filter((g) => g.engins.length));
 
 /** Déclaration d'une panne ou d'un problème par le conducteur : ticket unique de la Maintenance (responsable prévenu) */
 export function FenetrePanne({ vehicule, site, chauffeurDefaut = "", onToast, onClose }) {

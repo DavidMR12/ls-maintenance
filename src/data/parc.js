@@ -51,6 +51,20 @@ export function suivreRegistreParc() {
 /** Prévenu à chaque changement du registre (écran Flotte) */
 export const surChangementParc = (f) => { abonnes.add(f); return () => abonnes.delete(f); };
 
+/**
+ * Liste tirée du registre, tenue à jour (v374, revue des listes de camions du 02/12/2026) : les listes calculées une
+ * fois au chargement d'un module (Caisse, Pointage, Planning, pannes, pneus, référentiel) gardaient le registre du
+ * démarrage ; un matériel ajouté ou retiré dans « Flotte » n'y apparaissait qu'après un redémarrage complet (téléphone
+ * neuf ou données effacées : registre de base seulement). Même tableau, contenu remplacé à chaque changement.
+ */
+export function listeVivante(calcul) {
+  const liste = [];
+  const maj = () => liste.splice(0, liste.length, ...calcul());
+  maj();
+  abonnes.add(maj);
+  return liste;
+}
+
 /** Engin du registre correspondant à une immatriculation (quelle que soit son écriture), retirés compris */
 export const getEngin = (plate) => (plate ? index[plateKey(plate)] || null : null);
 

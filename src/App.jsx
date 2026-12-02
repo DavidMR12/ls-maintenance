@@ -6,7 +6,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState, lazy, S
 import { IllustrationMaintenance } from "./IllustrationsModules";
 import { createPortal } from "react-dom";
 import fichesInitiales from "./data/fiches-engins-initial.json";
-import { FAMILLES, ENGINS, getEngin, enginId, suivreRegistreParc } from "./data/parc";
+import { FAMILLES, ENGINS, getEngin, enginId, suivreRegistreParc, surChangementParc } from "./data/parc";
 import { FlotteParc } from "./maintenance/FlotteParc";
 import { normaliserSerie } from "../functions/shared/caisse/pneus.js";
 import { ETATS as ETATS_CAISSE } from "../functions/shared/caisse/etat.js";
@@ -696,6 +696,9 @@ export default function App() {
   useEffect(() => (uidSession ? suivreConfigOps(setConfigOps) : undefined), [uidSession]);
   // Registre modifiable du parc (v184) : appliqué partout dès qu'il change
   useEffect(() => (uidSession ? suivreRegistreParc() : undefined), [uidSession]);
+  // v374 : listes de camions déjà affichées mises à jour quand le registre change
+  const [, setVersionParc] = useState(0);
+  useEffect(() => surChangementParc(() => setVersionParc((v) => v + 1)), []);
   useEffect(() => {
     const onMaj = () => setMajDisponible(true);
     window.addEventListener("ls-maj-disponible", onMaj);
@@ -1248,7 +1251,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 373 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 374 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -3793,11 +3796,13 @@ function SectionLabel({ children, icone: Icone, teinte = "bleu", sous }) {
 function EnginSelect({ value, onChange, compact, emptyLabel = "— Sélectionner un engin —" }) {
   return (
     <div className="relative">
-      <Select value={enginId(value) || ""} onChange={(e) => onChange(e.target.value)}
+      <Select value={enginId(value) || ""} onChange={(e) => onChange(e.target.value)} icone={compact ? undefined : TruckIcon}
         className={compact
           ? "w-full px-2 py-2 rounded-lg border border-slate-200 text-sm bg-white"
-          : "w-full px-3 py-2.5 pl-12 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-900 shadow-sm appearance-none cursor-pointer hover:border-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none"}>
+          : "w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-900 shadow-sm cursor-pointer hover:border-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none"}>
         <option value="">{emptyLabel}</option>
+        {/* v374 : plaque enregistrée hors du registre (retirée, ancienne écriture) gardée visible au lieu d'un champ vide */}
+        {value && !getEngin(value) && <option value={value}>{value}</option>}
         {FAMILLES.map((f) => (
           <optgroup key={f.id} label={familleLabel(f)}>
             {ENGINS.filter((e) => e.famille === f.id).map((e) => (
@@ -3806,7 +3811,6 @@ function EnginSelect({ value, onChange, compact, emptyLabel = "— Sélectionner
           </optgroup>
         ))}
       </Select>
-      {!compact && <TruckIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />}
     </div>
   );
 }
@@ -6376,12 +6380,11 @@ function StockView({ stock, entries, isAdmin, pneus, session, cfgOps, sites, onT
           <span aria-hidden className="w-1 h-4 rounded-full bg-ls-orange-500 shrink-0" />Magasin (site)
         </label>
         <div className="relative">
-          <Select value={site} onChange={(e) => setSite(e.target.value)}
-            className="w-full px-4 py-3 pl-11 rounded-xl border-2 border-slate-200 bg-white font-bold text-slate-900 appearance-none cursor-pointer">
+          <Select value={site} onChange={(e) => setSite(e.target.value)} icone={MapPin} aria-label="Magasin"
+            className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-white font-bold text-slate-900 cursor-pointer">
             <option value="__all__">Tous les magasins</option>
             {sitesAvecHistorique(stock).map((s) => <option key={s} value={s}>{s}</option>)}
           </Select>
-          <MapPin className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
         </div>
       </div>
 
@@ -7289,12 +7292,11 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
         <div>
           <label className="block text-xs font-bold text-slate-500 mb-1.5">Site</label>
           <div className="relative">
-            <Select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}
-              className="w-full px-3 py-2.5 pl-10 rounded-xl border border-slate-200 bg-white font-bold text-slate-900 appearance-none">
+            <Select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)} icone={MapPin} aria-label="Site"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-bold text-slate-900">
               <option value="__all__">Tous les sites</option>
               {sitesAvecHistorique(entries, stock).map((s) => <option key={s} value={s}>{s}</option>)}
             </Select>
-            <MapPin className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
         </div>
         <p className="text-xs text-slate-500">

@@ -15,7 +15,7 @@ import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import Tableau from "../Tableau";
 import Logo from "../Logo";
-import { suivreUtilisateurs, messageErreur } from "../session";
+import { suivreUtilisateurs, messageErreur, suivreSitesAjoutes } from "../session";
 import { suivrePersonnel } from "../caisse/caisse-service";
 import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
 import { personnesOps, estChauffeur } from "../../functions/shared/operations/index.js";
@@ -79,7 +79,10 @@ export default function PlanningApp({ session, onMenu, onToast }) {
   const u = { uid: session.uid, nom: session.nom, c: session.roleCaisse, support: session.support };
   const gere = estGestionnairePlanning(u, cfg);
   const regle = peutReglerPlanning(u);
-  const sites = tousLesSites();
+  // v374 : sites ajoutés par l'administrateur (Caisse > Paramètres > Sites) aussi proposés dans le Planning
+  const [sitesAjoutes, setSitesAjoutes] = useState([]);
+  useEffect(() => suivreSitesAjoutes(setSitesAjoutes), []);
+  const sites = useMemo(() => tousLesSites(sitesAjoutes), [sitesAjoutes]);
   const auj = aujourdhui();
   const [v, setV] = useVuePersistante("planning", { onglet: "bord", jour: auj, mode: "mois", lundi: lundiDe(auj), mois: auj.slice(0, 7), q: "", categorie: "", site: "", siteChoisi: "", retour: "bord" });
   const maj = (p) => setV((o) => ({ ...o, ...p }));

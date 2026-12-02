@@ -29,7 +29,7 @@ import {
 } from "../../functions/shared/maintenance/articles.js";
 import { commandeMnt } from "./maintenance-service";
 import { exporterFiche } from "../FicheActivite";
-import { ENGINS, getEngin } from "../data/parc";
+import { ENGINS, getEngin, listeVivante } from "../data/parc";
 import fichesEngins from "../data/fiches-engins-initial.json";
 import {
   STATUTS_COMPAT, NIVEAUX_COMPAT, RELATIONS, STATUTS_EQUIV, materielDe, modeleDe, libelleCompat, compatibiliteEtendue, articlesCompatibles, niveauConfirme,
@@ -71,8 +71,8 @@ export const materielPour = (immat, materiels = {}) => {
   const e = getEngin(immat);
   return immat ? materielDe({ id: e?.id || immat, marque: e?.marque || "", famille: e?.famille || "" }, materiels[String(e?.id || immat).toUpperCase().replace(/\//g, "_")] || {}) : null;
 };
-const MATERIELS_PARC = ENGINS.filter((e) => e.famille !== "ATTELAGES");
-export const MODELES = [...new Set(MATERIELS_PARC.map((e) => modeleDe(e.marque)).filter(Boolean))].sort();
+const MATERIELS_PARC = listeVivante(() => ENGINS.filter((e) => e.famille !== "ATTELAGES"));
+export const MODELES = listeVivante(() => [...new Set(ENGINS.filter((e) => e.famille !== "ATTELAGES").map((e) => modeleDe(e.marque)).filter(Boolean))].sort());
 export const PastilleCompat = ({ c }) => !c ? null : (
   <span title={c.raison} className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap" style={{ background: NIVEAUX_COMPAT[c.niveau]?.couleur || "#999", color: ["a_confirmer"].includes(c.niveau) ? "#3D2E00" : "#fff" }}>
     {NIVEAUX_COMPAT[c.niveau]?.nom || c.niveau}

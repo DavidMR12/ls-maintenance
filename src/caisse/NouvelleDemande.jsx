@@ -24,7 +24,7 @@ import {
   justificatifsEnRetard, texteRetardJustificatif,
 } from "../../functions/shared/caisse/index.js";
 import { messageErreur } from "../session";
-import { ENGINS, FAMILLES, getEngin } from "../data/parc";
+import { ENGINS, FAMILLES, getEngin, listeVivante } from "../data/parc";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
 import { EnTeteFenetre, IconeType, Carte, iconeDuChamp, classeChamp, classeSaisie, nomsDesRoles, Visionneuse } from "./ui";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
@@ -1260,10 +1260,10 @@ const OPTIONS_MAINTENANCE = [
 ];
 
 // Engins du registre du parc, rangés par famille
-const OPTIONS_ENGINS = ENGINS.map((e) => ({
+const OPTIONS_ENGINS = listeVivante(() => ENGINS.map((e) => ({
   valeur: e.id, libelle: e.id, detail: e.marque, groupe: FAMILLES.find((f) => f.id === e.famille)?.label || e.famille,
   cherche: [e.id, ...(e.alias || []), e.marque].join(" "),
-}));
+})));
 
 /** Sites : liste déroulante à cocher (plusieurs sites possibles), avec recherche */
 export function ChoixSites({ valeurs, sites, onChange }) {

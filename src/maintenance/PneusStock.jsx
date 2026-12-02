@@ -21,11 +21,11 @@ import Tableau, { Pastille } from "../Tableau";
 import FicheActivite from "../FicheActivite";
 import { ficheLot } from "../caisse/Pneus";
 import { habillageLotPneus } from "./HabillagePneus";
-import { ENGINS, getEngin, enginId } from "../data/parc";
+import { ENGINS, getEngin, enginId, listeVivante } from "../data/parc";
 import { pneuConfigs, schemaPneus, TIRE_W, TIRE_H } from "../../functions/shared/maintenance/schema-pneus.js";
 
 /** Engins qui ont un schéma de pneus (camions, citernes, VL…) */
-const ENGINS_SCHEMA = ENGINS.filter((e) => pneuConfigs(e).length);
+const ENGINS_SCHEMA = listeVivante(() => ENGINS.filter((e) => pneuConfigs(e).length));
 const lignesVides = (n) => Array.from({ length: n }, () => ({ serie: "", immat: "", position: "" }));
 
 /** Schéma du camion : positions occupées (registre), déjà choisies dans la saisie, libres (à toucher) */

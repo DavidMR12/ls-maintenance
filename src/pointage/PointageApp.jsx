@@ -41,7 +41,7 @@ import { rapprochementPointage } from "../../functions/shared/operations/index.j
 import { jourAvecAttente } from "../../functions/shared/pointage/attente.js";
 import { peutCorrigerPointage, correctionPointage } from "../../functions/shared/pointage/correction.js";
 import { pointer, suivreAttente, synchroniserPointage } from "./attente-service";
-import { ENGINS, FAMILLES, getEngin } from "../data/parc";
+import { ENGINS, FAMILLES, getEngin, listeVivante } from "../data/parc";
 import { compresserImage, suivrePersonnel } from "../caisse/caisse-service";
 import { Carte, Champ, Fenetre, Visionneuse, classeChamp, formatDateHeure } from "../caisse/ui";
 import { activerPushTelephone, pushActifPour } from "../push";
@@ -452,7 +452,7 @@ function FormFinDeJournee({ uid, jour, donnees, assiste = false, nomPersonne = "
 }
 
 // ---------------------------------------------------------------- Formulaire de situation
-const OPTIONS_ENGINS = FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.filter((e) => e.famille === f.id && e.compteur) })).filter((g) => g.engins.length);
+const OPTIONS_ENGINS = listeVivante(() => FAMILLES.map((f) => ({ famille: f.label, engins: ENGINS.filter((e) => e.famille === f.id && e.compteur) })).filter((g) => g.engins.length));
 
 /**
  * Dernier relevé connu du véhicule choisi (demande d'un superviseur du 08/11/2026) : s'il a été mal saisi, le compteur du
@@ -794,8 +794,7 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
         </div>
       )}
       <div className="relative" id="filtre-site-pointage">
-      <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ls-blue-700 fill-ls-blue-100 pointer-events-none z-10" />
-      <Select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} className={`${classeChamp} !rounded-2xl !py-3 !pl-12 font-bold text-slate-800 shadow-sm`} aria-label="Site">
+      <Select value={filtreSite} onChange={(e) => setFiltreSite(e.target.value)} icone={MapPin} className={`${classeChamp} !rounded-2xl !py-3 font-bold text-slate-800 shadow-sm`} aria-label="Site">
         <option value="">Tous les sites ({participants.length - conges.length} personnes attendues)</option>
         {sitesDuJour.map((s) => <option key={s} value={s}>{s} ({(jours || []).filter((j) => j.site === s).length})</option>)}
         <option value="__aucun">Pas encore déclaré</option>
