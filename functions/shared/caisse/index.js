@@ -10,6 +10,7 @@ export * from "./transitions.js";
 export * from "./acomptes.js";
 export * from "./numerotation.js";
 export * from "./pneus.js";
+export * from "./entrainement.js";
 export * from "./config.js";
 export * from "./personnel.js";
 export * from "./solde.js";

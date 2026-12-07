@@ -8,6 +8,7 @@
 //    90 jours → la Direction technique (Boris) et le HSE, nommés dans `config.destinatairesRepetition`.
 // Envoi aux jetons `push_tokens` portant l'uid de ces comptes (enregistrés depuis la Caisse ou la Maintenance).
 // =============================================================
+import { estDemandeEntrainement } from "./shared/caisse/entrainement.js";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { journaliser } from "./journal-notifications.js";
@@ -46,6 +47,8 @@ export const onDemandeCaisseEcrite = onDocumentWritten(
   async (event) => {
     const avant = event.data?.before?.data();
     const apres = event.data?.after?.data();
+    // Sites d'entraînement (v376) : aucune notification aux valideurs ni aux destinataires d'alertes
+    if (estDemandeEntrainement(apres || avant)) return;
     const db = getFirestore();
 
     const n = notificationValidation(avant, apres, event.params.id);

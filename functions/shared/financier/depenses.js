@@ -6,6 +6,7 @@
 // validées ou payées ; une demande refusée ou annulée n'est pas une dépense. Date : création de la demande.
 // =============================================================
 import { formatF } from "../caisse/outils.js";
+import { estDemandeEntrainement } from "../caisse/entrainement.js";
 
 export const SEUILS_DEPENSES_DEFAUT = { jour: 1_000_000, semaine: 2_500_000, mois: 5_000_000 };
 export const PERIODES_DEPENSES = {
@@ -51,7 +52,7 @@ export function bornesDepenses(type, iso) {
 /** Bornes en millisecondes (UTC) d'une période [du, au] incluse */
 export const msPeriode = ({ du, au }) => ({ de: Date.parse(`${du}T00:00:00Z`), a: Date.parse(`${au}T23:59:59.999Z`) });
 
-export const estDepense = (d) => !!d && !["refuse", "annule"].includes(d.statut) && Number(d.total) > 0;
+export const estDepense = (d) => !!d && !["refuse", "annule"].includes(d.statut) && Number(d.total) > 0 && !estDemandeEntrainement(d);
 export const dateDepense = (d) => jourDe(d.createdAt || d.date || 0);
 export const libelleDepense = (d) => `${groupeService(d.service)} – ${d.typeNom || d.type || "Dépense"} – ${formatF(Number(d.total) || 0)}`;
 

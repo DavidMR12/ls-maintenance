@@ -14,6 +14,7 @@ import {
 import { EnTeteModule, EnTetePageModerne, BarreBas, ValeurAjustee, Chargement, ChargementZone } from "../habillage";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
 import { tousLesSites } from "../../functions/shared/sites.js";
+import { sitesEntrainement, estDemandeEntrainement } from "../../functions/shared/caisse/entrainement.js";
 import {
   formatF, formatDate, aujourdhui, moisDe, decalerMois, libelleMois, norm, typeDe, peutVoirSolde, soldeBas, peutVoirOperations,
   etapeCourante, estDemandeur, aJustificatif, ETATS, etatDe, libelleEtat, justificatifsManquants,
@@ -43,7 +44,8 @@ import { activerPushTelephone, pushActifPour } from "../push";
 export default function CaisseApp({ session, onMenu, onToast }) {
   const [configBase, setConfigBase] = useState(null);
   const [sitesAjoutes, setSitesAjoutes] = useState([]);
-  const config = useMemo(() => configBase && { ...configBase, sites: tousLesSites(sitesAjoutes) }, [configBase, sitesAjoutes]);
+  // Sites d'entraînement (v376) proposés jusqu'au 11/12/2026 17 h, après les sites réels
+  const config = useMemo(() => configBase && { ...configBase, sites: [...tousLesSites(sitesAjoutes), ...sitesEntrainement()] }, [configBase, sitesAjoutes]);
   const [mois, setMois] = useState(moisDe(aujourdhui()));
   const [duMois, setDuMois] = useState(null);
   const [enAttente, setEnAttente] = useState([]);
@@ -447,6 +449,7 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
         {manque.length > 0 && <div className="text-xs font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>}
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
           {estRepriseMaintenance(d) && <span className="font-bold text-purple-700">Saisie Maintenance · {d.origine.maintenancier}</span>}
+          {estDemandeEntrainement(d) && <span className="font-bold text-amber-700">Entraînement</span>}
           {d.repetition?.achats?.length > 0 && <span className="font-bold text-orange-700">Achat répété (90 j)</span>}
           {estDemandeMaintenance(d) && !estRepriseMaintenance(d) && (d.sansProforma
             ? <span className="font-bold text-orange-700">Sans proforma</span>

@@ -4,6 +4,7 @@
 // vues des tuiles qui n'existaient pas encore (suivi des camions, BL, maintenance, HSE, stock, dépenses, carburant).
 // Chiffres : functions/shared/operations/accueil.js (sources existantes, rien n'est ressaisi).
 // =============================================================
+import { estDemandeEntrainement } from "../../functions/shared/caisse/entrainement.js";
 import { useVuePersistante } from "../vuePersistante";
 import { correspondRecherche } from "../../functions/shared/caisse/outils.js";
 import Select from "../Select";
@@ -471,7 +472,7 @@ export function DepensesCaisse({ sorte, filtre, onRetour }) {
   const [l, setL] = useState(null);
   const [refuse, setRefuse] = useState(false);
   const mois = new Date().toISOString().slice(0, 7);
-  useEffect(() => onSnapshot(query(collection(db, "demandes"), where("mois", "==", mois)), (s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => { setRefuse(true); setL([]); }), [mois]);
+  useEffect(() => onSnapshot(query(collection(db, "demandes"), where("mois", "==", mois)), (s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => !estDemandeEntrainement(d))), () => { setRefuse(true); setL([]); }), [mois]);
   const liste = (l || []).filter((d) => (sorte === "carburant" ? d.type === "carburant" : d.service === "Opération") && !["refuse", "annule"].includes(d.statut)
     && (!filtre.site || (d.sites || [d.site]).includes(filtre.site))).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const total = liste.reduce((s, d) => s + (Number(d.total) || 0), 0);

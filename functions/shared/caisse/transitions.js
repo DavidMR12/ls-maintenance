@@ -16,6 +16,7 @@ import { etatDe } from "./etat.js";
 import { estDemandeMaintenance, nettoyerProformas } from "./proformas.js";
 import { sorteLignes, nettoyerLigne, enginsParLigne, camionsDesLignes, chauffeursDesLignes } from "./lignes.js";
 import { acomptesDe, resteAPayer, controlerAcompte } from "./acomptes.js";
+import { controlerEntrainement, estDemandeEntrainement, MESSAGE_PAIEMENT_ENTRAINEMENT } from "./entrainement.js";
 
 export class ErreurMetier extends Error {}
 const refus = (m) => { throw new ErreurMetier(m); };
@@ -86,12 +87,15 @@ function repetitionDe(valeurs, autres) {
 }
 
 export function creerDemande(v, u, config, { now, num, photos = [], autres = [] }) {
+  const ent = controlerEntrainement(v, now);
+  if (ent) refus(ent);
   const { champs, valeurs } = champsSaisis(v, config);
   const ctl = controlerDemande(valeurs, { config, photos, autres });
   if (ctl.bloquant) refus(ctl.checks.find((c) => c.s === "ko").m);
   champs.circuit = sansAutoValidationHse(champs.circuit, u.nom);
   return {
     ...champs, num, photos, repetition: repetitionDe(valeurs, autres),
+    ...(estDemandeEntrainement(champs) ? { entrainement: true } : {}),
     demandeur: { uid: u.uid || null, nom: String(v.demandeurNom || u.nom || "").trim() },
     paiement: null, recuPaiement: null, justificatif: null, annulation: null, etat: "attente",
     createdAt: now, updatedAt: now,
@@ -143,6 +147,7 @@ export function refuserPaiement(d, u, config, { now, motif }) {
 }
 
 export function payer(d, u, config, { now, mode, ref = "", photo = null }) {
+  if (estDemandeEntrainement(d)) refus(MESSAGE_PAIEMENT_ENTRAINEMENT);
   if (!peutPayer(d, u)) refus("Vous ne pouvez pas enregistrer le paiement de cette demande.");
   if (!modePermis(d.type, mode || d.mode)) refus(MESSAGE_RATION_WAVE);
   const c = copie(d);
@@ -164,6 +169,7 @@ export function payer(d, u, config, { now, mode, ref = "", photo = null }) {
  * reçu facultatif. Le dernier acompte qui solde la demande la passe « Payée » (paiement posé).
  */
 export function payerAcompte(d, u, config, { now, montant, mode, date = "", ref = "", photo = null }) {
+  if (estDemandeEntrainement(d)) refus(MESSAGE_PAIEMENT_ENTRAINEMENT);
   if (!peutPayer(d, u)) refus("Vous ne pouvez pas enregistrer de paiement sur cette demande.");
   if (!modePermis(d.type, mode || d.mode)) refus(MESSAGE_RATION_WAVE);
   const m = Math.round(Number(montant) || 0);
@@ -275,6 +281,8 @@ export const avecEtat = (d) => ({ ...d, etat: etatDe(d) });
 /** Modification : la demande repart en attente à l'étape 0, circuit recalculé, paiement et reçu effacés */
 export function modifier(d, v, u, config, { now, nouvellesPhotos = [], autres = [] }) {
   if (!peutModifier(d, u)) refus("Vous ne pouvez pas modifier cette demande.");
+  const ent = controlerEntrainement(v, now, d);
+  if (ent) refus(ent);
   const photos = (d.photos || []).concat(nouvellesPhotos);
   const { champs, valeurs } = champsSaisis(v, config);
   const ctl = controlerDemande({ ...valeurs, id: d.id, num: d.num }, { config, photos, autres });

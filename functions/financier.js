@@ -21,6 +21,7 @@ import {
 } from "./shared/financier/index.js";
 import { exigerDeverrouillage } from "./code-personnel.js";
 import { journaliser } from "./journal-notifications.js";
+import { estDemandeEntrainement } from "./shared/caisse/entrainement.js";
 import { getMessaging } from "firebase-admin/messaging";
 import { seuilsFranchis, cleAlerteDepense, bornesDepenses, dateDepense, msPeriode, PERIODES_DEPENSES } from "./shared/financier/depenses.js";
 import { formatF } from "./shared/caisse/outils.js";
@@ -282,6 +283,7 @@ export async function alertesSeuilDepenses(id, avant, apres) {
 // Un seul déclencheur sur les demandes : reprise des paiements par chèque / virement et alertes de seuil
 export const onDemandePayeeFinancier = onDocumentWritten({ document: "demandes/{id}", region: "europe-west1" }, async (event) => {
   const avant = event.data?.before?.data(); const apres = event.data?.after?.data();
+  if (estDemandeEntrainement(apres || avant)) return; // sites d'entraînement (v376) : jamais dans le Financier ni les dépenses
   await repriseCaisse(event.params.id, avant, apres);
   await alertesSeuilDepenses(event.params.id, avant, apres);
 });

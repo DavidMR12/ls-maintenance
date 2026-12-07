@@ -195,3 +195,5 @@ export const onPanneWhatsApp = onDocumentCreated(
     });
   }
 );
+// Sites d'entraînement (v376) : suppression automatique des demandes après le 11/12/2026 17 h
+export { purgeEntrainement } from "./entrainement.js";

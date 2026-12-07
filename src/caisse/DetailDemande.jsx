@@ -18,6 +18,8 @@ import {
 } from "../../functions/shared/caisse/index.js";
 import { ChampCode } from "./CodeCaisse";
 import { messageErreur } from "../session";
+import { estDemandeEntrainement } from "../../functions/shared/caisse/entrainement.js";
+import { BandeauEntrainement } from "./NouvelleDemande";
 import { suivreDemande, compresserImage, envoyerPhotoCaisse, envoyerProforma, commandeCaisse } from "./caisse-service";
 import { iconeArticle } from "../IconeArticle";
 import { getEngin } from "../data/parc";
@@ -106,6 +108,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
   return (
     <div className="space-y-4">
       {retour}
+      {estDemandeEntrainement(d) && <BandeauEntrainement />}
       {alerteAchatMaintenance(d) && (
         <div className="rounded-2xl px-4 py-3 text-sm font-black text-white shadow-md flex items-center gap-2" style={{ backgroundColor: COULEUR_ALERTE_MAINTENANCE }}><AlertTriangle className="w-5 h-5 shrink-0" />{TEXTE_ALERTE_MAINTENANCE}</div>
       )}

@@ -3,6 +3,8 @@
 //
 // utilisateur = { uid, nom, roles: ["DG", "RAF", …] } (rôles Caisse de la personne connectée)
 
+import { estDemandeEntrainement } from "./entrainement.js";
+
 const a = (u, role) => Array.isArray(u?.roles) && u.roles.includes(role);
 
 // Droits par profil (cahier SAF du 12/10/2026, point 9). La « comptabilité » du cahier est le profil Caisse.
@@ -123,7 +125,7 @@ export function peutRepondreInfos(d, u) {
 
 /** Payer : seulement la caisse habilitée, avec son code individuel (vérifié par le serveur) */
 export function peutPayer(d, u) {
-  if (d.statut !== "valide" || d.paiement) return false;
+  if (d.statut !== "valide" || d.paiement || estDemandeEntrainement(d)) return false;
   return estPayeur(u);
 }
 /**

@@ -17,6 +17,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import personnelInitial from "./shared/personnel-initial.json" with { type: "json" };
 import { verifierCodePersonnel, definirCodePersonnel } from "./code-personnel.js";
 import { verifierNouveauSite } from "./shared/sites.js";
+import { estDemandeEntrainement, PREFIXE_ENTRAINEMENT } from "./shared/caisse/entrainement.js";
 import {
   ROLES, fusionnerConfig, validerConfig, cleCompteur, formaterNumero, moisDe, ErreurMetier,
   creerDemande as transitionCreer, valider, refuser, refuserPaiement, payerAcompte, resteAPayer, acomptesDe, montantSaisi, demanderInfos, repondreInfos, deciderSansRecu, justificatifsEnRetard, texteRetardJustificatif, payer, joindreRecuPaiement, joindreJustificatif, modifier, annuler,
@@ -115,12 +116,14 @@ async function creerDemande(request) {
   metier(() => transitionCreer(v, u, config, { now, num: "", photos, autres }));
   const mois = moisDe(v.date);
   if (!/^\d{4}-\d{2}$/.test(mois)) throw new ErreurCaisse("invalid-argument", "Date invalide.");
-  const refCompteur = db().doc(`compteurs/${cleCompteur("LS", mois)}`);
+  // Sites d'entraînement (v376) : numérotation à part ENT-AAMM-NNN, la suite des numéros LS reste continue
+  const prefixe = estDemandeEntrainement(v) ? PREFIXE_ENTRAINEMENT : "LS";
+  const refCompteur = db().doc(`compteurs/${cleCompteur(prefixe, mois)}`);
   const refDemande = db().collection("demandes").doc();
   return db().runTransaction(async (tx) => {
     const c = await tx.get(refCompteur);
     const n = ((c.exists && c.data().n) || 0) + 1;
-    const num = formaterNumero("LS", mois, n);
+    const num = formaterNumero(prefixe, mois, n);
     const d = metier(() => transitionCreer(v, u, config, { now, num, photos, autres }));
     tx.set(refCompteur, { n, at: FieldValue.serverTimestamp() });
     tx.set(refDemande, d);
@@ -501,6 +504,8 @@ async function completerMouvements(request) {
 
 // Planning (SAF, 29/10/2026) : pas de droit à la nourriture sans inscription, ni un jour non travaillé au calendrier (blocage actif)
 async function controlerPlanningNourriture(v) {
+  // Sites d'entraînement (v376) : ni planning, ni pointage, ni sanction (personne n'y travaille réellement)
+  if (estDemandeEntrainement(v)) return;
   // Sanction validée (mise à pied, licenciement) : ni ration, ni plat, ni transport, ni frais de route (David, 10/11/2026)
   await bloquerSiSanction(personnesSousSanction(v));
   // Frais de route : chauffeurs de la liste du personnel seulement (David, 10/11/2026)

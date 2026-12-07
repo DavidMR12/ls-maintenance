@@ -31,6 +31,7 @@ import { TEINTES_ETAPES } from "../EtapesSaisie";
 import { corrigerChamps } from "../correction.js";
 import { EnTetePage, ValeurAjustee, BoutonRetour } from "../habillage";
 import { confirmer } from "../Dialogues";
+import { estDemandeEntrainement } from "../../functions/shared/caisse/entrainement.js";
 import IconeWave from "../IconeWave";
 
 // Habillage du 09/11/2026, en étapes le 10/11/2026 (demande de David : « les couleurs et les icônes qui vont avec chaque champ,
@@ -350,7 +351,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   useEffect(() => { if (!modif) ecrireBrouillon(f, cleBrouillon); }, [f, modif, cleBrouillon]);
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const nourriture = TYPES_NOURRITURE.includes(f.type);
+  // Sites d'entraînement (v376) : ni planning ni pointage, tout le personnel proposé ; jamais payée ni comptée
+  const entrainement = estDemandeEntrainement(f);
+  const nourriture = TYPES_NOURRITURE.includes(f.type) && !entrainement;
   // Carburant (comptabilité, 03/11/2026) : le chauffeur qui reçoit le montant n'est pas toujours celui du véhicule
   const carburant = f.type === "carburant" && sorteLignes({ type: f.type, service: f.service }) === "simple";
   // Site de chaque personne d'après le planning (07/11/2026 : personnel de Fonondara introuvable, site vide dans la liste) ;
@@ -373,9 +376,9 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const anciennesPhotos = modif?.photos || [];
   const [reponseInfos, setReponseInfos] = useState("");
   // Personnes nourries sans droit selon le planning : non inscrites, ou jour non travaillé (avertissement, ou blocage si activé)
-  const nonInscrits = planning.pret ? refusNourriture(v, planning.index, casesPlanning) : [];
+  const nonInscrits = planning.pret && !entrainement ? refusNourriture(v, planning.index, casesPlanning) : [];
   // Ration et plat (processus de Mme SOULAMA, 08/11/2026) : seulement les personnes pointées et confirmées par le superviseur ce jour-là
-  const pointage = exigePresence(f.type);
+  const pointage = exigePresence(f.type) && !entrainement;
   const datesVoulues = pointage ? [...new Set([v.date, ...(Array.isArray(v.lignes) ? v.lignes : []).map((l) => l?.date)])]
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""))).sort().slice(0, 30).join(",") : "";
   const [presences, setPresences] = useState({ pret: false, jours: [], engages: [], erreur: "" });
@@ -403,7 +406,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const engagesPres = useMemo(() => new Set(presences.engages), [presences.engages]);
   const route = f.type === "route";
   // Frais de route : chauffeurs seulement (David, 10/11/2026)
-  const presents = (date) => presentsAvecPointage(route ? personnes.filter(estChauffeurRoute) : personnes, presences.jours, date, f.sites || [], engagesPres, route);
+  const presents = (date) => (entrainement ? (route ? personnes.filter(estChauffeurRoute) : personnes) : presentsAvecPointage(route ? personnes.filter(estChauffeurRoute) : personnes, presences.jours, date, f.sites || [], engagesPres, route));
   const nonChauffeurs = route ? nonChauffeursRoute(v, tousLesNoms) : [];
   const absents = pointage && presences.pret ? refusPresence(v, indexPres, engagesPres) : [];
   const ctl = controlerDemande(v, {
@@ -569,6 +572,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
           <Champ label="Site(s)" requis icone={MapPin} teinte="rose" manque={manque(1, /site concerné/)}>
             <ChoixSites valeurs={f.sites || []} sites={config.sites} onChange={(l) => set("sites", l)} />
           </Champ>
+          {entrainement && <BandeauEntrainement />}
           <Champ label={f.type === "ration" ? "Date de la demande" : "Date"} requis icone={CalendarDays} teinte="ciel" manque={manque(1, /Date manquante/)}><input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} className={classeChamp} /></Champ>
           {!enginsParLigne({ type: f.type, service: f.service }) && <Champ label="Camion(s) / engin(s)" icone={Truck} teinte="bleu">
             <ChoixEngins valeurs={f.camions || []}
@@ -1207,6 +1211,17 @@ function LigneRation({ n, l, personnes, config, waves, onChange, onRetirer, manq
  */
 // v372 (signalement d'un superviseur du 02/12/2026 : « sur 52 personnes pointées, il manque 2 noms ») : la liste s'arrêtait à 40
 // noms sans recherche et ne montrait que le personnel planifié sur le site ; désormais tous les noms proposés, ceux du site en tête.
+/** Bandeau des demandes d'entraînement (v376) */
+export function BandeauEntrainement() {
+  return (
+    <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+      <b>Site d'entraînement</b> : cette demande sert seulement à s'exercer. Elle n'est vue que par vous, n'est jamais
+      validée ni payée, ne compte pas dans les dépenses ni dans les rapports, et sera supprimée automatiquement le
+      vendredi 11/12/2026 à 17 h.
+    </div>
+  );
+}
+
 export function ListeRecherche({ valeur, options, onChange, placeholder, className = "", toutSiVide = false, max = 1000 }) {
   const choisie = options.find((o) => o.valeur === valeur);
   const [texte, setTexte] = useState(null); // null : affiche la valeur choisie

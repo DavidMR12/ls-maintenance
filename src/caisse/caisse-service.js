@@ -6,9 +6,9 @@
 // =============================================================
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { db, storage } from "../firebase";
+import { db, storage, auth } from "../firebase";
 import { appeler } from "../session";
-import { fusionnerConfig, listeSites, COMPTES, ORDRE_COMPTES } from "../../functions/shared/caisse/index.js";
+import { fusionnerConfig, listeSites, COMPTES, ORDRE_COMPTES, sansEntrainement } from "../../functions/shared/caisse/index.js";
 import { siteActuel } from "../../functions/shared/sites.js";
 
 export function suivreConfigCaisse(callback) {
@@ -87,7 +87,7 @@ export function suivreJournalPneu(serial, callback) {
 /** Toutes les demandes, lues une fois (historique des pièces, fournisseurs) : DG, RAF, CAISSE, TECH, OPS */
 export async function lireToutesLesDemandes() {
   const snap = await getDocs(collection(db, "demandes"));
-  return snap.docs.map(lireDemande);
+  return sansEntrainement(snap.docs.map(lireDemande), auth.currentUser?.uid);
 }
 
 /** Liste du personnel (bénéficiaires) : null tant qu'elle n'a pas été chargée */
@@ -104,7 +104,8 @@ const lireDemande = (d) => {
   x.site = x.sites.join(", ");
   return x;
 };
-const versListe = (snap) => snap.docs.map(lireDemande);
+// Sites d'entraînement (v376) : une demande d'entraînement n'apparaît que chez son demandeur (listes, totaux, dépenses, exports)
+const versListe = (snap) => sansEntrainement(snap.docs.map(lireDemande), auth.currentUser?.uid);
 
 /** Demandes d'un mois (AAAA-MM) */
 export function suivreDemandesDuMois(mois, callback, onErreur) {

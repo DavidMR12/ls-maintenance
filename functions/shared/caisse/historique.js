@@ -3,8 +3,9 @@
 import { norm } from "./outils.js";
 import { enginDeLigne } from "./lignes.js";
 import { etatDe } from "./etat.js";
+import { estDemandeEntrainement } from "./entrainement.js";
 
-const retenue = (d) => d && d.statut !== "refuse" && d.statut !== "annule";
+const retenue = (d) => d && d.statut !== "refuse" && d.statut !== "annule" && !estDemandeEntrainement(d); // sites d'entraînement exclus (v376)
 
 /** Une ligne par pièce achetée : { cle, nom, engin, qte, pu, mt, date, id, num, fournisseur, etat, paye } */
 export function achatsDePieces(demandes = []) {
