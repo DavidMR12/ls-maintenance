@@ -3,7 +3,7 @@
 import { usePlanning, useCasesPlanning } from "../planning/planning-service";
 import { TYPES_NOURRITURE, filtrerPersonnesPlanning, avecSitesPlanning } from "../../functions/shared/planning/index.js";
 import { refusNourriture, listeRefusNourriture } from "../../functions/shared/planning/grille.js";
-import { exigePresence, indexPresences, refusPresence, presentsLe, listeRefusPresence, explicationPresence, clePresence } from "../../functions/shared/rations/presence.js";
+import { exigePresence, indexPresences, refusPresence, presentsAvecPointage, listeRefusPresence, explicationPresence, clePresence } from "../../functions/shared/rations/presence.js";
 import { droitDuJour } from "../../functions/shared/planning/grille.js";
 import Select, { EnTeteMenu, ChampRechercheMenu, TitreGroupe, PastilleChoix, TexteChoix, CaseCoche, CocheRonde, CLASSE_PANNEAU, classeLigne, genreListe } from "../Select";
 import ListeCoches from "../ListeCoches";
@@ -403,7 +403,7 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const engagesPres = useMemo(() => new Set(presences.engages), [presences.engages]);
   const route = f.type === "route";
   // Frais de route : chauffeurs seulement (David, 10/11/2026)
-  const presents = (date) => presentsLe(route ? personnes.filter(estChauffeurRoute) : personnes, indexPres, date, f.sites || [], engagesPres, route);
+  const presents = (date) => presentsAvecPointage(route ? personnes.filter(estChauffeurRoute) : personnes, presences.jours, date, f.sites || [], engagesPres, route);
   const nonChauffeurs = route ? nonChauffeursRoute(v, tousLesNoms) : [];
   const absents = pointage && presences.pret ? refusPresence(v, indexPres, engagesPres) : [];
   const ctl = controlerDemande(v, {

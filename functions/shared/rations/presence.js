@@ -88,6 +88,32 @@ export function presentsLe(personnes = [], index = new Map(), date, sitesDemande
   });
 }
 
+/**
+ * Personnes proposées, complétées par le pointage lui-même (v375, 07/12/2026 : « une personne pointée n'est toujours pas
+ * proposée ») : une journée confirmée et valable dont le nom ne correspond à personne de la liste du personnel (personne
+ * renommée, tiret, homonyme, absente de la liste) est ajoutée telle qu'elle a été pointée, au lieu de disparaître.
+ * Le serveur contrôle la ration sur le pointage, pas sur la liste : ces personnes y sont acceptées.
+ */
+export function presentsAvecPointage(personnes = [], jours = [], date, sitesDemande = [], engages = new Set(), route = false) {
+  const base = presentsLe(personnes, indexPresences(jours), date, sitesDemande, engages, route);
+  if (!jourValide(date) || route) return base;
+  const connus = new Set(personnes.map((p) => cleSansOrdre(p.nom)));
+  const vus = new Set();
+  const ajouts = [];
+  for (const j of jours) {
+    if (j?.date !== date || !j.nom) continue;
+    const c = cleSansOrdre(j.nom);
+    if (connus.has(c) || vus.has(c)) continue;
+    const k = clePresence(j.nom, date);
+    if (!presenceNourriture(j, sitesDemande).ok || engages.has(k)) continue;
+    vus.add(c);
+    const ici = (sitesDemande || []).includes(j.site);
+    ajouts.push({ nom: String(j.nom).toUpperCase().trim(), poste: j.fonction || "", site: j.site || "",
+      groupe: ici ? `📍 Personnel de ${j.site}` : "Pointé(e) ce jour (nom hors liste du personnel)", depuisPointage: true });
+  }
+  return [...base, ...ajouts];
+}
+
 const ligne = (x) => `${x.nom}${x.date && jourValide(x.date) ? ` le ${x.date.split("-").reverse().join("/")}` : ""} (${x.libelle})`;
 export const listeRefusPresence = (refus) => refus.map(ligne).join(", ");
 export const texteRefusPresence = (refus, type = "") =>

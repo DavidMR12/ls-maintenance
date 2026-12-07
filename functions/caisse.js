@@ -528,7 +528,7 @@ async function presencesDuPointage(dates) {
   const ds = [...new Set(dates)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 30);
   if (!ds.length) return { jours: [], engages: [] };
   const brut = (await db().collection("pointage_jours").where("date", "in", ds).get()).docs.map((x) => x.data());
-  const jours = brut.map((j) => ({ nom: j.nom, date: j.date, cle: j.cle, site: j.site || "", situation: j.situation || "", etat: j.etat || "attendu" }));
+  const jours = brut.map((j) => ({ nom: j.nom, date: j.date, cle: j.cle, site: j.site || "", situation: j.situation || "", etat: j.etat || "attendu", fonction: j.fonction || "" }));
   const confirmes = jours.filter((j) => j.etat === "validee" && j.cle);
   const droits = await Promise.all(confirmes.map((j) => db().doc(`rations_droits/${j.date}_${j.cle}`).get()));
   const demandesLues = new Map();
