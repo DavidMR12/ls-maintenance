@@ -96,3 +96,30 @@ export function modifierPersonneListe(liste, nomAvant, p) {
   if (p && !net(p.nom)) return { personnel: liste, erreurs: ["Nom obligatoire."] };
   return validerPersonnel(suite);
 }
+
+/**
+ * Comptes absents de la liste du personnel (v378, demande de David du 08/12/2026 : « fais-le automatiquement », après le
+ * cas de M. N'GUESSAN, nouveau superviseur introuvable dans les listes) : chaque compte actif de l'application est ajouté
+ * à la liste du personnel s'il n'y est pas. Jamais de doublon : même nom, mêmes mots dans un autre ordre, ou nom très proche
+ * (à vérifier par la RAF) → laissé de côté. Catégorie et poste du compte, sinon déduits du rôle.
+ * @returns {{ personnel, ajouts: string[], proches: Array<{nom, proche}> }}
+ */
+const CATEGORIE_DU_ROLE = { SUP: "DIRECTION DE SITE", TECH: "MAINTENANCE", HSE: "ADMINISTRATION", DG: "ADMINISTRATION", RAF: "ADMINISTRATION", CAISSE: "ADMINISTRATION", N1: "DIRECTION DE SITE", OPS: "DIRECTION DE SITE", COURSIER: "SERVICES GENERAUX" };
+const POSTE_DU_ROLE = { SUP: "Superviseur", TECH: "Maintenance", HSE: "HSE", RAF: "RAF", CAISSE: "Comptabilité", COURSIER: "Coursier", N1: "Responsable des opérations", OPS: "Opérations" };
+export function personneDuCompte(c) {
+  const role = c?.roleCaisse || "";
+  const categorie = net(c?.categorie, 40).toUpperCase() || CATEGORIE_DU_ROLE[role] || (c?.roleMaintenance ? "MAINTENANCE" : "AUTRES");
+  return { nom: net(c?.nom).toUpperCase(), poste: net(c?.poste) || POSTE_DU_ROLE[role] || (c?.roleMaintenance ? "Maintenance" : ""), categorie, site: c?.site || "" };
+}
+export function comptesVersPersonnel(liste = [], comptes = []) {
+  let personnel = [...liste];
+  const ajouts = [];
+  const proches = [];
+  for (const c of comptes) {
+    if (!c || c.actif === false || net(c.nom).length < 3) continue;
+    const p = personneDuCompte(c);
+    const r = ajouterPersonne(personnel, p);
+    if (!r.erreurs.length) { personnel = r.personnel; ajouts.push(r.nom); } else if (r.proches?.length) proches.push({ nom: p.nom, proche: r.proches[0].nom });
+  }
+  return { personnel, ajouts, proches };
+}

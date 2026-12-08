@@ -197,3 +197,5 @@ export const onPanneWhatsApp = onDocumentCreated(
 );
 // Sites d'entraînement (v376) : suppression automatique des demandes après le 11/12/2026 17 h
 export { purgeEntrainement } from "./entrainement.js";
+// Liste du personnel complétée automatiquement par les comptes de l'application (v378)
+export { onCompteVersPersonnel, comptesPersonnelHoraire } from "./personnel-comptes.js";
