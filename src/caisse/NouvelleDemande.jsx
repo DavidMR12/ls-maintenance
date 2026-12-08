@@ -358,10 +358,19 @@ export default function NouvelleDemande({ config, utilisateur, utilisateurs, per
   const carburant = f.type === "carburant" && sorteLignes({ type: f.type, service: f.service }) === "simple";
   // Site de chaque personne d'après le planning (07/11/2026 : personnel de Fonondara introuvable, site vide dans la liste) ;
   // le personnel des sites de la demande vient en tête (« 📍 Personnel de … »)
-  const avecSites = useMemo(() => avecSitesPlanning(tousLesNoms, planning.index, f.sites || []), [tousLesNoms, planning.index, f.sites]);
+  // v377 (08/12/2026, nouveau superviseur introuvable pour son propre transport) : la personne connectée est toujours
+  // proposée, même absente de la liste du personnel de la paie
+  const avecMoi = useMemo(() => {
+    const moi = String(utilisateur?.nom || "").trim();
+    return !moi || tousLesNoms.some((p) => norm(p.nom) === norm(moi)) ? tousLesNoms : [...tousLesNoms, { nom: moi, categorie: "AUTRES", poste: "", site: "" }];
+  }, [tousLesNoms, utilisateur?.nom]);
+  const avecSites = useMemo(() => avecSitesPlanning(avecMoi, planning.index, f.sites || []), [avecMoi, planning.index, f.sites]);
   const chauffeurs = useMemo(() => personnesTransport(avecSites), [avecSites]);
-  const personnes = useMemo(() => (nourriture ? filtrerPersonnesPlanning(avecSites, planning.index, planning.cfg) : avecSites),
-    [nourriture, avecSites, planning.index, planning.cfg]);
+  // Liste filtrée par le planning pour les rations et les plats seulement (v377) : dans « Transport / Ration – Personnel
+  // administratif », une ligne de transport ne dépend pas du planning ; une ligne « Ration » reste contrôlée (refusNourriture)
+  const filtrePlanning = nourriture && f.type !== "transport_admin";
+  const personnes = useMemo(() => (filtrePlanning ? filtrerPersonnesPlanning(avecSites, planning.index, planning.cfg) : avecSites),
+    [filtrePlanning, avecSites, planning.index, planning.cfg]);
   // Transport du personnel : toujours une ligne par trajet (libellé, chauffeur, numéro Wave, montant)
   const parTrajet = groupeParTrajet(f.type);
   const groupeActif = peutEtreGroupe(f.type) && (!!f.groupeActif || parTrajet);
