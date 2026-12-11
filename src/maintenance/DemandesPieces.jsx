@@ -291,6 +291,106 @@ function FicheDeLaLigne({ l, articles, materiel, onChoisir, onRetirer, onVoir, o
 // Uniquement l'apparence : mêmes champs, mêmes contrôles, mêmes commandes.
 const classeA = "w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none";
 /** Carte de section : grande pastille de couleur, titre, sous-titre */
+/** v386 : informations d'une ligne en tuiles (icône ronde, libellé, valeur), 2 par rangée, séparées d'un trait */
+function TuilesInfosLigne({ items }) {
+  const l = items.filter(Boolean);
+  if (!l.length) return null;
+  // une seule colonne sur les petits téléphones ; la fiche de la pièce (code + état) prend toute la largeur
+  return (
+    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-1.5">
+      {l.map(([Ic, teinte, lib, val, large], k) => (
+        <div key={lib} className={`min-w-0 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-2 px-2 py-1.5 ${large || (k === l.length - 1 && k % 2 === 0) ? "min-[360px]:col-span-2" : ""}`}>
+          <span aria-hidden className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${teinte}`}><Ic className="w-3.5 h-3.5" /></span>
+          <div className="min-w-0 flex-1"><div className="text-[10.5px] font-semibold text-slate-500 leading-tight">{lib}</div><div className="text-[12.5px] font-black text-slate-900 leading-snug mot-entier">{val}</div></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const COMPAT_COURT = {
+  confirmee: ["Confirmée", "bg-emerald-50 text-emerald-800 border-emerald-100", CheckCircle2],
+  equivalence: ["Par équivalence validée", "bg-sky-50 text-sky-800 border-sky-100", CheckCircle2],
+  a_confirmer: ["À confirmer", "bg-amber-50 text-amber-900 border-amber-200", Hourglass],
+  a_verifier: ["Version du matériel à vérifier", "bg-orange-50 text-orange-800 border-orange-200", AlertTriangle],
+  inconnue: ["Non renseignée", "bg-slate-50 text-slate-700 border-slate-200", Info],
+  incompatible: ["Incompatible", "bg-red-50 text-red-800 border-red-200", XCircle],
+};
+/** v386 : compatibilité en bandeau de couleur, puis la règle appliquée */
+function BandeauCompat({ c, action }) {
+  const [lib, cls, Ic] = COMPAT_COURT[c.niveau] || [c.niveau, "bg-slate-50 text-slate-700 border-slate-200", Info];
+  return (
+    <div className="space-y-1">
+      <div className={`rounded-xl border px-2.5 py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 ${cls}`}>
+        <Ic className="w-4 h-4 shrink-0" /><span className="flex-1 min-w-0 text-[12.5px] font-black mot-entier">Compatibilité : {lib}</span>{action}
+      </div>
+      {c.raison && <div className="flex items-start gap-1.5 px-1 text-[11.5px] text-slate-600"><ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-px text-slate-700" /><span className="min-w-0">{c.raison}</span></div>}
+    </div>
+  );
+}
+
+const QUANTITES_LIGNE = [
+  ["demandee", "Demandé", "bg-ls-blue-50 text-ls-blue-800", ClipboardList], ["commandee", "Commandé", "bg-sky-50 text-sky-800", ShoppingCart],
+  ["recue", "Reçu", "bg-emerald-50 text-emerald-800", Package], ["refusee", "Refusé", "bg-red-50 text-red-700", XCircle],
+  ["reservee", "Réservé", "bg-amber-50 text-amber-800", Lock], ["posee", "Posé", "bg-violet-50 text-violet-800", Wrench], ["abandonnee", "Abandonné", "bg-slate-100 text-slate-600", Ban],
+];
+/** v386 : quantités en tuiles (Demandé, Reçu, Posé toujours ; les autres seulement si non nulles) */
+function TuilesQuantites({ q }) {
+  const l = QUANTITES_LIGNE.filter(([k, lib]) => q[k] || ["Demandé", "Reçu", "Posé"].includes(lib));
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(4.6rem,1fr))] gap-1.5">
+      {l.map(([k, lib, cls, Ic]) => (
+        <div key={k} className={`min-w-0 rounded-xl px-2 py-1.5 flex items-center gap-1.5 ${cls}`}>
+          <span aria-hidden className="hidden min-[360px]:flex w-6 h-6 rounded-full bg-white/80 items-center justify-center shrink-0"><Ic className="w-3.5 h-3.5" /></span>
+          <div className="min-w-0"><div className="text-[10px] font-bold leading-tight">{lib}</div><div className="font-chiffres text-[14px] font-black leading-tight">{q[k] || 0}</div></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** v386 : circuit de validation en tuiles (maquette de David) : n° et icône d'état, rôle, nom du signataire, date, note, pastille d'état */
+function VisasDemande({ d, valables }) {
+  const version = d.version || 1;
+  const liste = ETAPES.filter((e) => etapesDe(d).includes(e.niveau));
+  const TONS = {
+    fait: ["Validé", "border-l-emerald-500", "bg-emerald-100 text-emerald-700", "bg-emerald-600 text-white", Check],
+    encours: ["En attente", "border-l-amber-400", "bg-amber-100 text-amber-700 ring-4 ring-amber-50", "bg-amber-400 text-[#3D2E00]", Hourglass],
+    refuse: ["Refusé", "border-l-red-500", "bg-red-100 text-red-700", "bg-red-600 text-white", XCircle],
+    attente: ["À venir", "border-l-slate-200", "bg-slate-100 text-slate-400", "bg-slate-100 text-slate-500", Circle],
+  };
+  return (
+    <ol className="space-y-2">
+      {liste.map((e, k) => {
+        const v = valables.find((x) => x.etape === e.niveau);
+        const r = !v ? (d.visas || []).filter((x) => x.etape === e.niveau && x.version === version && x.decision !== "valider").pop() : null;
+        const courant = d.statut === "a_valider" && d.etape === e.niveau;
+        const etat = v ? "fait" : r && ["refusee", "renvoyee"].includes(d.statut) ? "refuse" : courant ? "encours" : "attente";
+        const [libEtat, bord, rond, pastille, Ic] = TONS[etat];
+        const [, nomEtape, role] = String(e.label).match(/^(.*?)\s*\((.*)\)$/) || [null, e.label, e.qui === "superviseur" ? "Superviseur du site" : ""];
+        const qui = v?.par?.nom || r?.par?.nom || (e.qui === "superviseur" && d.superviseur?.nom) || nomEtape;
+        const quand = (v || r)?.at;
+        const note = (v || r)?.note;
+        return (
+          <li key={e.niveau} className={`rounded-xl border border-slate-100 border-l-4 ${bord} bg-white shadow-sm flex items-center gap-2.5 px-2.5 py-2`}>
+            <span className={`relative w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${rond}`}>
+              <Ic className="w-4 h-4" />
+              <span className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-[#0B1E45] text-white text-[9.5px] font-black flex items-center justify-center ring-2 ring-white">{k + 1}</span>
+            </span>
+            <div className="flex-1 min-w-0">
+              <div className="text-[10.5px] font-semibold text-slate-500 leading-tight mot-entier">Visa {k + 1}{role ? ` · ${role.charAt(0).toUpperCase()}${role.slice(1)}` : ""}</div>
+              <div className="text-[13px] font-black text-[#0B1E45] leading-snug mot-entier">{qui}</div>
+              {(quand || etat === "encours") && <div className="text-[11px] text-slate-600 leading-snug">{quand ? formatDateHeure(quand) : "Visa attendu"}</div>}
+              {note && <div className="text-[11px] italic text-slate-600 leading-snug">« {note} »</div>}
+            </div>
+            <span className={`shrink-0 self-start px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${pastille}`}>{libEtat}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function BlocA({ titre, sous, Icone, teinte = "bleu", accent = false, action = null, className = "", children }) {
   return (
     <section className={`bg-white rounded-3xl border border-slate-100 shadow-[0_4px_18px_rgba(15,40,90,0.08)] p-4 space-y-3 ${accent ? "border-l-4 border-l-ls-orange-500" : ""} ${className}`}>
@@ -1016,26 +1116,36 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
       )}
       <BlocA className="mt-3" titre={`${estPrestation(d) ? "Prestations" : "Pièces"} (${d.lignes.length})`} sous={estPrestation(d) ? "Détail de chaque prestation" : "Détail, quantités reçues et posées"} Icone={estPrestation(d) ? Hammer : Package} teinte="orange">
       <div className="space-y-2">
-      {d.lignes.map((l, i) => (
-        <div key={i} className="rounded-2xl border border-slate-100 border-l-4 border-l-ls-orange-400 bg-slate-50/60 p-2.5 text-xs flex gap-2.5">
-          <div className="relative shrink-0">
-            {l.photos?.[0] ? <a href={l.photos[0].url} target="_blank" rel="noreferrer"><img src={l.photos[0].url} alt="" className="w-12 h-12 object-cover rounded-xl ring-1 ring-slate-200" /></a>
-              : <span className="w-12 h-12 rounded-xl bg-ls-orange-50 text-ls-orange-600 flex items-center justify-center"><Wrench className="w-5 h-5" /></span>}
-            <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-ls-orange-500 text-white text-[10.5px] font-black flex items-center justify-center ring-2 ring-white">{i + 1}</span>
-            {(l.photos || []).length > 1 && <span className="absolute -bottom-1 -right-1 px-1 rounded bg-slate-800 text-white text-[9.5px] font-bold">+{l.photos.length - 1}</span>}
-          </div>
-          <div className="flex-1 min-w-0"><div className="text-[13px] font-black text-slate-900 leading-snug">{l.designation}</div>
-            <div className="mt-1 flex flex-wrap gap-1">
-              <span className="inline-flex items-center gap-1 rounded-md bg-ls-orange-50 text-ls-orange-800 px-1.5 py-0.5 font-bold"><Package className="w-3 h-3" />{l.qte} {l.unite}</span>
-              {l.ref && <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 text-indigo-800 px-1.5 py-0.5 font-mono"><Hash className="w-3 h-3" />{l.ref}</span>}
-              {l.fournisseur && <span className="inline-flex items-center gap-1 rounded-md bg-teal-50 text-teal-800 px-1.5 py-0.5 font-semibold"><Store className="w-3 h-3" />{l.fournisseur}</span>}
+      {d.lignes.map((l, i) => {
+        const a = l.articleId ? articles.find((x) => x.id === l.articleId) : null;
+        const c = a && materiel ? compatibiliteEtendue(a, materiel, articles) : null;
+        const q = quantitesLigne(l, d);
+        return (
+        <div key={i} className="rounded-2xl border border-slate-100 border-l-4 border-l-ls-orange-400 bg-white shadow-sm p-2.5 text-xs space-y-2">
+          {/* v386 : ligne au modèle de la maquette de David (photo, désignation, quantité, montant ; informations en tuiles ; compatibilité ; quantités) */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+            <div className="relative shrink-0">
+              {l.photos?.[0] ? <a href={l.photos[0].url} target="_blank" rel="noreferrer"><img src={l.photos[0].url} alt="" className="w-12 h-12 object-cover rounded-xl ring-1 ring-slate-200" /></a>
+                : <span className="w-12 h-12 rounded-xl bg-ls-orange-50 text-ls-orange-600 flex items-center justify-center"><Wrench className="w-5 h-5" /></span>}
+              <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-ls-orange-500 text-white text-[10.5px] font-black flex items-center justify-center ring-2 ring-white">{i + 1}</span>
+              {(l.photos || []).length > 1 && <span className="absolute -bottom-1 -right-1 px-1 rounded bg-slate-800 text-white text-[9.5px] font-bold">+{l.photos.length - 1}</span>}
             </div>
-            {l.articleId && (() => {
-              const a = articles.find((x) => x.id === l.articleId);
-              const c = a && materiel ? compatibiliteEtendue(a, materiel, articles) : null;
-              return <>
-                <button onClick={() => setFicheVue(l.articleId)} className="ml-1 inline-flex items-center gap-1 align-middle"><span className="font-mono text-ls-blue-700 underline">{l.articleCode}</span>{a && <PastilleArticle a={a} />}</button>
-                {/* Fiche de pièce à valider : encadré bien visible (signalement du 22/10/2026) */}
+            <div className="flex-1 min-w-[7rem]">
+              <div className="text-[13.5px] font-black text-[#0B1E45] leading-snug mot-entier">{l.designation}</div>
+              <span className="mt-1 inline-flex items-center gap-1 rounded-lg bg-ls-orange-50 text-ls-orange-800 px-2 py-0.5 text-[11px] font-bold"><Package className="w-3.5 h-3.5" />{l.qte} {l.unite}</span>
+            </div>
+            <div className="ml-auto shrink-0 rounded-xl bg-ls-orange-50 px-2.5 py-1.5 text-center">
+              <div className="text-[10px] font-bold text-slate-600">Montant total</div>
+              <div className="font-chiffres text-[14px] font-black text-[#0B1E45] whitespace-nowrap leading-tight">{formatF(totalLigne(l))}</div>
+              {Number(l.pu) > 0 && <div className="text-[10px] text-slate-600 whitespace-nowrap">{l.qte} × {formatF(Number(l.pu))}</div>}
+            </div>
+          </div>
+          <TuilesInfosLigne items={[
+            l.ref && [Hash, "bg-violet-100 text-violet-700", "Référence", <span className="text-violet-800 [overflow-wrap:anywhere]">{l.ref}</span>],
+            l.fournisseur && [Store, "bg-emerald-100 text-emerald-700", "Fournisseur", <span className="text-emerald-800">{l.fournisseur}</span>],
+            l.articleId && [Layers, "bg-indigo-100 text-indigo-700", "Fiche de la pièce", <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><button onClick={() => setFicheVue(l.articleId)} className="text-ls-blue-700 underline text-left whitespace-nowrap">{l.articleCode}</button>{a ? <PastilleArticle a={a} /> : null}</span>, true],
+          ]} />
+            {/* Fiche de pièce à valider : encadré bien visible (signalement du 22/10/2026) */}
                 {a && a.statut !== "active" && (() => {
                   const manques = manquesValidation(a, gabarits);
                   return (
@@ -1053,11 +1163,9 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
                     </div>
                   );
                 })()}
-                {c && <div className="mt-0.5 flex items-center gap-1 flex-wrap"><PastilleCompat c={c} /><span className="text-slate-500">{c.raison}</span>
-                  {valideurArt && !niveauConfirme(c.niveau) && c.niveau !== "incompatible" && <button onClick={() => setConfirmer(a)} className="px-2 py-0.5 rounded bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold">Confirmer pour {materiel.modele || materiel.id}</button>}</div>}
-              </>;
-            })()}{l.motifMalgreStock ? <div className="text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}<div className="mt-1 flex flex-wrap gap-1">{(() => { const q = quantitesLigne(l, d); return [["Demandé", q.demandee, "bg-slate-100 text-slate-700"], ["Commandé", q.commandee, "bg-ls-blue-50 text-ls-blue-800"], ["Reçu", q.recue, "bg-emerald-50 text-emerald-800"], ["Refusé", q.refusee, "bg-red-50 text-red-700"], ["Réservé", q.reservee, "bg-amber-50 text-amber-800"], ["Posé", q.posee, "bg-violet-50 text-violet-800"], ["Abandonné", q.abandonnee, "bg-slate-100 text-slate-500"]]
-                .filter(([lib, n]) => n || ["Demandé", "Reçu", "Posé"].includes(lib)).map(([lib, n, c]) => <span key={lib} className={`text-[10.5px] font-bold rounded-full px-2 py-0.5 ${c}`}>{lib} {n}</span>); })()}</div>
+            {c && <BandeauCompat c={c} action={valideurArt && !niveauConfirme(c.niveau) && c.niveau !== "incompatible" ? <button onClick={() => setConfirmer(a)} className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-[11px] font-bold">Confirmer pour {materiel.modele || materiel.id}</button> : null} />}
+            {l.motifMalgreStock ? <div className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-amber-800">Acheté malgré le stock : {l.motifMalgreStock}</div> : null}
+            <TuilesQuantites q={q} />
             {!estPrestation(d) && (Number(l.qte) || 0) > 0 && ((Number(l.recue) || 0) > 0 || (Number(l.montee) || 0) > 0) && (() => {
               const q = Number(l.qte); const rc = Math.min(1, (Number(l.recue) || 0) / q); const po = Math.min(1, (Number(l.montee) || 0) / q);
               return <div className="mt-1.5 h-1.5 rounded-full bg-slate-100 overflow-hidden relative" title={`Reçu ${l.recue || 0} · posé ${l.montee || 0} sur ${q}`}>
@@ -1068,10 +1176,10 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
                 {m.garantieMois ? ` · garantie jusqu'au ${new Date(finGarantie(m)).toISOString().slice(0, 10)}` : ""}{m.resultat ? ` · essai ${RESULTATS_TEST[m.resultat]}` : ""}{m.deposee?.etat ? ` · déposée : ${ETATS_DEPOSEE[m.deposee.etat]}` : ""}
                 {m.defaillance ? <b className="text-red-700"> · défaillance le {m.defaillance.date} : {m.defaillance.description}</b> : <button onClick={() => setDefaillance({ ligne: i, montage: k })} className="ml-1 underline text-red-700">défaillance ?</button>}
               </div>
-            ))}</div>
-          <div className="text-right shrink-0"><b className="block text-sm text-slate-900 whitespace-nowrap">{formatF(totalLigne(l))}</b>{Number(l.pu) > 0 && <span className="block text-[10.5px] text-slate-500 whitespace-nowrap">{l.qte} × {formatF(Number(l.pu))}</span>}</div>
+            ))}
         </div>
-      ))}
+        );
+      })}
       </div>
       <div className="rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-4 py-3 flex items-center gap-3 shadow-md">
         <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><CircleDollarSign className="w-5 h-5" /></span>
@@ -1084,16 +1192,8 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
         {(d.devis || []).length > 0 ? <div className="flex flex-wrap gap-1.5">{d.devis.map((p, k) => <a key={k} href={p.url} target="_blank" rel="noreferrer" className="max-w-full px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-100 text-xs text-sky-900 font-bold inline-flex items-center gap-1.5"><FileText className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{p.nom || "Devis"}</span></a>)}</div>
           : <p className="rounded-xl border-2 border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Aucun devis joint{estPrestation(d) ? "." : " : obligatoire avant la validation de Mme Tano."}</p>}
       </BlocA>
-      <BlocA className="mt-3" titre="Circuit de validation" sous={`Visas de la version ${d.version || 1}`} Icone={ListChecks} teinte="bleu">
-        <Frise>
-          {ETAPES.filter((e) => etapesDe(d).includes(e.niveau)).map((e) => {
-            const v = valables.find((x) => x.etape === e.niveau);
-            const courant = d.statut === "a_valider" && d.etape === e.niveau;
-            return <EtapeFrise key={e.niveau} n={e.niveau} etat={v ? "fait" : courant ? "encours" : ""} titre={e.label}
-              qui={e.qui === "superviseur" && d.superviseur ? d.superviseur.nom : ""}
-              detail={v ? `${v.par.nom}, ${formatDateHeure(v.at)}${v.note ? ` : ${v.note}` : ""}` : courant ? "En attente" : ""} />;
-          })}
-        </Frise>
+      <BlocA className="mt-3" titre="Circuit de validation" sous={`Visas de la version ${d.version || 1} · ${valables.filter((v) => etapesDe(d).includes(v.etape)).length} sur ${etapesDe(d).length} donnés`} Icone={ListChecks} teinte="bleu">
+        <VisasDemande d={d} valables={valables} />
       </BlocA>
       <div className="grid grid-cols-2 gap-2 mt-3 [&>*]:flex [&>*]:items-center [&>*]:justify-center [&>*]:gap-1.5 [&>*]:py-3 [&>*]:rounded-2xl [&>*]:text-sm [&>*]:font-black [&>*:last-child:nth-child(odd)]:col-span-2 [&>p]:col-span-2 [&>p]:!text-xs [&>p]:!justify-start">
         {session?.support && d.statut === "a_valider" && d.etape === 4 && <p className="w-full text-xs font-bold text-amber-800 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">Accord final réservé à M. ou Mme SOULAMA : le compte support ne peut pas le donner.</p>}
