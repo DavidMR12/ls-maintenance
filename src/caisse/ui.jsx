@@ -114,25 +114,35 @@ const TONS_FRISE = {
 };
 export function FriseCompacte({ etapes = [], IconeEnCours = Clock, className = "" }) {
   if (!etapes.length) return null;
+  // v382 : chaque étape = rond + niveau court (N1, RAF…) + état, colonnes égales : jamais de nom long dans la frise ;
+  // le nom complet de la personne attendue est écrit en entier sous la frise.
+  const decoupe = (titre) => { const m = String(titre || "").split(/\s+[–-]\s+/); return m.length > 1 ? { code: m[0], nom: m.slice(1).join(" – ") } : { code: String(titre || ""), nom: "" }; };
+  const ETAT_COURT = { fait: "Validé", encours: "En cours", attente: "En attente", refuse: "Refusé" };
+  const enCours = etapes.find((e) => e.etat === "encours" || e.etat === "refuse");
+  const dc = enCours ? decoupe(enCours.titre) : null;
   return (
-    <ol className={`flex items-center rounded-xl border border-slate-100 bg-slate-50/70 p-1 ${className}`}>
-      {etapes.map((e, i) => {
-        const t = TONS_FRISE[e.etat] || TONS_FRISE.attente;
-        const I = e.etat === "fait" ? Check : e.etat === "refuse" ? XCircle : e.etat === "encours" ? IconeEnCours : null;
-        return (
-          <React.Fragment key={i}>
-            {i > 0 && <li aria-hidden className={`shrink-0 w-1.5 sm:w-3 h-0.5 ${(TONS_FRISE[etapes[i - 1].etat] || t).lien}`} />}
-            <li className={`flex-auto min-w-0 flex items-center gap-1 sm:gap-1.5 rounded-lg border px-1 sm:px-1.5 py-1 ${t.tuile}`}>
-              <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${t.rond}`}>{I ? <I className="w-3 h-3" strokeWidth={e.etat === "fait" ? 3 : 2.5} /> : null}</span>
-              <span className="min-w-0">
-                <span className={`block text-[10.5px] font-black text-[#0B1E45] leading-tight mot-entier`}>{e.titre}</span>
-                {e.sous && <span className={`block text-[10px] text-slate-600 leading-tight ${String(e.sous).length <= 10 ? "mot-entier min-[360px]:whitespace-nowrap" : "mot-entier"}`}>{e.sous}</span>}
-              </span>
+    <div className={`rounded-xl border border-slate-100 bg-slate-50/70 px-1 pt-2 pb-1.5 ${className}`}>
+      <ol className="flex">
+        {etapes.map((e, i) => {
+          const t = TONS_FRISE[e.etat] || TONS_FRISE.attente;
+          const I = e.etat === "fait" ? Check : e.etat === "refuse" ? XCircle : e.etat === "encours" ? IconeEnCours : null;
+          const { code } = decoupe(e.titre);
+          return (
+            <li key={i} className="flex-1 min-w-0 flex flex-col items-center relative">
+              {i > 0 && <span aria-hidden className={`absolute top-[11px] h-0.5 ${(TONS_FRISE[etapes[i - 1].etat] || t).lien}`} style={{ left: "calc(-50% + 16px)", right: "calc(50% + 16px)" }} />}
+              <span className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center ${t.rond} ${e.etat === "encours" ? "ring-4 ring-amber-100" : ""}`}>{I ? <I className="w-3.5 h-3.5" strokeWidth={e.etat === "fait" ? 3 : 2.5} /> : null}</span>
+              <span className="mt-1 text-[11px] font-black text-[#0B1E45] leading-tight text-center whitespace-nowrap">{code}</span>
+              <span className={`text-[10px] leading-tight text-center whitespace-nowrap ${e.etat === "encours" ? "text-amber-700 font-bold" : e.etat === "fait" ? "text-emerald-700" : e.etat === "refuse" ? "text-red-700 font-bold" : "text-slate-500"}`}>{ETAT_COURT[e.etat] || ""}</span>
             </li>
-          </React.Fragment>
-        );
-      })}
-    </ol>
+          );
+        })}
+      </ol>
+      {dc?.nom && (
+        <p className="mt-1.5 px-1.5 text-[11px] text-slate-600 leading-snug text-center">
+          {enCours.etat === "refuse" ? "Refusée par " : "Chez "}<span className="font-black text-[#0B1E45] mot-entier">{dc.nom}</span> ({dc.code})
+        </p>
+      )}
+    </div>
   );
 }
 

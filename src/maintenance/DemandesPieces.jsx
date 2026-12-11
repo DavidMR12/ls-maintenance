@@ -55,7 +55,7 @@ import { NATURES_JUSTIFICATIF } from "../../functions/shared/caisse/transitions.
 import IconeWave from "../IconeWave";
 
 const Pastille = ({ d }) => (
-  <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap shadow-sm" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
+  <span className="inline-block max-w-full px-2.5 py-0.5 rounded-xl text-[11px] font-bold leading-snug mot-entier shadow-sm" style={{ background: STATUTS[d.statut]?.couleur || "#999", color: d.statut === "a_valider" ? "#3D2E00" : "#fff" }}>{libelleStatut(d)}</span>
 );
 async function lancer(onToast, type, data, message, onErreur) {
   try { const r = await commandeMnt(type, data); if (message) onToast("✅ " + message); return r || true; }
