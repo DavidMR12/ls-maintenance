@@ -68,8 +68,8 @@ export function FlotteParc({ session, cfgOps, onBack, onToast }) {
   };
 
   return (
-    <div className="space-y-3">
-<BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
+    <div className="p-4 space-y-3 max-w-5xl mx-auto">
+      <BoutonRetour onClick={onBack}>Accueil</BoutonRetour>
       <EnTetePage Icone={Truck} titre="Flotte : camions et engins" sousTitre={gere ? "Ajouter, modifier, retirer un matériel" : "Consultation du registre du parc"} />
       <Bandeau>
         <div className="grid grid-cols-3 gap-2">
