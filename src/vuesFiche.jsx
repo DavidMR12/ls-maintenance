@@ -4,9 +4,9 @@
 // de fiche. Uniquement l'apparence : aucune donnée ni règle ici.
 // =============================================================
 import { ValeurAjustee, nomAffiche } from "./habillage";
-import React from "react";
+import React, { useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, X } from "lucide-react";
+import { Check, X, Users, ChevronRight } from "lucide-react";
 import { iconeDuTitre } from "./caisse/ui";
 
 /**
@@ -119,6 +119,62 @@ export function ListePastilles({ elements = [] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Initiale d'un nom sans accent (« É » → « E ») ; « # » pour un nom qui ne commence pas par une lettre */
+const initialeNom = (n) => { const c = String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; };
+
+/**
+ * Liste de noms triée et rangée par lettre (v385, maquette de David du 11/12/2026) : bandeau « N Chauffeurs concernés »
+ * avec « Voir la liste complète », puis une colonne par initiale (« A – 5 chauffeurs ») ; repliée, 3 lettres et 5 noms par lettre.
+ */
+export function ListeNomsTriee({ noms = [], titre = "Personnes concernées", unite = "personne", Icone = Users, max = 5, lettres = 3 }) {
+  const [tout, setTout] = useState(false);
+  const tries = [...new Set((noms || []).map((n) => String(n || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" }));
+  const groupes = [];
+  for (const n of tries) { const l = initialeNom(n); const g = groupes[groupes.length - 1]; if (g && g.l === l) g.noms.push(n); else groupes.push({ l, noms: [n] }); }
+  if (!tries.length) return null;
+  const compte = (k) => `${k} ${unite}${k > 1 ? "s" : ""}`;
+  const replie = !tout && (groupes.length > lettres || groupes.some((g) => g.noms.length > max));
+  const montres = tout ? groupes : groupes.slice(0, lettres);
+  const caches = tout ? [] : groupes.slice(lettres);
+  const nbCaches = caches.reduce((s, g) => s + g.noms.length, 0);
+  return (
+    <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 overflow-hidden">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3 py-2.5">
+        <span aria-hidden className="w-8 h-8 rounded-xl bg-white text-emerald-700 flex items-center justify-center shrink-0 shadow-sm"><Icone className="w-4 h-4" /></span>
+        <span className="flex-1 min-w-[8.5rem] text-[14px] font-black text-emerald-900 leading-tight mot-entier"><span className="font-chiffres">{tries.length}</span> {titre}</span>
+        {(replie || tout) && (
+          <button type="button" onClick={() => setTout((v) => !v)} className="shrink-0 ml-auto inline-flex items-center gap-1 rounded-full bg-white border border-emerald-200 px-3 py-1.5 text-[11.5px] font-bold text-[#0B1E45] shadow-sm hover:bg-emerald-50">
+            <span className="whitespace-nowrap">{tout ? "Réduire" : "Voir la liste complète"}</span><ChevronRight className={`w-3.5 h-3.5 transition-transform ${tout ? "-rotate-90" : ""}`} />
+          </button>
+        )}
+      </div>
+      <div className="bg-white/80 border-t border-emerald-100 px-3 py-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 min-[360px]:gap-x-4 gap-y-3">
+          {montres.map((g) => {
+            const vus = tout ? g.noms : g.noms.slice(0, max);
+            return (
+              <div key={g.l} className="min-w-0">
+                <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] min-[360px]:text-[11.5px] font-black text-emerald-800">
+                  <Icone className="w-3.5 h-3.5 shrink-0 hidden min-[360px]:block" /><span className="min-w-0 whitespace-nowrap">{g.l} – {compte(g.noms.length)}</span>
+                </div>
+                <ul className="mt-1.5 space-y-1">
+                  {vus.map((n) => (
+                    <li key={n} className="flex gap-1.5 text-[12px] font-semibold text-slate-800 leading-snug">
+                      <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0 mt-[5px]" /><span className="min-w-0 mot-entier">{n.toUpperCase()}</span>
+                    </li>
+                  ))}
+                  {vus.length < g.noms.length && <li className="pl-3 text-[12px] font-bold text-slate-600">+ {g.noms.length - vus.length} autre{g.noms.length - vus.length > 1 ? "s" : ""}…</li>}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+        {nbCaches > 0 && <p className="mt-2.5 text-[11.5px] font-bold text-slate-500">+ {compte(nbCaches)} de plus ({caches[0].l === caches[caches.length - 1].l ? caches[0].l : `${caches[0].l} à ${caches[caches.length - 1].l}`})</p>}
+      </div>
+    </div>
   );
 }
 

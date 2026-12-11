@@ -6,7 +6,7 @@ import { ChevronLeft, Check, X, Banknote, Receipt, Pencil, Trash2, Clock, Loader
   User, UserCheck, Smartphone, Layers, Store, Flag, ShieldAlert, ListChecks, ClipboardList, Camera, History, Users,
   Image as ImageIcone, Utensils, Wrench, XCircle, Ban, Undo2, Send } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
-import { EnTeteFiche, EtapeFrise, Frise, GrilleInfos, HistoriqueFiche, ListePastilles, pastillePersonne, enPhrase } from "../vuesFiche";
+import { EnTeteFiche, EtapeFrise, Frise, GrilleInfos, HistoriqueFiche, ListePastilles, ListeNomsTriee, pastillePersonne, enPhrase } from "../vuesFiche";
 import {
   formatF, formatDate, typeDe, etapeCourante, justificatifsManquants, aRecuPaiement, aJustificatif,
   peutValider, peutValiderPdrEnCaisse, accordFinalPdrReserve, peutRefuser, peutRefuserPaiement, paiementRefuse, peutDemanderInfos, peutRepondreInfos, infosEnAttente, peutPayer, sansRecuEnAttente, peutJoindreRecuPaiement, peutJoindreJustificatif, peutModifier, peutAnnuler,
@@ -100,7 +100,7 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
     ["Demande formulée par", d.demandeur?.nom || "—", I(User, "ardoise")], ["Service · poste", `${d.service} · ${d.poste || t.poste}`, I(Layers, "indigo")],
     ["Camion(s) / engin(s)", pastillesCamions.length ? <ListePastilles elements={pastillesCamions} /> : "—", { ...I(Truck, "bleu"), large: pastillesCamions.length > 1 }], ["Palier", d.palier || "", I(Flag, "ambre")],
     ["Fournisseur / prestataire", d.fournisseur || "— manquant", I(Store, d.fournisseur ? "orange" : "rose")],
-    chauffeurs.length > 0 && [libelleConcernes(d, chauffeurs.length), <ListePastilles elements={pastillesChauffeurs} />, { ...I(UserCheck, "sarcelle"), large: chauffeurs.length > 1 }],
+    chauffeurs.length === 1 && [libelleConcernes(d, 1), <ListePastilles elements={pastillesChauffeurs} />, I(UserCheck, "sarcelle")],
     d.posteHse && ["Poste de dépense HSE", d.posteHse, I(ShieldAlert, "rose")],
     d.modele && ["Véhicule", d.modele, I(Truck, "bleu")], d.cause && ["Cause", d.cause, I(AlertTriangle, "rose")], d.devis && ["Devis comparés", d.devis, I(FileText, "violet")],
   ].filter(Boolean);
@@ -337,11 +337,13 @@ export default function DetailDemande({ id, config, utilisateur, utilisateurs, p
 
       <Carte titre="Informations" Icone={ClipboardList} classe={TEINTES_ETAPES.bleu}>
         <GrilleInfos items={info} />
+        {/* v385 : plusieurs personnes = liste triée par lettre (maquette de David du 11/12/2026) */}
+        {chauffeurs.length > 1 && <ListeNomsTriee noms={chauffeurs} titre={libelleConcernes(d, chauffeurs.length)} unite={/^hse\b/i.test(String(d.service || "").trim()) ? "personne" : "chauffeur"} />}
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 empty:hidden">
           {autresBeneficiaires.length > 0 && (
             <div className="col-span-2">
               <dt className="text-[11px] font-bold text-slate-500">{chauffeurs.length ? "Autres bénéficiaires des rations" : "Bénéficiaires des rations"} ({autresBeneficiaires.length})</dt>
-              <dd><ListePastilles elements={autresBeneficiaires.map((n) => pastillePersonne(n, posteDe(n), User))} /></dd>
+              <dd>{autresBeneficiaires.length > 1 ? <div className="mt-1"><ListeNomsTriee noms={autresBeneficiaires} titre="bénéficiaires" unite="personne" Icone={User} /></div> : <ListePastilles elements={autresBeneficiaires.map((n) => pastillePersonne(n, posteDe(n), User))} />}</dd>
             </div>
           )}
           {d.obs && <div className="col-span-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2"><dt className="text-[10.5px] font-bold text-amber-800">Observations</dt><dd className="text-sm text-slate-900 whitespace-pre-wrap">{d.obs}</dd></div>}

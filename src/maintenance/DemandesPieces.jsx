@@ -10,7 +10,7 @@ import Select from "../Select";
 import ListeCoches from "../ListeCoches";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, PackageCheck, Wrench, Loader2, ScanLine, ShoppingCart, MapPin, User, Download } from "lucide-react";
-import { EnTeteFiche, EtapeFrise, Frise, HistoriqueFiche } from "../vuesFiche";
+import { EnTeteFiche, EtapeFrise, Frise, HistoriqueFiche, ListeNomsTriee } from "../vuesFiche";
 import { EnTetePage, Bandeau, ValeurAjustee, BoutonRetour, ChargementZone } from "../habillage";
 import { Send, Save, ClipboardList, Users, Siren, Lock, ArrowRight, Calendar, Tag, Layers, XCircle, Ban, CircleDollarSign } from "lucide-react";
 import { BookOpen, Info, Hammer, BatteryCharging, CircleDot, Droplets, Hourglass, ChevronDown, Circle } from "lucide-react";
@@ -921,11 +921,13 @@ function FichePieces({ d, entries = [], sites = [], session, cfgOps, articles = 
             {NATURES[d.nature] && <Puce Icone={Layers} cls="bg-indigo-50 text-indigo-800">{NATURES[d.nature]}</Puce>}
             {d.immobilise && <Puce Icone={Lock} cls="bg-red-600 text-white">Matériel immobilisé</Puce>}
             <Puce Icone={User} cls="bg-slate-100 text-slate-700">{d.demandeur?.nom}{d.soumiseLe ? ` · ${formatDateHeure(d.soumiseLe)}` : ""}</Puce>
-            {chauffeursDe(d).length > 0 && <Puce Icone={Users} cls="bg-teal-50 text-teal-800">{chauffeursDe(d).join(", ")}</Puce>}
+            {chauffeursDe(d).length === 1 && <Puce Icone={Users} cls="bg-teal-50 text-teal-800">{chauffeursDe(d)[0]}</Puce>}
             {d.dateSouhaitee && <Puce Icone={Calendar} cls="bg-amber-50 text-amber-800">Souhaitée le {d.dateSouhaitee.split("-").reverse().join("/")}</Puce>}
             {(d.lieuLivraison || d.acheminement) && <Puce Icone={Truck} cls="bg-ls-blue-50 text-ls-blue-800">{[d.lieuLivraison && `Livraison : ${d.lieuLivraison}`, d.acheminement].filter(Boolean).join(" · ")}</Puce>}
             {d.receptionnaire && <Puce Icone={PackageCheck} cls="bg-emerald-50 text-emerald-800">Réceptionnaire : {d.receptionnaire}</Puce>}
           </div>
+          {/* v385 : plusieurs chauffeurs = liste triée par lettre (maquette de David du 11/12/2026) */}
+          {chauffeursDe(d).length > 1 && <ListeNomsTriee noms={chauffeursDe(d)} titre="Chauffeurs concernés" unite="chauffeur" />}
           {d.motif && (
             <div className="rounded-2xl bg-violet-50/60 border border-violet-100 border-l-4 border-l-violet-400 px-3 py-2.5">
               <div className="flex items-center gap-1.5 text-[10.5px] font-black text-violet-700"><ClipboardList className="w-3.5 h-3.5" />Besoin</div>
