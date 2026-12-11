@@ -29,7 +29,7 @@ import {
   suivreMesDemandes, suivreDemandesTypesDuMois, suivreDemandesTypesEnAttente, suivreDemandesParPlage,
   suivrePersonnel, suivreSoldes, suivreMouvements, commandeCaisse,
 } from "./caisse-service";
-import { IconeType, EtiquetteEtat, EtiquetteEtatDouce, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure, BoutonPdf, Fenetre, Champ } from "./ui";
+import { IconeType, EtiquetteEtat, EtiquetteEtatDouce, FriseCompacte, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure, BoutonPdf, Fenetre, Champ } from "./ui";
 import { exporterListeDemandes } from "./pdf";
 import NouvelleDemande from "./NouvelleDemande";
 import DetailDemande from "./DetailDemande";
@@ -433,8 +433,6 @@ function etapesDeLaCarte(d, utilisateurs) {
     return { titre: `N${i + 1} – ${nomEtapeCircuit(x, utilisateurs)}`, sous: { fait: "Validée", encours: "Validation en cours", refuse: "Rejetée", attente: "En attente" }[etat], etat };
   });
 }
-const TONS_PUCE_ETAPE = { fait: "bg-emerald-50 border-emerald-300 text-emerald-800", encours: "bg-amber-100 border-amber-400 text-amber-900", refuse: "bg-red-50 border-red-300 text-red-800", attente: "bg-slate-50 border-slate-200 text-slate-500" };
-const ICONES_PUCE_ETAPE = { fait: CheckCircle2, encours: Clock, refuse: XCircle, attente: Circle };
 
 /** Carte d'une demande : taille d'origine, icônes de la maquette de David (v380) */
 function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
@@ -467,13 +465,6 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
         </div>
         {concernes.length > 0 && <div className="text-xs text-slate-700 truncate">{/^hse\b/i.test(String(d.service || "").trim()) ? "👤" : "🚚"} {libelleConcernes(d, concernes.length)} : <b>{concernes.join(", ")}</b></div>}
         <EtiquetteEtatDouce d={d} plein />
-        {etapes.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {etapes.map((x, i) => { const I = ICONES_PUCE_ETAPE[x.etat]; return (
-              <span key={i} title={x.sous} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${TONS_PUCE_ETAPE[x.etat]}`}><I className="w-3 h-3 shrink-0" /><span className="mot-entier">{x.titre}</span></span>
-            ); })}
-          </div>
-        )}
         {d.statut === "refuse" && d.refus && <div className="text-xs text-slate-700">Motif du rejet : {d.refus.motif}</div>}
         {infosEnAttente(d) && <div className="text-xs font-bold text-purple-800">❓ Informations demandées : {d.infos.echanges[d.infos.echanges.length - 1]?.texte}</div>}
         {acomptesDe(d).length > 0 && !d.paiement && <div className="text-xs font-bold" style={{ color: "#8E2BC4" }}>Payé {formatF(montantPaye(d))} · reste {formatF(resteAPayer(d))} ({acomptesDe(d).length} acompte{acomptesDe(d).length > 1 ? "s" : ""})</div>}
@@ -490,6 +481,7 @@ function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
       </div>
       <div className="shrink-0 inline-flex items-start gap-1 font-black text-base text-slate-900 whitespace-nowrap font-chiffres"><Coins className="w-4 h-4 mt-0.5 text-ls-blue-700" />{formatF(d.total)}</div>
       </div>
+      {etapes.length > 0 && <div className="px-3 pb-3 -mt-1"><FriseCompacte etapes={etapes} /></div>}
     </button>
   );
 }

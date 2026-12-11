@@ -20,7 +20,7 @@ import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
-import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
+import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, FriseCompacte } from "../caisse/ui";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma, suivrePersonnel } from "../caisse/caisse-service";
 import { personnesOps, estChauffeur } from "../../functions/shared/operations/index.js";
 import { formatF } from "../../functions/shared/caisse/outils.js";
@@ -118,16 +118,10 @@ function CarteAchat({ d, session, onOuvrir }) {
             <span className="truncate">{d.lignes.slice(0, 3).map((l) => `${l.qte} × ${l.designation}`).join(" · ")}{nbLignes > 3 ? " …" : ""}</span>
           </div>
         )}
-        {montrerVisas && (
-          <div className="flex flex-wrap gap-1">
-            {etapes.map((e) => {
-              const fait = valides.has(e.niveau); const ici = enCours?.niveau === e.niveau;
-              const I = fait ? CheckCircle2 : ici ? Hourglass : Circle;
-              return <span key={e.niveau} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${fait ? "bg-emerald-50 border-emerald-300 text-emerald-800" : ici ? "bg-amber-100 border-amber-400 text-amber-900" : "bg-slate-50 border-slate-200 text-slate-500"}`}>
-                <I className="w-3 h-3" />{TITRE_ETAPE[e.cle] || e.label}</span>;
-            })}
-          </div>
-        )}
+        {montrerVisas && <FriseCompacte IconeEnCours={Hourglass} etapes={etapes.map((e) => {
+          const etat = valides.has(e.niveau) ? "fait" : enCours?.niveau === e.niveau ? "encours" : "attente";
+          return { titre: TITRE_ETAPE[e.cle] || e.label, sous: { fait: "Validé", encours: "En cours", attente: "En attente" }[etat], etat };
+        })} />}
         {enCours && !aMoi && <div className="flex items-center gap-1 text-xs font-bold text-amber-800"><Info className="w-3.5 h-3.5 shrink-0" /><span className="mot-entier">En attente de : {enCours.label}{d.etape === 1 && d.superviseur?.nom ? ` (${d.superviseur.nom})` : ""}</span></div>}
         {d.troisiemeAchat && <div className="text-xs font-bold text-red-700">⚠ 3e achat de cette pièce</div>}
       </div>

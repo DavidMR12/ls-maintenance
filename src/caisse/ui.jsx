@@ -102,6 +102,40 @@ export function FriseTuiles({ etapes = [], IconeEnCours = Hourglass, className =
   );
 }
 
+/**
+ * v381 (maquette de David du 11/12/2026) : suite de validation toujours horizontale et compacte (téléphone compris) :
+ * petites tuiles côte à côte reliées par un trait. etapes = [{ titre, sous, etat: fait | encours | attente | refuse }]
+ */
+const TONS_FRISE = {
+  fait: { tuile: "bg-emerald-50 border-emerald-200", rond: "bg-emerald-500 text-white", lien: "bg-emerald-300" },
+  encours: { tuile: "bg-amber-100/80 border-amber-200", rond: "bg-white text-amber-500", lien: "bg-amber-300" },
+  attente: { tuile: "bg-white border-slate-200", rond: "bg-white text-slate-400 border-2 border-slate-300", lien: "bg-slate-300" },
+  refuse: { tuile: "bg-red-50 border-red-200", rond: "bg-red-500 text-white", lien: "bg-slate-300" },
+};
+export function FriseCompacte({ etapes = [], IconeEnCours = Clock, className = "" }) {
+  if (!etapes.length) return null;
+  return (
+    <ol className={`flex items-center rounded-xl border border-slate-100 bg-slate-50/70 p-1 ${className}`}>
+      {etapes.map((e, i) => {
+        const t = TONS_FRISE[e.etat] || TONS_FRISE.attente;
+        const I = e.etat === "fait" ? Check : e.etat === "refuse" ? XCircle : e.etat === "encours" ? IconeEnCours : null;
+        return (
+          <React.Fragment key={i}>
+            {i > 0 && <li aria-hidden className={`shrink-0 w-1.5 sm:w-3 h-0.5 ${(TONS_FRISE[etapes[i - 1].etat] || t).lien}`} />}
+            <li className={`flex-auto min-w-0 flex items-center gap-1 sm:gap-1.5 rounded-lg border px-1 sm:px-1.5 py-1 ${t.tuile}`}>
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${t.rond}`}>{I ? <I className="w-3 h-3" strokeWidth={e.etat === "fait" ? 3 : 2.5} /> : null}</span>
+              <span className="min-w-0">
+                <span className={`block text-[10.5px] font-black text-[#0B1E45] leading-tight mot-entier`}>{e.titre}</span>
+                {e.sous && <span className={`block text-[10px] text-slate-600 leading-tight ${String(e.sous).length <= 10 ? "mot-entier min-[360px]:whitespace-nowrap" : "mot-entier"}`}>{e.sous}</span>}
+              </span>
+            </li>
+          </React.Fragment>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** Bouton « Télécharger en PDF » : fabrique le PDF (export asynchrone) et signale une erreur éventuelle */
 export function BoutonPdf({ label = "Télécharger en PDF", onExporter, onToast, disabled = false }) {
   const [enCours, setEnCours] = React.useState(false);
