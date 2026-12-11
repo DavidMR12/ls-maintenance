@@ -48,6 +48,7 @@ export function ficheDe(fiches, nom) {
 export function posteDepuisFonction(fonction) {
   const t = clePlanning(fonction);
   if (/SUPERV/.test(t)) return "superviseur";
+  if (/BACHE/.test(t)) return "bacheur";
   if (/MAINTEN|MECANI|ELECTRI|SOUDE|PNEU/.test(t)) return "maintenancier";
   if (/CONDUC|CHAUFF|OPERATEUR|ENGIN|POIDS LOURD/.test(t)) return "chauffeur";
   return t ? "administratif" : "chauffeur";

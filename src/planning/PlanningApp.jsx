@@ -39,6 +39,7 @@ const aujourdhui = () => new Date().toISOString().slice(0, 10);
 function posteDevine(p) {
   const t = `${p?.categorie || ""} ${p?.poste || ""}`.toUpperCase();
   if (/SUPERVISEUR/.test(t)) return "superviseur";
+  if (/B[AÂ]CHE/.test(t)) return "bacheur";
   if (estChauffeur(p)) return "chauffeur";
   if (/MAINTEN|MECANI|PNEUMA|GRAISS|ELECTR|SOUD/.test(t)) return "maintenancier";
   if (/ADMINISTRATION/.test(t)) return "administratif";

@@ -7,9 +7,9 @@
 // Logique pure (aucune dépendance Firebase).
 // =============================================================
 
-export const POSTES_PLANNING = { chauffeur: "Chauffeur", maintenancier: "Maintenancier", superviseur: "Superviseur site", administratif: "Personnel administratif" };
+export const POSTES_PLANNING = { chauffeur: "Chauffeur", maintenancier: "Maintenancier", superviseur: "Superviseur site", bacheur: "Bâcheur", administratif: "Personnel administratif" };
 export const RUBRIQUES_PLANNING = {
-  terrain: { libelle: "Chauffeurs, maintenanciers et superviseurs site", postes: ["chauffeur", "maintenancier", "superviseur"] },
+  terrain: { libelle: "Chauffeurs, maintenanciers, superviseurs site et bâcheurs", postes: ["chauffeur", "maintenancier", "superviseur", "bacheur"] },
   administratif: { libelle: "Personnel administratif sur site", postes: ["administratif"] },
 };
 export const rubriqueDe = (poste) => (poste === "administratif" ? "administratif" : "terrain");

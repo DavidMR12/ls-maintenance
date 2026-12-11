@@ -14,7 +14,7 @@ const SITES_NON_OPERATIONNELS = ["Siège LS", HORS_SITE, SANS_SITE];
 export const JOURS_COURTS = ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
 const CATEGORIES = ["ADMINISTRATION", "DIRECTION DE SITE", "MAINTENANCE", "CONDUITE D'ENGINS", "CONDUITE POIDS LOURDS", "MANUTENTION", "SERVICES GENERAUX"];
 /** Catégorie déduite du poste au planning, pour les comptes qui ne lisent pas la liste du personnel */
-const CATEGORIE_DU_POSTE = { chauffeur: "CONDUITE POIDS LOURDS", maintenancier: "MAINTENANCE", superviseur: "DIRECTION DE SITE", administratif: "ADMINISTRATION" };
+const CATEGORIE_DU_POSTE = { chauffeur: "CONDUITE POIDS LOURDS", maintenancier: "MAINTENANCE", superviseur: "DIRECTION DE SITE", bacheur: "MANUTENTION", administratif: "ADMINISTRATION" };
 
 export const jourSemaine = (j) => new Date(`${j}T00:00:00Z`).getUTCDay();
 export const lundiDe = (j) => ajouterJours(j, -((jourSemaine(j) + 6) % 7));
