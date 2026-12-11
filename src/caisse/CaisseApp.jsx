@@ -9,7 +9,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, ChevronRight, Clock, Download, Plus, ListChecks, Settings, CircleDot, Banknote, CalendarDays,
   Check, Receipt, Camera, Loader2, WifiOff, Wallet, Bell, CheckSquare, Square, History,
-  CheckCircle2, FileWarning, CreditCard, X, MapPin, Layers, RotateCcw, Truck, User, Hourglass, ChevronDown,
+  CheckCircle2, FileWarning, CreditCard, X, MapPin, Layers, RotateCcw, Truck, User, Hourglass, ChevronDown, FileText, Coins, Car, Image as ImageIcon,
 } from "lucide-react";
 import { EnTeteModule, EnTetePageModerne, BarreBas, ValeurAjustee, Chargement, ChargementZone } from "../habillage";
 import { suivreUtilisateurs, suivreSitesAjoutes, messageErreur } from "../session";
@@ -29,7 +29,7 @@ import {
   suivreMesDemandes, suivreDemandesTypesDuMois, suivreDemandesTypesEnAttente, suivreDemandesParPlage,
   suivrePersonnel, suivreSoldes, suivreMouvements, commandeCaisse,
 } from "./caisse-service";
-import { IconeType, EtiquetteEtat, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure, BoutonPdf, Fenetre, Champ } from "./ui";
+import { IconeType, EtiquetteEtat, EtiquetteEtatDouce, FriseTuiles, couleurEtat, nomsDesRoles, classeChamp, telechargerCsv, formatDateHeure, BoutonPdf, Fenetre, Champ } from "./ui";
 import { exporterListeDemandes } from "./pdf";
 import NouvelleDemande from "./NouvelleDemande";
 import DetailDemande from "./DetailDemande";
@@ -418,46 +418,87 @@ function ValidationGroupee({ demandes, onClose, onFini, onToast }) {
 }
 
 /** Carte d'une demande dans les listes : bordure et étiquette à la couleur de l'état */
+/** Nom court d'une étape du circuit (tuiles de la carte) */
+function nomEtapeCircuit(x, utilisateurs) {
+  if (x.finale) return "Direction";
+  if (x.maintenance) return "Resp. maintenance";
+  if (x.nom) return x.nom;
+  if (x.niveau && x.niveau !== "N1") return x.niveau;
+  return nomsDesRoles(x, utilisateurs);
+}
+function etapesDeLaCarte(d, utilisateurs) {
+  return (d.circuit || []).map((x, i) => {
+    const ici = i === d.etape;
+    const etat = x.fait ? "fait" : ici && d.statut === "attente" ? "encours" : ici && d.statut === "refuse" ? "refuse" : "attente";
+    return { titre: `N${i + 1} – ${nomEtapeCircuit(x, utilisateurs)}`, sous: { fait: "Validée", encours: "Validation en cours", refuse: "Rejetée", attente: "En attente" }[etat], etat };
+  });
+}
+const Puce = ({ Icone, children }) => (
+  <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-800 max-w-full">
+    <Icone className="w-4 h-4 text-ls-blue-800 shrink-0" /><span className="min-w-0 mot-entier">{children}</span>
+  </span>
+);
+
+/** Carte d'une demande, v379 (maquette de David du 11/12/2026) : grande icône du type, n° et date, objet, montant en tuile, puces, état, étapes en tuiles */
 function CarteDemande({ d, config, utilisateurs, onOuvrir }) {
   const t = typeDe(d.type, config);
-  const e = etapeCourante(d);
   const manque = justificatifsManquants(d);
+  const etapes = d.statut === "annule" ? [] : etapesDeLaCarte(d, utilisateurs);
+  const concernes = chauffeursDemande(d);
+  const nbPhotos = d.photos?.length || 0;
   return (
     <button onClick={() => onOuvrir(d.id)} style={{ borderLeftColor: couleurEtat(d) }}
-      className="w-full text-left bg-white rounded-2xl border border-slate-200 border-l-[6px] shadow-sm overflow-hidden hover:shadow-md transition-shadow">
+      className="w-full text-left bg-white rounded-3xl border border-slate-200 border-l-[6px] shadow-[0_4px_18px_rgba(15,40,90,0.08)] overflow-hidden hover:shadow-md transition-shadow">
       {alerteAchatMaintenance(d) && (
         <div className="px-3 py-1 text-[11px] font-black text-white" style={{ backgroundColor: COULEUR_ALERTE_MAINTENANCE }}>{TEXTE_ALERTE_MAINTENANCE}</div>
       )}
-      <div className="p-3 flex gap-3">
-      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-ls-blue-50 to-ls-blue-100 text-ls-blue-700 flex items-center justify-center shrink-0">
-        <IconeType nom={t.icon} />
-      </div>
-      <div className="flex-1 min-w-0 space-y-1">
-        <div className="text-[11px] font-mono text-slate-500 truncate">{d.num} · {formatDate(d.date)} · {d.typeNom || t.nom}</div>
-        <div className="font-bold text-slate-900 text-sm leading-snug">{d.objet}</div>
-        <div className="text-xs text-slate-600 mot-entier">{d.site} · {d.benef}{d.camion ? ` · ${d.camion}` : ""}</div>
-        {chauffeursDemande(d).length > 0 && <div className="text-xs text-slate-700 truncate">{/^hse\b/i.test(String(d.service || "").trim()) ? "👤" : "🚚"} {libelleConcernes(d, chauffeursDemande(d).length)} : <b>{chauffeursDemande(d).join(", ")}</b></div>}
-        <EtiquetteEtat d={d} />
-        {e && (
-          <div className="text-xs text-slate-600 flex items-start gap-1">
-            <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0" /> <span>{e.label} — {nomsDesRoles(e, utilisateurs)}</span>
+      <div className="p-3 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="flex items-stretch gap-3 flex-1 min-w-[220px]">
+            <span className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-ls-blue-50 text-ls-blue-800 flex items-center justify-center shrink-0 [&_svg]:w-8 [&_svg]:h-8">
+              <IconeType nom={t.icon} />
+            </span>
+            <span aria-hidden className="w-px bg-slate-200 shrink-0" />
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-slate-600">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><FileText className="w-4 h-4 text-slate-500" />{d.num}</span>
+                <span aria-hidden className="w-px h-4 bg-slate-300" />
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-chiffres"><CalendarDays className="w-4 h-4 text-slate-500" />{formatDate(d.date)}</span>
+              </div>
+              <div className="font-black text-lg sm:text-xl text-[#0B1E45] leading-snug mot-entier">{d.objet || d.typeNom || t.nom}</div>
+            </div>
           </div>
-        )}
+          <span className="ml-auto inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-ls-blue-50 shrink-0">
+            <Coins className="w-6 h-6 text-ls-blue-800" /><span className="font-black text-xl text-[#0B1E45] whitespace-nowrap font-chiffres">{formatF(d.total)}</span>
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {d.site && <Puce Icone={MapPin}>{d.site}</Puce>}
+          {d.benef && <Puce Icone={User}>{d.benef}</Puce>}
+          {d.camion && <Puce Icone={Car}>{d.camion}</Puce>}
+        </div>
+        {concernes.length > 0 && <div className="text-sm text-slate-700 mot-entier">{/^hse\b/i.test(String(d.service || "").trim()) ? "👤" : "🚚"} {libelleConcernes(d, concernes.length)} : <b className="text-[#0B1E45]">{concernes.join(", ")}</b></div>}
+        <div><EtiquetteEtatDouce d={d} plein grand /></div>
+        {etapes.length > 0 && <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-2"><FriseTuiles etapes={etapes} IconeEnCours={Clock} /></div>}
         {d.statut === "refuse" && d.refus && <div className="text-xs text-slate-700">Motif du rejet : {d.refus.motif}</div>}
         {infosEnAttente(d) && <div className="text-xs font-bold text-purple-800">❓ Informations demandées : {d.infos.echanges[d.infos.echanges.length - 1]?.texte}</div>}
         {acomptesDe(d).length > 0 && !d.paiement && <div className="text-xs font-bold" style={{ color: "#8E2BC4" }}>Payé {formatF(montantPaye(d))} · reste {formatF(resteAPayer(d))} ({acomptesDe(d).length} acompte{acomptesDe(d).length > 1 ? "s" : ""})</div>}
         {manque.length > 0 && <div className="text-xs font-bold" style={{ color: "#B35A1A" }}>À joindre : {manque.join(" et ")}</div>}
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
-          {estRepriseMaintenance(d) && <span className="font-bold text-purple-700">Saisie Maintenance · {d.origine.maintenancier}</span>}
-          {estDemandeEntrainement(d) && <span className="font-bold text-amber-700">Entraînement</span>}
-          {d.repetition?.achats?.length > 0 && <span className="font-bold text-orange-700">Achat répété (90 j)</span>}
-          {estDemandeMaintenance(d) && !estRepriseMaintenance(d) && (d.sansProforma
-            ? <span className="font-bold text-orange-700">Sans proforma</span>
-            : (d.proformas?.length > 0 && <span className="font-bold text-slate-700">Proformas : {d.proformas.length}</span>))}
-          {d.photos?.length > 0 && <span className="inline-flex items-center gap-1"><Camera className="w-3 h-3" /> {d.photos.length}</span>}
-        </div>
-      </div>
-      <div className="font-black text-base text-slate-900 whitespace-nowrap shrink-0">{formatF(d.total)}</div>
+        {(estRepriseMaintenance(d) || estDemandeEntrainement(d) || d.repetition?.achats?.length > 0 || estDemandeMaintenance(d)) && (
+          <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+            {estRepriseMaintenance(d) && <span className="font-bold text-purple-700">Saisie Maintenance · {d.origine.maintenancier}</span>}
+            {estDemandeEntrainement(d) && <span className="font-bold text-amber-700">Entraînement</span>}
+            {d.repetition?.achats?.length > 0 && <span className="font-bold text-orange-700">Achat répété (90 j)</span>}
+            {estDemandeMaintenance(d) && !estRepriseMaintenance(d) && (d.sansProforma
+              ? <span className="font-bold text-orange-700">Sans proforma</span>
+              : (d.proformas?.length > 0 && <span className="font-bold text-slate-700">Proformas : {d.proformas.length}</span>))}
+          </div>
+        )}
+        {nbPhotos > 0 && (
+          <span className="inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-ls-blue-50/70 border border-slate-200 text-sm font-bold text-ls-blue-800">
+            <ImageIcon className="w-5 h-5" />{nbPhotos} pièce{nbPhotos > 1 ? "s" : ""} jointe{nbPhotos > 1 ? "s" : ""}<ChevronRight className="w-4 h-4 text-slate-700" />
+          </span>
+        )}
       </div>
     </button>
   );

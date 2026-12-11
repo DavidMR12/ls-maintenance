@@ -5,14 +5,14 @@
 import Select from "../Select";
 import { EnTetePage, BoutonRetour, ChargementZone } from "../habillage";
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, CalendarDays, ArrowDownCircle, ArrowUpCircle, Scale, Loader2, ClipboardCopy, FileSpreadsheet, Inbox } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarDays, ArrowDownCircle, ArrowUpCircle, Scale, Loader2, ClipboardCopy, FileSpreadsheet, Inbox, Layers, Banknote, Landmark, FileText, User, Wallet, Filter } from "lucide-react";
 import { Bandeau, ChiffreBandeau } from "../habillage";
 import {
   formatF, aujourdhui, ETATS, COMPTES, ORDRE_COMPTES, compteDe, libelleMouvement, periodeRaccourci, bornesPeriode,
   filtrerOperations, totauxOperations, TYPES_N1,
 } from "../../functions/shared/caisse/index.js";
 import { suivreOperations, lireDemandeUneFois } from "./caisse-service";
-import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, EtiquetteEtat, BoutonPdf } from "./ui";
+import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, EtiquetteEtatDouce, BoutonPdf } from "./ui";
 import { exporterOperations } from "./pdf";
 import { lignesSaisieCaisse, texteSaisie } from "../../functions/shared/caisse/export-saisie.js";
 
@@ -23,21 +23,46 @@ const ICONES = {
   retour_ration: { icone: ArrowUpCircle, couleur: "text-emerald-700", fond: "bg-emerald-50" },
 };
 
-/** Ligne d'un mouvement (à placer dans un <li>) : libellé « Site – Nature – Montant », date et n° de demande (point 14) */
-export function LigneMouvement({ m, onOuvrir }) {
-  const l = ICONES[m.type] || ICONES.solde;
+const MOYENS = { wave: Layers, especes: Banknote, banque: Landmark };
+const dateCourte = (ms) => { const x = new Date(ms); const p = (n) => String(n).padStart(2, "0"); return `${p(x.getDate())}/${p(x.getMonth() + 1)} à ${p(x.getHours())}:${p(x.getMinutes())}`; };
+
+/**
+ * Ligne d'un mouvement (à placer dans un <li>), v379 (maquette de David du 11/12/2026) : carte teintée, bord de couleur
+ * (rouge sortie, vert entrée), titre « Site – Nature », montant en pastille, date | n°, moyen | auteur, état de la demande.
+ */
+export function LigneMouvement({ m, d = null, onOuvrir }) {
+  const entree = m.type !== "solde" && m.montant > 0;
+  const solde = m.type === "solde";
+  const ton = solde ? { bord: "#2E78D0", fond: "bg-ls-blue-50/60", pastille: "bg-ls-blue-100 text-ls-blue-800", icone: "bg-ls-blue-100 text-ls-blue-700", I: Scale }
+    : entree ? { bord: "#16A34A", fond: "bg-white", pastille: "bg-emerald-50 text-emerald-700", icone: "bg-emerald-50 text-emerald-700", I: ArrowUpCircle }
+    : { bord: "#DC2626", fond: "bg-red-50/40", pastille: "bg-red-100/70 text-red-700", icone: "bg-red-100/70 text-red-600", I: ArrowDownCircle };
+  const titre = libelleMouvement(m).replace(/ – [^–]*$/, "");
+  const Moyen = MOYENS[compteDe(m)] || Landmark;
   return (
-    <button onClick={() => onOuvrir(m)} className="w-full text-left py-2 px-1 flex gap-2.5 items-start hover:bg-slate-50 rounded-xl">
-        <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${l.fond || "bg-slate-50"}`}><l.icone className={`w-5 h-5 ${l.couleur}`} /></span>
-        <span className="flex-1 min-w-0 text-sm">
-          <span className="block font-bold text-slate-900">{libelleMouvement(m)}</span>
-          <span className="block text-xs text-slate-500">
-            {formatDateHeure(m.at)}{m.demande?.num ? ` · ${m.demande.num}` : ""} · {COMPTES[compteDe(m)].nom} · {m.par?.nom || "—"}
+    <button onClick={() => onOuvrir(m)} style={{ borderLeftColor: ton.bord }}
+      className={`w-full text-left rounded-2xl border border-slate-200 border-l-[5px] shadow-sm hover:shadow-md transition-shadow p-3 flex gap-3 items-start ${ton.fond}`}>
+      <span className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 ${ton.icone}`}><ton.I className="w-6 h-6" /></span>
+      <span className="flex-1 min-w-0 space-y-1.5">
+        <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+          <span className="font-black text-[15px] text-[#0B1E45] leading-snug mot-entier min-w-0">{titre}</span>
+          <span className={`ml-auto px-2.5 py-1 rounded-xl text-sm font-black whitespace-nowrap font-chiffres shrink-0 ${ton.pastille}`}>
+            {solde ? "= " : entree ? "+ " : "- "}{formatF(Math.abs(m.montant))}
           </span>
         </span>
-        <span className={`text-sm font-black whitespace-nowrap ${l.couleur}`}>
-          {m.type === "solde" ? "= " : m.montant > 0 ? "+ " : "− "}{formatF(Math.abs(m.montant))}
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-slate-600">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><CalendarDays className="w-4 h-4 text-slate-500" /><span className="font-chiffres">{dateCourte(m.at)}</span></span>
+          {m.demande?.num && <><span aria-hidden className="w-px h-4 bg-slate-300" /><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><FileText className="w-4 h-4 text-slate-500" />{m.demande.num}</span></>}
         </span>
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-slate-600">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Moyen className="w-4 h-4 text-slate-500" />{COMPTES[compteDe(m)].nom}</span>
+          <span aria-hidden className="w-px h-4 bg-slate-300" />
+          <span className="inline-flex items-center gap-1.5 min-w-0"><User className="w-4 h-4 text-slate-500 shrink-0" /><span className="mot-entier">{m.par?.nom || "—"}</span></span>
+        </span>
+        <span className="flex items-center justify-between gap-2 pt-0.5">
+          {d ? <EtiquetteEtatDouce d={d} /> : <span />}
+          <span className="w-8 h-8 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-center shrink-0"><ChevronRight className="w-4 h-4 text-slate-700" /></span>
+        </span>
+      </span>
     </button>
   );
 }
@@ -83,7 +108,9 @@ export default function Operations({ config, utilisateur, personnes = [], toutes
   }, [mouvements, connues]);
 
   const ops = (mouvements || []).map((m) => ({ ...m, d: m.demande?.id ? connues.get(m.demande.id) || demandes[m.demande.id] || null : null }));
+  const [sens, setSens] = useState("");
   const liste = filtrerOperations(ops, f);
+  const visibles = sens ? liste.filter((m) => m.type !== "solde" && (sens === "entrees" ? m.montant > 0 : m.montant < 0)) : liste;
   const tot = totauxOperations(liste);
   const raccourci = (k) => setPeriode(periodeRaccourci(k, aujourdhui()));
   const ouvrir = (m) => (m.type === "paiement" && m.demande?.id ? onOuvrirDemande(m.demande.id) : setFiche(m));
@@ -151,16 +178,23 @@ export default function Operations({ config, utilisateur, personnes = [], toutes
         </div>
       </Carte>
 
-      <Carte titre={`Opérations (${liste.length})`}>
-        {mouvements === null ? <ChargementZone /> : !liste.length ? (
+      <Carte Icone={Wallet} classe="bg-emerald-100 text-emerald-700" titre={
+        <span className="flex-1 flex items-center justify-between gap-2 min-w-0">
+          <span className="text-lg">Opérations ({visibles.length})</span>
+          <span className="relative shrink-0">
+            <Filter className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+            <Select value={sens} onChange={(e) => setSens(e.target.value)} recherche={false} aria-label="Entrées ou sorties"
+              className="pl-9 pr-3 py-2 rounded-2xl border border-slate-200 bg-white shadow-sm text-sm font-bold text-slate-800">
+              <option value="">Toutes</option><option value="sorties">Sorties</option><option value="entrees">Entrées</option>
+            </Select>
+          </span>
+        </span>}>
+        {mouvements === null ? <ChargementZone /> : !visibles.length ? (
           <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucune opération sur cette période avec ces filtres.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {liste.map((m) => (
-              <li key={m.id}>
-                <LigneMouvement m={m} onOuvrir={ouvrir} />
-                {m.d && <div className="pl-12 pb-2"><EtiquetteEtat d={m.d} /></div>}
-              </li>
+          <ul className="space-y-3">
+            {visibles.map((m) => (
+              <li key={m.id}><LigneMouvement m={m} d={m.d} onOuvrir={ouvrir} /></li>
             ))}
           </ul>
         )}

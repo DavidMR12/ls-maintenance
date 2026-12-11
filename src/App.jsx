@@ -86,6 +86,7 @@ import {
   CircleDot, ArrowLeftRight, Lightbulb, Sparkles, Flag, UserCheck, Activity,
   Store, Hash, CalendarClock, Banknote, ShieldAlert, Recycle, Repeat, ChevronDown, Stethoscope,
 } from "lucide-react";
+import { Settings as IconeRouage, Coins as IconePieces } from "lucide-react";
 import { BarreEtapes, PointsEtape, Recapitulatif, TEINTES_ETAPES, DEGRADES_ETAPES } from "./EtapesSaisie";
 import {
   subscribeEntries,
@@ -1251,7 +1252,7 @@ export default function App() {
     showToast("Article retiré du stock");
   };
 
-  const VERSION = `VERSION 378 — ${new Date().toISOString().slice(0, 10)}`;
+  const VERSION = `VERSION 379 — ${new Date().toISOString().slice(0, 10)}`;
   const chargement = <Chargement />;
 
   // Activation de la connexion par compte (Direction, premier lancement)
@@ -7336,33 +7337,46 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
         </div>
       </Bandeau>
 
-      {/* Détail par site (uniquement si "tous les sites") */}
+      {/* Détail par site (uniquement si "tous les sites") — v379 : maquette de David du 11/12/2026 */}
       {siteFilter === "__all__" && (
-        <div>
-          <h3 className="font-black text-ls-blue-700 mb-2 flex items-center gap-2">
-            <MapPin className="w-5 h-5" /> Comparaison par site
-          </h3>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <BarChart3 className="w-8 h-8 text-ls-blue-800 shrink-0" strokeWidth={2.5} />
+            <div className="flex-1 min-w-[200px]">
+              <h3 className="font-black text-xl text-[#0B1E45] leading-tight">Comparaison par site</h3>
+              <p className="text-sm text-slate-600">Synthèse des entrées, pannes, réparations et stocks</p>
+            </div>
+            <Select value={period} onChange={(e) => setPeriod(e.target.value)} icone={Calendar} aria-label="Période" recherche={false}
+              className="px-3 py-2 rounded-2xl border border-slate-200 bg-white shadow-sm text-sm font-bold text-[#0B1E45]">
+              {Object.entries(periodLabels).map(([k, v]) => <option key={k} value={k}>Période : {v}</option>)}
+            </Select>
+          </div>
           {perSite.length === 0 ? (
             <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
               Aucune donnée sur cette période.
             </div>
           ) : (
-            <div className="space-y-2">
-              {perSite.sort((a, b) => b.total - a.total).map((r) => (
-                <div key={r.site} className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
-                  <div className="font-bold text-slate-900 mb-2 flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-ls-blue-600" /> {r.site}
+            <div className="space-y-3">
+              {perSite.sort((a, b) => b.total - a.total).map((r, i) => {
+                const c = COULEURS_SITES_STATS[i % COULEURS_SITES_STATS.length];
+                return (
+                  <div key={r.site} style={{ borderLeftColor: c.bord }} className="bg-white rounded-3xl border border-slate-200 border-l-[6px] shadow-[0_4px_18px_rgba(15,40,90,0.08)] overflow-hidden">
+                    <button onClick={() => setSiteFilter(r.site)} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left" style={{ background: c.fond }}>
+                      <MapPin className="w-6 h-6 text-ls-blue-800 shrink-0" />
+                      <span className="flex-1 min-w-0 font-black text-lg text-[#0B1E45] mot-entier">{r.site}</span>
+                      <ChevronRight className="w-6 h-6 text-slate-700 shrink-0" />
+                    </button>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 pt-1">
+                      <TuileSite Icone={Package} teinte="bleu" label="Entrées" value={r.total} />
+                      <TuileSite Icone={AlertTriangle} teinte="orange" label="Pannes" value={r.panne} />
+                      <TuileSite Icone={Wrench} teinte="vert" label="Réparations" value={r.reparation} />
+                      <TuileSite Icone={IconeRouage} teinte="violet" label="Pièces chg." value={r.piece_changee} />
+                      <TuileSite Icone={IconePieces} teinte="gris" label="Achats FCFA" value={fmtFCFA(r.achatsFCFA)} />
+                      <TuileSite Icone={Boxes} teinte="bleu" label="Stock (u.)" value={r.stockUnites} />
+                    </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <SyntheseCell label="Entrées" value={r.total} />
-                    <SyntheseCell label="Pannes" value={r.panne} />
-                    <SyntheseCell label="Réparations" value={r.reparation} />
-                    <SyntheseCell label="Pièces chg." value={r.piece_changee} />
-                    <SyntheseCell label="Achats FCFA" value={fmtFCFA(r.achatsFCFA)} small />
-                    <SyntheseCell label="Stock (u.)" value={r.stockUnites} />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -7392,6 +7406,27 @@ function SyntheseView({ entries, stock, journalPneus = [], me, isAdmin, onUnlock
       <p className="text-xs text-slate-400 italic text-center pt-2">
         🔒 Cette synthèse est en lecture seule : aucune donnée ne peut être modifiée ici.
       </p>
+    </div>
+  );
+}
+
+const COULEURS_SITES_STATS = [
+  { bord: "#2E78D0", fond: "#EEF4FC" }, { bord: "#F5B400", fond: "#FFF8E6" }, { bord: "#22C55E", fond: "#EEFBF2" }, { bord: "#A78BFA", fond: "#F4F1FE" },
+];
+const TEINTES_TUILE_SITE = {
+  bleu: "bg-ls-blue-50 text-ls-blue-700", orange: "bg-orange-50 text-orange-500", vert: "bg-emerald-50 text-emerald-600", violet: "bg-violet-50 text-violet-600", gris: "bg-slate-100 text-slate-700",
+};
+/** Tuile d'un chiffre de site (Stats > Comparaison par site, v379) : icône teintée, valeur, libellé */
+function TuileSite({ Icone, teinte, label, value }) {
+  const t = TEINTES_TUILE_SITE[teinte] || TEINTES_TUILE_SITE.bleu;
+  const fond = t.split(" ")[0];
+  return (
+    <div className={`rounded-2xl px-3 py-2.5 flex items-center gap-3 min-w-0 ${fond}`}>
+      <span className={`w-10 h-10 rounded-full bg-white/70 flex items-center justify-center shrink-0 ${t}`}><Icone className="w-6 h-6" /></span>
+      <span className="min-w-0">
+        <span className={`block font-black text-[#0B1E45] leading-tight font-chiffres whitespace-nowrap ${String(value).length > 9 ? "text-[13px]" : "text-lg"}`}>{value}</span>
+        <span className="block text-sm text-slate-600 leading-tight mot-entier">{label}</span>
+      </span>
     </div>
   );
 }

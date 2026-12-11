@@ -119,7 +119,7 @@ export default function Solde({ soldes, mouvements, config, utilisateur, onToast
 
       <Carte titre={`Mouvements — ${COMPTES[compte].nom}`}>
         {!duCompte.length ? <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucun mouvement.</p> : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="space-y-3">
             {duCompte.map((m) => <li key={m.id}><LigneMouvement m={m} onOuvrir={ouvrir} /></li>)}
           </ul>
         )}

@@ -4,10 +4,11 @@ import { createPortal } from "react-dom";
 import {
   Soup, Route, Fuel, Bus, Wrench, CircleDot, HardHat, BedDouble, Home, FileText, Brush, MoreHorizontal, X,
   Banknote, Clock, UtensilsCrossed, HandCoins, HeartPulse, FileDown, Loader2, Handshake,
-  AlertTriangle, BarChart3, LineChart, Wallet, Calendar, Coins, Hash, Barcode, Store, UserRound, Phone, Smartphone, CreditCard, MessageSquareText, Package, Layers, Tag, PenLine, Gauge, Timer, Percent, Mail, Building2, Clock3, LogOut, Activity, Plus, Undo2, XCircle, Ban, PackageCheck, MessageSquare, Send, Scale, Receipt, Stethoscope, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info,
+  AlertTriangle, BarChart3, LineChart, Wallet, Calendar, Coins, Hash, Barcode, Store, UserRound, Phone, Smartphone, CreditCard, MessageSquareText, Package, Layers, Tag, PenLine, Gauge, Timer, Percent, Mail, Building2, Clock3, LogOut, Activity, Plus, Undo2, XCircle, Ban, PackageCheck, MessageSquare, Send, Scale, Receipt, Stethoscope, ShieldCheck, Boxes, CalendarDays, Users, Truck, KeyRound, Settings, MapPin, ListChecks, BadgeCheck, ClipboardList, Megaphone, Camera, Link2, Info, Hourglass, CheckCircle2, Check, Circle,
 } from "lucide-react";
 import { TEINTES_ETAPES } from "../EtapesSaisie";
-import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
+import { ROLE_COURT, pad, ETATS, etatDe, libelleEtat } from "../../functions/shared/caisse/index.js";
+
 import IconeWave from "../IconeWave";
 
 const ICONES = {
@@ -49,6 +50,55 @@ export function EtiquetteEtat({ d, complet = true, className = "" }) {
       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold leading-snug ${className}`}>
       {complet ? libelleEtat(d) : ETATS[k].court}
     </span>
+  );
+}
+
+/** v379 (maquettes de David du 11/12/2026) : étiquette d'état à fond teinté avec icône ; `plein` = fond de la couleur de l'état */
+const ICONES_ETAT = { attente: Clock, a_payer: CreditCard, paiement_partiel: Coins, paye_attente: Hourglass, justifiee: CheckCircle2, refuse: XCircle, annule: Ban };
+export function EtiquetteEtatDouce({ d, complet = true, plein = false, grand = false, className = "" }) {
+  const k = etatDe(d);
+  const c = ETATS[k].couleur;
+  const I = ICONES_ETAT[k] || Clock;
+  const style = plein ? { backgroundColor: c, color: k === "attente" ? "#3D2E00" : "#FFFFFF" } : { backgroundColor: `${c}24`, color: k === "attente" ? "#D97706" : c };
+  return (
+    <span style={style} className={`inline-flex items-center gap-1.5 rounded-full font-black leading-snug max-w-full ${grand ? "px-3.5 py-1.5 text-sm" : "px-2.5 py-1 text-xs"} ${className}`}>
+      <I className={`${grand ? "w-5 h-5" : "w-4 h-4"} shrink-0`} style={plein && k === "attente" ? { color: "#C00000" } : undefined} />
+      <span className="min-w-0 mot-entier">{complet ? libelleEtat(d) : ETATS[k].court}</span>
+    </span>
+  );
+}
+
+/**
+ * v379 : étapes de validation en tuiles reliées (maquettes de David du 11/12/2026) ; une sous l'autre sur téléphone,
+ * côte à côte à partir de 640 px. etapes = [{ titre, sous, etat: fait | encours | attente | refuse }]
+ */
+const TONS_ETAPE = {
+  fait: { tuile: "bg-emerald-50 border-emerald-300", rond: "bg-emerald-500 text-white", titre: "text-[#0B1E45]", lien: "bg-emerald-400" },
+  encours: { tuile: "bg-amber-50 border-amber-300", rond: "bg-amber-100 text-amber-500", titre: "text-[#0B1E45]", lien: "bg-amber-300" },
+  attente: { tuile: "bg-slate-50 border-slate-200", rond: "bg-white text-slate-400 border-2 border-slate-300", titre: "text-[#0B1E45]", lien: "bg-slate-300" },
+  refuse: { tuile: "bg-red-50 border-red-300", rond: "bg-red-500 text-white", titre: "text-red-700", lien: "bg-slate-300" },
+};
+export function FriseTuiles({ etapes = [], IconeEnCours = Hourglass, className = "" }) {
+  if (!etapes.length) return null;
+  return (
+    <ol className={`flex flex-col sm:flex-row sm:items-stretch ${className}`}>
+      {etapes.map((e, i) => {
+        const t = TONS_ETAPE[e.etat] || TONS_ETAPE.attente;
+        const I = e.etat === "fait" ? Check : e.etat === "refuse" ? XCircle : e.etat === "encours" ? IconeEnCours : null;
+        return (
+          <React.Fragment key={i}>
+            {i > 0 && <li aria-hidden className={`self-center shrink-0 w-0.5 h-3 sm:w-auto sm:h-0.5 sm:min-w-[12px] sm:flex-[0_0_16px] ${(TONS_ETAPE[etapes[i - 1].etat] || t).lien}`} />}
+            <li className={`flex-1 min-w-0 flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 ${t.tuile}`}>
+              <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${t.rond}`}>{I ? <I className="w-5 h-5" strokeWidth={e.etat === "fait" ? 3 : 2} /> : <Circle className="w-3 h-3 opacity-0" />}</span>
+              <span className="min-w-0">
+                <span className={`block text-sm font-black leading-tight mot-entier ${t.titre}`}>{e.titre}</span>
+                {e.sous && <span className="block text-xs text-slate-600 leading-snug mot-entier">{e.sous}</span>}
+              </span>
+            </li>
+          </React.Fragment>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -171,7 +221,7 @@ const ICONES_TITRE = [
   [/paramètre|réglage|config|liste|seuil|circuit|service|type|nature|filtre|mise en service/i, Settings, "ardoise"],
   // v349 : sections des fiches d'activité
   [/compteur|kilom|relevé/i, Gauge, "ciel"],
-  [/description|observation|commentaire|notes?|motif/i, MessageSquareText, "violet"],
+  [/description|observation|commentaire|\bnotes?\b|motif/i, MessageSquareText, "violet"],
   [/diagnostic/i, Stethoscope, "orange"],
 ];
 export function iconeDuTitre(titre) {
