@@ -62,9 +62,9 @@ function EtatJour({ etat, grand = false }) {
   const I = ICONES_ETAT_JOUR[etat] || AlertTriangle;
   const plein = etat === "validee";
   return (
-    <span className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full font-black leading-5 ${grand ? "px-3.5 py-1.5 text-sm" : "px-2.5 py-0.5 text-[11px]"} ${plein ? "text-white shadow-sm bg-gradient-to-r from-emerald-600 to-emerald-700" : "border"}`}
+    <span className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full font-bold leading-4 ${grand ? "px-3 py-1 text-xs" : "px-2 py-0.5 text-[10.5px]"} ${plein ? "text-white shadow-sm bg-gradient-to-r from-emerald-600 to-emerald-700" : "border"}`}
       style={plein ? undefined : { backgroundColor: `${e.couleur}1A`, borderColor: `${e.couleur}40`, color: etat === "declaree" ? "#D97706" : e.couleur }}>
-      <I className={grand ? "w-5 h-5" : "w-3.5 h-3.5"} strokeWidth={plein ? 3 : 2} />{e.libelle}
+      <I className={grand ? "w-4 h-4" : "w-3 h-3"} strokeWidth={plein ? 3 : 2} />{e.libelle}
     </span>
   );
 }
@@ -73,7 +73,7 @@ function EtatJour({ etat, grand = false }) {
 function IconeFonction({ fonction }) {
   const f = String(fonction || "");
   const I = /bulldo|pelle|niveleu|engin|op[ée]rateur|chargeu|compact/i.test(f) ? HardHat : /chauff|conduct/i.test(f) ? CircleGauge : User;
-  return <I className="w-4 h-4 text-slate-500 shrink-0" />;
+  return <I className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
 }
 
 import { accesPointage } from "./acces.js";
@@ -870,113 +870,80 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
               j?.ecartPlanning && `Écart avec le planning : ${j.ecartPlanning}${j.gps ? " (localisé)" : ""}`,
             ].filter(Boolean);
             return (
-              <li key={m.cle} className={`bg-white rounded-3xl border border-slate-200 border-l-[6px] ${teinte[0]} shadow-[0_4px_18px_rgba(15,40,90,0.08)] p-3 sm:p-4 space-y-3`}>
-                <div className="flex flex-wrap items-start gap-3">
-                  <div className="flex items-center gap-3 flex-1 min-w-[200px]">
-                    <span className="relative shrink-0">
-                      <span className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full text-lg sm:text-xl font-black flex items-center justify-center ${etat === "validee" ? "bg-emerald-50 text-[#0B1E45]" : "bg-ls-blue-50 text-[#0B1E45]"}`}>{initialesNom(m.nom)}</span>
-                      <span className={`absolute bottom-0 right-0 w-4 h-4 rounded-full border-2 border-white ${etat === "validee" ? "bg-emerald-500" : "bg-slate-400"}`} />
-                    </span>
-                    <span aria-hidden className="w-px self-stretch bg-slate-200 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-black text-lg sm:text-xl text-[#0B1E45] leading-tight mot-entier">{m.nom}</div>
-                      <div className="flex items-center gap-1.5 text-sm text-slate-600 mt-0.5"><IconeFonction fonction={m.fonction} /><span className="mot-entier">{m.fonction || "—"}</span></div>
+              <li key={m.cle} className={`bg-white rounded-2xl border border-slate-200 border-l-[5px] ${teinte[0]} shadow-sm p-3 space-y-2.5`}>
+                <div className="flex items-start gap-3">
+                  <span className="relative shrink-0">
+                    <span className="w-10 h-10 rounded-full bg-ls-blue-50 text-ls-blue-800 text-xs font-black flex items-center justify-center">{initialesNom(m.nom)}</span>
+                    <span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${teinte[1]}`} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-black text-slate-900 text-sm leading-tight mot-entier">{m.nom}</div>
+                    <div className="flex items-center gap-1 text-xs text-slate-500 min-w-0"><IconeFonction fonction={m.fonction} /><span className="truncate">{m.fonction || "—"}</span></div>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      <EtatJour etat={etat} />
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold ${j?.site ? "bg-ls-blue-50 text-ls-blue-800" : "bg-slate-100 text-slate-500"}`}><MapPin className="w-3 h-3" />{j?.site || (sitePlanning(m) ? `prévu(e) à ${sitePlanning(m)}` : "site à indiquer")}</span>
+                      {!m.uid && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-500"><UserCheck className="w-3 h-3" />sans compte</span>}
+                      {j?.gps && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 text-emerald-700"><Satellite className="w-3 h-3" />GPS</span>}
                     </div>
                   </div>
-                  <EtatJour etat={etat} grand />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <span className={`inline-flex items-center gap-2 px-3 py-2 rounded-2xl text-sm font-bold ${j?.site ? "bg-ls-blue-50 text-[#0B1E45]" : sitePlanning(m) ? "bg-ls-blue-50 text-[#0B1E45]" : "bg-slate-100 text-slate-500"}`}><MapPin className="w-5 h-5 text-ls-blue-700 shrink-0" /><span className="mot-entier">{j?.site || (sitePlanning(m) ? `Prévu(e) à ${sitePlanning(m)}` : "Site à indiquer")}</span></span>
-                  {!m.uid && <span className="inline-flex items-center gap-2 px-3 py-2 rounded-2xl text-sm font-bold bg-slate-100 text-slate-600"><UserCheck className="w-5 h-5 shrink-0" />Sans compte</span>}
-                  {j?.gps && <span className="inline-flex items-center gap-2 px-3 py-2 rounded-2xl text-sm font-bold bg-emerald-50 text-emerald-700"><Satellite className="w-5 h-5 shrink-0" />GPS</span>}
                 </div>
                 {alertesCarte.length > 0 && (
-                  <div className="rounded-2xl bg-amber-50 border border-amber-200 px-3 py-2 space-y-0.5">
-                    {alertesCarte.map((t) => <div key={t} className="text-xs font-bold text-amber-700 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />{t}</div>)}
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 space-y-0.5">
+                    {alertesCarte.map((t) => <div key={t} className="text-xs font-bold text-amber-800 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />{t}</div>)}
                   </div>
                 )}
-                {j?.situation && (() => {
-                  const sit = situationDe(j.situation);
-                  const dj = j.details || {};
-                  return (
-                    <div className="rounded-2xl bg-ls-blue-50/50 border border-slate-100 p-2.5 space-y-2">
-                    <div className="flex items-stretch gap-3">
-                      {j.photo?.url ? (
-                        <button onClick={() => setZoom(j.photo.url)} className="relative w-20 h-20 min-[420px]:w-24 min-[420px]:h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-slate-100 shrink-0 shadow-sm" aria-label="Voir la photo">
-                          <img src={j.photo.url} alt="" className="w-full h-full object-cover" />
-                          <span className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-slate-900/80 border-2 border-white text-white flex items-center justify-center"><ImageIcon className="w-4 h-4" /></span>
-                        </button>
-                      ) : IconeSit && <span className={`w-14 h-14 rounded-2xl text-white flex items-center justify-center shrink-0 self-center ${fondSit}`}><IconeSit className="w-7 h-7" /></span>}
-                      <span aria-hidden className="w-px bg-slate-200 shrink-0" />
-                      <div className="min-w-0 flex-1 space-y-1 text-sm text-slate-600">
-                        <div className="flex items-start gap-2">
-                          <span className="flex items-start gap-2 flex-1 min-w-0 font-black text-[15px] text-[#0B1E45]">
-                            {sit?.vehicule ? <Truck className="w-5 h-5 shrink-0 mt-px" /> : IconeSit ? <IconeSit className="w-5 h-5 shrink-0 mt-px" /> : null}
-                            <span className="mot-entier">{sit?.vehicule ? `${sit.court} : ${dj.vehicule || "—"}` : resumeJour(j)}</span>
-                          </span>
-                          {j.gps && <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-black shrink-0">GPS</span>}
-                        </div>
-                        {sit?.vehicule && (dj.compteur ?? "") !== "" && (
-                          <div className="flex items-center gap-2"><Gauge className="w-4 h-4 shrink-0" /><span>Compteur : <b className="text-[#0B1E45] font-chiffres">{dj.compteur} {dj.unite === "h" ? "h" : "km"}</b>{ecartCompteur(j) !== null ? <> → <b className="font-chiffres">{j.soir.compteurFin}</b> ({ecartCompteur(j)} {dj.unite === "h" ? "h" : "km"})</> : null}</span></div>
-                        )}
-                        <div className="flex items-center gap-2"><CalendarDays className="w-4 h-4 shrink-0" /><span className="font-chiffres">{formatDateHeure(j.declaration?.recuLe)}</span></div>
-                        {j.declaration?.par?.nom && <div className="flex items-start gap-2"><User className="w-4 h-4 shrink-0 mt-0.5" /><span className="mot-entier">Pointé par : {j.declaration.par.nom}</span></div>}
-                        {j.declaration?.horsLigne && <div className="text-[11px]">Saisi hors connexion le {formatDateHeure(j.declaration.heureAppareil)}</div>}
-                        {j.declaration?.horlogeSuspecte && <div className="text-[11px] font-bold text-amber-700">⚠ Heure du téléphone incohérente : à vérifier</div>}
-                      </div>
-                    </div>
-                    {j.photo?.galerie && (
-                      <button onClick={() => j.photo?.url && setZoom(j.photo.url)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-left">
-                        <ImageIcon className="w-5 h-5 text-ls-blue-800 shrink-0" /><span className="flex-1 min-w-0 font-black text-ls-blue-800 mot-entier">Photo importée de la galerie</span><ChevronRight className="w-5 h-5 text-ls-blue-800 shrink-0" />
-                      </button>
-                    )}
-                    </div>
-                  );
-                })()}
+                {j?.situation && (
+                  <div className="flex items-center gap-2.5 text-sm text-slate-800 rounded-xl bg-slate-50 p-2">
+                    {j.photo?.url ? <button onClick={() => setZoom(j.photo.url)} className="w-12 h-12 rounded-xl overflow-hidden bg-slate-100 shrink-0 ring-2 ring-white shadow-sm"><img src={j.photo.url} alt="" className="w-full h-full object-cover" /></button>
+                      : IconeSit && <span className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 ${fondSit}`}><IconeSit className="w-5 h-5" /></span>}
+                    <span className="min-w-0 font-semibold">
+                      {resumeJour(j)}
+                      <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500 font-normal">
+                        <span className="inline-flex items-center gap-1"><CalendarDays className="w-3 h-3" />{formatDateHeure(j.declaration?.recuLe)}</span>
+                        {j.declaration?.assiste && <span className="inline-flex items-center gap-1"><User className="w-3 h-3" />pointé par {j.declaration.par?.nom}</span>}
+                        {j.declaration?.horsLigne && <span>saisi hors connexion le {formatDateHeure(j.declaration.heureAppareil)}</span>}
+                      </span>
+                      {j.photo?.galerie && <span className="flex items-center gap-1 text-[11px] font-bold text-amber-800"><ImageIcon className="w-3 h-3" />Photo importée de la galerie</span>}
+                      {j.declaration?.horlogeSuspecte && <span className="block text-[11px] font-bold text-amber-800">⚠ Heure du téléphone incohérente : à vérifier</span>}
+                    </span>
+                  </div>
+                )}
                 {(j?.tentatives || []).map((t) => (
-                  <p key={t.id} className="text-[11px] font-bold text-amber-700">⚠ Pointage hors connexion non retenu ({formatDateHeure(t.heureAppareil)}) : {t.motif}{t.situation ? ` · ${situationDe(t.situation)?.court || t.situation}` : ""}{t.vehicule ? ` · ${t.vehicule}` : ""}</p>
+                  <p key={t.id} className="text-[11px] font-bold text-amber-800">⚠ Pointage hors connexion non retenu ({formatDateHeure(t.heureAppareil)}) : {t.motif}{t.situation ? ` · ${situationDe(t.situation)?.court || t.situation}` : ""}{t.vehicule ? ` · ${t.vehicule}` : ""}</p>
                 ))}
                 {(j?.rappels || []).length > 0 && etat === "attendu" && (
-                  <details className="group rounded-2xl bg-orange-50">
-                    <summary className="list-none cursor-pointer flex items-center gap-3 px-3 py-2.5">
-                      <Bell className="w-5 h-5 text-orange-600 shrink-0" />
-                      <span className="flex-1 font-black text-orange-600">{j.rappels.length} rappel(s) envoyé(s)</span>
-                      <ChevronRight className="w-5 h-5 text-orange-600 shrink-0 transition-transform group-open:rotate-90" />
-                    </summary>
-                    <ul className="px-3 pb-2.5 space-y-0.5 text-xs text-orange-700">
+                  <details className="group text-[11px] text-orange-700">
+                    <summary className="list-none cursor-pointer inline-flex items-center gap-1"><Bell className="w-3 h-3" />{j.rappels.length} rappel(s) envoyé(s)<ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90" /></summary>
+                    <ul className="mt-0.5 pl-4 space-y-0.5">
                       {j.rappels.map((r, i) => <li key={i}>Rappel {i + 1}{r.at ? ` à ${formatDateHeure(r.at).split(" ").pop()}` : ""}{r.remis === false ? " · aucun téléphone abonné" : ""}</li>)}
                     </ul>
                   </details>
                 )}
-                {soirAttendu(j) && (j.soir?.etat || "attendu") !== "declaree" ? (
-                  <div className={`flex items-center gap-3 px-3 py-2.5 rounded-2xl ${(j.soir?.etat || "attendu") === "attendu" ? "bg-orange-50 text-orange-600" : "bg-red-50 text-red-600"}`}>
-                    <Clock className="w-5 h-5 shrink-0" /><span className="font-black">{ETATS_SOIR[j.soir?.etat || "attendu"]?.libelle}</span>
-                  </div>
-                ) : soirAttendu(j) && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <EtatSoir etat="declaree" />
+                {soirAttendu(j) && (
+                  <div className="flex items-center gap-2 text-xs">
+                    <EtatSoir etat={j.soir?.etat || "attendu"} />
                     {j.soir?.photo?.url && <button onClick={() => setZoom(j.soir.photo.url)} className="underline text-ls-blue-700">photo{j.soir.photo.galerie ? " (galerie)" : ""}</button>}
                     {ecartCompteur(j) !== null && <span className="text-slate-600">{ecartCompteur(j)} {j.details?.unite === "h" ? "h" : "km"}</span>}
                   </div>
                 )}
                 {(j?.corrections || []).length > 0 && (() => { const c = j.corrections[j.corrections.length - 1]; return (
-                  <p className="text-[11px] font-bold text-violet-700 flex items-start gap-1"><Pencil className="w-3 h-3 shrink-0 mt-0.5" />Modifié par {c.par?.nom} le {formatDateHeure(c.at)} · {c.motif}</p>
+                  <p className="text-[11px] font-bold text-violet-800 flex items-start gap-1"><Pencil className="w-3 h-3 shrink-0 mt-0.5" />Modifié par {c.par?.nom} le {formatDateHeure(c.at)} · {c.motif}</p>
                 ); })()}
                 {peutCorr && j?.situation && (
-                  <div className="flex gap-2.5">
-                    <button onClick={() => setAModifier(j)} className="flex-[2] min-w-0 flex items-center justify-center gap-2 px-3 py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 text-white text-sm sm:text-base font-black shadow-md"><Pencil className="w-5 h-5 shrink-0" /><span className="mot-entier">Modifier le pointage</span></button>
-                    <button onClick={() => setASupprimer(j)} className="flex-1 min-w-0 flex items-center justify-center gap-2 px-3 py-3 rounded-2xl bg-white border-2 border-red-200 hover:bg-red-50 text-red-600 text-sm sm:text-base font-black"><Trash2 className="w-5 h-5 shrink-0" />Supprimer</button>
+                  <div className="flex gap-2">
+                    <button onClick={() => setAModifier(j)} className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-800 text-xs font-bold"><Pencil className="w-4 h-4" /> Modifier le pointage</button>
+                    <button onClick={() => setASupprimer(j)} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border-2 border-red-200 hover:bg-red-50 text-red-700 text-xs font-bold"><Trash2 className="w-4 h-4" /> Supprimer</button>
                   </div>
                 )}
-                {lecture ? null : <div className="flex gap-2.5 flex-wrap">
+                {lecture ? null : <div className="flex gap-2 flex-wrap pt-0.5">
                   {etat !== "validee" && !passe && (
-                    <button onClick={() => setAssiste(m)} className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-ls-blue-900 to-ls-blue-800 hover:from-ls-blue-800 text-white text-sm sm:text-base font-black shadow-md"><UserCheck className="w-5 h-5 shrink-0" /> Pointer pour lui / elle</button>
+                    <button onClick={() => setAssiste(m)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ls-blue-50 hover:bg-ls-blue-100 text-ls-blue-800 text-xs font-bold"><UserCheck className="w-4 h-4" /> Pointer pour lui / elle</button>
                   )}
                   {soirAttendu(j) && j.soir?.etat !== "declaree" && (!passe || fermerVeille) && (
-                    <button onClick={() => setAssisteSoir({ m, j, veille: passe })} className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-ls-blue-50 border border-ls-blue-100 hover:bg-ls-blue-100 text-[#0B1E45] text-sm sm:text-base font-black shadow-sm"><Moon className="w-5 h-5 shrink-0" /> Fin de journée pour lui / elle</button>
+                    <button onClick={() => setAssisteSoir({ m, j, veille: passe })} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold"><Moon className="w-4 h-4" /> Fin de journée pour lui / elle</button>
                   )}
-                  {peutDecider && <button onClick={() => decider(j, "valider")} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 text-white text-sm sm:text-base font-black shadow-md"><Check className="w-5 h-5" /> Confirmer</button>}
-                  {peutDecider && <button onClick={() => setRetour(j)} className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white border-2 border-red-200 hover:bg-red-50 text-red-600 text-sm sm:text-base font-black"><Undo2 className="w-5 h-5" /> Retourner</button>}
+                  {peutDecider && <button onClick={() => decider(j, "valider")} className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 text-white text-xs font-black shadow-sm"><Check className="w-4 h-4" /> Confirmer</button>}
+                  {peutDecider && <button onClick={() => setRetour(j)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border-2 border-red-200 hover:bg-red-50 text-red-700 text-xs font-bold"><Undo2 className="w-4 h-4" /> Retourner</button>}
                 </div>}
               </li>
             );
@@ -1004,13 +971,13 @@ function EquipeDuJour({ session, admin, lecture = false, participants: tousLesPa
 
 // v379 (maquette de David du 11/12/2026) : ligne de la fenêtre « Modifier le pointage » : pastille d'icône à gauche,
 // libellé (astérisque rouge si obligatoire) puis le champ
-const classeCorrection = "w-full px-4 py-3 rounded-2xl border border-slate-300 bg-white text-base text-[#0B1E45] shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none";
+const classeCorrection = "w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-[#0B1E45] placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none";
 function LigneCorrection({ Icone, label, requis, children }) {
   return (
-    <div className="flex items-start gap-3">
-      <span aria-hidden className="w-12 h-12 rounded-2xl bg-ls-blue-50 text-ls-blue-800 flex items-center justify-center shrink-0"><Icone className="w-6 h-6" /></span>
-      <label className="flex-1 min-w-0 space-y-1.5">
-        <span className="block font-black text-[#0B1E45] leading-tight pt-0.5">{label}{requis && <span className="text-red-600"> *</span>}</span>
+    <div className="flex items-start gap-2">
+      <span aria-hidden className="w-7 h-7 mt-0.5 rounded-lg bg-ls-blue-50 text-ls-blue-800 flex items-center justify-center shrink-0"><Icone className="w-4 h-4" /></span>
+      <label className="flex-1 min-w-0 space-y-1">
+        <span className="block text-sm font-bold text-slate-700 leading-tight pt-1">{label}{requis && <span className="text-red-600"> *</span>}</span>
         {children}
       </label>
     </div>
@@ -1018,9 +985,9 @@ function LigneCorrection({ Icone, label, requis, children }) {
 }
 function ChampUnite({ value, onChange, unite }) {
   return (
-    <span className="flex w-full max-w-[260px] rounded-2xl border border-slate-300 bg-white shadow-sm overflow-hidden focus-within:border-ls-blue-500 focus-within:ring-2 focus-within:ring-ls-blue-100">
-      <input type="number" inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} className="flex-1 min-w-0 px-4 py-3 text-base text-[#0B1E45] font-chiffres focus:outline-none" />
-      <span className="px-4 flex items-center bg-slate-50 border-l border-slate-200 text-slate-600">{unite}</span>
+    <span className="flex w-full max-w-[260px] rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:border-ls-blue-500 focus-within:ring-2 focus-within:ring-ls-blue-100">
+      <input type="number" inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} className="flex-1 min-w-0 px-3 py-2 text-sm text-[#0B1E45] font-chiffres focus:outline-none" />
+      <span className="px-3 flex items-center bg-slate-50 border-l border-slate-200 text-sm text-slate-600">{unite}</span>
     </span>
   );
 }
@@ -1043,9 +1010,9 @@ function FenetreCorrection({ j, sites, onClose, onToast }) {
   };
   return (
     <Fenetre titre="Modifier le pointage" sous={j.nom} Icone={Clock} onClose={onClose}>
-      <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-2xl bg-violet-50 border border-violet-100 p-3 text-sm text-violet-900">
-          <Info className="w-6 h-6 text-violet-700 shrink-0" />
+      <div className="space-y-3">
+        <div className="flex items-start gap-2 rounded-xl bg-violet-50 border border-violet-100 p-2.5 text-xs text-violet-900">
+          <Info className="w-4 h-4 text-violet-700 shrink-0" />
           <p>Pointage du {dateFr(j.date)}{j.declaration?.par?.nom ? `, saisi par ${j.declaration.par.nom}` : ""}. La modification et son motif restent dans l'historique de la journée.</p>
         </div>
         <LigneCorrection Icone={ClipboardCheck} label="Situation" requis>
@@ -1082,22 +1049,22 @@ function FenetreCorrection({ j, sites, onClose, onToast }) {
         {(s?.commentaire || f.commentaire) && <LigneCorrection Icone={MessageSquare} label="Précision" requis={!!s?.commentaire}><input value={f.commentaire} onChange={(e) => set("commentaire", e.target.value)} className={classeCorrection} /></LigneCorrection>}
         {s && !s.soir && j.soir && <p className="text-xs font-bold text-amber-700">La fin de journée déjà pointée sera retirée (pas de fin de journée pour cette situation).</p>}
         <LigneCorrection Icone={MessageSquare} label="Motif de la modification" requis>
-          <textarea value={f.motif} onChange={(e) => set("motif", e.target.value.slice(0, 250))} maxLength={250} rows={4} placeholder="Ex. : Erreur du superviseur : mauvais camion" className={`${classeCorrection} resize-y`} />
-          <span className="block text-right text-sm text-slate-500 font-chiffres">{f.motif.length} / 250</span>
+          <textarea value={f.motif} onChange={(e) => set("motif", e.target.value.slice(0, 250))} maxLength={250} rows={3} placeholder="Ex. : Erreur du superviseur : mauvais camion" className={`${classeCorrection} resize-y`} />
+          <span className="block text-right text-[11px] text-slate-500 font-chiffres">{f.motif.length} / 250</span>
         </LigneCorrection>
         {c.champs.length > 0 ? (
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-sm space-y-0.5">
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-xs space-y-0.5">
             {c.champs.map((x) => <div key={x.libelle}><b>{x.libelle}</b> : {x.avant} → <b className="text-violet-700">{x.apres}</b></div>)}
           </div>
         ) : (
-          <div className="flex items-center gap-3 rounded-2xl bg-amber-50 border border-amber-200 px-3 py-3 text-amber-700"><Info className="w-6 h-6 text-orange-500 shrink-0" /><span className="font-black">Aucun changement.</span></div>
+          <div className="flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 text-xs text-amber-700"><Info className="w-4 h-4 text-orange-500 shrink-0" /><span className="font-bold">Aucun changement.</span></div>
         )}
         {c.erreurs.filter((x) => !/^Aucun changement/.test(x)).slice(0, 1).map((x) => <p key={x} className="text-xs font-bold text-red-700">{x}</p>)}
-        <div className="flex gap-3 pt-1">
-          <button type="button" onClick={onClose} className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-white border-2 border-slate-300 text-[#0B1E45] font-black"><X className="w-5 h-5" /> Annuler</button>
+        <div className="flex gap-2 pt-1">
+          <button type="button" onClick={onClose} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 text-[#0B1E45] text-sm font-bold"><X className="w-4 h-4" /> Annuler</button>
           <button onClick={enregistrer} disabled={envoi || c.erreurs.length > 0 || f.motif.trim().length < 4}
-            className="flex-[1.6] min-w-0 flex items-center justify-center gap-2 py-3 px-2 rounded-2xl bg-gradient-to-r from-violet-700 to-violet-500 text-white font-black shadow-md disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
-            {envoi ? <Loader2 className="w-5 h-5 animate-spin shrink-0" /> : <Save className="w-5 h-5 shrink-0" />}<span className="mot-entier">Enregistrer la modification</span>
+            className="flex-[1.6] min-w-0 flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-gradient-to-r from-violet-700 to-violet-500 text-white text-sm font-black shadow-sm disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none">
+            {envoi ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Save className="w-4 h-4 shrink-0" />}<span className="mot-entier">Enregistrer la modification</span>
           </button>
         </div>
       </div>
@@ -1366,12 +1333,12 @@ function AlertesSansRepos({ alertes }) {
   const visibles = tries.filter((x) => (!niveau || niveauRepos(x.n).k === niveau)
     && (!nq || String(x.nom || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(nq)));
   return (
-    <section className="bg-white rounded-3xl border border-slate-100 shadow-[0_4px_18px_rgba(15,40,90,0.08)] p-3 sm:p-4 space-y-3">
-      <div className="flex items-center gap-3">
-        <span className="w-14 h-14 rounded-2xl bg-ls-blue-50 text-ls-blue-600 flex items-center justify-center shrink-0"><CalendarDays className="w-7 h-7" /></span>
+    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <span className="w-8 h-8 rounded-xl bg-ls-blue-50 text-ls-blue-600 flex items-center justify-center shrink-0"><CalendarDays className="w-4 h-4" /></span>
         <div className="min-w-0">
-          <h3 className="font-black text-lg sm:text-xl text-[#0B1E45] leading-tight">Jours travaillés sans repos ({alertes.length})</h3>
-          <p className="text-sm text-slate-600 leading-snug">Personnel ayant dépassé ou approchant le seuil de repos</p>
+          <h3 className="font-black text-sm text-[#0B1E45] leading-tight">Jours travaillés sans repos ({alertes.length})</h3>
+          <p className="text-[11px] text-slate-500 leading-snug">Personnel ayant dépassé ou approchant le seuil de repos</p>
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2">
@@ -1379,11 +1346,11 @@ function AlertesSansRepos({ alertes }) {
           const nb = alertes.filter((a) => x.test(a.n)).length;
           return (
             <button key={x.k} type="button" onClick={() => setNiveau(niveau === x.k ? "" : x.k)} aria-pressed={niveau === x.k}
-              className={`rounded-2xl ${x.fond} px-2 py-2.5 flex flex-col min-[420px]:flex-row items-center gap-2 text-center min-[420px]:text-left ${niveau === x.k ? "ring-2 ring-offset-1" : ""}`} style={{ "--tw-ring-color": x.bord }}>
-              <span className={`w-10 h-10 rounded-full ${x.rond} ${x.encre} flex items-center justify-center shrink-0`}><Users className="w-5 h-5" /></span>
-              <span className="min-w-0">
-                <span className={`block font-black text-xl leading-none font-chiffres ${x.encre}`}>{nb}</span>
-                <span className="block text-xs sm:text-sm text-slate-700 whitespace-nowrap font-chiffres">{x.label}</span>
+              className={`rounded-xl ${x.fond} px-1.5 py-1.5 flex items-center justify-center gap-1.5 ${niveau === x.k ? "ring-2 ring-offset-1" : ""}`} style={{ "--tw-ring-color": x.bord }}>
+              <Users className={`w-3.5 h-3.5 shrink-0 ${x.encre}`} />
+              <span className="min-w-0 text-center">
+                <span className={`block font-black text-base leading-none font-chiffres ${x.encre}`}>{nb}</span>
+                <span className="block text-[10.5px] text-slate-600 whitespace-nowrap font-chiffres">{x.label}</span>
               </span>
             </button>
           );
@@ -1391,13 +1358,13 @@ function AlertesSansRepos({ alertes }) {
       </div>
       <div className="flex gap-2">
         <label className="relative flex-1 min-w-0">
-          <Search className="w-5 h-5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un employé..." aria-label="Rechercher un employé"
-            className="w-full pl-10 pr-3 py-2.5 rounded-2xl border border-slate-200 bg-white text-sm shadow-sm placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
+            className="w-full pl-8 pr-2 py-1.5 rounded-xl border border-slate-200 bg-white text-xs placeholder:text-slate-400 focus:border-ls-blue-500 focus:ring-2 focus:ring-ls-blue-100 focus:outline-none" />
         </label>
         <div className="shrink-0">
           <Select value={niveau} onChange={(e) => setNiveau(e.target.value)} icone={Filter} recherche={false} aria-label="Gravité"
-            className="px-3 py-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm text-sm font-bold text-slate-800">
+            className="px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800">
             <option value="">Tous</option>
             {NIVEAUX_REPOS.map((x) => <option key={x.k} value={x.k}>{x.label}</option>)}
           </Select>
@@ -1406,31 +1373,28 @@ function AlertesSansRepos({ alertes }) {
       {!visibles.length ? (
         <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">Aucune personne pour cette recherche.</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-1.5">
           {visibles.map((x) => {
             const nv = niveauRepos(x.n);
             const organiser = x.palier >= 22;
             return (
               <li key={x.id}>
-                <details className="group rounded-2xl bg-white border border-slate-100 border-l-[5px] shadow-sm" style={{ borderLeftColor: nv.bord }}>
-                  <summary className="list-none cursor-pointer flex items-center gap-3 px-3 py-2.5">
-                    <span className={`w-11 h-11 rounded-full ${nv.fond} ${nv.encre} flex items-center justify-center shrink-0 font-black text-sm`}>{initialesRepos(x.nom)}</span>
+                <details className="group rounded-xl bg-white border border-slate-100 border-l-4" style={{ borderLeftColor: nv.bord }}>
+                  <summary className="list-none cursor-pointer flex items-center gap-2 px-2 py-1.5">
+                    <span className={`w-8 h-8 rounded-full ${nv.fond} ${nv.encre} flex items-center justify-center shrink-0 font-black text-[11px]`}>{initialesRepos(x.nom)}</span>
                     <span className="flex-1 min-w-0">
-                      <span className="block font-black text-[15px] text-[#0B1E45] leading-tight mot-entier">{x.nom}</span>
-                      <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-600">
-                        <CalendarDays className="w-4 h-4 text-slate-500 shrink-0" /><span className="whitespace-nowrap">Depuis le {dateFr(x.debut)}</span>
-                        <span aria-hidden className="hidden min-[420px]:inline">·</span><span className="whitespace-nowrap">Relève à {organiser ? "organiser" : "préparer"}</span>
-                      </span>
-                      <span className={`sm:hidden mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl ${nv.fond} ${nv.encre} font-black text-sm whitespace-nowrap`}>
-                        <CalendarDays className="w-4 h-4" /><span className="font-chiffres">{x.incomplet ? "≥ " : ""}{x.n} jours</span>
+                      <span className="block font-bold text-sm text-slate-900 leading-tight mot-entier">{x.nom}</span>
+                      <span className="flex flex-wrap items-center gap-x-1 text-[11px] text-slate-500">
+                        <CalendarDays className="w-3 h-3 shrink-0" /><span className="whitespace-nowrap">Depuis le {dateFr(x.debut)}</span>
+                        <span aria-hidden>·</span><span className="whitespace-nowrap">Relève à {organiser ? "organiser" : "préparer"}</span>
                       </span>
                     </span>
-                    <span className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl ${nv.fond} ${nv.encre} font-black text-sm whitespace-nowrap shrink-0`}>
-                      <CalendarDays className="w-4 h-4" /><span className="font-chiffres">{x.incomplet ? "≥ " : ""}{x.n} jours</span>
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg ${nv.fond} ${nv.encre} font-black text-xs whitespace-nowrap shrink-0`}>
+                      <CalendarDays className="w-3.5 h-3.5" /><span className="font-chiffres">{x.incomplet ? "≥ " : ""}{x.n} jours</span>
                     </span>
-                    <ChevronRight className="w-5 h-5 text-slate-700 shrink-0 transition-transform group-open:rotate-90" />
+                    <ChevronRight className="w-4 h-4 text-slate-500 shrink-0 transition-transform group-open:rotate-90" />
                   </summary>
-                  <p className="px-3 pb-2.5 text-xs text-slate-600">
+                  <p className="px-2 pb-2 text-[11px] text-slate-600">
                     {x.incomplet ? `Au moins ${x.n} jours (historique incomplet)` : `${x.n} jours travaillés`} depuis le {dateFr(x.debut)}. {organiser ? "Seuil de 22 jours atteint : relève à organiser." : "Seuil préventif de 20 jours atteint : relève à préparer."} Alerte seulement : aucune affectation n'est bloquée. Un repos confirmé remet le compteur à zéro.
                   </p>
                 </details>

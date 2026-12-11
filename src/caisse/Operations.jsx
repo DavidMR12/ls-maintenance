@@ -33,36 +33,26 @@ const dateCourte = (ms) => { const x = new Date(ms); const p = (n) => String(n).
 export function LigneMouvement({ m, d = null, onOuvrir }) {
   const entree = m.type !== "solde" && m.montant > 0;
   const solde = m.type === "solde";
-  const ton = solde ? { bord: "#2E78D0", fond: "bg-ls-blue-50/60", pastille: "bg-ls-blue-100 text-ls-blue-800", icone: "bg-ls-blue-100 text-ls-blue-700", I: Scale }
-    : entree ? { bord: "#16A34A", fond: "bg-white", pastille: "bg-emerald-50 text-emerald-700", icone: "bg-emerald-50 text-emerald-700", I: ArrowUpCircle }
-    : { bord: "#DC2626", fond: "bg-red-50/40", pastille: "bg-red-100/70 text-red-700", icone: "bg-red-100/70 text-red-600", I: ArrowDownCircle };
+  const ton = solde ? { bord: "#2E78D0", fond: "bg-ls-blue-50/60", texte: "text-ls-blue-800", icone: "bg-ls-blue-100 text-ls-blue-700", I: Scale }
+    : entree ? { bord: "#16A34A", fond: "bg-white", texte: "text-emerald-700", icone: "bg-emerald-50 text-emerald-700", I: ArrowUpCircle }
+    : { bord: "#DC2626", fond: "bg-white", texte: "text-red-700", icone: "bg-red-50 text-red-600", I: ArrowDownCircle };
   const titre = libelleMouvement(m).replace(/ – [^–]*$/, "");
   const Moyen = MOYENS[compteDe(m)] || Landmark;
   return (
     <button onClick={() => onOuvrir(m)} style={{ borderLeftColor: ton.bord }}
-      className={`w-full text-left rounded-2xl border border-slate-200 border-l-[5px] shadow-sm hover:shadow-md transition-shadow p-3 flex gap-3 items-start ${ton.fond}`}>
-      <span className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 ${ton.icone}`}><ton.I className="w-6 h-6" /></span>
-      <span className="flex-1 min-w-0 space-y-1.5">
-        <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-          <span className="font-black text-[15px] text-[#0B1E45] leading-snug mot-entier min-w-0">{titre}</span>
-          <span className={`ml-auto px-2.5 py-1 rounded-xl text-sm font-black whitespace-nowrap font-chiffres shrink-0 ${ton.pastille}`}>
-            {solde ? "= " : entree ? "+ " : "- "}{formatF(Math.abs(m.montant))}
-          </span>
+      className={`w-full text-left rounded-xl border border-slate-100 border-l-4 py-2 px-2 flex gap-2.5 items-start hover:bg-slate-50 ${ton.fond}`}>
+      <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${ton.icone}`}><ton.I className="w-5 h-5" /></span>
+      <span className="flex-1 min-w-0 text-sm">
+        <span className="block font-bold text-slate-900 mot-entier">{titre}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap"><CalendarDays className="w-3.5 h-3.5" /><span className="font-chiffres">{dateCourte(m.at)}</span></span>
+          {m.demande?.num && <span className="inline-flex items-center gap-1 whitespace-nowrap"><FileText className="w-3.5 h-3.5" />{m.demande.num}</span>}
+          <span className="inline-flex items-center gap-1 whitespace-nowrap"><Moyen className="w-3.5 h-3.5" />{COMPTES[compteDe(m)].nom}</span>
+          <span className="inline-flex items-center gap-1 min-w-0"><User className="w-3.5 h-3.5 shrink-0" /><span className="mot-entier">{m.par?.nom || "—"}</span></span>
         </span>
-        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-slate-600">
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><CalendarDays className="w-4 h-4 text-slate-500" /><span className="font-chiffres">{dateCourte(m.at)}</span></span>
-          {m.demande?.num && <><span aria-hidden className="w-px h-4 bg-slate-300" /><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><FileText className="w-4 h-4 text-slate-500" />{m.demande.num}</span></>}
-        </span>
-        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-slate-600">
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Moyen className="w-4 h-4 text-slate-500" />{COMPTES[compteDe(m)].nom}</span>
-          <span aria-hidden className="w-px h-4 bg-slate-300" />
-          <span className="inline-flex items-center gap-1.5 min-w-0"><User className="w-4 h-4 text-slate-500 shrink-0" /><span className="mot-entier">{m.par?.nom || "—"}</span></span>
-        </span>
-        <span className="flex items-center justify-between gap-2 pt-0.5">
-          {d ? <EtiquetteEtatDouce d={d} /> : <span />}
-          <span className="w-8 h-8 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-center shrink-0"><ChevronRight className="w-4 h-4 text-slate-700" /></span>
-        </span>
+        {d && <span className="block mt-1"><EtiquetteEtatDouce d={d} /></span>}
       </span>
+      <span className={`text-sm font-black whitespace-nowrap font-chiffres ${ton.texte}`}>{solde ? "= " : entree ? "+ " : "− "}{formatF(Math.abs(m.montant))}</span>
     </button>
   );
 }
@@ -192,7 +182,7 @@ export default function Operations({ config, utilisateur, personnes = [], toutes
         {mouvements === null ? <ChargementZone /> : !visibles.length ? (
           <p className="rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500"><Inbox className="w-7 h-7 mx-auto text-slate-300 mb-1" />Aucune opération sur cette période avec ces filtres.</p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-1.5">
             {visibles.map((m) => (
               <li key={m.id}><LigneMouvement m={m} d={m.d} onOuvrir={ouvrir} /></li>
             ))}

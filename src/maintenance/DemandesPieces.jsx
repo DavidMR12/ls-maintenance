@@ -13,14 +13,14 @@ import { ChevronLeft, Plus, Camera, Trash2, FileText, Check, X, Undo2, Truck, Pa
 import { EnTeteFiche, EtapeFrise, Frise, HistoriqueFiche } from "../vuesFiche";
 import { EnTetePage, Bandeau, ValeurAjustee, BoutonRetour, ChargementZone } from "../habillage";
 import { Send, Save, ClipboardList, Users, Siren, Lock, ArrowRight, Calendar, Tag, Layers, XCircle, Ban, CircleDollarSign } from "lucide-react";
-import { BookOpen, Info, Hammer, BatteryCharging, CircleDot, Droplets, Hourglass, ChevronDown } from "lucide-react";
+import { BookOpen, Info, Hammer, BatteryCharging, CircleDot, Droplets, Hourglass, ChevronDown, Circle } from "lucide-react";
 import { Settings, Factory, Zap, CheckCircle2, CloudUpload, Handshake, Minus, ChevronRight, Pencil, CalendarDays, CreditCard, ScanBarcode, ShieldCheck, BadgeCheck, Link2, Barcode, Coins, Clock, SquarePen, Paperclip } from "lucide-react";
 import { Ticket, Hash, Store, Package, ListChecks, History, Wallet, Smartphone, AlertTriangle } from "lucide-react";
 import { TEINTES_ETAPES as TEINTE } from "../EtapesSaisie";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { messageErreur } from "../session";
-import { Carte, Champ, Fenetre, classeChamp, formatDateHeure, FriseTuiles } from "../caisse/ui";
+import { Carte, Champ, Fenetre, classeChamp, formatDateHeure } from "../caisse/ui";
 import { compresserImage, envoyerPhotoCaisse, envoyerProforma, suivrePersonnel } from "../caisse/caisse-service";
 import { personnesOps, estChauffeur } from "../../functions/shared/operations/index.js";
 import { formatF } from "../../functions/shared/caisse/outils.js";
@@ -65,7 +65,7 @@ async function lancer(onToast, type, data, message, onErreur) {
 function IconeLigne({ l }) {
   const t = `${l?.designation || ""} ${l?.famille || ""}`;
   const I = /batter/i.test(t) ? BatteryCharging : /outil|soud|prestation|main/i.test(t) ? Wrench : /pneu/i.test(t) ? CircleDot : /filtre|huile|lubrif/i.test(t) ? Droplets : Package;
-  return <I className="w-6 h-6" />;
+  return <I className="w-3.5 h-3.5" />;
 }
 const SOUS_ETAPE = { superviseur: "Visa du site", technique: "Contrôle technique", administratif: "Contrôle administratif et financier", direction: "Accord final" };
 const TITRE_ETAPE = { superviseur: "Superviseur", technique: "M. Boris", administratif: "RAF", direction: "Direction" };
@@ -82,67 +82,53 @@ function CarteAchat({ d, session, onOuvrir }) {
   const chauffeurs = chauffeursDe(d);
   const nbLignes = d.lignes?.length || 0;
   const montrerVisas = etapes.length > 0 && ["a_valider", "approuvee", "commandee", "en_livraison", "recue_partielle", "recue", "montee", "cloturee"].includes(d.statut);
-  const tuiles = etapes.map((e) => {
-    const fait = valides.has(e.niveau); const ici = enCours?.niveau === e.niveau;
-    return { titre: TITRE_ETAPE[e.cle] || e.label, sous: SOUS_ETAPE[e.cle] || "", etat: fait ? "fait" : ici ? "encours" : "attente" };
-  });
   const premiere = d.lignes?.[0];
   const ouvrir = (ev) => { if (ev.target.closest("details")) return; onOuvrir(); };
   return (
-    <div role="button" tabIndex={0} onClick={ouvrir} onKeyDown={(ev) => { if (ev.key === "Enter") onOuvrir(); }} style={{ borderLeftColor: aMoi ? "#F5B400" : couleur }}
-      className={`w-full text-left cursor-pointer rounded-3xl bg-white shadow-[0_4px_18px_rgba(15,40,90,0.08)] hover:shadow-md transition-shadow border border-l-[6px] ${aMoi ? "border-emerald-400 ring-1 ring-emerald-200" : "border-slate-200"}`}>
-      <div className="p-3 sm:p-4 space-y-3">
-        {aMoi && <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-emerald-600 text-white text-sm font-black shadow-sm"><span className="w-5 h-5 rounded-md bg-white/95 text-emerald-600 flex items-center justify-center"><Check className="w-4 h-4" strokeWidth={3} /></span>À vous de valider</span>}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-3 flex-1 min-w-[220px]">
-            <span aria-hidden className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-100 flex items-center justify-center shrink-0 text-3xl sm:text-4xl">{estPrestation(d) ? "🛠" : "🚚"}</span>
-            <span aria-hidden className="w-px self-stretch bg-slate-200 shrink-0" />
-            <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span className="font-black text-xl sm:text-2xl text-[#0B1E45] leading-tight mot-entier">{libelleMateriel(d)}</span>
-              {d.urgence !== "normale" && <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-red-600 text-white text-sm font-black shadow-sm"><AlertTriangle className="w-4 h-4 shrink-0" /><span className="mot-entier">{URGENCES[d.urgence]}</span></span>}
+    <div role="button" tabIndex={0} onClick={ouvrir} onKeyDown={(ev) => { if (ev.key === "Enter") onOuvrir(); }} style={{ borderLeftColor: couleur }}
+      className={`w-full text-left cursor-pointer rounded-2xl bg-white shadow-sm hover:shadow-md transition-shadow border border-l-[5px] ${aMoi ? "border-emerald-500 ring-2 ring-emerald-100" : "border-slate-200"}`}>
+      <div className="p-3 space-y-1.5">
+        {aMoi && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-black"><Check className="w-3.5 h-3.5" strokeWidth={3} />À vous de valider</span>}
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex items-start gap-2">
+            <span aria-hidden className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 text-lg">{estPrestation(d) ? "🛠" : "🚚"}</span>
+            <div className="min-w-0">
+              <div className="font-black text-base text-[#0B1E45] leading-tight mot-entier">{libelleMateriel(d)}{d.urgence !== "normale" ? <span className="ml-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[11px] align-middle"><AlertTriangle className="w-3 h-3" />{URGENCES[d.urgence]}</span> : null}</div>
+              <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap"><FileText className="w-3.5 h-3.5 text-slate-400" />{d.id}</span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap"><MapPin className="w-3.5 h-3.5 text-slate-400" />{d.site}</span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap"><Layers className="w-3.5 h-3.5 text-slate-400" />{nbLignes} ligne{nbLignes > 1 ? "s" : ""}</span>
+              </div>
             </div>
           </div>
-          <span className="ml-auto inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-ls-blue-50 shrink-0">
-            <Coins className="w-6 h-6 text-ls-blue-800" /><span className="font-black text-xl sm:text-2xl text-[#0B1E45] whitespace-nowrap font-chiffres">{formatF(totalDemande(d))}</span>
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700">
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><FileText className="w-4 h-4 text-slate-500" />{d.id}</span>
-          <span aria-hidden className="text-slate-400">•</span>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><MapPin className="w-4 h-4 text-slate-500" />{d.site}</span>
-          <span aria-hidden className="text-slate-400">•</span>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Layers className="w-4 h-4 text-slate-500" />{nbLignes} ligne{nbLignes > 1 ? "s" : ""}</span>
+          <span className="shrink-0 inline-flex items-center gap-1 text-lg font-black text-[#0B1E45] whitespace-nowrap font-chiffres"><Coins className="w-4 h-4 text-ls-blue-800" />{formatF(totalDemande(d))}</span>
         </div>
         {chauffeurs.length > 1 ? (
-          <details className="rounded-2xl border border-slate-200 overflow-hidden group">
-            <summary className="list-none cursor-pointer flex items-center gap-2.5 px-3 py-2.5 bg-ls-blue-50/70">
-              <User className="w-5 h-5 text-slate-700 shrink-0" /><span className="flex-1 font-black text-[#0B1E45]">Chauffeurs ({chauffeurs.length})</span>
-              <ChevronDown className="w-5 h-5 text-slate-700 transition-transform group-open:rotate-180" />
-            </summary>
-            <p className="px-3 py-2.5 text-sm text-slate-800 leading-relaxed mot-entier">{chauffeurs.join(", ")}.</p>
+          <details className="text-xs group">
+            <summary className="list-none cursor-pointer inline-flex items-center gap-1 text-slate-700"><User className="w-3.5 h-3.5 text-slate-500" /><b>Chauffeurs ({chauffeurs.length})</b><ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" /></summary>
+            <p className="mt-1 text-slate-700 mot-entier">{chauffeurs.join(", ")}.</p>
           </details>
         ) : (
-          <div className="flex items-center gap-2.5 text-sm text-slate-700"><User className="w-5 h-5 text-slate-600 shrink-0" /><span className="mot-entier">Chauffeur : {d.chauffeur ? <b className="text-[#0B1E45]">{d.chauffeur}</b> : <span className="text-slate-400 italic">non renseigné</span>}</span></div>
+          <div className="flex items-center gap-1 text-xs text-slate-700"><User className="w-3.5 h-3.5 text-slate-500 shrink-0" /><span className="mot-entier">Chauffeur : {d.chauffeur ? <b>{d.chauffeur}</b> : <span className="text-slate-400 italic">non renseigné</span>}</span></div>
         )}
-        <div className="flex items-center gap-3 px-3 py-2.5 rounded-2xl border" style={{ background: `${couleur}1F`, borderColor: `${couleur}66` }}>
-          <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: `${couleur}33`, color: couleur }}>{d.statut === "a_valider" ? <Hourglass className="w-5 h-5" /> : <BadgeCheck className="w-5 h-5" />}</span>
-          <span className="flex-1 min-w-0 font-black text-[15px] text-[#0B1E45] mot-entier">{libelleStatut(d)}</span>
-          <ChevronRight className="w-5 h-5 shrink-0" style={{ color: couleur }} />
-        </div>
+        <div><Pastille d={d} /></div>
         {premiere && (
-          <div className="flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-ls-blue-50/70 border border-slate-100">
-            <span className="w-10 h-10 rounded-xl bg-ls-blue-100 text-ls-blue-800 flex items-center justify-center shrink-0"><IconeLigne l={premiere} /></span>
-            <span className="flex-1 min-w-0 font-black text-[#0B1E45] mot-entier">{premiere.qte} × {premiere.designation}{nbLignes > 1 ? <span className="font-bold text-slate-500 text-sm"> + {nbLignes - 1} autre{nbLignes > 2 ? "s" : ""}</span> : null}</span>
-            <span className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center shrink-0"><ChevronRight className="w-4 h-4 text-ls-blue-800" /></span>
+          <div className="flex items-center gap-1.5 text-xs text-slate-700 min-w-0">
+            <span className="w-5 h-5 rounded-md bg-ls-blue-50 text-ls-blue-800 flex items-center justify-center shrink-0"><IconeLigne l={premiere} /></span>
+            <span className="truncate">{d.lignes.slice(0, 3).map((l) => `${l.qte} × ${l.designation}`).join(" · ")}{nbLignes > 3 ? " …" : ""}</span>
           </div>
         )}
-        {montrerVisas && <FriseTuiles etapes={tuiles} />}
-        {enCours && !aMoi && (
-          <div className="flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-orange-50">
-            <Info className="w-5 h-5 text-orange-600 shrink-0" />
-            <span className="font-black text-[15px] text-orange-700 mot-entier">En attente de : {enCours.label}{d.etape === 1 && d.superviseur?.nom ? ` (${d.superviseur.nom})` : ""}</span>
+        {montrerVisas && (
+          <div className="flex flex-wrap gap-1">
+            {etapes.map((e) => {
+              const fait = valides.has(e.niveau); const ici = enCours?.niveau === e.niveau;
+              const I = fait ? CheckCircle2 : ici ? Hourglass : Circle;
+              return <span key={e.niveau} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${fait ? "bg-emerald-50 border-emerald-300 text-emerald-800" : ici ? "bg-amber-100 border-amber-400 text-amber-900" : "bg-slate-50 border-slate-200 text-slate-500"}`}>
+                <I className="w-3 h-3" />{TITRE_ETAPE[e.cle] || e.label}</span>;
+            })}
           </div>
         )}
+        {enCours && !aMoi && <div className="flex items-center gap-1 text-xs font-bold text-amber-800"><Info className="w-3.5 h-3.5 shrink-0" /><span className="mot-entier">En attente de : {enCours.label}{d.etape === 1 && d.superviseur?.nom ? ` (${d.superviseur.nom})` : ""}</span></div>}
         {d.troisiemeAchat && <div className="text-xs font-bold text-red-700">⚠ 3e achat de cette pièce</div>}
       </div>
     </div>

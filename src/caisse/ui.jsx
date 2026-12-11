@@ -61,8 +61,8 @@ export function EtiquetteEtatDouce({ d, complet = true, plein = false, grand = f
   const I = ICONES_ETAT[k] || Clock;
   const style = plein ? { backgroundColor: c, color: k === "attente" ? "#3D2E00" : "#FFFFFF" } : { backgroundColor: `${c}24`, color: k === "attente" ? "#D97706" : c };
   return (
-    <span style={style} className={`inline-flex items-center gap-1.5 rounded-full font-black leading-snug max-w-full ${grand ? "px-3.5 py-1.5 text-sm" : "px-2.5 py-1 text-xs"} ${className}`}>
-      <I className={`${grand ? "w-5 h-5" : "w-4 h-4"} shrink-0`} style={plein && k === "attente" ? { color: "#C00000" } : undefined} />
+    <span style={style} className={`inline-flex items-center gap-1.5 rounded-full font-black leading-snug max-w-full ${grand ? "px-3 py-1 text-xs" : "px-2 py-0.5 text-[11px]"} ${className}`}>
+      <I className={`${grand ? "w-4 h-4" : "w-3.5 h-3.5"} shrink-0`} style={plein && k === "attente" ? { color: "#C00000" } : undefined} />
       <span className="min-w-0 mot-entier">{complet ? libelleEtat(d) : ETATS[k].court}</span>
     </span>
   );
